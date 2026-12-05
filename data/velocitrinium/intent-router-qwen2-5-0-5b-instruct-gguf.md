@@ -2,87 +2,100 @@
 
 ## Resumen
 
-`VelociTrinium/intent-router-qwen2.5-0.5b-instruct-gguf` es un modelo publicado en Hugging Face por el usuario VelociTrinium. Por su identificador, se trata de una adaptacion o derivado del modelo base Qwen2.5-0.5B-Instruct de Alibaba, orientado a la funcion de enrutamiento de intenciones (intent routing), es decir, la clasificacion o direccionamiento de peticiones de usuario hacia el flujo, herramienta o submodelo adecuado dentro de un sistema mayor. Se distribuye en formato GGUF, lo que lo hace apto para inferencia local con llama.cpp y herramientas compatibles.
+Intent-router-qwen2.5-0.5b-instruct-gguf es un ajuste fino mediante LoRA del modelo Qwen2.5-0.5B-Instruct de Alibaba, publicado por el usuario VelociTrinium. No es un modelo de propósito general, sino un clasificador de intenciones de cuatro clases diseñado específicamente para enrutar peticiones en un CRM: conversación general, lectura de base de datos, escritura en base de datos y solicitud de aclaración. El modelo emite un único token (`CHAT`, `READ`, `WRITE` o `ASK`) cuya probabilidad se extrae de los logprobs, lo que permite un enrutamiento determinista y de baja latencia.
 
-El modelo es extremadamente pequeno (0,5 mil millones de parametros en su base), lo que lo situa en la categoria de modelos ligeros para tareas acotadas de clasificacion y enrutamiento, no para generacion abierta de alta calidad. La model card publicada no incluye informacion tecnica adicional mas alla de la licencia Apache 2.0, por lo que la mayor parte de las especificaciones de esta ficha se derivan del modelo base Qwen2.5-0.5B-Instruct o se marcan como no disponibles.
+La relevancia de esta ficha radica en su enfoque: en lugar de emplear un LLM grande para clasificar intenciones, utiliza un modelo de 494 millones de parámetros cuantizado en F16 y empaquetado para Ollama, con un contexto operativo de 768 tokens. Esto lo hace adecuado para despliegues en CPU o en hardware modesto, con una latencia media reportada de 163 ms en CPU. El ajuste emplea NEFTune, una pérdida calibrada de cuatro clases y una fusión en FP32 antes de la conversión a GGUF.
 
-Su relevancia practica reside en el bajo coste de despliegue: un modelo de este tamano puede ejecutarse en CPU o en GPUs de consumo muy modestas, lo que permite incorporar un router de intenciones en pipelines de agentes sin depender de APIs externas. No obstante, al no existir documentacion del autor ni benchmarks publicados, debe evaluarse con cautela antes de usarlo en produccion.
+El modelo se distribuye con licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales, y está pensado para integrarse como primer eslabón de un pipeline de agentes sobre CRM, no como generador de texto libre.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-0.5B-Instruct; no confirmado por el autor) |
-| Parametros totales | 0,5 mil millones (segun el identificador del modelo; no confirmado en la model card) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (el modelo base Qwen2.5-0.5B-Instruct soporta 32 768 tokens, no confirmado para este derivado) |
-| Tipos de cuantizacion | GGUF (variantes concretas no disponibles) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (Qwen2.5), ajuste fino LoRA |
+| Parámetros totales | 494.032.768 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 768 tokens (`num_ctx` en el Modelfile) |
+| Tipos de cuantización | F16 (GGUF); el repo no incluye otras variantes |
+| Idiomas soportados | inglés (`en` según la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (F16, 948,1 MB) + Modelfile |
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta la arquitectura ni el proceso de entrenamiento. Por el identificador, cabe inferir que se parte de Qwen2.5-0.5B-Instruct, un transformer decoder-only con atencion causal, normalizacion RMSNorm, activacion SwiGLU y embeddings RoPE, al que se habria aplicado un ajuste fino (probablemente supervisado, posiblemente con datos sinteticos de intenciones) para especializarlo en enrutamiento. No hay informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+El modelo parte de Qwen2.5-0.5B-Instruct, un transformer decoder-only de 494 millones de parámetros con atención causal estándar. Sobre esa base se aplica un ajuste fino LoRA con rango `r=24` y `alpha=48`, utilizando NEFTune con valor `5.0` para regularizar el entrenamiento y una función de pérdida calibrada de cuatro clases. Tras el entrenamiento, los adaptadores se fusionan en FP32 y el resultado se convierte a GGUF en precisión F16.
 
-Tampoco se especifica si el ajuste fue completo o mediante LoRA/QLoRA, ni si se realizo merging de adaptadores antes de la conversion a GGUF. Cualquier afirmacion al respecto seria especulativa y no debe tomarse como dato verificado.
+El objetivo del entrenamiento no es la generación libre, sino la clasificación de un único token. El Modelfile incorpora un `SYSTEM` prompt fijo, plantilla ChatML, `temperature 0`, `top_k 10`, `num_predict 1`, `num_ctx 768` y `num_thread 6`, de modo que la inferencia es determinista y se limita a predecir el primer token. La evaluación reportada incluye 300 muestras retenidas, de las cuales 48 son multi-turno, y métricas de calibración (NLL y Brier) que indican que las probabilidades emitidas son utilizables directamente para las reglas de guardrail. No se especifican en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset.
 
 ## Capacidades
 
-- Clasificacion y enrutamiento de intenciones: uso previsto segun el nombre del modelo, no documentado formalmente por el autor.
-- Generacion de texto basica heredada de Qwen2.5-0.5B-Instruct (no verificada en este derivado).
-- Soporte de tool calling / function calling: no disponible (el base lo soporta, pero no se confirma en este ajuste).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (thinking mode, vision, audio): no disponibles.
+- Clasificación de intención en cuatro rutas: `GENERAL_CHAT`, `DB_READ`, `DB_WRITE` y `CLARIFICATION_REQUIRED`.
+- Emisión de un único token con probabilidades normalizables a partir de `logprobs`, lo que permite aplicar umbrales de confianza.
+- Soporte de conversaciones multi-turno mediante `chat_history` (evaluado con 48 muestras, 100 % de acierto reportado).
+- Detección de ambigüedad lectura/escritura y de operaciones destructivas o masivas, derivando a aclaración.
+- Enrutamiento de consultas conceptuales sobre CRM, CRE y SQL hacia conversación general.
+- Integración con Ollama mediante `Modelfile` preconfigurado y endpoint `/api/chat`.
+- No soporta tool calling, agentes autónomos, visión, audio ni generación de texto libre; su función es exclusivamente clasificatoria.
 
 ## Casos de uso
 
-- Enrutamiento de peticiones en un agente multi-herramienta: el modelo podria clasificar la intencion del usuario (consulta, accion, aclaracion) y dirigirla al submodelo o API correspondiente, con coste de inferencia minimo al ejecutarse en GGUF sobre CPU.
-- Prefiltro de tickets de soporte: clasificacion rapida de mensajes entrantes en categorias (facturacion, tecnico, cuenta) antes de pasarlos a un modelo mayor, reduciendo el coste por token del sistema global.
-- Router de bajo consumo en el edge: despliegue en dispositivos con poca memoria (Raspberry Pi, portatiles modestos) gracias al tamano reducido del GGUF, para decidir si una peticion requiere un modelo remoto o puede resolverse localmente.
-- Clasificacion de comandos en asistentes de voz o chatbots embebidos: determinacion de la accion a ejecutar (consulta de clima, temporizador, busqueda) sin latencia de red.
-- Enrutamiento en pipelines RAG: decision de si una consulta requiere recuperacion de documentos o puede responderse directamente, optimizando el numero de llamadas al retriever.
-- Etiquetado por lotes de conversaciones: procesamiento offline de grandes volumenes de mensajes para asignar intenciones, aprovechando el bajo coste por inferencia en CPU.
-- Guardrail ligero: deteccion de peticiones fuera de dominio antes de invocar modelos mas caros, como capa de filtrado previa.
+- Enrutamiento de peticiones en un CRM: el modelo recibe el mensaje del usuario y devuelve la ruta `DB_READ` o `DB_WRITE` según si la intención es consultar o modificar datos, con una latencia de 163 ms en CPU que permite usarlo como primera capa síncrona.
+- Guardrail de operaciones destructivas: cuando la petición contiene patrones como `drop table`, `truncate` o `mass update`, la regla de posprocesado intercepta la salida `DB_WRITE` y la redirige a `CLARIFICATION_REQUIRED`, evitando ejecuciones no supervisadas.
+- Asistente de atención al cliente multi-turno: gracias al soporte de `chat_history` y al 100 % de acierto reportado en las 48 muestras multi-turno, puede mantener el contexto de una conversación y decidir si el usuario está pidiendo datos, modificándolos o simplemente conversando.
+- Desambiguación de pronombres y referencias: ante mensajes como "actualízalo" sin objetivo claro, el modelo emite `ASK` con probabilidad alta, lo que permite al orquestador solicitar aclaración antes de tocar la base de datos.
+- Filtro previo en pipelines de agentes: al ser un modelo de 0,5B en F16, puede desplegarse en la misma máquina que el agente principal y actuar como router de bajo coste antes de invocar un LLM mayor, reduciendo el coste por consulta.
+- Clasificación de consultas SQL conceptuales: las preguntas sobre sintaxis o ejemplos de consultas se enrutan a `GENERAL_CHAT`, evitando que el sistema ejecute lecturas innecesarias contra la base de datos.
+- Despliegue en entornos con hardware limitado: al caber en CPU con 6 hilos y un contexto de 768 tokens, es viable en contenedores pequeños o dispositivos edge sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados reportados en la model card sobre un conjunto de test retenido de 300 muestras (48 multi-turno):
+
+| Clase | Precisión | Recall | F1 | Soporte |
+|---|---|---|---|---|
+| `GENERAL_CHAT` | 1,0000 | 1,0000 | 1,0000 | 80 |
+| `DB_READ` | 1,0000 | 1,0000 | 1,0000 | 76 |
+| `DB_WRITE` | 1,0000 | 0,9865 | 0,9932 | 74 |
+| `CLARIFICATION_REQUIRED` | 0,9859 | 1,0000 | 0,9929 | 70 |
+
+- Precisión con guardrails / macro F1: 99,67 % / 0,9965 (sin guardrails: 99,33 % / 0,9932).
+- Precisión multi-turno (48 muestras): 100,0 %.
+- Calibración: NLL = 0,0363; Brier = 0,0108.
+- Latencia en CPU: 163,40 ms de media, 127,23 ms P50, 347,51 ms P95.
+
+No se han publicado comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en cuantizacion Q4, un modelo de 0,5B ocupa aproximadamente 300-400 MB; en Q8, en torno a 500-600 MB; en FP16, cerca de 1 GB. Estas cifras son estimaciones basadas en el tamano, no confirmadas por el autor.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; una RTX 3060, RTX 4060 o superior ofrece margen amplio.
-- Cabe en GPU de consumo: si, practicamente cualquier GPU moderna e incluso en CPU pura.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y servidores compatibles con GGUF. vLLM y TGI requeririan conversion a safetensors, no disponible en el repositorio.
-- Latencia y throughput estimados: no disponibles; por el tamano, se espera una latencia de pocos milisegundos por peticion en GPU y de decenas de milisegundos en CPU, aunque no hay mediciones publicadas.
+- VRAM estimada para inferencia: no requiere GPU; el GGUF F16 ocupa 948,1 MB en disco y puede ejecutarse íntegramente en CPU.
+- GPU recomendadas: no disponibles; el modelo está empaquetado para Ollama y el `Modelfile` fija `num_thread 6`, lo que sugiere despliegue en CPU.
+- Cabe en cualquier GPU consumer con más de 1 GB de VRAM si se desea acelerar, aunque no es el escenario documentado.
+- Opciones de despliegue: Ollama (soporte oficial mediante `Modelfile`); llama.cpp es compatible por el formato GGUF, aunque no se documenta explícitamente.
+- Latencia y throughput: 163,40 ms de media en CPU con 6 hilos; no se reporta throughput en tokens por segundo porque la generación se limita a un token (`num_predict 1`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VelociTrinium/intent-router-qwen2.5-0.5b-instruct-gguf | 0,5B | no disponible | Apache 2.0 | GGUF | Sin benchmarks ni documentacion |
-| Qwen/Qwen2.5-0.5B-Instruct | 0,5B | 32 768 | Apache 2.0 | safetensors, GGUF | Modelo base, documentado y evaluado |
-| Qwen/Qwen2.5-1.5B-Instruct | 1,5B | 32 768 | Apache 2.0 | safetensors, GGUF | Mayor capacidad, mayor coste |
-| HuggingFaceTB/SmolLM2-360M-Instruct | 0,36B | 8 192 | Apache 2.0 | safetensors, GGUF | Alternativa ligera para clasificacion |
+| intent-router-qwen2.5-0.5b-instruct-gguf | 494 M | 768 | Clasificación de intención (4 clases) | Apache 2.0 | Hugging Face + Ollama |
+| Qwen2.5-0.5B-Instruct (base) | 494 M | 32 768 | Generación general, instrucciones | Apache 2.0 | Hugging Face |
+| Qwen2.5-1.5B-Instruct | 1,5 B | 32 768 | Generación general, instrucciones | Apache 2.0 | Hugging Face |
+
+La comparación directa con clasificadores dedicados de intención no está disponible en la información proporcionada. Frente a su modelo base, el router sacrifica la generación libre y el contexto largo (768 frente a 32 768 tokens) a cambio de determinismo, calibración y una latencia muy baja en CPU.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo contiene la licencia, sin informacion sobre datos, entrenamiento, evaluacion ni uso previsto.
-- Sin benchmarks: no hay evidencia publicada de su rendimiento en tareas de enrutamiento ni en tareas generales.
-- Riesgo de alucinacion: como derivado de un modelo de 0,5B, la generacion abierta es limitada y propensa a errores; su uso deberia restringirse a clasificacion o enrutamiento.
-- Sesgos desconocidos: al no documentarse el dataset de ajuste, no es posible evaluar sesgos de genero, idioma o dominio.
-- Idiomas no confirmados: no se especifica que idiomas cubre el ajuste; el base Qwen2.5 es multilingue, pero el ajuste podria haber degradado esa capacidad.
-- Contexto no confirmado: no se garantiza que conserve la ventana de 32 768 tokens del base.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte.
-- Cero descargas y cero likes en el momento de la consulta: no hay senales de validacion por parte de la comunidad.
-- Fecha de creacion futura en los metadatos (2026-11-27): inconsistencia que sugiere posibles errores en la publicacion; conviene verificar la integridad del repositorio antes de usarlo.
+- El modelo solo está entrenado y evaluado en inglés; no se garantiza comportamiento en castellano ni en otros idiomas.
+- El contexto operativo es de 768 tokens, muy inferior al del modelo base; conversaciones largas pueden truncarse y degradar la clasificación.
+- Está especializado en un dominio concreto (CRM/CRE/SQL) y sus cuatro clases; fuera de ese ámbito las predicciones no son fiables.
+- Riesgo de alucinación bajo en la salida (un solo token), pero riesgo de clasificación errónea en peticiones ambiguas o con jerga no vista en entrenamiento.
+- Las métricas reportadas (99,67 % de precisión con guardrails) proceden de un conjunto de 300 muestras del propio autor; no hay validación independiente.
+- El modelo no debe usarse como generador de texto ni como agente autónomo; su uso previsto es exclusivamente el enrutamiento.
+- Aunque la licencia Apache 2.0 permite uso comercial, el autor no ofrece garantías ni soporte; las reglas de guardrail (umbrales de probabilidad e interceptación de patrones destructivos) son responsabilidad del integrador.
+- No se documentan sesgos específicos del ajuste fino; los sesgos heredados de Qwen2.5-0.5B-Instruct no se han evaluado en esta ficha.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/VelociTrinium/intent-router-qwen2.5-0.5b-instruct-gguf
-- Modelo base de referencia: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Repositorio Qwen2.5: https://github.com/QwenLM/Qwen2.5
-- llama.cpp: https://github.com/ggerganov/llama.cpp
-- Ollama: https://ollama.com
+- Modelo en Hugging Face: https://huggingface.co/VelociTrinium/intent-router-qwen2.5-0.5b-instruct-gguf
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.

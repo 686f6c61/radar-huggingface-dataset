@@ -2,99 +2,97 @@
 
 ## Resumen
 
-Clipwright 0.8B (V2) es un modelo de lenguaje de 772.845.888 parámetros, ajustado mediante LoRA sobre Qwen/Qwen3.5-0.8B, especializado en la ejecución de tareas de procesamiento multimedia de extremo a extremo. Desarrollado por Ray1239 y publicado bajo licencia Apache 2.0, el modelo no genera los archivos directamente: en su lugar, emite comandos de shell para ffmpeg, ffprobe, ImageMagick, SoX y ExifTool a través de una única herramienta `run(cmd, foreach)`, lee los resultados y responde con los archivos de salida producidos.
+Clipwright 0.8B (V2) es un modelo de lenguaje especializado en la ejecución de tareas de procesamiento multimedia de principio a fin. Lo desarrolla el usuario Ray1239 y se construye como un adaptador LoRA sobre el modelo base Qwen3.5-0.8B, con un total de 772.845.888 parámetros. Su función es traducir peticiones en lenguaje natural a comandos reales de ffmpeg, ffprobe, ImageMagick, SoX y ExifTool, ejecutarlos en un entorno aislado, leer los resultados y devolver los ficheros generados.
 
-La relevancia del modelo reside en su enfoque de entrenamiento verificado: los 8.728 ejemplos del conjunto de entrenamiento (7.154 de un solo paso y 1.574 de varios pasos) fueron ejecutados sobre archivos reales y su salida se comprobó antes de conservarlos. El ajuste LoRA (r32, alpha 64, todas las capas lineales, 2,8 % de los pesos) se completó en una época sobre una GPU Colab L4 en 2 horas y 12 minutos.
+La relevancia del modelo reside en su enfoque de entrenamiento: los 8.728 ejemplos del dataset (7.154 de un solo paso y 1.574 de varios pasos) fueron ejecutados sobre ficheros reales y su salida se verificó antes de incorporarlos. Esto lo diferencia de aproximaciones puramente sintácticas y le permite alcanzar un 91% de acierto en tareas de un solo paso según la evaluación del autor, frente al 35% de un modelo de control con la misma receta pero datos públicos.
 
-El modelo se distribuye en dos formatos: un GGUF Q8_0 de 834 MB con el LoRA fusionado en la base, pensado para llama.cpp, y el adaptador PEFT en safetensors para cargar sobre Qwen3.5-0.8B. Su tamaño reducido y su naturaleza de agente de herramientas lo hacen adecuado para automatización de pipelines multimedia en entornos con recursos limitados, siempre que se ejecute en un sandbox por tratarse de comandos de shell reales.
+El modelo se distribuye con pesos en formato GGUF (Q8_0, 834 MB) y como adaptador PEFT en safetensors, e incluye el prompt de sistema y el esquema de la herramienta `run` en formato de función de OpenAI. Está pensado para integrarse en pipelines de automatización de medios mediante llama.cpp, con una ventana de contexto de 32.768 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3.5-0.8B) con adaptador LoRA (r32, alpha 64, todas las capas lineales) |
+| Arquitectura | Transformer decoder-only (base Qwen3.5-0.8B) con adaptador LoRA (r32, alpha 64, todas las capas lineales) |
 | Parametros totales | 772.845.888 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens (configuración recomendada en llama.cpp con `-c 32768`) |
-| Tipos de cuantizacion | Q8_0 (GGUF publicado); el adaptador PEFT en safetensors permite otras cuantizaciones |
-| Idiomas soportados | no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens (configurado en llama.cpp con `-c 32768`) |
+| Tipos de cuantizacion | Q8_0 (GGUF publicado); el adaptador permite otras cuantizaciones al fusionarse con el base |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT), GGUF (Q8_0 fusionado) |
+| Formato de pesos | Safetensors (adaptador PEFT) y GGUF (Q8_0 fusionado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-0.8B, un transformer de 772 millones de parámetros, sobre el que se aplica un ajuste LoRA con rango 32, alpha 64 y cobertura de todas las capas lineales, lo que representa un 2,8 % de los pesos. El entrenamiento consistió en una época sobre 8.728 ejemplos: 7.154 de un solo paso y 1.574 de varios pasos. Cada ejemplo fue ejecutado sobre archivos reales y su salida se verificó antes de incorporarlo al conjunto, lo que constituye la innovación metodológica principal frente a alternativas entrenadas con datos públicos sin validar.
+El modelo es un ajuste fino mediante LoRA sobre Qwen3.5-0.8B, un transformer decoder-only de 0,8 mil millones de parámetros. El adaptador emplea rango 32, alpha 64 y se aplica a todas las capas lineales, lo que representa el 2,8% de los pesos. El entrenamiento consistió en una época sobre 8.728 ejemplos (7.154 de un solo paso y 1.574 de varios pasos), ejecutado en una GPU Colab L4 durante 2 horas y 12 minutos. La innovación principal no está en la arquitectura, sino en la metodología de datos: cada ejemplo fue ejecutado sobre ficheros reales y su salida se comprobó antes de conservarlo, lo que produce un corpus verificado funcionalmente.
 
-El modelo opera como un agente de herramientas: recibe una petición del usuario junto con una lista de archivos de entrada bajo el encabezado `Files:`, emite llamadas a la herramienta `run(cmd, foreach)` en formato de función OpenAI, y el orquestador externo ejecuta cada comando con entradas en `in/` (solo lectura) y salidas en `out/`. El bucle continúa hasta que el modelo deja de invocar la herramienta. El prompt de sistema y el esquema de la herramienta se distribuyen junto con los pesos (`system_prompt.txt` y `tool.json`) y deben usarse tal cual. El modelo está entrenado con la sintaxis de ffmpeg 8.
+El modelo opera con un bucle de agente: recibe una petición y una lista de ficheros de entrada, emite llamadas a la herramienta `run(cmd, foreach)`, el orquestador las ejecuta en un sandbox con entradas en `in/` (solo lectura) y salidas en `out/`, y devuelve el resultado como mensaje de herramienta en JSON con `exit_code`, `stdout` o `error`. El bucle continúa hasta que el modelo deja de invocar la herramienta. Está entrenado con la sintaxis de ffmpeg 8.
 
 ## Capacidades
 
-- Generación de comandos de ffmpeg y ffprobe para transcodificación, recorte, cambio de resolución, extracción de audio y generación de miniaturas o GIF.
+- Generación de comandos de ffmpeg y ffprobe para transcodificación, recorte, cambio de resolución, extracción de audio y generación de miniaturas o GIFs.
 - Procesamiento de imágenes con ImageMagick (redimensionado, conversión de formato, composición).
-- Procesamiento de audio con SoX (normalización, cambio de frecuencia de muestreo, conversión).
-- Lectura y escritura de metadatos con ExifTool.
-- Ejecución de tareas de varios pasos encadenando llamadas a la herramienta `run(cmd, foreach)`.
-- Soporte de tool calling en formato de función OpenAI.
-- Autoverificación limitada mediante ffprobe (comprueba propiedades del archivo generado, aunque no las contrasta de forma fiable con la petición original).
-- Capacidad de iteración en bucle hasta completar la tarea o dejar de invocar la herramienta.
+- Procesamiento de audio con SoX (normalización, conversión de frecuencia de muestreo, ajuste de volumen).
+- Manipulación de metadatos con ExifTool (lectura y escritura de etiquetas EXIF).
+- Ejecución de tareas de varios pasos encadenando llamadas a la herramienta `run`.
+- Tool calling en formato de función de OpenAI, con esquema publicado en `tool.json`.
+- Razonamiento multi-paso dentro de un bucle de agente con verificación mediante ffprobe.
+- Capacidad multilingüe: no disponible.
+- Modo de razonamiento extendido, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Generación automatizada de miniaturas y previews: el modelo recibe la descripción técnica del vídeo de entrada y emite los comandos de ffmpeg para extraer fotogramas o crear un GIF de duración determinada, con los parámetros de escala y tasa de fotogramas adecuados.
-- Normalización de audio en lotes: a partir de la descripción de los archivos (códec, frecuencia de muestreo, canales), el modelo construye comandos de SoX o ffmpeg para ajustar la sonoridad, remuestrear o convertir a mono, escribiendo los resultados en `out/`.
-- Conversión de formato y códec en pipelines de publicación: el modelo encadena ffprobe para inspeccionar el archivo y ffmpeg para transcodificar a H.264/AAC con la resolución y el bitrate solicitados, adecuado para preparar material antes de subirlo a una plataforma.
-- Extracción y edición de metadatos: con ExifTool, el modelo puede leer los metadatos de una imagen o vídeo y emitir los comandos para modificarlos o eliminarlos, útil en flujos de gestión de activos digitales.
-- Procesamiento de imágenes por lotes con ImageMagick: redimensionado, recorte, conversión de formato y aplicación de marcas de agua sobre conjuntos de imágenes descritos en el mensaje de usuario.
-- Automatización de tareas multimedia en entornos con recursos limitados: al tratarse de un modelo de 0,8B cuantizado a Q8_0 (834 MB), puede desplegarse en una GPU de consumo o incluso en CPU mediante llama.cpp, lo que permite integrarlo en servidores modestos o en estaciones de trabajo sin aceleradores dedicados.
-- Agente de mantenimiento de bibliotecas multimedia: combinado con un orquestador que liste los archivos disponibles, el modelo puede proponer y ejecutar operaciones de limpieza, estandarización de formatos o generación de derivados.
+- Generación automática de miniaturas y previews: el modelo recibe la descripción de un vídeo y produce el comando ffmpeg para extraer un fotograma o crear un GIF de duración concreta, verificando dimensiones y códec de salida.
+- Normalización de audio en lote: a partir de una lista de ficheros con sus propiedades (frecuencia, canales, duración), genera comandos SoX y ffmpeg para igualar loudness y formato de salida en un pipeline de publicación.
+- Conversión de formatos para distribución: transcodificación de vídeo H.264 a otros códecs o resoluciones con parámetros de calidad controlados, adecuado para plataformas que exigen especificaciones concretas.
+- Limpieza y estandarización de metadatos: uso de ExifTool para eliminar o reescribir etiquetas EXIF en lotes de imágenes antes de publicarlas, con verificación posterior de los cambios.
+- Automatización de tareas de accesibilidad: extracción de pistas de subtítulos o generación de versiones con pista de audio alternativa mediante comandos encadenados.
+- Integración en pipelines de CI/CD de medios: el modelo actúa como capa de traducción entre una interfaz conversacional y comandos de shell verificables, lo que permite automatizar tareas repetitivas de postproducción con validación de salida.
+- Asistente para operadores noveles: dado que devuelve comandos reales y sus resultados, sirve como herramienta de aprendizaje y borrador de comandos que el operador puede revisar antes de ejecutar en producción.
 
 ## Benchmarks y rendimiento
 
-Los resultados proceden de la model card y se obtuvieron ejecutando los comandos del modelo y comprobando los archivos de salida (duración, dimensiones, códecs, sonoridad, tamaño y metadatos), con decodificación greedy y una ejecución por tarea. Los intervalos de confianza de Wilson al 95 % figuran entre corchetes.
+Evaluación del autor con decodificación greedy, una ejecución por tarea e intervalos de Wilson al 95% entre corchetes. Las puntuaciones se obtienen ejecutando los comandos del modelo y comprobando los ficheros de salida (duración, dimensiones, códecs, loudness, tamaño y metadatos).
 
-| Modelo | Single-step (850) | Solo ffmpeg (542) | Multi-step (100) | Escritas a mano (45) |
+| Modelo | Un solo paso (850) | Solo ffmpeg (542) | Varios pasos (100) | Escritas a mano (45) |
 |---|---|---|---|---|
-| Qwen3.5-0.8B base | 3 %* | 2 %* | 0 % | 4 % |
-| V1: Qwen2.5-Coder-7B + datos públicos burak29 | 46 % [43–50] | 54 % | 14 % [9–22] | 69 % [54–80] |
-| Control: Qwen3.5-0.8B + datos burak29, misma receta | 35 % [32–38] | 34 % | 2 % [1–7] | 47 % [33–61] |
-| **Clipwright 0.8B (V2)** | **91 %** [88–92] | **87 %** | **46 %** [37–56] | 67 % [52–79] |
+| Qwen3.5-0.8B base | 3%* | 2%* | 0% | 4% |
+| V1: Qwen2.5-Coder-7B + datos públicos burak29 | 46% [43–50] | 54% | 14% [9–22] | 69% [54–80] |
+| Control: Qwen3.5-0.8B + datos burak29, misma receta | 35% [32–38] | 34% | 2% [1–7] | 47% [33–61] |
+| **Clipwright 0.8B (V2)** | **91%** [88–92] | **87%** | **46%** [37–56] | 67% [52–79] |
 
-\* Muestra aleatoria de 100 de las 850 tareas.
-
-La comparación con el control (misma base y misma receta, solo cambian los datos) muestra una mejora significativa en single-step y multi-step (prueba exacta pareada, p < 1e-11). En las 45 peticiones escritas a mano que ningún modelo vio durante el entrenamiento, el modelo empata con el V1 de 7B (67 % frente a 69 %) y resuelve 0 de las 5 tareas que solicitan varias salidas.
+\* Muestra aleatoria de 100 de las 850 tareas. La mejora del modelo frente al control es significativa en un solo paso y varios pasos (test exacto pareado, p < 1e-11).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 GB para el GGUF Q8_0 (834 MB de pesos más overhead de contexto); el adaptador PEFT sobre la base en fp16 requiere alrededor de 1,6 GB para los pesos más la caché KV.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para el GGUF Q8_0; para el adaptador PEFT en fp16, 4 GB o más. Funciona en RTX 4090, A100, H100 y GPUs de gama media sin problema por tamaño.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer con 2 GB o más de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.). También puede ejecutarse en CPU mediante llama.cpp.
-- Opciones de despliegue: llama.cpp (`llama-server -hf Ray1239/clipwright-0.8b:Q8_0 --jinja -c 32768`), y cualquier runtime compatible con PEFT para cargar el adaptador sobre Qwen3.5-0.8B. El modelo declara compatibilidad con endpoints (`endpoints_compatible`).
-- Latencia y throughput: no disponibles en la información proporcionada. El entrenamiento se realizó en una Colab L4 en 2 h 12 min para una época, pero no se publican métricas de inferencia.
+- VRAM estimada para inferencia: aproximadamente 1 GB con la cuantización Q8_0 (834 MB de pesos más overhead de contexto); en fp16 el modelo base ronda los 1,6 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para Q8_0; A100, H100 o RTX 4090 no son necesarias y ofrecen margen sobrado para contextos largos o lotes.
+- Cabe en GPU de consumo: sí, en GTX 1650, RTX 3050, RTX 4060 y superiores; también puede ejecutarse en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp (`llama-server`), con soporte de plantilla Jinja (`--jinja`); el adaptador PEFT puede cargarse sobre Qwen3.5-0.8B con las librerías de Hugging Face. vLLM, TGI y Ollama no están documentados en la información disponible.
+- Latencia y throughput: no disponibles. El entrenamiento en una L4 requirió 2 h 12 min para una época, pero no se publican cifras de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Single-step | Multi-step | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Un solo paso | Varios pasos | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Clipwright 0.8B (V2) | 772.845.888 | 32.768 | 91 % | 46 % | Apache 2.0 | Hugging Face (GGUF y PEFT) |
-| V1: Qwen2.5-Coder-7B + burak29 (Ray1239/ffmpeg-model) | ~7B | no disponible | 46 % | 14 % | no disponible | Hugging Face |
-| Control: Qwen3.5-0.8B + burak29 | 772.845.888 | no disponible | 35 % | 2 % | Apache 2.0 (base) | No distribuido como modelo independiente |
-| Qwen3.5-0.8B base | 772.845.888 | no disponible | 3 % | 0 % | Apache 2.0 | Hugging Face |
+| Clipwright 0.8B (V2) | 772.845.888 | 32.768 | 91% | 46% | Apache 2.0 | Hugging Face (GGUF y PEFT) |
+| V1: Qwen2.5-Coder-7B + burak29 | 7B | No disponible | 46% | 14% | No disponible | Hugging Face (mohammed-usmani/ffmpeg-model) |
+| Control: Qwen3.5-0.8B + burak29 | 0,8B | No disponible | 35% | 2% | No disponible | No disponible |
+| Qwen3.5-0.8B base | 0,8B | No disponible | 3% | 0% | No disponible | Hugging Face (Qwen/Qwen3.5-0.8B) |
 
-La comparativa se limita a los modelos evaluados en la model card. No se dispone de datos de otros modelos especializados en automatización multimedia con los que contrastar.
+La comparativa se limita a los modelos incluidos en la evaluación del autor; no se dispone de datos de otros especialistas en ffmpeg o automatización de medios.
 
 ## Limitaciones y advertencias
 
-- Los conjuntos de test single-step y multi-step son filas reservadas de los mismos generadores que los datos de entrenamiento, lo que favorece al modelo. En peticiones escritas a mano, empata con el V1 de 7B (67 % frente a 69 %) y falla en las 5 tareas que requieren varias salidas.
-- Las peticiones poco frecuentes son débiles: ante una solicitud de acelerar un vídeo y subir el tono de voz a la vez, mantuvo el tono sin cambios, rompió la tasa de fotogramas e informó de éxito.
-- La autoverificación mediante ffprobe no compara de forma fiable el resultado con la petición original; es necesario verificar las salidas de forma externa.
-- El modelo está entrenado con la sintaxis de ffmpeg 8; versiones anteriores pueden producir comandos incompatibles.
+- Los conjuntos de test de un solo paso y varios pasos son filas reservadas de los mismos generadores que los datos de entrenamiento, lo que favorece al modelo. En 45 peticiones escritas a mano que ningún modelo vio, empata con el V1 de 7B (67% frente a 69%) y resuelve 0 de las 5 tareas que piden varias salidas.
+- Las peticiones poco frecuentes son débiles: ante una petición de acelerar un vídeo y subir el tono de voz a la vez, mantuvo el tono sin cambios, rompió la tasa de fotogramas e informó de éxito.
+- La autocomprobación ejecuta ffprobe pero no compara de forma fiable el resultado con la petición; es necesario verificar las salidas manualmente.
+- Está entrenado con la sintaxis de ffmpeg 8; versiones anteriores pueden producir comandos incompatibles.
 - Ejecuta comandos de shell reales: debe desplegarse en un sandbox con `in/` de solo lectura y `out/` como único destino de escritura.
-- No se han publicado datos sobre sesgos, idiomas soportados ni comportamiento multilingüe.
-- Riesgo de alucinación en la descripción de resultados: el modelo puede reportar éxito en tareas que no ha completado correctamente, como demuestra el caso de la limitación anterior.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-0.8B tiene su propia licencia que debe verificarse por separado.
+- No se dispone de información sobre sesgos, cobertura idiomática ni comportamiento fuera del dominio multimedia.
+- Licencia Apache 2.0, que permite uso comercial; sin embargo, el modelo base Qwen3.5-0.8B debe verificarse por separado para confirmar la compatibilidad de licencias en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Ray1239/clipwright-0.8b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- V1 del autor (Qwen2.5-Coder-7B + datos burak29): https://huggingface.co/Ray1239/ffmpeg-model
+- V1 del autor (ffmpeg-model): https://huggingface.co/mohammed-usmani/ffmpeg-model

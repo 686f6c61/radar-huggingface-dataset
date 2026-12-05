@@ -2,105 +2,112 @@
 
 ## Resumen
 
-`fernandonpa22/gpt2-reuters-scratch` es un modelo de lenguaje causal de arquitectura GPT-2 entrenado desde cero (inicialización aleatoria, sin pesos preentrenados) sobre artículos de la agencia Reuters. Lo desarrolla el usuario `fernandonpa22` y se publica bajo licencia MIT en Hugging Face. Resuelve un problema acotado: disponer de un modelo pequeño, reproducible y de dominio específico para generar o completar texto con el estilo de la prensa económica y de agencia de finales de los años ochenta.
+GPT-2 Reuters Scratch es un modelo de lenguaje causal de tipo decoder-only con arquitectura GPT-2, entrenado desde inicialización aleatoria (sin pesos preentrenados) por el autor fernandonpa22 para la asignatura CS4681 de la University of Moratuwa. Se trata de un ejercicio académico de aprendizaje autosupervisado sobre un corpus periodístico concreto: el dataset `ingeniumacademy/reuters_articles`, compuesto por titulares y cuerpos de noticias de Reuters en inglés.
 
-El modelo tiene 30.713.856 parámetros, 6 capas, 6 cabezas de atención, dimensión de embedding 384 y una longitud de contexto de solo 256 tokens. Usa un tokenizador propio (`ingeniumacademy/gpt2-reuters-tokenizer`) con vocabulario de 52.000 tokens. El entrenamiento completo se realizó en 9,57 minutos (3.515 pasos) en fp16, lo que lo convierte en un experimento de bajo coste más que en un modelo de producción general.
+El modelo tiene 30.713.856 parámetros, 6 capas, 6 cabezas de atención, anchura 384 y una ventana de contexto de solo 256 tokens. El vocabulario es de 52.000 entradas mediante un tokenizador BPE a nivel de byte reutilizado del proyecto `ingeniumacademy/gpt2-reuters-tokenizer`. Su relevancia es exclusivamente didáctica: sirve para estudiar cómo se comporta un transformer pequeño entrenado sobre un corpus estrecho, no como herramienta de producción.
 
-Su relevancia es fundamentalmente didáctica y de nicho: sirve como referencia de pipeline completo (tokenizador propio, dataset curado, entrenamiento reproducible con semilla fija y curvas de pérdida publicadas) para quienes quieran entender el entrenamiento from-scratch de un transformer causal, o para tareas de generación de texto estilo newswire con requisitos de privacidad y despliegue muy ligeros.
+El entrenamiento se realizó durante 5 épocas y 3.515 pasos en una Tesla T4, en aproximadamente 9,57 minutos. El autor declara explícitamente que el modelo no debe usarse como fuente de hechos ni para producir o difundir contenido periodístico. La licencia es MIT y los pesos están en formato safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal decoder-only estilo GPT-2 (6 capas, 6 cabezas, embedding 384, embeddings atados) |
+| Arquitectura | Transformer decoder-only estilo GPT-2 (causal LM) |
 | Parametros totales | 30.713.856 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 256 tokens |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors en fp16/fp32; no se documentan versiones GGUF/AWQ/GPTQ) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan versiones GGUF ni cuantizadas) |
 | Idiomas soportados | inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`model.safetensors`) + `config.json` y ficheros de tokenizador |
+| Formato de pesos | safetensors |
+| Capas / cabezas / anchura | 6 / 6 / 384 |
+| Vocabulario | 52.000 tokens (BPE a nivel de byte) |
+| Dataset de entrenamiento | `ingeniumacademy/reuters_articles` (15.098 artículos tras limpieza) |
+| Tokens de entrenamiento | ~2,88 millones (split de train) |
+| Epocas / pasos | 5 épocas / 3.515 pasos |
+| Hardware de entrenamiento | Tesla T4 (CUDA), 9,57 minutos |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only clásico de tipo GPT-2 con 6 capas, 6 cabezas de atención, dimensión de embedding 384, dropout 0,1 y embeddings de entrada/salida atados. El contexto máximo es de 256 tokens y el vocabulario del tokenizador es de 52.000 entradas. No incorpora innovaciones como atención lineal, decodificación especulativa ni mezcla de expertos.
+El modelo es un `GPT2LMHeadModel` construido desde un `GPT2Config` con inicialización aleatoria: 6 capas transformer, 6 cabezas de atención, dimensión de modelo 384 y contexto máximo de 256 tokens. Usa el objetivo clásico de modelado de lenguaje causal (CLM), donde el target en la posición t es el token t+1, con máscara causal que impide ver tokens a la derecha. Se emplea un collator personalizado para evitar que el token EOS se sustituya por -100 cuando el pad id coincide con el EOS id.
 
-El entrenamiento se realizó con predicción del siguiente token sobre la concatenación de `title` + `body` del dataset `ingeniumacademy/reuters_articles`, con formato de prompt `<EOS>` + título + línea en blanco + cuerpo + `<EOS>`. Se aplicó una limpieza de datos que incluye eliminación de caracteres de control, reunificación de líneas cortadas, eliminación de artículos solo con título y de duplicados y solapamientos train/eval. Se usaron ventanas aleatorias de 256 tokens, 5 épocas, AdamW (beta2 0,95), learning rate 0,0005 con decaimiento coseno y 175 pasos de warm-up, weight decay 0,1, clipping de gradiente 1,0, batch efectivo de 16 secuencias, fp16 y semilla 42. El tiempo total de entrenamiento fue de 9,57 minutos (3.515 pasos, mejor checkpoint en el paso 3.515). No se documenta RLHF, DPO ni ajuste por instrucciones.
+Los datos provienen de `ingeniumacademy/reuters_articles`, con splits originales de 17.262 / 2.158 / 2.158 artículos. Tras limpieza (eliminación de caracteres de control, rejuntado de líneas con hard-wrap, eliminación de artículos solo-titular, duplicados y solapamientos con validación/test), el train queda en 15.098 artículos, 2.879.531 tokens y 11.248 bloques de 256 tokens. El texto completo de cada artículo es `title + línea en blanco + body`, con un token `<|endoftext|>` (id 0) al final. El entrenamiento muestrea ventanas aleatorias de 256 tokens del flujo de train, de modo que cada época ve contextos nuevos. No se documenta RLHF, DPO ni ajuste por instrucciones; es un modelo puramente autosupervisado de next-token prediction.
+
+No hay innovaciones técnicas destacables: no usa decodificación especulativa, atención lineal, MoE ni arquitecturas híbridas. La contribución es la reproducibilidad del pipeline sobre un corpus concreto y el análisis de errores.
 
 ## Capacidades
 
-- Generación de texto causal en inglés: continuación de artículos de agencia con estilo newswire de finales de los ochenta.
-- Completado de títulos y cuerpos de noticia a partir de un prompt con formato `<EOS>` + título.
-- Modelado del lenguaje de dominio: vocabulario y sintaxis propios de prensa económica y de agencia.
-- Generación de texto corto limitada a 256 tokens de contexto.
-- No dispone de tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- No tiene modo thinking, visión, audio ni capacidades multimodales.
-- Multilingüismo: no disponible; solo inglés.
-- No es un modelo ajustado por instrucciones: no sigue instrucciones ni mantiene conversaciones multi-turno de forma fiable.
+- Generación de texto en inglés con estilo periodístico, condicionada al corpus Reuters.
+- Predicción de siguiente token (top-1 37,3 % y top-5 54,7 % en test).
+- Continuación de titulares y cuerpos de noticias dentro de la ventana de 256 tokens.
+- Modelado de lenguaje causal puro; no hay modo de razonamiento ni de pensamiento explícito.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- Sin capacidades multimodales (no visión, no audio).
+- Multilingüe: no; solo inglés.
+- Sin ajuste por instrucciones: no sigue instrucciones de forma fiable.
 
 ## Casos de uso
 
-- Docencia y reproducción de pipelines from-scratch: sirve como ejemplo completo y verificable de entrenamiento de un transformer causal (tokenizador propio, dataset curado, curvas de pérdida y checkpoints publicados) para cursos y talleres de NLP.
-- Generación de titulares sintéticos de prensa económica: dado un cuerpo de texto breve, el modelo puede proponer titulares con el registro de agencia de los años ochenta, útil para aumentar datasets de entrenamiento de clasificadores de noticias.
-- Aumento de datos para clasificación de noticias financieras: generar variantes de artículos Reuters permite ampliar corpus etiquetados en tareas de detección de temas o sentimiento, con la ventaja de no depender de APIs externas.
-- Pruebas de infraestructura de inferencia: por su tamaño (30,7 M de parámetros) y su contexto de 256 tokens, es adecuado para validar despliegues de vLLM, TGI, llama.cpp u Ollama en entornos de CI antes de pasar a modelos mayores.
-- Prototipado de completado de texto en sistemas embebidos o de bajos recursos: cabe en CPU y en GPUs de gama muy baja, por lo que sirve para demos offline de generación de texto sin requisitos de hardware.
-- Investigación sobre estilos históricos del lenguaje periodístico: permite estudiar la distribución léxica y sintáctica de la prensa de agencia de la época mediante generación condicionada y análisis de perplejidad.
+- Docencia y estudio de aprendizaje autosupervisado: sirve para ilustrar cómo un transformer pequeño aprende distribuciones de lenguaje sobre un corpus estrecho y cómo se calculan perplejidad y precisión top-k.
+- Análisis de errores y dinámica de entrenamiento: útil para experimentos controlados sobre tokenización, tamaño de bloque y limpieza de datos, dado que el autor documenta métricas y ablaciones.
+- Generación de titulares sintéticos para pruebas de pipelines de NLP: se puede usar para producir texto de relleno con estructura periodística en entornos de test, nunca en producción editorial.
+- Reproducción de experimentos académicos: el repo incluye figuras y métricas que permiten replicar el entrenamiento en hardware modesto (una T4).
+- Benchmark de infraestructura: al ser tan pequeño, sirve para validar despliegues de `transformers` o `text-generation-inference` antes de pasar a modelos mayores.
+- Pruebas de tokenizadores BPE: útil para comparar el tokenizador de 52.000 entradas frente a alternativas sobre el mismo corpus.
+- Ejemplo educativo de licencia MIT y publicación de pesos: caso práctico de buenas prácticas de documentación de model cards.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son métricas de entrenamiento y evaluación del propio autor, no benchmarks estándar (MMLU, HumanEval, GSM8K, etc.).
+| Metrica | Valor |
+|---|---|
+| Test loss | 4,0241 |
+| Test perplexity | 55,93 |
+| Validation loss | 4,2257 |
+| Validation perplexity | 68,42 |
+| Next-token accuracy top-1 (test) | 37,3 % |
+| Next-token accuracy top-5 (test) | 54,7 % |
 
-| Split | Loss | Perplexity | Top-1 accuracy | Top-5 accuracy |
-|---|---|---|---|---|
-| Train (eval mode, subset) | 3,7405 | 42,12 | no disponible | no disponible |
-| Validation | 4,2257 | 68,42 | 33,8 % | 52,5 % |
-| Test | 4,0241 | 55,93 | 37,3 % | 54,7 % |
-
-Comparativa interna de configuraciones (Q4):
-
-| Run | Épocas | Batch efectivo | Capas | Embedding | Ventanas aleatorias | Val loss | Test loss | Val top-1 |
-|---|---|---|---|---|---|---|---|---|
-| ref | 5 | 16 | 6 | 384 | sí | 4,2257 | 4,0241 | 0,3384 |
-| epochs_2 | 2 | 16 | 6 | 384 | sí | 4,7083 | 4,4640 | 0,2933 |
-| batch_32 | 5 | 32 | 6 | 384 | sí | 4,2824 | 4,0676 | 0,3280 |
-
-No se han publicado resultados de benchmarks estándar en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las métricas anteriores son las únicas reportadas por el autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp16 (≈61 MB de pesos) y del orden de 0,2-0,4 GB en cuantizaciones de 4-8 bits, aunque no se publican versiones cuantizadas oficiales.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria; funciona sobradamente en RTX 3060, RTX 4090, A100 y H100, aunque el hardware queda enormemente sobredimensionado.
-- Cabe en cualquier GPU consumer e incluso en CPU: es viable en Raspberry Pi y en portátiles sin GPU dedicada.
-- Opciones de despliegue: transformers (librería nativa), text-generation-inference (etiqueta `text-generation-inference` en el repo) y endpoints compatibles; llama.cpp u Ollama requerirían conversión a GGUF, no publicada.
-- Latencia y throughput: no disponibles. Por el tamaño (30,7 M de parámetros) y el contexto de 256 tokens, se espera una latencia de milisegundos por token en GPU consumer, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: menos de 1 GB en fp32 (30,7 M de parámetros, ~123 MB de pesos) y en torno a 0,2-0,3 GB con overhead de activaciones y contexto de 256 tokens.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el propio autor entrenó en una Tesla T4.
+- Cabe holgadamente en GPU de consumo: GTX 1650, RTX 3050, RTX 4060, e incluso en CPU para inferencia interactiva.
+- Opciones de despliegue: `transformers` (librería nativa), `text-generation-inference` (el repo es endpoints_compatible), y potencialmente `llama.cpp` u `Ollama` si se convierte a GGUF, aunque no se publican pesos en ese formato.
+- Latencia y throughput: no disponible; por el tamaño, la latencia por token debería ser de milisegundos en GPU moderna, pero no hay cifras publicadas.
+- Entrenamiento reproducible en una sola T4 en menos de 10 minutos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| fernandonpa22/gpt2-reuters-scratch | 30,7 M | 256 | MIT | Hugging Face | Entrenado from-scratch en Reuters, solo inglés |
-| GPT-2 small (OpenAI) | 124 M | 1.024 | MIT | Hugging Face | Preentrenado en WebText, mucho más capaz y general |
-| DistilGPT-2 | 82 M | 1.024 | Apache 2.0 | Hugging Face | Destilado de GPT-2, mayor calidad que el modelo from-scratch |
-| GPT-2 medium | 355 M | 1.024 | MIT | Hugging Face | Alternativa de mayor tamaño para generación de texto general |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| GPT-2 Reuters Scratch | 30,7 M | 256 | MIT | Entrenado desde cero sobre Reuters; solo inglés; uso didáctico |
+| GPT-2 small (OpenAI) | 124 M | 1.024 | MIT | Preentrenado en WebText; mucho más capaz y multiuso |
+| DistilGPT-2 | 82 M | 1.024 | MIT | Destilado de GPT-2; mayor calidad que este modelo con menos parámetros que GPT-2 small |
+| GPT-2 medium | 355 M | 1.024 | MIT | Alternativa de mayor tamaño dentro de la familia GPT-2 |
 
-No se dispone de comparaciones de rendimiento publicadas frente a estos modelos en la información proporcionada; la comparación es únicamente estructural.
+La comparación con GPT-2 small, DistilGPT-2 y GPT-2 medium es la más natural por familia arquitectónica, pero conviene subrayar que este modelo no es comparable en calidad: está entrenado sobre un corpus mucho más pequeño (~2,9 M de tokens frente a decenas de miles de millones) y con un contexto cuatro veces menor.
 
 ## Limitaciones y advertencias
 
-- Corpus pequeño y de un solo dominio: solo artículos Reuters, con sesgo hacia el estilo y los temas de la prensa de agencia de finales de los ochenta.
-- Contexto muy corto (256 tokens): no permite conversaciones multi-turno ni documentos largos.
-- Modelo pequeño (30,7 M de parámetros): calidad de generación limitada; perplejidad de validación de 68,42 y precisión top-1 de 33,8 %.
-- Riesgo alto de alucinación: los números, nombres y datos generados no son factuales, tal como advierte el propio autor.
-- Solo inglés; no soporta castellano ni otros idiomas.
-- No está ajustado por instrucciones ni por preferencias humanas (sin RLHF/DPO): no sigue instrucciones de forma fiable.
-- Licencia MIT: permite uso comercial, pero el modelo no ofrece garantías de calidad para producción.
-- Sin versiones cuantizadas oficiales ni benchmarks estándar publicados; el rendimiento en tareas reales no está validado externamente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación de la comunidad.
+- Entrenado sobre un corpus estrecho (~2,9 M de tokens) y con solo 5 épocas: la calidad de generación es baja y la perplejidad en test es 55,93.
+- No debe usarse como fuente de hechos ni para producir o difundir contenido periodístico; el propio autor lo advierte.
+- Riesgo alto de alucinación y de reproducir artefactos del corpus (titulares en mayúsculas, terminaciones con "Reuter" y caracteres de control).
+- Ventana de contexto de solo 256 tokens: insuficiente para documentos largos o conversaciones multi-turno.
+- Solo inglés; sin capacidades multilingües.
+- Sin ajuste por instrucciones: no sigue instrucciones ni mantiene formato fiable.
+- Sin tool calling, sin agentes, sin multimodalidad.
+- Licencia MIT permite uso comercial, pero la calidad y el riesgo de desinformación desaconsejan cualquier uso en producción editorial.
+- El corpus original contiene duplicados y artículos solo-titular; el autor limpió el train, pero validación y test conservan artefactos.
+- No se publican pesos cuantizados ni versiones GGUF, lo que limita su uso en herramientas tipo llama.cpp u Ollama sin conversión previa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/fernandonpa22/gpt2-reuters-scratch
 - Dataset: https://huggingface.co/datasets/ingeniumacademy/reuters_articles
 - Tokenizador: https://huggingface.co/ingeniumacademy/gpt2-reuters-tokenizer
+- Paper de referencia GPT-2 (Radford et al., 2019): https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf
+- Documentación de transformers: https://huggingface.co/docs/transformers
+- Documentación de text-generation-inference: https://huggingface.co/docs/text-generation-inference

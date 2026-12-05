@@ -2,109 +2,115 @@
 
 ## Resumen
 
-`yolo26s-indoor-furniture-detection-tr` es un modelo de detección de objetos en tiempo real entrenado por Kenan Tabak sobre la arquitectura `yolo26s` (Ultralytics YOLO26 Small) dentro de la plataforma EVREN. Su propósito es identificar tres clases de mobiliario de interior —sofá, mesa y silla— en imágenes de 640 × 640 píxeles, con aplicación directa en robótica de interiores y visión artificial en entornos domésticos.
+El modelo `yolo26s-indoor-furniture-detection-tr` es un detector de objetos en tiempo real desarrollado por Kenan Tabak sobre la arquitectura YOLO26 Small de Ultralytics, entrenado específicamente para identificar mobiliario de interior (sofás, mesas y sillas) en imágenes de 640 × 640 píxeles. Se distribuye a través de Hugging Face con la librería Ultralytics y está pensado para aplicaciones de robótica de interior y visión por computador en contextos de habla turca e inglesa.
 
-El modelo se distribuye con pesos de 18,5 MB en formato PyTorch (`best.pt`), además de exportaciones a ONNX y TFLite, y declara soporte para turco e inglés. La model card reporta métricas muy dispares: un mAP@50 del 99,49 % y un F1 del 65,31 %, pero un AP@50 de la clase `Chair` del 0,00 %, lo que indica que el detector no aprende esa categoría en la validación publicada.
+El modelo resuelve una tarea acotada de detección con tres clases (`Sofa`, `Table`, `Chair`) y un peso muy reducido de 18,5 MB, lo que lo hace apto para despliegue en dispositivos con recursos limitados. Su relevancia actual radica en que combina un rendimiento declarado muy alto en la métrica mAP@50 (99,49 %) con formatos de exportación listos para producción (PyTorch, ONNX y TFLite), aunque los resultados publicados presentan inconsistencias internas que conviene revisar antes de adoptarlo.
 
-Es relevante ahora porque ejemplifica el ecosistema emergente de modelos YOLO de nueva generación entrenados sobre plataformas regionales (EVREN, Turquía) y publicados con licencia permisiva CC BY 4.0, lo que facilita su evaluación rápida en pipelines de robótica indoor, aunque las inconsistencias internas de sus métricas exigen validación propia antes de cualquier uso en producción.
+La ficha se basa exclusivamente en la información publicada en la model card y en el model-index del autor; los datos no verificados se señalan como tales y los que no aparecen se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `yolo26s` (Ultralytics YOLO26 Small), detector de objetos de una etapa |
+| Arquitectura | YOLO26 Small (`yolo26s`, Ultralytics) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 640 × 640 px) |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos PyTorch, ONNX y TFLite; no se documentan variantes cuantizadas) |
+| Longitud de contexto | no aplica (modelo de visión, entrada de 640 × 640 px) |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos PyTorch, ONNX y TFLite; no se detallan cuantizaciones) |
 | Idiomas soportados | tr, en (etiquetas y documentación) |
-| Licencia | CC BY 4.0 (los pesos se generaron con el framework Ultralytics `yolo26s`, licenciado AGPL-3.0) |
+| Licencia | CC BY 4.0 (pesos); framework Ultralytics bajo AGPL-3.0 |
 | Formato de pesos | PyTorch (`best.pt`), ONNX (`best.onnx`), TFLite (`best.tflite`) |
+| Tarea | Detección de objetos (object-detection) |
+| Clases | 3 (`Sofa`, `Table`, `Chair`) |
+| Resolución de entrada | 640 × 640 px |
+| Tamaño de pesos | 18,5 MB |
+| Dataset de entrenamiento | İç Mekan Sandalye, Koltuk ve Masa Mobilya Tespiti (3 Sınıf), v1.0, tipo `evren-grade-a` |
+| Entrenamiento | 50 épocas, mejor época 49; 0,056 GPU-horas en 1× NVIDIA H200 / A100; optimizador auto con Cosine LR y AMP |
+| Descargas en Hugging Face | 167 |
+| Tamaño del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura `yolo26s` de Ultralytics, un detector de objetos de una etapa basado en CNN con cuello de agregación multiescala y cabecera de predicción densa, propia de la familia YOLO. La entrada se estandariza a 640 × 640 píxeles y la salida son cajas delimitadoras con clase y confianza para tres categorías: `Sofa`, `Table` y `Chair`.
+El modelo emplea la arquitectura YOLO26 Small de Ultralytics, una familia de detectores de una sola etapa orientada a inferencia en tiempo real. La entrada se estandariza a 640 × 640 píxeles y la salida es un conjunto de cajas delimitadoras con clase y confianza para las tres categorías de mobiliario. No se documentan en la model card detalles sobre el backbone, la cabeza de detección ni innovaciones internas específicas de YOLO26 (por ejemplo, mecanismos de atención o asignación de etiquetas), por lo que esos aspectos quedan como no disponibles.
 
-El entrenamiento se realizó sobre el dataset `İç Mekan Sandalye, Koltuk ve Masa Mobilya Tespiti (3 Sınıf)` (v1.0, grado A según EVREN), con optimizador automático, programación de tasa de aprendizaje cosenoidal y precisión mixta (AMP) activada. La model card indica una duración de 0,056 GPU-horas sobre una NVIDIA H200 o A100, un tiempo extremadamente corto que sugiere un conjunto de datos pequeño o un número reducido de épocas efectivas; el mejor resultado se obtuvo en la época 49 de 50. No se documentan técnicas de aumento de datos, composición del dataset ni procesos de ajuste fino posteriores.
+El entrenamiento se realizó sobre el dataset `İç Mekan Sandalye, Koltuk ve Masa Mobilya Tespiti (3 Sınıf)` (versión 1.0, catalogado como `evren-grade-a`), con 50 épocas, optimizador automático, programación Cosine LR y precisión mixta automática (AMP). El coste declarado es de 0,056 GPU-horas en una NVIDIA H200 o A100. No se indica el número de imágenes del dataset, la composición de clases ni si hubo aumentación de datos o fases de ajuste fino adicionales.
 
 ## Capacidades
 
-- Detección de objetos en tiempo real de tres clases de mobiliario de interior: sofá (`Sofa`), mesa (`Table`) y silla (`Chair`).
-- Localización mediante cajas delimitadoras con puntuación de confianza por instancia.
-- Inferencia sobre imágenes individuales a 640 × 640 px con umbrales de confianza e IoU configurables.
-- Exportación a ONNX y TFLite para despliegue en entornos de borde y dispositivos móviles.
-- Integración nativa con la librería `ultralytics` en Python y CLI.
+- Detección de objetos en tiempo real para tres clases de mobiliario de interior: sofá, mesa y silla.
+- Procesamiento de imágenes RGB a resolución fija de 640 × 640 píxeles con umbrales configurables de confianza (`conf`) e IoU (`iou`).
+- Exportación a PyTorch, ONNX y TFLite, lo que permite despliegue en servidor, edge y dispositivos móviles.
+- Integración nativa con la librería Ultralytics mediante la clase `YOLO`, con API de Python y CLI.
 - Soporte de etiquetas y documentación en turco e inglés.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión multimodal, audio ni modo de razonamiento extendido, por tratarse de un detector puro.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión generativa, audio ni modo de pensamiento; se trata de un detector puro, no de un modelo generativo.
 
 ## Casos de uso
 
-- Robótica de interiores: un robot doméstico puede usar el modelo para localizar sofás, mesas y sillas en tiempo real y planificar trayectorias de navegación evitando obstáculos; el formato TFLite permite ejecutarlo en la propia unidad de cómputo del robot.
-- Inventario automatizado de mobiliario: en auditorías de oficinas o viviendas, el detector permite contar y clasificar mesas y sofás a partir de fotografías, reduciendo el trabajo manual de inventariado.
-- Asistencia a personas con discapacidad visual: integrado en una aplicación móvil con la cámara del teléfono, el modelo puede anunciar la presencia y posición de muebles cercanos en tiempo real.
-- Automatización de tareas de limpieza: un robot aspirador puede identificar sillas y mesas para rodearlas o ajustar su ruta, usando la salida de cajas para la planificación local.
-- Análisis de imágenes inmobiliarias: clasificación y localización automática de mobiliario en fotos de anuncios para etiquetado, búsqueda por contenido o generación de descripciones.
-- Prototipado rápido en visión artificial: gracias a su tamaño reducido (18,5 MB) y a los formatos ONNX/TFLite, sirve como base para experimentos de detección en entornos con recursos limitados.
-- Sistemas de realidad aumentada: superposición de información o elementos virtuales sobre muebles detectados en la escena captada por la cámara.
+- Robótica de interior: un robot móvil puede usar el modelo para localizar sofás, mesas y sillas en tiempo real y planificar trayectorias de navegación evitando obstáculos, gracias a su reducido tamaño (18,5 MB) y a la exportación ONNX/TFLite para cómputo en el propio robot.
+- Inventario automatizado de mobiliario: a partir de fotografías de viviendas u oficinas, el modelo permite contar y clasificar sofás, mesas y sillas para tasaciones, seguros o gestión de activos.
+- Asistencia a personas con discapacidad visual: integrado en una aplicación móvil con TFLite, puede describir la presencia y posición de mobiliario en el entorno cercano del usuario.
+- Domótica y hogar inteligente: un sistema de cámaras puede detectar la presencia de muebles para ajustar la iluminación, la climatización o activar rutinas de limpieza con robots aspiradora.
+- Verificación de montaje o entrega de muebles: el modelo puede comprobar en una imagen si los elementos esperados (mesa, sillas, sofá) están presentes y correctamente colocados tras una entrega o instalación.
+- Análisis de imágenes de catálogo inmobiliario: procesamiento por lotes de fotografías de anuncios para etiquetar automáticamente el mobiliario incluido y mejorar la búsqueda y filtrado.
+- Control de calidad en fabricación de muebles: detección de piezas en líneas de producción para verificar la presencia y posición de componentes antes del empaquetado.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden del `model-index` y de la model card del autor; no están verificados de forma independiente.
+Los datos siguientes proceden del model-index y de la model card del autor y no están verificados (`verified: false`). Se reproducen tal cual, incluidas las discrepancias internas.
 
-| Metrica | Valor declarado |
-|---|---|
-| mAP@50 (%) | 99,49 |
-| mAP@50-95 (%) | 0,00 en el model-index; 82,67 en la tabla de la model card (contradicción) |
-| Precision (%) | 96,71 |
-| Recall (%) | 99,33 |
-| F1 Score (%) | 65,31 |
-| Mejor época | 49 / 50 |
+| Metrica | Valor declarado | Notas |
+|---|---|---|
+| mAP@50 (%) | 99,49 | Coincide con la model card |
+| mAP@50-95 (%) | 0,00 en model-index; 82,67 en la model card | Discrepancia entre ambas fuentes |
+| F1 Score (%) | 65,31 | Coincide en ambas fuentes |
+| Precision (%) | 96,71 | Solo en la model card |
+| Recall (%) | 99,33 | Solo en la model card |
+| Mejor época | 49 / 50 | Solo en la model card |
 
-Rendimiento por clase en validación:
+Rendimiento por clase declarado en la model card:
 
 | Clase | AP@50 | Precision | Recall | F1 |
-|---|---|---|---|---|
-| `Sofa` | 99,50 % | 94,42 % | 100,00 % | 97,13 % |
-| `Table` | 99,46 % | 99,78 % | 97,83 % | 98,79 % |
-| `Chair` | 0,00 % | 0,00 % | 0,00 % | 0,00 % |
+|---|---:|---:|---:|---:|
+| Sofa | 99,50 % | 94,42 % | 100,00 % | 97,13 % |
+| Table | 99,46 % | 99,78 % | 97,126 % | 98,79 % |
+| Chair | 0,00 % | 0,00 % | 0,00 % | 0,00 % |
 
-No se han publicado resultados comparativos con otros modelos en la información disponible. Las métricas presentan inconsistencias internas (mAP@50-95 contradictorio entre secciones y F1 global del 65,31 % incoherente con las precisiones y recalls por clase), por lo que deben interpretarse con cautela.
+No se han publicado comparaciones con otros modelos en la información disponible. Las cifras por clase sugieren que la clase `Chair` no obtuvo detecciones válidas en la validación, lo que contradice el mAP@50 global del 99,49 % y el F1 del 65,31 %; conviene tratar estos resultados con cautela.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño de los pesos (18,5 MB) y la resolución de entrada (640 × 640), la huella es muy reducida, del orden de cientos de MB incluyendo activaciones y buffers.
-- GPU recomendadas: cualquier GPU moderna es suficiente; el autor cita NVIDIA H200 y A100 para el entrenamiento, pero para inferencia bastan GPUs de gama baja.
-- Compatibilidad con GPU de consumo: sí, cabe holgadamente en cualquier GPU de consumo actual (por ejemplo, RTX 3060, RTX 4060, RTX 4090) e incluso en iGPU y aceleradores de borde.
-- Opciones de despliegue: `ultralytics` en Python, exportación a ONNX Runtime, TensorFlow Lite para móviles y dispositivos embebidos; no se documenta soporte específico para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un detector de objetos).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; con un peso de 18,5 MB y entrada de 640 × 640, el consumo es muy bajo y cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: cualquier GPU moderna sirve; el autor cita NVIDIA H200 o A100 para el entrenamiento (0,056 GPU-horas), pero para inferencia son suficientes GPUs de gama media o incluso CPU.
+- Cabe en GPU de consumo: sí, en cualquier GPU con al menos unos pocos GB de VRAM (por ejemplo, RTX 3060, RTX 4060, RTX 4090); también es viable en CPU y en dispositivos móviles mediante TFLite.
+- Opciones de despliegue: Ultralytics (Python/CLI), ONNX Runtime, TensorFlow Lite; no se documenta soporte específico para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles; no se publican mediciones de FPS ni de latencia por imagen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Clases | Resolución | mAP@50 | Licencia | Formatos |
-|---|---|---|---|---|---|---|
-| `yolo26s-indoor-furniture-detection-tr` | YOLO26 Small | 3 (Sofa, Table, Chair) | 640 × 640 | 99,49 % (declarado) | CC BY 4.0 | PyTorch, ONNX, TFLite |
-| YOLOv8n / YOLO11n (Ultralytics, genéricos) | YOLO nano | 80 (COCO) | 640 × 640 | no disponible en esta ficha | AGPL-3.0 | PyTorch, ONNX, TFLite |
-| Detectores específicos de mobiliario indoor | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han publicado comparaciones con modelos alternativos en la información disponible. Como referencia cualitativa, podría compararse con otros detectores de la familia YOLO (por ejemplo, YOLOv8 o YOLO11 en variantes small) y con detectores genéricos como Faster R-CNN o DETR, pero no se dispone de datos de rendimiento de este modelo frente a ellos en la documentación proporcionada, por lo que la comparativa cuantitativa queda como no disponible.
 
-No se dispone de datos comparativos verificables con alternativas de la misma categoría en la información proporcionada; la comparación con los modelos genéricos de Ultralytics es cualitativa (mismo framework, distinto dominio y número de clases).
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| yolo26s-indoor-furniture-detection-tr | no disponible | 640 × 640 px | mAP@50 99,49 % (no verificado) | CC BY 4.0 (pesos) / AGPL-3.0 (framework) | Hugging Face |
+| Alternativas YOLO small | no disponible | 640 × 640 px típico | no disponible | AGPL-3.0 (Ultralytics) | GitHub / Hugging Face |
+| Detectores genéricos (Faster R-CNN, DETR) | no disponible | variable | no disponible | variable | variable |
 
 ## Limitaciones y advertencias
 
-- La clase `Chair` obtiene AP@50 = 0,00 % en validación: el modelo no detecta sillas de forma fiable pese a que la model card lo presenta como una de sus tres clases.
-- Inconsistencia interna de métricas: el mAP@50-95 figura como 0,00 en el `model-index` y como 82,67 en la tabla de la model card; el F1 global (65,31 %) no cuadra con las precisiones y recalls por clase. Las métricas no están verificadas (`verified: false`).
-- Entrenamiento extremadamente corto (0,056 GPU-horas, 50 épocas): riesgo alto de sobreajuste al dataset concreto y baja generalización a otras escenas, iluminaciones o ángulos.
-- Dominio muy restringido: solo tres clases de mobiliario de interior; no detecta otros objetos domésticos ni personas.
-- Riesgo de falsos positivos y negativos fuera de la distribución de entrenamiento; se recomienda validar con imágenes propias antes de desplegar.
-- Licencia de los pesos CC BY 4.0, pero el framework Ultralytics que los generó es AGPL-3.0; el uso comercial de los pesos puede requerir revisión legal sobre la licencia del framework subyacente.
-- Sin información sobre sesgos demográficos o geográficos del dataset de entrenamiento; al ser un dataset turco, puede no representar bien estilos de mobiliario de otras regiones.
-- No se documentan procesos de RLHF, DPO ni ajuste por preferencias (no aplicables a un detector, pero relevantes para contextualizar la ausencia de alineación).
-- Sin soporte documentado de cuantización más allá de las exportaciones ONNX/TFLite; la latencia real en hardware de borde no está medida.
+- El modelo está entrenado únicamente para tres clases de mobiliario de interior; no detecta otros objetos ni generaliza a categorías no vistas.
+- La clase `Chair` aparece con AP@50, precision y recall del 0,00 % en la tabla por clase de la model card, lo que indica que probablemente no funciona para sillas pese al mAP global declarado.
+- Existe una discrepancia entre el mAP@50-95 del model-index (0,00) y el de la model card (82,67); los resultados no están verificados y deben validarse de forma independiente.
+- El F1 declarado (65,31 %) es notablemente inferior a la precision (96,71 %) y al recall (99,33 %) reportados, lo que resulta incoherente y sugiere errores en el cálculo o en la transcripción de métricas.
+- Riesgo de alucinación: como detector, puede producir falsos positivos en imágenes con mobiliario ambiguo, oclusiones o iluminación adversa; no se documentan análisis de robustez.
+- Limitaciones de idioma: las etiquetas y la documentación están en turco e inglés; no se garantiza el rendimiento en otros contextos lingüísticos o culturales.
+- Restricciones de licencia: los pesos se publican bajo CC BY 4.0 (uso comercial permitido con atribución), pero el framework Ultralytics YOLO26 está bajo AGPL-3.0, lo que puede imponer obligaciones de copyleft al software que lo integre; conviene revisar la compatibilidad antes de un despliegue comercial.
+- No se documentan sesgos demográficos ni geográficos del dataset de entrenamiento, ni el número de imágenes, por lo que se desconoce su representatividad.
+- Para producción se recomienda validar el modelo en el dominio objetivo y comprobar especialmente la detección de sillas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kenantabak/yolo26s-indoor-furniture-detection-tr
-- Página del modelo en EVREN: https://evren.ssyz.org.tr/models/u19979974710e/ic-mekan-mobilya-tespiti
+- Página del modelo en la plataforma EVREN: https://evren.ssyz.org.tr/models/u19979974710e/ic-mekan-mobilya-tespiti
 - Dataset de entrenamiento en EVREN: https://evren.ssyz.org.tr/datasets/u19979974710e/ic-mekan-sandalye-koltuk-ve-masa-mobilya-tespiti-3-sinif
-- Perfil del autor en EVREN: https://evren.ssyz.org.tr/profile/u19979974710e
+- Perfil del autor en EVREN: https://evren.ssyz.org.tr/users/u19979974710e
 - Catálogo de datasets de visión por computador en turco: https://huggingface.co/datasets/kenantabak/evren-turkish-computer-vision-316-datasets
-- Framework Ultralytics (YOLO): https://github.com/ultralytics/ultralytics

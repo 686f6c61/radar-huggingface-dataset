@@ -2,121 +2,103 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-Mirage-oQ2e-mtp es un modelo de lenguaje y visión de tipo mezcla de expertos (MoE) publicado por el usuario nightmedia en Hugging Face. Se trata de un "merge" experimental construido con mergekit a partir de ocho modelos derivados de la familia Qwen3.6 (35B-A3B), entre ellos TerminalHorizon-35B-A3B, Qwen-AgentWorld-35B-A3B, Iris-mini, Thomson-1.0-Small y varias variantes del propio autor (Fable-Holo3.1, FSM, Brainwaves-Nex-Uncensored). El resultado es un checkpoint de aproximadamente 36.000 millones de parámetros totales con arquitectura `qwen3_5_moe` y pipeline `image-text-to-text`.
+Qwen3.6-35B-A3B-Mirage-oQ2e-mtp es un modelo de lenguaje de tipo merge experimental publicado por el usuario nightmedia en Hugging Face. Se construye a partir de la fusión de dos linajes principales (TerminalHorizon-35B-A3B y Brainwaves-Nex-Uncensored) y agrega componentes de modelos como Iris-mini, Thomson-1.0-Small, Qwen-AgentWorld-35B-A3B y variantes abliterated. La arquitectura subyacente es qwen3_5_moe, un transformer con mezcla de expertos, con 35.951.822.704 parámetros totales y un tamaño de repositorio de 14,1 GB en cuantización de 2 bits.
 
-El modelo está cuantizado en un formato propietario de 2 bits denominado oQ2e-mtp (aparentemente orientado a MLX/Apple Silicon, con soporte de decodificación multi-token predictiva, "mtp"), lo que reduce el peso del repositorio a 14,1 GB. La model card incluye métricas internas de perplejidad y de benchmarks ligeros (ARC, BoolQ, HellaSwag, OpenBookQA, PIQA, Winogrande) comparando distintas cuantizaciones, así como una tabla de rendimiento en tokens por segundo sobre hardware de Apple.
+El modelo se distribuye como un checkpoint de 2 bits (oQ2e-mtp) orientado a despliegue con memoria reducida, e incluye una tabla comparativa de cuantizaciones con métricas de perplejidad, memoria pico y tokens por segundo. Está etiquetado como image-text-to-text en el pipeline, aunque las capacidades multimodales no se detallan en la información disponible. Su licencia es Apache 2.0 y declara soporte para inglés, chino, japonés y español.
 
-Su relevancia es limitada y muy específica: se trata de un experimento de la comunidad centrado en compresión agresiva (2 bits) y en la fusión de adaptaciones de instrucción, razonamiento y agentes sobre una base Qwen3.6. No es un modelo oficial de Qwen ni cuenta con validación independiente; su interés principal reside en demostrar la viabilidad de ejecutar un MoE de ~36B en memoria muy reducida (19,58 GB de pico según el autor) manteniendo una perplejidad razonable (4,160 frente a 3,765 en bf16).
+La relevancia de esta ficha es acotada: se trata de un merge comunitario con fines de investigación y experimentación, con 207 descargas y sin likes, lo que sugiere un uso nicho. No se han publicado resultados de benchmarks estándar (MMLU, GSM8K) en la información disponible; solo se ofrecen métricas internas de la familia "brainwaves" y evaluaciones parciales en ARC-Challenge, TruthfulQA y HumanEval para las variantes oQ4e y oQ3e.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (`qwen3_5_moe`), multimodal image-text-to-text |
-| Parametros totales | 35.951.822.704 (~36B) |
-| Parametros activos | no disponible (la nomenclatura A3B sugiere ~3B activos, no confirmado en la informacion) |
+| Arquitectura | Transformer con mezcla de expertos (qwen3_5_moe) |
+| Parametros totales | 35.951.822.704 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | oQ2e-mtp (2 bits, formato del autor); la model card reporta variantes oQ2.5e, oQ2.7e, oQ3e, oQ4e, oQ6e, oQ8e, mxfp4, mxfp8, qx64-hi, qx86-hi y bf16 |
+| Tipos de cuantizacion | 2 bits (oQ2e-mtp); la model card referencia otras variantes: bf16, q8-hi, mxfp8, qx86-hi, oQ8e-mtp, q6-hi, qx64-hi, oQ6e-mtp, oQ4e-mtp, mxfp4, oQ3e-mtp, oQ2.7e-mtp, oQ2.5e-mtp |
 | Idiomas soportados | en, zh, ja, es |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers); el autor menciona tambien MLX |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es `qwen3_5_moe`, es decir, un transformer con mezcla de expertos de la familia Qwen3.5/3.6, con pipeline multimodal `image-text-to-text`. El checkpoint no se ha entrenado desde cero: es un merge (mediante mergekit) de ocho modelos, entre ellos `shunzou05/TerminalHorizon-35B-A3B`, `Qwen/Qwen-AgentWorld-35B-A3B`, `AllSpark-Research/Iris-mini`, `thomsonreuters/Thomson-1.0-Small`, `orcarouter/Nex-N2.5-mini-Uncensored`, `Jiunsong/SuperQwen-AgentWorld-35B-A3B-abliterated` y dos variantes propias del autor. La model card indica que el merge final combina TerminalHorizon-35B-A3B con Brainwaves-Nex-Uncensored.
+La arquitectura declarada es qwen3_5_moe, es decir, un transformer con capas de mezcla de expertos (MoE) sobre la familia Qwen 3.5/3.6. El modelo es un merge construido con mergekit a partir de dos linajes: shunzou05/TerminalHorizon-35B-A3B y nightmedia/Qwen3.6-35B-A3B-Brainwaves-Nex-Uncensored. A su vez, en la composición participan AllSpark-Research/Iris-mini, thomsonreuters/Thomson-1.0-Small, nightmedia/Qwen3.6-35B-A3B-Fable-Holo3.1, nightmedia/Qwen3.6-35B-A3B-FSM, Qwen/Qwen-AgentWorld-35B-A3B, orcarouter/Nex-N2.5-mini-Uncensored y Jiunsong/SuperQwen-AgentWorld-35B-A3B-abliterated.
 
-Los tags del repositorio mencionan destilación, chain-of-thought largo (long-cot), SFT, LoRA e instruction tuning, lo que sugiere que los modelos de origen incorporan datos de razonamiento y ajuste supervisado. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La innovación técnica destacable es la cuantización oQ2e-mtp con decodificación multi-token predictiva, que según las métricas del autor mantiene una perplejidad de 4,160 ± 0,026 (frente a 3,765 ± 0,023 en bf16) con un pico de memoria de 19,58 GB y 1726 tokens/s en su entorno de referencia. También se incluye una plantilla Jinja con toggle de razonamiento mediante los tags `<|think_on|>` y `<|think_off|>`.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. Las etiquetas del modelo mencionan distillation, reasoning, chain-of-thought, long-cot, sft, lora e instruction-tuned, lo que sugiere un pipeline de destilación y ajuste supervisado sobre el modelo base, pero no se aportan detalles cuantitativos. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal; el sufijo "mtp" aparece en el nombre de la cuantización, pero su significado no se explica en la model card.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento con chain-of-thought y modo "thinking" activable o desactivable mediante tags en el prompt.
-- Capacidades multimodales de entrada imagen-texto (pipeline `image-text-to-text`).
-- Generación de código y tareas de matemáticas y STEM (según tags del repositorio).
-- Soporte multilingüe para inglés, chino, japonés y español.
-- Orientación a agentes y escenarios de tipo AgentWorld (heredado de los modelos base).
-- Estilo "fable"/humorístico en algunas de las variantes fusionadas.
-- No se documenta explícitamente soporte de tool calling ni function calling en la información disponible.
+- Generación de texto conversacional e instruction-tuned, según las etiquetas del modelo.
+- Razonamiento con cadena de pensamiento (chain-of-thought) y cadenas largas (long-cot), con etiquetas think mencionadas en las etiquetas del autor.
+- Capacidades matemáticas y STEM, según las etiquetas math y stem.
+- Generación de código, respaldada por la etiqueta coding y por la evaluación en HumanEval de las variantes oQ3e y oQ4e.
+- Capacidades multilingües limitadas a inglés, chino, japonés y español.
+- Pipeline declarado image-text-to-text, aunque no se detallan las capacidades de visión en la información disponible.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada; el nombre del modelo base Qwen-AgentWorld sugiere orientación a agentes, pero no se confirma.
+- Modo thinking explícito: las etiquetas incluyen reasoning y long-cot, pero no se documenta un modo de pensamiento conmutable.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: el formato oQ2e-mtp está pensado para MLX y ocupa 19,58 GB de pico, por lo que puede ejecutarse en equipos con 32 GB de memoria unificada o superior, útil para prototipos de agentes en local.
-- Experimentación con cuantización extrema: sirve como banco de pruebas para evaluar la degradación de un MoE de ~36B a 2 bits frente a bf16 y mxfp4, con métricas de perplejidad y benchmarks ligeros ya publicadas por el autor.
-- Investigación sobre merging de modelos: permite reproducir y analizar el efecto de fusionar ocho checkpoints derivados de Qwen3.6 con mergekit, comparando las curvas de ARC, BoolQ, HellaSwag, OpenBookQA, PIQA y Winogrande.
-- Prototipado de asistentes conversacionales multilingües (en, zh, ja, es) en entornos con recursos limitados, aprovechando el toggle de razonamiento para alternar entre respuestas rápidas y respuestas con cadena de pensamiento.
-- Evaluación de pipelines multimodales imagen-texto en local, dado el pipeline declarado `image-text-to-text`, para tareas de descripción o razonamiento sobre imágenes sin depender de la nube.
-- Docencia y demostraciones de decodificación especulativa/multi-token (mtp): el checkpoint permite medir el impacto de mtp en throughput (hasta 1726 tokens/s reportados frente a 1697 en bf16).
+- Investigación sobre fusiones de modelos: el checkpoint permite estudiar el efecto de mergekit sobre un MoE de 35B y comparar las métricas "brainwaves" entre cuantizaciones, gracias a la tabla de perplejidad y memoria incluida.
+- Despliegue en hardware con memoria limitada: la variante oQ2e-mtp ocupa 19,58 GB de memoria pico según la model card, lo que permite ejecutar un modelo de 35B en GPUs de consumo alto o en estaciones de trabajo con menos de 24 GB.
+- Evaluación comparativa de cuantizaciones: la tabla de perplejidad y tokens por segundo (de 1697 tok/s en bf16 a 1726 tok/s en oQ2e-mtp) sirve para seleccionar el equilibrio entre calidad y memoria en un pipeline de inferencia.
+- Experimentación con modelos abliterated y sin censura: la inclusión de Nex-N2.5-mini-Uncensored y SuperQwen-AgentWorld-abliterated permite investigar el comportamiento de modelos con filtros reducidos, siempre con las cautelas éticas correspondientes.
+- Generación de código en entornos de prueba: la evaluación en HumanEval de las variantes oQ3e (95,7%) y oQ4e (96,3%) sugiere utilidad para tareas de autocompletado y generación de funciones en prototipos.
+- Respuesta a preguntas factuales: la evaluación en TruthfulQA (91,4% en oQ3e y 91,7% en oQ4e) indica un rendimiento razonable en preguntas de sentido común, aunque con tasas de omisión por límite de tokens.
+- Multilingüismo acotado: para aplicaciones en inglés, chino, japonés o español, el modelo puede gestionar conversaciones multi-turno, aunque no se documenta la longitud de contexto.
 
 ## Benchmarks y rendimiento
 
-Métricas internas publicadas por el autor (model card). La fila "Brainwaves" reporta precisión en ARC, ARC/e, BoolQ, HellaSwag, OpenBookQA, PIQA y Winogrande; no se especifica el protocolo exacto de evaluación.
+La model card incluye métricas internas de la familia "brainwaves" (arc, arc/e, boolq, hswag, obkqa, piqa, wino) por cuantización, además de perplejidad, memoria pico y tokens por segundo. Los resultados de oQ2e-mtp son: arc 0,657; arc/e 0,847; boolq 0,905; hswag 0,736; obkqa 0,430; piqa 0,813; wino 0,724. La perplejidad es 4,160 ± 0,026, la memoria pico 19,58 GB y la velocidad 1726 tokens/s.
 
-| Cuantizacion | ARC | ARC/e | BoolQ | HellaSwag | OpenBookQA | PIQA | Winogrande | Perplejidad | Memoria pico | Tokens/s |
-|---|---|---|---|---|---|---|---|---|---|---|
-| bf16 | no disp. | no disp. | no disp. | no disp. | no disp. | no disp. | no disp. | 3,765 ± 0,023 | 76,22 GB | 1697 |
-| oQ8e-mtp | 0,677 | 0,866 | 0,902 | no disp. | no disp. | no disp. | no disp. | 3,765 ± 0,023 | 43,71 GB | 1562 |
-| qx64-hi | 0,670 | 0,870 | 0,902 | no disp. | no disp. | no disp. | no disp. | 3,797 ± 0,023 | 36,91 GB | 1664 |
-| oQ6e-mtp | 0,676 | 0,868 | 0,904 | 0,770 | 0,452 | 0,821 | 0,712 | 3,766 ± 0,023 | 35,69 GB | 1614 |
-| oQ4e-mtp | 0,672 | 0,869 | 0,905 | no disp. | no disp. | no disp. | no disp. | 3,778 ± 0,023 | 27,64 GB | 1584 |
-| mxfp4 | 0,672 | 0,857 | 0,901 | 0,773 | 0,460 | 0,814 | 0,699 | 3,968 ± 0,025 | 25,33 GB | 1728 |
-| oQ3e-mtp | 0,677 | 0,865 | 0,905 | 0,767 | 0,464 | 0,826 | 0,719 | 3,827 ± 0,024 | 23,40 GB | 1673 |
-| oQ2.7e-mtp | 0,674 | 0,852 | 0,905 | no disp. | no disp. | no disp. | no disp. | 3,980 ± 0,025 | 21,06 GB | 1565 |
-| oQ2.5e-mtp | 0,657 | 0,845 | 0,905 | no disp. | no disp. | no disp. | no disp. | 4,045 ± 0,025 | 20,39 GB | 1697 |
-| oQ2e-mtp | 0,657 | 0,847 | 0,905 | no disp. | no disp. | no disp. | no disp. | 4,160 ± 0,026 | 19,58 GB | 1726 |
+| Benchmark | oQ4e-mtp | oQ3e-mtp |
+|---|---|---|
+| ARC-Challenge | 97,5% (1172 muestras) | 96,7% (1172 muestras, 1 omitida) |
+| TruthfulQA | 91,7% (817 muestras, 12 omitidas) | 91,4% (817 muestras, 17 omitidas) |
+| HumanEval | 96,3% (164 muestras, 3 omitidas) | 95,7% (164 muestras, 2 omitidas) |
 
-Benchmarks oMLX reportados para la variante oQ3e-mtp:
-
-| Benchmark | Muestras | Omitidas | Parcial | Precision |
-|---|---|---|---|---|
-| ARC_CHALLENGE | 1172 | 1 | 96,7% | 96,7% |
-| TRUTHFULQA | 817 | 17 | 92,9% | 91,4% |
-| HUMANEVAL | 164 | 2 | 96,9% | 95,7% |
-
-Comparativa con el modelo base Qwen3.6-35B-A3B-Instruct según el autor (mxfp8): ARC 0,581, ARC/e 0,757, BoolQ 0,892, HellaSwag 0,751, OpenBookQA 0,428, PIQA 0,803, Winogrande 0,688; perplejidad 5,138 ± 0,037.
+No se han publicado resultados de benchmarks estándar (MMLU, GSM8K, etc.) en la información disponible. Las cifras de ARC-Challenge, TruthfulQA y HumanEval corresponden a evaluaciones parciales de omlx.ai y solo están documentadas para oQ4e-mtp y oQ3e-mtp, no para la variante oQ2e-mtp de este repositorio.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 19,58 GB de pico para oQ2e-mtp; 23,40 GB para oQ3e-mtp; 27,64 GB para oQ4e-mtp; 35,69 GB para oQ6e-mtp; 43,71 GB para oQ8e-mtp; 76,22 GB para bf16.
-- GPU recomendadas: no disponibles de forma explícita; el formato oQ2e-mtp y la mención a MLX sugieren Apple Silicon (memoria unificada) como entorno de referencia. Para bf16 haría falta al menos una GPU de 80 GB (A100/H100).
-- Cabe en GPU de consumo: sí en el caso de oQ2e-mtp y oQ3e-mtp en GPUs con 24 GB (RTX 3090/4090) si el runtime lo soporta; el autor no confirma compatibilidad con CUDA para el formato oQ.
-- Opciones de despliegue: transformers (librería declarada), MLX (mencionado en tags); no se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 1726 tokens/s para oQ2e-mtp y 1697 tokens/s para bf16 en el entorno del autor (hardware no especificado); el throughput se mantiene sorprendentemente estable entre cuantizaciones (1562-1728 tokens/s).
+- VRAM estimada para inferencia: 19,58 GB de memoria pico para oQ2e-mtp según la model card; 23,40 GB para oQ3e-mtp; 27,64 GB para oQ4e-mtp; 76,22 GB para bf16.
+- GPU recomendadas: no se especifican modelos concretos en la información disponible. Por memoria, oQ2e-mtp podría caber en GPUs de 24 GB (RTX 4090, A10G, L4) y en Apple Silicon con memoria unificada suficiente; bf16 requeriría GPUs de 80 GB (A100, H100).
+- Cabe en GPU de consumo: sí, la variante oQ2e-mtp con 19,58 GB de memoria pico es compatible con GPUs de 24 GB, aunque el margen es ajustado.
+- Opciones de despliegue: transformers es la librería declarada; las etiquetas mencionan unsloth y mlx, lo que sugiere soporte para Unsloth y MLX. No se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: la model card reporta 1726 tokens/s para oQ2e-mtp, 1673 tokens/s para oQ3e-mtp, 1584 tokens/s para oQ4e-mtp y 1697 tokens/s para bf16, medidos en el entorno del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Qwen3.6-35B-A3B-Mirage-oQ2e-mtp | ~36B (MoE) | no disponible | apache-2.0 | Merge comunitario, cuantizado a 2 bits, orientado a MLX |
-| Qwen3.6-35B-A3B-Instruct (base) | ~36B (MoE) | no disponible | no disponible | Modelo oficial de referencia; perplejidad 5,138 en mxfp8 |
-| Qwen/Qwen-AgentWorld-35B-A3B | ~35B (MoE) | no disponible | no disponible | Uno de los modelos de origen, orientado a agentes |
-| shunzou05/TerminalHorizon-35B-A3B | ~35B (MoE) | no disponible | no disponible | Modelo de origen principal del merge |
+| Qwen3.6-35B-A3B-Mirage-oQ2e-mtp | 35,95B (MoE) | no disponible | Apache 2.0 | Hugging Face, 207 descargas |
+| Qwen3.6-35B-A3B-Instruct (base) | 35B (MoE) | no disponible | no disponible en la información | Referenciado como baseline en la model card |
+| Qwen3.6-35B-A3B-Brainwaves-Nex-Uncensored | 35B (MoE) | no disponible | no disponible en la información | Componente del merge |
+| TerminalHorizon-35B-A3B | 35B (MoE) | no disponible | no disponible en la información | Componente del merge |
 
-No se dispone de datos suficientes para comparar con alternativas externas a la familia Qwen3.6 (por ejemplo, otros MoE de ~30-40B de Mistral o DeepSeek) en términos de benchmarks homogéneos.
+No se dispone de datos de rendimiento comparables entre estos modelos más allá de las métricas "brainwaves" y de perplejidad incluidas en la model card. El baseline Qwen3.6-35B-A3B-Instruct presenta una perplejidad de 5,138 ± 0,037 en mxfp8 frente a 3,776 ± 0,023 del modelo fusionado en la misma cuantización, lo que sugiere una mejora en la modelación del lenguaje, aunque no se puede atribuir a capacidades específicas sin benchmarks estándar.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental y no oficial: es un merge comunitario sin validación independiente ni garantías de calidad.
-- La cuantización a 2 bits degrada la perplejidad (4,160 frente a 3,765 en bf16) y reduce la precisión en ARC (0,657 frente a 0,677 en oQ8e).
-- Riesgo elevado de alucinación, especialmente en el formato de 2 bits y en tareas de razonamiento largo.
-- Idiomas limitados a en, zh, ja y es; no se documenta cobertura adicional.
-- Longitud de contexto no documentada: no se puede asumir una ventana larga sin verificación empírica.
-- El formato oQ2e-mtp es propietario del autor y su compatibilidad con runtimes estándar (vLLM, llama.cpp, TGI) no está confirmada.
-- Algunos modelos de origen tienen nombres que sugieren ajustes "uncensored" o "abliterated", lo que puede implicar una menor alineación de seguridad.
-- Aunque la licencia es apache-2.0, conviene verificar las licencias de los ocho modelos de origen antes de uso comercial.
-- No se documentan sesgos específicos ni evaluaciones de seguridad.
+- Modelo experimental y merge comunitario: no es un lanzamiento oficial de Qwen ni de un laboratorio consolidado, y su robustez en producción no está validada.
+- Sin benchmarks estándar publicados: no hay resultados de MMLU, GSM8K ni otras evaluaciones ampliamente aceptadas en la información disponible.
+- Las evaluaciones de ARC-Challenge, TruthfulQA y HumanEval solo están documentadas para oQ3e-mtp y oQ4e-mtp, no para la variante oQ2e-mtp de este repositorio.
+- Riesgo de alucinación: no se documenta ninguna mitigación específica; la evaluación en TruthfulQA muestra tasas de omisión por límite de tokens (12 y 17 muestras en oQ4e y oQ3e respectivamente).
+- Longitud de contexto no documentada: no se puede garantizar el rendimiento en conversaciones de contexto largo.
+- Cobertura idiomática limitada a en, zh, ja y es; no se declara soporte para otras lenguas.
+- La inclusión de componentes abliterated y uncensored puede reducir los filtros de seguridad y aumentar el riesgo de generar contenido inapropiado.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene verificar las licencias de los modelos base y componentes del merge.
+- El pipeline declarado image-text-to-text no está respaldado por documentación sobre capacidades de visión en la información disponible.
+- El significado del sufijo "mtp" y de las etiquetas "Deckard(qx)" y "Fable" no se explica en la model card.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nightmedia/Qwen3.6-35B-A3B-Mirage-oQ2e-mtp
-- Plantilla de chat referenciada: https://huggingface.co/froggeric/Qwen-Fixed-Chat-Templates
-- Benchmark ARC_CHALLENGE (oMLX): https://omlx.ai/benchmarks/intelligence/vcdqpguq
-- Benchmark TRUTHFULQA (oMLX): https://omlx.ai/benchmarks/intelligence/3zij6idy
-- Benchmark HUMANEVAL (oMLX): https://omlx.ai/benchmarks/intelligence/3zij6idy
-- Modelo de origen TerminalHorizon: https://huggingface.co/shunzou05/TerminalHorizon-35B-A3B
-- Modelo de origen AgentWorld: https://huggingface.co/Qwen/Qwen-AgentWorld-35B-A3B
-- Modelo de origen Iris-mini: https://huggingface.co/AllSpark-Research/Iris-mini
-- Modelo de origen Thomson-1.0-Small: https://huggingface.co/thomsonreuters/Thomson-1.0-Small
-- Variante del autor Fable-Holo3.1: https://huggingface.co/nightmedia/Qwen3.6-35B-A3B-Fable-Holo3.1
-- Variante del autor FSM: https://huggingface.co/nightmedia/Qwen3.6-35B-A3B-FSM
-- Modelo de origen Nex-N2.5-mini-Uncensored: https://huggingface.co/orcarouter/Nex-N2.5-mini-Uncensored
-- Modelo de origen SuperQwen-AgentWorld-35B-A3B-abliterated: https://huggingface.co/Jiunsong/SuperQwen-AgentWorld-35B-A3B-abliterated
+- Benchmark ARC-Challenge oQ4e: https://omlx.ai/benchmarks/intelligence/at212qt2
+- Benchmark TruthfulQA oQ4e: https://omlx.ai/benchmarks/intelligence/0cfturoz
+- Benchmark HumanEval oQ4e: https://omlx.ai/benchmarks/intelligence/9203c64r
+- Benchmark ARC-Challenge oQ3e: https://omlx.ai/benchmarks/intelligence/vcdqpguq
+- Benchmark TruthfulQA oQ3e: https://omlx.ai/benchmarks/intelligence/3zij6idy
+- Benchmark HumanEval oQ3e: https://omlx.ai/benchmarks/intelligence/3zij6idy

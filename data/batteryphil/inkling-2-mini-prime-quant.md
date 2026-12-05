@@ -2,118 +2,96 @@
 
 ## Resumen
 
-Inkling-2-Mini-PRIME-Quant es una cuantización extrema del modelo base `thinkingmachines/Inkling-2-Mini`, desarrollado por Thinking Machines y distribuido en Hugging Face por el usuario `batteryphil`. Se trata de un transformer con arquitectura MoE (mixture of experts) y bucle de pasadas (looped transformer) de 26,4 mil millones de parámetros, donde 12 de las 24 capas físicas se ejecutan tres veces por token, dando lugar a 48 aplicaciones lógicas de capa. El objetivo de esta versión es hacer viable la inferencia íntegra en GPU de consumo de 12 o 16 GB, sin descarga a CPU, algo imposible con el checkpoint oficial.
+Inkling-2-Mini-PRIME-Quant es una cuantización agresiva del modelo base thinkingmachines/Inkling-2-Mini, un transformer con arquitectura MoE y bucle de tres pasadas (looped transformer) de 26,4 mil millones de parámetros desarrollado por Thinking Machines. La cuantización la publica el usuario batteryphil bajo el esquema propietario PRIME-Quant, que combina códecs de 2 bits (P2_G32, 2,50 bits por peso) y 4 bits (P4_G32, 4,50 bits por peso) con un runtime de decodificación fusionado escrito en Triton.
 
-El autor aplica una técnica propia denominada PRIME-Quant, que combina codebooks de escala con signo Prime-Harmonic de 2 bits (`P2_G32`, 2,50 bits por peso) y 4 bits (`P4_G32`, 4,50 bits por peso), junto con un runtime de decodificación fusionado en Triton y un motor de ejecución basado en grafos HIP/CUDA. Se ofrecen dos variantes: una de máxima compresión (8,83 GB, todos los bancos de expertos a 2 bits) y otra híbrida recomendada (10,87 GB) que promociona a 4 bits las ocho capas de mayor sensibilidad dentro del bucle.
+El objetivo es claro: hacer que un modelo que originalmente requiere 32 GB o más de VRAM (checkpoint NVFP4+MXFP8 de 20,16 GB, o 52,8 GB en BF16) pueda ejecutarse íntegramente en una única GPU de consumo de 12 o 16 GB, sin offload a CPU, a velocidades de 52 a 56 tokens por segundo. Se ofrecen dos variantes: `maxcomp` (8,83 GB, todo el MoE en 2 bits) y `loop_top8` (10,87 GB, con las ocho capas MoE más sensibles promovidas a 4 bits).
 
-La relevancia actual del modelo reside en que demuestra que un MoE de 26,4B con bucle puede ejecutarse a 52-56 tok/s en una GPU de 16 GB (Radeon RX 9060 XT, RDNA4) manteniendo una divergencia KL media de 0,0542 frente a la referencia BF16 y una concordancia Top-1 del 93,35%. La licencia es propietaria y restrictiva: gratuita para uso personal y con un umbral del 5% para uso comercial, lo que condiciona su adopción en producción.
+La relevancia actual radica en que demuestra que técnicas de cuantización extrema por debajo de 3 bits por peso, combinadas con runtimes especializados, permiten desplegar modelos MoE de gran tamaño en hardware asequible (AMD ROCm o NVIDIA CUDA), manteniendo una divergencia KL baja y una alta coincidencia Top-1 en generación de código.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con bucle de 3 pasadas en capas 6-17 (looped transformer) |
-| Parametros totales | 26,39B (26,4B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | hasta 16K en GPU de 16 GB (según variante y VRAM) |
-| Tipos de cuantizacion | PRIME-Quant 2-bit (`P2_G32`, 2,50 bpw) y 4-bit (`P4_G32`, 4,50 bpw); checkpoint base NVFP4+MXFP8 |
-| Idiomas soportados | inglés y multilingüe |
-| Licencia | `bartsch-personal-free-5pct-commercial` (gratuita personal, comercial hasta 5%) |
-| Formato de pesos | safetensors (`inkling2_mini_p2_looptop8.safetensors`, `inkling2_mini_p2_maxcomp.safetensors`) |
-| Parametros cuantizados | 99,85% (26,35B / 26,39B); 0,15% (40,2M) en BF16/FP32 |
-| Tamano en disco (loop_top8) | 10,87 GB |
-| Tamano en disco (maxcomp) | 8,83 GB |
-| Tamano del repo | 19,7 GB |
-| Libreria | transformers |
-| Pipeline | text-generation (image-text-to-text en tags) |
+| Arquitectura | Transformer MoE con bucle de 3 pasadas (looped transformer); 24 capas físicas, 12 capas centrales (L6-L17) ejecutadas 3 veces por token (48 aplicaciones lógicas) |
+| Parámetros totales | 26,39 mil millones (26,4B) |
+| Parámetros activos | no disponible (MoE con 128 expertos por capa; top-k no especificado en la información) |
+| Longitud de contexto | Hasta 16K tokens en GPU de 16 GB (variante loop_top8); 4K en GPU de 12 GB (variante maxcomp) |
+| Tipos de cuantización | P2_G32 (2,50 bpw, 2 bits con escala por grupo de 32) y P4_G32 (4,50 bpw, 4 bits con escala por grupo de 32); 99,85% de parámetros cuantizados, 0,15% en BF16/FP32 |
+| Idiomas soportados | Inglés y multilingüe |
+| Licencia | bartsch-personal-free-5pct-commercial (gratuita para uso personal, académico e investigación; 5% de participación en beneficios netos o compra directa para uso comercial) |
+| Formato de pesos | safetensors (dos checkpoints: `inkling2_mini_p2_looptop8.safetensors` de 10,87 GB y `inkling2_mini_p2_maxcomp.safetensors` de 8,83 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos (MoE) de 24 capas físicas, de las cuales las capas intermedias (L6 a L17, 12 capas) se ejecutan tres veces por token, generando 48 aplicaciones lógicas de capa. Cada capa MoE contiene 128 expertos, y el modelo incorpora además una torre ViT de 23 capas para entrada de imagen, mecanismos de atención con parámetros de sink por cabeza, posición relativa, una convolución corta de 4 taps y residuales de atención. La innovación estructural clave es el bucle de capas, que amplía la profundidad efectiva sin incrementar el número de parámetros físicos.
+El modelo base Inkling-2-Mini emplea una arquitectura de transformer con mezcla de expertos (MoE) y un mecanismo de bucle: de las 24 capas físicas, las 12 centrales (L6 a L17) se ejecutan tres veces por token, lo que produce 48 aplicaciones lógicas de capa. Cada capa MoE contiene 128 expertos. El modelo incluye además una torre de visión (ViT) de 23 capas, lo que habilita la modalidad image-text-to-text. La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-El proceso de cuantización PRIME-Quant, desarrollado por `batteryphil`, no entrena el modelo sino que comprime los pesos con codebooks Prime-Harmonic de escala con signo. La variante híbrida `loop_top8` mantiene a 2 bits los 16 bancos de expertos menos sensibles y promociona a 4 bits las ocho capas de mayor sensibilidad dentro del bucle (L5, L8, L9, L11, L12, L14, L15, L16). El runtime de decodificación está implementado íntegramente en Triton y se ejecuta mediante un único grafo HIP/CUDA, lo que reduce la sobrecarga de lanzamiento de kernels. No se dispone de información sobre el dataset de entrenamiento original, el número de tokens, ni sobre si hubo RLHF o DPO en el modelo base.
+La innovación principal de esta ficha es el esquema de cuantización PRIME-Quant. El 99,85% de los parámetros (26,35B de 26,39B) se comprimen con códecs de escala con signo: P2_G32 a 2,50 bits por peso y P4_G32 a 4,50 bits por peso. Solo el 0,15% (40,2M parámetros, 124,6 MB) permanece en BF16/FP32 por diseño: la compuerta `message_gate` de rango 64 del bucle (84,9 MB), los routers MoE (28,3 MB) y los parámetros de sink por cabeza, posición relativa, convolución corta de 4 taps, residual de atención y RMSNorm (11,4 MB). La variante `loop_top8` promueve las ocho capas MoE más sensibles del bucle (L5, L8, L9, L11, L12, L14, L15, L16) de 2 a 4 bits, lo que reduce a la mitad la divergencia KL media (de 0,1138 a 0,0542) a cambio de 2,04 GB adicionales de VRAM y una pérdida de solo el 3,6% de throughput. El runtime incluido está escrito en Triton puro con un motor de ejecución basado en grafos HIP/CUDA.
 
 ## Capacidades
 
-- Generación de texto conversacional y de prosa técnica en inglés y otros idiomas (multilingüe).
-- Generación y razonamiento sobre código, con especial énfasis en Python y C++ según la evaluación del autor.
-- Razonamiento matemático multi-paso, incluyendo expresiones con precedencia y semántica estricta.
-- Procesamiento de imagen y texto (image-text-to-text), gracias a la torre ViT de 23 capas del modelo base.
-- Soporte de tool calling y conversaciones con formato de herramientas (`inkling_chat_tool` evaluado en el informe).
-- Capacidad de razonamiento agéntico multi-paso, validada en el arena adversarial de compilador de hojas de cálculo y motor DAG.
-- Ejecución en GPU de consumo de 12 y 16 GB sin offload a CPU.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Generación de texto conversacional y razonamiento multi-turno.
+- Generación de código en Python y C++ con alta fidelidad respecto al modelo sin cuantizar (97,5% y 97,6% de coincidencia Top-1 en la variante loop_top8).
+- Procesamiento de imagen y texto (pipeline image-text-to-text, torre ViT de 23 capas).
+- Soporte multilingüe además del inglés.
+- Servidor API compatible con OpenAI integrado, con soporte de streaming SSE (`stream: true`), lo que permite conectarlo a clientes como Open WebUI, Cursor, Cline, Continue o SillyTavern.
+- Compatibilidad con tool calling y function calling a través de la interfaz OpenAI-compatible (no se detallan capacidades específicas de agentes en la información).
+- Ejecución en AMD ROCm y NVIDIA CUDA con el mismo runtime Triton.
 
 ## Casos de uso
 
-- Asistente de código en estación de trabajo local: el checkpoint `loop_top8` (10,87 GB) cabe en una GPU de 16 GB y ofrece 54 tok/s a 4K de contexto, suficiente para autocompletado y refactorización interactiva sin depender de la nube.
-- Generación de código en pipelines de CI/CD: la concordancia Top-1 del 97,5% en Python y 97,6% en C++ frente a BF16 permite usar el modelo para generar parches y tests en entornos con GPU modesta.
-- Compiladores y motores de reglas: el modelo fue evaluado en la generación de un compilador de hojas de cálculo con parser de fórmulas, detección de ciclos DFS y rollback transaccional, lo que lo hace adecuado para generar lógica de dominio con requisitos estrictos de precedencia y semántica.
-- Atención al cliente multilingüe autoalojada: con contexto de hasta 16K y soporte multilingüe, puede gestionar conversaciones multi-turno en una GPU de 16 GB, evitando costes de API.
-- Prototipado de agentes con tool calling: el formato `inkling_chat_tool` está evaluado explícitamente, lo que permite construir agentes que invocan funciones en local con latencia de decodificación de ~48-54 tok/s.
-- Inferencia sobre documentos con imagen: la torre ViT permite tareas image-text-to-text, como extracción de datos de capturas o tablas, en el mismo hardware de consumo.
-- Investigación en cuantización extrema: el modelo sirve como banco de pruebas reproducible para estudiar el impacto del 2-bit en capas con bucle, con informes de KLD y SNR por capa incluidos en el repo.
+- Asistencia de código en local: la variante loop_top8 mantiene un 97,5% de coincidencia Top-1 en Python respecto al modelo BF16, por lo que puede usarse como autocompletado o generación de código en un portátil con GPU de 16 GB, integrándose en editores mediante el servidor OpenAI-compatible.
+- Atención al cliente automatizada: con hasta 16K tokens de contexto en 16 GB de VRAM, el modelo puede gestionar conversaciones multi-turno con historial largo e instrucciones de sistema extensas sin offload a CPU.
+- Despliegue en estaciones de trabajo con GPU de consumo: la variante maxcomp de 8,83 GB cabe en GPUs de 12 GB y ofrece 56,2 tok/s, adecuada para prototipado rápido y demos interactivas en hardware asequible.
+- Análisis de documentos con imagen y texto: la torre ViT de 23 capas permite procesar capturas, diagramas o documentos escaneados junto con consultas textuales en un único modelo.
+- Investigación en cuantización extrema: sirve como referencia reproducible para estudiar el impacto de códecs de 2 y 4 bits en arquitecturas con bucles, con métricas publicadas de KLD, PPL y coincidencia Top-1.
+- Sustitución de API en pruebas de integración: al exponer un endpoint compatible con OpenAI en `http://127.0.0.1:8080/v1`, permite ejecutar pipelines de agentes o aplicaciones que esperan la API de OpenAI sin coste ni latencia de red.
+- Generación de código en C++ para proyectos con restricciones de privacidad: el 97,6% de coincidencia Top-1 en C++ permite usarlo en entornos air-gapped donde no se puede enviar código a servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-| Modelo / checkpoint | Disco y VRAM | Compresión vs BF16 | KLD media (1.849 tok) | PPL (ref = 2,1416) | Top-1 agree (global / Python / C++) | Decode (4K / 16K) | Cabe en |
-|---|---|---|---|---|---|---|---|
-| BF16 oficial (híbrido Xeon + GPU) | 52,8 GB (12,1 GPU + 40,7 RAM) | 1,00× | 0,0000 | 2,1416 | 100% | 2,62 tok/s (offload) | 64 GB+ |
-| NVFP4+MXFP8 oficial (Blackwell) | 20,16 GB | 2,62× | no disponible | no disponible | no disponible | OOM en 16 GB | 24-32 GB+ |
-| `loop_top8` (recomendado) | 10,87 GB | 4,86× | 0,0542 | 2,1542 (+0,0059) | 93,35% / 97,50% / 97,61% | 54,22 / 48,60 tok/s | 16 GB |
-| `maxcomp` | 8,83 GB | 5,98× | 0,1138 | 2,2143 (+0,0334) | 91,35% / 95,39% / 96,90% | 56,23 tok/s (4K) | 12 y 16 GB |
+Datos medidos en una AMD Radeon RX 9060 XT (16 GB GDDR6, 320 GB/s, gfx1200 RDNA4, ROCm 7.2 / PyTorch 2.14):
 
-Desglose por dominio del checkpoint `loop_top8` frente a BF16:
+| Modelo / checkpoint | VRAM en disco y residente | Compresión vs BF16 | KLD media (1.849 tokens) | PPL (ref = 2,1416) | Coincidencia Top-1 (global / Python / C++) | Decodificación (4K / 16K ctx) |
+|---|---|---|---|---|---|---|
+| BF16 sin cuantizar (híbrido CPU+GPU) | 52,8 GB (12,1 GB GPU + 40,7 GB RAM) | 1,00x | 0,0000 | 2,1416 | 100% | 2,62 tok/s (con offload) |
+| NVFP4+MXFP8 oficial | 20,16 GB | 2,62x | no disponible | no disponible | no disponible | OOM en 16 GB |
+| `loop_top8` (recomendado) | 10,87 GB | 4,86x | 0,0542 | 2,1542 (+0,0059 de pérdida) | 93,35% / 97,50% / 97,61% | 54,22 / 48,60 tok/s |
+| `maxcomp` | 8,83 GB | 5,98x | 0,1138 | 2,2143 (+0,0334 de pérdida) | 91,35% / 95,39% / 96,90% | 56,23 tok/s (4K) |
 
-| Dominio (n_tokens) | PPL BF16 | PPL loop_top8 | KLD loop_top8 | Top-1 loop_top8 |
-|---|---|---|---|---|
-| `python_code` (521) | 1,3042 | 1,3190 | 0,0217 | 97,50% |
-| `systems_cpp` (419) | 1,2216 | 1,2525 | 0,0181 | 97,61% |
-| `math_reasoning` (390) | 1,7601 | 1,8209 | 0,0437 | 93,59% |
-| `technical_prose` (216) | 6,9495 | 7,6525 | 0,1021 | 83,33% |
-| `inkling_chat_tool` (303) | 6,0739 | 5,3300 | 0,1395 | 87,13% |
-| Global (1.849) | 2,1416 | 2,1542 | 0,0542 | 93,35% |
-
-La relación señal-ruido por capa MoE es de 10,04-10,12 dB en las capas a 2 bits y 23,80-23,89 dB en las de 4 bits, con medias de 14,68 dB (`gate_up`) y 14,65 dB (`down`) en los 24 bancos. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: 8,83 GB en residente para `maxcomp` (cabe en 12 GB); 10,87 GB para `loop_top8` (cabe en 16 GB con hasta 16K de contexto).
-- GPU recomendadas: AMD Radeon RX 9060 XT (16 GB GDDR6, 320 GB/s, gfx1200 RDNA4, ROCm 7.2 / PyTorch 2.14) es la plataforma de referencia medida. El runtime Triton también funciona en NVIDIA CUDA.
-- GPU de consumo compatibles: 12 GB (RTX 3060 12 GB, RX 6700 XT) para `maxcomp`; 16 GB (RTX 4060 Ti 16 GB, RTX 4070 Ti Super, RX 9060 XT) para `loop_top8`.
-- GPU de datacenter: el checkpoint oficial NVFP4+MXFP8 requiere 24-32 GB+ (Blackwell, DGX Spark); BF16 requiere 64 GB+.
-- Despliegue: runtime Triton propio con grafo HIP/CUDA incluido; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Rendimiento: 54,22 tok/s a 4K y 48,60 tok/s a 16K para `loop_top8`; 56,23 tok/s a 4K para `maxcomp`. El BF16 con offload cae a 2,62 tok/s.
+- VRAM estimada: 8,83 GB para la variante maxcomp y 10,87 GB para loop_top8, sin offload a CPU.
+- GPU recomendadas: AMD Radeon RX 9060 XT (16 GB, gfx1200 RDNA4) como plataforma de referencia; cualquier GPU NVIDIA CUDA o AMD ROCm con al menos 12 GB de VRAM.
+- Cabe en GPU de consumo: sí, en GPUs de 12 GB (maxcomp) y 16 GB (loop_top8, con hasta 16K de contexto).
+- Opciones de despliegue: runtime propio `run_inkling2_prime.py` (Triton, grafos HIP/CUDA), modo interactivo de terminal y servidor API OpenAI-compatible integrado. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 56,23 tok/s (maxcomp a 4K), 54,22 tok/s (loop_top8 a 4K) y 48,60 tok/s (loop_top8 a 16K), medidos en la RX 9060 XT.
+- Requisitos de software: torch, triton, safetensors, huggingface-hub y transformers >= 5.24.0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | KLD / calidad | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | VRAM mínima | Licencia | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-PRIME-Quant `loop_top8` | 26,4B (MoE, 3 pasadas) | hasta 16K | KLD 0,0542; Top-1 93,35% | personal gratis, comercial 5% | 10,87 GB, GPU 16 GB |
-| Inkling-2-Mini-PRIME-Quant `maxcomp` | 26,4B (MoE, 3 pasadas) | 4K medido | KLD 0,1138; Top-1 91,35% | personal gratis, comercial 5% | 8,83 GB, GPU 12 GB |
-| Inkling-2-Mini oficial NVFP4+MXFP8 | 26,4B | no disponible | referencia de compresión 2,62× | licencia del modelo base | 20,16 GB, 24-32 GB+ |
-| Inkling-2-Mini oficial BF16 | 26,4B | no disponible | referencia exacta (PPL 2,1416) | licencia del modelo base | 52,8 GB, 64 GB+ |
+| Inkling-2-Mini-PRIME-Quant (loop_top8) | 26,4B (MoE) | 16K | 16 GB | Personal gratuita, 5% comercial | Cuantización 2/4 bits, runtime Triton propio, ROCm y CUDA |
+| Inkling-2-Mini NVFP4+MXFP8 (oficial) | 26,4B (MoE) | no disponible | 24-32 GB+ | no disponible | Checkpoint oficial de 20,16 GB, requiere Blackwell o DGX Spark |
+| Inkling-2-Mini BF16 (oficial) | 26,4B (MoE) | no disponible | 64 GB+ (híbrido CPU+GPU) | no disponible | 52,8 GB, 2,62 tok/s con offload |
 
-No se dispone de datos de benchmarks estándar para comparar con modelos de otros autores de tamaño similar; la comparativa se limita a las variantes del propio modelo base.
+No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia `bartsch-personal-free-5pct-commercial` es propietaria y restrictiva: el uso comercial solo es gratuito hasta un umbral del 5%, y debe revisarse el archivo `LICENSE` antes de cualquier despliegue en producción.
-- La cuantización a 2 bits degrada la prosa técnica (Top-1 del 83,33% y KLD de 0,1021) y el razonamiento matemático (93,59%), por lo que no es adecuada para tareas que exijan fidelidad alta en texto libre o cálculo.
-- El checkpoint `maxcomp` duplica la divergencia KL respecto a `loop_top8` (0,1138 frente a 0,0542) y reduce la concordancia Top-1 global al 91,35%.
-- El error de cuantización se amplifica tres veces por token en las capas con bucle, lo que hace que la elección de qué capas promocionar a 4 bits sea crítica.
-- El contexto máximo verificado es de 16K en 16 GB de VRAM; no se documenta comportamiento más allá de esa longitud.
-- El modelo está orientado principalmente al inglés; el soporte multilingüe no está cuantificado con métricas.
-- Riesgo de alucinación inherente al modelo base, agravado por la compresión extrema; no se han publicado evaluaciones de sesgo.
-- El runtime depende de Triton y de grafos HIP/CUDA; la compatibilidad con otros motores de inferencia no está garantizada.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria independiente.
+- La cuantización introduce pérdida de calidad medible: KLD media de 0,0542 (loop_top8) y 0,1138 (maxcomp), con una caída de perplejidad de 0,0059 y 0,0334 respectivamente frente al BF16.
+- La coincidencia Top-1 global cae al 93,35% (loop_top8) y al 91,35% (maxcomp), lo que implica divergencias en la generación libre aunque la fidelidad en código sea alta.
+- El contexto máximo práctico es de 16K en 16 GB de VRAM y de 4K en 12 GB; no se especifica la ventana nativa del modelo base.
+- La licencia no es de código abierto: el uso comercial con ánimo de lucro requiere un pago del 5% de los beneficios netos o una compra directa. Es imprescindible revisar el archivo LICENSE antes de un despliegue en producción.
+- El runtime incluido es específico (Triton con grafos HIP/CUDA) y no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI, lo que limita las opciones de escalado y servido estándar.
+- No se han publicado datos de sesgos, riesgo de alucinación ni evaluaciones de seguridad en la información disponible.
+- El rendimiento medido corresponde a una única GPU AMD (RX 9060 XT); el rendimiento en NVIDIA CUDA no se cuantifica en la model card.
+- El repositorio ocupa 19,7 GB porque contiene ambos checkpoints; la descarga selectiva por variante es necesaria para no duplicar espacio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/batteryphil/Inkling-2-Mini-PRIME-Quant
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Informe KLD `loop_top8`: `benchmarks/kld_looptop8.json` (incluido en el repo)
-- Informe KLD `maxcomp`: `benchmarks/kld_p2_maxcomp.json` (incluido en el repo)
-- Informe SNR por capa: `benchmarks/inkling2_looptop8_report.json` (incluido en el repo)
-- Arena adversarial de código: `benchmarks/test_spreadsheet_engine.py` (incluido en el repo)
-- Licencia: `LICENSE` (incluido en el repo)
+- Licencia: https://huggingface.co/batteryphil/Inkling-2-Mini-PRIME-Quant/blob/main/LICENSE

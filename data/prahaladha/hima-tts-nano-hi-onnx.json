@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 184,
+  "downloads_30d": 174,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -45,16 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Prahaladha/hima-tts-nano-hi-ONNX · Hugging Face",
-      "url": "https://huggingface.co/Prahaladha/hima-tts-nano-hi-ONNX",
-      "snippet": "hima-tts-nano-hi-ONNX hima-tts-nano-hi (Hindi text to speech, 62M parameters) converted to ONNX, for fast speech on any CPU (Windows, Linux, Mac), with no PyTorch. Same voices, same sound; int8 is smaller and faster, and read just as clearly in our checks."
-    },
-    {
-      "title": "Prahaladha/hima-tts-nano-hi · Hugging Face",
-      "url": "https://huggingface.co/Prahaladha/hima-tts-nano-hi",
-      "snippet": "hima-tts-nano-hi Hindi text to speech in a small model (62M parameters). It runs on a laptop CPU, faster than real time, and there are ONNX and MLX versions for even faster local use."
-    }
-  ]
+  "sources": []
 }

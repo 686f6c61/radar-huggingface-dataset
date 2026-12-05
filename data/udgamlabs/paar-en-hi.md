@@ -2,97 +2,100 @@
 
 ## Resumen
 
-Paar English → Hindi es un modelo de traducción automática neuronal especializado en la dirección inglés → hindi (devanagari), desarrollado por Udgam Labs. Se trata de un modelo Marian de 17,3 millones de parámetros, destilado a partir de IndicTrans2 dist-200M, que traduce frases de inglés a hindi con un consumo de recursos mínimo: el fichero int8 ocupa 17,7 MB y funciona en CPU convencional a unos 36 ms por frase en un núcleo de un Mac mini, o directamente en el navegador mediante transformers.js.
+Paar English → Hindi es un modelo de traducción automática neuronal especializado en la dirección inglés → hindi (devanagari), desarrollado por Udgam Labs. Se trata de un modelo Marian compacto de 17,3 millones de parámetros (17,1 millones según los pesos en safetensors) que ocupa apenas 17,7 MB en cuantización int8, lo que lo hace apto para inferencia offline en CPU convencional e incluso en navegador mediante transformers.js. Forma parte de una familia de doce modelos de traducción del inglés a lenguas índicas.
 
-El modelo forma parte de una familia de doce pares inglés → lengua índica (hindi, bengalí, maratí, telugu, tamil, gujarati, urdu, kannada, malayali, punyabí, odia y asamés) y está pensado para despliegues offline, en el borde (edge) y en entornos con recursos limitados, donde modelos de traducción de cientos de millones de parámetros no son viables. Su relevancia actual radica en que ofrece una alternativa ligera y de licencia Apache 2.0 para traducción inglés-hindi sin dependencia de servicios en la nube.
+El modelo se destiló a partir de IndicTrans2 dist-200M: aprendió a traducir a partir de frases en inglés que el modelo mayor había traducido previamente. El objetivo es ofrecer traducción de calidad razonable con un coste computacional mínimo, priorizando el despliegue en entornos con recursos limitados (dispositivos de borde, navegadores, aplicaciones sin conexión) frente a la máxima calidad posible.
 
-La arquitectura es un transformer encoder-decoder Marian clásico, con pesos disponibles en safetensors (fp32), CTranslate2 int8 y ONNX int8. El contexto de entrada está limitado a 127 piezas SentencePiece por frase, y el modelo está entrenado únicamente para traducción de una sola frase por invocación.
+Su relevancia radica en la combinación de tamaño reducido, licencia permisiva Apache 2.0 y múltiples formatos de despliegue (safetensors, CTranslate2 int8, ONNX para transformers.js), lo que facilita integrarlo en productos reales sin infraestructura GPU. No obstante, queda por detrás de alternativas mayores como indicMT o IndicTrans2 en métricas de calidad, y también de un modelo de tamaño similar como el de Firefox offline.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder Marian (MarianMTModel) |
+| Arquitectura | Marian (transformer encoder-decoder para traducción) |
 | Parametros totales | 17.170.688 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 127 piezas SentencePiece por frase (entrada truncada); salida hasta 200 tokens |
-| Tipos de cuantizacion | fp32 (safetensors), int8 (CTranslate2), int8 (ONNX para transformers.js) |
-| Idiomas soportados | inglés (en), hindi (hi) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Entrada truncada a 127 piezas SentencePiece; salida hasta 200 tokens nuevos |
+| Tipos de cuantizacion | fp32 (pesos originales), int8 (CTranslate2 y ONNX) |
+| Idiomas soportados | Inglés (en) → hindi (hi) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, CTranslate2 (ct2-int8), ONNX (onnx, int8) |
+| Formato de pesos | safetensors, CTranslate2 (int8), ONNX (int8) |
 
 ## Arquitectura y entrenamiento
 
-Paar English → Hindi emplea la arquitectura Marian, un transformer encoder-decoder estándar para traducción automática, con tokenización SentencePiece. El modelo fue destilado a partir de IndicTrans2 dist-200M: aprendió a partir de frases en inglés que IndicTrans2 dist-200M había traducido al hindi, lo que constituye una destilación de conocimiento (knowledge distillation) desde un modelo profesor de 211,8 millones de parámetros a un alumno de 17,3 millones. El dataset base citado es ai4bharat/IndicCorpV2.
+El modelo emplea la arquitectura Marian, un transformer encoder-decoder clásico para traducción automática, con tokenización SentencePiece. Cuenta con 17,3 millones de parámetros, un tamaño muy reducido en comparación con los modelos de traducción de referencia actuales. La decodificación evaluada por el autor es greedy (num_beams=1); la búsqueda por haz no se probó.
 
-No se especifican en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset de destilación ni si hubo etapas de RLHF o DPO (poco habituales en modelos de traducción Marian). La innovación técnica principal es la compresión extrema: un modelo de 17,3 M de parámetros que mantiene una calidad cercana a la de modelos entre 9 y 12 veces mayores, con builds int8 que se desvían solo 0,02 chrF++ (CTranslate2) y 0,16 chrF++ (ONNX) respecto a los pesos fp32 en los conjuntos de prueba evaluados.
+El entrenamiento se basa en destilación: el modelo aprendió a partir de frases en inglés que IndicTrans2 dist-200M (211,8 millones de parámetros) había traducido previamente al hindi. El conjunto de datos citado en la model card es ai4bharat/IndicCorpV2. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card menciona una receta de ajuste fino disponible en GitHub.
 
 ## Capacidades
 
-- Traducción de texto inglés → hindi (devanagari) frase a frase.
-- Generación de texto de traducción con decodificación greedy (num_beams=1); la búsqueda por haz (beam search) no fue evaluada por los autores.
-- Ejecución offline en CPU sin GPU, con latencia de aproximadamente 36 ms por frase en un núcleo de Mac mini.
-- Ejecución en navegador web mediante transformers.js con el build ONNX int8 (28,7 MB descargados una sola vez).
-- Integración con CTranslate2 para inferencia int8 de alto rendimiento en CPU.
-- Procesamiento por lotes (batch) de frases mediante la API de Transformers, CTranslate2 o transformers.js.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
-- Capacidad multilingüe limitada estrictamente al par inglés-hindi; no traduce otras lenguas.
+- Traducción de texto de inglés a hindi en escritura devanagari, una frase por entrada.
+- Inferencia offline en CPU convencional: aproximadamente 36 ms por frase en un núcleo de un Mac mini.
+- Ejecución en navegador mediante transformers.js con el build ONNX int8.
+- Despliegue ligero con CTranslate2 int8 en CPU.
+- Procesamiento por lotes (batch) mediante la API de Transformers y CTranslate2.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio.
+- Capacidad multilingüe limitada estrictamente al par inglés → hindi.
 
 ## Casos de uso
 
-- Traducción offline en dispositivos de borde: el modelo se ejecuta en CPU sin conexión a internet, con 17,7 MB en int8, lo que lo hace adecuado para aplicaciones de escritorio, kioscos o dispositivos IoT que necesiten traducir inglés a hindi sin enviar datos a la nube.
-- Traducción en el navegador: mediante transformers.js y el build ONNX int8, se puede integrar en una aplicación web que traduzca contenido inglés a hindi en el propio cliente, sin backend ni costes de servidor, con una descarga única de 28,7 MB.
-- Localización de interfaces y documentación: traducción de cadenas cortas de UI, mensajes de error y textos de ayuda en aplicaciones dirigidas al mercado hindi, procesando cada frase por separado y con latencia de decenas de milisegundos.
-- Atención al cliente automatizada: traducción de mensajes de usuarios en inglés a hindi en sistemas de soporte con recursos limitados, siempre que se dividan los párrafos en frases y se asuma la limitación de 127 piezas por entrada.
-- Preprocesamiento en pipelines de NLP: traducción de corpus ingleses a hindi como paso previo a análisis de sentimiento, indexación o búsqueda en aplicaciones multilingües, con la ventaja de un modelo pequeño que cabe en memoria junto con otros componentes.
-- Traducción en entornos con hardware restringido: despliegue en servidores sin GPU o en contenedores ligeros donde modelos de 200 M de parámetros no caben, usando CTranslate2 int8 con un rendimiento de ~36 ms/frase por núcleo.
-- Aplicaciones educativas o de aprendizaje de idiomas: generación de traducciones de referencia para frases inglesas en herramientas de estudio, con la advertencia de que las salidas no han sido revisadas por hablantes nativos.
+- Traducción de interfaz de usuario en aplicaciones web: el build ONNX int8 (28,7 MB descargados una sola vez) permite traducir cadenas de la interfaz al hindi directamente en el navegador, sin enviar texto a un servidor y funcionando sin conexión.
+- Traducción de correspondencia y correos electrónicos: con 36 ms por frase en CPU, puede procesar lotes de mensajes en un servidor modesto o en un portátil, traduciendo cada frase por separado tras dividir el párrafo.
+- Aplicaciones móviles o de escritorio sin conexión: el tamaño de 17,7 MB en int8 permite empaquetar el modelo dentro de la aplicación y ofrecer traducción local sin dependencia de red.
+- Preprocesado en pipelines de datos: traducción masiva de corpus en inglés al hindi en máquinas sin GPU, usando CTranslate2 int8 con procesamiento por lotes.
+- Atención al cliente en mercados de habla hindi: traducción de respuestas o mensajes de soporte en tiempo real en infraestructura de bajo coste, aceptando la menor calidad frente a modelos mayores.
+- Prototipado y demos educativas: el espacio de Hugging Face y la receta de ajuste fino en GitHub permiten experimentar con traducción neuronal sin recursos de GPU.
+- Traducción de documentación técnica o contenido web en procesos batch nocturnos donde el throughput importa más que la latencia por frase.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados por los autores emplean chrF++ (mayor es mejor), con NFC en ambos lados, el mismo harness y las mismas frases para todos los sistemas. Las diferencias son pareadas con 1.000 remuestreos bootstrap e intervalo de confianza del 95%. Medición entre el 3 y el 16 de noviembre de 2026. Los resultados de Paar corresponden a los pesos fp32; el build int8 está dentro de 0,07 chrF++ de ellos.
+Métricas chrF++ (mayor es mejor), medidas entre el 3 y el 16 de noviembre de 2026 con el mismo conjunto de frases para todos los sistemas. Las diferencias son pareadas con intervalos de confianza del 95 % (1.000 remuestreos bootstrap).
 
 | Conjunto de prueba (frases) | Paar (17,3M) | indicMT (153,8M) | IndicTrans2 dist-200M (211,8M) | Modelo offline de Firefox (17,1 MB) |
 |---|---:|---:|---:|---:|
 | FLORES+ devtest (1.012) | 55,49 | 56,92 (-1,43 [-1,89, -0,97]) | 58,60 | 58,13 (-2,64 [-3,07, -2,16]) |
 | IN22-Conv (1.503) | 44,92 | 47,22 (-2,30 [-2,83, -1,81]) | 48,79 | 46,79 (-1,87 [-2,36, -1,37]) |
 
-- IN22-Gen: 51,35 (dato parcial en la información disponible; la model card indica que se conservan las frases cuyos números sobreviven, sin más detalle).
-- El build CTranslate2 int8 se desvía 0,02 chrF++ de los pesos fp32 en FLORES+ y el 80% de sus traducciones son idénticas palabra por palabra.
-- El build ONNX int8 está dentro de 0,16 chrF++ de los pesos fp32 en ambos conjuntos de prueba.
+Notas del autor: el build CTranslate2 int8 queda a 0,02 chrF++ de los pesos fp32 en FLORES+ (el 80 % de las traducciones idénticas palabra por palabra); el build ONNX int8 está a 0,16 chrF++ de fp32 en ambos conjuntos. Las puntuaciones de Paar corresponden a los pesos fp32.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; el modelo fp32 ocupa aproximadamente 0,2 GB en disco y el build int8 17,7 MB (19,6 MB con vocabulario). En memoria, el modelo int8 requiere del orden de decenas de MB.
-- GPU recomendadas: no aplica; el modelo está diseñado para CPU. Cualquier GPU moderna podría ejecutarlo, pero no es su caso de uso previsto.
-- Cabe en cualquier GPU de consumo (RTX 4090, etc.) y en CPU convencionales; también en navegadores y dispositivos de borde.
-- Opciones de despliegue: Transformers (MarianMTModel), CTranslate2 (build ct2-int8), transformers.js (build ONNX int8 en navegador o Node), y potencialmente TGI o vLLM aunque no se documentan en la información disponible.
-- Latencia y throughput: aproximadamente 36 ms por frase en un núcleo de Mac mini con el build int8; en navegador, la descarga única de los ficheros int8 es de 28,7 MB.
+- VRAM: no requiere GPU; inferencia en CPU. El modelo fp32 ocupa aproximadamente 70 MB en memoria; el build int8, unos 17,7 MB (19,6 MB con vocabulario).
+- GPU recomendadas: no aplica; el modelo está pensado para CPU. Cualquier GPU moderna podría ejecutarlo, pero no aporta ventaja práctica.
+- Cabe en cualquier GPU de consumo e incluso en dispositivos de gama baja; también en navegador.
+- Opciones de despliegue: Transformers (PyTorch), CTranslate2 (int8, CPU), ONNX Runtime / transformers.js (navegador y Node), y el espacio de Hugging Face para pruebas.
+- Latencia: aproximadamente 36 ms por frase en un núcleo de un Mac mini con el build int8. Throughput estimado de decenas de frases por segundo por núcleo, según esa latencia; no se publican cifras adicionales.
+- En navegador, la descarga inicial del build int8 es de 28,7 MB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | chrF++ FLORES+ | chrF++ IN22-Conv | Licencia | Disponibilidad |
-|---|---:|---|---:|---:|---|---|
-| Paar English → Hindi | 17,3 M | 127 piezas/frase | 55,49 | 44,92 | Apache 2.0 | Hugging Face, CTranslate2, ONNX |
-| indicMT | 153,8 M | no disponible | 56,92 | 47,22 | no disponible | no disponible |
-| IndicTrans2 dist-200M | 211,8 M | no disponible | 58,60 | 48,79 | no disponible | no disponible |
-| Modelo offline de Firefox | 17,1 MB (tamaño de fichero) | no disponible | 58,13 | 46,79 | no disponible | Integrado en Firefox |
+| Modelo | Parámetros | Contexto / uso | chrF++ FLORES+ | chrF++ IN22-Conv | Licencia | Disponibilidad |
+|---|---|---:|---:|---:|---|---|
+| Paar English → Hindi | 17,3M | Frase a frase, 127 piezas de entrada | 55,49 | 44,92 | Apache 2.0 | Hugging Face, CTranslate2, ONNX |
+| indicMT | 153,8M | Beam 5 según su model card | 56,92 | 47,22 | No disponible en la información | No disponible en la información |
+| IndicTrans2 dist-200M | 211,8M | Modelo de referencia | 58,60 | 48,79 | No disponible en la información | No disponible en la información |
+| Modelo offline de Firefox | 17,1 MB | Greedy, como lo ejecuta Firefox | 58,13 | 46,79 | No disponible en la información | Integrado en Firefox |
 
-Paar es el modelo más pequeño de la comparativa (17,3 M de parámetros) y queda por detrás de los tres alternativas en chrF++, pero con diferencias moderadas: 1,43 puntos frente a indicMT (8,6 veces más grande) en FLORES+ y 2,64 puntos frente al modelo de Firefox en el mismo conjunto. Su ventaja principal es el tamaño reducido, la licencia Apache 2.0 y la disponibilidad de builds para CPU, CTranslate2 y navegador.
+Paar es el más pequeño y ligero de los cuatro, pero también el de menor calidad en ambas métricas. Frente a indicMT, que es unas 8,6 veces mayor en descarga, pierde 1,43 chrF++ en FLORES+ y 2,30 en IN22-Conv. Frente al modelo de Firefox, de tamaño similar, pierde 2,64 y 1,87 respectivamente.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al ser un modelo destilado de IndicTrans2, podría heredar sesgos de su profesor, pero no se detallan.
-- Riesgo de alucinación: en traducción automática, el riesgo se manifiesta como traducciones incorrectas o invenciones ante frases ambiguas, especialmente en textos largos o dominios especializados; los autores señalan que las salidas mostradas son sin editar e incluyen errores.
-- Limitaciones de contexto e idioma: entrada limitada a 127 piezas SentencePiece por frase; es necesario dividir párrafos en frases antes de la traducción. Solo traduce inglés → hindi; no soporta otras direcciones ni lenguas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones de los datos de destilación (IndicTrans2 y IndicCorpV2) para usos concretos.
-- Caveats para producción: la decodificación evaluada es greedy (num_beams=1); beam search no fue probado. Las traducciones de ejemplo no han sido revisadas por hablantes nativos. El modelo no soporta tool calling, agentes ni razonamiento multi-paso. El rendimiento en dominios especializados (legal, médico, técnico) no está documentado.
+- Calidad inferior a modelos mayores y a un modelo de tamaño similar (Firefox offline) en ambos conjuntos de evaluación.
+- Solo traduce del inglés al hindi; no soporta la dirección inversa ni otros idiomas.
+- Procesa una frase por entrada: es necesario dividir los párrafos en frases antes de traducir; las entradas se truncan a 127 piezas.
+- La decodificación evaluada es greedy; la búsqueda por haz no se probó, por lo que no hay garantías de rendimiento con otras estrategias.
+- Las traducciones de ejemplo de la model card son salidas sin editar, con errores incluidos, y ningún hablante nativo las ha revisado; se observan fallos de naturalidad (por ejemplo, traducciones literales de expresiones idiomáticas).
+- Riesgo de alucinación y de traducciones literales en frases ambiguas o expresiones coloquiales; el conjunto IN22-Conv muestra un rendimiento notablemente inferior al de noticias (FLORES+).
+- No se documentan sesgos específicos ni evaluación de sesgos en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero no se ofrece garantía alguna sobre la calidad en dominios especializados (legal, médico, técnico).
+- No soporta tool calling, agentes, visión ni audio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/udgamlabs/Paar-en-hi
-- Demo en navegador (Space): https://huggingface.co/spaces/udgamlabs/Paar
-- Código y receta de fine-tuning (GitHub): https://github.com/udgamlabs/paar
-- Modelos hermanos (en → bn, mr, te, ta, gu, ur, kn, ml, pa, or, as): disponibles en la misma organización de Hugging Face (https://huggingface.co/udgamlabs)
-- Dataset citado: ai4bharat/IndicCorpV2
-- Paper de referencia citado en los tags: arXiv:2305.16307
+- Modelo en Hugging Face: https://huggingface.co/udgamlabs/Paar-en-hi
+- Demo en el navegador: https://huggingface.co/spaces/udgamlabs/Paar
+- Código y receta de ajuste fino: https://github.com/udgamlabs/paar
+- Página del producto: https://udgamlabs.com/models/paar
+- Dataset citado: https://huggingface.co/datasets/ai4bharat/IndicCorpV2
+- Paper de referencia (arXiv:2305.16307): https://arxiv.org/abs/2305.16307
+- Modelos hermanos de la familia Paar: en-hi, en-bn, en-mr, en-te, en-ta, en-gu, en-ur, en-kn, en-ml, en-pa, en-or, en-as (en https://huggingface.co/udgamlabs)

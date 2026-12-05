@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 220,
+  "downloads_30d": 268,
   "trending_score": 0,
   "parameters": 29305498,
   "parameters_human": "29.3M",
@@ -51,11 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GRT-30M-LoRA ( MatterWaveAI/grt-30m-lora ) - Hugging Face",
-      "url": "https://huggingface.co/MatterWaveAI/grt-30m-lora",
-      "snippet": "GRT-30M-LoRA is the canonical Toroidal Low-Rank Adaptation (GRTRotationalLoRA) release for MatterWaveAI/grt-30m (29,305,498 base parameters, 0 nn.Linear layers, 0 nn.Conv1d layers)."
-    }
-  ]
+  "sources": []
 }

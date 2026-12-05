@@ -2,89 +2,121 @@
 
 ## Resumen
 
-Rockso 1.85B es un modelo de lenguaje en desarrollo publicado por el usuario independiente drrockso72 en Hugging Face. Se trata de un checkpoint intermedio de entrenamiento (step 20.206, 6.621.102.080 tokens de entrada procesados) de la ejecución `final_32_seed42_20261030`, guardado el 4 de noviembre de 2026. El modelo parte de la investigación y los recursos de Sapient Intelligence, en particular del dataset de pretraining RSI y el tokenizador BPE de 65.536 tokens de HRM-Text, aunque incorpora modificaciones arquitectónicas y de entrenamiento propias y no es un lanzamiento oficial de Sapient.
+Rockso 1.85B es un modelo de lenguaje de tipo PrefixLM con 1.846.878.764 parámetros únicos, publicado por el usuario drrockso72 en Hugging Face. Se trata de un "checkpoint soup" (promedio de pesos) de cuatro guardados intermedios del entrenamiento de Rockso V2, Iteración 2, espaciados 1.000 actualizaciones entre sí (pasos 131.000 a 134.000) y combinados al 25% cada uno en FP32. El resultado es un único modelo de evaluación, no un conjunto de cuatro modelos para hacer ensemble.
 
-La arquitectura es un transformer decoder-only tipo PrefixLM con 1.846.878.764 parámetros únicos, 32 capas, anchura 2.048, 32 cabezas de consulta y 8 cabezas KV (GQA), SwiGLU de anchura 6.832 y un contexto total de solo 2.048 tokens. El repositorio incluye el export nativo `model.pt` (3,7 GB), el tokenizador original, la configuración resuelta, la plantilla de chat y un archivo fuente con el entrenador y los kernels NorMuon.
+El modelo emplea una arquitectura PrefixLM nativa con 32 capas, anchura 2.048, 32 cabezas de consulta y 8 cabezas KV, SwiGLU de anchura 6.832, vocabulario de 65.536 tokens y una ventana de contexto de solo 2.048 tokens. Incorpora innovaciones como RoPE parcial, value embeddings, XSA, puertas de atención y MUDD en las capas 16 y 31 (indexadas desde cero). Construye sobre recursos abiertos de Sapient Intelligence, en particular HRM-Text, su dataset de pretraining RSI muestreado y su tokenizador BPE original.
 
-Su relevancia es fundamentalmente como snapshot de investigación reproducible: el autor publica hashes SHA-256, procedencia detallada, receta de entrenamiento (NorMuon con LR 0,007 y Adam con LR 0,0005) y validación estricta de carga en CPU. No se reclaman resultados de benchmarks para este checkpoint y el contexto de 2.048 tokens lo sitúa lejos de los modelos de producción actuales.
+La relevancia de esta ficha es doble: por un lado, documenta un modelo con resultados de benchmark nativos publicados (MMLU 51,67%, GSM8K 76,60% estricto, HumanEval 53,05% pass@1); por otro, advierte de que no existe compatibilidad plug-and-play con Transformers, vLLM ni llama.cpp, y de que la carga requiere un loader nativo propio. El checkpoint no incluye estado de optimizador ni de RNG, por lo que no sirve para reanudar entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only PrefixLM (32 capas, width 2048, 32 Q heads / 8 KV heads, SwiGLU width 6832) |
+| Arquitectura | PrefixLM nativa (transformer con prefijo bidireccional y generación causal) |
 | Parametros totales | 1.846.878.764 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | no disponible (solo se distribuye el checkpoint nativo en `model.pt`) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | `model.pt` (state dict nativo PyTorch, 3.694.628.377 bytes, SHA-256 `3ae65e9d3ad586738caf7375f29cbb9c011c35ab0fb25fe17027e7dd1ced8bb2`); no es un `PretrainedConfig` de Transformers |
+| Tipos de cuantizacion | No disponible (el export se almacena en sus dtypes originales; no se documentan cuantizaciones) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | .pt nativo (PyTorch); sin GGUF ni safetensors estándar |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only con convenciones PrefixLM (formato de instrucción/respuesta con frontera de atención explícita), 32 capas, dimensión oculta 2.048, 32 cabezas de atención de consulta y 8 cabezas KV (GQA con ratio 4:1), FFN SwiGLU de anchura lógica 6.832 (el padding FP8 de la GEMM del MLP a 6.912 no altera la anchura lógica) y vocabulario de 65.536 tokens procedente del tokenizador BPE original de Sapient, preservado byte a byte. Las embeddings están atadas (tied) y se conserva una proyección MUDD compartida. El export contiene 565 tensores de state dict con dtypes idénticos al checkpoint local completo.
+Rockso es un PrefixLM nativo: el prompt completo, incluido el token de fin de turno, se codifica como prefijo bidireccional, se congela esa frontera y la generación comienza inmediatamente después, con atención causal sobre los tokens de respuesta previos y sobre todo el prefijo. La arquitectura consta de 32 capas con anchura 2.048, 32 cabezas de consulta y 8 cabezas KV (GQA), SwiGLU de anchura 6.832, vocabulario de 65.536 tokens y contexto de 2.048 tokens. Emplea RoPE parcial, value embeddings, XSA, puertas de atención y MUDD en las capas 16 y 31 (indexadas desde cero).
 
-El entrenamiento usa una receta híbrida: optimizador NorMuon con LR 0,007 (momentum con rampa de 0,85 a 0,95 en 1.000 actualizaciones, sin multiplicador extra de forma, writeback estocástico en BF16 sin maestros FP32 persistentes para matrices) y Adam con LR 0,0005 (maestros y momentos de embeddings en FP32, writeback por conversión de dtype estándar). El checkpoint corresponde al step 20.206 con 6.621.102.080 tokens de entrada de entrenamiento. No se documentan detalles sobre composición del dataset más allá de la procedencia del corpus RSI muestreado de HRM-Text, ni sobre fases de RLHF o DPO.
+El entrenamiento parte de recursos de Sapient Intelligence: el dataset de pretraining RSI muestreado `sapientinc/hrm-text-rsi-sampled-20260923`, el modelo HRM-Text y su tokenizador BPE de 65.536 tokens. El contador de tokens de entrada del padre más reciente es de 43.909.120.000 tokens (no la suma de los cuatro padres). El checkpoint publicado es un promedio de pesos en FP32 de cuatro guardados separados 1.000 actualizaciones, almacenado en sus dtypes originales, sin estado de optimizador ni de RNG. No se documentan fases de RLHF o DPO en la información disponible.
 
 ## Capacidades
 
-- Generación de texto autoregresiva con formato PrefixLM de instrucción/respuesta mediante `chat_template.jinja` e `inference_contract.json` (incluye ID de parada de respuesta).
-- Razonamiento y generación condicionada a prompt dentro del contexto limitado de 2.048 tokens.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles (no se especifican idiomas).
-- No se documentan capacidades de visión, audio ni modo "thinking".
-- Carga y validación estructural en CPU mediante el loader portátil incluido, con verificación de bytes del tokenizador reubicado.
+- Generación de texto y respuesta directa a preguntas, con contrato de prompt específico basado en etiquetas especiales.
+- Razonamiento trabajado en modo `synth,cot` (cadena de pensamiento) con inicio de prompt distinto al de respuesta directa.
+- Matemáticas: GSM8K 76,60% estricto y MATH Algebra 67,50% estricto en subconjuntos locales.
+- Generación de código: HumanEval 53,05% pass@1 y MBPP 36,87% pass@1 (no EvalPlus).
+- Comprensión lectora: DROP (EM 78,10%), SQuAD (EM 88,90%) y CoQA (EM 59,30%).
+- Tool calling / function calling: pantalla local BFCL con 68,75% (66/96), incluyendo 54/80 llamadas requeridas correctas y 12/16 abstenciones correctas.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo de razonamiento: sí, mediante el prefijo `synth,cot` que activa respuestas con pasos intermedios.
+- Sin soporte documentado de visión, audio ni agentes multi-paso más allá del tool calling de un turno.
 
 ## Casos de uso
 
-- Investigación sobre recetas de entrenamiento: el repositorio incluye fuente del entrenador, kernels NorMuon, agrupación de Adam y contratos de datos, lo que permite reproducir y auditar la receta de optimización con los LR y rampas documentados.
-- Estudio de arquitecturas PrefixLM: útil para analizar el comportamiento de un modelo de 1,85B con frontera de atención explícita y GQA 4:1 en tareas de instrucción cortas.
-- Validación de pipelines de exportación y procedencia: el `model.provenance.json`, `SHA256SUMS` y `CPU_VALIDATION.json` sirven como caso de referencia para verificar integridad de checkpoints y cargas estrictas en CPU.
-- Experimentos de tokenización: al preservar byte a byte el tokenizador BPE de 65.536 tokens de HRM-Text, es adecuado para comparar el impacto del tokenizador en modelos pequeños.
-- Prototipado de prompts cortos: con 2.048 tokens de contexto, encaja en tareas de clasificación, extracción o generación breve donde no se requiera contexto largo.
-- Base para fine-tuning académico: 1,85B parámetros permiten ajuste en GPUs de gama alta única con cuantización o técnicas de memoria eficiente, aunque no se distribuyan pesos en formatos cuantizados.
+- Evaluación comparativa de modelos pequeños: el modelo publica 17 evaluaciones nativas con recuentos de ítems y protocolos, lo que permite reproducir y contrastar resultados frente a otros modelos de ~2B en MMLU, ARC, GSM8K o HumanEval.
+- Investigación sobre PrefixLM: su contrato de prompt con prefijo bidireccional y generación causal lo hace útil para estudiar diferencias entre atención bidireccional y causal en tareas de razonamiento y lectura.
+- Respuesta a preguntas extractivas sobre documentos cortos: con 2.048 tokens de contexto y resultados de SQuAD (EM 88,90%) y CoQA (EM 59,30%), encaja en pipelines de QA sobre pasajes acotados.
+- Razonamiento matemático de un paso: GSM8K 76,60% estricto con modo `synth,cot` y tope de generación de 1.280 tokens permite integrarlo en flujos de resolución de problemas aritméticos con verificación posterior.
+- Generación de código en entornos controlados: HumanEval 53,05% pass@1 y MBPP 36,87% pass@1 lo sitúan como candidato para autocompletado o generación de funciones simples en herramientas internas, no para producción crítica.
+- Tool calling en asistentes de un turno: la pantalla BFCL (68,75%) sugiere uso en selección de funciones y llamadas simples dentro de agentes ligeros, siempre con validación externa de argumentos.
+- Reproducción de experimentos de checkpoint soup: el repositorio incluye hashes de padres, receta de promedio, checksums y validación en CPU, útil para estudiar técnicas de fusión de pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que no se reclaman puntuaciones para este checkpoint.
+| Prueba | Ítems puntuados | Shots | Resultado nativo |
+|---|---:|---:|---|
+| MMLU (generate) | 14.042 | 0 | 51,67% |
+| MMLU (rank-best) | 14.042 | 0 | 52,09% |
+| MMLU (rank-space) | 14.042 | 0 | 52,40% |
+| ARC-Challenge | 1.000 | 5 | 71,10% |
+| ARC-Easy | 1.000 | 5 | 82,70% |
+| BoolQ | 1.000 | 0 | 80,60% |
+| HellaSwag | 1.000 | 0 | 42,00% |
+| PIQA | 1.000 | 0 | 67,90% |
+| SciQ | 1.000 | 5 | 96,60% |
+| SIQA | 1.000 | 5 | 65,40% |
+| WinoGrande | 1.000 | 5 | 61,50% |
+| GSM8K (subconjunto local) | 500 | 0 | 76,60% estricto; 77,40% laxo; 2,00% inválidos |
+| MATH Algebra (subconjunto local) | 120 | 0 | 67,50% estricto; 5,83% inválidos |
+| HumanEval | 164 | 0 | 53,05% pass@1 |
+| MBPP | 499 | 0 | 36,87% pass@1 |
+| DROP | 1.000 | 3 | EM 78,10%; F1 80,99% |
+| SQuAD | 1.000 | 5 | EM 88,90%; F1 92,27%; recall 93,00% |
+| CoQA | 1.000 | 0 | EM 59,30%; F1 65,54%; recall 63,00% |
+| BFCL (pantalla local) | 96 | 0 | 68,75% (66/96) |
+
+Los resultados son evaluaciones nativas guardadas para este soup exacto, no reejecutadas ni seleccionadas por puntuación durante el empaquetado. En MMLU y ARC, `generate` es la letra de respuesta generada; `rank-best` y `rank-space` son lecturas separadas del evaluador, no un oráculo por pregunta. Las matemáticas son zero-shot `synth,cot` con tope de 1.280 tokens; el código es greedy `synth,cot`, zero-shot, con tope de 512 tokens y no es EvalPlus. BFCL es una pantalla local de un turno, no un resultado oficial de leaderboard.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16/FP16: en torno a 3,7 GB solo para pesos, más activaciones y caché KV (32 capas, 8 cabezas KV, dimensión de cabeza 64, contexto 2.048), lo que en la práctica requiere aproximadamente 5-6 GB en FP16.
-- En FP32 los pesos ocuparían unos 7,4 GB, elevando el requisito a ~9-10 GB.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM en FP16 (RTX 3060 Ti, RTX 4060 Ti, RTX 3070, RTX 4070, A10, L4). Para FP32, se recomienda 12 GB o más (RTX 3060 12 GB, RTX 4070 Ti, A100).
-- Cabe en GPUs de consumo: sí, en modelos con 8 GB o más en FP16, siempre que se use el loader nativo.
-- Opciones de despliegue: no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI; el repositorio incluye un loader portátil propio y un archivo fuente con el código del modelo, por lo que el despliegue requiere usar dicho código nativo.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 1,85B parámetros, en FP16 rondaría 3,7 GB de pesos más activaciones y caché KV (32 capas, 8 cabezas KV, contexto 2.048), por lo que se estima un rango de 6-10 GB en FP16, aunque es una estimación no confirmada por el autor.
+- GPU recomendadas: no disponibles; el loader documentado es exclusivamente de CPU (`load_checkpoint_cpu.py`), que verifica el modelo, el tokenizador y los IDs de prompt, pero no genera texto.
+- Cabe en GPU consumer: previsiblemente sí en tarjetas con 8-12 GB o más, pero no hay compatibilidad declarada con ningún runtime estándar.
+- Opciones de despliegue: no se reclama compatibilidad plug-and-play con Transformers, vLLM ni llama.cpp. El repositorio incluye un archivo de código fuente (`rockso_current_source_2026-11-02.zip`) con el código y el tokenizador correspondientes.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Rockso 1.85B | 1,85B | 2.048 | no disponible | `model.pt` nativo | Checkpoint de investigación en HF |
-| Qwen2.5-1.5B | 1,54B | 32.768 | Apache 2.0 | safetensors, GGUF | Producción, amplio ecosistema |
-| Llama 3.2 1B | 1,24B | 131.072 | Llama 3.2 Community | safetensors, GGUF | Producción, amplio ecosistema |
-| SmolLM2-1.7B | 1,71B | 8.192 | Apache 2.0 | safetensors, GGUF | Producción, amplio ecosistema |
+| Modelo | Parámetros | Contexto | MMLU | HumanEval | Licencia | Disponibilidad |
+|---|---:|---:|---:|---:|---|---|
+| Rockso 1.85B | 1,85B | 2.048 | 51,67% | 53,05% pass@1 | No disponible | Pesos .pt nativos con loader propio |
+| Alternativas de ~2B | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación se limita a parámetros, contexto y disponibilidad, ya que no hay benchmarks publicados para Rockso 1.85B que permitan contrastar calidad. Frente a las alternativas, su contexto de 2.048 tokens es entre 4 y 64 veces menor y carece de formatos cuantizados y soporte en frameworks estándar.
+No se dispone de datos verificables de modelos comparables en la información proporcionada, por lo que no se ofrece una comparativa cuantitativa adicional. Cualquier comparación con modelos de tamaño similar debe hacerse con cautela, dado que los resultados de Rockso proceden de evaluaciones nativas con prompts y reglas de puntuación propios.
 
 ## Limitaciones y advertencias
 
-- Checkpoint intermedio de entrenamiento: no es un modelo final y no se han publicado evaluaciones de calidad.
-- Contexto muy limitado (2.048 tokens), insuficiente para muchas tareas de producción con documentos largos o conversaciones multi-turno extensas.
-- No es un checkpoint reanudable: no incluye optimizador, pesos maestros, estado RNG ni cursor de datos consumidos.
-- Licencia no especificada: no se puede asumir uso comercial permitido; conviene contactar con el autor antes de cualquier despliegue productivo.
-- Idiomas soportados no documentados, lo que impide garantizar comportamiento en castellano u otras lenguas.
-- No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI, ni pesos en GGUF o safetensors; la integración requiere el loader nativo.
-- Riesgo de alucinación y sesgos: no evaluados ni documentados por el autor.
-- El repositorio depende de recursos de terceros (dataset y tokenizador de Sapient/HRM-Text); el autor aclara que no existe afiliación ni respaldo por parte de Sapient.
-- El archivo fuente publicado corresponde al snapshot del 2 de noviembre de 2026, no al checkpoint actual del 4 de noviembre; para este último deben usarse los hashes y el provenance de la raíz.
+- Contexto muy limitado: 2.048 tokens, insuficiente para documentos largos, conversaciones multi-turno extensas o bases de código grandes.
+- Sin compatibilidad con el ecosistema estándar: no hay soporte declarado para Transformers, vLLM ni llama.cpp; la integración requiere el código fuente y el loader nativos.
+- Contrato de prompt estricto: es obligatorio codificar el prompt completo (incluido el token de fin de turno, ID 3) como prefijo bidireccional y detener la generación en el token ID 7, no en el EOS genérico (ID 1). Sustituir el formato por el de Qwen o usar prefill totalmente causal invalida el comportamiento esperado.
+- Licencia no disponible: no se especifican términos de uso comercial, por lo que no debe asumirse permiso para producción sin aclaración del autor.
+- Idiomas no documentados: se desconoce la cobertura multilingüe real.
+- Riesgo de alucinación: no se documentan evaluaciones de veracidad ni tasas de alucinación; los resultados de BoolQ (80,60%) y HellaSwag (42,00%) sugieren un rendimiento moderado en sentido común.
+- Resultados no comparables directamente: las métricas de matemáticas y código usan subconjuntos locales y protocolos propios, no los harness oficiales (no es EvalPlus); BFCL es una pantalla local, no un leaderboard oficial.
+- Checkpoint no reanudable: no contiene estado de optimizador ni de RNG, por lo que no sirve para continuar el entrenamiento.
+- Sesgos conocidos: no documentados en la información disponible.
+- Validación en CPU limitada: el loader solo verifica la carga de tensores, el tokenizador y los IDs de prompt; no genera texto, por lo que la validación funcional completa queda fuera del repositorio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/drrockso72/rockso1.85b_checkpoints
-- Dataset y tokenizador originales: https://huggingface.co/datasets/sapientinc/hrm-text-rsi-sampled-20260923
-- Código de HRM-Text: https://github.com/sapientinc/HRM-Text
-- Paper HRM-Text: https://arxiv.org/abs/2605.20613
+- Release anterior (pesos y documentación previos): https://huggingface.co/drrockso72/rockso1.85b_checkpoints/tree/88cd93c4bec7be7ba51d62fa4c07f2a39852b3ac
+- Pesos nativos: https://huggingface.co/drrockso72/rockso1.85b_checkpoints/blob/main/soup_u4_131k_134k.pt
+- Procedencia y receta: https://huggingface.co/drrockso72/rockso1.85b_checkpoints/blob/main/soup_u4_131k_134k.provenance.json
+- Checksums: https://huggingface.co/drrockso72/rockso1.85b_checkpoints/blob/main/SHA256SUMS
+- Validación en CPU: https://huggingface.co/drrockso72/rockso1.85b_checkpoints/blob/main/CPU_VALIDATION.json
+- Métricas legibles por máquina: https://huggingface.co/drrockso72/rockso1.85b_checkpoints/blob/main/soup_u4_131k_134k.results.json
+- Configuración de arquitectura: https://huggingface.co/drrockso72/rockso1.85b_checkpoints/blob/main/config.json
+- Loader nativo en CPU: https://huggingface.co/drrockso72/rockso1.85b_checkpoints/blob/main/load_checkpoint_cpu.py
+- Plantilla de chat original: https://huggingface.co/drrockso72/rockso1.85b_checkpoints/blob/main/chat_template.jinja
+- Contrato de inferencia legible por máquina: https://huggingface.co/drrockso72/rockso1.85b_checkpoints/blob/main/inference_contract.json
+- Dataset de pretraining: https://huggingface.co/datasets/sapientinc/hrm-text-rsi-sampled-20260923
+- Paper de referencia (arXiv): https://arxiv.org/abs/2605.20613

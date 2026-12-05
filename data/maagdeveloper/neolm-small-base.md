@@ -1,105 +1,99 @@
 # MaagDeveloper/NeoLM-Small-Base
 
 ## Resumen
-NeoLM-Small-Base es un modelo de lenguaje causal (decoder-only) de 61.356.032 parámetros entrenado desde cero por MaagDeveloper con PyTorch y Hugging Face Transformers. Se publica en la rama `main` como checkpoint base de la etapa "Stage 1 Foundation Continued 30K", en formato bfloat16 y safetensors. No es un modelo ajustado por instrucciones ni un asistente conversacional: es un modelo de predicción del siguiente token, pensado como base para experimentación y para posteriores etapas de ajuste.
 
-La arquitectura es un transformer decoder-only de 12 capas, dimensión oculta 512, 8 cabezas de consulta y 2 cabezas KV (GQA), MLP SwiGLU con tamaño intermedio 1.536, normalización RMSNorm con QK Norm, codificación posicional RoPE y embeddings atados. La longitud de contexto es de 1.024 tokens y el vocabulario es un ByteLevel BPE propio de 49.152 entradas, entrenado exclusivamente sobre el split de entrenamiento de NeoCorpus.
+NeoLM-Small-Base es un modelo de lenguaje de tipo decoder-only de 61,3 millones de parámetros entrenado desde cero por el desarrollador independiente MaagDeveloper. Se trata de un modelo base de predicción del siguiente token, no de un asistente conversacional ajustado por instrucciones, orientado exclusivamente al inglés. Forma parte del proyecto de investigación NeoLM, cuyo objetivo declarado es comprender el entrenamiento de modelos de lenguaje a pequeña escala mediante experimentos reproducibles.
 
-Su relevancia es la de un modelo pequeño, reproducible y con trazabilidad completa del pipeline de datos y tokenizador, útil para estudiar el comportamiento de modelos fundacionales a pequeña escala, validar recetas de entrenamiento y servir como punto de partida para fine-tuning. El checkpoint publicado corresponde a una continuación de 30K pasos de optimizador sobre el checkpoint Foundation original, con una mejora medida muy pequeña en perplejidad respecto al checkpoint de 20K.
+Arquitectónicamente es un transformer convencional de 12 capas con dimensión oculta de 512, atención con 8 cabezas de consulta y 2 de clave-valor (GQA), MLP SwiGLU, normalización RMSNorm con QK Norm y codificación posicional RoPE. Emplea un tokenizador ByteLevel BPE propio de 49.152 entradas, entrenado específicamente sobre el corpus de entrenamiento, y una ventana de contexto de 1.024 tokens.
+
+La relevancia de esta ficha es acotada: se trata de un checkpoint de investigación publicado en bfloat16, útil como referencia educativa y para experimentación con arquitecturas pequeñas, pero sin datos de benchmarks estandarizados, sin licencia declarada y con un contexto muy limitado para uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only causal, con GQA, SwiGLU, RMSNorm, QK Norm y RoPE |
+| Arquitectura | Transformer decoder-only (implementación custom `NeoLMForCausalLM`) |
 | Parametros totales | 61.356.032 (embeddings atados) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 1.024 tokens |
-| Tipos de cuantizacion | no disponible (solo se publican pesos BF16 en safetensors) |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | no disponible (solo se publica BF16 en safetensors) |
+| Idiomas soportados | inglés (en) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors en bfloat16; implementacion custom `NeoLMForCausalLM` con `trust_remote_code=True` |
-| Capas | 12 |
-| Dimension oculta | 512 |
-| Cabezas de consulta / KV | 8 / 2 (GQA) |
-| Tamano intermedio MLP | 1.536 (SwiGLU) |
-| Vocabulario | 49.152 (ByteLevel BPE propio) |
-| Tokens especiales | EOS `<\|endoftext\|>` ID 0; PAD `<\|pad\|>` ID 1; sin BOS |
-| Tamano del repositorio | 0,2 GB |
+| Formato de pesos | safetensors en bfloat16 |
+
+Detalles adicionales de arquitectura: 12 capas, dimensión oculta 512, 8 cabezas de consulta y 2 de clave-valor (GQA), MLP SwiGLU con tamaño intermedio 1.536, RMSNorm con QK Norm, RoPE, vocabulario de 49.152 tokens (ByteLevel BPE custom), EOS con ID 0 y PAD con ID 1, sin token BOS.
 
 ## Arquitectura y entrenamiento
-El modelo es un transformer decoder-only de 12 capas con dimensión oculta 512 y 8 cabezas de atención con 2 cabezas KV (GQA), lo que reduce el coste de memoria de la caché KV en inferencia. Usa MLP SwiGLU con tamaño intermedio 1.536, RMSNorm con QK Norm, RoPE para posiciones y embeddings de entrada y salida atados. La implementación es código custom (`NeoLMForCausalLM`), por lo que requiere `trust_remote_code=True` para cargarse.
 
-El entrenamiento parte del dataset NeoCorpus, configuración `foundation`, derivada de un subconjunto filtrado centrado en inglés de Karpathy ClimbMix Shuffle (a su vez basado en NVIDIA Nemotron-ClimbMix). El split de entrenamiento contiene 1.889.952 documentos y 1.147.218.931 tokens contados con el tokenizador de esta release, incluyendo separadores EOS entre documentos. El split de validación tiene 5.000 documentos y 3.084.132 tokens; el de test, 20.000 documentos y 12.094.582 tokens, ambos reservados fuera del preentrenamiento. El tokenizador ByteLevel BPE de 49.152 entradas se entrenó solo sobre el split de entrenamiento, con pre-tokenización regex estilo GPT y grupos de 1 a 3 dígitos.
+El modelo es un transformer decoder-only estándar implementado con PyTorch y Hugging Face Transformers mediante código propio (`trust_remote_code=True`). Incorpora atención con grouped-query attention (8 cabezas de consulta frente a 2 de clave-valor), SwiGLU en el MLP, RMSNorm con normalización adicional sobre query y key, y RoPE para la codificación posicional. Los embeddings de entrada y salida están atados, lo que explica el recuento de 61,3 millones de parámetros únicos.
 
-El checkpoint Foundation original se entrenó aproximadamente 202K pasos de optimizador antes de una interrupción del sistema. La continuación seleccionada añadió 20K pasos y luego 10K más desde ese checkpoint, sumando unos 232K pasos en la trayectoria elegida; el calendario original de tres épocas no se completó. El preentrenamiento consume flujos contiguos de tokens en `uint16` con EOS entre documentos y ventanas de 1.024 tokens con stride 1.023 (solapamiento de un token). No se documenta RLHF, DPO ni ajuste por instrucciones en esta etapa.
+El entrenamiento se realizó sobre la configuración `foundation` del dataset NeoCorpus, derivado de un subconjunto filtrado en inglés de Karpathy ClimbMix Shuffle (a su vez basado en NVIDIA Nemotron-ClimbMix). El split de entrenamiento contiene 1.889.952 documentos y 1.147.218.931 tokens contados con el tokenizador de esta release; validación y test quedaron excluidos del preentrenamiento. El tokenizador ByteLevel BPE se entrenó exclusivamente sobre el split de entrenamiento. El checkpoint publicado corresponde a la trayectoria de continuación de 30K pasos adicionales sobre el checkpoint Foundation original (aproximadamente 202K pasos antes de una interrupción del sistema, más 20K y luego 10K adicionales, unos 232K pasos totales). El calendario original de tres épocas no se completó. No se documenta RLHF, DPO ni ajuste por instrucciones: es un modelo puramente de preentrenamiento.
 
 ## Capacidades
-- Generación de texto autoregresiva y predicción del siguiente token en inglés.
-- Modelo base sin ajuste por instrucciones: no sigue instrucciones ni mantiene formato conversacional de forma fiable.
-- Razonamiento y conocimiento factual limitados por su tamaño (61M de parámetros) y por el volumen de entrenamiento.
-- Sin soporte documentado de tool calling ni function calling.
-- Sin soporte documentado de agentes ni razonamiento multi-paso estructurado.
-- Capacidades multilingües: solo inglés según la model card.
-- Sin capacidades de visión, audio ni modo de razonamiento explícito (thinking mode).
-- Tokenizador propio cargable de forma independiente, sin cargar los pesos del modelo.
+
+- Generación de texto en inglés mediante predicción del siguiente token.
+- Modelo base sin ajuste por instrucciones: no sigue instrucciones de forma fiable ni mantiene formato conversacional.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidad multilingüe limitada al inglés; el tokenizador se entrenó sobre un corpus filtrado en inglés.
+- Sin modo de razonamiento (thinking), sin visión ni audio.
+- Completado de texto y continuación de secuencias con ventana de 1.024 tokens.
 
 ## Casos de uso
-- Investigación sobre entrenamiento de modelos fundacionales a pequeña escala: sirve para reproducir y analizar curvas de pérdida, selección de checkpoints y estabilidad del entrenamiento con un presupuesto de cómputo reducido.
-- Fine-tuning supervisado para tareas concretas en inglés: al ser un checkpoint base de 61M, es un punto de partida barato para ajustar clasificación de texto, generación de resúmenes cortos o extracción de información con datasets específicos.
-- Experimentación con tokenizadores: el ByteLevel BPE propio de 49.152 entradas y su pipeline de entrenamiento permiten estudiar el impacto del tokenizador en modelos pequeños sin depender de vocabularios ajenos.
-- Generación de texto de relleno o completado en contextos de 1.024 tokens: adecuado para prototipos de autocompletado y pruebas de integración en pipelines de `transformers`.
-- Validación de infraestructura de inferencia: su tamaño permite desplegarlo en CPU y en GPUs de consumo para probar servidores, cuantizaciones posteriores y herramientas de evaluación antes de escalar a modelos mayores.
-- Docencia y divulgación: modelo pequeño, con arquitectura y datos documentados, útil para explicar el funcionamiento de un transformer causal y el ciclo completo de preentrenamiento.
-- Baseline en experimentos comparativos: sirve como referencia de perplejidad (26,25 en validación) para comparar recetas de entrenamiento con el mismo corpus.
+
+- Investigación educativa sobre entrenamiento de transformers: el modelo sirve como caso de estudio reproducible de un pipeline completo (tokenizador propio, preentrenamiento desde cero, evaluación por perplejidad), adecuado para quienes quieran replicar el proceso con recursos reducidos.
+- Experimentación con tokenizadores personalizados: al incluir un ByteLevel BPE entrenado desde cero sobre 1,89 millones de documentos, permite estudiar el impacto del tokenizador en la perplejidad y en la eficiencia de codificación.
+- Pruebas de infraestructura de inferencia: con 61M parámetros y 0,2 GB de repo, es adecuado para validar pipelines de despliegue, exportación y carga con `trust_remote_code` en entornos de desarrollo antes de escalar a modelos mayores.
+- Generación de texto de dominio restringido como prueba de concepto: continuación de texto genérico en inglés para demostrar flujos de generación, siempre con expectativas ajustadas a su tamaño y perplejidad (en torno a 25,76 en test).
+- Evaluación comparativa de checkpoints: la publicación de métricas de validación y test por checkpoint permite estudiar metodologías de selección de checkpoints y el efecto de continuaciones cortas de entrenamiento.
+- Docencia sobre métricas de lenguaje: la perplejidad reportada en validación y test (26,25 y 25,76) sirve como ejemplo práctico de interpretación de métricas y de la diferencia entre loss de validación y de test.
 
 ## Benchmarks y rendimiento
 
-| Checkpoint | Perdida validacion completa | PPL validacion completa | Perdida test | PPL test |
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor solo reporta métricas de perplejidad y pérdida sobre los splits retenidos de Foundation:
+
+| Checkpoint | Loss validación | PPL validación | Loss test | PPL test |
 |---|---:|---:|---:|---:|
 | Foundation continued 20K | 3,2685 | 26,27 | 3,2498 | 25,78 |
 | Foundation continued 30K | 3,2677 | 26,25 | 3,2489 | 25,76 |
 
-| Version de pesos | Perdida validacion rapida (256 bloques) | PPL validacion rapida |
-|---|---:|---:|
-| FP32 origen | 3,236623 | 25,4476 |
-| Exportacion BF16 | 3,236627 | 25,4477 |
-
-La mejora del checkpoint de 30K sobre el de 20K es de aproximadamente 0,0008 en pérdida de validación completa; el autor la describe como una mejora medida pequeña, no como un salto cualitativo de capacidades. La comparación FP32 frente a BF16 es una comprobación de paridad sobre un subconjunto rápido (diferencia de +0,000004 en pérdida), no una validación completa. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+La mejora del checkpoint de 30K sobre el de 20K es de aproximadamente 0,0008 en loss de validación, un cambio pequeño que el propio autor describe como no indicativo de un salto cualitativo de capacidades. También se menciona una comparación local de validación rápida de 256 bloques entre versiones de pesos, cuyos resultados no se detallan en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en BF16: aproximadamente 0,12 GB solo para pesos (61,36M parámetros × 2 bytes), más caché KV y activaciones; el uso real es de unos pocos cientos de MB.
-- Cabe holgadamente en cualquier GPU de consumo: RTX 3060, RTX 4060, RTX 4090, e incluso en GPUs con 4 GB o menos.
-- Ejecución viable en CPU para prototipos y pruebas, dado el reducido número de parámetros y el contexto de 1.024 tokens.
-- Despliegue mediante `transformers` con `trust_remote_code=True`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, y la ausencia de pesos GGUF publicados limita el uso directo en llama.cpp/Ollama sin conversión previa.
+
+- VRAM estimada para inferencia en BF16: en torno a 0,13 GB para los pesos (61,3M parámetros × 2 bytes), más overhead de activaciones y del runtime; cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; RTX 3060, RTX 4090, A100 o H100 son sobredimensionadas para este modelo.
+- Cabe en GPU consumer y también en CPU para inferencia de baja latencia relativa.
+- Opciones de despliegue: transformers con `trust_remote_code=True` es la vía documentada; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y la implementación custom puede requerir adaptaciones para esos motores.
 - Latencia y throughput estimados: no disponibles en la información proporcionada.
-- El repositorio ocupa 0,2 GB, por lo que la descarga y el almacenamiento son triviales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---:|---:|---|---|---|
-| NeoLM-Small-Base | 61,36M | 1.024 | no disponible | safetensors BF16, código custom | Base en inglés, tokenizador propio, PPL validación 26,25 |
-| GPT-2 small | 124M | 1.024 | MIT (pesos publicados por OpenAI) | safetensors/PyTorch | Base en inglés, ampliamente soportado por el ecosistema |
-| Pythia-70M | 70M | 2.048 | Apache 2.0 | safetensors | Base multilingüe parcial, con checkpoints intermedios publicados |
-| TinyLlama-1.1B | 1,1B | 2.048 | Apache 2.0 | safetensors, GGUF | Base mayor, con versiones chat; requiere más recursos |
+No se dispone de datos de benchmarks comparables publicados para este modelo, por lo que la comparación se limita a características estructurales frente a alternativas de tamaño similar ampliamente conocidas. Los datos de los modelos alternativos no forman parte de la información proporcionada y deben verificarse en sus respectivas fichas.
 
-La comparación se basa en características públicas de estos modelos; no se dispone de resultados de benchmarks comunes que permitan comparar rendimiento de forma directa con NeoLM-Small-Base.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| NeoLM-Small-Base | 61,3M | 1.024 | no disponible | Hugging Face, código custom |
+| GPT-2 small | 124M | 1.024 | MIT | Hugging Face, transformers estándar |
+| Pythia-70M | 70M | 2.048 | Apache 2.0 | Hugging Face, transformers estándar |
+| SmolLM-135M | 135M | 2.048 | Apache 2.0 | Hugging Face, transformers estándar |
 
 ## Limitaciones y advertencias
-- Modelo base sin ajuste por instrucciones: no debe usarse como asistente conversacional sin fine-tuning previo.
-- Contexto limitado a 1.024 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
-- Solo inglés; no se documenta soporte de otros idiomas.
-- Riesgo elevado de alucinación y de generar contenido factualmente incorrecto, propio de un modelo de 61M de parámetros entrenado con aproximadamente 1.147 millones de tokens.
-- Sesgos potenciales heredados del corpus ClimbMix filtrado en inglés; no se documenta ninguna mitigación.
-- Licencia no disponible: no se puede confirmar el uso comercial ni las condiciones de redistribución; conviene contactar con el autor antes de usarlo en producción.
-- Requiere `trust_remote_code=True` por la implementación custom, lo que implica ejecutar código del repositorio; hay que revisarlo antes de habilitarlo.
-- Sin BOS token y con EOS ID 0 y PAD ID 1; hay que ajustar los pipelines que asuman convenciones distintas.
-- El calendario de entrenamiento original no se completó y la mejora del checkpoint de 30K sobre el de 20K es marginal; no debe interpretarse como un salto de capacidades.
-- No se han publicado benchmarks estándar ni evaluaciones de seguridad.
+
+- Modelo base sin ajuste por instrucciones: no debe usarse como asistente conversacional ni esperar que siga instrucciones.
+- Contexto muy limitado (1.024 tokens), insuficiente para tareas de documento largo o conversaciones multi-turno extensas.
+- Solo inglés; el corpus de entrenamiento está filtrado en ese idioma.
+- Licencia no declarada: no hay garantía de uso comercial y conviene contactar con el autor antes de cualquier despliegue productivo.
+- Riesgo elevado de alucinación y de texto incoherente dado su tamaño (61M parámetros) y su perplejidad en test (25,76).
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código del autor; debe auditarse antes de usarlo en entornos sensibles.
+- Sin token BOS y con EOS en ID 0: puede requerir ajustes en pipelines que asuman convenciones estándar.
+- El calendario de entrenamiento original no se completó y el checkpoint es resultado de continuaciones parciales; el autor advierte de que la mejora medida es pequeña.
+- No se han publicado evaluaciones de sesgo ni de seguridad.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/MaagDeveloper/NeoLM-Small-Base
-- Dataset NeoCorpus: https://huggingface.co/datasets/MaagDeveloper/NeoCorpus
-- Dataset Karpathy ClimbMix Shuffle: https://huggingface.co/datasets/karpathy/climbmix-400b-shuffle
+- Repositorio GitHub del proyecto: https://github.com/maagdeveloper/NeoLM
+- Dataset de entrenamiento: https://huggingface.co/datasets/MaagDeveloper/NeoCorpus
+- Dataset base ClimbMix Shuffle: https://huggingface.co/datasets/karpathy/climbmix-400b-shuffle
 - Dataset NVIDIA Nemotron-ClimbMix: https://huggingface.co/datasets/nvidia/Nemotron-ClimbMix

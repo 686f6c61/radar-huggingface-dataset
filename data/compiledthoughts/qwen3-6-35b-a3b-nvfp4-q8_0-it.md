@@ -2,53 +2,50 @@
 
 ## Resumen
 
-CompiledThoughts/Qwen3.6-35B-A3B-NVFP4-Q8_0-it es una publicacion de pesos en formato GGUF alojada en Hugging Face por el usuario CompiledThoughts. Por el identificador del repositorio se deduce que se trata de una cuantizacion o derivado de un modelo de la familia Qwen etiquetado como "3.6", con arquitectura de mezcla de expertos (MoE) de aproximadamente 35.000 millones de parametros totales y unos 3.000 millones de parametros activos por token (el sufijo A3B), en su variante ajustada por instrucciones (sufijo -it). El conteo real de parametros en safetensors que acompana a la ficha es de 34.660.672.370, es decir, unos 34,66 mil millones.
+Qwen3.6-35B-A3B-NVFP4-Q8_0-it es una cuantizacion GGUF mixta del modelo nvidia/Qwen3.6-35B-A3B-NVFP4, publicada por el usuario CompiledThoughts. El modelo base es una variante de la familia Qwen3.6 con arquitectura de mezcla de expertos (MoE), 34.660 millones de parametros totales y aproximadamente 3.000 millones de parametros activos por token, segun indica el sufijo A3B del nombre. El pipeline declarado es image-text-to-text, lo que implica capacidades multimodales de entrada de imagen y texto.
 
-El repositorio esta marcado con la etiqueta gguf, licencia apache-2.0, compatibilidad con endpoints y uso conversacional. El tamano del repositorio es de 20,5 GB, lo que corresponde al conjunto de ficheros cuantizados publicados. No se ha publicado model card con contenido tecnico: el README se limita al bloque de licencia apache-2.0, sin descripcion de arquitectura, datos de entrenamiento, idiomas o resultados de evaluacion.
+La particularidad de esta publicacion es la estrategia de cuantizacion: los expertos enrutados se mantienen en formato NVFP4 (punto flotante de 4 bits nativo de las GPU NVIDIA Blackwell), mientras que el resto de las capas se cuantiza a Q8_0. El autor indica que esta mezcla mejora el rendimiento en GPU NVIDIA. El repositorio ocupa 21,0 GB y acumula 399 descargas desde su creacion en septiembre de 2026.
 
-La relevancia de esta publicacion es practica: ofrece una version cuantizada (NVFP4 con cuantizacion Q8_0, segun el identificador) pensada para servir el modelo en hardware con memoria limitada, incluyendo GPUs de consumo, manteniendo el regimen de inferencia dispersa propio de un MoE. La ausencia de documentacion y de datos de evaluacion implica que cualquier uso en produccion requiere una validacion propia antes de desplegarlo. La fecha de creacion registrada es 2026-09-12, con cero descargas y cero votos en el momento de la consulta.
+Es relevante para quienes necesitan desplegar un MoE multimodal de ~35.000 millones de parametros en hardware NVIDIA moderno con un compromiso entre calidad y huella de memoria. La licencia Apache 2.0 facilita el uso comercial, aunque la informacion disponible sobre el modelo es muy escasa: no hay model card detallada, ni datos de entrenamiento, ni benchmarks publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere transformer MoE; sin confirmar en la model card) |
-| Parametros totales | 34.660.672.370 (34,66 mil millones, segun safetensors) |
-| Parametros activos | no disponible (el identificador A3B sugiere ~3 mil millones; sin confirmar) |
+| Arquitectura | Mezcla de expertos (MoE) transformer, multimodal image-text-to-text |
+| Parametros totales | 34.660.672.370 (~34,66 mil millones) |
+| Parametros activos | ~3 mil millones (inferido del sufijo A3B; no confirmado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (tags); el identificador indica NVFP4 con Q8_0 |
+| Tipos de cuantizacion | Mixta: NVFP4 en expertos enrutados, Q8_0 en el resto de capas (GGUF) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (tag del repositorio); safetensors presentes para el conteo de parametros |
-| Tamano del repositorio | 20,5 GB |
-| Pipeline declarado | no disponible |
-| Etiquetas | gguf, license:apache-2.0, endpoints_compatible, region:us, conversational |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (repo de 21,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card: el README solo contiene el bloque de metadatos con la licencia apache-2.0. El identificador del repositorio (Qwen3.6-35B-A3B-NVFP4-Q8_0-it) sugiere una arquitectura de mezcla de expertos con aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos por token, en una variante ajustada por instrucciones. Esta lectura se basa unicamente en la nomenclatura del repositorio y no esta confirmada por documentacion del autor.
+El modelo base es nvidia/Qwen3.6-35B-A3B-NVFP4, una variante de la familia Qwen3.6 con arquitectura MoE: un transformer con capas de expertos enrutados de los que solo se activa una fraccion por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamano total. El sufijo A3B sugiere unos 3.000 millones de parametros activos, aunque este dato no aparece explicitamente en la model card. El pipeline image-text-to-text indica que el modelo acepta imagenes ademas de texto, presumiblemente mediante un codificador visual acoplado al transformer de lenguaje.
 
-Tampoco hay datos sobre volumen de tokens de entrenamiento, composicion del dataset, uso de RLHF o DPO, ni sobre innovaciones tecnicas concretas (atencion lineal, decodificacion especulativa, enrutado de expertos, etc.). El aspecto diferencial verificable de esta publicacion es el formato: pesos GGUF con cuantizacion NVFP4/Q8_0, orientados a inferencia eficiente en memoria.
+Sobre el entrenamiento no hay informacion en la model card: se desconoce el numero de tokens, la composicion del dataset, si hubo RLHF, DPO u otras fases de alineacion, y que innovaciones tecnicas incorpora el modelo base. La publicacion de CompiledThoughts es exclusivamente una recuantizacion: no se ha reentrenado ni afinado el modelo, sino que se han convertido los pesos del checkpoint NVFP4 original a un GGUF hibrido. La innovacion de esta ficha es, por tanto, la combinacion de precisiones: NVFP4 para los expertos (que concentran la mayor parte del peso) y Q8_0 para el resto, buscando que las GPU NVIDIA con soporte de FP4 aceleren la parte dominante del computo.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta conversational y el sufijo -it indican ajuste por instrucciones para dialogos multi-turno, aunque no hay documentacion que detalle el comportamiento.
-- Razonamiento y generacion de codigo: no disponible. No hay model card ni evaluaciones que confirmen estas capacidades para esta publicacion concreta.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles. No se declara ninguna lista de idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Compatibilidad de despliegue: el tag endpoints_compatible sugiere que el repositorio esta preparado para su uso en endpoints de inferencia gestionados, sin mas detalle.
+- Generacion de texto conversacional en formato instruct (sufijo it), con soporte multi-turno.
+- Procesamiento de entrada de imagen y texto (pipeline image-text-to-text), lo que habilita tareas de descripcion, extraccion de informacion y respuesta sobre imagenes.
+- Razonamiento y generacion de codigo, heredados de la familia Qwen3.6; no hay evaluacion publicada en esta ficha.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling y function calling: no confirmado en la model card.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la model card.
+- Modo thinking u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Servicio de chat autoalojado: al ser un GGUF de 20,5 GB con etiqueta conversacional, puede desplegarse en un servidor propio para atender conversaciones multi-turno sin depender de APIs externas. Requiere validar antes la calidad de las respuestas, ya que no hay evaluaciones publicadas.
-- Inferencia en GPU de consumo: el tamano del repositorio permite plantear su ejecucion en GPUs de gama alta para consumidores, con el objetivo de reducir coste por token frente a modelos densos de tamano similar.
-- Procesamiento por lotes de texto: generacion de resumenes, clasificacion o reescritura de documentos en pipelines offline, aprovechando la naturaleza MoE para obtener mayor throughput por vatio.
-- Integracion en endpoints compatibles: gracias a la etiqueta endpoints_compatible, puede conectarse a infraestructura de inferencia estandar para exponer una API interna de generacion de texto.
-- Prototipado e investigacion: util como punto de partida para experimentar con cuantizacion NVFP4/Q8_0 y medir la degradacion de calidad respecto a los pesos originales, dado que no existe informacion publicada al respecto.
-- Evaluacion comparativa interna: sirve como candidato en pruebas A/B frente a otros modelos de ~35.000 millones con parametros activos reducidos, siempre que el equipo aporte su propio conjunto de evaluacion.
-- Despliegue en entornos con memoria restringida: la cuantizacion permite ajustar el modelo a presupuestos de VRAM que no admitirian los pesos en precision completa.
+- Asistente conversacional multimodal en produccion: el modelo acepta imagenes y texto, por lo que puede gestionar consultas de soporte en las que el usuario adjunta capturas de pantalla, facturas o fotografias de producto, manteniendo el contexto de la conversacion.
+- Extraccion de datos de documentos escaneados: dado su pipeline image-text-to-text, puede recibir imagenes de formularios o recibos y devolver campos estructurados en JSON, integrable en pipelines de digitalizacion.
+- Despliegue en GPU NVIDIA Blackwell con vLLM o llama.cpp: la cuantizacion mixta NVFP4/Q8_0 esta pensada para aprovechar el soporte nativo de FP4 de estas GPU, lo que permite servir un MoE de ~35.000 millones de parametros con menor huella de memoria que el checkpoint original.
+- Prototipado rapido en una sola GPU de gama alta: con 21,0 GB de pesos, el modelo cabe en GPUs como la RTX 4090 (24 GB) o la L40S, lo que facilita entornos de desarrollo sin clústeres multi-GPU.
+- Generacion de codigo asistida en IDE: al tratarse de una variante instruct de Qwen3.6, puede integrarse en asistentes de autocompletado y revision de codigo; conviene validar la calidad con pruebas propias, dado que no hay benchmarks publicados.
+- Investigacion sobre cuantizacion: sirve como referencia para estudiar el impacto de mantener los expertos en NVFP4 y el resto en Q8_0, comparando calidad y throughput frente a cuantizaciones homogeneas.
+- Moderacion de contenido con imagenes: puede clasificar y describir imagenes enviadas por usuarios en plataformas sociales, combinando la senal visual con instrucciones textuales.
 
 ## Benchmarks y rendimiento
 
@@ -56,35 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 20,5 GB, por lo que se necesita al menos esa cifra para los pesos, mas la memoria de la cache KV, cuyo tamano depende de la longitud de contexto (no disponible) y del numero de secuencias concurrentes.
-- GPU recomendadas: no confirmadas por el autor. Como referencia de categoria, un modelo MoE de ~35.000 millones cuantizado a ~20 GB encaja en GPUs con 24 GB o mas de VRAM (RTX 3090, RTX 4090, L40S, A6000) y con holgura en A100 40/80 GB y H100.
-- Viabilidad en GPU de consumo: probable en tarjetas con 24 GB o mas si la ventana de contexto se mantiene moderada; en GPUs de 12-16 GB requeriria cuantizaciones mas agresivas, que no se declaran en este repositorio.
-- Opciones de despliegue: llama.cpp y sus derivados (Ollama, LM Studio) por el formato GGUF; vLLM o TGI si se dispone de los pesos en safetensors y el modelo es soportado por esas librerias. No hay confirmacion del autor.
-- Latencia y throughput estimados: no disponibles. No se han publicado mediciones de tokens por segundo ni de latencia.
+- VRAM estimada: los pesos ocupan 21,0 GB, por lo que se necesitan al menos 22-24 GB de VRAM para inferencia con contexto corto; con contexto largo y cache KV, prever 26-32 GB.
+- GPU recomendadas: NVIDIA Blackwell (B200, RTX 50) para aprovechar NVFP4 de forma nativa; tambien funciona en Ada Lovelace (RTX 4090, L40S, L4) y Hopper (H100), aunque el soporte de FP4 puede degradarse a emulacion o a otra precision.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con contexto moderado; en RTX 4080 (16 GB) o inferiores no cabe sin offloading a RAM.
+- Opciones de despliegue: llama.cpp y sus derivados (Ollama, LM Studio) por el formato GGUF; vLLM si la version soporta GGUF y NVFP4; TGI no esta confirmado para este formato.
+- Latencia y throughput: no disponibles. Al ser un MoE con ~3.000 millones de parametros activos, se espera un throughput notablemente superior al de un modelo denso de 35.000 millones, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificados sobre los modelos comparables en la informacion proporcionada, por lo que la tabla se limita a los campos conocidos de esta publicacion.
-
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Datos de rendimiento |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen3.6-35B-A3B-NVFP4-Q8_0-it (esta ficha) | 34,66 mil millones (safetensors) | no disponible | no disponible | apache-2.0 | no disponible |
-| Alternativas MoE de ~30-35B con ~3B activos | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Alternativas densas de ~30-35B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen3.6-35B-A3B-NVFP4-Q8_0-it (este) | ~34,66 mil M | ~3 mil M (inferido) | no disponible | Apache 2.0 | GGUF mixto NVFP4/Q8_0 |
+| nvidia/Qwen3.6-35B-A3B-NVFP4 (base) | ~34,66 mil M | ~3 mil M (inferido) | no disponible | Apache 2.0 | NVFP4 |
+| Otras cuantizaciones GGUF del mismo base | ~34,66 mil M | ~3 mil M (inferido) | no disponible | Apache 2.0 | GGUF Q4/Q8 homogeneo |
+
+No se dispone de datos de rendimiento comparado ni de especificaciones de contexto para establecer una comparativa cuantitativa con alternativas de otros autores.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles. No hay documentacion del autor ni evaluacion de sesgos.
-- Riesgo de alucinacion: no cuantificado. Al no existir benchmarks ni model card, no puede estimarse la fiabilidad factual del modelo.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan declarados. No debe asumirse soporte de castellano ni de ninguna otra lengua concreta sin probarlo.
-- Restricciones de licencia: la licencia declarada es apache-2.0, que permite uso comercial y modificacion con obligacion de conservar los avisos de licencia. Debe verificarse si los pesos originales de los que deriva imponen condiciones adicionales, algo que esta model card no aclara.
-- Trazabilidad: no se identifica el modelo base exacto ni la version de origen, ni se documenta el proceso de cuantizacion (calibracion, precision de las capas, etc.). Esto dificulta reproducir resultados.
-- Degradacion por cuantizacion: la publicacion combina NVFP4 y Q8_0; no hay mediciones que cuantifiquen la perdida de calidad respecto a los pesos originales.
-- Madurez de la publicacion: cero descargas y cero votos en el momento de la consulta, creada y actualizada el 2026-09-12 en un intervalo de menos de dos minutos. No hay evidencia de validacion por parte de la comunidad.
-- Produccion: cualquier despliegue deberia ir precedido de una evaluacion propia sobre el dominio objetivo, dado que no existe informacion tecnica verificable mas alla de los metadatos del repositorio.
+- La model card es extremadamente escueta: solo describe la estrategia de cuantizacion, sin informacion sobre entrenamiento, datos, evaluacion ni limitaciones.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay evaluacion publicada que lo cuantifique.
+- La cuantizacion mixta NVFP4/Q8_0 puede introducir degradacion de calidad frente al checkpoint original; no se han publicado comparativas de perplexity o benchmarks.
+- El soporte de NVFP4 depende de la GPU y del runtime; en hardware sin FP4 nativo el rendimiento puede no ser el esperado.
+- Idiomas soportados no disponibles: no se puede garantizar un rendimiento adecuado en castellano sin pruebas propias.
+- Soporte de tool calling y agentes no confirmado.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base y de los datos de entrenamiento originales antes de un uso comercial critico.
+- Modelo con solo 399 descargas y 1 like: comunidad muy reducida, sin garantias de mantenimiento ni soporte.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/CompiledThoughts/Qwen3.6-35B-A3B-NVFP4-Q8_0-it
-- Model card del autor: sin contenido tecnico; solo incluye el bloque de licencia apache-2.0.
-- Papers, blogs, repositorios o demos: no disponibles. La busqueda web realizada no devolvio resultados relacionados con el modelo: los unicos resultados obtenidos corresponden a servicios de consulta del historial de ITV (MOT) del Reino Unido, sin ninguna relacion con este modelo.
+- Modelo en Hugging Face: https://huggingface.co/CompiledThoughts/Qwen3.6-35B-A3B-NVFP4-Q8_0-it
+- Modelo base: https://huggingface.co/nvidia/Qwen3.6-35B-A3B-NVFP4

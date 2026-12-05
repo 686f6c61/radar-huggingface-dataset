@@ -2,55 +2,55 @@
 
 ## Resumen
 
-PaddleOCR-VL-1.5-8bit es una conversión a formato MLX de 8 bits del modelo PaddleOCR-VL-1.5, un modelo vision-language especializado en reconocimiento óptico de caracteres (OCR) y análisis de documentos. El repositorio lo publica el usuario goodmai y deriva del modelo base baidu/ERNIE-4.5-0.3B-Paddle, sobre el que se construye la arquitectura multimodal. Con 905.601.648 parámetros totales (aproximadamente 0,9 mil millones) y un tamaño de repositorio de 1,1 GB, está pensado para ejecutarse en hardware Apple Silicon mediante el framework MLX.
+PaddleOCR-VL-1.5-8bit es una cuantizacion en 8 bits del modelo PaddleOCR-VL-1.5, un sistema de vision-lenguaje especializado en extraccion de contenido estructurado a partir de imagenes de documentos. Lo desarrolla el autor independiente goodmai sobre el modelo base baidu/ERNIE-4.5-0.3B-Paddle de Baidu, y se distribuye bajo licencia Apache 2.0. Su proposito es convertir imagenes de documentos en texto estructurado: reconocimiento de texto (OCR), analisis de maquetacion, tablas, formulas, graficos y sellos.
 
-El modelo resuelve tareas de extracción de información a partir de imágenes de documentos: reconocimiento de texto, análisis de maquetación (layout), tablas, fórmulas, gráficos y sellos, además de detección de texto (spotting). Su naturaleza compacta y su cuantización a 8 bits lo hacen adecuado para despliegues locales en equipos de sobremesa y portátiles con chip de Apple, sin necesidad de GPU dedicada.
+El modelo combina un backbone de lenguaje ERNIE-4.5 de 0,3 mil millones de parametros con capacidad de procesamiento de imagen, dando un total de unos 905 millones de parametros en el checkpoint publicado. Esta disenado para tareas de document parsing y spotting, es decir, no solo transcribir texto sino localizarlo y preservar la estructura del documento. Es relevante ahora porque ofrece una alternativa compacta y de licencia permisiva para pipelines de digitalizacion de documentos, ejecutable en hardware modesto.
 
-Es relevante ahora porque combina un backbone derivado de ERNIE-4.5 con capacidades de OCR de última generación en un paquete ligero y con licencia Apache 2.0, lo que facilita su integración en flujos de digitalización de documentos y pipelines de extracción de datos en entornos con recursos limitados.
+La variante aqui descrita es una conversion a 8 bits orientada al ecosistema MLX de Apple Silicon, derivada del modelo de la comunidad mlx-community/PaddleOCR-VL-1.5-8bit. El repositorio ocupa aproximadamente 1,1 GB y esta pensado para inferencia local en macOS con chips Apple Silicon, sin dependencia de Python en el flujo de la aplicacion Basalt que lo empaqueta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language basada en ERNIE-4.5-0.3B-Paddle con torre visual (PaddleOCR-VL); conversión MLX |
-| Parametros totales | 905.601.648 (~0,9 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Vision-lenguaje basada en ERNIE-4.5 (backbone de lenguaje) con procesamiento de imagen; pipeline image-text-to-text |
+| Parametros totales | 905.601.648 (segun safetensors) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit (formato MLX) |
+| Tipos de cuantizacion | 8 bits (esta variante); existen formatos adicionales en el modelo base |
 | Idiomas soportados | en, zh, multilingual |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (formato MLX), custom_code |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversión a MLX (versión 0.3.10 de mlx-vlm) del modelo PaddleOCR-VL-1.5, que a su vez se apoya en el backbone de lenguaje baidu/ERNIE-4.5-0.3B-Paddle. Se trata, por tanto, de un modelo image-to-text multimodal en el que una torre visual procesa la imagen del documento y un decodificador de lenguaje genera la salida estructurada (texto, tablas, fórmulas, etc.). La conversión a MLX está optimizada para Apple Silicon y emplea cuantización de 8 bits para reducir el uso de memoria.
+El modelo es un sistema multimodal de tipo vision-lenguaje construido sobre el backbone de lenguaje ERNIE-4.5-0.3B de Baidu, adaptado para tareas de OCR y analisis de documentos. La libreria declarada es PaddleOCR y el modelo base es baidu/ERNIE-4.5-0.3B-Paddle, lo que indica que el componente linguistico proviene de la familia ERNIE 4.5 y que el entrenamiento original se realizo en el ecosistema PaddlePaddle. El checkpoint publicado aqui es una conversion a MLX realizada con mlx-vlm version 0.3.10 a partir de PaddlePaddle/PaddleOCR-VL-1.5, y posteriormente cuantizado a 8 bits.
 
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de RLHF o DPO. La model card únicamente referencia la model card original de PaddlePaddle/PaddleOCR-VL-1.5 para más detalles, por lo que esos datos deben consultarse en el repositorio upstream.
+No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. La model card remite a la model card original del modelo base para obtener mas detalles sobre el entrenamiento.
 
 ## Capacidades
 
-- Reconocimiento óptico de caracteres (OCR) sobre imágenes de documentos.
-- Análisis de maquetación (layout) de documentos.
-- Extracción y reconstrucción de tablas.
-- Reconocimiento de fórmulas matemáticas.
-- Interpretación de gráficos (chart).
-- Detección de sellos (seal).
-- Detección/localización de texto (spotting).
-- Generación de texto descriptivo a partir de imágenes (image-to-text).
-- Soporte multilingüe (inglés, chino y otros idiomas).
-- Conversación multimodal (image-text-to-text conversacional).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Reconocimiento optico de caracteres (OCR) sobre imagenes de documentos.
+- Analisis de maquetacion (layout) para identificar regiones y estructura del documento.
+- Extraccion de tablas, preservando su estructura.
+- Reconocimiento de formulas matematicas.
+- Interpretacion de graficos (chart).
+- Deteccion y lectura de sellos (seal).
+- Spotting: localizacion de texto dentro de la imagen ademas de su transcripcion.
+- Generacion de texto a partir de imagen en modo conversacional (image-text-to-text).
+- Soporte multilingue limitado a ingles, chino y otros idiomas no especificados.
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
+- Capacidades especiales (modo thinking, audio): no disponibles en la informacion.
 
 ## Casos de uso
 
-- Digitalización de facturas y recibos: el modelo extrae texto, tablas e importes de imágenes de documentos financieros, lo que permite alimentar sistemas de contabilidad automatizada sin intervención manual.
-- Procesamiento de documentos escaneados en archivos históricos: su capacidad de OCR y layout facilita la conversión de PDFs e imágenes escaneadas en texto estructurado y buscable.
-- Extracción de tablas de informes técnicos: reconoce la estructura tabular y la reconstruye, lo que resulta útil para pipelines de análisis de datos que parten de documentos en papel o PDF.
-- Reconocimiento de fórmulas en artículos científicos: permite convertir ecuaciones presentes en imágenes a formato textual o LaTeX para su reutilización en editores y bases de conocimiento.
-- Detección de sellos y firmas en documentos oficiales: la capacidad de spotting y seal ayuda en la verificación y clasificación de documentos administrativos.
-- Asistente de accesibilidad en macOS: al ejecutarse vía MLX y Basalt en Apple Silicon, puede integrarse en aplicaciones de escritorio que describan imágenes o lean documentos en voz alta.
-- Preprocesado en pipelines de RAG sobre documentos: convierte páginas escaneadas en texto limpio y estructurado antes de la indexación semántica.
+- Digitalizacion de facturas y recibos: el modelo puede extraer texto, tablas de importes y sellos de imagenes de documentos financieros, aprovechando sus capacidades de OCR, tabla y seal para reconstruir la estructura del documento.
+- Procesamiento de articulos academicos: la deteccion de formulas y tablas permite convertir PDFs escaneados o imagenes de papers en contenido estructurado reutilizable.
+- Extraccion de datos de formularios: el analisis de maquetacion ayuda a identificar campos y sus valores en documentos administrativos escaneados.
+- Archivado documental con busqueda: al transcribir y localizar texto (spotting), permite generar indices de texto completo sobre repositorios de documentos escaneados.
+- Conversion de tablas a formatos estructurados: la capacidad de tabla facilita pasar de imagenes de tablas a CSV o JSON para su carga en bases de datos.
+- Procesamiento local en macOS: al estar empaquetado para MLX y Apple Silicon, es adecuado para flujos de OCR en local sin enviar documentos sensibles a servicios en la nube.
+- Preprocesado en pipelines RAG: la extraccion de texto estructurado de documentos sirve como paso previo para alimentar sistemas de recuperacion aumentada.
 
 ## Benchmarks y rendimiento
 
@@ -58,37 +58,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: con ~0,9 B de parámetros en 8 bits, el peso de los pesos ronda 1 GB; el uso total en inferencia (incluyendo activaciones y torre visual) se estima en el rango de 2 a 4 GB, aunque no se dispone de cifras oficiales.
-- GPU recomendadas: el modelo está empaquetado para MLX, por lo que el hardware objetivo son chips de Apple Silicon (series M1, M2, M3, M4). No se indica soporte oficial para CUDA.
-- ¿Cabe en GPU de consumo? Sí, por tamaño; en el ecosistema Apple cabe en equipos con 8 GB o más de memoria unificada.
-- Opciones de despliegue: MLX (mlx-vlm), Basalt v0.11.0 (macOS 27+, Swift 6.4, Apple Silicon, sin Python). No se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM estimada para inferencia: con 905 millones de parametros en 8 bits, el peso ronda 1,1 GB, por lo que la memoria necesaria para los pesos es de aproximadamente 1 GB; el consumo total dependera del runtime y del procesamiento de imagen.
+- GPU recomendadas: no se especifican en la informacion. El formato MLX esta orientado a Apple Silicon (memoria unificada).
+- Cabe en GPU de consumo: si, por el tamano del modelo (menos de 1000 millones de parametros) es viable en GPUs de consumo, aunque la variante publicada esta pensada para Apple Silicon.
+- Opciones de despliegue: mlx-vlm (comando `python -m mlx_vlm.generate`) y la aplicacion Basalt v0.11.0 para macOS con Apple Silicon; tambien el ecosistema PaddleOCR del modelo base.
+- Latencia y throughput: no disponibles en la informacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| PaddleOCR-VL-1.5-8bit (este) | ~0,9 B | no disponible | Apache 2.0 | safetensors (MLX) | Cuantizado 8-bit, orientado a Apple Silicon |
-| PaddleOCR-VL-1.5 (upstream) | no disponible | no disponible | no disponible | no disponible | Modelo original de PaddlePaddle |
-| ERNIE-4.5-0.3B-Paddle (base) | ~0,3 B | no disponible | no disponible | no disponible | Backbone de lenguaje, sin capacidades visuales |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| PaddleOCR-VL-1.5-8bit (esta ficha) | 905.601.648 | no disponible | Apache 2.0 | Hugging Face, formato MLX |
+| PaddlePaddle/PaddleOCR-VL-1.5 (base) | no disponible | no disponible | no disponible | Hugging Face |
+| mlx-community/PaddleOCR-VL-1.5-8bit (origen de la conversion) | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos de rendimiento comparado con otros modelos de OCR en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Al ser una conversión a MLX, el modelo está pensado para Apple Silicon; su uso en otras plataformas requiere reconversión.
-- La cuantización a 8 bits puede introducir una ligera pérdida de precisión respecto al modelo original en tareas de OCR complejas (fórmulas densas, tablas muy estructuradas).
-- No se dispone de información sobre sesgos conocidos ni sobre tasas de alucinación medidas.
-- El soporte de idiomas documentado se limita a inglés, chino y multilingüe genérico; el rendimiento en otros idiomas no está cuantificado.
-- Aunque la licencia es Apache 2.0 (permite uso comercial), conviene verificar las condiciones del modelo upstream PaddleOCR-VL-1.5 y del backbone ERNIE-4.5.
-- El repositorio tiene muy pocas descargas (10) y ninguna interacción (0 likes), lo que sugiere poca validación por parte de la comunidad.
-- No se documentan capacidades de tool calling ni de razonamiento multi-paso, por lo que no debería asumirse su disponibilidad en producción.
+- Sesgos conocidos: no documentados en la informacion disponible; al tratarse de un modelo derivado de ERNIE 4.5 y entrenado principalmente con datos en ingles y chino, puede presentar sesgos hacia esos idiomas.
+- Riesgo de alucinacion: como modelo generativo de vision-lenguaje, puede producir texto que no aparece en la imagen, especialmente en documentos de baja calidad o con ruido.
+- Limitaciones de contexto e idioma: los idiomas declarados son ingles, chino y multilingue sin especificar; el rendimiento en otros idiomas no esta garantizado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y del checkpoint original.
+- Es una cuantizacion a 8 bits: puede haber una ligera perdida de precision respecto al modelo en precision completa.
+- El formato esta orientado a MLX/Apple Silicon; su uso en otros entornos requiere conversion.
+- No se documentan limites de contexto ni de resolucion de imagen.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/goodmai/PaddleOCR-VL-1.5-8bit
-- Modelo upstream MLX: https://huggingface.co/mlx-community/PaddleOCR-VL-1.5-8bit
-- Modelo original: https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.5
+- Modelo en Hugging Face: https://huggingface.co/goodmai/PaddleOCR-VL-1.5-8bit
 - Modelo base: https://huggingface.co/baidu/ERNIE-4.5-0.3B-Paddle
-- Basalt v0.11.0: https://github.com/goodmai/basalt/releases/tag/v0.11.0
-- Demo Basalt: https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2FPaddleOCR-VL-1.5-8bit&role=ocr
+- Modelo original: https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.5
+- Conversion MLX de origen: https://huggingface.co/mlx-community/PaddleOCR-VL-1.5-8bit
+- Aplicacion Basalt: https://github.com/goodmai/basalt/releases/tag/v0.11.0
+- Sitio web de Basalt: https://bas-alt.vercel.app
+- Demo de ejecucion: https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2FPaddleOCR-VL-1.5-8bit&role=ocr

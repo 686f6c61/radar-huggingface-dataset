@@ -51,16 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "kizuna-intelligence/Haas-ja-v1.0-OneCompression-ONNX at main",
-      "url": "https://huggingface.co/kizuna-intelligence/Haas-ja-v1.0-OneCompression-ONNX/tree/main",
-      "snippet": "kizuna-intelligence / Haas-ja-v1.0-OneCompression-ONNX Like 0 Follow Kizuna Intelligence 28 Automatic Speech Recognition ONNX Japanese onnxruntime int4 cpu japanese asr License:apache-2.0 Model card FilesFiles and versions xet Community Copy to bucket main Haas-ja-v1.0-OneCompression-ONNX 3.47 GB Ctrl+K Ctrl+K 1 contributor History:1 commit yusuke-ai Haas-ja-v1.0 OneCompression ONNX (int4/int8 ..."
-    },
-    {
-      "title": "third-intelligence/Haas-ja-v1.0 · Hugging Face",
-      "url": "https://huggingface.co/third-intelligence/Haas-ja-v1.0",
-      "snippet": "Automatic Speech Recognition model. Download, explore files and run it on Hugging Face."
-    }
-  ]
+  "sources": []
 }

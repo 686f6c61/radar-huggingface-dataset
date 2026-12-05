@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 41,
+  "downloads_30d": 47,
   "trending_score": 0,
   "parameters": 149014272,
   "parameters_human": "149.0M",
@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "DAPS-ETH/DAPS-text-encoder",
+  "renamed_at": "2026-12-05T02:53:31.320Z",
   "benchmarks": [],
   "sources": []
 }

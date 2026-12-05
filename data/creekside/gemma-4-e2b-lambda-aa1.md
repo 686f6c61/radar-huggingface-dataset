@@ -1,91 +1,80 @@
 # Creekside/gemma-4-E2B-lambda-aa1
 
 ## Resumen
+Creekside/gemma-4-E2B-lambda-aa1 es un ajuste fino (finetune) del modelo Gemma 4 en su variante E2B, publicado por el usuario Creekside en Hugging Face. Se distribuye como un checkpoint de 16 bits (FP16) en formato safetensors, con 5.123.178.051 parametros totales y un repositorio de 10,3 GB. La model card indica que el entrenamiento se realizo con Unsloth y la libreria TRL de Hugging Face, lo que sugiere un proceso de ajuste supervisado (SFT) o preferencias sobre el modelo base.
 
-Creekside/gemma-4-E2B-lambda-aa1 es un modelo multimodal de tipo image-text-to-text publicado por el usuario Creekside en Hugging Face. Se presenta como un ajuste fino en FP16 (16 bits) de un modelo de la familia Gemma 4, concretamente de una variante denominada "E2B" (probablemente una version reducida de la familia). El modelo cuenta con 5.123.178.051 parametros totales segun los pesos en safetensors, lo que lo situa en el rango de los 5.000 millones de parametros.
+El modelo se presenta bajo la licencia Apache 2.0 y esta etiquetado para la pipeline image-text-to-text, lo que implica capacidades multimodales de entrada (imagen y texto) y salida de texto. Esta orientado al idioma ingles y es compatible con text-generation-inference y transformers, ademas de estar marcado como endpoints_compatible.
 
-El modelo esta pensado para generacion de texto e inferencia sobre imagenes (image-text-to-text), con soporte declarado para text-generation-inference y transformers. El entrenamiento se realizo con la libreria Unsloth y TRL de Hugging Face, segun declara el autor, lo que indica un flujo de ajuste fino supervisado (SFT) o similar sobre el modelo base. La licencia es Apache 2.0 y el unico idioma declarado es el ingles.
-
-La relevancia de esta ficha es limitada: se trata de un modelo con 0 descargas y 0 likes en el momento de la consulta, sin resultados de benchmarks publicados ni documentacion tecnica detallada. La model card es practicamente generica y no aporta informacion sobre datos de entrenamiento, composicion del dataset ni proceso de alineacion. El modelo base declarado es el propio ID del modelo, lo que sugiere una posible confusion en los metadatos (el campo base_model apunta al mismo repositorio).
+La relevancia de esta ficha es limitada por la escasez de informacion publicada: la model card no detalla el dataset de entrenamiento, los hiperparametros, los benchmarks ni las capacidades especificas del ajuste. Se trata, por tanto, de un checkpoint de nicho con muy poca traccion (159 descargas y 1 like en el momento de la consulta), adecuado para experimentacion pero sin garantias documentadas de rendimiento en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (familia Gemma 4, presumiblemente transformer multimodal) |
+| Arquitectura | Transformer multimodal (image-text-to-text), variante Gemma 4 E2B; detalles internos no disponibles |
 | Parametros totales | 5.123.178.051 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el autor publica pesos en FP16) |
+| Tipos de cuantizacion | no disponible en la model card; el checkpoint publicado es FP16 (16 bits) |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (FP16) |
 
 ## Arquitectura y entrenamiento
+El modelo se basa en la familia Gemma 4, en su variante E2B, de la que no se detalla la arquitectura interna en la informacion disponible. Por la pipeline declarada (image-text-to-text) y las etiquetas (gemma4, unsloth), se trata de un transformer multimodal que acepta imagenes y texto como entrada y genera texto. El checkpoint publicado tiene 5.123.178.051 parametros en precision FP16, lo que concuerda con un modelo de aproximadamente 5.000 millones de parametros.
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo. Por el nombre y la pipeline declarada (image-text-to-text), se trata de un modelo multimodal de la familia Gemma 4, lo que implica presumiblemente un transformer con un codificador de vision acoplado a un decodificador de lenguaje. El autor no especifica si emplea atencion lineal, decodificacion especulativa ni ninguna innovacion concreta. El tamano de 5.123 millones de parametros es el unico dato estructural verificable.
-
-En cuanto al entrenamiento, la model card indica unicamente que el modelo fue ajustado con Unsloth y la libreria TRL de Hugging Face, lo que sugiere un proceso de fine-tuning supervisado (SFT) o posiblemente DPO/RLHF, aunque no se confirma. No se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de alineacion. El modelo se publica en FP16, lo que indica que el ajuste se realizo sobre pesos de 16 bits y se exporto en ese mismo formato.
+El ajuste fino se realizo con Unsloth y TRL, segun la model card. No se especifica el numero de tokens de entrenamiento, la composicion del dataset, si hubo RLHF o DPO, ni los hiperparametros empleados. Tampoco se documenta ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, etc.). El nombre "lambda-aa1" no se explica en la informacion proporcionada.
 
 ## Capacidades
-
-- Generacion de texto conversacional en ingles.
-- Procesamiento de imagenes y texto combinados (image-text-to-text), lo que permite responder preguntas sobre imagenes.
-- Soporte declarado para text-generation-inference (TGI) y transformers.
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- No se documenta soporte explicito de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues limitadas al ingles segun la model card.
-- No se documenta modo "thinking", audio ni otras capacidades especiales.
+- Generacion de texto a partir de entradas de texto e imagen (pipeline image-text-to-text).
+- Conversacion multi-turno (etiqueta conversational).
+- Compatibilidad con text-generation-inference y transformers.
+- Compatibilidad declarada con endpoints (endpoints_compatible).
+- Capacidades multilingues limitadas al ingles segun la etiqueta de idioma.
+- No se documentan capacidades de tool calling, function calling, agentes, modo thinking, audio ni otras funciones especiales.
 
 ## Casos de uso
-
-- Descripcion automatica de imagenes en ingles: el modelo puede recibir una imagen y generar una descripcion textual, util para catalogacion de contenido visual o accesibilidad basica.
-- Respuesta a preguntas sobre documentos escaneados (VQA): dado su pipeline image-text-to-text, puede emplearse para extraer informacion de capturas, diagramas o formularios en ingles.
-- Prototipado rapido de asistentes multimodales: al ser un modelo de ~5B en FP16, puede desplegarse en entornos de desarrollo para validar flujos conversacionales con imagen antes de escalar a modelos mayores.
-- Generacion de texto asistida en ingles: tareas de redaccion, resumen o reescritura en ingles en entornos donde se requiera una licencia permisiva (Apache 2.0).
-- Fine-tuning posterior: al publicarse en FP16 y con licencia Apache 2.0, sirve como punto de partida para ajustes especificos en dominios concretos (siempre en ingles).
-- Investigacion sobre modelos multimodales pequenos: su tamano (~5B) permite experimentar con tecnicas de cuantizacion, destilacion o evaluacion de sesgos en GPUs de gama media-alta.
-- Integracion en pipelines de TGI: al declarar compatibilidad con text-generation-inference, puede desplegarse como servicio de inferencia en infraestructura estandar.
+- Experimentacion con modelos multimodales de ~5.000 millones de parametros: el checkpoint FP16 permite probar tecnicas de ajuste fino con Unsloth y TRL en entornos de investigacion.
+- Descripcion de imagenes en ingles: al ser un modelo image-text-to-text, puede emplearse para generar descripciones textuales de imagenes en prototipos.
+- Respuestas conversacionales sobre imagenes: integrable en demos de chat que reciben una imagen y mantienen un dialogo en ingles.
+- Base para nuevos ajustes finos: al estar en FP16 y safetensors, sirve como punto de partida para SFT con TRL en tareas especificas.
+- Evaluacion comparativa de variantes Gemma 4: util para medir el efecto del ajuste "lambda-aa1" frente al modelo base en tareas de vision-lenguaje.
+- Despliegue en endpoints compatibles: su marcado endpoints_compatible facilita su publicacion en infraestructuras de inferencia gestionadas.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en FP16: aproximadamente 10,2 GB solo para pesos (5.123 millones de parametros x 2 bytes), mas overhead de activaciones y KV cache; en la practica se recomienda al menos 12-16 GB de VRAM para contextos moderados.
-- VRAM estimada en cuantizacion de 8 bits: alrededor de 5-6 GB para pesos, mas overhead; en 4 bits, alrededor de 3-4 GB para pesos.
-- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX 4090 (24 GB) para FP16 sin problemas. En consumer GPU, una RTX 4090 o RTX 3090 (24 GB) permite FP16; una RTX 4080 (16 GB) o RTX 4070 Ti Super (16 GB) puede funcionar en FP16 con contexto limitado, y GPUs de 8-12 GB requeriran cuantizacion.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (TGI, tag declarado). No se confirma soporte de llama.cpp, Ollama ni vLLM en la informacion disponible.
+- VRAM estimada para inferencia en FP16: aproximadamente 10-11 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda 16 GB o mas.
+- Cuantizacion a 8 bits: entorno a 5-6 GB de pesos; a 4 bits: entorno a 3 GB, aunque no se documentan cuantizaciones publicadas para este checkpoint.
+- GPU recomendadas: A100, H100 o L40S para produccion; RTX 4090 (24 GB) y RTX 3090 (24 GB) para FP16 en consumer; RTX 4080/4070 Ti (16 GB) podrian ser suficientes con margen ajustado.
+- Cabe en GPU consumer de 16 GB o mas en FP16; en 8 GB solo mediante cuantizacion no documentada.
+- Opciones de despliegue: transformers, text-generation-inference (TGI) y endpoints compatibles; no se confirma soporte de llama.cpp, Ollama o vLLM.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Creekside/gemma-4-E2B-lambda-aa1 | 5.123 M | no disponible | si (image-text-to-text) | Apache 2.0 | Hugging Face (0 descargas) |
-| Gemma 2 2B (Google) | ~2.600 M | 8.192 tokens | no | Gemma license | Hugging Face, muy extendido |
-| Gemma 3 4B (Google) | ~4.000 M | 128.000 tokens | si | Gemma license | Hugging Face, muy extendido |
-| Qwen2.5-VL 3B (Alibaba) | ~3.000 M | 32.768 tokens | si | Apache 2.0 | Hugging Face, muy extendido |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Creekside/gemma-4-E2B-lambda-aa1 | 5.123.178.051 | no disponible | apache-2.0 | Hugging Face |
+| Gemma 4 E2B (modelo base de la familia) | no disponible en la informacion | no disponible | no disponible en la informacion | no disponible |
+| Alternativas multimodales de ~5.000 M | no disponible | no disponible | no disponible | no disponible |
 
-Nota: los datos de los modelos comparativos son de referencia general y pueden variar; la comparacion con el modelo de Creekside es aproximada porque no se dispone de benchmarks ni de contexto declarado para este ultimo.
+No se dispone de datos suficientes para una comparativa rigurosa con modelos de la misma categoria; la informacion proporcionada no incluye benchmarks ni especificaciones del modelo base.
 
 ## Limitaciones y advertencias
-
-- Modelo practicamente sin validacion externa: 0 descargas y 0 likes en Hugging Face, sin benchmarks ni evaluaciones publicadas.
-- La model card es generica y no documenta datos de entrenamiento, composicion del dataset ni proceso de alineacion, lo que impide evaluar sesgos y calidad.
-- El campo base_model apunta al propio ID del modelo, lo que sugiere metadatos erroneos o incompletos; no se puede verificar de que modelo exacto deriva.
-- Solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas es desconocido y probablemente deficiente.
-- Riesgo de alucinacion no cuantificado; al no haber evaluaciones, no se puede estimar su fiabilidad en tareas factuales.
-- Aunque la licencia es Apache 2.0 (permisiva para uso comercial), la procedencia del modelo base (familia Gemma) puede introducir obligaciones adicionales no reflejadas en la model card; se recomienda verificar la licencia del modelo original.
-- No se confirma soporte de tool calling, agentes ni razonamiento multi-paso, por lo que no es adecuado para pipelines agenticos sin validacion previa.
-- El tamano del repo (10,2 GB) y los pesos en FP16 limitan su despliegue en GPUs de menos de 12 GB sin cuantizacion.
-- No se documenta la longitud de contexto, lo que impide planificar su uso en tareas de contexto largo.
+- Documentacion muy escasa: no se detallan dataset, hiperparametros ni evaluacion, lo que impide validar su calidad.
+- Riesgo de alucinacion inherente a los modelos generativos; no se ha medido en este checkpoint.
+- Soporte limitado al ingles segun la etiqueta de idioma; el rendimiento en castellano no esta garantizado.
+- Sesgos desconocidos: al no documentarse la composicion del dataset de ajuste, no se pueden evaluar sesgos.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Gemma puede tener condiciones adicionales que no se detallan en la informacion disponible.
+- Traccion muy baja (159 descargas, 1 like): sin comunidad ni soporte documentado.
+- No se confirma soporte de cuantizaciones GGUF ni de motores como llama.cpp u Ollama.
+- El campo base_model apunta al propio repositorio, lo que genera ambiguedad sobre el origen exacto del ajuste.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Creekside/gemma-4-E2B-lambda-aa1
-- Unsloth (herramienta de entrenamiento declarada): https://github.com/unslothai/unsloth
-- TRL de Hugging Face (libreria declarada): https://github.com/huggingface/trl
-- Text-generation-inference (tag declarado): https://github.com/huggingface/text-generation-inference
+- Unsloth (repositorio): https://github.com/unslothai/unsloth
+- TRL de Hugging Face: no disponible en la informacion proporcionada
+- Paper de Gemma 4: no disponible en la informacion proporcionada
+- Demo: no disponible en la informacion proporcionada

@@ -2,104 +2,120 @@
 
 ## Resumen
 
-PanOrgan 3.1 es un modelo fundacional multimodal para imagen médica desarrollado por el equipo de MD. Shoaib Khan y Asmita Rahman en el Departamento de Ingeniería Informática de la Daffodil International University (Bangladesh), bajo la supervisión de Dr. Md. Ali Hossain, como proyecto de fin de grado (CSE499 FYDP, primavera de 2026). El modelo aborda dos tareas simultáneas sobre cinco modalidades de imagen médica: clasificación diagnóstica y segmentación anatómica, añadiendo además calibración de probabilidades y predicción conformal para cuantificar la incertidumbre.
+PanOrgan-3.1 es un modelo fundacional multimodal de imagen médica desarrollado por el usuario theshoaibme (autor individual, no una organizacion con infraestructura publica conocida). Su objetivo es unificar dos tareas que habitualmente se abordan con modelos separados: segmentacion anatomica y clasificacion diagnostica de cuatro clases, cubriendo cinco modalidades clinicas (CT, radiografia de torax, mamografia, resonancia magnetica y ecografia) y ocho cohortes. Se presenta como un modelo "prompt-conditioned", es decir, la modalidad y la tarea se especifican mediante una senal de condicionamiento en lugar de disponer de cabezas independientes por modalidad.
 
-La versión 3.1 amplía las cohortes de entrenamiento a ocho conjuntos públicos (CXR pulmonar, ecografía mamaria BUSI, CT/MRI renal, ecografía de nervios, mamografía VinDr, CT de carcinoma renal TCGA-KIRC, CBIS-DDSM y MRI de próstata ProstateX), sumando 14.915 muestras de 8.213 pacientes únicos. La innovación declarada es la regularización MixUp entre modalidades, que mezcla muestras de distintas modalidades durante el entrenamiento para forzar representaciones compartidas.
+La arquitectura combina un encoder ConvNeXt-Small congelado (49,45 M de parametros) con adaptadores LoRA entrenables (13,42 M), un mezcla de expertos dispersa (MoE) de 4 expertos con enrutamiento top-2 y dos cabezas de tarea (clasificacion y segmentacion). El total declarado es de 62.870.739 parametros. El modelo se entrena desde cero sobre el encoder preentrenado, con un dataset propio de 5.120 estudios dividido estrictamente a nivel de paciente.
 
-El modelo se distribuye como checkpoint PyTorch (`best.pt`) junto con la definición del backbone `PanOrganNetV2` en `modeling_panorgan.py`. No es un modelo de lenguaje: no procesa texto ni genera lenguaje natural, sino que opera sobre tensores de imagen. Su relevancia radica en la combinación poco habitual de clasificación, segmentación y predicción conformal en un único backbone multimodal con licencia MIT, aunque la ausencia de métricas de segmentación y de cobertura conformal publicadas limita seriamente su evaluación objetiva.
+Su relevancia actual reside en dos decisiones de diseno poco habituales en modelos de este tamano: la incorporacion de prediccion conformal condicionada por modalidad (MC2) con tasas de abtencion explicitas, y una evaluacion sobre test completamente separado con metricas de calibracion (ECE, Brier). El repositorio ocupa 1,9 GB y la licencia es MIT, lo que facilita su reutilizacion, aunque el alcance real del modelo esta limitado por el tamano y la composicion del dataset de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `PanOrganNetV2` (backbone multimodal definido en `modeling_panorgan.py`; detalles internos no disponibles) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | no disponible (solo checkpoint PyTorch `best.pt`; no se publican GGUF ni ONNX) |
-| Idiomas soportados | no aplica (no procesa lenguaje) |
+| Arquitectura | ConvNeXt-Small congelado + LoRA + MoE dispersa (4 expertos, top-2) + dos cabezas de tarea |
+| Parametros totales | 62.870.739 |
+| Parametros activos | No aplica de forma directa; el backbone (49,45 M) esta congelado y los adaptadores LoRA entrenables suman 13,42 M. El enrutamiento top-2 activa 2 de los 4 expertos por token |
+| Longitud de contexto | No disponible (modelo de vision, no de texto) |
+| Tipos de cuantizacion | No disponible (solo se distribuye checkpoint PyTorch `best.pt`) |
+| Idiomas soportados | No disponible (no procesa texto) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`.pt`) |
-| Modalidades de entrada | MRI, CT, ecografia (US), radiografia de torax (CXR), mamografia (MG) |
-| Tamano del repositorio | 0,7 GB |
-| Tareas | Clasificacion, segmentacion, calibracion (temperature scaling), prediccion conformal MC2 |
-| Cohorts de entrenamiento | 8 (`pulmonary_cxr`, `busi_breast_us`, `kidney_ct_mri`, `ultrasound_nerve`, `vindr_mammo_mg`, `tcga_kirc_ct`, `cbis_ddsm`, `prostatex_mri`) |
-| Muestras / pacientes | 14.915 muestras / 8.213 pacientes unicos |
+| Formato de pesos | PyTorch (`checkpoints/best.pt`), sin safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El backbone `PanOrganNetV2` se define en el fichero `modeling_panorgan.py` incluido en el repositorio, pero la model card no describe su topologia interna: no se especifica si emplea un ViT, un CNN tipo ResNet/EfficientNet, un hibrido, ni el numero de capas, dimensiones de embedding o mecanismos de atencion. Tampoco se detalla el tokenizador de parches ni como se unifican las cinco modalidades (posiblemente mediante canales de entrada adaptados o proyecciones por modalidad), aunque la presencia de MixUp entre modalidades sugiere un espacio latente compartido.
+El modelo parte de un encoder ConvNeXt-Small preentrenado que permanece congelado durante todo el entrenamiento; sobre el se aplican adaptadores LoRA (13,42 M de parametros entrenables) y una capa MoE dispersa con 4 expertos y enrutamiento top-2. Dos cabezas independientes resuelven clasificacion (4 clases) y segmentacion anatomica. El condicionamiento por prompt permite que un mismo conjunto de pesos atienda las cinco modalidades y las ocho cohortes sin duplicar el backbone.
 
-El entrenamiento cubre ocho cohortes con 14.915 muestras de 8.213 pacientes. La innovacion declarada es la regularizacion MixUp cross-modal, que mezcla pares de imagenes de modalidades distintas (por ejemplo, CXR y MRI) para mejorar la generalizacion entre dominios. Se aplica calibracion post-hoc mediante temperature scaling con temperatura optima T = 1,0354. No se documenta el numero de tokens, la composicion exacta del dataset, el uso de RLHF/DPO (no aplicable a vision) ni tecnicas como decodificacion especulativa o atencion lineal.
+El entrenamiento se realizo sobre el dataset `theshoaibme/panorgan-3.1-dataset`, con 5.120 estudios divididos en 3.584 de entrenamiento (70 %), 768 de validacion (15 %) y 768 de test (15 %), con separacion estricta a nivel de paciente (cero fuga entre splits) y balance 1:1:1:1 entre las cuatro clases. La receta incluye 15 epocas, AMP en FP16, decaimiento coseno de LR de 6e-5 a 1e-6, dropout 0,45, weight decay 0,15, label smoothing 0,15, perdida de segmentacion DiceFocalBoundary y MixUp no enmascarado (alpha 0,3, p 0,35). El mejor checkpoint se selecciono en la epoca 14 (val_loss 1,7371, val_acc 82,29 %, val_f1 0,8203, val_dice 0,8132). No se documenta RLHF ni DPO, algo esperable en un modelo de vision.
 
 ## Capacidades
 
-- Clasificacion diagnostica multimodal sobre cinco modalidades de imagen medica (MRI, CT, US, CXR, MG) en un unico backbone.
-- Segmentacion anatomica o lesional, aunque las metricas publicadas de Dice, IoU y HD95 aparecen como `None` en la tabla de la model card.
-- Calibracion de probabilidades mediante temperature scaling (T = 1,0354), con ECE y Brier score reportados.
-- Prediccion conformal MC2 con nivel alpha = 0,10, orientada a cuantificar incertidumbre y permitir abstención del modelo.
-- Capacidad de abstención (abstention rate) como mecanismo de seguridad clinica, si bien el valor publicado es `None`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de texto.
-- No dispone de capacidades multilingues ni de procesamiento de lenguaje natural.
-- No se declaran capacidades de vision general (solo imagen medica).
+- Clasificacion diagnostica en 4 clases (Normal/Benign, Lesion/COVID, Opacity/Malignant, Viral Pneumonia) sobre cinco modalidades.
+- Segmentacion anatomica conjunta con la clasificacion en una sola pasada.
+- Procesamiento multimodal de imagen medica: CT, radiografia de torax, mamografia, MRI y ecografia.
+- Condicionamiento por prompt para seleccionar modalidad y tarea con los mismos pesos.
+- Prediccion conformal condicionada por modalidad (MC2) con abstenccion calibrada.
+- Calibracion de temperatura integrada en el checkpoint (ECE 0,0409 tras escalado).
+- Generacion de mapas de saliencia tipo Grad-CAM documentados en la model card.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo de vision supervisado, no un LLM.
+- No dispone de capacidades multilingues ni de procesamiento de texto.
 
 ## Casos de uso
 
-- Triaje radiologico multimodal: el modelo puede clasificar estudios de CXR, CT y MRI en un mismo pipeline, lo que simplifica el despliegue en servicios de radiologia que manejan varias modalidades y evita mantener un modelo distinto por cada una.
-- Segunda lectura en mamografia: entrenado con VinDr-Mammo y CBIS-DDSM, puede emplearse como sistema de apoyo a la decision para marcar estudios sospechosos antes de la revision del radiologo, aunque la ausencia de metricas de segmentacion publicadas exige validacion local previa.
-- Segmentacion de organos en CT abdominal: la cohorte TCGA-KIRC (carcinoma renal) permite usar el modelo para delimitar rinon y lesiones en estudios CT, util en planificacion quirurgica y volumetria.
-- Ecografia de nervios perifericos: la cohorte `ultrasound_nerve` habilita asistencia en bloqueos nerviosos guiados por ecografia, donde la identificacion precisa de estructuras es critica.
-- Investigacion en calibracion e incertidumbre: la combinacion de temperature scaling y prediccion conformal MC2 lo hace adecuado como banco de pruebas para estudiar abstención selectiva en diagnostico asistido, un area activa en IA medica regulada.
-- Prototipado academico y docencia: al distribuirse como checkpoint PyTorch con licencia MIT y scripts de modelado, sirve para experimentar con MixUp cross-modal y aprendizaje multi-dominio en cursos de imagen medica.
-- Deteccion de cancer de prostata en MRI: la cohorte ProstateX permite explorar clasificacion de lesiones prostaticas, tipicamente como componente de un sistema CAD mas amplio.
+- Triaje radiologico asistido: el modelo clasifica estudios de torax y mamografia en cuatro categorias con AUROC macro de 0,9505, lo que permite priorizar casos sospechosos en una cola de lectura antes de la revision del radiologo.
+- Segunda lectura con abstenccion controlada: gracias a MC2, con alpha 0,10 el modelo se abstiene en el 24,09 % de los casos manteniendo una cobertura empirica del 90,62 %, lo que permite derivar automaticamente los casos dudosos a revision humana.
+- Preetiquetado de segmentaciones anatomicas: con Dice de 0,8068 e IoU de 0,7568 sobre test, las mascaras pueden usarse como inicializacion en herramientas de anotacion, reduciendo el tiempo de etiquetado manual.
+- Investigacion en modelos fundacionales medicos: el diseno LoRA + MoE con backbone congelado y 13,42 M de parametros entrenables sirve como referencia reproducible para estudiar adaptacion multi-modalidad con presupuesto reducido.
+- Despliegue en entornos con recursos limitados: con 62,87 M de parametros totales y 97,81 ms por estudio, el modelo cabe en una GPU de consumo y puede ejecutarse en un servidor modesto o incluso en CPU para procesamiento por lotes no critico.
+- Deteccion de neumonia viral: la clase Viral Pneumonia alcanza sensibilidad 0,9948 y especificidad 0,9931, lo que la hace util en cribado de cohortes con sospecha de infeccion respiratoria.
+- Docencia y validacion de pipelines: el repositorio incluye `training_log.csv`, `training_history.json` y `test_evaluation_report.json`, utiles para reproducir la evaluacion y auditar el comportamiento del modelo en cursos o revisiones internas.
 
 ## Benchmarks y rendimiento
 
-Los unicos resultados publicados en la model card corresponden a clasificacion y calibracion sobre el conjunto de test reservado:
+Evaluacion sobre test retenido (n = 768 estudios no vistos):
 
-| Metrica | Sin calibrar | Calibrado |
-|---|---:|---:|
-| `macro_f1` | 0,8814 | 0,8814 |
-| `accuracy` | 0,8557 | 0,8557 |
-| `ece` | 0,0611 | 0,0784 |
-| `brier` | 0,2483 | 0,2499 |
+| Metrica | Valor |
+|---|---|
+| Accuracy | 80,47 % |
+| Macro-F1 | 0,8036 |
+| Macro-AUROC | 0,9505 |
+| Dice de segmentacion | 0,8068 |
+| IoU de segmentacion | 0,7568 |
+| HD95 | 41,33 px |
+| ECE (temperature scaled) | 0,0409 |
+| Brier score | 0,2606 |
+| Latencia de inferencia | 97,81 ms/estudio |
 
-Resulta llamativo que la calibracion empeora tanto ECE (de 0,0611 a 0,0784) como Brier (de 0,2483 a 0,2499), lo que sugiere que el temperature scaling aplicado no aporta mejora sobre las probabilidades originales.
+Desglose por clase:
 
-Las tablas de segmentacion (Dice, IoU, HD95) y de cobertura conformal (cobertura marginal, tamano medio de conjunto, tasa de abstención) aparecen con valores `None` para todas las cohortes, incluida la fila `overall`. No se han publicado resultados de segmentacion ni de cobertura conformal en la informacion disponible, ni comparaciones con otros modelos.
+| Clase | Especificidad | Sensibilidad | Precision |
+|---|---|---|---|
+| Normal/Benign | 0,8941 | 0,6354 | 0,6667 |
+| Lesion/COVID | 0,8872 | 0,6823 | 0,6684 |
+| Opacity/Malignant | 0,9653 | 0,9062 | 0,8969 |
+| Viral Pneumonia | 0,9931 | 0,9948 | 0,9795 |
+
+Cobertura conformal (MC2):
+
+| Alpha | Cobertura empirica | Tasa de abstenccion |
+|---|---|---|
+| 0,05 | 94,27 % | 35,68 % |
+| 0,10 | 90,62 % | 24,09 % |
+| 0,15 | 88,80 % | 19,66 % |
+
+No se han publicado comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio pesa 0,7 GB, lo que sugiere un checkpoint en el orden de cientos de millones de parametros en FP32, pero no se confirma el tamano exacto del modelo.
-- GPU recomendadas: no especificadas por el autor. Por el tamano del repositorio, es probable que quepa en GPUs consumer (RTX 3060 12 GB, RTX 4090 24 GB) en FP16 o FP32, pero es una estimacion no verificada.
-- Cabe en GPU consumer: probablemente si, dado el tamano del checkpoint; sin datos oficiales.
-- Opciones de despliegue: solo se documenta carga via `torch.load` con `huggingface_hub`. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de vision de este tipo). Tampoco se publican exportaciones a ONNX o TorchScript.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 para los 62,87 M de parametros; en la practica el checkpoint pesa parte de los 1,9 GB del repositorio (que incluye assets y logs). Cabe holgadamente en cualquier GPU con 4 GB o mas.
+- GPU recomendadas: cualquier GPU moderna es suficiente; RTX 3060, RTX 4090, A100 o H100 no aportan ventaja significativa por el reducido tamano del modelo.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU dedicadas de los ultimos diez anos, e incluso en CPU para lotes pequenos.
+- Opciones de despliegue: el repositorio solo distribuye un checkpoint PyTorch (`best.pt`) con `state_dict`, calibracion de temperatura y estado MC2. No hay exportacion a ONNX, TorchScript, GGUF ni integracion con vLLM, llama.cpp, Ollama o TGI, que ademas no aplican a un modelo de vision de este tipo. El despliegue requiere cargar el checkpoint con `torch.load` y reconstruir la arquitectura a partir del codigo del autor (no incluido en el repositorio).
+- Latencia y throughput: 97,81 ms por estudio segun la model card; el hardware de referencia no se especifica.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Modalidades | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| PanOrgan 3.1 | Fundacional multimodal medico | MRI, CT, US, CXR, MG | no disponible | no aplica | MIT | Hugging Face (repo 0,7 GB) |
-| BiomedCLIP | Vision-language medico | CXR, histologia, etc. | ~86 M (ViT-B/16) | 77 tokens de texto | MIT | Hugging Face |
-| MedSAM | Segmentacion medica | Multiples | ~90 M (ViT-B) | no aplica | Apache 2.0 | Hugging Face |
-| RadImageNet | Clasificacion radiologica | CT, MRI, US | ResNet-50/DenseNet | no aplica | Uso academico | Solicitud |
+| Modelo | Parametros | Modalidades | Tareas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PanOrgan-3.1 | 62,87 M (13,42 M entrenables) | 5 (CT, CXR, MG, MRI, US) | Clasificacion 4 clases + segmentacion | MIT | Hugging Face, checkpoint PyTorch |
+| Alternativas tipo MedSAM / SAM-Med | Cientos de millones | Multiples | Solo segmentacion | Variable (a menudo Apache 2.0 o restrictiva) | Hugging Face, con codigo |
+| Alternativas tipo RadImageNet / modelos radiologicos supervisados | Decenas a cientos de millones | 1-3 modalidades | Clasificacion | Variable | Hugging Face o descarga directa |
 
-La comparacion es orientativa: PanOrgan 3.1 no publica parametros totales ni resultados de segmentacion, por lo que no puede contrastarse cuantitativamente con BiomedCLIP o MedSAM mas alla de la coincidencia de dominio. BiomedCLIP y MedSAM cuentan con evaluaciones publicadas y comunidad activa, mientras que PanOrgan 3.1 tiene cero descargas y cero likes en el momento de redactar esta ficha.
+No se dispone de datos de benchmark comparativos directos entre PanOrgan-3.1 y estos modelos en la informacion proporcionada; la comparacion anterior es estructural y no de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Las metricas de segmentacion (Dice, IoU, HD95) y de cobertura conformal estan ausentes (`None`) en la model card, lo que impide verificar las capacidades de segmentacion y de abstención declaradas.
-- La calibracion empeora ECE y Brier respecto al modelo sin calibrar, lo que cuestiona el beneficio del temperature scaling aplicado.
-- No se documenta la arquitectura interna de `PanOrganNetV2` ni el numero de parametros, lo que dificulta la reproducibilidad y la comparacion con alternativas.
-- Es un modelo de investigacion academica sin validacion clinica externa, sin aprobacion regulatoria (CE, FDA) y sin evaluacion prospectiva; no debe usarse en decision clinica real.
-- Sesgos potenciales derivados de las cohortes publicas utilizadas (predominantemente estadounidenses y europeas), con posible infrarepresentacion de poblaciones del sur de Asia y otras regiones.
-- Riesgo de alucinacion en el sentido de falsos positivos o negativos con alta confianza; la calibracion deficiente agrava este riesgo.
-- Solo procesa imagen medica; no soporta texto, tool calling ni agentes, por lo que no encaja en pipelines de lenguaje.
-- Repositorio con cero descargas y cero likes: no hay evidencia de uso comunitario ni de incidencias reportadas.
-- Licencia MIT permite uso comercial, pero la ausencia de garantias y de validacion clinica traslada toda la responsabilidad al integrador.
+- Dataset de entrenamiento muy reducido: 5.120 estudios en total y 3.584 de entrenamiento. Las metricas de test, aunque buenas, provienen de una muestra limitada y pueden no generalizar a poblaciones o equipos distintos.
+- Sensibilidad baja en las clases Normal/Benign (0,6354) y Lesion/COVID (0,6823): el modelo tiende a confundir estas categorias, lo que limita su uso como cribado autonomo.
+- El autor es un usuario individual sin historial publico verificable; no hay publicacion revisada por pares ni validacion externa independiente.
+- Riesgo de alucinacion en el sentido de falsos positivos y falsos negativos con apariencia de alta confianza; la calibracion reportada (ECE 0,0409) procede del propio test del autor y no ha sido replicada.
+- No se documentan sesgos por sexo, edad, etnia ni por fabricante de equipo; la composicion del dataset no se detalla mas alla del balance de clases.
+- El condicionamiento por prompt no se describe con detalle tecnico (formato de la senal, vocabulario de modalidades), lo que dificulta la reproduccion.
+- El repositorio no incluye codigo de inferencia ni definicion del modelo; solo el checkpoint. Reconstruir la arquitectura exige contactar con el autor o inferirla del `state_dict`.
+- Uso clinico no autorizado: a pesar de la licencia MIT, el modelo no dispone de marcado CE ni aprobacion FDA y no debe emplearse en decision clinica sin validacion local.
+- La licencia MIT permite uso comercial, pero la ausencia de garantias y de validacion regulatoria traslada todo el riesgo al desplegador.
+- No soporta texto, audio ni interaccion conversacional; cualquier caso de uso que requiera explicaciones en lenguaje natural necesita un componente adicional.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/theshoaibme/PanOrgan-3.1
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.
+- Dataset: https://huggingface.co/datasets/theshoaibme/panorgan-3.1-dataset

@@ -2,51 +2,50 @@
 
 ## Resumen
 
-Industry-Coder-27B-v2.0-W4A16-AWQ es una cuantizacion de precision mixta del modelo kataguru/Industry-Coder-27B-v2.0, un fine-tune orientado a codigo industrial, agentes de programacion y ciberseguridad. El autor de la cuantizacion es TheUnderscore, que la publica bajo licencia Apache-2.0. El modelo base es un fine-tune de la familia Qwen (etiquetado como qwen3_5 y qwen3_8 en los tags) con 27.781.427.952 parametros totales segun los pesos safetensors.
+Industry-Coder-27B-v2.0-W4A16-AWQ es una cuantizacion de 4 bits (W4A16, activaciones en BF16) del modelo kataguru/Industry-Coder-27B-v2.0, un fine-tune orientado a agentes de programacion sobre una base de la familia Qwen. La publica el usuario TheUnderscore mediante llmcompressor con el modificador AWQ, reduciendo el peso de 55,6 GB a 19,6 GB, lo que permite servir el modelo en una sola GPU o en dos GPU de gama alta con vLLM.
 
-El problema que resuelve esta version es el coste de despliegue del modelo original: reduce el peso de 55,6 GB a 19,6 GB mediante cuantizacion W4A16 AWQ (int4 con activaciones en BF16), manteniendo en BF16 las partes sensibles (lm_head, embeddings, torre visual, MTP y normas). Esto permite servir un modelo de casi 28B parametros en hardware mucho mas modesto que el BF16 completo.
+El modelo base cuenta con 27.781.427.952 parametros (unos 27,8 mil millones) y una arquitectura hibrida de atencion (etiquetas qwen3_5 y qwen3_8, con modulos de atencion lineal in_proj_qkv/z y proyecciones in_proj_a/b), lo que explica que la cuantizacion haya requerido mapeos especificos de atencion hibrida y el descarte de ciertas reglas de atencion lineal. El pipeline declarado es image-text-to-text, de modo que el modelo conserva capacidad multimodal de entrada de imagen, aunque la model card no detalla el alcance de vision.
 
-Es relevante porque combina capacidades multimodales (pipeline image-text-to-text), razonamiento agentico y generacion de codigo en un unico checkpoint cuantizado compatible con vLLM a traves de compressed-tensors. La cuantizacion esta pensada para entornos de produccion con GPUs de gama media o consumer de gran capacidad, donde el BF16 no cabria.
+Es relevante ahora porque combina tres factores poco frecuentes en un mismo artefacto: tamano de 27B, licencia Apache-2.0 y pesos ya cuantizados en formato compressed-tensors listos para vLLM, con soporte declarado de tool calling y flujos agenticos de codigo. La model card es escueta y remite al modelo base para instrucciones de prompting, por lo que buena parte de las capacidades y del entrenamiento deben inferirse de la informacion disponible o marcarse como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido con atencion lineal (qwen3_5/qwen3_8 segun tags), multimodal con torre visual y MTP |
-| Parametros totales | 27.781.427.952 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de uso configura max_model_len=8192) |
-| Tipos de cuantizacion | W4A16_ASYM int4, grupo 128 (MLP y atencion); BF16 para in_proj_a/b, lm_head, embed_tokens, visual, mtp y normas |
-| Idiomas soportados | no disponible en la model card de esta cuantizacion (el repo GGUF del mismo base lista 5 idiomas) |
+| Arquitectura | Transformer hibrido con atencion lineal (familia Qwen, etiquetas qwen3_5 / qwen3_8); incluye modulo visual y MTP |
+| Parametros totales | 27.781.427.952 (27,8B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (el ejemplo de uso fija max_model_len=8192 en vLLM) |
+| Tipos de cuantizacion | W4A16 ASYM int4 con grupo 128 en MLP y atencion (q/k/v/o, in_proj_qkv/z, out_proj); BF16 en in_proj_a/b, lm_head, embed_tokens, visual, mtp y normas |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (compressed-tensors) |
+| Formato de pesos | safetensors con compressed-tensors (AWQ, int4 W4A16), shards -of-N |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer hibrido que combina atencion estandar con atencion lineal: la tabla de cuantizacion menciona explicitamente capas `in_proj_qkv/z`, `in_proj_a/b` y `out_proj`, propias de mecanismos de atencion lineal tipo Mamba/Gated DeltaNet, junto con q/k/v/o de atencion clasica. Incorpora ademas una torre visual (entradas `visual`) y un modulo MTP (multi-token prediction), lo que explica el pipeline image-text-to-text y el tag multimodal.
+El modelo base es un transformer hibrido de la familia Qwen con 27,8B parametros, que combina capas de atencion estandar con mecanismos de atencion lineal (los tensores in_proj_qkv/z y out_proj cuantizados apuntan a este diseno). Incorpora ademas un modulo visual, coherente con el pipeline image-text-to-text, y un modulo MTP (multi-token prediction), que en la familia Qwen se usa habitualmente para decodificacion especulativa y aceleracion de inferencia. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF o DPO.
 
-Sobre el entrenamiento del modelo base no hay datos en la informacion proporcionada (numero de tokens, composicion del dataset, RLHF/DPO). El repo GGUF asociado al mismo base aporta pistas sobre el dominio: ingenieria de software, PLC, CNC, IEC 61131-3, TwinCAT, Siemens SCL, ciberseguridad, coding agentico y un ajuste anti-sycophancy. La innovacion tecnica de esta ficha concreta es la cuantizacion: se uso llmcompressor `oneshot` con offloading a CPU y `AWQModifier`, con mapeos especificos para atencion hibrida y descartando las reglas de `linear_attn` para no romper esas capas.
+El fine-tune kataguru/Industry-Coder-27B-v2.0 esta orientado a codigo y uso agentico segun las etiquetas del repositorio (coding-agent, agentic, finetune). La cuantizacion se genero con llmcompressor en modo oneshot con offloading a CPU y AWQModifier, usando mapeos especificos para atencion hibrida y descartando reglas de atencion lineal, y se valido con 1Cat-vLLM sobre kernels SM70. Se mantienen en BF16 las capas sensibles (embeddings, lm_head, proyecciones de atencion lineal in_proj_a/b, vision, MTP y normas) para preservar calidad.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general en un modelo de ~28B parametros.
-- Generacion y edicion de codigo, con enfasis declarado en codigo industrial (PLC, IEC 61131-3, Siemens SCL, TwinCAT).
-- Comprension de imagen y texto (pipeline image-text-to-text), incluyendo diagramas o capturas tecnicas.
-- Soporte de agentes y razonamiento multi-paso (tags `agentic`, `coding-agent`).
-- Capacidades de ciberseguridad segun los tags del ecosistema del modelo base.
-- Multi-token prediction (MTP) para decodificacion mas rapida en el modelo base.
-- Comportamiento anti-sycophancy segun los tags del repo GGUF del mismo base.
-- Tool calling / function calling: no confirmado en la informacion disponible.
+- Generacion de texto conversacional multi-turno, con parametros de muestreo recomendados temperature 1.0, top_p 0.95, top_k 20, min_p 0, presence_penalty 0 y repetition_penalty 1.0.
+- Generacion y asistencia de codigo, dado el fine-tune orientado a programacion y las etiquetas coding-agent y agentic.
+- Tool calling y function calling, segun las etiquetas del repositorio; la model card no documenta el formato exacto de las llamadas.
+- Flujos agenticos y razonamiento multi-paso, con soporte declarado para integracion en pipelines de agentes.
+- Entrada multimodal de imagen (pipeline image-text-to-text), aunque no se detalla la resolucion soportada ni tareas concretas de vision.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo de razonamiento explicito (thinking): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de programacion industrial: generar y revisar logica de PLC en IEC 61131-3, SCL o TwinCAT a partir de descripciones en lenguaje natural, aprovechando el fine-tune especifico del dominio.
-- Agente de codigo en pipelines de CI/CD: integrado via vLLM con la API compatible con OpenAI, para revision automatica de parches, generacion de tests y triaje de fallos en repositorios.
-- Analisis de documentacion tecnica multimodal: subir esquemas electricos, capturas de HMI o diagramas de planta y pedir explicaciones o extraccion de senales y direcciones.
-- Auditoria de ciberseguridad de codigo OT/IT: revision de scripts y configuraciones en busca de malas practicas, dado el enfoque del base en seguridad.
-- Despliegue en hardware limitado: servir un 27B cuantizado a int4 en 2 GPUs consumer o una sola GPU de 24-48 GB, algo inviable con el BF16 de 55,6 GB.
-- Generacion de documentacion tecnica multilingue: redactar manuales y comentarios de codigo a partir del codigo fuente, con contexto suficiente para modulos completos.
-- Chat de soporte tecnico especializado: conversaciones multi-turno sobre automatizacion industrial, con temperatura 1.0 y top_p 0.95 recomendados por el autor.
+- Agente de programacion en IDE o CLI: el modelo puede recibir contexto de repositorio y emitir parches o llamadas a herramientas gracias a su soporte de tool calling; los 27,8B parametros ofrecen margen para razonamiento sobre codigo sin el coste de un modelo de 70B.
+- Revision automatizada de pull requests: integrado en CI/CD mediante vLLM, puede analizar diffs y generar comentarios tecnicos; la cuantizacion W4A16 reduce el coste por token en comparacion con el modelo en BF16.
+- Generacion de tests y documentacion: a partir de firmas de funciones y contexto de proyecto, el modelo produce casos de prueba y docstrings, tarea adecuada para un fine-tune de codigo con contexto amplio.
+- Asistente tecnico interno: conversaciones multi-turno sobre APIs y bases de codigo, con despliegue en dos GPU y max_model_len configurable segun la VRAM disponible.
+- Automatizacion de tareas con herramientas: agentes que consultan APIs, ejecutan comandos o leen ficheros mediante function calling, aprovechando el formato compressed-tensors para servir con vLLM.
+- Procesamiento de capturas y diagramas tecnicos: al conservar el modulo visual en BF16, puede recibir imagenes junto con texto, por ejemplo capturas de errores o diagramas de arquitectura, para explicarlos o generar codigo asociado.
+- Despliegue en infraestructura con VRAM limitada: al ocupar 19,6 GB en disco, cabe en configuraciones de una o dos GPU de 24 GB con cuantizacion int4, lo que facilita entornos de desarrollo y staging.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo pesa 19,6 GB, por lo que se necesita al menos ~20-22 GB de VRAM para los pesos; con cache KV y contexto de 8192 tokens, prever 24-32 GB.
-- GPU recomendadas: A100 40/80 GB, H100, L40S, o dos GPUs consumer en tensor parallel (el ejemplo del autor usa `tensor_parallel_size=2`).
-- Cabe en consumer GPU: si, en RTX 3090/4090 (24 GB) con contexto moderado; en GPUs de 16 GB no cabe sin reducir contexto o usar offloading.
-- Opciones de despliegue: vLLM con compressed-tensors (probado con 1Cat-vLLM y kernels SM70); existe una version GGUF del mismo base (mradermacher/Industry-Coder-27B-v2.0-i1-GGUF) para llama.cpp/Ollama, aunque no es esta cuantizacion AWQ.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 20-24 GB para los pesos en int4, mas cache KV y overhead de runtime; con max_model_len=8192 el consumo adicional de cache es moderado, pero depende del numero de secuencias concurrentes.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o dos RTX 4090/3090 de 24 GB en tensor_parallel_size=2, configuracion usada en el ejemplo de la model card.
+- Cabe en GPU de consumo: si, en RTX 4090 o 3090 de 24 GB en solitario con contexto reducido, o en dos unidades para mayor contexto y concurrencia.
+- Opciones de despliegue: vLLM (probado con 1Cat-vLLM y kernels SM70, formato compressed-tensors); llama.cpp, Ollama o TGI no estan documentados para este artefacto y requeririan conversion adicional.
+- Latencia y throughput: no disponibles; dependen del hardware, del tensor parallelism y de la longitud de contexto.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Industry-Coder-27B-v2.0-W4A16-AWQ (esta ficha) | 27,78B | no disponible | W4A16 AWQ int4 | Apache-2.0 | Hugging Face, vLLM |
-| Industry-Coder-27B-v2.0 (base BF16) | 27,78B | no disponible | BF16 (55,6 GB) | Apache-2.0 | Hugging Face |
-| Industry-Coder-27B-v2.0-i1-GGUF (mradermacher) | 27,78B | no disponible | GGUF (imatrix) | Apache-2.0 | Hugging Face, llama.cpp |
+| Industry-Coder-27B-v2.0-W4A16-AWQ | 27,8B | no disponible | W4A16 AWQ int4 | Apache-2.0 | Hugging Face, vLLM |
+| kataguru/Industry-Coder-27B-v2.0 (base) | 27,8B | no disponible | BF16 | Apache-2.0 | Hugging Face |
+| Qwen3.8-27B (referencia citada en la model card) | 27B | no disponible | BF16 y variantes | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento para comparar numericamente; la diferencia principal es el formato y el coste de despliegue.
+No se dispone de datos de rendimiento comparado entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Al ser una cuantizacion int4, puede haber una perdida de calidad respecto al BF16, especialmente en tareas de codigo muy precisas o razonamiento largo; no se han publicado evaluaciones comparativas.
-- El modelo base es un fine-tune de nicho (industrial, PLC, ciberseguridad); su comportamiento fuera de ese dominio puede ser inferior a un modelo generalista del mismo tamano.
-- Riesgo de alucinacion inherente a los LLM, agravado en dominios tecnicos donde una salida incorrecta (por ejemplo, logica de PLC) puede tener consecuencias fisicas.
-- No se documentan sesgos conocidos ni la composicion del dataset de entrenamiento en la informacion disponible.
-- La longitud de contexto real no esta confirmada; el ejemplo del autor limita a 8192 tokens, lo que puede ser conservador o reflectar el maximo practico.
-- Los idiomas soportados no estan documentados en esta model card; el repo GGUF del mismo base menciona 5 idiomas sin detallarlos.
-- Requiere tooling especifico (compressed-tensors, kernels SM70 en 1Cat-vLLM); la compatibilidad con versiones estandar de vLLM no esta garantizada.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de los datos de entrenamiento del fine-tune.
+- La model card es muy breve y remite al modelo base para prompting; no documenta formato de chat, plantillas ni comportamiento esperado en tool calling.
+- La cuantizacion int4 puede degradar ligeramente la calidad frente al modelo en BF16, especialmente en tareas de razonamiento matematico o generacion de codigo larga; no se aportan evaluaciones comparativas.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado en tareas de codigo donde puede inventar APIs o funciones inexistentes.
+- Idiomas soportados no declarados; no hay garantia de calidad en castellano ni en otros idiomas distintos del ingles.
+- Longitud de contexto no declarada; el ejemplo de uso limita max_model_len a 8192, por lo que contextos mayores requieren verificacion empirica.
+- El soporte de vision no esta detallado: se conserva el modulo visual en BF16, pero no se especifican resoluciones, tareas ni calidad.
+- Dependencia de tooling especifico: el autor probo el modelo con 1Cat-vLLM y kernels SM70; otros backends o GPUs pueden requerir ajustes.
+- Aunque la licencia es Apache-2.0, conviene revisar las condiciones del modelo base y de los datos de entrenamiento antes de un uso comercial en produccion.
+- Modelo con pocas descargas y sin likes en el momento de la consulta: comunidad pequena, menor probabilidad de soporte o correcciones.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/TheUnderscore/Industry-Coder-27B-v2.0-W4A16-AWQ
+- Hugging Face: https://huggingface.co/TheUnderscore/Industry-Coder-27B-v2.0-W4A16-AWQ
 - Modelo base: https://huggingface.co/kataguru/Industry-Coder-27B-v2.0
-- Cuantizacion AWQ del autor del base: https://huggingface.co/kataguru/Industry-Coder-27B-v2.0-W4A16-AWQ
-- Version GGUF (mradermacher): https://huggingface.co/mradermacher/Industry-Coder-27B-v2.0-i1-GGUF
+- Referencia Qwen citada en la model card: https://huggingface.co/Qwen/Qwen3.8-27B
+- llmcompressor (herramienta de cuantizacion): https://github.com/vllm-project/llm-compressor
+- vLLM: https://github.com/vllm-project/vllm

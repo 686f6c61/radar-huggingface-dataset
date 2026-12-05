@@ -2,117 +2,105 @@
 
 ## Resumen
 
-Paul-Gen2-14B-MLX-4bit es la version cuantizada a 4 bits en formato MLX del modelo Paul-Gen2-14B, desarrollado por intuitem. Se trata de un ajuste fino (fine-tuning) del modelo Ministral 3 14B Instruct de Mistral, especializado en gobernanza, riesgo y cumplimiento (GRC) de ciberseguridad, con enfasis en la comunidad francoparlante y en marcos como EBIOS Risk Manager (EBIOS RM), ISO/IEC 27005 y la homologacion de seguridad.
+Paul-Gen2-14B-MLX-4bit es la version cuantizada a 4 bits en formato MLX del modelo Paul Gen2, un ajuste fino de Ministral 3 14B Instruct desarrollado por intuitem y especializado en gobernanza, riesgo y cumplimiento (GRC) de ciberseguridad. Esta variante concreta esta pensada para ejecutarse en Apple Silicon mediante la libreria mlx-lm, con un peso de repositorio de 7,6 GB y 13.506.073.600 parametros reales almacenados en safetensors. La licencia es Apache 2.0.
 
-El modelo resuelve el problema de disponer de un asistente especializado que domine la metodologia EBIOS RM, sea capaz de guiar un analisis de riesgos paso a paso, invocar herramientas cuando la aplicacion las expone y responder en JSON bajo demanda. Es relevante porque puede actuar como backend de IA de CISO Assistant y funciona de forma autonoma o integrado en cualquier aplicacion compatible con la API de chat de OpenAI.
+El modelo cubre especificamente el marco EBIOS Risk Manager (EBIOS RM) de la ANSSI, la norma ISO/IEC 27005 y los procesos de homologacion de seguridad, con respuestas en frances e ingles. Puede actuar como backend de IA de CISO Assistant y funciona con cualquier aplicacion compatible con la API de chat de OpenAI, incluyendo soporte de tool calling y salida JSON validada por esquema.
 
-Esta variante concreta esta pensada para Apple Silicon: emplea pesos MLX de 4 bits con tamano de grupo 64, ocupa unos 7 GB en disco (7,6 GB de repositorio) y cuenta con 13.506.073.600 parametros totales. Es la iteracion v64avg de la segunda generacion (Gen2), sucesora de Poulpe Gen1 sobre la misma base, con un 40 % mas de datos de entrenamiento.
+Su relevancia practica radica en que es una alternativa abierta y ligera (4 bits, ejecutable en un Mac) para tareas de analisis de riesgos que normalmente requieren modelos propietarios o consultoria especializada. La iteracion publicada es la v64avg, resultado de promediar dos ejecuciones de ajuste con semillas distintas sobre unos 60.000 ejemplos generados por un modelo profesor a partir de documentos de ANSSI, ENISA, NIST y MITRE.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Ministral 3 14B Instruct, familia mistral3) |
+| Arquitectura | Transformer denso (derivada de Ministral 3 14B Instruct, tag mistral3) |
 | Parametros totales | 13.506.073.600 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits MLX (group size 64); existen pesos del modelo base sin cuantizar |
-| Idiomas soportados | frances (fr), ingles (en) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX, 4 bits) |
-| Libreria | mlx |
-| Tamano del repositorio | 7,6 GB |
-| Modelo base | intuitem/Paul-Gen2-14B |
+| Tipos de cuantizacion | 4 bits MLX, group size 64 (unica publicada en este repo) |
+| Idiomas soportados | Frances e ingles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer derivado de Ministral 3 14B Instruct de Mistral, sobre el que se aplico un ajuste fino con QLoRA (rango 16). Los pesos publicados son la media de 2 ejecuciones con semillas distintas. El entrenamiento se realizo en una sola RTX 3090, con una epoca sobre aproximadamente 60.000 ejemplos.
+El modelo base es Ministral 3 14B Instruct, un transformer denso de Mistral AI con alrededor de 13.500 millones de parametros. Sobre el se aplico un ajuste fino con QLoRA de rango 16, entrenado durante una sola epoca en una unica RTX 3090 con aproximadamente 60.000 ejemplos. Los pesos publicados son la media de dos ejecuciones con semillas distintas (iteracion v64avg).
 
-Los datos de entrenamiento fueron generados por un modelo profesor (Gemma 4 31B, Apache-2.0) a partir de documentos de referencia: pares pregunta-respuesta, correcciones de premisas falsas, sesiones de facilitacion multi-turno, ademas de llamadas a herramientas y respuestas generales de TI producidas por el modelo base. Los ejemplos son reformulaciones, no los documentos originales. Las formulas, escalas de valoracion y tablas que los documentos de ANSSI solo presentan como imagenes fueron transcritas primero por el profesor desde las imagenes de las paginas, y las formulas generadas se verificaron contra ellas.
-
-Las fuentes documentales incluyen publicaciones de ANSSI (reutilizadas bajo Licence Ouverte / Etalab, con autorizacion de ANSSI de 21 de octubre de 2026 para documentos sin licencia), informes de ENISA (CC BY 4.0), publicaciones de NIST (obras del Gobierno de EE. UU.) y MITRE ATT&CK / CAPEC bajo la licencia de MITRE. Gen2 incorpora un 40 % mas de datos que Poulpe Gen1 y elimina las filas que contradecian las fuentes.
+Los datos de entrenamiento no son los documentos originales, sino reformulaciones generadas por un modelo profesor (Gemma 4 31B, Apache 2.0) a partir de fuentes publicas: guias de EBIOS RM de la ANSSI, informes de ENISA (CC BY 4.0), publicaciones del NIST y MITRE ATT&CK/CAPEC. El conjunto incluye pares pregunta-respuesta, correcciones de premisas falsas, sesiones de facilitacion multiturno, llamadas a herramientas y respuestas generales de TI generadas por el modelo base. Las formulas, escalas de valoracion y tablas que solo aparecen como figuras en los PDF de ANSSI fueron transcritas por el profesor a partir de las imagenes y verificadas antes de generar los ejemplos. La cuantizacion a 4 bits con MLX se aplico posteriormente sobre los pesos ajustados.
 
 ## Capacidades
 
-- Generacion de texto y respuesta conversacional en frances e ingles.
-- Dominio de la metodologia EBIOS RM: talleres, conceptos, vocabulario, escalas de valoracion y entregables.
-- Guia paso a paso de un analisis de riesgos, desde el encuadre hasta el plan de tratamiento del riesgo.
-- Soporte de tool calling / function calling cuando la aplicacion expone herramientas (por ejemplo, las herramientas MCP de CISO Assistant).
-- Salida en JSON validada contra esquema.
-- Correccion de premisas falsas (respuestas firmes ante afirmaciones incorrectas).
-- Facilitacion multi-turno de talleres y conduccion de estudios con respuestas breves.
-- Respuestas sobre ciberseguridad general y TI.
-- Declina temas fuera de ciberseguridad y TI.
+- Generacion de texto conversacional en frances e ingles sobre ciberseguridad y TI.
+- Razonamiento sobre el metodo EBIOS RM: talleres, conceptos, vocabulario, escalas de valoracion y entregables.
+- Guia paso a paso de un analisis de riesgos, desde el encuadre hasta el plan de tratamiento.
+- Deteccion y correccion de premisas falsas o parcialmente falsas en preguntas del usuario.
+- Tool calling / function calling, verificado contra las herramientas MCP de CISO Assistant.
+- Salida en JSON validada por esquema.
+- Facilitacion multiturno de talleres y conduccion de estudios con respuestas breves.
+- Respuestas generales de ciberseguridad y TI fuera del marco EBIOS.
+- Declina temas fuera del ambito de ciberseguridad y TI.
 
 ## Casos de uso
 
-- Asistente de analisis de riesgos EBIOS RM: el modelo guia al usuario por los talleres de la metodologia, explica conceptos y vocabulario, y ayuda a construir entregables. Es adecuado porque fue entrenado especificamente sobre la guia EBIOS RM v1.5 y las fichas metodo de ANSSI.
-- Backend de IA de CISO Assistant: se integra como motor conversacional del producto de intuitem, invocando sus herramientas MCP para ejecutar acciones sobre la plataforma. El soporte de tool calling alcanza 1.000 en el conjunto de evaluacion retenido.
-- Generacion de salidas estructuradas en JSON: util en pipelines que necesitan respuestas parseables validadas contra esquema (por ejemplo, extraccion de campos de un analisis de riesgos o generacion de registros de tratamiento).
-- Formacion y capacitacion interna en GRC: el modelo facilita sesiones multi-turno sobre talleres EBIOS RM y corrige premisas erroneas, lo que lo hace util para entrenar equipos de seguridad.
-- Consulta de ciberseguridad general y TI: responde preguntas sobre identidad, alcance y temas generales de TI con una puntuacion de 0,838 en el conjunto de evaluacion correspondiente.
-- Despliegue local en Mac para equipos de seguridad: al ser pesos MLX de 4 bits de unos 7 GB, puede ejecutarse en Apple Silicon mediante mlx-lm o LM Studio, lo que permite trabajar con datos sensibles sin salir del dispositivo.
-- Automatizacion de respuestas en un chat compatible con la API de OpenAI: se puede integrar en cualquier aplicacion que hable dicho protocolo, usando temperatura recomendada de 0,2.
+- Asistente de analisis de riesgos EBIOS RM: el modelo guia al usuario por los talleres 1 a 5, propone escalas de gravedad y probabilidad y ayuda a redactar el plan de tratamiento, apoyandose en su ajuste especifico sobre la guia v1.5 de la ANSSI.
+- Backend de CISO Assistant: integrado mediante la API de chat de OpenAI, ejecuta las herramientas MCP de la plataforma para consultar y registrar informacion de cumplimiento dentro del flujo de trabajo del usuario.
+- Formacion interna en GRC: sesiones multiturno donde el modelo actua como facilitador de talleres simulados, corrigiendo premisas erroneas y explicando vocabulario del metodo.
+- Generacion de informes estructurados: produce salidas JSON validas por esquema para alimentar pipelines de reporting de riesgos o sistemas de ticketing sin postprocesado manual.
+- Soporte a equipos de homologacion de seguridad: responde consultas sobre ISO/IEC 27005 y procesos de homologacion, con la salvedad de que la validacion final recae en el analista.
+- Despliegue local en portatiles Mac: al estar cuantizado a 4 bits (unos 7 GB), permite ejecutar el modelo en Apple Silicon sin GPU dedicada, util para entornos con requisitos de confidencialidad que impiden enviar datos a la nube.
+- Primer filtro en mesas de ayuda de seguridad: responde consultas generales de TI y ciberseguridad y deriva al analista humano cuando la pregunta queda fuera de su ambito.
 
 ## Benchmarks y rendimiento
 
-Puntuaciones entre 0 y 1 sobre conjuntos retenidos. Los conjuntos de conocimiento y facilitacion se evaluan con un juez LLM contra respuestas de referencia y las paginas fuente; tool calling y JSON se comprueban de forma determinista. El ruido del juez es de aproximadamente ±0,02.
+Puntuaciones entre 0 y 1 sobre conjuntos reservados. Los conjuntos de conocimiento y facilitacion se evaluan con un juez LLM contra respuestas de referencia y las paginas fuente; tool calling y JSON se comprueban de forma determinista. El ruido del juez es de aproximadamente ±0,02.
 
 | Conjunto | Items | Esta version | Poulpe Gen1 |
 |---|---|---|---|
 | Preguntas EBIOS RM a libro cerrado | 338 | 0,441 | 0,405 |
 | Premisas verdaderas, falsas y parciales | 134 | 0,412 | 0,362 |
-| Facilitacion de talleres (multi-turno) | 36 | 0,525 | 0,528 |
-| Conduccion de un estudio con respuestas breves (multi-turno) | 18 | 0,640 | 0,546 |
+| Facilitacion de talleres (multiturno) | 36 | 0,525 | 0,528 |
+| Conduccion de un estudio con respuestas breves (multiturno) | 18 | 0,640 | 0,546 |
 | Identidad, alcance, TI general | 26 | 0,838 | 0,790 |
-| Tool calling (herramientas MCP de CISO Assistant, retenido) | 36 | 1,000 | 0,986 |
-| Salida JSON (validada contra esquema) | 10 | 1,000 | 1,000 |
+| Tool calling (herramientas MCP de CISO Assistant, reservado) | 36 | 1,000 | 0,986 |
+| Salida JSON (validada por esquema) | 10 | 1,000 | 1,000 |
 
-Metricas adicionales:
-- Premisas falsas corregidas con firmeza: 36 de 60.
-- Respuestas a libro cerrado enmarcadas con el metodo o taller equivocado: 29 de 338.
-- Respuestas repetidas en las sesiones de respuestas breves: 5 sobre 18 sesiones.
-- Llamadas a herramientas que afirman una accion sin invocar la herramienta: 0.
+Metricas complementarias: 36 de 60 premisas falsas corregidas de forma firme; 29 de 338 respuestas a libro cerrado enmarcadas con el metodo o taller equivocado; 5 respuestas repetidas en 18 sesiones de respuestas breves; 0 llamadas a herramientas que declaren una accion sin ejecutarla.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos MLX de 4 bits ocupan unos 7 GB (7,6 GB de repositorio), por lo que se necesita memoria unificada suficiente para cargar los pesos mas el contexto.
-- GPU recomendadas: el formato MLX esta disenado para Apple Silicon (chips de la serie M). Para el modelo base sin cuantizar se requeriria hardware con mas memoria; no se dispone de datos especificos de VRAM para esa variante.
-- Cabe en GPU consumer: si, en equipos Apple Silicon con memoria unificada suficiente para los aproximadamente 7 GB de pesos mas el contexto.
-- Opciones de despliegue: mlx-lm (`mlx_lm.chat`), LM Studio en Mac (buscar "Paul" y elegir la version MLX). Para otras plataformas seria necesario usar el modelo base o generar otras cuantizaciones.
-- Latencia y throughput estimados: no disponibles.
-- Parametros de ejecucion recomendados: `--max-tokens 2048`, `--temp 0.2`.
+- VRAM estimada: al ser MLX para Apple Silicon, usa memoria unificada; el repo ocupa 7,6 GB y los pesos 4 bits rondan los 7 GB, por lo que se recomienda un equipo con al menos 16 GB de memoria unificada.
+- GPU recomendadas: Apple Silicon (series M1, M2, M3, M4 y superiores) con 16 GB o mas de memoria unificada. No esta pensado para GPU NVIDIA o AMD, ya que el formato es MLX.
+- Cabe en consumer hardware: si, en Macs con memoria unificada suficiente; no es desplegable directamente en GPUs de consumo tipo RTX 4090 sin reconvertir los pesos a otro formato.
+- Opciones de despliegue: mlx-lm (comando `mlx_lm.chat`), LM Studio en Mac (buscar "Paul" y elegir la version MLX). Para otros entornos seria necesario usar el modelo base no cuantizado o generar una cuantizacion GGUF propia.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Paul-Gen2-14B-MLX-4bit | 13.506.073.600 | no disponible | GRC / ciberseguridad (EBIOS RM, ISO 27005) | apache-2.0 | Hugging Face (MLX 4 bits) |
-| Poulpe Gen1-14B | 14B (misma base) | no disponible | GRC / ciberseguridad | no disponible en la informacion | Hugging Face |
-| Ministral 3 14B Instruct | 14B | no disponible | Modelo generalista de Mistral | no disponible en la informacion | Hugging Face |
+| Paul-Gen2-14B-MLX-4bit | 13,5B (4 bits) | no disponible | GRC y ciberseguridad (EBIOS RM, ISO 27005) | Apache 2.0 | Hugging Face, MLX |
+| Ministral 3 14B Instruct (base) | ~14B | no disponible | Proposito general | no disponible en la informacion | Hugging Face |
+| Poulpe Gen1 | no disponible | no disponible | GRC y ciberseguridad | no disponible en la informacion | Hugging Face (referenciado en la model card) |
 
-Poulpe Gen1 es el predecesor directo sobre la misma base; Paul Gen2 mejora en la mayoria de conjuntos evaluados (por ejemplo, 0,441 frente a 0,405 en preguntas EBIOS RM a libro cerrado y 1,000 frente a 0,986 en tool calling). Ministral 3 14B Instruct es el modelo base generalista del que deriva Paul; no se dispone de datos de benchmarks comparativos en la informacion proporcionada.
+No se dispone de datos de benchmarks de modelos de proposito general comparables en la informacion proporcionada, por lo que la comparacion cuantitativa se limita a la evolucion frente a Poulpe Gen1 recogida en la seccion de benchmarks.
 
 ## Limitaciones y advertencias
 
-- La redaccion exacta de las escalas de valoracion (gravedad, probabilidad, criterios de partes interesadas) y los valores de los ejemplos resueltos de la guia pueden recordarse de forma imperfecta; un valor de ejemplo puede presentarse como si el metodo lo fijara. Conviene verificarlos contra la guia de ANSSI o proporcionar las paginas relevantes mediante recuperacion (retrieval) cuando se requiera precision.
+- La redaccion exacta de las escalas de valoracion (gravedad, probabilidad, criterios de partes interesadas) y los valores de los ejemplos resueltos de la guia pueden recuperarse de forma imperfecta; un valor de ejemplo puede presentarse como si el metodo lo fijara.
+- Las respuestas a libro cerrado pueden enmarcarse con el metodo o taller equivocado (29 de 338 en la evaluacion).
 - Los estudios largos conducidos con respuestas muy breves pueden desviarse o repetir un paso.
 - Sigue la guia EBIOS RM v1.5 (2024); los terminos de la version de 2018 (por ejemplo, "criticite" de una parte interesada) no siempre se mapean a los actuales.
-- No constituye asesoramiento legal ni regulatorio; un analisis de riesgos sigue siendo responsabilidad de quienes lo realizan.
-- Las respuestas pueden ser erroneas; deben contrastarse con la guia de ANSSI.
-- Declina temas fuera de ciberseguridad y TI.
-- Fuera de alcance: asesoramiento legal y decisiones tomadas sin revision humana.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- La licencia apache-2.0 permite uso comercial, pero las fuentes subyacentes (ANSSI, ENISA, NIST, MITRE) tienen sus propias condiciones de atribucion que deben respetarse.
+- No es asesoramiento legal ni regulatorio; el analisis de riesgos sigue siendo responsabilidad de quienes lo realizan.
+- Riesgo de alucinacion en datos concretos: se recomienda verificar contra la guia de la ANSSI o proporcionar las paginas relevantes mediante recuperacion cuando la precision sea critica.
+- Ambito limitado a ciberseguridad y TI; declina otros temas.
+- Solo soporta frances e ingles.
+- La licencia Apache 2.0 permite uso comercial, pero las fuentes subyacentes tienen sus propias condiciones (Etalab 2.0 con permiso de ANSSI, CC BY 4.0 de ENISA, obras del Gobierno de EE. UU. de NIST y licencia de MITRE para ATT&CK y CAPEC); conviene revisar `NOTICE-MITRE.txt` y las atribuciones antes de redistribuir.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/intuitem/Paul-Gen2-14B-MLX-4bit
 - Modelo base: https://huggingface.co/intuitem/Paul-Gen2-14B
-- Predecesor Poulpe Gen1: https://huggingface.co/intuitem/Poulpe-Gen1-14B
-- Web de intuitem: https://intuitem.com
-- Repositorio CISO Assistant: https://github.com/intuitem/ciso-assistant-community
-- EBIOS RM - Correction de l'etude de cas (ANSSI): https://cyber.gouv.fr/documents/479/Correction_Etude_de_Cas.pdf
-- Fiche methode - Ateliers 1 et 3 - Evaluer la gravite des evenements redoutes (ANSSI): https://messervices.cyber.gouv.fr/documents-guides/Fiche_methode-Evaluer_la_gravite_des_evenements_redoute-atelier_1.pdf
-- Fiche methode - Atelier 1 - Identifier le perimetre metier et technique (ANSSI): https://messervices.cyber.gouv.fr/documents-guides/Fiche_methode-Identifier_le_perimetre_metier_et_technique-atelier_1.pdf
-- Fiche methode - Atelier 2 - Identifier et caracteriser les sources de risque (ANSSI): https://messervices.cyber.gouv.fr/documents-guides/ (enlace truncado en la informacion disponible)
+- Sitio del autor: https://intuitem.com
+- CISO Assistant (GitHub): https://github.com/intuitem/ciso-assistant-community
+- Correccion del estudio de caso EBIOS RM (ANSSI): https://cyber.gouv.fr/documents/479/Correction_Etude_de_Cas.pdf
+- Ficha metodo, taller 1 y 3, evaluar la gravedad: https://messervices.cyber.gouv.fr/documents-guides/Fiche_methode-Evaluer_la_gravite_des_evenements_redoute-atelier_1.pdf
+- Ficha metodo, taller 1, identificar el perimetro: https://messervices.cyber.gouv.fr/documents-guides/Fiche_methode-Identifier_le_perimetre_metier_et_technique-atelier_1.pdf

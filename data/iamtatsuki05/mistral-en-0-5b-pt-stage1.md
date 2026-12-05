@@ -1,81 +1,96 @@
 # iamtatsuki05/Mistral-EN-0.5B-PT-stage1
 
 ## Resumen
-Mistral-EN-0.5B-PT-stage1 es un modelo de lenguaje decoder-only con arquitectura Mistral, desarrollado por iamtatsuki05 dentro del proyecto MIREI, y entrenado desde inicialización aleatoria sobre el corpus HuggingFaceFW/fineweb-edu. Con 567.854.592 parámetros totales (aproximadamente 0,57B), constituye un checkpoint de preentrenamiento en inglés que sirve como base para tareas generativas posteriores y para experimentación controlada sobre arquitecturas.
 
-El modelo observa aproximadamente 10.000 millones de tokens con ventanas de contexto de 1.024 tokens durante el preentrenamiento, si bien la longitud máxima de secuencia declarada es de 2.048 tokens. No se trata de un modelo alineado ni instruido: es la etapa 1 de un pipeline de preentrenamiento, por lo que su utilidad principal es como backbone para fine-tuning, investigación comparativa de arquitecturas y desarrollo de pipelines propios.
+Mistral-EN-0.5B-PT-stage1 es un modelo de lenguaje decoder-only de tipo Mistral, con 567.854.592 parametros reales, desarrollado por iamtatsuki05 dentro del proyecto MIREI. Se ha entrenado desde inicializacion aleatoria (no es un fine-tuning de un modelo existente) sobre el dataset HuggingFaceFW/fineweb-edu, observando aproximadamente 10.000 millones de tokens con ventanas de contexto de 1.024 tokens. El resultado es un backbone generativo en ingles pensado como punto de partida para tareas posteriores de ajuste.
 
-Su relevancia actual radica en que forma parte de una serie que replica exactamente la misma receta de entrenamiento sobre distintas arquitecturas (Mistral y Qwen2.5), lo que permite aislar el efecto de la arquitectura en el rendimiento final. La licencia MIT y el reducido tamaño del repositorio (1,1 GB) facilitan su uso en entornos con recursos limitados.
+El modelo forma parte de una serie experimental que compara recetas de entrenamiento identicas sobre arquitecturas distintas; el checkpoint hermano es Qwen2.5-Scratch-EN-0.5B-PT-stage1. Su relevancia es fundamentalmente academica: sirve para estudiar el comportamiento de la arquitectura Mistral a pequena escala, para reproducir experimentos de preentrenamiento y como base para fine-tuning ligero en entornos con recursos limitados.
+
+Se distribuye con licencia MIT, en formato safetensors y con soporte nativo en transformers (>=4.51.0), lo que facilita su uso en pipelines estandar de Hugging Face. Al tratarse de un checkpoint de etapa 1 (preentrenamiento puro), no ha pasado por alineamiento tipo RLHF/DPO ni por instruccion, por lo que su comportamiento esperado es el de un modelo de continuacion de texto, no el de un asistente conversacional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mistral (decoder-only transformer, RoPE) |
+| Arquitectura | Mistral (transformer decoder-only) |
 | Parametros totales | 567.854.592 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1.024 tokens en preentrenamiento; longitud máxima de secuencia 2.048 tokens |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, probablemente bfloat16) |
-| Idiomas soportados | inglés |
+| Longitud de contexto | 2.048 tokens (maximo); entrenado con ventanas de 1.024 tokens |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; compatible con cuantizacion estandar via transformers/bitsandbytes, aunque no se documentan recetas oficiales) |
+| Idiomas soportados | ingles (en) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
+| Dimension de embedding | 1.536 |
+| Tokenizer | tokenizer Mistral, vocabulario de 32.000 tokens |
+| Codificacion posicional | RoPE |
+| Tokens de entrenamiento | ~10.000 millones |
+| Dataset de entrenamiento | HuggingFaceFW/fineweb-edu |
 
 ## Arquitectura y entrenamiento
-El modelo emplea la arquitectura Mistral, un transformer decoder-only con codificación posicional rotatoria (RoPE), dimensión de embedding de 1.536 y un tokenizador Mistral con vocabulario de 32.000 tokens. Se entrena desde inicialización aleatoria (no es un fine-tuning de un modelo existente), lo que lo convierte en un punto de partida limpio para estudiar el comportamiento del preentrenamiento.
 
-El corpus de entrenamiento es HuggingFaceFW/fineweb-edu, con aproximadamente 10.000 millones de tokens observados y ventanas de contexto de 1.024 tokens. No se documenta en la información disponible el uso de RLHF, DPO ni ninguna etapa de alineación posterior; se trata exclusivamente de la etapa 1 de preentrenamiento. Tampoco se detallan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+El modelo sigue la arquitectura Mistral: un transformer decoder-only con atencion causal, codificacion posicional rotatoria (RoPE) y una dimension de embedding de 1.536. Con 567,8 millones de parametros y un vocabulario de 32.000 tokens, se situa en la gama de modelos pequenos orientados a experimentacion y despliegue en hardware modesto. La model card indica una longitud maxima de secuencia de 2.048 tokens, aunque el preentrenamiento se realizo con ventanas de 1.024 tokens.
+
+El entrenamiento parte de inicializacion aleatoria y consume aproximadamente 10.000 millones de tokens de fineweb-edu, un corpus filtrado por calidad educativa. No se documenta en la informacion disponible el uso de RLHF, DPO ni tecnicas de alineamiento; se trata, por tanto, de un checkpoint de etapa 1 de preentrenamiento. Tampoco se detallan hiperparametros, composicion exacta del dataset ni innovaciones tecnicas adicionales (como decodificacion especulativa o atencion lineal) mas alla de las propias de la arquitectura Mistral.
 
 ## Capacidades
-- Generación de texto en inglés a partir de un prompt, en modo completado (no instruido).
-- Modelo base para fine-tuning supervisado y ajuste con instrucciones en etapas posteriores.
-- Backbone para experimentación comparativa de arquitecturas dentro de la serie MIREI.
-- Soporte de tool calling / function calling: no disponible (modelo base sin alineación).
+
+- Generacion de texto en ingles mediante continuacion de prompt (modelo base, no instruido).
+- Razonamiento basico y modelado de lenguaje derivado del preentrenamiento sobre fineweb-edu.
+- Generacion de codigo y texto tecnico en la medida en que aparece en el corpus de entrenamiento; sin garantias especificas.
+- Soporte de tool calling / function calling: no disponible (no se ha entrenado para ello).
 - Soporte de agentes y razonamiento multi-paso: no disponible de forma nativa.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Integracion con text-generation-inference y endpoints compatibles segun los tags del repositorio.
 
 ## Casos de uso
-- Fine-tuning supervisado para clasificación o generación de texto en inglés: al ser un checkpoint de preentrenamiento limpio, se puede adaptar a dominios concretos sin arrastrar sesgos de alineación previa.
-- Investigación comparativa de arquitecturas: junto con el checkpoint Qwen2.5 de la misma serie, permite aislar el efecto de la arquitectura bajo una receta de entrenamiento idéntica.
-- Generación de texto en prototipos y demos: con 0,57B parámetros cabe en GPU de consumo y permite iterar rápidamente en tareas de completado de texto.
-- Entrenamiento de modelos pequeños en pipelines de investigación: sirve como base para estudiar dinámicas de preentrenamiento, curvas de pérdida y escalado a pequeña escala.
-- Generación de datos sintéticos controlada: puede emplearse como generador de bajo coste en pipelines de aumento de datos, con validación posterior.
-- Despliegue en entornos con recursos limitados: su tamaño permite servir el modelo en una única GPU consumer o incluso en CPU con cuantización, para tareas de completado de baja latencia.
+
+- Investigacion sobre preentrenamiento: permite reproducir y comparar recetas de entrenamiento identicas frente al checkpoint Qwen2.5-Scratch-EN-0.5B-PT-stage1, aislando el efecto de la arquitectura con el mismo dataset y numero de tokens.
+- Fine-tuning para tareas especificas en ingles: al ser un modelo base de 567,8 M de parametros, sirve como punto de partida para ajuste supervisado en clasificacion, extraccion o generacion acotada con presupuesto de computo reducido.
+- Generacion de texto asistida en local: con ~1,1 GB de pesos en bfloat16, puede ejecutarse en GPUs de consumo para prototipos de continuacion de texto y pruebas de concepto.
+- Educacion y docencia: util para ilustrar el funcionamiento interno de un transformer tipo Mistral a escala manejable, con codigo de ejemplo directo en transformers.
+- Baseline en evaluaciones: sirve como referencia de rendimiento para experimentos que comparen arquitecturas o volumenes de datos en la franja de 0,5 B de parametros.
+- Experimentos de cuantizacion y eficiencia: su tamano permite probar tecnicas de cuantizacion, atencion con flash-attention 2 y despliegue en vLLM o llama.cpp sin grandes requisitos de infraestructura.
+- Generacion de embeddings o representaciones (via el paper asociado): el trabajo MIREI analiza el uso de arquitecturas decoder para embeddings de frases, por lo que el checkpoint puede servir de base en esos estudios.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en bfloat16: aproximadamente 1,2 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, entre 2 y 4 GB según longitud de secuencia y batch.
-- VRAM estimada en cuantización de 8 bits: alrededor de 0,6 GB para pesos; en 4 bits, alrededor de 0,3 GB (estimaciones teóricas, no verificadas en la información disponible).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; tarjetas como RTX 3060, RTX 4060, RTX 4090, A100 o H100 pueden ejecutarlo sin problema.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna con 4 GB o más.
-- Opciones de despliegue: transformers (versión >= 4.51.0), text-generation-inference (el modelo está etiquetado como endpoints_compatible), y previsiblemente llama.cpp u Ollama si se generan pesos GGUF, aunque no se documenta su disponibilidad.
-- Latencia y throughput: no disponibles en la información proporcionada.
+
+- VRAM estimada para inferencia en bfloat16: aproximadamente 1,1-1,3 GB solo para pesos, mas overhead de activaciones y cache KV (moderado con contexto de 1.024-2.048 tokens).
+- En cuantizacion de 8 bits: en torno a 0,6 GB; en 4 bits: en torno a 0,3-0,4 GB (estimaciones a partir del numero de parametros, no confirmadas por el autor).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para bfloat16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema. Cabe en GPUs de consumo ampliamente.
+- Despliegue: transformers (>=4.51.0) con accelerate y flash-attn (>=2.7.3); compatible con text-generation-inference segun los tags. No se documentan recetas oficiales para llama.cpp, Ollama o vLLM.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|
-| Mistral-EN-0.5B-PT-stage1 | 567.854.592 | 1.024 (entrenamiento) / 2.048 (máx.) | inglés | MIT | Checkpoint de preentrenamiento, sin alineación |
-| Qwen2.5-Scratch-EN-0.5B-PT-stage1 (iamtatsuki05) | no disponible en la información | 1.024 (misma receta) | inglés | no disponible en la información | Misma receta de entrenamiento, arquitectura Qwen2.5 |
-| Mistral 7B (Mistral AI) | ~7.000 millones | 8.192 | multilingüe | Apache 2.0 | Modelo base oficial de Mistral AI, mucho mayor |
-| SmolLM2-360M (HuggingFace) | ~360 millones | 8.192 | inglés | Apache 2.0 | Alternativa pequeña preentrenada y alineada |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Mistral-EN-0.5B-PT-stage1 | 567,8 M | 2.048 tokens (entrenado a 1.024) | MIT | Modelo base preentrenado desde cero, solo ingles |
+| Qwen2.5-Scratch-EN-0.5B-PT-stage1 | ~0,5 B (segun denominacion) | no disponible | no disponible | Checkpoint hermano con la misma receta sobre arquitectura Qwen2.5 |
+| Mistral 7B (referencia de la familia) | 7,2 B | 8.192 tokens (ampliable) | Apache 2.0 | Modelo base de mayor escala; no directamente comparable por tamano |
+
+No se dispone de datos de benchmarks que permitan una comparacion cuantitativa de rendimiento entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Es un modelo exclusivamente de preentrenamiento: no sigue instrucciones ni mantiene diálogos de forma fiable sin fine-tuning posterior.
-- Riesgo elevado de alucinación y de generar texto incoherente o repetitivo, especialmente en secuencias largas.
-- Ventana de contexto efectiva reducida (1.024 tokens en entrenamiento), lo que limita tareas que requieran contexto extenso.
-- Solo soporta inglés; el rendimiento en otros idiomas será deficiente.
-- Sesgos heredados de fineweb-edu: el corpus filtrado por calidad educativa puede sobrerrepresentar ciertos dominios y estilos.
-- Licencia MIT: permite uso comercial sin restricciones significativas, pero no hay garantías de calidad ni soporte.
-- No se documentan evaluaciones de seguridad, sesgo ni robustez; no recomendado para producción sin validación y alineación previas.
-- Los requisitos de software (transformers >= 4.51.0, flash-attn >= 2.7.3) deben cumplirse para un funcionamiento óptimo.
+
+- Es un modelo de preentrenamiento (etapa 1): no esta alineado ni instruido, por lo que no sigue instrucciones de forma fiable y puede generar contenido incoherente o inapropiado.
+- Riesgo elevado de alucinacion: al no haber pasado por RLHF/DPO, no hay mecanismos de calibracion ni de rechazo de peticiones.
+- Sesgos: el corpus fineweb-edu puede contener sesgos de genero, culturales o ideologicos no mitigados; no se documentan evaluaciones de sesgo.
+- Idioma: solo ingles; el rendimiento en castellano u otros idiomas no esta garantizado y probablemente sea deficiente.
+- Contexto limitado: 2.048 tokens maximos y entrenamiento a 1.024, lo que restringe tareas de contexto largo.
+- Licencia MIT: permisiva para uso comercial, pero el autor no ofrece garantias sobre el modelo ni sobre los datos de entrenamiento subyacentes.
+- Para produccion se recomienda fine-tuning y evaluacion propios; el checkpoint tal cual no es adecuado como asistente final.
 
 ## Enlaces
-- [Modelo en Hugging Face](https://huggingface.co/iamtatsuki05/Mistral-EN-0.5B-PT-stage1)
-- [Colección MIREI en Hugging Face](https://huggingface.co/collections/iamtatsuki05/mirei)
-- [Repositorio GitHub MIREI](https://github.com/iamtatsuki05/MIREI)
-- [Dataset HuggingFaceFW/fineweb-edu](https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu)
-- [Checkpoint Qwen2.5 de la misma serie](https://huggingface.co/iamtatsuki05/Qwen2.5-Scratch-EN-0.5B-PT-stage1)
-- [Licencia MIT](https://opensource.org/license/mit/)
+
+- Hugging Face: https://huggingface.co/iamtatsuki05/Mistral-EN-0.5B-PT-stage1
+- Coleccion MIREI: https://huggingface.co/collections/iamtatsuki05/mirei
+- GitHub del proyecto: https://github.com/iamtatsuki05/MIREI
+- Checkpoint hermano (Qwen2.5): https://huggingface.co/iamtatsuki05/Qwen2.5-Scratch-EN-0.5B-PT-stage1
+- Dataset fineweb-edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Paper asociado (arXiv): https://arxiv.org/abs/2611.41554
+- Licencia MIT: https://opensource.org/license/mit/

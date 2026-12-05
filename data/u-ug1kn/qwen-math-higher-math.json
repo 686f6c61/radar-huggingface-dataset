@@ -51,21 +51,5 @@
   "renamed_to": "U-Ug1kn/Qwen2.5-Math-1.5B-HigherMath",
   "renamed_at": "2026-11-11T04:05:36.613Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - QwenLM/Qwen2.5-Math: A series of math-specific large language ...",
-      "url": "https://github.com/QwenLM/Qwen2.5-Math",
-      "snippet": "The Qwen2.5-Math series models have achieved significant performance improvements compared to the Qwen2-Math series models on the Chinese and English mathematics benchmarks with CoT. Detailed performance and introduction are shown in this 📑 blog. 🚨 Qwen2.5-Math mainly supports solving English and Chinese math problems through CoT and TIR."
-    },
-    {
-      "title": "Qwen/Qwen2-Math-72B · Hugging Face",
-      "url": "https://huggingface.co/Qwen/Qwen2-Math-72B",
-      "snippet": "Over the past year, we have dedicated significant effort to researching and enhancing the reasoning capabilities of large language models, with a particular focus on their ability to solve arithmetic and mathematical problems. Today, we are delighted to introduce a serise of math-specific large language models of our Qwen2 series, Qwen2-Math and Qwen2-Math-Instruct-1.5B/7B/72B."
-    },
-    {
-      "title": "GitHub - Universal-Invariant/AI-QWEN-Math: A series of math-specific ...",
-      "url": "https://github.com/Universal-Invariant/AI-QWEN-Math",
-      "snippet": "The Qwen2.5-Math-72B-Instruct model outperforms the Qwen2-Math-72B-Instruct model by an average margin of 4.4 and 6.1 points in English and Chinese, respectively, establishing itself as the best open-source mathematical model currently available."
-    }
-  ]
+  "sources": []
 }

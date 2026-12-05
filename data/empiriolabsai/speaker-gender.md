@@ -2,100 +2,101 @@
 
 ## Resumen
 
-Speaker Gender es un clasificador de audio que etiqueta la voz de un clip de habla como `female` o `male`, devolviendo una probabilidad para cada clase. Lo desarrolla EmpirioLabs AI, un proveedor de modelos de decisión y hosting de IA, y se publica bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales. El modelo está construido sobre `facebook/wav2vec2-xls-r-300m` mediante fine-tuning y cuenta con 315.701.659 parámetros totales, con un repositorio de 2,9 GB que incluye pesos en safetensors y ONNX.
+Speaker Gender es un clasificador de audio especializado en reconocer el genero percibido de la voz de un hablante, etiquetando cada clip como `female` o `male` con una probabilidad asociada. Lo desarrolla EmpirioLabs y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales. El modelo parte de `facebook/wav2vec2-xls-r-300m` mediante fine-tuning y cuenta con 315.701.659 parametros reales (316 millones declarados en la model card).
 
-El modelo resuelve un problema acotado pero frecuente en pipelines de voz: la clasificación binaria de género percibido del hablante a partir de audio a 16 kHz. Su principal argumento es la cobertura multilingüe: el autor declara pruebas sobre habla en 43 idiomas, desde inglés, español o chino hasta euskera, kinyarwanda o uigur, con una precisión equilibrada (balanced accuracy) de 0,973 en su conjunto de prueba principal de 54.660 clips y 7.724 hablantes.
+El modelo resuelve una tarea concreta dentro del pipeline estandar `audio-classification` de transformers, sin necesidad de codigo personalizado: recibe audio a 16 kHz y devuelve dos etiquetas con sus puntuaciones. Su principal argumento es la cobertura multilingue, con 43 idiomas evaluados (desde ingles, espanol o chino hasta euskera, kinyarwanda o uigur), y la disponibilidad de pesos ONNX en precision completa e int8 para ejecucion en navegador y dispositivos edge mediante transformers.js y ONNX Runtime.
 
-Es relevante ahora por tres motivos concretos: se integra en la pipeline estándar `audio-classification` de `transformers` sin código personalizado, ofrece pesos ONNX en precisión completa e int8 para ejecución en navegador y edge mediante transformers.js, y su rendimiento declarado supera al de las alternativas abiertas más descargadas en todos los conjuntos de prueba reportados. No es un modelo generativo ni un LLM: es un cabezal de clasificación sobre un encoder de voz.
+Es relevante ahora porque ofrece una alternativa mas precisa que los clasificadores de genero mas descargados del ecosistema abierto (alefiury y prithivMLmods) en todos los conjuntos de prueba publicados por el autor, y porque combina esa precision con un despliegue sencillo tanto en servidor como en cliente. El modelo se publico el 20 de noviembre de 2026 y se actualizo el 24 de noviembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Wav2Vec2 (encoder convolucional + transformer) con cabezal de clasificación; fine-tuning de facebook/wav2vec2-xls-r-300m |
+| Arquitectura | Wav2Vec2 (transformer convolucional + encoder de atencion), fine-tuning de facebook/wav2vec2-xls-r-300m |
 | Parametros totales | 315.701.659 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; entrada de audio a 16 kHz, clips recomendados de 2 a 15 segundos |
-| Tipos de cuantizacion | ONNX en precisión completa e int8 (`onnx/model_quantized.onnx`, 356 MB); safetensors en precisión completa |
+| Longitud de contexto | no disponible (clips de 2 a 15 segundos de un solo hablante funcionan mejor) |
+| Tipos de cuantizacion | ONNX int8 (modelo quantized de 356 MB) y ONNX en precision completa; safetensors en precision completa |
 | Idiomas soportados | 43 idiomas: ar, ba, bn, ca, ckb, cs, cy, de, en, eo, es, et, eu, fa, fr, fy, gl, hi, hu, it, ja, ka, kab, ko, lg, lv, mhr, nl, pl, pt, ru, rw, sw, ta, th, tr, ug, uk, ur, uz, vi, yue, zh |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, ONNX (precisión completa e int8) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors, ONNX (precision completa e int8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `facebook/wav2vec2-xls-r-300m`, un encoder de voz preentrenado de forma autosupervisada sobre audio multilingüe, y le añade un cabezal de clasificación para dos clases (`female`, `male`). La entrada es audio mono a 16 kHz, que puede pasarse como ruta de fichero (decodificada con ffmpeg) o como array float con `{"raw": array, "sampling_rate": 16000}`. La salida es una distribución de probabilidad sobre las dos etiquetas.
+El modelo es un fine-tuning de `facebook/wav2vec2-xls-r-300m`, un transformer de Wav2Vec2 preentrenado de forma multilingue sobre habla sin etiquetar. Sobre esa base se anade una cabeza de clasificacion para la tarea `audio-classification` con dos etiquetas (`female` y `male`). La entrada es audio mono a 16 kHz, que puede pasarse como ruta de fichero (decodificada con ffmpeg) o como array float de muestras a 16 kHz en el formato `{"raw": array, "sampling_rate": 16000}`.
 
-La model card no detalla el volumen de datos de fine-tuning, la composición exacta del dataset ni si se aplicaron técnicas de ajuste como RLHF o DPO (no aplicables en un clasificador de este tipo). Sí documenta la evaluación: las métricas se midieron el 2026-11-20 sobre hablantes que el modelo no había visto, usando balanced accuracy (media del recall de `female` y de `male`). El autor indica que el fichero ONNX int8 puntúa dentro de 0,001 de la precisión completa, lo que hace viable el despliegue cuantizado sin pérdida práctica de rendimiento.
+La model card no detalla el numero de tokens de audio usados en el fine-tuning, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; esa informacion no esta disponible. Lo que si se documenta es la evaluacion: el autor midio balanced accuracy (media del recall de `female` y `male`) sobre hablantes no vistos durante el entrenamiento, en dos conjuntos de prueba (habla leida en 40 idiomas y el test de FLEURS en 12 idiomas), y comparo contra dos clasificadores abiertos de referencia. Tambien se verifico que el fichero ONNX int8 puntua dentro de 0,001 del modelo en precision completa, lo que indica que la cuantizacion apenas degrada la precision.
 
 ## Capacidades
 
-- Clasificación binaria de género percibido del hablante (`female` / `male`) con probabilidad por clase.
-- Procesamiento de audio a 16 kHz en la pipeline estándar `audio-classification` de `transformers`.
-- Ejecución en navegador y Node.js mediante transformers.js con `dtype: "q8"` (ONNX int8) o precisión completa.
-- Ejecución en edge con ONNX Runtime.
-- Cobertura multilingüe declarada sobre 43 idiomas, incluidos idiomas de bajos recursos como euskera, kinyarwanda, uigur, cabileño o mari.
-- No soporta tool calling, function calling, agentes, razonamiento multi-step, visión ni audio generativo: es exclusivamente un clasificador.
+- Clasificacion binaria de genero percibido de la voz: devuelve las etiquetas `female` y `male` con su probabilidad.
+- Procesamiento de audio a 16 kHz en el pipeline estandar `audio-classification` de transformers, sin codigo personalizado.
+- Cobertura multilingue amplia: 43 idiomas evaluados, incluidos idiomas de bajos recursos como euskera, kinyarwanda, uigur, mhr o cabileño.
+- Ejecucion en navegador y edge: pesos ONNX en precision completa e int8 para transformers.js y ONNX Runtime (`dtype: "q8"` carga el fichero de 356 MB).
+- Integracion con Speaker Age (mismo autor y mismo pipeline), que clasifica los mismos clips en siete bandas de edad.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio generativo: es exclusivamente un clasificador de audio.
 
 ## Casos de uso
 
-- Analítica agregada de grabaciones de voz: clasificar grandes volúmenes de audio para obtener estadísticas de distribución por género percibido en un corpus, con la salvedad de que debe usarse de forma agregada y no para decisiones individuales.
-- Equilibrado y filtrado de datasets de habla: etiquetar clips automáticamente para construir conjuntos de entrenamiento balanceados por género percibido, reduciendo el trabajo manual de anotación en corpus multilingües.
-- Enrutado en aplicaciones de voz: seleccionar modelos de síntesis o de reconocimiento optimizados por tipo de voz, o adaptar la presentación de una interfaz conversacional, siempre con consentimiento de las personas grabadas.
-- Preprocesado en pipelines de diarización: como señal auxiliar para etiquetar segmentos de un solo hablante antes de un sistema de separación de hablantes.
-- Moderación y control de calidad de audio: detectar clips que no cumplen los requisitos de un corpus (por ejemplo, verificar que el hablante esperado es el que aparece) en flujos de validación automatizados.
-- Procesamiento en el navegador: aplicaciones web que clasifican audio localmente con transformers.js y el modelo int8 de 356 MB, sin enviar el audio a un servidor, lo que reduce latencia y exposición de datos.
-- Investigación en fonética y sociolingüística: análisis de corpus multilingües para estudiar la percepción de género en la voz a escala, con las cautelas éticas correspondientes.
+- Analitica agregada de grabaciones de voz: clasificar grandes volumenes de llamadas o entrevistas por genero percibido para estudiar la composicion de los hablantes, con la ventaja de que el modelo esta pensado para uso agregado y no para identificar a personas.
+- Equilibrado y filtrado de datasets de habla: etiquetar automaticamente corpus de audio multilingue para construir conjuntos balanceados por genero antes de entrenar modelos de ASR o TTS, aprovechando la cobertura de 43 idiomas.
+- Aplicaciones de voz con consentimiento: adaptar la respuesta de un asistente o interfaz de voz segun el genero percibido del usuario, en escenarios donde las personas grabadas han dado su consentimiento.
+- Despliegue en navegador sin backend: usar transformers.js con el modelo int8 (356 MB) para clasificar audio directamente en el cliente, sin enviar las grabaciones a un servidor, lo que reduce riesgos de privacidad.
+- Preprocesado en pipelines de investigacion linguistica: clasificar clips de FLEURS o corpus multilingues para estudios de variacion por genero, con precision documentada por idioma (de 0,89 a 1,00 en balanced accuracy).
+- Moderacion y enrutamiento en plataformas de audio: derivar clips a colas de revision o a modelos especializados segun el genero percibido, como paso previo a tareas de diarizacion o analisis de contenido.
+- Enriquecimiento de metadatos en archivos de medios: etiquetar automaticamente bibliotecas de audio con el genero percibido del hablante para mejorar la busqueda y el filtrado.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por EmpirioLabs el 2026-11-20 sobre hablantes no vistos. Métrica: balanced accuracy (media del recall de `female` y `male`); mayor es mejor. Todos los modelos respondieron a los mismos clips.
+Datos publicados por EmpirioLabs, medidos el 20 de noviembre de 2026 sobre hablantes no vistos. Metrica: balanced accuracy (media del recall de `female` y `male`); mayor es mejor. Todos los modelos respondieron a los mismos clips.
 
 | Conjunto de prueba | Speaker Gender | alefiury xlsr-53 gender | prithivMLmods Common-Voice gender |
 |---|---:|---:|---:|
-| Habla leída, 40 idiomas (54.660 clips, 7.724 hablantes) | **0,973** | 0,957 | 0,962 |
-| FLEURS test, 12 idiomas (8.035 clips) | **0,971** | 0,876 | 0,959 |
-| Peor de los 27 idiomas con más de 100 clips por etiqueta | **0,900** | 0,876 | 0,895 |
+| Habla leida, 40 idiomas (54.660 clips, 7.724 hablantes) | **0,973** | 0,957 | 0,962 |
+| Test de FLEURS, 12 idiomas (8.035 clips) | **0,971** | 0,876 | 0,959 |
+| Peor de los 27 idiomas con 100+ clips de cada etiqueta | **0,900** | 0,876 | 0,895 |
 
-Precisión por idioma en habla leída (extracto de la tabla publicada): ar 0,997; ba 1,000; bn 1,000; ca 0,975; ckb 0,891; cs 0,997; cy 0,973; de 0,959; en 0,971; eo 0,989; es 0,990; et 0,993; eu 0,976; fa 0,979; fr 0,954; fy 0,963; gl 0,968; hu 0,975; it 0,982; ja 0,978; ka 0,994; kab 1,000; lg 0,900; lv 0,952; mhr 0,995; nl 0,982; pl 0,992; pt 0,954; ru 0,983; rw 0,935; sw 0,969; ta 0,945; th 0,985; tr 0,981; ug 0,921; uk 0,997; ur 0,986; uz 0,982; yue 0,958; zh 0,950.
+Balanced accuracy por idioma en habla leida (seleccion representativa; la tabla completa esta en la model card): ar 0,997; ba 1,000; bn 1,000; ca 0,975; ckb 0,891; cs 0,997; cy 0,973; de 0,959; en 0,971; eo 0,989; es 0,990; et 0,993; eu 0,976; fa 0,979; fr 0,954; fy 0,963; gl 0,968; hu 0,975; it 0,982; ja 0,978; ka 0,994; kab 1,000; lg 0,900; lv 0,952; mhr 0,995; nl 0,982; pl 0,992; pt 0,954; ru 0,983; rw 0,935; sw 0,969; ta 0,945; th 0,985; tr 0,981; ug 0,921; uk 0,997; ur 0,986; uz 0,982; yue 0,958; zh 0,950.
 
-En FLEURS, las puntuaciones por idioma van de 0,895 (francés) a 1,000, salvo japonés: los tres modelos etiquetan como `male` los 79 clips marcados como `female`, lo que la tabla cuenta como error. El fichero ONNX int8 puntúa dentro de 0,001 de la precisión completa. No se han publicado datos de latencia ni throughput.
+En FLEURS, las puntuaciones por idioma van de 0,895 (frances) a 1,000, salvo el japones: los tres modelos etiquetan los 79 clips japoneses marcados como `female` como `male`, lo que la tabla cuenta como error. El fichero ONNX int8 puntua dentro de 0,001 de la precision completa. No se han publicado resultados de benchmarks en la informacion disponible mas alla de los anteriores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 315,7 M de parámetros; en FP32 son aproximadamente 1,26 GB de pesos, en FP16 unos 0,63 GB y en int8 unos 0,32 GB (el fichero ONNX int8 ocupa 356 MB en disco). El pico real de memoria incluye activaciones y buffers de audio.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM libre es suficiente; una RTX 4090, A100 o H100 ofrecen margen de sobra y permiten lotes grandes para procesar corpus completos.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090, entre otras) e incluso en CPU para volúmenes moderados.
-- Opciones de despliegue: `transformers` con `pipeline("audio-classification")`, ONNX Runtime, transformers.js en navegador y Node.js, y servidores de inferencia compatibles con la pipeline de transformers (por ejemplo, TGI o endpoints compatibles). El modelo no es generativo, por lo que vLLM y llama.cpp no aplican.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: en precision completa, los 316 millones de parametros ocupan aproximadamente 1,3 GB en FP32 o unos 0,65 GB en FP16, mas el overhead de activaciones; en ONNX int8 el fichero pesa 356 MB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM puede ejecutar el modelo en FP16; para lotes grandes o despliegue en servidor, A100, H100 o L40S ofrecen mayor throughput.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas (RTX 3060 en adelante, e incluso GPUs integradas o moviles con el fichero int8).
+- Opciones de despliegue: transformers (pipeline `audio-classification`), ONNX Runtime, transformers.js en navegador y Node.js, y servidores de inferencia compatibles con el pipeline de transformers (por ejemplo TGI o vLLM, aunque no se documenta soporte explicito en la model card).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; dependen del hardware y del backend (ONNX Runtime frente a PyTorch).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Balanced accuracy (habla leída, 40 idiomas) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| empiriolabsai/speaker-gender | 315,7 M | audio 16 kHz, clips de 2-15 s | 0,973 | Apache 2.0 | Hugging Face, ONNX, transformers.js |
-| alefiury/wav2vec2-large-xlsr-53-gender-recognition-librispeech | no disponible en la información | audio 16 kHz | 0,957 | no disponible en la información | Hugging Face |
-| prithivMLmods/Common-Voice-Gender-Detection | no disponible en la información | audio 16 kHz | 0,962 | no disponible en la información | Hugging Face |
+| Modelo | Parametros | Contexto / entrada | Balanced accuracy (FLEURS) | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| empiriolabsai/speaker-gender | 315,7 M | audio 16 kHz, clips de 2 a 15 s | 0,971 | apache-2.0 | HF, ONNX, transformers.js |
+| alefiury/wav2vec2-large-xlsr-53-gender-recognition-librispeech | no disponible | audio 16 kHz | 0,876 | no disponible | HF |
+| prithivMLmods/Common-Voice-Gender-Detection | no disponible | audio 16 kHz | 0,959 | no disponible | HF |
 
-En FLEURS (12 idiomas), Speaker Gender obtiene 0,971 frente a 0,876 de alefiury y 0,959 de prithivMLmods. El autor advierte que el modelo de prithivMLmods aprendió de habla leída de origen colaborativo, similar al primer conjunto de prueba, por lo que su puntuación ahí podría incluir clips ya vistos.
+Speaker Gender supera a ambos alternativas en los tres conjuntos de prueba publicados. La comparativa se limita a balanced accuracy porque la model card no aporta el resto de especificaciones de los modelos de referencia; esos datos figuran como "no disponible".
 
 ## Limitaciones y advertencias
 
-- Solo dos etiquetas, aprendidas de hablantes que se describieron como female o male. El modelo reporta cómo suena una voz, no la identidad de género de una persona, y fallará en algunas voces.
-- Un único hablante adulto por clip. Niños, canto, susurros, hablantes solapados y ruido intenso quedan fuera de lo probado; el audio telefónico no se evaluó.
-- La precisión varía por idioma entre 0,89 y 1,00; el peor caso entre los idiomas con más de 100 clips por etiqueta es 0,900 (lg) y el más bajo de la tabla es 0,891 (ckb).
-- El japonés presenta un fallo sistemático en FLEURS: los tres modelos comparados etiquetan como `male` los 79 clips marcados como `female`.
-- Riesgo de sesgo: la clasificación de género percibido puede amplificar estereotipos y producir errores desproporcionados en determinadas voces; no debe usarse para tomar decisiones sobre personas (acceso, elegibilidad, verificación de identidad).
-- La licencia Apache 2.0 permite uso comercial, pero el uso ético y legal del modelo (consentimiento de las personas grabadas, normativa de protección de datos) es responsabilidad del desplegador.
-- No se han publicado datos de latencia, throughput ni del volumen y composición del dataset de fine-tuning.
+- Solo dos etiquetas, aprendidas de hablantes que se describieron a si mismos como `female` o `male`. El modelo informa de como suena una voz, no de la identidad de genero de la persona, y fallara en algunas voces.
+- Pensado para un unico hablante adulto por clip. Ninos, canto, susurros, hablantes solapados y ruido intenso quedan fuera de lo probado; el audio telefonico no se evaluo.
+- La precision varia por idioma, de 0,89 a 1,00 en balanced accuracy; el japones presenta un fallo sistematico en FLEURS (los 79 clips femeninos se clasifican como masculinos).
+- Riesgo de alucinacion no aplica en el sentido generativo, pero si hay riesgo de clasificaciones erroneas en voces atipicas, ruidosas o fuera de dominio.
+- Uso previsto limitado a analitica agregada, equilibrado de datasets y aplicaciones de voz con consentimiento de las personas grabadas; no debe usarse para identificacion individual ni para inferir la identidad de genero de una persona.
+- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales, pero el autor no ofrece garantias sobre el rendimiento fuera de los dominios evaluados.
+- No se documentan sesgos especificos por acento, edad o calidad de grabacion mas alla de las variaciones por idioma reportadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/empiriolabsai/speaker-gender
 - Modelo base: https://huggingface.co/facebook/wav2vec2-xls-r-300m
-- Comparativa alefiury: https://huggingface.co/alefiury/wav2vec2-large-xlsr-53-gender-recognition-librispeech
-- Comparativa prithivMLmods: https://huggingface.co/prithivMLmods/Common-Voice-Gender-Detection
-- Licencia: https://huggingface.co/empiriolabsai/speaker-gender/blob/main/LICENSE
+- Modelo complementario Speaker Age: https://huggingface.co/empiriolabsai/speaker-age
+- Demo en navegador (Speech and text classifiers): https://huggingface.co/spaces/empiriolabsai/speech-and-text-classifiers
 - Web de EmpirioLabs: https://empiriolabs.ai
+- Todos los modelos del autor: https://huggingface.co/empiriolabsai
 - Plataforma: https://platform.empiriolabs.ai
-- Documentación: https://docs.empiriolabs.ai
 - Discord: https://discord.gg/bM52azW4ZD
+- Modelo de comparacion alefiury: https://huggingface.co/alefiury/wav2vec2-large-xlsr-53-gender-recognition-librispeech
+- Modelo de comparacion prithivMLmods: https://huggingface.co/prithivMLmods/Common-Voice-Gender-Detection

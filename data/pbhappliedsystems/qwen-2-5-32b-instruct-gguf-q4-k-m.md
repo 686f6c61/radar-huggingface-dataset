@@ -2,117 +2,112 @@
 
 ## Resumen
 
-Esta ficha cubre la build cuantizada en GGUF Q4_K_M de Qwen2.5-32B-Instruct, publicada por PBH Applied Systems, LLC (pbhappliedsystems), una consultora de infraestructura de IA que mantiene una serie de builds GGUF evaluadas con su propio arnés de evaluación conductual, `quant_eval` v7.22.22. No se trata de un modelo nuevo: es una conversión del checkpoint oficial Qwen/Qwen2.5-32B-Instruct (revisión `5ede1c97bbab6ce5cda5812749b4c0bdf79b18dd`) a formato llama.cpp con la cuantización K-quant Q4_K_M, empaquetada junto a un informe de degradación por cuantización.
+Este repositorio contiene una cuantización GGUF Q4_K_M del modelo Qwen2.5-32B-Instruct, publicada por PBH Applied Systems, LLC, una consultora de IA aplicada. No se trata de un modelo nuevo ni de un entrenamiento adicional, sino de una conversión del modelo oficial de Alibaba Qwen a formato GGUF con cuantización de 4 bits (Q4_K_M), acompañada de una evaluación conductual comparativa frente al baseline BF16. El modelo base es un transformer denso de 32.763.876.352 parámetros con licencia Apache-2.0, orientado a instrucciones y conversación.
 
-El interés de la publicación no está en el modelo en sí, sino en la evidencia que aporta sobre si la cuantización a 4 bits degrada capacidades agénticas. Según el autor, frente a su propia baseline F16, la build Q4_K_M no degrada ninguna de las 8 familias de capacidad evaluadas (McNemar, p < 0,05; n = 200 por familia), con una reducción de huella del 69,7 %. Para equipos que despliegan un modelo de 32.763.876.352 parámetros en infraestructura propia, ese dato —junto con las tasas de acierto en tool calling (95,5 %) y retención de estado multi-turno (100 %)— es más operativo que un leaderboard de conocimiento general.
+La relevancia de esta ficha reside en dos aspectos. Primero, ofrece una vía práctica para ejecutar un modelo de 32B en hardware más modesto que el requerido por BF16 (el artefacto evaluado pesa 19.851.336.288 bytes, unos 19,85 GB, frente a los 65,5 GB del F16). Segundo, el autor documenta un protocolo de evaluación cuantizada (quant_eval v7.22.45) con comparación por familias de tareas, intervalos de confianza y corrección de Holm, algo poco habitual en repositorios de cuantizaciones.
 
-La licencia Apache 2.0 del modelo base se mantiene, con uso comercial permitido según el registro de procedencia de licencia que documenta el autor. La model card declara únicamente inglés y chino como idiomas soportados, pese a que la familia Qwen2.5 es más amplia en cobertura lingüística.
+El modelo base Qwen2.5-32B-Instruct es conocido por su buen rendimiento en generación de código, matemáticas, JSON estructurado y tool calling, con soporte declarado de inglés y chino. Esta ficha describe tanto las capacidades heredadas del modelo base como las particularidades del artefacto cuantizado y de su evaluación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Qwen2.5-32B-Instruct); detalles de capas y cabezas no disponibles en la informacion proporcionada |
+| Arquitectura | Transformer denso (decoder-only), modelo base Qwen2.5-32B-Instruct |
 | Parametros totales | 32.763.876.352 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la model card de esta build; el modelo base Qwen2.5-32B-Instruct declara 32.768 tokens nativos (no verificado para esta conversion) |
-| Tipos de cuantizacion | Q4_K_M (esta build); el autor publica ademas una build F16 en repo separado |
-| Idiomas soportados | en, zh (segun metadatos de la model card) |
-| Licencia | Apache-2.0 (SPDX `Apache-2.0`); uso comercial `permitted_by_recorded_license` |
-| Formato de pesos | GGUF (llama.cpp) |
-| Tamano del repositorio | 39,7 GB |
-| SHA-256 del fichero evaluado | `6f810a332a884410aa65cc1b5a128a8603f083b36465acfbbf67a08f50a4d3e3` |
-| Fecha de creacion / actualizacion | 2026-04-12 / 2026-10-29 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-32B-Instruct) |
+| Tipos de cuantizacion | Q4_K_M (artefacto evaluado); el autor publica tambien F16 en repositorio separado |
+| Idiomas soportados | en, zh (segun tags del repositorio) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base original) |
+| Tamano del artefacto evaluado | 19.851.336.288 bytes (~19,85 GB) |
+| SHA-256 evaluado | ee53db92edf3445fe585d2f86397d504e2577e5208703de07098eeffa3348cd2 |
+| Fecha de creacion | 2026-04-12 |
+| Ultima actualizacion | 2026-12-04 |
+| Descargas | 941 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen2.5-32B-Instruct, un transformer decoder-only denso de ~32,8 mil millones de parametros desarrollado por Alibaba Qwen. Esta publicacion no entrena ni afina nada: aplica una conversion a GGUF con cuantizacion K-quant Q4_K_M sobre el checkpoint Instruct oficial. La model card no documenta datos de entrenamiento, numero de tokens, composicion del corpus ni las etapas de alineacion (SFT/RLHF/DPO) del modelo base; esa informacion debe consultarse en la documentacion de Qwen2.5.
+La arquitectura es la del modelo base Qwen2.5-32B-Instruct: un transformer decoder-only denso de 32,76 mil millones de parámetros. Esta ficha no dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF/DPO) del modelo original, ya que la model card del repositorio de cuantización no las reproduce. Para esos datos debe consultarse la model card oficial de Qwen.
 
-La innovacion tecnica que aporta el autor es metodologica, no arquitectonica: un arnes de evaluacion conductual (`quant_eval` v7.22.22) con fixtures "golden oracle" versionados (v7.22.22) y 200 muestras por familia, disenado para medir degradacion por cuantizacion en tareas adyacentes a agentes —salida estructurada JSON, despacho de herramientas, retencion de estado multi-turno y planificacion multi-paso— en lugar de perplejidad o proxies de leaderboard. La comparacion se hace por pares contra la build F16 del mismo modelo, con test de McNemar e intervalos de confianza.
+La contribución técnica de este repositorio es la cuantización a Q4_K_M y su evaluación conductual. El autor documenta un contrato de evaluación (`canonical_agentic_contract_v7.22.44_...`) con fixtures congelados (SHA-256 `b3222c104c01e1450b08e0ea6dcd098a41ab1c6a04dae6d90fd91b916f61accd`, split `evaluation`), ocho familias canónicas de 200 casos cada una y un replay exógeno de fuzz de 200 casos como diagnóstico secundario. La comparación es pareada frente a un baseline BF16 generado una sola vez (`Qwen2.5_32B_Instruct_20261110_214035`) y reutilizado en las tres precisiones, lo que el propio autor advierte que no constituye tres réplicas independientes del baseline.
 
 ## Capacidades
 
-- Generacion de texto conversacional e instructiva en ingles y chino.
-- Razonamiento multi-paso y descomposicion de problemas (familia `json_multistep`: 60 % de acierto).
-- Salida estructurada JSON: 61,5 % de acierto en la familia `json` y 100 % en `mixed_brief_json`.
-- Tool calling / function calling: 95,5 % en `toolcall` y 98,5 % en `toolcall_only`, la capacidad mas solida del modelo en esta cuantizacion.
-- Retencion de estado en conversaciones multi-turno: 100 % en `stateful_followup`.
-- Resolucion de preguntas de opcion multiple: 100 % en la familia `mcq`.
-- Robustez ante entradas malformadas o adversariales: 63,5 % en `fuzz`, el punto mas debil de la evaluacion.
-- Integracion con llama.cpp y todo su ecosistema (Ollama, llama-cpp-python, LM Studio, servidores compatibles con OpenAI).
-- Capacidades multimodales, de audio o de vision: no disponibles (el modelo base es solo texto).
+- Generación de texto conversacional multi-turno, heredada del modelo base Qwen2.5-32B-Instruct.
+- Salida estructurada en JSON, incluida la variante multi-paso (`json`, `json_multistep` en la evaluación).
+- Tool calling y function calling: las familias `toolcall` y `toolcall_only` de la evaluación alcanzan el techo del fixture (94,5–98,5 % en baseline, 95,0–98,5 % en cuantizado).
+- Razonamiento multi-paso con estado (`stateful_followup`), evaluado al 100 % en ambos formatos dentro del rango del fixture.
+- Respuestas de opción múltiple (`mcq`), evaluadas al 100 % en ambos formatos dentro del rango del fixture.
+- Capacidades multilingües limitadas a inglés y chino según los tags del repositorio.
+- No se documentan en la información disponible capacidades de visión, audio, thinking mode explícito ni decodificación especulativa para este artefacto.
 
 ## Casos de uso
 
-- Despliegue agéntico on-premise con tool calling: el 95,5 % de acierto en `toolcall` y el 98,5 % en `toolcall_only` lo hacen apto para orquestar funciones externas (APIs, consultas a bases de datos, automatizacion de back-office) en infraestructura propia, sin dependencia de un proveedor cloud.
-- Pipelines de extraccion con salida JSON: con 100 % en `mixed_brief_json` y 61,5 % en `json` puro, encaja en tareas de extraccion de campos donde el esquema es guiado, pero requiere validacion y reintentos cuando el esquema es estricto y abierto.
-- Asistentes conversacionales con memoria de sesion: el 100 % en `stateful_followup` respalda dialogos multi-turno donde el modelo debe recordar y aplicar decisiones previas (configuradores, soporte tecnico escalado, toma de requisitos).
-- Servicio de inferencia autoalojado con presupuesto de VRAM ajustado: la reduccion de huella del 69,7 % frente a F16 permite servir un 32B en una unica GPU de 48 GB o en dos GPU de 24 GB, manteniendo el comportamiento del modelo completo segun el autor.
-- Clasificacion y triaje con formato controlado: el 100 % en `mcq` lo habilita para enrutado de tickets, etiquetado de categorias y decision entre opciones predefinidas en flujos automatizados.
-- Evaluacion de degradacion por cuantizacion como referencia interna: el repo incluye fixtures, DOI del corpus y SHA-256 del fichero evaluado, por lo que sirve como baseline reproducible para comparar otras cuantizaciones (Q5_K_M, Q6_K, Q8_0) sobre el mismo modelo.
-- Generacion de codigo y scripting: capacidad heredada del modelo base Instruct, aunque esta build no incluye benchmarks de codigo (HumanEval, MBPP) en la informacion disponible.
+- Despliegue de agentes con tool calling en producción: el artefacto Q4_K_M conserva el rendimiento de tool calling del baseline BF16 dentro del margen evaluado (delta +0,5 puntos en `toolcall`, +0,0 en `toolcall_only`), por lo que es adecuado para orquestación de funciones con un coste de VRAM aproximadamente tres veces menor que F16.
+- Generación de JSON para APIs y pipelines de datos: las familias `json` y `json_multistep` muestran deltas de +1,0 y −1,0 puntos respectivamente, con `json_multistep` marcado como `inconclusive`, de modo que conviene validar el esquema en producción antes de confiar en cadenas JSON largas.
+- Asistentes conversacionales con seguimiento de estado: `stateful_followup` se mantiene al 100 % en el rango probado, lo que respalda su uso en diálogos con memoria de sesión a dificultad moderada.
+- Servicio de preguntas y respuestas con formato de opción múltiple: `mcq` al 100 % en el rango del fixture, útil para clasificación y triaje automatizado.
+- Inferencia en hardware de gama alta para consumo (una o dos GPU con 24 GB) gracias al tamaño de 19,85 GB del GGUF Q4_K_M, con llama.cpp u Ollama como backends.
+- Evaluación comparativa de precisiones: el repositorio publica también F16 con SHA-256 propio, lo que permite reproducir la comparación BF16 vs Q4_K_M con los mismos fixtures.
+- Filtrado y clasificación de textos en inglés y chino, limitado a esos dos idiomas según los tags.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (`model-index`, no verificados de forma independiente; `verified: false`). Metrica: `pass_rate` sobre `quant_eval golden oracle fixtures` v7.22.22, n = 200 por familia.
+Los únicos datos publicados son la evaluación conductual propia del autor (quant_eval v7.22.45), no benchmarks estándar como MMLU, HumanEval o GSM8K. Se reproducen a continuación.
 
-| Familia evaluada | Pass rate (%) |
-|---|---|
-| json | 61,5 |
-| json_multistep | 60,0 |
-| stateful_followup | 100,0 |
-| mixed_brief_json | 100,0 |
-| mcq | 100,0 |
-| toolcall | 95,5 |
-| toolcall_only | 98,5 |
-| fuzz | 63,5 |
+| Familia | Baseline BF16 | Q4_K_M | Delta (puntos), IC 95% | Holm p | Veredicto |
+|---|---:|---:|---|---:|---|
+| json | 62,5 % | 63,5 % | +1,0 [−4,8, +6,8] | 1 | preserved_within_margin |
+| json_multistep | 63,5 % | 62,5 % | −1,0 [−7,5, +5,6] | 1 | inconclusive |
+| stateful_followup | 100,0 % | 100,0 % | +0,0 [−2,5, +2,5] | 1 | ceiling_limited |
+| mixed_brief_json | 100,0 % | 100,0 % | +0,0 [−2,5, +2,5] | 1 | ceiling_limited |
+| mcq | 100,0 % | 100,0 % | +0,0 [−2,5, +2,5] | 1 | ceiling_limited |
+| toolcall | 94,5 % | 95,0 % | +0,5 [−2,4, +3,4] | 1 | preserved_within_margin |
+| toolcall_only | 98,5 % | 98,5 % | +0,0 [−3,3, +3,3] | 1 | ceiling_limited |
+| fuzz | 64,0 % | 65,0 % | +1,0 [−4,8, +6,8] | 1 | preserved_within_margin |
 
-Comparacion por pares Q4_K_M frente a F16 (baseline del mismo modelo): 0 de 8 familias degradadas y 0 mejoradas de forma significativa (McNemar, p < 0,05). El mayor movimiento observado es `toolcall` con +1,0 puntos, dentro del ruido estadistico.
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Replay exógeno secundario: baseline 43,0 %, cuantizado 44,0 %, marcado como `secondary_diagnostic_only` y no incluido en la familia Holm principal. El autor advierte que los resultados con techo alcanzado solo acreditan dominio dentro del rango del fixture probado, y que `inconclusive` no equivale a preservado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para Q4_K_M: en torno a 19-20 GB de pesos, partiendo de 32,76 mil millones de parametros a ~4,8 bits por peso. Cifra estimada a partir del numero de parametros; el autor no publica el desglose por fichero.
-- Cache KV adicional: con 32.768 tokens de contexto la cache crece de forma apreciable; para GQA de 8 cabezas KV y 64 capas en fp16 el orden de magnitud es ~0,25 MB por token, es decir, ~2 GB a 8k tokens y ~8 GB a 32k. Estimacion propia, no confirmada por el autor.
-- GPU recomendadas: A100 40 GB, A100 80 GB, H100 80 GB, L40S 48 GB, RTX A6000 48 GB. Suficiente una GPU de 48 GB para contexto moderado; para contexto completo conviene 80 GB.
-- No cabe en GPU de consumo de 24 GB (RTX 4090, RTX 3090) en una sola unidad. Si cabe repartido entre 2x RTX 4090 con tensor split, o en 1x RTX 4090 con offload parcial de capas a CPU y penalizacion de velocidad.
-- Opciones de despliegue: llama.cpp (referencia para este formato), Ollama, llama-cpp-python, LM Studio, Jan, text-generation-webui. vLLM y TGI tienen soporte de GGUF limitado o nulo; para servir en produccion a alta concurrencia conviene valorar la build F16 o pesos safetensors con vLLM.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El autor no publica tokens por segundo ni metricas de concurrencia.
+- VRAM estimada para inferencia: aproximadamente 20–22 GB con Q4_K_M (artefacto de 19,85 GB más overhead de contexto y KV cache). El F16 requiere unos 66 GB.
+- GPU recomendadas: A100 40 GB, H100, L40S o dos GPU de 24 GB en configuración multi-GPU para Q4_K_M; una sola RTX 4090 de 24 GB puede alojar los pesos, pero el margen para contexto largo es reducido.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) y potencialmente en GPUs de 24 GB similares, con contexto limitado; en GPUs de 16 GB no cabe completa sin offload a RAM.
+- Opciones de despliegue: llama.cpp, Ollama y otros backends compatibles con GGUF. El repositorio incluye el tag `endpoints_compatible`, lo que sugiere compatibilidad con endpoints de inferencia, aunque no se detalla el backend concreto.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Evaluación publicada |
 |---|---|---|---|---|---|
-| Esta build (Qwen2.5-32B-Instruct Q4_K_M) | 32,76 B | No disponible en la card | GGUF Q4_K_M | Apache-2.0 | Sin degradacion significativa frente a F16 en 8 familias; 69,7 % menos huella |
-| Qwen2.5-32B-Instruct F16 (misma serie) | 32,76 B | No disponible en la card | GGUF F16 | Apache-2.0 | Baseline de referencia del autor; mayor huella, mismo comportamiento medido |
-| Qwen2.5-14B-Instruct | 14 B (aprox.) | No disponible en la informacion | Multiples, incluido GGUF | Apache-2.0 | Alternativa si el presupuesto de VRAM es de 24 GB; sin datos comparativos de `quant_eval` en esta informacion |
-| Qwen2.5-72B-Instruct | 72 B (aprox.) | No disponible en la informacion | Multiples, incluido GGUF | Apache-2.0 | Mayor capacidad esperada, requiere 48 GB o mas en 4 bits; sin datos comparativos aportados |
+| Este artefacto (Qwen2.5-32B-Instruct Q4_K_M) | 32,76 B | no disponible | GGUF Q4_K_M | Apache-2.0 | quant_eval v7.22.45 frente a BF16 |
+| Qwen2.5-32B-Instruct (oficial) | 32,76 B | no disponible aquí | safetensors | Apache-2.0 | benchmarks oficiales de Qwen (no reproducidos aquí) |
+| Qwen2.5-32B-Instruct F16 (mismo autor) | 32,76 B | no disponible | GGUF F16 | Apache-2.0 | mismo protocolo, baseline de la comparación |
 
-No hay datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada; las diferencias de calidad solo pueden contrastarse contra la baseline F16 del propio autor.
+La comparación con alternativas de otros fabricantes (por ejemplo, modelos densos de ~30B de Meta o Mistral) no está disponible en la información proporcionada, por lo que no se incluyen cifras.
 
 ## Limitaciones y advertencias
 
-- Los resultados del `model-index` estan marcados como `verified: false`: son datos declarados por el autor, sin replicacion independiente publicada.
-- `quant_eval` es un arnes propietario del autor, no un benchmark estandar. Las tasas de acierto no son comparables con MMLU, HumanEval ni otros leaderboards, y no permiten situar el modelo frente a terceros.
-- El `fuzz` pass rate del 63,5 % y el `json` pass rate del 61,5 % indican fragilidad ante entradas malformadas y ante generacion de JSON estricto. En produccion conviene imponer validacion de esquema y reintentos.
-- La model card solo declara ingles y chino. El rendimiento en castellano no esta evaluado ni documentado; la cobertura multilingue de la familia Qwen2.5 no se traslada automaticamente a esta build sin verificacion.
-- La longitud de contexto efectiva de esta conversion no se documenta. Si se requiere contexto largo (32k o mas) debe verificarse experimentalmente, ya que la cuantizacion K-quant afecta a la cache KV y a la estabilidad en contextos extensos.
-- Riesgo de alucinacion: inherente al modelo base Instruct; no hay evaluacion de factualidad en la informacion disponible.
-- Sesgos: no documentados por el autor. No hay evaluacion de sesgo, toxicidad ni seguridad en la model card de esta build.
-- Licencia: Apache-2.0 permite uso comercial, pero el autor la registra como `permitted_by_recorded_license` sobre una revision concreta del modelo base (`5ede1c97bbab6ce5cda5812749b4c0bdf79b18dd`). Conviene verificar que la revision utilizada y los terminos de Qwen2.5 se mantienen si se reconstruye o se redistribuye el artefacto.
-- El repositorio ocupa 39,7 GB, muy por encima del tamano esperado de un unico fichero Q4_K_M de ~20 GB. Verificar el contenido real antes de asumir que un solo fichero contiene los pesos.
-- Las fechas de creacion y actualizacion del repositorio (2026) deben contrastarse con el calendario de publicacion de Qwen2.5 si se necesita trazabilidad.
+- El artefacto evaluado tiene un SHA-256 concreto (`ee53db92...`); el autor advierte que la tarjeta documenta ese artefacto y no una propiedad inmutable de cualquier modelo con el mismo nombre. Verificar el hash tras la descarga.
+- La comparación BF16 vs Q4_K_M usa un único baseline generado una vez y reutilizado en las tres precisiones, no tres réplicas independientes; la potencia estadística es limitada.
+- `json_multistep` está marcado como `inconclusive`: no puede afirmarse que la cuantización preserve el rendimiento en cadenas JSON de varios pasos.
+- Varias familias alcanzan el techo del fixture (100 %); el autor subraya que esto solo acredita dominio dentro del rango probado y no capacidad más allá de él.
+- El replay de fuzz es solo diagnóstico secundario y no forma parte de la familia Holm principal.
+- Idiomas soportados limitados a inglés y chino según los tags; el rendimiento en castellano no está evaluado.
+- Riesgo de alucinación y sesgos: no se documentan análisis específicos para este artefacto; se heredan los del modelo base, no descritos en la información disponible.
+- La licencia Apache-2.0 permite uso comercial, pero debe verificarse que el modelo base Qwen2.5-32B-Instruct mantiene esa misma licencia en su publicación oficial.
+- El repositorio tiene 0 likes y 941 descargas; la adopción es baja y el mantenimiento depende de un único publicador.
+- No se publican benchmarks estándar (MMLU, HumanEval, GSM8K) para este artefacto.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/pbhappliedsystems/qwen-2.5-32B-instruct-gguf-Q4-K-M
-- Resultados de evaluacion detallados (intervalos, tamano de fichero): https://pbhappliedsystems.com/models/qwen2.5-32b-instruct#Q4_K_M
-- Build F16 del mismo modelo: https://huggingface.co/pbhappliedsystems/qwen-2.5-32B-instruct-gguf-F16
-- Coleccion de builds evaluadas (quant_eval v7.22.22): https://huggingface.co/collections/pbhappliedsystems/quant-eval-v722-evaluated-gguf-builds-6abcf3128f7eaf1bedeb97d6
-- Corpus de evaluacion (DOI Zenodo): https://doi.org/10.5281/zenodo.22009419
-- Demo de agente en vivo: https://pbhappliedsystems.com/assistant
-- Sitio del autor: https://pbhappliedsystems.com
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-32B-Instruct
-
-Nota: la busqueda web realizada no devolvio ningun resultado relevante sobre este modelo; los enlaces anteriores proceden exclusivamente de la model card y los metadatos de Hugging Face.
+- Repositorio F16 del mismo autor: https://huggingface.co/pbhappliedsystems/qwen-2.5-32B-instruct-gguf-F16
+- Resumen JSON de evaluación: https://huggingface.co/pbhappliedsystems/qwen-2.5-32B-instruct-gguf-Q4-K-M/blob/main/evaluation_summary.json
+- Resultados del modelo en el sitio del autor: https://pbhappliedsystems.com/models/qwen2.5-32b-instruct
+- Demo de agente: https://pbhappliedsystems.com/assistant
+- Arena de comparación de modelos: https://huggingface.co/spaces/pbhappliedsystems/quant-eval-agent-arena
+- Sitio del autor: https://pbhappliedsystems.com

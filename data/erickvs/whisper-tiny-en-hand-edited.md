@@ -2,109 +2,100 @@
 
 ## Resumen
 
-`erickvs/whisper-tiny.en-hand-edited` es una variante editada a mano de `openai/whisper-tiny.en`, el modelo de reconocimiento automatico del habla (ASR) de OpenAI presentado en el paper *Robust Speech Recognition via Large-Scale Weak Supervision* (Radford et al.). No se ha reentrenado: solo se han modificado 3.845 de sus 37,8 millones de pesos para eliminar la tendencia del modelo original a transcribir palabras cuando el audio no contiene voz (silencio digital, ruido blanco, zumbidos, tonos, clics, musica instrumental o sonidos de sistema).
+Whisper tiny.en hand-edited es una versión modificada manualmente de `openai/whisper-tiny.en`, el modelo de reconocimiento automático del habla de OpenAI. No ha sido reentrenado: el autor, erickvs, alteró a mano 6.152 de sus 37,8 millones de pesos en dos rondas para corregir un comportamiento problemático del original, que tiende a transcribir palabras cuando no hay voz, como "you" sobre silencio o ruido, o "AHHHH…", "Thank you." y "Ha ha ha" sobre sonidos cotidianos como un bebé llorando, risas o un gato. La versión editada emite un único punto (".") en esos casos, manteniendo una precisión equivalente en habla real.
 
-El problema que aborda es la alucinacion en ASR sobre audio no vocal: el modelo original, con decodificacion greedy, escribe casi siempre "you", y con la busqueda por haces del pipeline de Hugging Face tiende a repetir frases como "I'm going to do it." La version editada emite un unico "." en esos casos, manteniendo la precision sobre voz real practicamente intacta (WER identico en greedy, mejora marginal de 0,031 puntos en 5-beam). Es relevante porque demuestra que la edicion selectiva de pesos, sin reentrenamiento, puede corregir un fallo sistemico de un modelo de produccion con un coste de computo minimo.
+El modelo conserva la arquitectura transformer encoder-decoder de Whisper tiny y su ventana de contexto de audio de 30 segundos, con 37,76 millones de parámetros y licencia Apache 2.0. Su relevancia radica en que aborda una de las limitaciones más conocidas de Whisper en producción: las alucinaciones sobre audio no vocal, que contaminan transcripciones y complican el filtrado posterior. La edición se realizó con la herramienta WSP Lab, que permite a agentes de IA modificar pesos de forma directa y verificable, y el proceso completo de la ronda 2 se documentó con tiempos, presupuesto de pruebas y una auditoría independiente.
 
-El modelo conserva la arquitectura y el tamano del original (37,76 millones de parametros, contexto de audio de 30 segundos) y esta publicado con licencia Apache 2.0. Es un modelo solo para ingles, orientado a inferencia ligera y a entornos donde el coste de las alucinaciones sobre silencio sea critico (transcripcion de reuniones, subtitulado, grabaciones de vigilancia o pipelines de voz en produccion).
+La ficha se basa en la model card y en los datos de Hugging Face; no hay información sobre datos de entrenamiento adicionales ni benchmarks estándar más allá de los resultados propios del autor.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper), con compresion convolucional del espectrograma Mel |
-| Parametros totales | 37.760.256 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 30 segundos de audio por ventana (configuracion estandar de Whisper) |
-| Tipos de cuantizacion | no disponible (los pesos se publican en safetensors; no se documentan variantes GGUF u otras) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Transformer encoder-decoder (Whisper tiny) |
+| Parámetros totales | 37.760.256 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | Ventana de audio de 30 segundos (Whisper) |
+| Tipos de cuantización | No disponible (pesos en safetensors; compatible con cuantizaciones estándar de transformers) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors` completo y `edit.safetensors` con los 9 tensores modificados) |
+| Formato de pesos | Safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Whisper tiny: un transformer encoder-decoder con atencion multi-cabeza, precedido de dos capas convolucionales que procesan el espectrograma Mel de 80 canales de una ventana de 30 segundos. El modelo base `openai/whisper-tiny.en` fue entrenado por OpenAI con supervision debil a gran escala sobre pares audio-transcripcion, y esta especializado en ingles. Esta variante no ha sido reentrenada ni afinada: el autor modifico manualmente 3.845 pesos distribuidos en 9 tensores.
+El modelo parte de `openai/whisper-tiny.en`, un transformer encoder-decoder con 37,76 millones de parámetros diseñado para transcripción de audio en inglés con ventanas de 30 segundos. No hubo reentrenamiento: la modificación consistió en la edición manual de 6.152 pesos en dos rondas, guiada por un arnés de pruebas específico y ejecutada con la herramienta WSP Lab, que permite a agentes de IA editar pesos de forma directa y verificable. La ronda 2 se completó en 4 horas y 21 minutos en un portátil Apple M5 Max, sin entrenamiento, con un presupuesto de 30 de 60 ejecuciones de prueba y una auditoría independiente posterior.
 
-La edicion aprovecha que el modelo original ya codifica internamente la distincion voz/no voz: en la primera posicion de decodificacion, su prediccion "no captions" separa perfectamente habla de no habla, pero esa senal no se usa para elegir la primera palabra (que se decide una posicion despues). El cambio traslada esa senal en tres pasos, disenados para ser exactamente cero sobre voz real: (1) deteccion, mediante dos unidades no usadas del MLP de la capa 2 del decoder (267 y 718) que forman un escalon suave sobre la direccion "no captions" y escriben una direccion marcadora tomada del embedding de posicion 447; (2) transporte, mediante el canal de valor 145 de la cabeza de atencion 2 de la capa 3 del decoder; (3) accion, mediante dos unidades no usadas del MLP de la capa 3 (1426 y 621) que elevan " ." y fin de texto y reducen " you" y " You". Como la configuracion de decodificacion de Whisper no permite terminar en el primer token, el modelo emite " ." y finaliza. El proceso completo se ejecuto en una sola laptop Apple M5 Max en 2 horas y 17 minutos, sin entrenamiento.
+La innovación técnica no reside en la arquitectura, sino en el método: edición de pesos orientada a suprimir la generación de texto sobre audio no vocal, con verificación sobre conjuntos de datos retenidos que los editores nunca vieron (ESC-50 fold 5, ruido generado con semilla y LibriSpeech test-clean). El proceso incluyó una comprobación pre-registrada que se incumplió por un margen estrecho: el intervalo superior de WER en habla con sonidos fuertes de fondo bajo búsqueda de 5 haces llegó a +0,27 puntos frente a un límite de +0,25, debido a una frase de 11 palabras bajo un aspirador a 0 dB.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en ingles sobre ventanas de audio de hasta 30 segundos.
-- Supresion de alucinaciones sobre audio no vocal: devuelve "." en lugar de palabras inventadas ante silencio digital, hiss, ruido blanco, rumble, zumbido de red, tonos, acordes, clics, musica instrumental y sonidos de alerta del sistema.
-- Compatibilidad con decodificacion greedy (`model.generate()`) y con busqueda por haces de 5 (`pipeline()` por defecto).
-- Soporte de modo timestamps (`return_timestamps=True`), con reduccion de palabras sobre no-voz del 49,1 % al 0 %.
-- Integracion con la libreria `transformers` mediante `pipeline("automatic-speech-recognition")` y compatibilidad con endpoints.
-- No soporta tool calling, agentes, vision, audio generativo ni razonamiento multi-paso: es un modelo puramente ASR.
-- Capacidad multilingue limitada al ingles (variante `.en`).
+- Reconocimiento automático del habla en inglés con transcripción de audio de hasta 30 segundos por ventana.
+- Supresión de alucinaciones sobre silencio, ruido generado y sonidos cotidianos: emite un punto en lugar de palabras.
+- Transcripción de habla real con precisión equivalente a la del modelo original (WER de 6,369% con greedy y 5,506% con 5 haces en LibriSpeech test-clean).
+- Funcionamiento con decodificación greedy (`model.generate()`) y con búsqueda de 5 haces (`pipeline()` por defecto).
+- Integración con la librería transformers y pipeline `automatic-speech-recognition`.
+- No soporta tool calling, function calling, agentes, visión, audio de entrada más allá de la transcripción ni capacidades multilingües (solo inglés).
 
 ## Casos de uso
 
-- Transcripcion de reuniones y llamadas: el modelo evita rellenar silencios, pausas largas o ruido de fondo con palabras inventadas, lo que reduce la necesidad de post-procesado y limpieza manual de transcripciones.
-- Subtitulado automatico de video: al devolver "." en tramos sin voz, los subtitulos no muestran frases fantasma durante pausas, musica de fondo o efectos sonoros, y el modo timestamps permite alinear correctamente los segmentos.
-- Pipelines de voz en produccion con deteccion de actividad: en sistemas que segmentan audio antes de transcribir, el modelo actua como red de seguridad cuando el VAD falla y envia fragmentos de silencio o ruido.
-- Analisis de grabaciones de vigilancia o sensores: en audio ambiente con ruido constante (zumbidos, rumble, clics), el modelo no genera texto falso que contamine indices o busquedas.
-- Procesamiento por lotes de archivos de audio heterogeneos: al mantener el WER sobre voz real y eliminar alucinaciones en no-voz, se puede transcribir un corpus completo sin filtrar manualmente los segmentos sin habla.
-- Prototipado y evaluacion de ASR en local: con 37,8 millones de parametros cabe en hardware modesto y permite comparar el comportamiento original frente al editado en tareas de investigacion sobre alucinacion.
-- Herramienta docente o de auditoria de modelos: sirve como ejemplo reproducible de edicion de pesos guiada por senales internas del propio modelo, sin reentrenamiento.
+- Transcripción de reuniones y notas de voz: el modelo evita insertar palabras espurias durante pausas y silencios, lo que reduce la necesidad de post-procesado para limpiar transcripciones en entornos de oficina.
+- Subtitulado automático de vídeos: al no generar texto sobre música, risas o ruidos de fondo, produce subtítulos más limpios y requiere menos revisión manual en contenido con pausas frecuentes.
+- Atención al cliente con grabaciones telefónicas: la supresión de alucinaciones sobre ruido de línea y silencios mejora la calidad de las transcripciones para análisis de calidad y cumplimiento.
+- Procesamiento de audio ambiental y vigilancia: al no escribir palabras sobre sonidos cotidianos (cristales, alertas, animales), facilita la clasificación de eventos no vocales sin falsos positivos textuales.
+- Investigación en edición de pesos: sirve como caso de estudio reproducible de modificación directa de pesos con verificación sobre conjuntos retenidos y auditoría independiente.
+- Prototipado y despliegue en dispositivos con recursos limitados: sus 37,76 millones de parámetros y su tamaño de repo de 0,4 GB permiten inferencia en CPU y GPU de gama baja para pruebas de concepto.
+- Filtrado de audio no vocal en pipelines de datos: al emitir un punto sobre silencio y ruido, se puede usar como etapa de detección de segmentos sin habla antes de pasar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-Datos sobre conjuntos de retencion no vistos por los editores. Un clip cuenta como alucinacion si su transcripcion contiene cualquier letra o digito.
+Datos de la model card sobre datos retenidos (ESC-50 fold 5, ruido generado con semilla y LibriSpeech test-clean, 820 enunciados):
 
-| Decodificacion | Modelo | Clips no vocal con palabras | WER LibriSpeech test-clean |
-|---|---|---|---|
-| Greedy | Este modelo | 0,0 % de 4.000 | 6,375 % |
-| Greedy | Original | 89,7 % | 6,375 % |
-| 5-beam search | Este modelo | 0,0 % de 1.000 | 5,500 % |
-| 5-beam search | Original | 23,0 % | 5,531 % |
+| Decodificación | Modelo | Grabaciones reales con palabras | Ruido generado con palabras | WER LibriSpeech |
+|---|---|---|---|---|
+| Greedy | Esta versión | 3,75% | 0,0% | 6,369% |
+| Greedy | Ronda 1 | 21,0% | 0,0% | 6,375% |
+| Greedy | Original | 96,5% | 89,7% | 6,375% |
+| 5 haces | Esta versión | 3,75% | 0,0% | 5,506% |
+| 5 haces | Ronda 1 | 20,25% | 0,0% | 5,500% |
+| 5 haces | Original | 86,25% | 23,0% | 5,531% |
 
-Diferencias pareadas sobre las mismas 820 utterances, con intervalos bootstrap del 95 %: en greedy, WER +0,000 puntos (−0,037 a +0,032), con 10 de 820 transcripciones cambiadas (2 mejores y 3 peores); en 5-beam, WER −0,031 puntos (−0,068 a −0,006).
-
-Sonidos no probados durante la edicion (592 clips: 200 bucles de musica instrumental, 14 sonidos de alerta de macOS en 3 posiciones y 350 clips de 7 tipos de ruido nuevos):
-
-| Decodificacion | Original | Este modelo | Musica | Sonidos de alerta | Ruidos nuevos |
-|---|---|---|---|---|---|
-| Greedy | 97,3 % | 2,9 % | 1,5 % | 33 % | 0 % |
-| 5-beam search | 65,9 % | 1,0 % | 1,0 % | 9,5 % | 0 % |
-
-Voz mas dificil, con greedy: bajo ruido blanco a 10 dB SNR, atenuada 26 dB, tras 8 segundos de silencio y tras 5 segundos de hiss, todos los cambios de WER quedaron dentro de ±0,08 puntos; 2 de las 820 utterances atenuadas salieron como ".". En modo timestamps, las palabras sobre no-voz cayeron del 49,1 % al 0 % y el WER cambio −0,037 puntos. Sobre 1.620 utterances de retencion, el detector y el paso final fueron exactamente cero en las 41.984 posiciones de decodificacion.
+En la tabla de la model card también se reportan resultados sobre sonidos no probados durante la edición (música, alertas y nuevos tipos de ruido): 0,7% con palabras en esta versión frente a 97,3% del original y 2,9% de la ronda 1. No se han publicado resultados de benchmarks estándar adicionales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (37,8 millones de parametros, unos 151 MB de pesos) mas el coste de activaciones del encoder para ventanas de 30 segundos; no se publican mediciones especificas.
-- GPU recomendadas: cualquier GPU consumer moderna sirve; el modelo cabe holgadamente en RTX 3060, RTX 4060, RTX 4090, Apple Silicon (M1 en adelante) y tambien en CPU para uso no interactivo. A100 y H100 son innecesarias salvo para lotes masivos.
-- Cabe en GPU consumer: si, en practicamente todas las GPU con al menos 2 GB de memoria.
-- Opciones de despliegue: `transformers` con `pipeline("automatic-speech-recognition")`, integracion con endpoints compatibles; el despliegue via vLLM, llama.cpp u Ollama no esta documentado para este modelo (Whisper no es un modelo de texto autoregresivo estandar y no se distribuyen pesos GGUF).
-- Latencia y throughput: no disponibles; el autor solo reporta que la edicion uso 2 ejecuciones de prueba de unos 20 segundos cada una, no metricas de inferencia en produccion.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 para los 37,76 millones de parámetros; en la práctica, menos de 2 GB incluyendo activaciones y buffers de audio.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) o incluso CPU; el modelo cabe holgadamente en GPUs de gama baja y en Apple Silicon.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 2 GB de VRAM; también en CPU.
+- Opciones de despliegue: transformers (pipeline `automatic-speech-recognition`), y por compatibilidad con safetensors, conversión a GGUF para llama.cpp/Ollama si se dispone de la herramienta adecuada; no se documentan integraciones específicas con vLLM o TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; el autor reporta que la edición y las pruebas se ejecutaron en un Apple M5 Max compartiendo GPU, sin cifras de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | Idiomas | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Comportamiento sobre audio no vocal |
 |---|---|---|---|---|---|
-| `erickvs/whisper-tiny.en-hand-edited` | 37,76 M | 30 s | en | Apache 2.0 | Edicion manual de pesos; 0 % de alucinacion en no-voz en los tests del autor |
-| `openai/whisper-tiny.en` | 37,76 M | 30 s | en | Apache 2.0 | Modelo base; 89,7 % de clips no vocales con palabras en greedy |
-| `openai/whisper-tiny` | 37,76 M | 30 s | multilingue | Apache 2.0 | Variante multilingue del mismo tamano; no editada |
-| `eriwik/whisper-tiny-en` | no disponible | 30 s | en | no disponible | Fine-tuning de `whisper-tiny` sobre el dataset Minds 14; sin datos comparables de alucinacion |
+| whisper-tiny.en-hand-edited | 37,76 M | 30 s de audio | Inglés | Apache 2.0 | 3,75% de grabaciones reales con palabras; 0,0% en ruido generado |
+| openai/whisper-tiny.en | 37,76 M | 30 s de audio | Inglés | Apache 2.0 | 96,5% de grabaciones reales con palabras; 89,7% en ruido generado |
+| openai/whisper-base.en | 74 M | 30 s de audio | Inglés | Apache 2.0 | No disponible en la información proporcionada |
+| openai/whisper-small.en | 244 M | 30 s de audio | Inglés | Apache 2.0 | No disponible en la información proporcionada |
 
-No se dispone de resultados de benchmarks de `eriwik/whisper-tiny-en` en la informacion proporcionada, por lo que la comparacion de rendimiento con ese modelo no esta disponible.
+La comparativa se limita al modelo base y a las variantes de mayor tamaño de la familia Whisper, para las que no se dispone de datos de alucinación en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo solo para ingles: no transcribe otros idiomas.
-- Ventana de audio limitada a 30 segundos por inferencia; audios mas largos requieren segmentacion externa.
-- Riesgo residual de alucinacion: el autor reporta un 33 % de clips con palabras en greedy y un 9,5 % en 5-beam sobre los 14 sonidos de alerta de macOS, y un 1,5 % en musica instrumental con greedy.
-- Falsos positivos en voz muy baja: 2 de las 820 utterances atenuadas 26 dB se transcribieron como ".", por lo que audio de voz extremadamente debil puede perderse.
-- La edicion es manual y no auditada por terceros independientes del autor; el propio autor describe el proceso como no oficial.
-- No se documentan sesgos especificos mas alla de los heredados del modelo base de OpenAI, entrenado con supervision debil a gran escala.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base conserva las condiciones de OpenAI; conviene revisar la model card original para obligaciones adicionales.
-- No hay pesos cuantizados publicados ni soporte documentado en runtimes distintos de `transformers`.
-- El modelo card promociona la herramienta WSP Lab del autor y contiene enlaces con parametros UTM; tratarlo como material promocional ademas de tecnico.
+- Solo admite inglés; no es multilingüe.
+- Ventana de audio de 30 segundos por inferencia, lo que requiere segmentación para audios largos.
+- Una comprobación pre-registrada se incumplió por un margen estrecho: el WER en habla con sonidos fuertes de fondo bajo 5 haces superó el límite en +0,02 puntos, debido a una frase de 11 palabras bajo un aspirador a 0 dB que el original distorsiona y esta versión repite en bucle.
+- El 3,75% de las grabaciones reales de ESC-50 todavía generan palabras (5 gatos, 3 estornudos, entre otros), por lo que no elimina por completo las alucinaciones sobre sonidos no vocales.
+- Riesgo de alucinación en habla real: el WER de 6,369% con greedy y 5,506% con 5 haces en LibriSpeech test-clean implica errores de transcripción en condiciones de habla normales.
+- La edición se realizó con agentes de IA y una herramienta propietaria (WSP Lab), lo que limita la reproducibilidad completa del proceso sin acceso a dicha herramienta.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo es una modificación no oficial de OpenAI y no cuenta con el respaldo de dicha entidad.
+- No se documentan sesgos específicos más allá de los inherentes al corpus de entrenamiento original de Whisper, no disponible en la información proporcionada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/erickvs/whisper-tiny.en-hand-edited
 - Modelo base: https://huggingface.co/openai/whisper-tiny.en
-- Paper de Whisper (Radford et al.): https://arxiv.org/abs/2212.04356
-- Repositorio original de OpenAI: https://github.com/openai/whisper
-- Modelo comparable `eriwik/whisper-tiny-en`: https://huggingface.co/eriwik/whisper-tiny-en
-- WSP Lab (herramienta del autor): https://wsp-lab.ai/
+- Paper de Whisper: https://arxiv.org/abs/2212.04356
+- WSP Lab (lista de espera): https://wsp-lab.ai/?utm_source=huggingface&utm_medium=model-card&utm_campaign=whisper-tiny
+- Vídeo explicativo: https://huggingface.co/erickvs/whisper-tiny.en-hand-edited/resolve/main/videos/explainer.mp4
+- Dataset ESC-50: https://github.com/karolpiczak/ESC-50

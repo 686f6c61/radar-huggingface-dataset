@@ -2,103 +2,98 @@
 
 ## Resumen
 
-LazyWeights-Phi-3-mini-4k-instruct es una distribución cuantizada y comprimida de microsoft/Phi-3-mini-4k-instruct, publicada por Arnab Sanyal (con Gourav Datta y Sandeep P. Chinchali) como implementación de referencia del método descrito en el paper *LazyWeights: Decode-on-Demand Edge LLMs* (arXiv 2611.17108). El modelo base es un transformer denso de 3.821 millones de parámetros (3,82 mil millones) con 4.096 tokens de contexto, orientado a generación de texto conversacional en inglés.
+LazyWeights-Phi-3-mini-4k-instruct es una distribución cuantizada del modelo Phi-3-mini-4k-instruct de Microsoft, publicada por Arnab Sanyal (arnabsanyal) como material de acompañamiento del artículo académico "LazyWeights: Decode-on-Demand Edge LLMs" (arXiv 2611.17108), firmado junto a Gourav Datta y Sandeep P. Chinchali. El modelo base es un transformer denso de 3.821 millones de parámetros con una ventana de contexto de 4K tokens, entrenado originalmente en inglés.
 
-El aporte no es un modelo nuevo, sino una técnica de compresión: los pesos se cuantizan con GPTQ a los formatos de bloque propios de llama.cpp (IQ4_XS), se ajustan para que los códigos enteros resultantes sean más comprimibles y después se codifican sin pérdida con Huffman en carriles intercalados. El resultado se materializa en dos puntos de operación (presupuestos de perplejidad de +1 % y +3,5 % sobre fp16) que reducen el ancho de banda de pesos entre un 6,2 % y un 15,4 % respecto al mejor formato equivalente de llama.cpp.
+La aportación de esta publicación no es un modelo nuevo, sino una técnica de compresión: los pesos se cuantizan con GPTQ en los formatos de bloques propios de llama.cpp (IQ4_XS), se ajustan para que los códigos enteros resultantes sean más compresibles y se codifican sin pérdidas con Huffman para su decodificación bajo demanda en una unidad situada entre la DRAM y la caché L2. Se ofrecen dos puntos de operación con presupuestos de perplejidad distintos (+1% y +3.5% sobre fp16), cada uno en dos formas: un GGUF estándar ejecutable en llama.cpp sin modificaciones y un bundle codificado que requiere el runtime CUDA propio del autor.
 
-La relevancia actual está en el despliegue en el borde: el repo incluye tanto ficheros GGUF estándar que funcionan en llama.cpp sin modificaciones como *bundles* codificados que ejecuta un runtime CUDA propio (`kernels/llmrt.cu`) sobre Jetson Orin Nano Super y Jetson Nano, con una unidad de decodificación situada entre DRAM y L2. Es, por tanto, material para quien investiga compresión de pesos o despliega LLMs en hardware con ancho de banda restringido, no un modelo listo para producción general.
+El interés actual reside en su orientación a dispositivos de borde: el artículo mide tiempo por token y consumo energético en Jetson Orin Nano Super y Jetson Nano, y demuestra que la codificación entrópica de los códigos cuantizados reduce el ancho de banda de pesos entre un 6,2% y un 15,4% respecto al mismo formato a ancho fijo, manteniendo la calidad dentro del presupuesto fijado.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Phi-3-mini-4k-instruct); pesos cuantizados a formatos de bloque IQ4_XS de llama.cpp con GPTQ y codificación Huffman sin pérdida |
-| Parámetros totales | 3.821.079.552 (3,82 mil millones) |
-| Parámetros activos | no disponible (modelo denso, no MoE) |
+| Arquitectura | Transformer denso (modelo base Phi-3-mini-4k-instruct), cuantizado con GPTQ a formatos de bloques de llama.cpp y codificado con Huffman |
+| Parámetros totales | 3.821.079.552 |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | 4.096 tokens (heredada del modelo base) |
-| Tipos de cuantización | IQ4_XS (dos puntos: `g0_lam0_c1.25` y `g1_lam0_c1.25`); GPTQ en la elección de códigos; Huffman en los bundles; se menciona también GPTQ como tag |
-| Idiomas soportados | inglés (`en`) |
+| Tipos de cuantización | IQ4_XS en dos puntos de operación: `IQ4_XS_g0_lam0_c1.25` y `IQ4_XS_g1_lam0_c1.25`; además, bundle codificado con Huffman (4,046 y 3,649 bits por peso, respectivamente) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (`gguf/kq/*.gguf`) y bundle codificado propio (`rt_bundles/<point>/` con `manifest.txt` y `weights.bin`) |
+| Formato de pesos | GGUF (llama.cpp) y bundle de runtime propio (`manifest.txt` + `weights.bin`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha entrenado un modelo nuevo: la arquitectura es la del transformer denso de Phi-3-mini-4k-instruct, con 3,82 mil millones de parámetros y 4.096 tokens de contexto. El trabajo de este repositorio es de post-entrenamiento y compresión. Cada punto de operación se obtiene cuantizando los pesos con GPTQ a los formatos de bloque de llama.cpp (IQ4_XS), con dos hiperparámetros que controlan la concentración de los códigos: γ (`g`), que decide si se comparte un paso por super-bloque (1) o se mantiene el ajuste por sub-bloque de llama.cpp (0), y λ (`lam`), el peso de entropía en la elección de códigos de GPTQ; `c` indica cuánto se ensancha el paso. Los códigos resultantes se codifican después con Huffman en carriles intercalados, junto con las escalas del formato, y se decodifican en una unidad situada entre DRAM y L2.
+El modelo subyacente es Phi-3-mini-4k-instruct de Microsoft, un transformer denso de 3.821 millones de parámetros con contexto de 4K tokens, afinado para instrucciones y conversación. Sobre esa base, el trabajo de LazyWeights no reentrena el modelo: aplica cuantización GPTQ directamente en los formatos de bloques de llama.cpp, modificando la elección de códigos para que la distribución de enteros resultante sea más concentrada y, por tanto, compresible. Los nombres de archivo codifican los hiperparámetros: `g` (γ) controla si se comparte un paso por super-bloque (1) o se mantiene el ajuste por sub-bloque de llama.cpp (0); `lam` (λ) es el peso de entropía en la elección de códigos de GPTQ; y `c` indica cuánto se ensancha el paso.
 
-El paper define cada punto como el modelo codificado más pequeño que cumple un presupuesto de perplejidad en WikiText-2 de +1 % o +3,5 % sobre fp16, tomando como referencia el mejor formato de llama.cpp (con o sin importance matrix) que cumpla el mismo presupuesto. El punto ≤1 % alcanza 4,046 bits por peso con un ΔPPL de +0,11 % frente a IQ4_XS + imatrix (4,311 b/w), un ahorro del 6,2 %. El punto ≤3,5 % alcanza 3,649 b/w con ΔPPL de +2,97 % frente a Q3_K_M + imatrix (4,108 b/w), un ahorro del 11,2 %. El conteo de b/w incluye todas las sobrecargas del bundle (tablas Huffman, offsets de carril, escalas y mínimos). Los ficheros GGUF de un mismo formato ocupan lo mismo porque almacenan cada código a ancho fijo; solo el bundle codificado convierte la concentración de códigos en menos bytes. No se especifican en la información disponible el volumen de tokens de entrenamiento del modelo base ni detalles de RLHF/DPO.
+La innovación técnica es la decodificación bajo demanda: los códigos enteros se codifican sin pérdidas con Huffman en carriles intercalados y se almacenan junto a las escalas del formato, de modo que un decodificador hardware situado entre la DRAM y la caché L2 los expande al vuelo. Esto reduce el ancho de banda de lectura de pesos sin alterar la aritmética del modelo. El artículo reporta que el bundle codificado ocupa 2,02 GB (presupuesto ≤1%) y 1,89 GB (≤3.5%) frente a los 2,06 GB del GGUF equivalente a ancho fijo. No se detalla en la información disponible la composición del dataset de entrenamiento original ni si hubo RLHF o DPO, más allá de lo que corresponde a la model card de Phi-3-mini-4k-instruct.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada de Phi-3-mini-4k-instruct (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y respuesta a instrucciones de propósito general, con la calidad degradada de forma controlada por el presupuesto de perplejidad elegido (+0,11 % o +2,97 % sobre fp16 en WikiText-2).
-- Ejecución en llama.cpp sin modificaciones mediante los ficheros GGUF, lo que permite usar las capacidades estándar del runtime (chat templates, sampling, etc.).
-- Ejecución con runtime propio (`llmrt`) sobre Jetson, con decodificación Huffman en hardware de borde.
-- No se documentan en la información disponible capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Generación de texto conversacional en inglés, con formato de instrucciones heredado de Phi-3-mini-4k-instruct.
+- Razonamiento de propósito general y respuesta a preguntas dentro de una ventana de 4K tokens.
+- Generación de código y resolución de problemas matemáticos básicos, según las capacidades del modelo base.
+- Ejecución en llama.cpp sin modificaciones a través de los ficheros GGUF, con soporte de `llama-cli` y del ecosistema de herramientas compatible.
+- Despliegue en dispositivos de borde mediante el runtime CUDA propio (`llmrt`), orientado a Jetson Orin Nano Super y Jetson Nano.
+- Modo de decodificación bajo demanda con descompresión Huffman en el runtime, que reduce el ancho de banda de memoria.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Investigación en compresión de pesos: reproducir los dos puntos de operación (≤1 % y ≤3,5 % de perplejidad) y comparar el ahorro en bits por peso frente a IQ4_XS + imatrix y Q3_K_M + imatrix usando los ficheros de `results/a1_frontier.jsonl` citados en la model card.
-- Despliegue en Jetson Orin Nano Super: compilar `kernels/llmrt.cu` y ejecutar el bundle `phi3_kq_IQ4_XS_g1_lam0_c1.25` para medir tiempo y energía por token con el runtime de decodificación bajo demanda.
-- Despliegue en Jetson Nano: usar el punto ≤1 % (4,046 b/w) cuando la prioridad es preservar calidad con el menor riesgo de degradación, aceptando un ahorro de ancho de banda menor (6,2 %).
-- Prototipado rápido con llama.cpp: cargar `gguf/kq/IQ4_XS_g1_lam0_c1.25.gguf` con `llama-cli` en cualquier build reciente para validar la calidad del punto comprimido antes de invertir en el runtime CUDA.
-- Evaluación comparativa de formatos de cuantización: usar los dos GGUF como referencia de "ancho fijo" y los bundles como referencia "codificada" para aislar el efecto de la codificación de entropía en tareas como HellaSwag, ARC-e, PIQA y GSM8K.
-- Docencia y experimentación con codificación de entropía aplicada a LLMs: el repositorio incluye el script `scripts/a2_kq_bundle.py`, que reconstruye un bundle junto con su gemelo de ancho fijo y verifica cada matriz bit a bit contra gguf-py.
-- Integración en pipelines de investigación sobre hardware de borde: el layout de descarga replica la estructura de `$LW_MODELS/phi3-mini-4k-instruct`, de modo que los scripts del repositorio encuentran los ficheros directamente tras `hf download`.
+- Inferencia en dispositivos Jetson para robótica y visión embebida: el bundle codificado y el runtime `llmrt` están diseñados para ejecutarse en Jetson Orin Nano Super y Jetson Nano, donde el ancho de banda de memoria es el cuello de botella; la reducción de bits por peso (hasta 3,649 b/w) libera ancho de banda para otros procesos.
+- Asistentes conversacionales locales sin conexión: el GGUF de 2,06 GB se carga en llama.cpp estándar y permite desplegar un chatbot en inglés en equipos con recursos limitados sin depender de servicios en la nube.
+- Prototipado de investigación en compresión de modelos: los dos puntos de operación con presupuestos de perplejidad documentados (+0,11% y +2,97%) sirven como referencia reproducible para comparar técnicas de cuantización y codificación entrópica.
+- Evaluación de arquitecturas de decodificación hardware: el bundle incluye `manifest.txt` y `weights.bin` con carriles Huffman intercalados, útiles para validar decodificadores entre DRAM y L2 en FPGA o ASIC.
+- Generación de texto en entornos con restricciones energéticas: el artículo reporta medidas de tiempo por token y energía en Jetson, lo que permite dimensionar despliegues con presupuesto térmico o de batería.
+- Filtrado y clasificación de texto en el borde: con 4K de contexto y licencia MIT, el modelo puede integrarse en pipelines locales de etiquetado o resumen de documentos cortos sin coste de licencia.
+- Docencia y experimentación con llama.cpp: al ser un GGUF estándar, se puede usar para enseñar cuantización, formatos de bloques y el impacto de la codificación entrópica en un entorno controlado.
 
 ## Benchmarks y rendimiento
 
-Los datos de rendimiento publicados en la información disponible son de compresión y perplejidad, no de benchmarks de tareas (la model card remite a HellaSwag, ARC-e, PIQA y GSM8K al paper y al README de GitHub, sin cifras en el texto proporcionado).
+La model card reporta los presupuestos de perplejidad en WikiText-2 y el ahorro en bits por peso, pero remite al artículo y al README de GitHub para las métricas de precisión en tareas (HellaSwag, ARC-e, PIQA, GSM8K) y para los tiempos por token y energía en Jetson. Los datos disponibles son:
 
-| Punto | GGUF | b/w (bundle) | ΔPPL (WikiText-2 vs fp16) | Baseline llama.cpp (b/w) | Ahorro |
-|---|---|---|---|---|---|
-| ≤1 % | `IQ4_XS_g0_lam0_c1.25.gguf` (2,06 GB) | 4,046 | +0,11 % | IQ4_XS + imatrix (4,311) | 6,2 % |
-| ≤3,5 % | `IQ4_XS_g1_lam0_c1.25.gguf` (2,06 GB) | 3,649 | +2,97 % | Q3_K_M + imatrix (4,108) | 11,2 % |
+| Punto de operación | GGUF | Bundle | Bits/peso | ΔPPL vs fp16 | Baseline llama.cpp (b/w) | Ahorro |
+|---|---|---|---:|---:|---|---:|
+| ≤1% | `IQ4_XS_g0_lam0_c1.25.gguf` | `phi3_kq_IQ4_XS_g0_lam0_c1.25` | 4,046 | +0,11% | IQ4_XS + imatrix (4,311) | 6,2% |
+| ≤3.5% | `IQ4_XS_g1_lam0_c1.25.gguf` | `phi3_kq_IQ4_XS_g1_lam0_c1.25` | 3,649 | +2,97% | Q3_K_M + imatrix (4,108) | 11,2% |
 
-| Punto | Tamaño GGUF | Tamaño bundle | b/w gemelo ancho fijo → codificado |
-|---|---|---|---|
-| ≤1 % | 2,06 GB | 2,02 GB | 4,311 → 4,046 (−6,2 %) |
-| ≤3,5 % | 2,06 GB | 1,89 GB | 4,311 → 3,649 (−15,4 %) |
-
-No se han publicado en la información disponible resultados numéricos de MMLU, HumanEval, GSM8K ni de latencia/energía por token; la model card indica que están en el paper y en el README del repositorio.
+No se han publicado en la información disponible resultados numéricos de MMLU, HumanEval, GSM8K ni de latencia o energía; estos últimos se encuentran en el artículo y en el repositorio de GitHub.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia de tamaño, cada GGUF ocupa 2,06 GB y los bundles 2,02 GB (≤1 %) y 1,89 GB (≤3,5 %), por lo que el peso de los pesos en memoria ronda los 2 GB más el overhead de contexto y activaciones.
-- GPU recomendadas: el runtime propio está orientado a NVIDIA Jetson Orin Nano Super y Jetson Nano (builds documentados en el README del repositorio). Para los GGUF, cualquier GPU compatible con llama.cpp.
-- Cabe en GPU de consumo: sí, por tamaño (≈2 GB de pesos), aunque la información disponible no detalla requisitos de VRAM ni modelos concretos de GPU de consumo.
-- Opciones de despliegue: llama.cpp (commit de referencia `5d7793d`, aunque se indica que cualquier build reciente carga los GGUF) y el runtime CUDA propio `llmrt` (`kernels/llmrt.cu`) para los bundles codificados. No se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponibles en la información proporcionada; el paper y el README de GitHub reportan tiempo y energía por token en Jetson Orin Nano Super y Jetson Nano.
+- VRAM estimada para inferencia: el GGUF ocupa 2,06 GB en disco; en llama.cpp se requiere aproximadamente esa cantidad más el espacio de contexto y buffers, por lo que 3-4 GB de memoria son suficientes para el modelo en IQ4_XS.
+- El bundle codificado ocupa 2,02 GB (≤1%) y 1,89 GB (≤3.5%), pero requiere el runtime CUDA `llmrt` compilado desde el repositorio, no es compatible con llama.cpp.
+- GPU recomendadas: el artículo valida en Jetson Orin Nano Super y Jetson Nano; para el GGUF sirve cualquier GPU con soporte de llama.cpp (por ejemplo, RTX 3060 en adelante) y también CPU.
+- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más de VRAM; también en CPU y en dispositivos de borde.
+- Opciones de despliegue: llama.cpp (`llama-cli`, commit de referencia `5d7793d`), y el runtime CUDA propio `kernels/llmrt.cu` para Jetson. No se documenta soporte de vLLM, TGI u Ollama en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada; el artículo incluye tiempo por token y energía en Jetson Orin Nano Super y Jetson Nano.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / compresión | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| LazyWeights-Phi-3-mini-4k-instruct | 3,82 mil millones | 4.096 | GGUF IQ4_XS (2,06 GB) y bundle Huffman (1,89–2,02 GB) | MIT | Hugging Face (0 descargas, 0 likes en el momento de la ficha) |
-| microsoft/Phi-3-mini-4k-instruct (base) | 3,82 mil millones | 4.096 | safetensors fp16 | MIT | Hugging Face (modelo de referencia) |
-| IQ4_XS + imatrix de llama.cpp (baseline del paper) | 3,82 mil millones | 4.096 | GGUF, 4,311 b/w | MIT (hereda del base) | Herramientas de llama.cpp |
-| Q3_K_M + imatrix de llama.cpp (baseline del paper) | 3,82 mil millones | 4.096 | GGUF, 4,108 b/w | MIT (hereda del base) | Herramientas de llama.cpp |
+| LazyWeights-Phi-3-mini-4k-instruct | 3.821 M | 4.096 | GGUF + bundle propio | MIT | Cuantización GPTQ + Huffman con runtime de decodificación en el borde |
+| microsoft/Phi-3-mini-4k-instruct | 3.821 M | 4.096 | safetensors | MIT | Modelo base en fp16; mayor huella de memoria, sin compresión entrópica |
+| GGUF IQ4_XS + imatrix de Phi-3-mini | 3.821 M | 4.096 | GGUF | MIT | Baseline de llama.cpp citado en el artículo (4,311 b/w); sin bundle codificado |
 
-La comparación relevante en la información disponible es contra los propios baselines de llama.cpp que el paper usa como referencia de presupuesto de perplejidad; no se proporcionan comparaciones con otros modelos de tamaño similar (por ejemplo, variantes de Llama, Qwen o Gemma) ni sus cifras.
+La comparativa se limita al modelo base y al baseline de cuantización empleado en el propio artículo; no se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo solo en inglés: no se declara soporte multilingüe.
-- Contexto limitado a 4.096 tokens, heredado de Phi-3-mini-4k-instruct; no apto para conversaciones o documentos largos.
-- Riesgo de alucinación y sesgos heredados del modelo base; la información disponible no documenta evaluaciones específicas de sesgo.
-- El punto ≤3,5 % degrada la perplejidad un +2,97 % sobre fp16, lo que puede traducirse en pérdida de calidad en tareas sensibles; el punto ≤1 % es la opción conservadora.
-- Los bundles codificados requieren el runtime CUDA propio (`llmrt`) y están pensados para Jetson; no son portables a otros runtimes sin adaptación.
-- Los tamaños de fichero no son comparables directamente entre GGUF y bundle: el bundle incluye una copia int8 direccionable por filas de la tabla de embeddings, normas y tablas rotatorias; con embeddings atados (como en SmolLM) un bundle puede ser mayor que su GGUF.
-- Los gemelos de ancho fijo y los layouts de streaming no se suben al repo: son funciones deterministas del GGUF y deben reconstruirse con `scripts/a2_kq_bundle.py`.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la ficha y fue creado en noviembre de 2026; es material de investigación reciente, sin validación comunitaria extensa.
-- Licencia MIT: permite uso comercial, pero la responsabilidad sobre la calidad del punto comprimido y sobre el modelo base recae en el usuario.
+- Solo soporta inglés; no se documentan capacidades multilingües.
+- Ventana de contexto de 4.096 tokens, adecuada para conversaciones y documentos cortos, pero insuficiente para contextos largos.
+- Riesgo de alucinación inherente al modelo base Phi-3-mini; no se han publicado evaluaciones específicas de fidelidad en esta distribución.
+- Sesgos heredados del corpus de entrenamiento original de Phi-3-mini, no reevaluados en esta publicación.
+- El bundle codificado requiere compilar y ejecutar el runtime CUDA propio (`llmrt`) y está validado únicamente en Jetson Orin Nano Super y Jetson Nano; no es portable a llama.cpp.
+- Los GGUF de ambos puntos de operación tienen el mismo tamaño en disco (2,06 GB) porque almacenan los códigos a ancho fijo; el ahorro solo se materializa con el bundle codificado.
+- El panel GGUF de Hugging Face solo lee los ficheros GGUF, no los bundles del runtime.
+- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del modelo base Phi-3-mini-4k-instruct, también MIT, y citar el artículo correspondiente.
+- El repositorio tiene 317 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria todavía limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/arnabsanyal/LazyWeights-Phi-3-mini-4k-instruct
-- Modelo base: https://huggingface.co/microsoft/Phi-3-mini-4k-instruct
-- Paper (arXiv 2611.17108): https://arxiv.org/abs/2611.17108
-- Código (GitHub): https://github.com/arnabsanyal/lazyWeights
+- Artículo (arXiv 2611.17108): https://arxiv.org/abs/2611.17108
+- Página del proyecto: https://arnabsanyal.com/preprint/lazyweights.html
+- Código en GitHub: https://github.com/arnabsanyal/lazyWeights
 - Colección LazyWeights en Hugging Face: https://huggingface.co/collections/arnabsanyal/lazyweights-6af7242c458566ddfc0b34de
-- Directorio de GGUF: https://huggingface.co/arnabsanyal/LazyWeights-Phi-3-mini-4k-instruct/tree/main/gguf/kq
-- Bundle ≤1 %: https://huggingface.co/arnabsanyal/LazyWeights-Phi-3-mini-4k-instruct/tree/main/rt_bundles/phi3_kq_IQ4_XS_g0_lam0_c1.25
-- Bundle ≤3,5 %: https://huggingface.co/arnabsanyal/LazyWeights-Phi-3-mini-4k-instruct/tree/main/rt_bundles/phi3_kq_IQ4_XS_g1_lam0_c1.25
+- Modelo base: https://huggingface.co/microsoft/Phi-3-mini-4k-instruct

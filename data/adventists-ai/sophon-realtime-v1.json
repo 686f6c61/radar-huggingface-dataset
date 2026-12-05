@@ -55,11 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Adventists AI - GitHub",
-      "url": "https://github.com/adventists-ai",
-      "snippet": "Adventists AI Open voice models that hear how you speak: DuplexJev, Sophon-Realtime."
-    }
-  ]
+  "sources": []
 }

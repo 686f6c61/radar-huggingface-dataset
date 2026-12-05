@@ -43,16 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "manateelazycat/Nemotron-3-Diarization-AIPod-HF · Hugging Face",
-      "url": "https://huggingface.co/manateelazycat/Nemotron-3-Diarization-AIPod-HF",
-      "snippet": "manateelazycat / Nemotron-3-Diarization-AIPod-HF Like 0 Voice Activity Detection GGUF speaker-diarization aipod nvidia-jetson License:openmdw-1.1 Model card FilesFiles and versions xet Community Copy to bucket Nemotron 3 Diarization / AI Pod"
-    },
-    {
-      "title": "manateelazycat/Nemotron-3-Diarization-AIPod-HF at main",
-      "url": "https://huggingface.co/manateelazycat/Nemotron-3-Diarization-AIPod-HF/tree/main",
-      "snippet": "GGUF speaker-diarization aipod nvidia-jetson License:openmdw-1.1 Model card FilesFiles and versions xet Community Copy to bucket main Nemotron-3-Diarization-AIPod-HF 760 MB Ctrl+K Ctrl+K 1 contributor History:16 commits manateelazycat Publish Nemotron 3 Diarization AI Pod appearance-0.1.3-receipt 400e8f6 verifiedabout 8 hours ago control docs ..."
-    }
-  ]
+  "sources": []
 }

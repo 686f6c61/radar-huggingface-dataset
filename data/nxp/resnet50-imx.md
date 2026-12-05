@@ -2,104 +2,101 @@
 
 ## Resumen
 
-El repositorio `nxp/resnet50-imx` publica en Hugging Face un modelo de visión por computador basado en la arquitectura ResNet-50, distribuido por NXP Semiconductors, fabricante neerlandés de semiconductores con sede en Eindhoven y actividad centrada en los mercados de automoción, IoT industrial y electrónica embebida. El nombre del repositorio sugiere que se trata de una variante orientada a los procesadores de aplicación de la familia i.MX de NXP, aunque la model card publicada no incluye ninguna descripción, instrucciones de uso ni detalles de entrenamiento: únicamente el identificador y la licencia.
+ResNet50V2 es una red neuronal convolucional de 50 capas construida sobre conexiones residuales (skip connections), que resuelven el problema del desvanecimiento del gradiente y permiten entrenar redes muy profundas. La variante V2 reordena el bloque residual para emplear normalización por lotes pre-activación. Dada una imagen RGB, la red devuelve un vector de 1000 probabilidades de clase sobre las clases de ImageNet. Los autores originales son Kaiming He, Xiangyu Zhang, Shaoqing Ren y Jian Sun (Microsoft Research), con implementación de The TensorFlow Authors.
 
-ResNet-50 es una red neuronal convolucional de 50 capas con conexiones residuales, propuesta originalmente en 2015 y convertida desde entonces en una línea base estándar para clasificación de imágenes y extracción de características. Su tamaño reducido (del orden de 25 millones de parámetros) y su coste computacional moderado la hacen apta para inferencia en dispositivos con recursos limitados, que es precisamente el escenario de los SoC i.MX.
+Este repositorio, publicado por NXP, contiene el modelo ResNet50V2 cuantizado a int8 (entrada int8, salida int8) y compilado para los procesadores NXP i.MX 8M Plus, i.MX 93, i.MX 95 e i.MX 952. El paquete incluye además los scripts para regenerar los artefactos (`recipe.sh`), un ejemplo de inferencia (`example.py`) y un script de evaluación (`evaluate.py`). El objetivo es permitir inferencia acelerada en la NPU integrada de estas plataformas de borde, no el entrenamiento ni el ajuste fino.
 
-La relevancia de esta publicación es limitada tal como está: no hay documentación, no hay métricas declaradas y el repositorio registra cero descargas y cero valoraciones. Se trata, por tanto, de un artefacto útil únicamente como referencia de pesos preentrenados o como punto de partida para tareas de *transfer learning* en hardware NXP, nunca como una versión documentada y validada lista para producción sin verificación adicional por parte del integrador.
+La relevancia actual reside en el despliegue de visión artificial en dispositivos de borde con recursos limitados: al estar totalmente cuantizado y compilado para delegados NPU específicos (VX, Ethos-U y Neutron), permite clasificación de imágenes en tiempo real sobre hardware embebido de bajo consumo, con un tamaño de fichero de aproximadamente 26 MB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN con conexiones residuales (ResNet-50, 50 capas); no confirmado en la model card, inferido del identificador del repositorio |
-| Parametros totales | aproximadamente 25,6 M (cifra correspondiente a la arquitectura ResNet-50 estandar; no confirmada para esta variante) |
-| Parametros activos | no aplica (no es un modelo de mezcla de expertos) |
-| Longitud de contexto | no aplica; modelo de vision. Entrada tipica de 224 x 224 px en la ResNet-50 estandar, no confirmada para este repositorio |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (clasificacion de imagenes); no disponible en la informacion proporcionada |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
-| Tarea declarada en el repositorio | no disponible (no hay campo `pipeline_tag` ni descripcion) |
-| Autor | nxp |
-| Fecha de publicacion | 2026-10-01 segun los metadatos del repositorio |
-| Descargas / valoraciones | 0 / 0 |
+| Arquitectura | CNN residual (ResNet50V2) con bloques bottleneck y normalización por lotes pre-activación |
+| Parametros totales | ~25,6 M |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, entrada de imagen 224x224x3) |
+| Tipos de cuantizacion | int8 (entrada int8, salida int8), calibrado sobre subconjunto de ImageNetV2 |
+| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | TensorFlow Lite (`.tflite`) con delegados NPU; runtime LiteRT |
+| Entrada | Imagen color (1, 224, 224, 3), dtype int8 |
+| Salida | Vector de probabilidades (1, 1000), dtype int8 |
+| Operaciones | ~6 977 MOPS |
+| Tamano del fichero (int8) | 26 290 072 bytes |
+| Hardware objetivo | i.MX 8M Plus, i.MX 93, i.MX 95, i.MX 952 |
 
 ## Arquitectura y entrenamiento
 
-La model card del repositorio no contiene informacion sobre la arquitectura, los datos de entrenamiento, el numero de tokens o imagenes vistas, ni sobre posibles fases de ajuste fino, *reinforcement learning from human feedback* o *direct preference optimization*. Tampoco se documenta si los pesos son los originales de ImageNet-1k, una reimplementacion propia o un modelo ajustado para un caso de uso concreto de NXP. Toda afirmacion al respecto seria especulativa.
+La arquitectura es una red convolucional residual de 50 capas. Los bloques residuales con pre-activación (V2) aplican normalización por lotes y activación antes de las convoluciones, lo que mejora la propagación del gradiente en redes profundas. El modelo original se entrenó sobre ImageNet para clasificación en 1000 clases; este repositorio no reentrena el modelo, sino que parte de los pesos ImageNet de `tf.keras.applications.ResNet50V2` y los transforma.
 
-Lo unico que puede afirmarse con fundamento es lo que corresponde a la familia ResNet-50: se trata de una red convolucional de 50 capas organizada en cuatro etapas de bloques residuales de tipo *bottleneck* (1x1, 3x3, 1x1), con *skip connections* que permiten entrenar redes profundas mitigando el problema del gradiente desvaneciente, normalizacion por lotes tras cada convolucion y una capa de *pooling* global seguida de una capa totalmente conectada de clasificacion. Se desconoce por completo si la variante publicada por NXP introduce modificaciones, poda, destilacion o cuantizacion especifica para la NPU de los SoC i.MX.
+Las modificaciones realizadas por NXP consisten en: (1) conversión del modelo Keras a TensorFlow Lite int8 con calibración sobre un subconjunto comercialmente utilizable de ImageNetV2 (~100 imágenes redimensionadas a 224x224 y preprocesadas con `tf.keras.applications.resnet_v2.preprocess_input`, con píxeles escalados al rango [-1, 1]); (2) compilación para i.MX 93 con Vela para la NPU Ethos-U65, con las etiquetas `lf-6.18.20_2.0.0` y `lf-6.18.37_2.1.0`; y (3) conversión para i.MX 95 e i.MX 952 con el SDK eIQ Neutron en las versiones 3.1.3, 3.2.1 y 3.2.3. No se documenta en la información disponible el uso de RLHF, DPO ni técnicas de destilación.
 
 ## Capacidades
 
-- Clasificacion de imagenes: la arquitectura de referencia esta disenada para asignar una etiqueta a una imagen de entrada, tipicamente entre las 1.000 clases de ImageNet-1k. No se confirma el conjunto de clases de esta variante.
-- Extraccion de caracteristicas: la salida del *pooling* global previo a la capa de clasificacion puede emplearse como *embedding* visual para busqueda por similitud, agrupamiento o recuperacion de imagenes.
-- *Backbone* para vision: puede servir de extractor en arquitecturas de deteccion de objetos, segmentacion o estimacion de pose, sustituyendo la cabeza de clasificacion.
-- Ajuste fino supervisado: admite *transfer learning* sobre conjuntos de datos etiquetados de dominio especifico.
-- Inferencia en el borde: por tamano y coste, es candidata a ejecutarse en hardware embebido, si bien no se documenta ningun proceso de conversion ni optimizacion para NPU.
-- Soporte de *tool calling* o *function calling*: no disponible; no es una capacidad propia de un modelo de vision de este tipo.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no aplica.
-- Capacidades especiales (modo de razonamiento, audio, video): no disponible.
+- Clasificación de imágenes en 1000 clases de ImageNet a partir de una entrada RGB de 224x224.
+- Inferencia cuantizada int8 de extremo a extremo, con entrada y salida en int8.
+- Aceleración por NPU mediante delegados específicos: VX para i.MX 8M Plus, Ethos-U para i.MX 93 y Neutron para i.MX 95 e i.MX 952.
+- Despliegue sobre runtime LiteRT (TensorFlow Lite) en plataformas embebidas de NXP.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto.
+- No dispone de capacidades multilingües ni de procesamiento de lenguaje natural.
+- No incluye modo de razonamiento (thinking), visión generativa, audio ni otras modalidades más allá de la clasificación de imagen.
 
 ## Casos de uso
 
-- Control de calidad en linea de produccion: el modelo puede clasificar imagenes de piezas capturadas por una camara industrial y descartar aquellas con defectos, siempre que se ajuste previamente con un conjunto etiquetado del proceso concreto. Su tamano permite ejecutarlo junto a la linea de montaje en un SoC i.MX sin depender de la nube.
-- Inspeccion visual en agricultura de precision: clasificacion de hojas o frutos sanos frente a enfermos en dispositivos de campo alimentados por bateria, donde el consumo energetico es un criterio de diseno dominante.
-- Triaje en imagenologia medica: como clasificador de primera etapa o *backbone* de un sistema de deteccion, por ejemplo para separar radiografias normales de las que requieren revision especializada. Requiere reentrenamiento y validacion clinica; los pesos publicados no bastan.
-- Reconocimiento de producto en retail: identificacion de articulos a partir de la camara de un terminal de punto de venta o de un carrito inteligente, con inferencia local para evitar enviar imagenes de clientes a servicios externos.
-- Robotica movil y vehiculos autonomos de baja velocidad: extraccion de caracteristicas visuales para tareas de navegacion, clasificacion de terreno o deteccion de obstaculos dentro de un pipeline mayor.
-- Vigilancia y analitica de video: clasificacion de fotogramas para alertas de intrusion o presencia, ejecutada en la propia camara o en una pasarela local para reducir ancho de banda y cumplir requisitos de privacidad.
-- Etiquetado automatico de grandes volumenes de imagenes: uso como preanotador para reducir el coste de construir un conjunto de datos propio antes de ajustar un modelo mas especifico.
-- Prototipado rapido de aplicaciones de vision en el ecosistema NXP: validacion de un flujo completo de captura, preprocesado, inferencia y postprocesado antes de invertir en un modelo mayor.
+- Clasificación de imágenes en cámaras de vigilancia de borde: el modelo procesa fotogramas de 224x224 en la NPU del i.MX 8M Plus o i.MX 93, permitiendo etiquetar objetos en tiempo real sin enviar vídeo a la nube y reduciendo el ancho de banda y la latencia.
+- Control de calidad industrial en línea de producción: sobre un i.MX 95 con NPU Neutron, el modelo puede clasificar piezas o defectos visuales a partir de capturas de cámara, integrándose en un PLC o sistema de visión embebido.
+- Reconocimiento de especies o productos en dispositivos de consumo: por ejemplo, una aplicación de identificación de razas de perros o de productos en un lector inteligente, aprovechando las 1000 clases de ImageNet y el bajo consumo del hardware.
+- Preprocesado visual en sistemas de robótica de borde: el modelo actúa como extractor de etiquetas de clase para módulos de navegación o manipulación, ejecutándose en el mismo SoC que controla los actuadores.
+- Clasificación de imágenes en pasarelas IoT con conectividad intermitente: al ejecutarse localmente en i.MX 952, permite tomar decisiones de filtrado o alerta sin depender de la nube.
+- Prototipado y validación de pipelines de visión en entornos embebidos: los scripts `recipe.sh`, `example.py` y `evaluate.py` permiten reproducir la cuantización y evaluar el modelo antes de integrarlo en un producto final.
+- Docencia e investigación en despliegue de CNN cuantizadas: el paquete sirve como ejemplo completo de conversión, calibración y compilación para NPUs comerciales con licencia Apache-2.0.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye ninguna tabla de metricas, ni *accuracy*, ni latencia, ni comparaciones con otros modelos, y la model card se limita a la linea de licencia.
-
-A modo de contexto, y solo como referencia de la arquitectura original ResNet-50 (no de esta variante concreta), los valores habitualmente citados en la literatura y en implementaciones de referencia son del orden del 76 % de *top-1* en ImageNet-1k para la version estandar de 224 x 224 px. Este dato no debe atribuirse al modelo de NXP ni usarse para tomar decisiones de adopcion, porque no hay ninguna evidencia en el repositorio de que los pesos coincidan con esa configuracion.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente indica el coste computacional (~6 977 MOPS), el número de parámetros (~25,6 M) y el tamaño del fichero int8 (26 290 072 bytes), pero no proporciona métricas de precisión (top-1, top-5) ni comparativas de latencia o throughput en las plataformas objetivo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para los pesos: en torno a 100 MB en FP32 (unos 25,6 M de parametros a 4 bytes), unos 51 MB en FP16 y unos 26 MB en INT8, aplicando la aritmetica estandar sobre el tamano de la arquitectura ResNet-50. Son estimaciones derivadas del numero de parametros, no datos declarados por el autor.
-- Memoria adicional: el consumo real depende del *batch* y de la resolucion de entrada; para lotes pequenos y 224 x 224 px, el *overhead* de activaciones es de decenas de MB, muy inferior al de los modelos generativos.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria puede ejecutar el modelo. Tarjetas como RTX 3060, RTX 4090, A100 o H100 lo ejecutan sin dificultad; en estos casos el cuello de botella sera de CPU y de entrada/salida, no de calculo.
-- GPU de consumo: si, cabe holgadamente en cualquier GPU de consumo de los ultimos diez anyos e incluso en aceleradores integrados.
-- Hardware embebido: es el escenario al que apunta el nombre del repositorio (familia i.MX de NXP). No se especifica si existe una variante cuantizada a INT8, si hay soporte para la NPU integrada ni que versiones de herramientas de conversion son compatibles.
-- Opciones de despliegue: al no declararse el formato de pesos, no puede confirmarse compatibilidad con vLLM, llama.cpp u Ollama, que estan orientados a modelos de lenguaje. Para una CNN de este tipo las alternativas habituales serian ONNX Runtime, TensorRT, OpenVINO, TFLite o los frameworks de inferencia propios del ecosistema NXP.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no aplica en el sentido convencional; el modelo está diseñado para memoria unificada de SoC embebidos. El fichero int8 ocupa aproximadamente 26 MB, por lo que el requisito de memoria es del orden de decenas de MB.
+- GPU recomendadas: no aplica; el modelo está optimizado para NPUs integradas en los SoC NXP i.MX 8M Plus, i.MX 93, i.MX 95 e i.MX 952.
+- ¿Cabe en GPU de consumo? No es el objetivo del modelo; no se documenta soporte para GPU de consumo ni para CUDA.
+- Opciones de despliegue: runtime LiteRT (TensorFlow Lite) con el delegado NPU correspondiente (VX, Ethos-U o Neutron) sobre las BSP indicadas en el manifiesto de release.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada tipica | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Entrada | Cuantizacion | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| nxp/resnet50-imx (este repositorio) | no disponible (aproximadamente 25,6 M si corresponde a ResNet-50 estandar) | no disponible | no disponible | apache-2.0 | Hugging Face, sin documentacion |
-| ResNet-50 estandar (implementaciones de referencia) | aproximadamente 25,6 M | 224 x 224 px | Clasificacion de imagenes | variable; Apache-2.0 en torchvision | Amplia, con pesos y recetas de entrenamiento documentadas |
-| MobileNetV2 | aproximadamente 3,4 M | 224 x 224 px | Clasificacion de imagenes | Apache-2.0 en implementaciones de referencia | Amplia; orientado a movil y embebido |
-| EfficientNet-B0 | aproximadamente 5,3 M | 224 x 224 px | Clasificacion de imagenes | Apache-2.0 en implementaciones de referencia | Amplia; mejor relacion precision/coste en el mismo rango |
-| ViT-B/16 | aproximadamente 86 M | 224 x 224 px | Clasificacion de imagenes | variable; Apache-2.0 en implementaciones de referencia | Amplia; requiere mas datos y calculo |
+| nxp/resnet50-imx (este modelo) | ~25,6 M | 224x224x3 int8 | int8 | Apache-2.0 | NPUs NXP i.MX 8M Plus, 93, 95, 952 |
+| ResNet50V2 original (tf.keras) | ~25,6 M | 224x224x3 float | float32 | Apache-2.0 | CPU/GPU genéricas |
+| MobileNetV2 | no disponible en la información | 224x224x3 | float/int8 según variante | Apache-2.0 | CPU/NPU genéricas |
 
-Las cifras de parametros corresponden a las arquitecturas publicadas y no a esta variante concreta. No hay datos de precision, latencia ni consumo para `nxp/resnet50-imx`, por lo que la comparacion en rendimiento no puede establecerse.
+No se dispone en la información proporcionada de datos de rendimiento (precisión top-1/top-5) ni de latencia que permitan una comparación cuantitativa con alternativas. La comparativa se limita a parámetros, formato y plataforma objetivo.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene informacion tecnica: ni descripcion, ni dataset, ni metricas, ni instrucciones de uso. Cualquier integracion exige una evaluacion independiente previa.
-- Se desconoce el conjunto de clases de salida y el numero de categorias. Un clasificador con una cabeza de 1.000 clases de ImageNet no es directamente util para un problema industrial sin reentrenamiento.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe el riesgo clasico de este tipo de modelos de asignar una etiqueta con alta confianza a una imagen fuera de su distribucion de entrenamiento. Es imprescindible calibrar umbrales de confianza y prever una clase de rechazo.
-- Sesgos: no documentados. Si los pesos provienen de ImageNet-1k, heredaran los sesgos de representacion de ese conjunto (predominio de categorias occidentales, desequilibrios entre clases, ausencia de contextos industriales o regionales especificos).
-- Limitaciones de dominio: sin ajuste fino, el rendimiento en imagenes de sensores industriales, iluminacion infrarroja, baja resolucion o condiciones adversas sera previsiblemente bajo.
-- Licencia: Apache-2.0 permite uso comercial, modificacion y redistribucion con atribucion y conservando el aviso de licencia. No exime de posibles derechos de terceros sobre los datos de entrenamiento, que no se declaran.
-- Ausencia de garantias: la licencia no incluye ninguna garantia de aptitud para un proposito concreto, algo especialmente relevante en aplicaciones de automocion o medicas.
-- Nota sobre los metadatos: la fecha de publicacion registrada (2026-10-01) es posterior a la fecha habitual de consulta, lo que sugiere que los metadatos del repositorio pueden no ser fiables.
-- Sin soporte declarado en formato de pesos: no puede confirmarse que los pesos puedan cargarse con las herramientas habituales (PyTorch, ONNX, TensorFlow Lite) ni convertirse a INT8 para la NPU de destino.
+- El modelo está restringido a clasificación de imágenes en las 1000 clases de ImageNet; no cubre otras tareas de visión como detección, segmentación o descripción de imágenes.
+- La calibración int8 se realizó sobre un subconjunto de aproximadamente 100 imágenes de ImageNetV2, lo que puede introducir una pérdida de precisión no cuantificada en la información disponible.
+- Los artefactos compilados están atados a versiones concretas de BSP y SDK (Vela `lf-6.18.20_2.0.0` y `lf-6.18.37_2.1.0`; Neutron 3.1.3, 3.2.1 y 3.2.3); usar versiones distintas puede romper la compatibilidad con la NPU.
+- El modelo no procesa lenguaje, por lo que no aplican sesgos lingüísticos, pero sí puede heredar sesgos de las clases y distribución de ImageNet (por ejemplo, desequilibrios entre categorías).
+- Riesgo de alucinación en el sentido generativo: no aplica; sin embargo, el modelo puede asignar una clase con alta confianza a imágenes fuera de distribución.
+- La licencia Apache-2.0 permite uso comercial, pero el usuario debe verificar las condiciones de las BSP y SDK de NXP que acompañan a los artefactos compilados.
+- No se documentan métricas de precisión tras la cuantización, por lo que se recomienda ejecutar `evaluate.py` sobre el conjunto de validación propio antes de desplegar en producción.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/nxp/resnet50-imx
-- Sitio corporativo de NXP Semiconductors: https://www.nxp.com/
-- Catalogo de productos de NXP: https://www.nxp.com/products:PCPRODCAT
-- Entrada de NXP en Wikipedia (ingles): https://en.wikipedia.org/wiki/NXP_Semiconductors
-- Entrada de NXP en Wikipedia (frances): https://fr.wikipedia.org/wiki/NXP_Semiconductors
-- Portal de empleo de NXP: https://weare.nxp.com/wEEwkDbxyd
-- Paper original de ResNet (referencia de la arquitectura, no enlazado por el autor): no disponible en la busqueda realizada
+- Modelo en Hugging Face: https://huggingface.co/nxp/resnet50-imx
+- ResNet50V2 en Keras: https://keras.io/api/applications/resnet/#resnet50v2-function
+- Paper original ResNet (arXiv:1512.03385): https://arxiv.org/abs/1512.03385
+- Paper Identity Mappings in Deep Residual Networks (arXiv:1603.05027): https://arxiv.org/abs/1603.05027
+- Repositorio Vela (NXP): https://github.com/nxp-imx/ethos-u-vela
+- Artefacto i.MX 8M Plus: https://huggingface.co/nxp/resnet50-imx/blob/main/assets/imx8mplus/resnet50_quant_int8.tflite
+- Artefacto i.MX 93 (BSP lf-6.18.20_2.0.0): https://huggingface.co/nxp/resnet50-imx/blob/main/assets/imx93/lf-6.18.20_2.0.0/resnet50_quant_int8_vela.tflite
+- Artefacto i.MX 93 (BSP lf-6.18.37_2.1.0): https://huggingface.co/nxp/resnet50-imx/blob/main/assets/imx93/lf-6.18.37_2.1.0/resnet50_quant_int8_vela.tflite
+- Artefacto i.MX 95 (Neutron 3.1.3): https://huggingface.co/nxp/resnet50-imx/blob/main/assets/imx95/3.1.3/resnet50_quant_int8_converted.tflite
+- Artefacto i.MX 95 (Neutron 3.2.1): https://huggingface.co/nxp/resnet50-imx/blob/main/assets/imx95/3.2.1/resnet50_quant_int8_converted.tflite
+- Artefacto i.MX 95 (Neutron 3.2.3): https://huggingface.co/nxp/resnet50-imx/blob/main/assets/imx95/3.2.3/resnet50_quant_int8_converted.tflite
+- Artefacto i.MX 952 (Neutron 3.1.3): https://huggingface.co/nxp/resnet50-imx/blob/main/assets/imx952/3.1.3/resnet50_quant_int8_converted.tflite
+- Artefacto i.MX 952 (Neutron 3.2.1): https://huggingface.co/nxp/resnet50-imx/blob/main/assets/imx952/3.2.1/resnet50_quant_int8_converted.tflite
+- Artefacto i.MX 952 (Neutron 3.2.3): https://huggingface.co/nxp/resnet50-imx/blob/main/assets/imx952/3.2.3/resnet50_quant_int8_converted.tflite

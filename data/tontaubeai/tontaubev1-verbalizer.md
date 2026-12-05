@@ -2,98 +2,102 @@
 
 ## Resumen
 
-TontaubeV1-Verbalizer es un modelo de normalización de texto para síntesis de voz (TTS) desarrollado por TontaubeAI. Se trata de un ajuste fino supervisado de Qwen3-1.7B (1.720.574.976 parámetros) especializado en reescribir texto escrito en inglés a la forma en que un narrador lo pronunciaría: expande números, fechas, divisas, unidades, abreviaturas, numerales romanos, direcciones web, identificadores de código y restos de Markdown o HTML a palabras llanas, y descarta aquello que un narrador omitiría (marcadores de cita, símbolos decorativos, destinos de enlaces).
+TontaubeV1-Verbalizer es un modelo de normalización de texto para síntesis de voz (text-to-speech), desarrollado por TontaubeAI. Se trata de un ajuste fino supervisado de Qwen3-1.7B cuyo único cometido es reescribir texto escrito en inglés a la forma en que un narrador lo pronunciaría: expande cifras, fechas, importes monetarios, unidades, abreviaturas, direcciones web, identificadores de código, tablas y restos de Markdown a palabras llanas, y deja intacto el resto del texto.
 
-El modelo resuelve un problema muy concreto en pipelines de TTS: los motores de síntesis habitualmente no saben leer dígitos, símbolos ni marcado, por lo que requieren una capa de verbalización previa. A diferencia de los normalizadores basados en reglas, este modelo resuelve ambigüedades por contexto, como ilustra su model card con casos donde "IV" se lee como "Four" en "Rocky IV" pero como "intravenous" en un contexto clínico, o donde "Dr." se expande a "Doctor" o "Drive" según su posición.
+El modelo resuelve un problema clásico en pipelines de TTS: los motores de síntesis no saben leer dígitos, símbolos ni marcado. En lugar de acumular reglas heurísticas frágiles, el verbalizador resuelve la normalización de forma contextual, de modo que la misma cadena puede leerse de forma distinta según la frase ("Dr." como Doctor o Drive, "IV" como intravenosa o como capítulo cuatro). Con 1.720.574.976 parámetros y licencia Apache 2.0, es un componente pequeño y desplegable en una sola GPU de consumo.
 
-Es relevante por su tamaño reducido (1,7 B), su licencia Apache 2.0 y su latencia: alrededor de 2,5 GiB de VRAM en GPU NVIDIA y unos 2 segundos para un informe de 20.000 caracteres en una RTX 3090. Forma parte del sistema Tontaube, pero puede ejecutarse de forma independiente mediante el repositorio de inferencia del autor.
+Es relevante ahora porque forma parte del sistema Tontaube de TTS y se distribuye como pieza independiente: puede ejecutarse aislado mediante una API HTTP o integrarse en el servidor de síntesis. Su coste de inferencia es muy bajo (milisegundos por frase en una RTX 3090) y su consumo de memoria ronda los 2,5 GiB, lo que lo hace viable como paso de preprocesado en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de Qwen3-1.7B); detalles internos del ajuste no disponibles |
+| Arquitectura | Transformer decoder-only (Qwen3), ajuste fino del modelo base Qwen/Qwen3-1.7B |
 | Parametros totales | 1.720.574.976 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | no disponible (el runtime trocea la entrada en fragmentos de unos 800 caracteres) |
-| Tipos de cuantizacion | no disponible (el repo solo publica safetensors; el runtime usa unos 2,5 GiB de VRAM) |
-| Idiomas soportados | inglés (`en`); el texto en otros idiomas se copia sin modificar |
+| Tipos de cuantizacion | no disponible (el repositorio publica safetensors; el runtime usa el snapshot fijado) |
+| Idiomas soportados | ingles (el texto en otros idiomas se copia sin modificar, digitos incluidos) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 6,9 GB |
-| Pipeline | text-generation |
-| Revision descrita | v1.1.0 |
-| Modelo base | Qwen/Qwen3-1.7B |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del transformer decoder-only Qwen3-1.7B. La model card no detalla la composición del dataset de ajuste, el número de tokens de entrenamiento ni si se emplearon técnicas de alineación como RLHF o DPO; esa información no está disponible. Lo que sí se documenta es el contrato de inferencia que el ajuste impone y del que depende el runtime: un system prompt fijo, la tokenización de cada dígito de la entrada como un token individual y la generación de la salida entre etiquetas.
+El modelo es un ajuste fino de Qwen3-1.7B, un transformer decoder-only de la familia Qwen3. La model card no detalla la composicion del dataset de ajuste ni el numero de tokens empleados, y tampoco especifica si hubo etapas de RLHF o DPO; el autor lo describe como un fine-tune del modelo base y no publica esos datos en la informacion disponible.
 
-La innovación técnica destacable no está en la arquitectura sino en el esquema de marcadores para los casos que el modelo no escribe como palabras. Los números de seis o más dígitos y los numerales romanos se emiten como caracteres copiados entre tokens marcadores (`<|fim_prefix|>`, `<|fim_middle|>`, `<|fim_suffix|>`), y es el runtime (`app/verbalizer_markers.py`) quien los convierte en palabras y verifica que los caracteres copiados existen realmente en la entrada. Este diseño delega la aritmética de la verbalización numérica a código determinista y reduce el riesgo de que el modelo invente cifras. Además, el modelo utiliza las mayúsculas como única señal de pronunciación: lo que se deletrea letra a letra va en mayúsculas y lo que se pronuncia como palabra lleva como mucho una mayúscula.
+La innovacion tecnica destacable no esta en la arquitectura sino en el protocolo de inferencia, que impone tres condiciones: un system prompt fijo, la tokenizacion de cada digito de la entrada como un token independiente y la generacion de la salida entre etiquetas delimitadoras. Los numeros largos (seis o mas digitos) y los numerales romanos no se escriben como palabras por el modelo: este copia los caracteres entre tokens marcadores (los tokens de tipo fim) y el runtime se encarga de convertirlos en palabras y de verificar que los caracteres copiados existen realmente en la entrada. Este diseno traslada la parte aritmetica y de conversion numerica al codigo determinista, lo que reduce el riesgo de errores en cifras largas.
 
 ## Capacidades
 
-- Normalización de texto para TTS: conversión de dígitos, fechas, horas, divisas, porcentajes, unidades, símbolos, abreviaturas y numerales romanos a palabras.
-- Desambiguación por contexto: "IV" como ordinal romano o como abreviatura clínica, "Dr." como "Doctor" o "Drive", "May" como mes o como nombre propio.
-- Limpieza de marcado: eliminación de marcadores de cita, marcas de énfasis, símbolos decorativos y destinos de enlaces; verbalización de restos de Markdown y HTML.
-- Verbalización de direcciones web, nombres de fichero e identificadores de código.
-- Preservación estricta del texto: no traduce, no resume, no responde, no reformula, no reordena y no corrige; mantiene redacción, ortografía, puntuación y contracciones.
-- No expande siglas deletreables: "FBI" permanece "FBI".
-- No genera fonemas, marcas de acentuación ni SSML.
-- Procesamiento de texto de longitud arbitraria mediante troceado por párrafos en el runtime, manteniendo los encabezados junto al texto que les sigue y repitiendo la fila de cabecera en tablas divididas.
-- No soporta tool calling ni razonamiento multi-paso; las instrucciones dentro del texto se leen como una frase más.
+- Normalizacion de texto escrito a texto hablado en ingles: expansion de cifras, fechas, horas, importes, porcentajes, unidades, simbolos, abreviaturas, numerales romanos, direcciones web, nombres de fichero e identificadores de codigo.
+- Eliminacion de elementos que un narrador omitiria: marcadores de cita, marcas de enfasis, simbolos decorativos y destinos de enlaces.
+- Desambiguacion contextual: la misma cadena se resuelve de forma distinta segun la frase ("Dr." como Doctor o Drive; "IV" como intravenosa o como ordinal de capitulo).
+- Tratamiento de restos de Markdown y HTML presentes en el texto de entrada.
+- Senal de pronunciacion limitada al uso de mayusculas; no genera fonemas, marcas de acento ni SSML.
+- No traduce, no resume, no responde a instrucciones contenidas en el texto y no reformula: conserva redaccion, ortografia, puntuacion y contracciones.
+- No expande siglas: "FBI" permanece "FBI".
+- No dispone de tool calling, function calling, capacidades de agente, vision ni audio.
 
 ## Casos de uso
 
-- Verbalización previa a TTS en pipelines de audiolibros: el modelo convierte capítulos con cifras, abreviaturas y marcas de edición en texto pronunciable antes de pasarlo al sintetizador, manteniendo intacta la redacción original del autor.
-- Lectura automática de informes financieros o técnicos: cifras como "1,345,000 pounds" o "0.0001%" se expanden a palabras con la convención estadounidense ("one million three hundred forty-five thousand pounds"), lo que evita errores de lectura en el motor de voz.
-- Accesibilidad de documentos web: limpieza de Markdown y HTML residual, descarte de destinos de enlaces y marcadores de cita, y verbalización de direcciones web y nombres de fichero para lectores de pantalla con salida de voz.
-- Narración de documentación técnica y código: los identificadores y fragmentos de código se transforman en palabras pronunciables, lo que permite generar versiones en audio de guías de desarrollo.
-- Asistentes de voz sobre texto de entrada del usuario: normalización de mensajes cortos con horas, importes y unidades antes de la síntesis, con latencia de milisegundos a una décima de segundo por frase en una RTX 3090.
-- Integración como servicio HTTP independiente: el repositorio de inferencia expone un endpoint `/v1/verbalize` que acepta texto y devuelve la versión hablada, lo que permite insertarlo como microservicio en arquitecturas existentes de TTS.
-- Preprocesado por lotes de corpus para entrenamiento o evaluación de sistemas de voz: el modelo acepta texto de cualquier longitud y lo trocea internamente, lo que facilita procesar grandes volúmenes de documentos de forma desatendida.
+- Preprocesado en pipelines de TTS: el modelo se inserta antes del sintetizador para convertir informes, articulos o mensajes en texto pronunciable, evitando que el motor de voz tenga que interpretar digitos y simbolos. Su latencia de milisegundos por frase permite procesar flujos en tiempo real.
+- Lectura de documentos financieros: estados de resultados, informes trimestrales y tablas con importes y porcentajes se verbalizan correctamente ("$2.5M" pasa a "two point five million dollars"), lo que resulta adecuado para audiolibros corporativos o resumenes hablados.
+- Accesibilidad y lectores de pantalla: integrado en herramientas de lectura asistida, normaliza el texto de paginas web y documentos antes de enviarlo al sintetizador, incluyendo la omision de destinos de enlaces y marcas de enfasis.
+- Narracion de documentacion tecnica: el modelo resuelve unidades, temperaturas, frecuencias y especificaciones ("16 kHz", "88 °C") a palabras, lo que sirve para generar versiones en audio de manuales y guias.
+- Asistentes conversacionales por voz: como etapa previa al TTS, garantiza que las respuestas generadas por un LLM con cifras, horas y abreviaturas se pronuncien de forma natural, sin requerir reglas ad hoc por dominio.
+- Procesado por lotes de grandes volumenes de texto: con un rendimiento de unos 2 segundos por informe de 20.000 caracteres en una RTX 3090, es viable verbalizar corpus completos de forma offline para generar audiotecas.
+- Integracion como servicio HTTP: el comando de servicio expone un endpoint `/v1/verbalize` en el puerto 8081, lo que facilita su uso como microservicio independiente en arquitecturas existentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente aporta métricas de latencia y memoria: aproximadamente 2,5 GiB de VRAM en GPU NVIDIA, entre unos milisegundos y una décima de segundo por frase en una RTX 3090 según la cantidad de texto a reescribir, y unos 2 segundos para un informe de 20.000 caracteres.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente documenta tiempos de inferencia medidos en una RTX 3090 para ejemplos concretos:
+
+| Entrada (escrita) | Salida (hablada) | Tiempo (RTX 3090) |
+|---|---|---|
+| It costs $5. | It costs five dollars. | 4 ms |
+| Dr. Lee paid $5 for the ticket and left before the second act. | Doctor Lee paid five dollars for the ticket and left before the second act. | 10 ms |
+| Revenue rose 14% to $2.5M in Q3, i.e. above plan. | Revenue rose fourteen percent to two point five million dollars in Q three, that is above plan. | 19 ms |
+| Bookings were $27,040,500 in 2025, see Chapter XII. | Bookings were twenty-seven million forty thousand five hundred dollars in twenty twenty-five, see Chapter Twelve. | 22 ms |
+| The committee met at 9:05 a.m. and agreed to postpone the vote until spring. | The committee met at nine oh five AM and agreed to postpone the vote until spring. | 27 ms |
+| The RTX 5090 rendered 5090 frames in 2:07:19 at 16 kHz and 88°C. | The RTX fifty ninety rendered five thousand ninety frames in two hours, seven minutes and nineteen seconds at sixteen kilohertz and eighty-eight degrees Celsius. | 84 ms |
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 2,5 GiB en GPU NVIDIA según la model card; no se documentan requisitos para otras precisiones o cuantizaciones.
-- GPU recomendadas: el autor cita una RTX 3090 como referencia de latencia; el modelo requiere GPU NVIDIA según la documentación.
-- GPU de consumo: por su tamaño (1,7 B de parámetros) y su huella de 2,5 GiB, cabe holgadamente en tarjetas de consumo con al menos 4 GB de VRAM, aunque el autor solo confirma el funcionamiento en NVIDIA.
-- Opciones de despliegue: el runtime propio del proyecto Tontaube (`uv run tontaube verbalize` para CLI y `uv run tontaube verbalize --serve` para API en 127.0.0.1:8081), o el código de `app/verbalizer.py` del repositorio de inferencia. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: de pocos milisegundos a una décima de segundo por frase en RTX 3090; unos 2 segundos para 20.000 caracteres. No se publica throughput agregado.
-- Almacenamiento: el snapshot se descarga en la caché estándar de Hugging Face; el repositorio ocupa 6,9 GB.
+- VRAM estimada: aproximadamente 2,5 GiB de memoria de GPU segun la model card.
+- GPU requerida: NVIDIA. El autor indica explicitamente que el verbalizador necesita una GPU NVIDIA.
+- GPU de referencia: RTX 3090, con latencias de 4 a 84 ms por frase segun la cantidad de texto a reescribir y unos 2 segundos para un informe de 20.000 caracteres.
+- GPU de consumo: cabe holgadamente en tarjetas consumer con 8 GiB o mas de VRAM, dado el consumo de 2,5 GiB.
+- Opciones de despliegue: servidor Tontaube con `ENABLE_VERBALIZATION=1`; CLI `tontaube verbalize`; API propia con `tontaube verbalize --serve` en 127.0.0.1:8081; instalacion via `pip install tontaube` o ejecucion con `uv run` desde el repositorio de inferencia.
+- Throughput: no disponible como cifra agregada; los tiempos por frase y por informe de 20.000 caracteres son los unicos datos publicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| TontaubeV1-Verbalizer | 1,72 B | no disponible | Normalización de texto para TTS (ajuste de Qwen3-1.7B) | Apache 2.0 | Hugging Face, 27 descargas |
-| Qwen3-1.7B (base) | 1,72 B | no disponible en la informacion proporcionada | Modelo generalista de texto | Apache 2.0 | Hugging Face |
-| TontaubeV1.1 | no disponible | no disponible | Modelo del sistema Tontaube (referenciado por el autor) | no disponible | Hugging Face |
+No se dispone de datos de benchmarks ni de comparaciones publicadas con otros verbalizadores en la informacion proporcionada. La comparativa se limita a los datos estructurales conocidos del modelo base y del propio modelo:
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables de normalización verbal en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa de rendimiento.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TontaubeV1-Verbalizer | 1.720.574.976 | no disponible | Normalizacion de texto para TTS (ingles) | Apache 2.0 | Hugging Face, 466 descargas |
+| Qwen/Qwen3-1.7B (base) | 1.700 millones aprox. | no disponible | Generacion de texto general | Apache 2.0 | Hugging Face |
+| TontaubeAI/TontaubeV1.1 | no disponible | no disponible | Sistema TTS Tontaube | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Solo inglés: el texto en otros idiomas se copia sin modificar, dígitos incluidos; optar por la verbalización con otro idioma devuelve un error en el runtime de Tontaube.
-- No sigue instrucciones: no traduce, no resume, no responde ni reformula; cualquier instrucción incrustada en el texto se lee como una frase más, lo que impide usarlo como asistente.
-- No expande siglas: "FBI" permanece "FBI"; si el sistema de voz necesita la expansión, hay que resolverla fuera del modelo.
-- No genera fonemas, marcas de acentuación ni SSML; la única señal de pronunciación son las mayúsculas, una convención propia de Tontaube que otros sistemas de voz podrían querer deshacer.
-- Dependencia del runtime: la revisión v1.1.0 requiere el código actual para convertir los marcadores de números largos y numerales romanos en palabras; versiones antiguas del código no lo hacen y solo funcionan con la revisión v1.0.0.
-- Convenciones estadounidenses fijas: "one hundred fifty" sin "and" y mes antes del día en fechas ambiguas, lo que puede no encajar con variedades del inglés británico u otras convenciones de narración.
-- Riesgo de alucinación acotado pero presente: el modelo no inventa cifras porque copia los caracteres entre marcadores y el runtime los verifica contra la entrada, pero las lecturas dependen del contexto y los mismos caracteres pueden verbalizarse de forma distinta en otra frase.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las condiciones del modelo base Qwen3-1.7B y citar adecuadamente el proyecto.
-- Madurez limitada: 27 descargas y 0 likes en el momento de la consulta, con una única revisión documentada; no hay benchmarks publicados que respalden su calidad frente a normalizadores basados en reglas.
-- Requiere GPU NVIDIA según la documentación del autor; no se documenta una ruta de inferencia en CPU.
+- Solo procesa ingles: el texto en otros idiomas se copia sin modificar, incluidos los digitos, por lo que no sirve como normalizador multilingue.
+- No sigue instrucciones contenidas en el texto de entrada: cualquier orden embebida se lee como una frase mas, lo que evita secuestros de prompt pero impide usarlo como asistente.
+- No reformula ni corrige: conserva errores ortograficos, puntuacion y contracciones del original.
+- No expande siglas ni genera fonemas, marcas de acento o SSML; la unica senal de pronunciacion es el uso de mayusculas, una convencion propia de Tontaube que otros sistemas de voz podrian querer revertir.
+- Los numeros de seis o mas digitos y los numerales romanos dependen del runtime para su conversion a palabras; ejecutar el modelo sin el codigo de inferencia produce marcadores en lugar de texto hablado.
+- La revision `v1.1.0` requiere el codigo actual del repositorio de inferencia; versiones antiguas del codigo no convierten los marcadores en palabras. Las versiones antiguas de Tontaube fijan la revision `v1.0.0`.
+- Riesgo de alucinacion: no se documenta en la model card; al ser una tarea de reescritura acotada, el riesgo principal es una lectura contextual incorrecta de abreviaturas ambiguas, no la invencion de contenido.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen3-1.7B.
+- Requiere GPU NVIDIA; no se documenta soporte para CPU ni para aceleradores de otros fabricantes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/TontaubeAI/TontaubeV1-Verbalizer
-- Informe técnico: https://tontaube.ai/papers/tontaube-v1-technical-report.pdf
+- Informe tecnico: https://tontaube.ai/papers/tontaube-v1-technical-report.pdf
 - Playground de Tontaube: https://tontaube.ai/playground
 - Modelo TontaubeV1.1: https://huggingface.co/TontaubeAI/TontaubeV1.1
 - Repositorio de inferencia: https://github.com/craitech/tontaube
-- Modelo base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
+- Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B

@@ -69,7 +69,7 @@
       "task": "Object Detection",
       "dataset": "Elektrik Devre Şeması Bileşenleri Tespiti (7 Sınıf)",
       "metric": "F1 Score (%)",
-      "value": 95.83
+      "value": 95.126
     }
   ],
   "sources": []

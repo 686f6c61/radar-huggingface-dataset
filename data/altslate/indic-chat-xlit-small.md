@@ -1,100 +1,107 @@
 # altslate/indic-chat-xlit-small
 
 ## Resumen
-Indic Chat Transliteration (small) es un modelo de traducción automática de transliteración inversa desarrollado por altslate. Convierte texto romanizado informal (por ejemplo, "kal meeting cancel ho gayi") a la escritura nativa correspondiente (devanagari, tamil, bengalí, etc.) para 12 lenguas del sur de Asia: hindi, bengalí, tamil, telugu, marathi, gujarati, kannada, malayo, punyabí, urdu, sindhi y cingalés. Resuelve un problema muy concreto en entornos de chat y mensajería de la India y diáspora: los usuarios escriben en alfabeto latino y necesitan normalizar a escritura nativa para búsqueda, moderación, accesibilidad o entrada de datos.
 
-El modelo es un fine-tuning de google/byt5-small, un transformer encoder-decoder que opera a nivel de byte, lo que elimina el problema de vocabulario cerrado y permite cubrir alfabetos completos sin tokens desconocidos. Tiene 299,6 millones de parámetros y un tamaño de repositorio de 3,5 GB (incluye pesos en safetensors y exportaciones ONNX en fp32 e int8).
+Indic Chat Transliteration (small) es un modelo de 300 millones de parámetros desarrollado por altslate que convierte texto romanizado (chats escritos con caracteres latinos, tipo "kal meeting cancel ho gayi") de vuelta a su escritura nativa (देवनागरी, tamil, bengalí, etc.). Cubre 12 lenguas del sur de Asia: hindi, bengalí, tamil, telugu, marathi, gujarati, kannada, malayu, punyabí, urdu, sindhi y cingalés. El problema que resuelve es muy concreto: en la mensajería informal india es habitual escribir en la lengua propia usando el alfabeto latino, y ese texto resulta ilegible para hablantes que no dominan esa romanización o para sistemas que esperan la escritura nativa.
 
-Es relevante ahora porque cubre una carencia práctica de los pipelines multilingües en la India: la mayoría de modelos multilingües asumen entrada en escritura nativa, y las herramientas de transliteración existentes (como IndicXlit) son a nivel de palabra y no aprovechan contexto de frase. Este modelo opera sobre frases completas, lo que mejora la desambiguación de romanizaciones ambiguas.
+Técnicamente es un fine-tuning de google/byt5-small, un transformer encoder-decoder que opera sobre bytes en lugar de tokens, de modo que no tiene vocabulario cerrado y puede representar cualquier cadena UTF-8 sin tokens desconocidos. Trabaja a nivel de frase completa, lo que permite desambiguar romanizaciones ambiguas por contexto, y se ha entrenado tanto con texto informal de chat como con texto tipo Wikipedia. Incluye un modo opcional "keep-English" que deja las palabras inglesas en alfabeto latino dentro de la salida en escritura nativa.
+
+Su relevancia práctica está en que ofrece una alternativa neurálgica a los transliteradores palabra por palabra (como IndicXlit de AI4Bharat) con una tasa de error de caracteres claramente inferior, y con un tamaño lo bastante pequeño como para ejecutarse en CPU o en el navegador vía ONNX/transformers.js. El repositorio ocupa 10,5 GB e incluye pesos PyTorch en safetensors y exportaciones ONNX en fp32 e int8.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (ByT5, byte-level) |
+| Arquitectura | Transformer encoder-decoder (ByT5, operación sobre bytes) |
 | Parametros totales | 299.637.760 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; entrenado con entradas de hasta ~380 bytes |
-| Tipos de cuantizacion | ONNX fp32 y ONNX int8 dinámico por canal (int8 ~300 MB en total) |
-| Idiomas soportados | hi, bn, ta, te, mr, gu, kn, ml, pa, ur, sd, si |
-| Licencia | apache-2.0 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (entrada por frase; se recomienda `max_new_tokens` ≈ 4× la longitud en caracteres de la entrada) |
+| Tipos de cuantizacion | fp32 y int8 dinámico por canal (exportaciones ONNX); pesos PyTorch en bf16 según la model card |
+| Idiomas soportados | hi, bn, ta, te, mr, gu, kn, ml, pa, ur, sd, si (cada uno con modo `+en`) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, ONNX (fp32 e int8) |
 
 ## Arquitectura y entrenamiento
-El modelo parte de google/byt5-small, un transformer encoder-decoder que tokeniza a nivel de byte en lugar de usar un vocabulario subword. Esto implica que cualquier secuencia UTF-8 es representable sin tokens UNK, lo cual es idóneo para cubrir 12 escrituras distintas (devanagari, bengalí, tamil, telugu, gujarati, kannada, malayo, gurmuji, árabe-urdu, sindhi, cingalés) con un único modelo. La tarea se formula como text2text-generation con un prefijo de código de idioma (`hi:`, `ta:`, `ur:`, etc.).
 
-El entrenamiento se realizó durante 2 épocas, con batch de 32, optimizador AdamW, learning rate 5e-4, schedule lineal y precisión bf16, en aproximadamente 90 minutos sobre una NVIDIA GB10 (DGX Spark). El conjunto de datos consta de 178.000 pares, combinando Dakshina (romanizaciones humanas de frases de Wikipedia) con datos de chat informal. No se reporta uso de RLHF ni DPO; es un fine-tuning supervisado directo sobre el modelo base.
+El modelo parte de ByT5-small, una variante de T5 que tokeniza a nivel de byte en lugar de usar un vocabulario de subpalabras. Esto implica que la entrada se codifica como bytes UTF-8 desplazados (cada byte + 3, con `</s>` = 1), lo que elimina por completo el problema de tokens fuera de vocabulario y permite representar cualquier romanización, incluidas mezclas de inglés y lenguas índicas. La arquitectura es un encoder-decoder estándar de tipo transformer, con alrededor de 300M de parámetros totales.
+
+El entrenamiento se realizó mediante fine-tuning supervisado sobre pares romanizado → escritura nativa, con una mezcla de texto informal de chat y texto enciclopédico tipo Wikipedia. La model card no detalla el número exacto de tokens de entrenamiento ni la composición precisa del dataset, ni menciona fases de RLHF o DPO; se trata, por tanto, de un ajuste supervisado. La innovación destacable no está en la arquitectura sino en el enfoque: transliteración a nivel de frase completa (no palabra por palabra) para aprovechar el contexto en romanizaciones ambiguas, más un modo opcional que preserva las palabras inglesas en latín. La model card reporta además una comparación entre versiones (v0, v1, v2) con mejoras incrementales de CER.
 
 ## Capacidades
-- Transliteración inversa de frase completa: convierte texto romanizado a escritura nativa para 12 lenguas índicas.
-- Manejo de code-mixing: procesa frases con palabras inglesas intercaladas (aunque las translitera a la escritura nativa, no las conserva en latín).
-- Desambiguación contextual: al operar sobre frases completas, resuelve ambigüedades que un modelo palabra a palabra no puede (por ejemplo, *pore* en bengalí como "después" o "leer").
-- Entrada con prefijo de idioma obligatorio (`hi:`, `bn:`, `ta:`, etc.), lo que permite control explícito de la escritura de salida.
-- Exportación ONNX para onnxruntime y transformers.js, con variantes fp32 e int8.
-- Compatible con text-generation-inference y endpoints_compatible según los tags del repositorio.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso; es un modelo especializado de traducción de escritura.
-- No soporta visión ni audio.
+
+- Transliteración de frase completa de texto romanizado a escritura nativa en 12 lenguas del sur de Asia.
+- Modo "keep-English": con el prefijo `<código>+en:` conserva las palabras inglesas en alfabeto latino dentro de la salida nativa.
+- Manejo de code-mixing hindi-inglés y de otras mezclas lengua local + inglés, habituales en el chat indio.
+- Procesamiento a nivel de bytes: no hay tokens desconocidos ni fallos por caracteres raros o emojis en la entrada.
+- Detección de lengua no integrada: se recomienda usar el modelo complementario altslate/indic-chat-lid-small y pasar la etiqueta antes del guion.
+- Ejecución en navegador y en CPU mediante exportaciones ONNX (onnxruntime y transformers.js).
+- No es un modelo de chat ni de razonamiento: no soporta tool calling, agentes ni generación libre de texto; su tarea es la transliteración.
 
 ## Casos de uso
-- Normalización de mensajes de chat para moderación: los sistemas de moderación suelen entrenarse sobre escritura nativa; este modelo permite convertir entradas romanizadas (hinglish, tanglish, etc.) a escritura nativa antes de pasarlas por clasificadores existentes, mejorando la cobertura sobre mensajes informales.
-- Búsqueda y recuperación de información multilingüe: indexar documentos en escritura nativa y permitir consultas en romanizado, transliterando la consulta antes de la búsqueda. Útil en bases de conocimiento de Wikipedia o atención al cliente en la India.
-- Entrada de datos en formularios y aplicaciones: teclados y campos de texto que aceptan romanizado y muestran la versión en escritura nativa para confirmación del usuario, con soporte para 12 lenguas en un único modelo de 300M.
-- Accesibilidad y lectura: convertir mensajes romanizados a escritura nativa para usuarios con dificultades de lectura en alfabeto latino o para síntesis de voz que requiere la escritura correcta para una pronunciación adecuada.
-- Preprocesamiento en pipelines de NLP: paso previo a modelos de análisis de sentimiento, NER o traducción que esperan entrada en escritura nativa, evitando entrenar variantes romanizadas de cada modelo downstream.
-- Generación de datos sintéticos y aumentación: crear pares romanizado-escritura nativa para entrenar otros modelos o para evaluar sistemas de transliteración, dado que el modelo funciona a nivel de frase y no solo de palabra.
-- Despliegue en el navegador: gracias a la exportación ONNX int8 (~300 MB), puede ejecutarse en transformers.js para aplicaciones web sin backend, con la advertencia de que la calidad int8 es inferior a fp32 (CER 0,076 frente a 0,066 en la prueba de 60 mensajes de chat).
+
+- Normalización de mensajes de usuario en aplicaciones de mensajería: convertir el texto romanizado que llega de chats informales a escritura nativa antes de pasarlo a un motor de búsqueda o a un sistema de moderación que espera la escritura estándar.
+- Teclados y métodos de entrada (input methods): integrado en un teclado móvil, permite que el usuario escriba en latín y obtenga la salida en su escritura nativa, aprovechando que el modelo corre en el dispositivo vía ONNX int8.
+- Preparación de datos para NLP en lenguas índicas: normalizar corpus de redes sociales romanizados a escritura nativa para alimentar modelos de análisis de sentimiento, clasificación o traducción que solo trabajan con la escritura estándar.
+- Accesibilidad y lectura: convertir mensajes romanizados a escritura nativa para usuarios que leen con fluidez su lengua pero no están familiarizados con las convenciones de romanización informal.
+- Búsqueda y recuperación: indexar documentos en escritura nativa y transliterar las consultas romanizadas del usuario para mejorar el recall en motores de búsqueda internos.
+- Preservación y publicación de contenido: transformar transcripciones de chat o entrevistas romanizadas a escritura nativa para publicaciones, subtítulos o archivos con formato estándar.
+- Preprocesado en pipelines de traducción: si el sistema de traducción solo acepta escritura nativa, este modelo actúa como paso previo para consultas en hinglish u otras mezclas.
 
 ## Benchmarks y rendimiento
-Se reportan resultados en CER (character error rate, menor es mejor), promediado macro sobre lenguas. Test A: split de test de Dakshina, 100 frases por lengua (1.200 en total). Test B: 696 mensajes de chat informal generados por Qwen3.8-27B en escritura nativa y luego romanizados, con filtro de acuerdo de idioma por GlotLID.
+
+La model card reporta CER (character error rate, menor es mejor), promediado macro sobre lenguas. Test A: split de test de Dakshina, 100 frases por lengua (1.200), romanizaciones humanas de frases de Wikipedia. Test B: 696 mensajes de chat informal generados y romanizados por Qwen3.8-27B, con filtrado por acuerdo de GlotLID (contiene algo de ruido de referencia).
 
 | Sistema | A (Dakshina) | B (chat) |
 |---|---|---|
-| Copiar la entrada (sin transliterar) | 1,004 | 0,964 |
-| AI4Bharat IndicXlit (palabra a palabra, beam 4, sin rescoring) | 0,097 | 0,160 |
-| **Este modelo (greedy)** | **0,070** | **0,123** |
+| Copia de la entrada (sin transliterar) | 1.004 | 0.964 |
+| AI4Bharat IndicXlit (palabra a palabra, beam 4) | 0.097 | 0.160 |
+| Versión anterior v0 | 0.070 | 0.123 |
+| v1 | 0.063 | 0.117 |
+| Este modelo (v2, greedy) | 0.057 | 0.116 |
 
-CER por lengua (A / B):
+CER por lengua (A / B), en negrita el mejor entre IndicXlit y este modelo:
 
 | | bn | gu | hi | kn | ml | mr | pa | sd | si | ta | te | ur |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| IndicXlit | .105/.147 | .089/.166 | .103/.089 | **.048**/.144 | **.064**/.163 | .078/.138 | .158/.212 | .198/.243 | .090/.195 | .060/.176 | **.049**/.116 | .117/.128 |
-| Este modelo | **.091**/.106 | **.041**/.107 | **.062**/.039 | .074/**124** | .087/.171 | .079/**123** | **.065**/.120 | **.092**/.173 | **.079**/.166 | **.058**/.162 | .057/.119 | **.054**/.065 |
+| IndicXlit | .105 / .147 | .089 / .166 | .103 / .089 | **.048** / .144 | .064 / .163 | .078 / .138 | .158 / .212 | .198 / .243 | .090 / .195 | .060 / .176 | .049 / .116 | .117 / .128 |
+| v0 | .091 / .106 | .041 / .107 | .062 / .039 | .074 / .124 | .087 / .171 | .079 / .123 | .065 / .120 | .092 / .173 | .079 / .166 | .058 / .162 | .057 / .119 | .054 / .065 |
+| v1 | .070 / .097 | .039 / .106 | .054 / .033 | .097 / .119 | .069 / .153 | .068 / .111 | .058 / .113 | .082 / .172 | .071 / .158 | .053 / .170 | .051 / .111 | .045 / .060 |
+| este modelo (v2) | no disponible en el extracto | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-En hindi exclusivamente, UnimeType Transliteration-2.0-0.8B obtiene CER 0,292 (A) y 0,227 (B), frente a 0,062 y 0,039 de este modelo; parte de la diferencia se debe a que UnimeType conserva palabras inglesas en latín mientras que las referencias de este modelo las escriben en devanagari.
+Nota: el extracto de la model card se corta en la fila de v2 de la tabla por lengua; solo se dispone del agregado (0.057 en A, 0.116 en B). En ONNX, la model card indica que fp32 iguala a PyTorch (CER 0.053 frente a 0.052 en bf16 sobre 60 mensajes de chat, 97 % de salidas idénticas), mientras que int8 empeora (CER 0.070, 62 % de salidas idénticas).
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en fp32: aproximadamente 1,2 GB de pesos más activaciones; en la práctica, menos de 2 GB para lotes pequeños.
-- VRAM estimada en int8 ONNX: aproximadamente 300 MB de pesos; cabe en cualquier GPU consumer moderna e incluso en CPU.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM (GTX 1650, RTX 3050, RTX 4090, A100, H100). El modelo es lo bastante pequeño como para no requerir GPU dedicada en producción de bajo volumen.
-- Cabe en GPU consumer: sí, en todas las GPU consumer con más de 2 GB de VRAM; también en CPU con onnxruntime o llama.cpp no aplica (no hay GGUF publicado).
-- Opciones de despliegue: transformers (PyTorch), onnxruntime, transformers.js, text-generation-inference (según tags). No se publica GGUF ni Ollama.
-- Latencia y throughput: no disponible. El autor reporta que el entrenamiento completo (2 épocas) tardó unos 90 minutos en una NVIDIA GB10.
+
+- VRAM estimada para inferencia: con 300M de parámetros, en bf16/fp32 ocupa del orden de 0,6-1,2 GB de pesos; la exportación ONNX int8 ronda los 300 MB en total (encoder y decoder).
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona bien en RTX 3060/4060 y superiores. Para lotes grandes, A100 o H100 aportan margen pero no son necesarias.
+- Cabe en GPU de consumo y también en CPU: el caso de uso declarado incluye ejecución local en el navegador con transformers.js y ONNX.
+- Opciones de despliegue: transformers (PyTorch), onnxruntime, transformers.js; la model card etiqueta el modelo como compatible con text-generation-inference y endpoints, aunque su tarea real es seq2seq.
+- Latencia y throughput: no disponibles como cifras publicadas; al ser un modelo de 300M y generar secuencias cortas (aprox. 4× la longitud de entrada en caracteres), la latencia esperada es baja, pero no hay mediciones en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | CER (A / B) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Enfoque | Contexto | CER (A / B) | Licencia |
 |---|---|---|---|---|---|
-| **altslate/indic-chat-xlit-small** | 299,6 M | ~380 bytes de entrada | 0,070 / 0,123 | Apache-2.0 | Hugging Face, ONNX |
-| AI4Bharat IndicXlit | ~138 MB (checkpoint) | palabra a palabra | 0,097 / 0,160 | no disponible en la información | GitHub, Hugging Face |
-| UnimeType Transliteration-2.0-0.8B | 0,8 B | no disponible | 0,292 / 0,227 (solo hindi) | no disponible en la información | Hugging Face |
-
-IndicXlit es más pequeño y cubre más lenguas, y supera a este modelo en kannada, malayo y telugu sobre Dakshina, además de ser más rápido para palabras sueltas. Este modelo gana en hindi, bengalí, gujarati, punyabí, sindhi, cingalés y urdu, y en la mayoría de lenguas sobre chat. UnimeType solo cubre hindi y su comparación está sesgada por la política de conservar palabras inglesas en latín.
+| altslate/indic-chat-xlit-small (este) | 300M | ByT5, frase completa, 12 lenguas | por frase | 0.057 / 0.116 | Apache 2.0 |
+| AI4Bharat IndicXlit | no disponible | palabra a palabra, beam 4, sin rescoring | por palabra | 0.097 / 0.160 | no disponible en la información |
+| google/byt5-small (base) | 300M | ByT5 sin ajuste para transliteración | por frase | no aplica (no entrenado para la tarea) | Apache 2.0 |
+| altslate/indic-chat-lid-small | no disponible | detección de lengua (complementario, no comparable en tarea) | no disponible | no aplica | no disponible |
 
 ## Limitaciones y advertencias
-- Translitera las palabras inglesas a escritura nativa ("meeting" → मीटिंग) en lugar de conservarlas en latín; no hay opción para mantenerlas en alfabeto latino.
-- Las romanizaciones ambiguas se resuelven por contexto y a veces fallan; las vocales largas y la nasalización (ं, ँ) son fuentes frecuentes de error.
-- Normaliza algunas grafías de chat a formas estándar (*pe* → पर), lo que puede no reflejar la intención exacta del usuario.
-- Es obligatorio indicar el código de idioma; no soporta mezclar dos lenguas índicas en un mismo mensaje.
-- Entrenado con entradas de hasta ~380 bytes; para textos largos hay que dividir en frases.
-- La cuantización int8 empeora la calidad: en 60 mensajes de chat el CER sube de 0,066 a 0,076 y solo el 62% de las salidas coinciden con PyTorch. Para producción con requisitos de calidad, usar fp32.
-- Riesgo de alucinación bajo pero no nulo en palabras raras o nombres propios; el modelo puede generar una forma plausible pero incorrecta.
-- No se reportan sesgos específicos más allá de los derivados de los datos de entrenamiento (Dakshina y chat sintético).
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las licencias de los datos de entrenamiento (Dakshina) para usos derivados.
+
+- El modo "keep-English" (`+en:`) es nuevo en esta versión y no tiene conjunto de test propio; su calidad no está medida de forma independiente.
+- La exportación int8 pierde calidad de forma apreciable (CER 0.070 frente a 0.053 en fp32 sobre el conjunto de 60 mensajes); para producción con requisitos de calidad conviene usar fp32.
+- El conjunto de test B (chat) contiene ruido de referencia porque las romanizaciones fueron generadas por otro modelo; los números de B deben leerse como comparación, no como medida absoluta.
+- El modelo a veces escribe la forma estándar en lugar de la grafía exacta del chat (por ejemplo, "pe" convertido a पर), y puede cometer errores de desambiguación como interpretar "pore" como "leer" en lugar de "después" en bengalí.
+- No es un modelo generativo ni conversacional: no soporta tool calling, agentes ni razonamiento multi-paso; usarlo fuera de la transliteración dará resultados pobres.
+- Requiere indicar el código de lengua en la entrada; la detección automática no está integrada y depende de un modelo separado.
+- La model card no documenta sesgos específicos por lengua ni evaluación de robustez ante ruido, abreviaturas extremas o errores ortográficos graves.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base google/byt5-small y de los datos de entrenamiento (Dakshina y datos sintéticos) si se redistribuye.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/altslate/indic-chat-xlit-small
+
+- Modelo en Hugging Face: https://huggingface.co/altslate/indic-chat-xlit-small
+- Space de demostración: https://huggingface.co/spaces/altslate/indic-chat-xlit
+- Modelo de detección de lengua complementario: https://huggingface.co/altslate/indic-chat-lid-small
 - Modelo base: https://huggingface.co/google/byt5-small
-- Modelo de detección de idioma recomendado: https://huggingface.co/altslate/indic-chat-lid-small
-- AI4Bharat IndicXlit: https://github.com/AI4Bharat/IndicXlit
-- UnimeType Transliteration-2.0-0.8B: https://huggingface.co/UnimeType/Transliteration-2.0-0.8B-Safetensors
-- Dakshina: https://github.com/google-research/dakshina
+- Repositorio de IndicXlit (AI4Bharat): https://github.com/AI4Bharat/IndicXlit

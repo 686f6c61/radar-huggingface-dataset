@@ -2,66 +2,69 @@
 
 ## Resumen
 
-CircuitCoach AI — YOLO26n es un modelo de detección de objetos especializado en componentes electrónicos y de robótica, desarrollado por el usuario JatheelMHD como pieza central de CircuitCoach AI, un asistente de aprendizaje para principiantes en electrónica. El modelo identifica 61 clases de componentes (placas Arduino, sensores, módulos, partes pasivas, interruptores, displays) en una fotografía, devolviendo para cada uno una caja delimitadora, una etiqueta de clase y una puntuación de confianza.
+CircuitCoach AI YOLO26n es un modelo de deteccion de objetos especializado en componentes electronicos y de robotica, desarrollado por JatheelMHD como motor de vision del asistente educativo CircuitCoach AI. Detecta 61 clases distintas de componentes (placas Arduino, sensores, modulos, partes pasivas, interruptores, displays, etc.) en fotografias, devolviendo para cada instancia una caja delimitadora, el nombre de la clase y una puntuacion de confianza. El objetivo es ayudar a principiantes a identificar piezas electronicas y comprender su funcion.
 
-Se trata de un fine-tuning de Ultralytics YOLO26n (2,4 millones de parámetros) partido de pesos preentrenados en COCO y ajustado sobre el conjunto de datos ElectroCom61 (CC BY 4.0), limpiado y reparticionado por el autor. Se distribuye en tres formatos: pesos PyTorch `.pt`, LiteRT float32 `.tflite` y LiteRT w8a32 `.tflite`, este último pensado para su despliegue en Android dentro de la aplicación CircuitCoach.
+Tecnicamente se trata de un fine-tuning de Ultralytics YOLO26n, un detector de la familia YOLO con solo 2,4 millones de parametros, partiendo de pesos preentrenados en COCO. El modelo se distribuye en varios formatos: PyTorch (`.pt`), ONNX (empleado en la demo web) y LiteRT/TFLite en float32 y en cuantizacion w8a32 para Android, lo que permite ejecucion en navegador y en dispositivos moviles.
 
-El modelo es relevante por su enfoque vertical: no compite en detección generalista sino que resuelve una tarea concreta de reconocimiento de material electrónico de bajo voltaje con métricas declaradas sobre un conjunto de test reservado (mAP50 de 0,958). Su tamaño reducido y su empaquetado en LiteRT lo hacen apto para inferencia en dispositivos móviles, lo que encaja con el caso de uso educativo para el que fue diseñado.
+Su relevancia actual radica en su tamano extremadamente reducido y su licencia AGPL-3.0, que lo hacen adecuado para prototipos educativos y despliegues en el borde. No obstante, las metricas publicadas proceden de un conjunto de test del mismo laboratorio que el de entrenamiento, por lo que la generalizacion a entornos reales esta aun por medir.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO26n (Ultralytics), detector de objetos de una etapa |
-| Parámetros totales | 2,4 M |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantización | float32 y w8a32 en LiteRT; pesos PyTorch sin cuantizar |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Arquitectura | YOLO26n (detector de objetos de la familia Ultralytics YOLO) |
+| Parametros totales | 2,4 M |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | float32 (LiteRT), w8a32 (LiteRT para Android), ONNX |
+| Idiomas soportados | no disponible (modelo de vision; las etiquetas de clase estan en ingles) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | PyTorch `.pt`, LiteRT `.tflite` (float32 y w8a32) |
+| Formato de pesos | PyTorch `.pt`, ONNX, LiteRT `.tflite` (float32 y w8a32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura YOLO26n de Ultralytics, un detector de objetos de una sola etapa con backbone y cabeza de detección ligeros, dimensionado para 2,4 millones de parámetros. Se parte de pesos preentrenados en COCO y se realiza un fine-tuning supervisado sobre el conjunto ElectroCom61, que el autor limpió y volvió a particionar para obtener un split de test reservado de 230 imágenes con 1.294 cajas, nunca usado en entrenamiento ni en selección de modelo.
+El modelo es un detector YOLO26n de Ultralytics, una red de deteccion de objetos de una sola etapa (single-stage) con 2,4 millones de parametros. Se ha obtenido mediante fine-tuning desde pesos preentrenados en COCO, lo que aporta caracteristicas visuales genericas antes de especializar en componentes electronicos. No se detalla en la informacion disponible la composicion exacta de la arquitectura interna (backbone, neck, cabeza de deteccion) ni si incorpora innovaciones especificas de la version YOLO26.
 
-No se detalla en la información disponible el número de tokens ni la composición exacta del dataset más allá de su procedencia (ElectroCom61, CC BY 4.0) y del número de imágenes del split de test. Tampoco se especifica si hubo aumento de datos, técnicas de destilación, RLHF/DPO (no aplicables a un detector) ni innovaciones de decodificación. La innovación principal es el empaquetado en LiteRT con cuantización w8a32 para despliegue en Android, junto con la definición de un vocabulario de 61 clases específicas del dominio electrónico.
+El entrenamiento utiliza el dataset ElectroCom61 (licencia CC BY 4.0), que el autor ha limpiado y vuelto a dividir en train/validacion/test. No se especifica el numero de imagenes de entrenamiento, el numero de epocas, la resolucion de entrada ni si se aplicaron tecnicas de aumento de datos o destilacion. La evaluacion se realizo sobre un split de test de 230 imagenes y 1294 cajas que no se usaron ni para entrenamiento ni para seleccion de modelo.
 
 ## Capacidades
 
-- Detección de objetos en imágenes: devuelve caja delimitadora, clase y confianza para cada componente.
-- Reconocimiento de 61 clases de componentes electrónicos y de robótica: placas Arduino (Uno, Nano, Mega), ESP32, ESP32-CAM, sensores (IR, LDR, gas, humedad, movimiento, sonar, lluvia, humedad de suelo, temperatura NTC), módulos (Bluetooth, GSM, RFID, FT-232, relé, buck converter, puente rectificador), displays (7 segmentos, LCD, OLED), componentes pasivos (resistencias, condensadores de varios tipos, inductores, potenciómetros), semiconductores (diodos, diodo Zener, BJT, MOSFET, IGBT), interruptores (pulsador, táctil, basculante), actuadores (servo, motor DC, zumbador), conectores y accesorios (zócalos IC de 14 y 28 pines, tiras de pines, disipador, portafusibles, fusible, breadboard).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un detector puro.
-- No tiene capacidades multilingües ni de generación de texto.
-- Capacidad específica de despliegue móvil mediante LiteRT w8a32.
+- Deteccion de objetos en imagenes con 61 clases de componentes electronicos y de robotica (placas Arduino Uno/Nano/Mega, ESP32, ESP32-CAM, sensores de temperatura, humedad, gas, movimiento, IR, LDR, sonar, RFID, displays LCD/OLED/7 segmentos, motores DC y servo, transistores BJT/MOSFET/IGBT, resistencias, condensadores, diodos, fusibles, reles, etc.).
+- Salida por instancia: caja delimitadora, nombre de clase y confianza.
+- Ejecucion en navegador mediante ONNX (demo web con procesamiento local, sin envio de fotos a servidores).
+- Ejecucion en Android mediante LiteRT en cuantizacion w8a32.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas ni capacidades multimodales mas alla de la deteccion visual.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidades multilingues no aplicables (las etiquetas de clase estan en ingles).
 
 ## Casos de uso
 
-- Asistente educativo de electrónica para principiantes: el modelo detecta los componentes presentes en una foto del escritorio del alumno y la aplicación CircuitCoach AI les asocia nombre y función; encaja por su vocabulario de 61 clases y su empaquetado LiteRT para Android.
-- Inventario de kits educativos: fotografiar el contenido de un kit de robótica y generar automáticamente una lista de piezas con conteo, usando la detección con confianza umbral 0,25 para filtrar falsos positivos.
-- Verificación de material antes de una práctica de laboratorio: comprobar que el alumno dispone de las piezas requeridas (por ejemplo, Arduino Uno, breadboard, resistencias, LEDs) antes de comenzar el montaje.
-- Documentación automática de prototipos: etiquetar fotografías de montajes con los componentes visibles para generar diagramas o fichas de proyecto.
-- Aplicación móvil offline de reconocimiento de componentes: gracias a los 2,4 M de parámetros y al formato w8a32, puede ejecutarse en un teléfono Android sin conexión, útil en aulas con conectividad limitada.
-- Clasificación y organización de cajones de componentes: fotografiar un compartimento y obtener las etiquetas de las piezas para inventariado doméstico o de taller.
-- Filtro previo en pipelines de visión para robótica educativa: detectar piezas sobre una mesa de trabajo antes de un paso de manipulación o inspección.
+- Asistente educativo para principiantes en electronica: el modelo identifica componentes en una foto y el sistema asociado explica que es cada pieza y para que sirve, adecuado por su bajo coste computacional y su vocabulario de 61 clases orientado a kits de aprendizaje.
+- Inventario de kits educativos: fotografiar el contenido de un kit de robotica y obtener un listado automatico de piezas presentes, util para verificar que un kit esta completo antes de una practica.
+- Aplicacion movil offline de reconocimiento de componentes: gracias a la version LiteRT w8a32, puede integrarse en una app Android que funcione sin conexion, con latencia baja y sin enviar imagenes a la nube.
+- Demo web interactiva: la version ONNX permite ejecutar la deteccion en el navegador del usuario, lo que facilita talleres y demostraciones sin infraestructura de servidor.
+- Etiquetado asistido de datasets de electronica: usar el modelo como preanotador para generar cajas candidatas que un humano revise, acelerando la creacion de nuevos conjuntos de datos de componentes.
+- Control de calidad en montajes de prototipos de baja tension: verificar visualmente que los componentes esperados estan presentes en una placa de breadboard antes de energizar un circuito de 5 V o menos.
+- Documentacion automatica de practicas de laboratorio: asociar a cada foto de un montaje las etiquetas de los componentes detectados para generar registros de la practica.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el split de test reservado (230 imágenes, 1.294 cajas):
+Resultados sobre el split de test retenido (1294 cajas en 230 imagenes nunca usadas para entrenamiento ni seleccion de modelo):
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Precisión | 0,926 |
+| Precision | 0,926 |
 | Recall | 0,940 |
 | mAP50 | 0,958 |
 | mAP50-95 | 0,649 |
-| Inferencia (NVIDIA T4, PyTorch) | 5,2 ms/imagen |
+| Inferencia (NVIDIA T4, PyTorch) | 5,2 ms / imagen |
 
-A confianza 0,25 e IoU 0,5: 1.208 de 1.294 piezas detectadas con la clase correcta, 14 con clase errónea, 72 no detectadas y 97 cajas extra.
+A confianza 0,25 e IoU 0,5: 1208 de 1294 piezas detectadas con el nombre correcto, 14 con clase erronea, 72 no detectadas y 97 cajas extra.
 
-Clases más débiles declaradas por el autor:
+Clases mas debiles del conjunto de test:
 
-| Clase | Cajas test | P | R | mAP50 | mAP50-95 |
+| Clase | Cajas de test | P | R | mAP50 | mAP50-95 |
 |---|---|---|---|---|---|
 | Zener-Diode | 23 | 0,74 | 0,78 | 0,730 | 0,371 |
 | Tact-Switch | 21 | 0,79 | 0,89 | 0,816 | 0,349 |
@@ -69,45 +72,42 @@ Clases más débiles declaradas por el autor:
 | Push-Switch | 26 | 0,78 | 0,81 | 0,855 | 0,437 |
 | Buzzer | 26 | 0,82 | 0,81 | 0,867 | 0,498 |
 | BJT-Transistor | 23 | 0,93 | 0,59 | 0,878 | 0,441 |
-| Capacitor-10mf | 22 | 0,84 | 0,82 | 0,882 | 0,526 |
-| Fuse | 18 | 0,97 | 0,78 | 0,905 | 0,568 |
-| Servo-Motor | 17 | 0,89 | 0,92 | 0,917 | 0,633 |
-| Keypad | 19 | 0,75 | 0,89 | 0,925 | 0,681 |
 
-El autor advierte que son cifras de laboratorio: las imágenes de test provienen del mismo laboratorio que las de entrenamiento, por lo que la precisión esperada en un escritorio distinto será menor. No se han publicado resultados de benchmarks en la información disponible para el conjunto de fotos de teléfono fuera del laboratorio original.
+No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible. El autor advierte que estas cifras son de laboratorio (mismas condiciones que el entrenamiento) y que la precision esperada en un escritorio real sera menor. La prueba con fotos de movil en entornos reales aun no se ha medido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en float32 para el modelo de 2,4 M de parámetros; el modelo es trivial en memoria y el cuello de botella es la resolución de entrada, no los pesos.
-- GPU recomendadas: cualquier GPU moderna sirve; el autor reporta 5,2 ms/imagen en una NVIDIA T4 con PyTorch.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 2 GB de VRAM (GTX 1050, RTX 3050, RTX 4090, etc.), y también en CPU para inferencia por lotes pequeños.
-- Despliegue: Ultralytics (PyTorch), LiteRT/TFLite para Android, y exportación a otros formatos soportados por Ultralytics (ONNX, TensorRT, etc.) aunque no se listan explícitamente en la información disponible.
-- Latencia y throughput: 5,2 ms/imagen en T4 con PyTorch; no se proporcionan cifras para LiteRT en móvil ni para CPU.
+- VRAM estimada para inferencia: muy baja; con 2,4 M de parametros el modelo ocupa pocos megabytes en float32 y aun menos en w8a32, por lo que cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: NVIDIA T4 (5,2 ms/imagen medido en PyTorch), asi como cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) sin problemas.
+- Cabe en GPU consumer y tambien en CPU y en dispositivos moviles Android mediante LiteRT.
+- Opciones de despliegue: Ultralytics (PyTorch), ONNX Runtime (navegador y servidor), LiteRT/TFLite (Android y edge), y exportaciones adicionales soportadas por Ultralytics.
+- Latencia y throughput: 5,2 ms por imagen en NVIDIA T4 con PyTorch; no se han publicado cifras para ONNX, LiteRT ni CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | mAP | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| CircuitCoach YOLO26n | 2,4 M | no aplica | mAP50 0,958 (test propio) | AGPL-3.0 | Hugging Face |
-| YOLOv8n | no disponible en la información | no aplica | no disponible | AGPL-3.0 | Ultralytics |
-| YOLO11n | no disponible en la información | no aplica | no disponible | AGPL-3.0 | Ultralytics |
+No se dispone de datos de benchmarks comparativos en la informacion proporcionada. Como alternativas de la misma categoria (deteccion de objetos de proposito general) podrian considerarse los modelos YOLO preentrenados en COCO de Ultralytics, pero no se han publicado metricas que permitan una comparacion rigurosa con este fine-tuning en el dominio de componentes electronicos.
 
-No se dispone en la información proporcionada de métricas de modelos comparables sobre el mismo conjunto ElectroCom61, por lo que la comparación cuantitativa directa no está disponible. La comparación cualitativa relevante es que se trata de un detector de dominio específico (electrónica) frente a detectores generalistas de la familia YOLO, con un vocabulario cerrado de 61 clases.
+| Modelo | Parametros | Contexto | mAP50 (test propio) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CircuitCoach YOLO26n | 2,4 M | no aplica | 0,958 | AGPL-3.0 | Hugging Face |
+| YOLO26n COCO (base) | 2,4 M | no aplica | no disponible | AGPL-3.0 | Ultralytics |
+| Otros detectores de componentes electronicos | no disponible | no aplica | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el conjunto de entrenamiento y test procede del mismo laboratorio, por lo que el modelo puede sobreajustarse a condiciones de iluminación, fondo y ángulos concretos; el autor advierte de que la precisión en un escritorio distinto será menor.
-- Riesgo de error en clases visualmente similares: el análisis de fallos del autor señala que las piezas pequeñas oscuras y redondas (zumbador, pulsador, inductor) y las piezas de dos terminales (diodo Zener, diodo) concentran la mayoría de errores; el recall de BJT-Transistor es solo 0,59.
-- Falsos positivos: 97 cajas extra sobre 1.294 en el test a confianza 0,25.
-- Limitación de dominio: solo detecta las 61 clases definidas; cualquier componente fuera de ese vocabulario no será reconocido.
-- Restricción de seguridad explícita: diseñado para circuitos de aprendizaje de bajo voltaje (5 V o menos); no es una comprobación de seguridad y no debe usarse en instalaciones de red eléctrica. El modelo nombra piezas, no verifica si un circuito es correcto o seguro.
-- Licencia AGPL-3.0: el uso comercial requiere cumplir las obligaciones de copyleft de la AGPL, lo que puede condicionar su integración en productos propietarios.
-- No se han publicado resultados en el conjunto de fotos de teléfono fuera del laboratorio original.
+- Las metricas publicadas proceden de imagenes del mismo laboratorio que el entrenamiento; se espera una precision menor en entornos reales. La prueba con fotos de movil esta pendiente.
+- Clases con rendimiento debil: Zener-Diode (mAP50-95 0,371), Tact-Switch (0,349), BJT-Transistor (recall 0,59) y Push-Switch (0,437), entre otras; conviene tratar sus detecciones con cautela.
+- Riesgo de falsos positivos y clases erroneas: en el test se registraron 97 cajas extra y 14 clases incorrectas sobre 1294 piezas.
+- El modelo solo nombra componentes; no verifica si un circuito es correcto ni seguro. El autor indica explicitamente que es para circuitos de baja tension (5 V o menos) y que nunca debe usarse en instalaciones de red electrica.
+- Licencia AGPL-3.0: el uso comercial implica obligaciones de copyleft sobre el software que incorpore el modelo; conviene revisar las condiciones antes de un despliegue en produccion.
+- Vocabulario cerrado de 61 clases: cualquier componente fuera de esa lista no sera reconocido correctamente.
+- No se han documentado sesgos especificos ni limitaciones por idioma; las etiquetas de clase estan en ingles.
+- El tamano del repositorio es de 0,0 GB, lo que sugiere pesos muy ligeros; no se detalla el numero de imagenes de entrenamiento ni la resolucion de entrada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/JatheelMHD/circuitcoach-yolo26n
-- Ultralytics (framework): https://github.com/ultralytics/ultralytics
-- Conjunto de datos ElectroCom61 (CC BY 4.0): no disponible el enlace directo en la información proporcionada
-- LiteRT: https://ai.google.dev/edge/litert
-- No se han encontrado en la información proporcionada enlaces a papers, blogs, repositorios de código o demos adicionales.
+- Demo web: https://huggingface.co/spaces/JatheelMHD/circuitcoach-demo
+- Codigo fuente: https://github.com/Jatheel/circuitcoach-ai
+- Dataset ElectroCom61: no disponible (referenciado como CC BY 4.0 en la model card, sin enlace)
+- Ultralytics (framework): no disponible en la informacion proporcionada

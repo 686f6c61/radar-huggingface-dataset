@@ -2,97 +2,89 @@
 
 ## Resumen
 
-ZAQERIS-7B es un modelo de lenguaje bilingue (arabe e ingles) orientado a generacion de codigo, razonamiento y uso de herramientas, publicado por el grupo de investigacion independiente ZAQERIS AI. Se distribuye como un checkpoint de 4 bits NF4 con doble cuantizacion (bitsandbytes), pensado para ejecutarse en GPUs de consumo con 8 GB de VRAM sin offloading a CPU. La arquitectura declarada es un transformer decoder-only de 27 bloques con `hidden_size = 3584`, `intermediate_size = 18432` y atencion GQA con ratio 28:4, sobre una base de la familia Qwen2.
+ZAQERIS-7B es un modelo de lenguaje de 7.233.923.072 parametros publicado por el grupo de investigacion independiente ZAQERIS AI. No se trata de un modelo entrenado desde cero: es un derivado modificado y comprimido de Qwen/Qwen2.5-Coder-7B-Instruct (Alibaba Cloud, licencia Apache-2.0). Las modificaciones aplicadas sobre los pesos originales consisten en la eliminacion de una capa decodificadora (de 28 a 27), poda estructurada de canales MLP (de 18944 a 18432), reordenacion de neuronas, rotaciones ortogonales de pesos que preservan la funcion y compresion final en 4 bits NF4 con doble cuantizacion.
 
-La propuesta diferencial del modelo es su bajo requisito de memoria (carga en aproximadamente 4,99 GiB de VRAM segun el autor) combinado con un mecanismo de busqueda web integrado: el modelo emite etiquetas `<search>consulta</search>` cuando detecta preguntas sobre informacion en tiempo real o posterior a su fecha de corte, y declina responder si la busqueda no esta disponible. El tokenizador es un BPE estandar de 151.936 tokens, lo que facilita la cobertura de arabe, ingles y codigo.
+El modelo mantiene la arquitectura transformer decoder-only de Qwen2 con atencion GQA (28 cabezas de consulta y 4 de clave/valor), hidden size de 3584 y el tokenizador Qwen2 original con vocabulario de 152064 tokens. La propuesta diferencial del autor es la incorporacion de una capacidad de busqueda web automatizada mediante la emision de etiquetas search, junto con un mecanismo de seguridad anti-alucinacion que hace que el modelo rechace adivinar cuando la busqueda no esta disponible.
 
-El modelo se publica bajo licencia Apache 2.0 y esta etiquetado como compatible con endpoints de Hugging Face. El repositorio ocupa 0,3 GB, coherente con un checkpoint cuantizado a 4 bits. No se han publicado resultados de benchmarks en la model card, que incluye un `model-index` con la lista de resultados vacia.
+Es relevante ahora porque demuestra un flujo de trabajo de compresion agresiva (poda mas cuantizacion) sobre un modelo de codigo consolidado, reduciendo el peso en disco a 5.4 GB y permitiendo despliegue en hardware de consumo. La model card incluye una correccion de procedencia (noviembre de 2026) que aclara que una version anterior de la ficha lo describia erroneamente como entrenado desde cero.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen2) con 27 bloques, `hidden_size = 3584`, `intermediate_size = 18432`, GQA 28:4 |
-| Parametros totales | Clase 7B (cifra exacta no disponible) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4-bit NF4 con doble cuantizacion (bitsandbytes); pesos distribuidos ya cuantizados |
-| Idiomas soportados | Arabe (ar) e ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Transformer decoder-only (Qwen2ForCausalLM), GQA 28:4 |
+| Parametros totales | 7.233.923.072 (7.23B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | 4-bit NF4 con doble cuantizacion (bitsandbytes); pesos empaquetados en 4 bits |
+| Idiomas soportados | Ingles y arabe (documentados) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (con kernels nativos de bitsandbytes 4-bit) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de una arquitectura transformer decoder-only de la familia Qwen2 con 27 capas, atencion con query grouping (GQA 28:4, es decir, 28 cabezas de query y 4 de key/value), `hidden_size` de 3584 e `intermediate_size` de 18432 en el bloque SwiGLU. El autor describe una serie de transformaciones estructurales sobre el checkpoint base, que denomina "cirugia arquitectonica": poda estructurada de canales intermedios SwiGLU por saliencia, permutacion de neuronas, transformaciones anisotropicas por cabeza en las proyecciones V/O compatibles con RoPE (108 cabezas independientes) y una rotacion ortogonal de gauge en la residual en FP32. Estas tecnicas buscan preservar la calidad tras reducir y reorganizar los pesos, aunque el autor no publica metricas que cuantifiquen la perdida respecto al modelo original.
+El modelo es un transformer decoder-only basado en la clase Qwen2ForCausalLM. Conserva el hidden size de 3584, el intermediate size de 18432 tras la poda y la atencion con grouped-query attention de 28 cabezas de consulta frente a 4 de clave/valor. La reduccion de parametros respecto al modelo base (7.62B) se logra mediante cuatro operaciones encadenadas: eliminacion de una capa decodificadora, poda estructurada de canales MLP guiada por saliencia en las proyecciones SwiGLU, reordenacion de neuronas y rotaciones ortogonales de pesos que preservan la funcion matematica de la red. Estas son tecnicas de compresion y empaquetado aplicadas sobre los pesos originales, no un reentrenamiento.
 
-No se especifica el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. La model card menciona entrenamiento especifico para el disparo de la herramienta `<search>` y para una politica de rechazo ante resultados de busqueda no disponibles ("anti-alucinacion offline"). El tokenizador es un BPE de 151.936 entradas, habitual en modelos Qwen, que cubre arabe, ingles y codigo. La distribucion se realiza ya cuantizada a 4 bits NF4 con doble cuantizacion, lo que condiciona el uso: no se ofrece el checkpoint en precision completa.
+El entrenamiento subyacente corresponde integramente al de Qwen2.5-Coder-7B-Instruct, cuyo informe tecnico es Hui et al., 2024 (arXiv:2409.12186). No se documenta en la model card ningun proceso adicional de RLHF, DPO o ajuste fino por parte de ZAQERIS AI sobre el corpus original. La innovacion tecnica declarada por el autor es la capacidad de busqueda web integrada: el modelo emite la etiqueta search con una consulta cuando se le piden datos en tiempo real o posteriores a su corte de conocimiento, y fue entrenado con un mecanismo de seguridad offline que le lleva a declinar responder en lugar de fabricar cifras cuando la busqueda falla o no esta disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional en arabe e ingles, con formato de plantilla ChatML (`<|im_start|>` / `<|im_end|>`).
-- Generacion de codigo, con enfasis declarado en Python e ingenieria de software.
-- Razonamiento paso a paso en ambos idiomas.
-- Busqueda web integrada: emite `<search>consulta</search>` ante preguntas sobre hechos en tiempo real o posteriores a la fecha de corte.
-- Politica de rechazo ante fallo de la herramienta de busqueda: el modelo declina adivinar en lugar de fabricar datos.
-- Seguimiento de instrucciones bilingue con encuadre de identidad (se presenta como desarrollado por ZAQERIS AI).
-- No se declara soporte de vision, audio, function calling generico ni modo de razonamiento extendido (thinking mode).
+- Generacion de texto y codigo, con enfasis en ingenieria de software en Python.
+- Razonamiento paso a paso y seguimiento de instrucciones limpias.
+- Busqueda web automatizada mediante emision de etiquetas search con la consulta.
+- Seguridad anti-alucinacion offline: rechaza adivinar cuando la busqueda no esta accesible.
+- Soporte multilingue documentado para ingles y arabe.
+- Soporte de tool calling mediante el esquema de etiquetas search (no se documenta function calling generico adicional).
+- Capacidad de agentes de un solo paso para recuperacion de informacion en vivo.
+- Razonamiento matematico basico, con varianza reconocida en problemas aritmeticos de varios pasos.
+- No se documentan capacidades de vision ni audio.
 
 ## Casos de uso
 
-- Asistente de codigo en local para equipos con GPUs de 8 GB: el checkpoint 4-bit NF4 permite cargar el modelo en una RTX 5060 Laptop o similar y generar funciones Python sin conexion, con un throughput medido de 18,79 tok/s en tareas de programacion dinamica.
-- Chat bilingue arabe-ingles en entornos con requisitos de soberania de datos: al ejecutarse en local y bajo Apache 2.0, encaja en despliegues donde no se permite enviar consultas a APIs externas.
-- Agente con busqueda web acotada: el script `zaqeris_7b_chat_search.py` permite interceptar las etiquetas `<search>` y devolver resultados de un buscador, de modo que el modelo responda a preguntas de actualidad sin alucinar cuando la busqueda falla.
-- Prototipado rapido de asistentes conversacionales: la plantilla ChatML y la integracion directa con `transformers` permiten montar un chatbot multi-turno en pocas lineas de codigo.
-- Generacion de codigo en pipelines de desarrollo: util como autocompletado o generador de funciones en estaciones de trabajo con GPU modesta, sin depender de servicios en la nube.
-- Educacion y tutoria en arabe: explicaciones paso a paso de conceptos de programacion y matematicas, con la salvedad de verificar calculos aritmeticos complejos.
-- Evaluacion de tecnicas de compresion: el checkpoint sirve como caso de estudio de poda estructurada, permutacion de neuronas y rotaciones de gauge aplicadas a un modelo Qwen2 de 7B.
+- Asistente de programacion en local: el modelo genera funciones Python y resuelve tareas de ingenieria de software en un equipo de consumo gracias a sus 5.4 GB de pesos en 4 bits, sin necesidad de GPU de datacenter.
+- Chatbot con recuperacion en vivo: al pedirle datos actuales emite una etiqueta search que un orquestador externo ejecuta contra un motor de busqueda, devolviendo la respuesta aumentada; adecuado para asistentes de noticias o consultas de estado.
+- Atencion al cliente bilingue ingles-arabe: cubre conversaciones multi-turno en ambos idiomas con el tokenizador Qwen2 de 152064 tokens, util para mercados de Oriente Medio.
+- Generacion de codigo en pipelines de CI/CD: puede integrarse como paso de sugerencia o revision de parches en Python, con la salvedad de que la calidad depende del modelo base y de la compresion aplicada.
+- Prototipado de agentes con busqueda: el script `zaqeris_7b_chat_search.py` incluido en el repositorio sirve como base para construir bucles de agente con ejecucion real de la herramienta search.
+- Despliegue en entornos con restricciones de memoria: la cuantizacion NF4 permite ejecutar el modelo en GPUs de 8 GB o en CPU con bitsandbytes, adecuado para demos y evaluaciones rapidas.
+- Educacion y tutoria tecnica en arabe e ingles: explicacion de conceptos de programacion y matematicas con verificacion manual de calculos criticos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El `model-index` de la model card contiene una lista de resultados vacia.
-
-Los unicos datos de rendimiento declarados por el autor son de inferencia, no de calidad:
-
-| Metrica | Valor | Condiciones |
-|---|---|---|
-| VRAM de carga | 4,992 GiB | RTX 5060 Laptop GPU, 8 GB, 4-bit NF4, sin offloading |
-| Throughput de decodificacion | 14-19 tok/s | Kernels nativos de bitsandbytes 4-bit |
-| Throughput en codigo Python (DP) | 18,79 tok/s | Tarea de programacion dinamica |
+El bloque model-index de la model card declara el modelo ZAQERIS-7B con una lista de resultados vacia. No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 4,99 GiB en 4-bit NF4 con doble cuantizacion, segun la verificacion del autor en una RTX 5060 Laptop GPU de 8 GB.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM. Verificada en RTX 5060 Laptop; por capacidad de memoria son compatibles RTX 3060 Ti, RTX 4060 Ti, RTX 4070, RTX 5060 y superiores, asi como A100 y H100 con margen amplio.
-- GPU de consumo: si, cabe en GPUs consumer de 8 GB o mas. No se ha verificado en GPUs de 6 GB ni en configuraciones con offloading.
-- Despliegue: la via documentada es `transformers` con `bitsandbytes` y `accelerate` (`device_map="auto"`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y al distribuirse solo en 4-bit NF4 no hay pesos GGUF publicados.
-- Latencia y throughput: 14-19 tok/s de decodificacion en la RTX 5060 Laptop; 18,79 tok/s en generacion de codigo Python. No se publican datos de latencia de prefill ni de throughput en lote.
+- VRAM estimada para inferencia: aproximadamente 5-6 GB con la cuantizacion 4-bit NF4 incluida, mas overhead de activaciones y cache KV segun la longitud de contexto.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A100 y H100 para despliegues de mayor concurrencia.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM.
+- Opciones de despliegue: transformers con bitsandbytes y accelerate (soporte nativo documentado); vLLM, llama.cpp, Ollama y TGI no estan confirmados en la informacion proporcionada.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion distribuida | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|---|
-| ZAQERIS-7B | Clase 7B | No disponible | 4-bit NF4 (bitsandbytes) | ar, en | Apache 2.0 | Busqueda web integrada via `<search>`; sin benchmarks publicados |
-| Qwen2-7B | 7B | 131.072 tokens (Qwen2-7B-Instruct) | FP16/BF16, GGUF, AWQ, GPTQ | Multiidioma, con arabe | Apache 2.0 | Modelo base de referencia; benchmarks publicados por el autor original |
-| Mistral-7B-Instruct | 7B | 32.768 tokens | FP16/BF16, GGUF, AWQ, GPTQ | Principalmente en, fr | Apache 2.0 | Amplio ecosistema de despliegue (vLLM, llama.cpp, Ollama) |
-| Llama-3.1-8B-Instruct | 8B | 131.072 tokens | FP16/BF16, GGUF, AWQ, GPTQ | Multiidioma | Llama 3.1 Community License | Requiere aceptar licencia; no es Apache 2.0 |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| ZAQERIS-7B | 7.23B (4-bit NF4) | no disponible | Apache-2.0 | Hugging Face (282 descargas) | Derivado comprimido de Qwen2.5-Coder-7B-Instruct con busqueda integrada |
+| Qwen/Qwen2.5-Coder-7B-Instruct | 7.62B | 32.768 tokens (segun documentacion upstream, a verificar) | Apache-2.0 | Hugging Face | Modelo base sin comprimir; referencia de calidad |
+| Qwen/Qwen2.5-Coder-1.5B-Instruct | 1.5B | 32.768 tokens (segun documentacion upstream, a verificar) | Apache-2.0 | Hugging Face | Alternativa mas ligera para hardware muy limitado |
 
-La comparativa se limita a parametros, contexto, licencia y formato, ya que ZAQERIS-7B no publica resultados de benchmarks que permitan contrastar calidad. La diferencia practica mas relevante es la distribucion exclusiva en 4-bit NF4, que reduce el ecosistema de herramientas compatible frente a los formatos GGUF de las alternativas.
+La comparativa con otros modelos de 7B no derivados de Qwen no se incluye por no disponer de datos de rendimiento del modelo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de calidad frente al modelo base ni frente a alternativas, por lo que la eleccion en produccion debe basarse en evaluacion propia.
-- El autor advierte que los problemas aritmeticos de varios pasos pueden presentar varianza; es necesario verificar los calculos numericos criticos.
-- Solo se distribuye en 4-bit NF4: no hay checkpoint en FP16/BF16 ni pesos GGUF, lo que limita el uso con llama.cpp, Ollama o vLLM y complica el ajuste fino.
-- Idiomas declarados: arabe e ingles. No se garantiza un rendimiento adecuado en castellano u otros idiomas.
-- Longitud de contexto no especificada: no es posible planificar casos de uso con documentos largos sin medirla empiricamente.
-- Las transformaciones arquitectonicas descritas (poda, permutacion de neuronas, rotaciones de gauge) no van acompanadas de metricas de degradacion, por lo que se desconoce la perdida de calidad respecto al checkpoint original.
-- Riesgo de alucinacion en hechos: la politica anti-alucinacion solo cubre el escenario de fallo de la busqueda; fuera de ese caso persiste el riesgo habitual de un modelo de 7B.
-- Sesgos: no se documenta ningun proceso de evaluacion de sesgos ni de alineacion mas alla del entrenamiento para la herramienta de busqueda.
-- Licencia Apache 2.0: permite uso comercial, pero al derivar de Qwen2 conviene revisar las obligaciones de atribucion del modelo base.
-- Modelo con 0 descargas y 0 likes en el momento de la ficha: no hay validacion independiente de la comunidad.
+- La model card reconoce varianza en problemas aritmeticos de varios pasos; se recomienda verificar manualmente cualquier calculo numerico critico.
+- La compresion agresiva (poda de capa, poda MLP y cuantizacion 4-bit) puede degradar la calidad respecto al modelo base Qwen2.5-Coder-7B-Instruct; no se aportan mediciones del delta.
+- Solo se documentan ingles y arabe como idiomas soportados; el rendimiento en castellano no esta verificado.
+- La longitud de contexto no se especifica en la ficha; no debe asumirse la del modelo base sin comprobacion.
+- El mecanismo de busqueda depende de un orquestador externo que ejecute las etiquetas search; el modelo por si solo no accede a internet.
+- La licencia Apache-2.0 permite uso comercial, pero se mantienen las atribuciones al modelo base de Alibaba Cloud y debe citarse el informe tecnico de Qwen2.5-Coder.
+- El modelo tiene 0 likes y 282 descargas en el momento de la consulta, lo que indica validacion comunitaria muy limitada; conviene evaluarlo en el caso de uso concreto antes de produccion.
+- La correccion de procedencia de noviembre de 2026 sugiere que versiones anteriores de la ficha contenian afirmaciones inexactas; conviene contrastar cualquier dato de la model card con pruebas propias.
 
 ## Enlaces
 
-- [Hugging Face: ZAQERIS/ZAQERIS-7B](https://huggingface.co/ZAQERIS/ZAQERIS-7B)
-- [Script de chat con busqueda: zaqeris_7b_chat_search.py](https://huggingface.co/ZAQERIS/ZAQERIS-7B/blob/main/zaqeris_7b_chat_search.py)
-- [Licencia Apache 2.0](https://huggingface.co/ZAQERIS/ZAQERIS-7B/blob/main/LICENSE)
+- Modelo en Hugging Face: https://huggingface.co/ZAQERIS/ZAQERIS-7B
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
+- Informe tecnico de Qwen2.5-Coder: https://arxiv.org/abs/2409.12186
+- Script de busqueda interactiva: https://huggingface.co/ZAQERIS/ZAQERIS-7B/blob/main/zaqeris_7b_chat_search.py

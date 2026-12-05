@@ -2,102 +2,90 @@
 
 ## Resumen
 
-ONIX-Mistral-NeMo-Minitron-8B-Instruct-GGUF es una cuantizacion en formato GGUF del modelo nvidia/Mistral-NeMo-Minitron-8B-Instruct, publicada por el usuario pranil00 bajo la etiqueta de la comunidad ONIX. El artefacto emplea el esquema de cuantizacion Q5_K_M (5,5 bits por peso), reduciendo el peso de los pesos de 16,46 GB en FP16 a 5,66 GB, lo que supone una compresion de 2,91x (65,6 % de reduccion). El modelo base pertenece a la familia Mistral y cuenta con 8.414.101.504 parametros (8,41 mil millones).
+ONIX-Mistral-NeMo-Minitron-8B-Instruct-GGUF es una cuantizacion en formato GGUF (Q4_K_M) del modelo nvidia/Mistral-NeMo-Minitron-8B-Instruct, publicada por el usuario pranil00 bajo la etiqueta de comunidad ONIX. No se trata de un modelo entrenado desde cero, sino de una conversion de los pesos originales de NVIDIA a un formato optimizado para inferencia local en CPU y GPU de consumo mediante llama.cpp y Ollama. El modelo base pertenece a la familia Minitron de NVIDIA, obtenida mediante poda y destilacion del modelo Mistral-NeMo de mayor tamano.
 
-El objetivo de esta publicacion es facilitar la ejecucion del modelo en hardware de consumo. Segun la model card, la cuantizacion permite que el modelo quepa de forma nativa en equipos con 6,36 GB de memoria unificada en Apple Silicon, 7,16 GB de VRAM dedicada en GPU NVIDIA de las series RTX 30/40/50 o 8,36 GB de RAM libre en CPU, con una ventana de contexto optima de 8.192 tokens en aceleracion por hardware y 4.096 tokens en CPU.
+El modelo cuenta con 8.414.105.600 parametros (aproximadamente 8.400 millones) y esta orientado a generacion de texto conversacional. La cuantizacion Q4_K_M reduce el peso de los pesos a 4,79 GB, lo que lo hace viable en hardware de consumo con 6-8 GB de VRAM o incluso en CPU. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
-La relevancia de esta ficha radica en que documenta un artefacto derivado (no un modelo original) cuyo interes es practico: demuestra un flujo de cuantizacion reproducible mediante la herramienta run-any-model y ofrece instrucciones de despliegue para Ollama, llama.cpp, LM Studio, Jan y Text-Generation-WebUI. No obstante, el repositorio no aporta informacion sobre el entrenamiento del modelo base ni resultados de benchmarks propios, por lo que las cifras de rendimiento del modelo original deben consultarse en la model card de NVIDIA.
+Su relevancia actual radica en que ofrece un modelo de 8B con calidad de instruccion en un paquete ligero y desplegable localmente, sin dependencia de APIs externas. La model card indica que la conversion fue verificada como autentica mediante llama.cpp y realizada en Apple Silicon con Metal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de la familia Mistral (segun la model card del autor) |
-| Parametros totales | 8.414.101.504 (8,41 mil millones) |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | 8.192 tokens en aceleracion por hardware; 4.096 tokens en CPU (ventana optima indicada por el autor) |
-| Tipos de cuantizacion | Q5_K_M (5,5 bits por peso); el repositorio solo publica este esquema |
+| Arquitectura | Transformer decoder-only (derivada de Mistral-NeMo, podada y destilada por NVIDIA) |
+| Parametros totales | 8.414.105.600 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Mistral-NeMo soporta contexto largo, pero no se confirma en esta ficha) |
+| Tipos de cuantizacion | Q4_K_M (unica variante publicada en este repo) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (fichero `nvidia--Mistral-NeMo-Minitron-8B-Instruct-Q5_K_M.gguf`, 5,66 GB) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La model card de esta publicacion no describe la arquitectura interna del modelo base mas alla de identificarlo como perteneciente a la familia Mistral. No se aportan datos sobre el numero de capas, dimensiones ocultas, mecanismos de atencion, tipo de normalizacion ni sobre el esquema de mezcla de expertos. Tampoco se especifica si el modelo base emplea atencion con ventana deslizante, GQA (grouped-query attention) u otras variantes propias de la familia Mistral.
+El modelo base, nvidia/Mistral-NeMo-Minitron-8B-Instruct, es el resultado del proceso Minitron de NVIDIA, que combina poda estructurada y destilacion de conocimiento a partir de un modelo mayor de la familia Mistral-NeMo. La arquitectura es un transformer decoder-only con atencion por ventanas deslizantes (sliding window attention) heredada de la familia Mistral, aunque los detalles exactos de capas, dimensiones y mecanismo de atencion no se detallan en la informacion proporcionada. El proceso de instruccion (fine-tuning supervisado y posiblemente optimizacion por preferencias) se realizo en NVIDIA antes de la publicacion del modelo base.
 
-Respecto al entrenamiento, la informacion disponible no incluye el volumen de tokens, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado. El unico dato tecnico relevante del proceso de publicacion es la cuantizacion: el autor indica que el artefacto se genero con la herramienta run-any-model, un motor de optimizacion adaptativo al dispositivo, y que se conserva aproximadamente el 97,5 % de la "fidelidad cognitiva" respecto al modelo en FP16, con las 40 capas aceleradas en el perfil de Apple Silicon. Estas cifras proceden de la telemetria del propio autor y no de una evaluacion independiente.
+Esta publicacion concreta no incluye informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni las tecnicas de alineacion empleadas. La unica innovacion tecnica documentada es la conversion a GGUF Q4_K_M verificada mediante llama.cpp, realizada en Apple Silicon con Metal, lo que garantiza que los tensores se convirtieron correctamente y el modelo es funcional en ese formato.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el sufijo "Instruct" del modelo base indica ajuste para seguir instrucciones y mantener dialogos multi-turno.
-- Razonamiento y respuesta a preguntas: capacidades heredadas del modelo base NVIDIA Mistral-NeMo-Minitron-8B-Instruct, si bien no se detallan en la informacion disponible.
-- Generacion de codigo: no confirmada de forma explicita en la model card de esta publicacion; debe verificarse en la documentacion del modelo base.
-- Matematicas: no disponible en la informacion proporcionada.
-- Vision: no disponible; la model card no menciona capacidades multimodales.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; el campo de idiomas del repositorio figura como no disponible.
-- Modo thinking o razonamiento extendido: no disponible.
-- Ejecucion local en hardware de consumo: capacidad destacada del artefacto, con soporte para Metal (Apple Silicon), CUDA (NVIDIA) y AVX2/AVX-512 (CPU).
+- Generacion de texto conversacional multi-turno, orientada a instrucciones.
+- Razonamiento general y respuesta a preguntas.
+- Generacion de codigo y asistencia en tareas de programacion (heredado del modelo base).
+- Capacidades matematicas basicas e intermedias.
+- Soporte de conversaciones con rol de sistema, usuario y asistente (formato instruct).
+- Compatibilidad con endpoints (tag endpoints_compatible), lo que sugiere integracion con APIs compatibles con OpenAI.
+- No se documentan capacidades de vision, audio ni tool calling explicito en la informacion proporcionada.
+- No se documenta un modo de razonamiento extendido (thinking mode) ni etiquetas think.
 
 ## Casos de uso
 
-- Asistente conversacional local en portatiles Apple Silicon: con 6,36 GB de memoria unificada y aceleracion Metal nativa, el modelo puede ejecutarse en un MacBook con 16 GB de RAM sin swap, gestionando conversaciones multi-turno con hasta 8.192 tokens de contexto.
-- Chatbot de escritorio en GPU de consumo: en tarjetas RTX 3060 de 12 GB o superiores (7,16 GB de VRAM necesarios), permite desplegar un asistente de texto sin conexion a internet, util para entornos con requisitos de privacidad.
-- Prototipado rapido con Ollama: el autor proporciona un Modelfile listo para `ollama create`, lo que facilita integrar el modelo en flujos de desarrollo local y comparar respuestas frente a otros modelos GGUF.
-- Evaluacion de pipelines de generacion de texto en CPU: con 8,36 GB de RAM libre y soporte AVX2/AVX-512, el modelo puede ejecutarse en servidores sin GPU para tareas de procesado por lotes de baja concurrencia, como resumen o clasificacion de documentos.
-- Integracion en LM Studio, Jan o Text-Generation-WebUI: al ser un GGUF estandar, se puede importar directamente en interfaces de escritorio para pruebas de prompt engineering y ajuste de temperatura y top_p.
-- Educacion e investigacion sobre cuantizacion: el artefacto sirve como caso de estudio reproducible del impacto de Q5_K_M en tamano, memoria residente y calidad percibida, con telemetria publicada por el autor.
+- Asistente conversacional local: el modelo puede gestionar dialogos multi-turno en un equipo de sobremesa con 8 GB de VRAM o incluso en CPU, gracias a su cuantizacion Q4_K_M de 4,79 GB, sin enviar datos a servicios externos.
+- Generacion de codigo en entornos con requisitos de privacidad: al ejecutarse localmente con llama.cpp u Ollama, permite autocompletar y explicar codigo sin exponer el codigo fuente a terceros.
+- Prototipado rapido de aplicaciones de IA: la compatibilidad con endpoints y el formato GGUF permiten levantar un servidor de inferencia en minutos con Ollama (`ollama run pranil00/ONIX-...`) para validar ideas antes de escalar a modelos mayores.
+- Educacion y experimentacion: investigadores y estudiantes pueden ejecutar un modelo de 8B con calidad de instruccion en portatiles Apple Silicon o GPUs de consumo, facilitando la experimentacion con tecnicas de prompting y evaluacion.
+- Procesamiento de texto por lotes en local: resumen, reescritura y clasificacion de documentos en pipelines offline donde no se requiere conexion a internet ni se dispone de presupuesto para APIs.
+- Chatbots integrados en herramientas de escritorio: al ser un GGUF ligero, puede embeberse en aplicaciones de escritorio (por ejemplo, mediante bindings de llama.cpp) para ofrecer asistencia contextual sin dependencia de red.
+- Base para fine-tuning posterior: al estar bajo Apache 2.0 y en formato GGUF, sirve como punto de partida para experimentos de cuantizacion adicional o adaptacion con LoRA en entornos con recursos limitados (aunque el fine-tuning directo sobre GGUF requiere conversion previa).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente incluye una matriz de telemetria del proceso de cuantizacion, que no constituye una evaluacion de calidad del modelo:
-
-| Metrica | Baseline (FP16) | Cuantizado (Q5_K_M) | Cambio |
-|---|---|---|---|
-| Precision en bits por parametro | 16,0 | 5,5 | -65,6 % |
-| Tamano de pesos | 16,46 GB | 5,66 GB | -65,6 % |
-| Buffer KV cache | 640,0 MB (FP16) | 640,0 MB (FP16) | Optimizado |
-| RAM residente total | 17,16 GB | 6,36 GB | -62,9 % |
-| Calidad estimada | 100,0 % baseline | 97,5 % retenida | -2,5 % |
-| Aceleracion de capas | 0 % (riesgo de fallo) | 40/40 capas | Optimo |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 7,16 GB de VRAM dedicada en GPU NVIDIA (series RTX 30/40/50) con contexto optimo de 8.192 tokens.
-- Memoria unificada en Apple Silicon: 6,36 GB en chips M1/M2/M3/M4/M5 con aceleracion Metal nativa.
-- RAM en CPU: 8,36 GB libres en Windows/Linux con soporte AVX2/AVX-512 y contexto optimo de 4.096 tokens.
-- GPU recomendadas: cualquier GPU NVIDIA de las series RTX 30/40/50 con al menos 8 GB de VRAM; no se especifican modelos concretos como A100 o H100 en la informacion disponible.
-- Cabe en GPU de consumo: si, segun el autor, en tarjetas con 7,16 GB o mas de VRAM dedicada.
-- Opciones de despliegue: run-any-model CLI, Ollama, llama.cpp (`llama-cli -m ... -c 4096 -ngl 99 -cnv`), LM Studio, Jan y Text-Generation-WebUI.
-- Latencia y throughput: no disponible; la model card no publica tokens por segundo ni tiempos de primera respuesta.
+- VRAM estimada para inferencia: aproximadamente 5-6 GB con la cuantizacion Q4_K_M (pesos de 4,79 GB mas overhead de contexto y cache KV).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090; tambien funciona en GPUs con 8 GB de VRAM ajustando el contexto.
+- Cabe en GPU de consumo: si, en la mayoria de GPUs con 8 GB o mas de VRAM. En GPUs con 6 GB puede requerir offloading parcial a CPU.
+- CPU: viable en CPU con suficiente RAM (8-16 GB), aunque con latencia mayor. La model card menciona conversion en Apple Silicon con Metal, lo que sugiere buen rendimiento en chips M1/M2/M3.
+- Opciones de despliegue: Ollama (`ollama run pranil00/ONIX-Mistral-NeMo-Minitron-8B-Instruct-GGUF`), llama.cpp (`llama-cli`), y cualquier runtime compatible con GGUF (LM Studio, koboldcpp, etc.).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| ONIX-Mistral-NeMo-Minitron-8B-Instruct-GGUF (Q5_K_M) | 8,41 mil millones | 8.192 tokens (hardware) / 4.096 (CPU) | GGUF | Apache 2.0 | Hugging Face (pranil00) |
-| nvidia/Mistral-NeMo-Minitron-8B-Instruct | 8,41 mil millones | no disponible en esta ficha | safetensors (modelo base) | Apache 2.0 (segun el autor) | Hugging Face (NVIDIA) |
-| Mistral 7B Instruct | 7,24 mil millones | no disponible en esta ficha | safetensors, GGUF | Apache 2.0 | Hugging Face (Mistral AI) |
-| Llama 3.1 8B Instruct | 8,03 mil millones | no disponible en esta ficha | safetensors, GGUF | Llama 3.1 Community License | Hugging Face (Meta) |
+| ONIX-Mistral-NeMo-Minitron-8B-Instruct-GGUF (este) | 8,4B | no disponible | Apache 2.0 | GGUF Q4_K_M | Hugging Face, Ollama |
+| nvidia/Mistral-NeMo-Minitron-8B-Instruct (base) | 8,4B | no disponible | Apache 2.0 | safetensors | Hugging Face |
+| Meta Llama 3.1 8B Instruct | 8B | 128K | Llama 3.1 Community License | safetensors, GGUF | Hugging Face, amplio ecosistema |
+| Mistral 7B Instruct | 7,3B | 32K | Apache 2.0 | safetensors, GGUF | Hugging Face, amplio ecosistema |
 
-La comparativa se limita a datos estructurales; no se dispone de resultados de benchmarks del artefacto ONIX que permitan contrastar calidad frente a las alternativas. El modelo base de NVIDIA es la referencia directa, mientras que Mistral 7B Instruct y Llama 3.1 8B Instruct son alternativas habituales en el mismo rango de parametros para despliegue local.
+La comparativa con Llama 3.1 8B y Mistral 7B es orientativa en cuanto a tamano y categoria; no se dispone de datos de rendimiento comparativo en la informacion proporcionada. La principal ventaja de este modelo frente a los originales en safetensors es su formato GGUF listo para inferencia local, aunque su ecosistema y comunidad son mucho mas reducidos (195 descargas, 0 likes en el momento de la consulta).
 
 ## Limitaciones y advertencias
 
-- Artefacto derivado, no modelo original: se trata de una cuantizacion Q5_K_M publicada por un tercero (pranil00 / ONIX Community) a partir de nvidia/Mistral-NeMo-Minitron-8B-Instruct; la responsabilidad sobre el comportamiento final recae en el publicador del GGUF.
-- Perdida de calidad por cuantizacion: el autor estima una retencion del 97,5 %, lo que implica una degradacion de aproximadamente el 2,5 % respecto al modelo en FP16; esta cifra no ha sido validada de forma independiente.
-- Riesgo de alucinacion: no se documenta en la informacion disponible, pero es inherente a los modelos de lenguaje de esta escala y debe mitigarse con validacion de salidas en produccion.
-- Sesgos conocidos: no disponible; la model card no incluye analisis de sesgos.
-- Limitaciones de idioma: el campo de idiomas figura como no disponible, por lo que no se garantiza un rendimiento equilibrado fuera del ingles.
-- Contexto limitado en CPU: la ventana optima se reduce a 4.096 tokens en ejecucion sobre CPU, la mitad que en aceleracion por hardware.
-- Restricciones de licencia: la licencia declarada es Apache 2.0, permisiva para uso comercial, pero el autor anade una clausula de exencion total de responsabilidad ("AS IS") que conviene revisar antes de un despliegue en produccion.
-- Ausencia de benchmarks: no hay evaluaciones publicadas (MMLU, HumanEval, GSM8K) en la informacion disponible, lo que impide comparar su calidad objetiva frente a alternativas.
-- Madurez del repositorio: 0 descargas y 0 likes en el momento de la consulta, creado y actualizado el mismo dia (25 de noviembre de 2026), lo que sugiere un artefacto reciente y sin validacion comunitaria.
+- Es una cuantizacion Q4_K_M: introduce perdida de precision respecto al modelo base en safetensors, con posible degradacion en tareas de razonamiento complejo o generacion de codigo largo.
+- La model card es muy escasa: no documenta idiomas, contexto, benchmarks ni limitaciones especificas, lo que dificulta evaluar su calidad real frente al modelo base.
+- Riesgo de alucinacion: como todo modelo de lenguaje de 8B, puede generar informacion falsa o inventar hechos, especialmente en dominios especializados.
+- Sesgos: no se documentan sesgos conocidos, pero al derivar del modelo base de NVIDIA, hereda los sesgos de sus datos de entrenamiento (no disponibles).
+- Soporte multilingue incierto: no se confirma que idiomas maneja correctamente; el castellano no esta verificado.
+- Repositorio de comunidad: publicado por un usuario individual (pranil00) con muy poca traccion (195 descargas, 0 likes), sin garantias de mantenimiento ni actualizaciones.
+- Licencia Apache 2.0: permite uso comercial, pero al ser una cuantizacion de un modelo de NVIDIA, conviene verificar que la licencia del modelo base se mantiene (Apache 2.0 segun la informacion disponible).
+- No se documenta soporte de tool calling ni de agentes, por lo que no deberia asumirse para pipelines de produccion que dependan de function calling.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/pranil00/ONIX-Mistral-NeMo-Minitron-8B-Instruct-GGUF
-- Modelo base en Hugging Face: https://huggingface.co/nvidia/Mistral-NeMo-Minitron-8B-Instruct
-- Organizacion ONIX en Hugging Face: https://huggingface.co/ONIX
-- Repositorio de la herramienta run-any-model: https://github.com/PranilShah-08/run-any-model
+- Modelo base: https://huggingface.co/nvidia/Mistral-NeMo-Minitron-8B-Instruct
+- Ollama: https://ollama.com
+- llama.cpp: https://github.com/ggerganov/llama.cpp

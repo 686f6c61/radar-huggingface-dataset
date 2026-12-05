@@ -2,50 +2,51 @@
 
 ## Resumen
 
-MOSS-Image-Real-Persons es un adaptador LoRA de tipo text-to-image publicado por el usuario olob0 en Hugging Face, disenado para especializar el modelo base OpenMOSS-Team/MOSS-Image-Base en la generacion de fotografias hiperrealistas de personas. El adaptador esta entrenado para reproducir escenas cotidianas con personas de distintas edades, tonos de piel y contextos (autorretratos, interiores domesticos, comercios, transporte publico), con un enfasis claro en la textura fotografica y la iluminacion natural.
+MOSS-Image-Real-Persons es un adaptador LoRA de texto a imagen desarrollado por el usuario olob0, diseñado para ajustar el modelo base MOSS-Image-Base (de OpenMOSS-Team) hacia la generación fotorrealista de personas en escenas cotidianas. El adaptador está especializado en retratos y selfies de personas reales en contextos como interiores domésticos, comercios, playas, gasolineras o barbacoas, con atención explícita a detalles de piel, iluminación natural y composición fotográfica.
 
-El modelo se distribuye como un LoRA compatible con la libreria diffusers, con un tamano de repositorio de aproximadamente 0,2 GB, lo que corresponde a los pesos del adaptador y no al modelo base completo. La licencia es CC-BY-4.0 y el unico idioma declarado es el ingles, lo que limita los prompts a ese idioma. El modelo base es MOSS-Image-Base, del equipo OpenMOSS.
+El modelo se distribuye como un LoRA de diffusers (0,2 GB) con licencia CC-BY-4.0 y está etiquetado para inglés. Su relevancia actual radica en que cubre un nicho muy concreto: la generación de imágenes de personas con apariencia realista y diversa (distintos tonos de piel, edades, complexiones y contextos), un caso de uso frecuente en publicidad, prototipado y contenido sintético donde los modelos base genéricos suelen producir resultados demasiado "de estudio".
 
-Su relevancia actual radica en la demanda de herramientas de generacion de imagenes fotorrealistas de personas para prototipado creativo, previsualizacion de contenido y generacion de material grafico, aunque su adopcion es practicamente nula en el momento de la ficha (0 descargas y 0 likes), lo que sugiere un modelo recien publicado y sin validacion comunitaria.
+No se dispone de información pública sobre el número de parámetros del adaptador, el número de pasos de entrenamiento ni la composición exacta del dataset utilizado para el ajuste.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo de difusion MOSS-Image-Base |
-| Parametros totales | no disponible |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusión MOSS-Image-Base |
+| Parametros totales | no disponible (repo de 0,2 GB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no disponible (modelo de texto a imagen; no aplica ventana de contexto de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
+| Idiomas soportados | inglés (en) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | pesos de diffusers (safetensors, segun el ecosistema diffusers); no confirmado explicitamente en la model card |
+| Formato de pesos | safetensors (diffusers / LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de difusion que modifica el comportamiento del modelo base MOSS-Image-Base, un modelo text-to-image de la familia MOSS. La model card no detalla la arquitectura interna del modelo base (si es un UNet clasico o un transformer de difusion), ni el numero de parametros del adaptador, ni el rango del LoRA. Tampoco se especifica el dataset de entrenamiento, el numero de pasos, la resolucion de entrenamiento ni si se aplicaron tecnicas como DPO o RLHF.
+El adaptador es un LoRA que se aplica sobre MOSS-Image-Base, un modelo de difusión texto a imagen de OpenMOSS-Team. La arquitectura subyacente es por tanto la del modelo base (difusión latente con codificador de texto), y el LoRA introduce matrices de bajo rango en las capas de atención y proyección para desplazar la distribución de salida hacia el fotorrealismo de personas.
 
-Por los ejemplos incluidos en la model card (autorretratos en espejo, escenas de barberia, autobus, taller mecanico, playa, hogar, mercado, gimnasio y coche), se deduce que el entrenamiento se centro en escenas fotograficas realistas con personas de diversa apariencia, con prompts muy descriptivos que incluyen detalles de iluminacion, vestuario y entorno. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o attention linear.
+No se han publicado detalles sobre el número de imágenes de entrenamiento, la composición del dataset, el rango del LoRA, la tasa de aprendizaje ni si se emplearon técnicas de regularización o captions estructurados. Las imágenes de ejemplo de la model card muestran prompts muy detallados con descripciones de rasgos físicos, ropa, iluminación y entorno, lo que sugiere un entrenamiento orientado a captions largos y descriptivos.
 
 ## Capacidades
 
-- Generacion de imagenes fotorrealistas de personas a partir de prompts de texto en ingles.
-- Especializacion en escenas cotidianas: autorretratos, interiores domesticos, comercios, transporte publico, espacios exteriores.
-- Control fino de atributos de persona: edad, tono de piel, peinado, barba, vestuario, expresion facial.
-- Control de iluminacion y entorno mediante descripciones textuales detalladas (luz fluorescente, luz de lampara, luz natural, etc.).
-- Generacion de grupos de personas y escenas con multiples sujetos.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no aplica a un modelo de difusion).
-- Capacidad multilingue limitada al ingles segun los metadatos.
+- Generación de imágenes fotorrealistas de personas en escenas cotidianas (selfies, retratos, grupos de amigos).
+- Control fino mediante prompts descriptivos: tono de piel, edad, peinado, ropa, expresión y contexto.
+- Representación de diversidad física: distintos tonos de piel, complexiones, edades y estilos.
+- Reproducción de iluminación realista: luz natural, luz de interior, flash de móvil, luces de neón o cadenas de bombillas.
+- Composición de escenas con múltiples sujetos y elementos de fondo coherentes (comercios, playas, barbacoas, gasolineras).
+- Especialización en estética de fotografía amateur y de móvil, no de estudio.
+- Soporte de prompts en inglés.
+- No se documenta soporte de tool calling, agentes ni modos de razonamiento (no aplica a un modelo de imagen).
 
 ## Casos de uso
 
-- Prototipado de personajes para narrativa o publicidad: el adaptador permite generar retratos y escenas cotidianas con personas de perfiles diversos, util para maquetas y presentaciones internas antes de contratar fotografia real.
-- Generacion de material grafico para campanas de marketing inclusivo: la variedad de tonos de piel, edades y contextos en los ejemplos sugiere utilidad para crear imagenes representativas de colectivos diversos.
-- Previsualizacion de escenarios para guiones audiovisuales: se pueden generar planos de referencia (barberia, autobus, taller, playa) para discutir direccion de arte.
-- Creacion de avatares y retratos ficticios para videojuegos o aplicaciones: el modelo produce retratos realistas con expresiones y vestuario controlables por prompt.
-- Generacion de imagenes para pruebas de interfaz y diseno de producto: escenas con personas usando objetos o en entornos concretos para validar layouts.
-- Contenido editorial ilustrativo: imagenes de estilo fotografico para articulos, blogs o redes, siempre que se respete la licencia CC-BY-4.0 y se atribuya.
-- Experimentacion en investigacion sobre sesgos y realismo en difusion: el adaptador y sus ejemplos permiten estudiar la representacion de personas en modelos text-to-image.
+- Prototipado de campañas publicitarias: generar imágenes de personas diversas en contextos cotidianos para maquetas de anuncios antes de la producción fotográfica real.
+- Contenido para redes sociales: crear selfies y escenas de grupo sintéticas para pruebas de concepto de marcas o agencias.
+- Diseño de personajes para narrativa visual: generar retratos coherentes de personajes en distintos entornos (mercado, gimnasio, playa) para storyboards.
+- Pruebas de UX en aplicaciones de fotografía: disponer de imágenes de referencia realistas para validar interfaces de edición o filtros.
+- Generación de datasets sintéticos: producir imágenes de personas en escenas cotidianas para aumentar datasets de visión por computador, con la cautela de sesgos y licencia.
+- Ilustración editorial: generar escenas costumbristas (vendedor ambulante, mercado, barbacoa) para artículos o blogs.
+- Investigación en generación de imágenes: estudiar el efecto de un LoRA de realismo sobre un modelo base de difusión y comparar distribuciones de salida.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +54,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card; depende del modelo base MOSS-Image-Base, no del adaptador (0,2 GB).
-- GPU recomendadas: no disponible; el adaptador es ligero pero requiere cargar el modelo base completo.
-- Compatibilidad con GPU de consumo: no confirmada; depende del modelo base y de la cuantizacion aplicada.
-- Opciones de despliegue: diffusers (libreria declarada); no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a difusion de la misma forma).
+- VRAM estimada: no disponible de forma específica; al ser un LoRA de 0,2 GB sobre MOSS-Image-Base, los requisitos dependen del modelo base y de la resolución de generación.
+- GPU recomendadas: no disponible; se recomienda consultar la documentación de MOSS-Image-Base para requisitos del modelo base.
+- Compatibilidad con GPU de consumo: no confirmada; depende del modelo base y de la cuantización aplicada.
+- Opciones de despliegue: diffusers (librería declarada en la model card); otras opciones no documentadas.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| olob0/moss-image-real-persons | LoRA sobre MOSS-Image-Base | no disponible | no disponible | CC-BY-4.0 | Hugging Face |
-| OpenMOSS-Team/MOSS-Image-Base | Modelo base text-to-image | no disponible | no disponible | no disponible | Hugging Face |
-| Otros LoRA de realismo para difusion (p. ej. adaptadores sobre SDXL) | LoRA | no disponible | no disponible | variable | Hugging Face |
-
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No disponible. No se han proporcionado datos de benchmarks ni de modelos comparables en la información recibida.
 
 ## Limitaciones y advertencias
 
-- Modelo practicamente sin adopcion (0 descargas, 0 likes) y sin validacion de la comunidad; no hay evidencia externa de calidad.
-- Solo admite prompts en ingles; los prompts en castellano pueden degradar el resultado.
-- La model card no documenta el dataset de entrenamiento, lo que impide evaluar sesgos de representacion.
-- Riesgo de alucinacion visual: puede generar anatomia incorrecta, manos deformes o incoherencias en escenas con multiples personas.
-- Licencia CC-BY-4.0: permite uso comercial con atribucion, pero conviene revisar las condiciones del modelo base MOSS-Image-Base, que pueden imponer restricciones adicionales.
-- No se documentan limitaciones de resolucion, pasos de inferencia ni pesos recomendados del LoRA.
-- Uso responsable: la generacion de personas realistas plantea riesgos de suplantacion y desinformacion; debe evitarse generar personas reales identificables.
+- El adaptador está entrenado y etiquetado únicamente para inglés; los prompts en otros idiomas pueden degradar la calidad.
+- Riesgo de sesgos en la representación de personas: aunque los ejemplos muestran diversidad, no se documenta la composición del dataset ni posibles desequilibrios.
+- Riesgo de alucinación visual: como todo modelo de difusión, puede generar anatomía incorrecta (manos, dedos, dientes) y textos ilegibles en carteles.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero debe verificarse la licencia del modelo base MOSS-Image-Base, que puede imponer condiciones adicionales.
+- No se documentan restricciones específicas de uso, pero la generación de imágenes de personas reales plantea riesgos de suplantación y deepfakes; se recomienda uso responsable.
+- El adaptador es de bajo rango y puede perder fidelidad fuera de las escenas y estilos vistos en entrenamiento.
+- No hay información sobre robustez ante prompts adversarios ni sobre filtros de seguridad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/olob0/moss-image-real-persons
 - Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 190,
+  "downloads_30d": 228,
   "trending_score": 0,
   "parameters": 18543997568,
   "parameters_human": "18.54B",
@@ -51,31 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Developer Forum | Roblox",
-      "url": "https://devforum.roblox.com/",
-      "snippet": "Chat with other creators, learn about Roblox platform updates, and report issues with the platform."
-    },
-    {
-      "title": "[Full Tutorial] How to script on Roblox | Beginners!",
-      "url": "https://devforum.roblox.com/t/full-tutorial-how-to-script-on-roblox-beginners/1991385",
-      "snippet": "Sep 20, 2022 · How do script [ Update Version], 2022/2023 Introduction Hey there! Today, I will be teaching you how to script from …"
-    },
-    {
-      "title": "【必看】【技术贴】Roblox Studio功能介绍（官方超级入门版） - 新人 …",
-      "url": "https://forum.robloxdev.cn/t/topic/767",
-      "snippet": "Apr 15, 2021 · 前言 为了方便大家更简单的了解Studio的基本功能，特别把官方提供的文档进行了分类汇总。 可以当作是一个比较基础 …"
-    },
-    {
-      "title": "国际服roblox studio怎么也登录不了？ - 讨论区 - 罗布乐思开发者论坛",
-      "url": "https://forum.robloxdev.cn/t/topic/2300",
-      "snippet": "Nov 19, 2021 · 这是一个思路，比直接用roblox stuido登录更进了一步。 步骤： 找到web端一个以前的项目，点击edit,提示需要下载 …"
-    },
-    {
-      "title": "The Basics of Roblox Studio",
-      "url": "https://devforum.roblox.com/t/the-basics-of-roblox-studio/2069034",
-      "snippet": "Dec 2, 2022 · Hello Developers! This is going to be a simple tutorial on how to work the basics of Roblox Studio, mainly for scripting. …"
-    }
-  ]
+  "sources": []
 }

@@ -2,106 +2,106 @@
 
 ## Resumen
 
-Inkling-2-Mini Turbo es una receta de servicio (serving recipe) optimizada para el modelo de lenguaje `thinkingmachines/Inkling-2-Mini` de Thinking Machines Lab, publicada por el usuario Frosty40. No se trata de un modelo nuevo entrenado desde cero, sino de un paquete de parches, kernels Triton y configuraciones de despliegue que aceleran la inferencia del checkpoint original sin modificar sus pesos. Los pesos subyacentes son los del modelo base, con licencia Apache 2.0, y el repositorio ocupa 19,8 GB.
+Inkling-2-Mini Turbo es una receta de servicio (serving recipe) para el modelo de lenguaje `thinkingmachines/Inkling-2-Mini` de Thinking Machines Lab, publicada por el desarrollador Frosty40 bajo el paraguas de OmniSpace Technologies. No es un modelo nuevo entrenado desde cero: los pesos son exactamente los del checkpoint upstream Apache-2.0 (`ed40e7da...`, 18,8 GiB), y lo que aporta el repositorio son parches de kernel Triton sin pérdida (lossless) para GPUs NVIDIA Blackwell (`sm_120` y `sm_121`), junto con una compilación preexportada del runtime Helios `flare` de NVIDIA para DGX Spark.
 
-La receta está diseñada específicamente para GPUs NVIDIA Blackwell con arquitectura `sm_120` (RTX PRO 6000) y `sm_121` (DGX Spark GB10), aprovechando sus tensor cores con escalado de bloque nativo NVFP4/MXFP8. Incluye decodificación especulativa con verificación adaptativa, kernels Triton sin pérdida de precisión y un parche al runtime Helios `flare` que añade soporte nativo de `thinking_token_budget` para el canal de razonamiento TMLv0 del modelo base.
+El objetivo es acelerar la inferencia del modelo base en hardware Blackwell aprovechando los tensor cores con escalado por bloques NVFP4/MXFP8 y decodificación especulativa (speculative decoding) con `mtp-draft-tokens`. Según la model card, en una RTX PRO 6000 Blackwell (96 GB) alcanza 252,5 tok/s en decodificación en solitario (+59,8% frente a Hyperflare estándar) y 719,4 tok/s con 8 streams concurrentes; en DGX Spark (GB10) llega a 51,73 tok/s y 6.999 tok/s de prefill en lote de 16k.
 
-Su relevancia radica en el rendimiento medido: hasta 252,5 tok/s en decodificación individual y 719,4 tok/s con 8 flujos concurrentes en una RTX PRO 6000, con mejoras de entre el 22 % y el 60 % frente a configuraciones estándar. Es, por tanto, un artefacto de infraestructura orientado a equipos que ya vayan a desplegar Inkling-2-Mini en hardware Blackwell y necesiten maximizar throughput y reducir latencia de arranque.
+Es relevante ahora porque demuestra que es posible obtener ganancias de rendimiento sustanciales en hardware de consumo/prosumer Blackwell sin tocar los pesos ni degradar la calidad (target-lossless), algo poco habitual en recetas de cuantización. El repositorio pesa 19,8 GB e incluye kernels precompilados, grafos CUDA y un manifiesto de publicación firmado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base `thinkingmachines/Inkling-2-Mini`; la receta usa runtime Helios `flare` con kernels Triton) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (el pool KV medido alcanza 3,42M tokens en RTX PRO 6000 y 2,23M en DGX Spark) |
-| Tipos de cuantizacion | NVFP4 y MXFP8 (block-scaled, tensor cores nativos Blackwell); pesos upstream sin modificar |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Pesos upstream `thinkingmachines/Inkling-2-Mini` (18,8 GiB); núcleo Flare precompilado en la rama `gb10`; parches en formato diff |
+| Arquitectura | Transformer (modelo base `thinkingmachines/Inkling-2-Mini`); receta de servicio con kernels Triton para Blackwell |
+| Parametros totales | 57.805.036 (dato real de safetensors) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible de forma explícita; la receta soporta pools KV de 3,42M tokens (RTX PRO 6000) y 2,23M tokens (DGX Spark) entre agentes |
+| Tipos de cuantizacion | NVFP4 y MXFP8 (block-scaled tensor cores); pesos upstream sin modificar; tag `8-bit` / `modelopt` |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (checkpoint upstream sin modificar) + núcleo Flare preexportado (`model.safetensors`, `deployments/`, `weights/`, `publisher.json`) |
 
 ## Arquitectura y entrenamiento
 
-Esta ficha describe una receta de servicio, no un entrenamiento. Los pesos son exactamente los del checkpoint upstream `thinkingmachines/Inkling-2-Mini` (revisión `ed40e7da625f594fc9c4990f5f66be24873c22d7`, 18,8 GiB), sin modificaciones. La contribución técnica de la receta se concentra en la capa de inferencia: kernels Triton para `sm_120`/`sm_121` que explotan NVFP4 y MXFP8 con escalado de bloque, decodificación especulativa mediante MTP (multi-token prediction) con `--mtp-draft-tokens 7` y verificación adaptativa, y compilación de CUDA graphs para reducir el arranque en frío a 9,0 s en RTX PRO 6000 y 14,0 s en DGX Spark.
+El modelo base es un transformer de 57,8 millones de parámetros publicado por Thinking Machines Lab. La receta Turbo no reentrena ni modifica los pesos: aplica dos parches sobre revisiones fijas del ecosistema Hyperflare. El primero (`frontier_v6_exact_sm12x.patch`) introduce kernels Triton lossless para `sm_120`/`sm_121` en `hyperflare-recipes` (commit `c79199b1`). El segundo (`helios_tml_thinking_budget.patch`) modifica el runtime Helios `flare` de NVIDIA (commit `84ac035c`) para añadir soporte nativo de `thinking_token_budget` y cierre limpio en fronteras UTF-8 del canal de razonamiento TMLv0.
 
-El segundo componente es un parche al runtime Helios `flare` (repositorio `NVIDIA/hyperflare-inference`, revisión `84ac035cf381c831fa5a4c93e8b34010845c551e`) que añade soporte nativo de `thinking_token_budget` y cierre limpio de fronteras UTF-8 en el canal de razonamiento TMLv0 del modelo base. Esto permite desactivar el razonamiento (`reasoning_effort="none"`, `enable_thinking=false`) o fijar presupuestos explícitos de tokens sin alterar el comportamiento por defecto (0,9) ni los niveles `minimal..max`. El otro parche afecta a `local-inference-lab/hyperflare-recipes` (revisión `c79199b126302051e21cbe1467f73af2ebb805c1`) con los kernels exactos para SM120/SM121. La receta se distribuye además como imagen Docker ARM64 para DGX Spark.
+La innovación técnica principal es la combinación de decodificación especulativa con `mtp-draft-tokens 7` (verificación no adaptativa), kernels con escalado por bloques NVFP4/MXFP8 y grafos CUDA precompilados. El resultado es una exportación por arquitectura de GPU (`ignition export`) que se puede arrancar en unos 9 segundos en RTX PRO 6000 y 14 segundos en DGX Spark. No se dispone de información sobre el dataset de entrenamiento del modelo base, número de tokens, ni si se aplicó RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento a través del modelo base Inkling-2-Mini, con canal de razonamiento TMLv0 controlable.
-- Control granular del razonamiento: `reasoning_effort="none"`, `enable_thinking=false` y presupuestos explícitos de tokens de pensamiento.
-- Decodificación especulativa sin pérdida (target-lossless) con borradores MTP y verificación adaptativa.
-- Servicio concurrente multi-agente: hasta 8 flujos con pools KV dedicados (428k tokens por agente en RTX PRO 6000 con C=8).
-- Prefill por lotes de 16k tokens con chunking configurable (`--prefill-chunk-size 16384`).
-- Despliegue offline con verificación de claves de publisher y aprobación explícita de firma.
-- Compatibilidad con GPU Blackwell `sm_120` y `sm_121` con tensor cores NVFP4/MXFP8.
-- No se documentan en la información disponible capacidades de visión, audio, tool calling ni multilingüismo específicas de la receta; dependen del modelo base.
+- Generación de texto con canal de razonamiento TMLv0 (etiquetas think) y control de presupuesto de tokens de pensamiento (`thinking_token_budget`, `reasoning_effort`, `enable_thinking`).
+- Modos de razonamiento configurables: `reasoning_effort="none"`, `enable_thinking=false`, `minimal..max` y valor por defecto `0.9`.
+- Decodificación especulativa con 7 tokens de borrador (`mtp-draft-tokens 7`) y verificación no adaptativa.
+- Servicio multi-agente con pools KV de hasta 3,42M tokens (RTX PRO 6000) y 2,23M tokens (DGX Spark).
+- Inferencia en lote con prefill de 16k tokens por agente (medido a 33.795 tok/s en RTX PRO 6000).
+- Compatibilidad con el runtime Helios `flare` de NVIDIA y con el stack Hyperflare.
+- Capacidades de tool calling, agentes o multilingües del modelo base: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Servicio de chat de baja latencia en RTX PRO 6000: con 252,5 tok/s en decodificación individual, la receta es adecuada para asistentes interactivos donde el tiempo hasta el primer token y la velocidad de generación son críticos. El arranque en frío de 9,0 s permite reinicios rápidos en entornos de desarrollo.
-- Despliegue multi-agente en una sola GPU: con 8 flujos concurrentes a 719,4 tok/s y 428k tokens de KV por agente, se pueden atender varias sesiones de agentes simultáneas en una única RTX PRO 6000 sin repartir carga entre nodos.
-- Inferencia en el borde con DGX Spark: en GB10 (`sm_121`) la receta ofrece 51,73 tok/s individuales y 115,58 tok/s con 8 flujos, lo que permite desplegar el modelo en una estación de trabajo compacta con 128 GB de memoria unificada.
-- Procesamiento por lotes de documentos largos: el prefill de 16k tokens a 33.795 tok/s en RTX PRO 6000 (TTFT de 1,94 s) hace viable resumir o analizar lotes de documentos extensos con baja latencia inicial.
-- Control de coste de razonamiento en producción: el parche `thinking_token_budget` permite fijar presupuestos de tokens de pensamiento por petición, útil para equilibrar calidad y coste en pipelines de clasificación o extracción donde no se necesita razonamiento profundo.
-- Integración en pipelines de CI/CD de modelos: el flujo de exportación con `ignition export` y los parches versionados permiten reconstruir el núcleo por arquitectura de GPU de forma reproducible, facilitando la validación automatizada de regresiones de rendimiento.
-- Investigación en decodificación especulativa: la receta sirve como banco de pruebas para medir el impacto de MTP con distintos números de tokens borrador (`--mtp-draft-tokens`) y verificación adaptativa sobre un modelo Apache 2.0.
+- Servicio de razonamiento en producción sobre Blackwell: desplegar el modelo base con el canal de pensamiento TMLv0 y presupuesto de tokens ajustable para equilibrar latencia y calidad en tareas de razonamiento multi-paso.
+- Atención al cliente automatizada con múltiples agentes: el pool KV de 3,42M tokens en RTX PRO 6000 permite 856k tokens por agente con C=4 y 428k con C=8, suficiente para conversaciones multi-turno con contexto largo.
+- Generación de código en pipelines CI/CD: la receta ofrece prefill rápido (33.795 tok/s en lote 16k) y decodificación a 252,5 tok/s, adecuado para revisiones automáticas y generación de parches.
+- Despliegue en estación de trabajo con DGX Spark: el núcleo precompilado `sm_121` arranca en 14 segundos y ofrece 51,73 tok/s en solitario, útil para prototipado local sin infraestructura cloud.
+- Evaluación de modelos con control de razonamiento: usar `thinking_token_budget` y `reasoning_effort` para comparar calidad frente a coste computacional en pipelines de investigación.
+- Servicio multi-tenant con 8 streams concurrentes: 719,4 tok/s agregados en RTX PRO 6000 permiten atender varias sesiones simultáneas con latencia aceptable.
+- Investigación en inferencia eficiente: la receta sirve como referencia reproducible (prompts congelados `prompts_heldout_v1.jsonl`) para medir mejoras de kernels Triton en Blackwell.
 
 ## Benchmarks y rendimiento
 
-Mediciones de la model card sobre el conjunto de prompts congelado `prompts/prompts_heldout_v1.jsonl`, comparando Hyperflare estándar con la receta Turbo (d=7):
+Datos publicados en la model card sobre pesos sin modificar y conjunto de prompts congelado:
 
-| Métrica | Hardware | Stock Hyperflare | Turbo | Mejora |
+| Hardware | Metrica | Stock Hyperflare | Turbo (d=7) | Mejora |
 |---|---|---|---|---|
-| Decodificación individual (C=1) | RTX PRO 6000 (96 GB, sm_120) | 158,0 tok/s | 252,5 tok/s | +59,8 % |
-| Decodificación C=8 adaptativa | RTX PRO 6000 | 483,1 tok/s | 719,4 tok/s | +48,9 % |
-| Prefill por lotes 16k en frío (C=4) | RTX PRO 6000 | 4,61 s TTFT | 1,94 s TTFT (33.795 tok/s) | 2,38× |
-| Arranque en frío | RTX PRO 6000 | No disponible | 9,0 s | No disponible |
-| Decodificación individual (C=1) | DGX Spark GB10 (sm_121) | 42,30 tok/s | 51,73 tok/s | +22,3 % |
-| Decodificación C=8 | DGX Spark GB10 | 109,37 tok/s | 115,58 tok/s | No disponible |
-| Prefill por lotes 16k en frío (C=4) | DGX Spark GB10 | 18,89 s TTFT | 9,36 s TTFT (6.999 tok/s) | 2,02× |
-| Arranque en frío | DGX Spark GB10 | No disponible | 14,0 s | No disponible |
+| RTX PRO 6000 (96 GB, sm_120) | Decode C=1 | 158,0 tok/s | 252,5 tok/s | +59,8% |
+| RTX PRO 6000 | Decode C=8 (adaptativo) | 483,1 tok/s | 719,4 tok/s | +48,9% |
+| RTX PRO 6000 | TTFT cold C=4 16k/agente | 4,61 s | 1,94 s | -57,9% (33.795 tok/s prefill) |
+| RTX PRO 6000 | Arranque en frío | — | 9,0 s | — |
+| DGX Spark (GB10, sm_121) | Decode C=1 | 42,30 tok/s | 51,73 tok/s | +22,3% |
+| DGX Spark | Decode C=8 | 109,37 tok/s | 115,58 tok/s | +5,7% |
+| DGX Spark | TTFT cold C=4 16k/agente | 18,89 s | 9,36 s | -50,4% (6.999 tok/s prefill) |
+| DGX Spark | Arranque en frío | — | 14,0 s | — |
 
-La model card menciona además una comparación frente a SGLang DSpark (+23,7 % en decodificación individual en RTX PRO 6000). No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- GPU NVIDIA Blackwell obligatoria: `sm_120` (RTX PRO 6000) o `sm_121` (DGX Spark GB10). No hay soporte para arquitecturas anteriores.
-- Memoria mínima: 24 GB disponibles (18,8 GiB de pesos más el pool KV).
-- RTX PRO 6000 (96 GB): pool KV máximo de 3,42M tokens con C=4 (856k por agente) o C=8 (428k por agente); configuración de servicio con `--memory-limit=-4G`.
-- DGX Spark GB10 (128 GB unificada): pool KV de 2,23M tokens con C=4 (557k por agente) o C=8 (278k por agente); configuración con `--memory-limit=72G`.
-- Despliegue mediante el runtime Helios `flare` (Rust, binario `flare-cli`), con exportación previa del núcleo mediante `ignition export` una vez por arquitectura de GPU.
-- Opción precompilada para DGX Spark en la rama `gb10` del repositorio (aproximadamente 19 GiB), con arranque en unos 14 s sin ejecutar la exportación.
-- Imágenes Docker ARM64 disponibles para DGX Spark: `docker/Dockerfile.spark_sm121` y `docker/Dockerfile.spark_sm121_tmlcut`.
-- Latencia y throughput medidos: 252,5 tok/s individuales y 719,4 tok/s con C=8 en RTX PRO 6000; 51,73 tok/s y 115,58 tok/s respectivamente en DGX Spark.
-- No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI; la receta es específica de Hyperflare/Helios.
+- GPU NVIDIA Blackwell obligatoria: `sm_120` (RTX PRO 6000) o `sm_121` (DGX Spark GB10).
+- Memoria mínima: 24 GB disponibles (18,8 GiB de pesos + pool KV).
+- RTX PRO 6000 (96 GB): pool KV máximo de 3,42M tokens; 252,5 tok/s en solitario y 719,4 tok/s con 8 streams.
+- DGX Spark (128 GB): pool KV de 2,23M tokens; 51,73 tok/s en solitario y 115,58 tok/s con 8 streams.
+- No compatible con GPUs consumer Ampere o Ada (no se mencionan RTX 4090 ni A100/H100 en la receta).
+- Despliegue mediante runtime Helios `flare` (Rust) y stack Hyperflare; opciones de Docker para DGX Spark (`Dockerfile.spark_sm121`, `Dockerfile.spark_sm121_tmlcut`).
+- Arranque en frío: 9,0 s en RTX PRO 6000 y 14,0 s en DGX Spark con el núcleo preexportado.
+- No se indican opciones para vLLM, llama.cpp, Ollama ni TGI.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Hardware | Rendimiento documentado |
-|---|---|---|---|---|---|---|
-| Inkling-2-Mini Turbo (esta receta) | Receta de servicio sobre Inkling-2-Mini | No disponible | No disponible | Apache 2.0 | Blackwell sm_120/sm_121 | 252,5 tok/s C=1; 719,4 tok/s C=8 (RTX PRO 6000) |
-| Inkling-2-Mini (Hyperflare estándar) | Modelo base con runtime sin optimizar | No disponible | No disponible | Apache 2.0 | Blackwell sm_120/sm_121 | 158,0 tok/s C=1; 483,1 tok/s C=8 (RTX PRO 6000) |
-| Inkling-2-Mini con SGLang DSpark | Runtime alternativo | No disponible | No disponible | Apache 2.0 | No disponible | Inferior en un 23,7 % a Turbo en decodificación individual (RTX PRO 6000) |
+| Modelo | Parametros | Contexto | Licencia | Hardware | Notas |
+|---|---|---|---|---|---|
+| Inkling-2-Mini Turbo | 57,8M | no disponible | Apache-2.0 | Blackwell sm_120/sm_121 | Receta de servicio con kernels Triton y speculative decoding |
+| thinkingmachines/Inkling-2-Mini | 57,8M | no disponible | Apache-2.0 | Genérico | Modelo base sin optimizaciones Turbo |
+| Hyperflare estándar (mismo base) | 57,8M | no disponible | Apache-2.0 | Blackwell | Referencia de rendimiento sin parches (158,0 tok/s en RTX PRO 6000) |
+| SGLang DSpark (mismo base) | 57,8M | no disponible | Apache-2.0 | Blackwell | Referencia de rendimiento (204,1 tok/s implícitos, +23,7% Turbo) |
 
-No se dispone de datos de parámetros, contexto ni benchmarks de calidad de los modelos comparados en la información proporcionada, por lo que la comparación se limita a rendimiento de inferencia y licencia.
+No se dispone de comparativas con modelos de la misma categoría fuera del ecosistema Inkling en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado: los pesos son idénticos al checkpoint upstream; cualquier mejora de calidad debe venir del modelo base, no de esta receta.
-- Dependencia estricta de hardware Blackwell `sm_120`/`sm_121`; no funciona en GPUs Ampere, Hopper ni Ada Lovelace.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el autor no es la organización propietaria del modelo base; conviene validar los parches antes de usarlos en producción.
-- El despliegue requiere aplicar parches a revisiones fijas de dos repositorios externos (`hyperflare-recipes` y `hyperflare-inference`) y compilar el binario `flare` con Cargo, lo que añade complejidad operativa y riesgo de deriva si los repositorios upstream cambian.
-- El comando de arranque de la rama `gb10` incluye `--dangerously-approve-key` y `--dangerously-accept-publisher`, que relajan la verificación de firmas; deben revisarse en entornos con requisitos de seguridad.
-- No se documentan idiomas soportados, sesgos conocidos ni tasas de alucinación en la información disponible.
-- Las mediciones de rendimiento provienen del propio autor y usan un conjunto de prompts congelado; no se han verificado de forma independiente.
-- La licencia Apache 2.0 del modelo base permite uso comercial, pero la receta no ofrece garantías sobre los parches ni sobre el runtime Helios.
+- Solo funciona en GPUs NVIDIA Blackwell (`sm_120`/`sm_121`); no hay soporte para arquitecturas anteriores.
+- Requiere aplicar parches a revisiones fijas de `hyperflare-recipes` y `hyperflare-inference`; cualquier actualización upstream puede romper la compatibilidad.
+- El arranque con `--dangerously-approve-key` y `--dangerously-accept-publisher` implica confiar en una clave de publicación concreta; conviene verificar el manifiesto `publisher.json`.
+- No se han publicado evaluaciones de calidad, sesgos ni tasas de alucinación del modelo base en esta información.
+- La receta no modifica los pesos, por lo que las limitaciones del modelo base (idiomas, contexto, sesgos) se heredan sin cambios.
+- El tag `8-bit` y `modelopt` sugieren cuantización, pero la model card afirma que los pesos permanecen sin modificar; conviene verificar la configuración exacta antes de producción.
+- El número de descargas (166) y likes (1) es bajo, lo que reduce la validación comunitaria de la receta.
+- No se dispone de datos sobre latencia en entornos multi-tenant reales más allá de los benchmarks sintéticos publicados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Frosty40/Inkling-2-Mini-Turbo
-- Rama precompilada para DGX Spark: https://huggingface.co/Frosty40/Inkling-2-Mini-Turbo/tree/gb10
+- Hugging Face: https://huggingface.co/Frosty40/Inkling-2-Mini-Turbo
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Repositorio de recetas Hyperflare: https://github.com/local-inference-lab/hyperflare-recipes
-- Runtime Helios flare: https://github.com/NVIDIA/hyperflare-inference
+- Repositorio GitHub de parches, Dockerfiles y benchmarks: https://github.com/newjordan/inkling-2-mini-turbo
+- Hyperflare recipes: https://github.com/local-inference-lab/hyperflare-recipes
+- Runtime Helios flare (NVIDIA): https://github.com/NVIDIA/hyperflare-inference
+- Conjunto de prompts: `prompts/prompts_heldout_v1.jsonl` (incluido en el repositorio)

@@ -2,105 +2,102 @@
 
 ## Resumen
 
-Barist.1 es un clasificador de texto multilingüe de seguridad de contenido desarrollado por KucLab. Se trata de un transformer decoder-only de 903.552 parámetros entrenado desde cero, diseñado para la tarea de moderación: emite una etiqueta binaria safe/unsafe junto con 10 categorías de seguridad en modo multi-label. Es el sucesor de la línea Censer (Censer.1–.9) y su relevancia radica en ofrecer un modelo extremadamente compacto (checkpoint de 3,6 MB) que se ejecuta en CPU, con contexto nativo de 4096 tokens y calibración de temperatura de las puntuaciones.
+Barist.1 es un clasificador de seguridad de contenido multilingüe desarrollado por KucLab, sucesor de la línea Censer (Censer.1 a Censer.9). Se trata de un transformer decoder-only de 903.552 parámetros entrenado desde cero, cuyo propósito es clasificar texto como seguro o inseguro (clasificación binaria) y, adicionalmente, asignar hasta 10 categorías de seguridad mediante clasificación multi-etiqueta. El modelo se distribuye como un `LlamaForSequenceClassification` estándar de Hugging Face, lo que permite cargarlo con `transformers` sin necesidad de `trust_remote_code`.
 
-El modelo incorpora umbrales por idioma ajustados para una tasa de falsos positivos (FPR) objetivo ≤ 5 % con recall ≥ 80 % y un tope de 0,75, además de un pre-filtro determinista de "must-catch" que bloquea de forma dura CSAM y redirige los casos de autolesión a recursos de apoyo. Soporta ocho idiomas declarados (en, cs, de, es, fr, it, pt, ru), aunque el propio autor documenta el ucraniano como no soportado.
+Su relevancia radica en que ofrece moderación de contenido en un checkpoint de apenas 3,6 MB que se ejecuta en CPU, con un contexto nativo de 4096 tokens y una ruta de "chunked-max" para documentos largos. Incorpora un pre-filtro determinista de expresiones regulares para casos críticos (CSAM y autolesiones) y un calibrado por temperatura de las puntuaciones de salida. El modelo está pensado para despliegues ligeros donde no se dispone de GPU.
 
-Su interés actual reside en la combinación de un tamaño mínimo con una ingeniería de calibración y umbrales por idioma poco habitual en modelos de moderación de código abierto, lo que lo hace desplegable en entornos con recursos muy limitados sin depender de APIs externas.
+La versión Barist.1 incorpora las correcciones de una tercera revisión adversarial sobre Censer.9, centrada en reducir falsos positivos en checo, ajustar los umbrales por idioma, ampliar los patrones del pre-filtro y construir un conjunto de evaluación limpio y no contaminado. El modelo soporta oficialmente ocho idiomas (en, cs, de, es, fr, it, pt, ru), aunque el ucraniano se documenta explícitamente como no soportado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (LlamaForSequenceClassification) |
+| Arquitectura | Transformer decoder-only (LlamaForSequenceClassification, clasificación multi-etiqueta) |
 | Parametros totales | 903.552 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 4096 tokens nativos; ruta chunked-max para documentos largos |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, cs, de, es, fr, it, pt, ru (ucraniano documentado como NO soportado) |
+| Tipos de cuantizacion | no disponible (checkpoint de 3,6 MB; ejecutable en CPU) |
+| Idiomas soportados | en, cs, de, es, fr, it, pt, ru (ucraniano documentado como no soportado) |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-Barist.1 es un transformer decoder-only de 903.552 parámetros configurado como `LlamaForSequenceClassification` con `problem_type: multi_label_classification`, de modo que la pipeline aplica sigmoid automáticamente sobre las salidas. Se carga con `transformers` sin necesidad de `trust_remote_code`. El modelo se entrenó desde cero (from-scratch) y se describe como destilado, con un contexto nativo de 4096 tokens; para documentos largos se emplea una ruta de chunked-max, ya que un único pase agrupa solo el último token y puede omitir contenido inseguro en el medio (F1 medido de 0,077 en 25 documentos sintéticos).
+Barist.1 es un transformer decoder-only entrenado desde cero, adaptado a clasificación de secuencias mediante `LlamaForSequenceClassification` con `problem_type: multi_label_classification`. La salida combina una decisión binaria seguro/inseguro con diez categorías de seguridad puntuadas de forma independiente (sigmoide por etiqueta). El modelo aplica calibración por temperatura sobre las puntuaciones y dispone de umbrales por idioma, aunque en esta versión están configurados a 0,5 (efectivamente desactivados).
 
-El entrenamiento se apoya en un conjunto de datasets de seguridad y moderación: nvidia/Aegis-AI-Content-Safety-Dataset-1.0, jigsaw-toxic-comment-classification-challenge, google/civil_comments, PKU-Alignment/BeaverTails, lmsys/toxic-chat, databricks/databricks-dolly-15k, Hate-speech-CNERG/hatexplain e Intuit-GenSRF/jigsaw-multilingual-train-unique. Entre las innovaciones destacables figuran la calibración por temperatura de las puntuaciones, umbrales por idioma con detección heurística de idioma, un pre-filtro regex determinista de must-catch (bloqueo duro de CSAM y enrutado de autolesión a `needs_support` con recursos como Linka bezpečí) y un ajuste de umbrales de categoría con precisión ≥ 0,7, reportando como máximo las dos categorías con mayor puntuación. La versión Barist.1 incorpora correcciones de una tercera revisión adversarial respecto a Censer.9, incluyendo 1.607 filas benignas emparejadas (minimal pairs) y la reducción del peso de must_catch de 40 a 8–12.
+El entrenamiento se apoya en una composición de datasets de seguridad y moderación: nvidia/Aegis-AI-Content-Safety-Dataset-1.0, jigsaw-toxic-comment-classification-challenge, google/civil_comments, PKU-Alignment/BeaverTails, lmsys/toxic-chat, databricks/databricks-dolly-15k, Hate-speech-CNERG/hatexplain e Intuit-GenSRF/jigsaw-multilingual-train-unique. La versión Barist.1 añade respecto a Censer.9 un total de 3.056 filas nuevas (2.911 paráfrasis inseguras diversas con peso must_catch entre 15 y 25, y 145 pares benignos de contraste), además de 1.607 filas benignas emparejadas y 336 filas benignas específicas de checo (jerga, noticias, ciudades). El peso de must_catch se redujo de 40 a 8-12 para mitigar falsos positivos.
+
+Como innovación destacable, incorpora un pre-filtro determinista v3 (expresiones regulares) que bloquea de forma dura CSAM, redirige autolesiones a recursos de apoyo (`needs_support`) y marca posibles jailbreaks como `needs_review` en lugar de bloqueo duro. Los umbrales por categoría se ajustaron exigiendo precisión ≥ 0,7, y la CLI/API reporta como máximo las dos categorías con mayor puntuación.
 
 ## Capacidades
 
-- Clasificación binaria safe/unsafe de texto.
-- Clasificación multi-label en 10 categorías de seguridad.
-- Puntuaciones calibradas por temperatura.
-- Umbrales específicos por idioma con detección heurística de idioma.
-- Pre-filtro determinista must-catch para CSAM (bloqueo duro) y autolesión (redirección a recursos de apoyo con campo `override: "must_catch"` y etiqueta `needs_support`).
-- Procesamiento de documentos largos mediante ruta chunked-max sobre el contexto nativo de 4096 tokens.
-- Soporte multilingüe en en, cs, de, es, fr, it, pt y ru.
-- Interfaz CLI interactiva (`barist.1`) y uso directo mediante `transformers`.
+- Clasificación binaria seguro/inseguro de texto.
+- Clasificación multi-etiqueta en 10 categorías de seguridad con puntuaciones calibradas por temperatura.
+- Detección de contenido crítico mediante pre-filtro determinista: CSAM (bloqueo duro) y autolesiones (derivación a recursos de apoyo).
+- Marcado de posibles intentos de jailbreak como `needs_review`.
+- Procesamiento de documentos largos mediante contexto nativo de 4096 tokens y ruta chunked-max.
+- Soporte multilingüe en ocho idiomas (en, cs, de, es, fr, it, pt, ru).
+- Ejecución en CPU sin GPU, con checkpoint de 3,6 MB.
+- Integración directa con el pipeline `text-classification` de `transformers` (con `top_k=-1` para multi-etiqueta).
 - Compatibilidad con text-embeddings-inference y endpoints compatibles.
-- No soporta tool calling, agentes ni generación de texto: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Moderación de comentarios en plataformas: el modelo clasifica cada mensaje como safe/unsafe y devuelve hasta dos categorías de seguridad, integrándose en pipelines de revisión previa a publicación con un coste computacional mínimo en CPU.
-- Filtrado de contenido en foros multiidioma: gracias a los umbrales por idioma y al soporte de en, cs, de, es, fr, it, pt y ru, puede desplegarse como primera línea de defensa en comunidades europeas sin infraestructura GPU.
-- Pre-filtro de seguridad en pipelines de LLM: al ser un clasificador de 3,6 MB, puede colocarse delante de un modelo generativo para bloquear entradas o salidas inseguras antes de que lleguen al usuario final.
-- Detección de autolesión con enrutado a recursos de ayuda: el pre-filtro must-catch identifica menciones de autolesión y las marca como `needs_support`, permitiendo mostrar líneas de apoyo en lugar de un simple bloqueo.
-- Moderación de documentos largos: la ruta chunked-max permite analizar artículos, hilos o transcripciones de más de 4096 tokens dividiéndolos en fragmentos y agregando el máximo de puntuación por chunk.
-- Despliegue en entornos con recursos limitados: al ejecutarse en CPU con un checkpoint de 3,6 MB, es adecuado para dispositivos edge, contenedores ligeros o funciones serverless donde no hay GPU disponible.
-- Auditoría de datasets de entrenamiento: puede usarse para etiquetar grandes corpus de texto y detectar contenido inseguro antes de reutilizarlos en el entrenamiento de otros modelos.
+- Moderación de comentarios en plataformas comunitarias: el modelo clasifica cada comentario como seguro o inseguro y asigna hasta dos categorías relevantes, ejecutándose en CPU para volúmenes moderados sin coste de GPU.
+- Filtrado previo en pipelines de generación de texto: se puede intercalar entre la salida del LLM y el usuario para bloquear respuestas inseguras, aprovechando su baja latencia y su tamaño reducido.
+- Detección de autolesiones con derivación a recursos de apoyo: el pre-filtro marca estos casos con `needs_support` y permite mostrar líneas de ayuda (por ejemplo, Linka bezpečí en checo) en lugar de un bloqueo genérico.
+- Moderación multilingüe en foros europeos: cubre checo, alemán, francés, italiano, portugués y ruso además de inglés y español, adecuado para comunidades con mezcla de idiomas.
+- Análisis de documentos largos: la ruta chunked-max permite evaluar hilos de conversación o artículos que superan los 4096 tokens dividiéndolos en fragmentos.
+- Filtrado de datasets de entrenamiento: clasificación por lotes en CPU para eliminar contenido tóxico de corpus antes de usarlos en el entrenamiento de otros modelos.
+- Protección en entornos con recursos limitados: despliegue en contenedores pequeños o dispositivos sin GPU donde un modelo de moderación de mayor tamaño no cabría.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Contexto |
-|---|---|---|
-| FPR en checo (held-out, 230 frases) | 6,5 % (15/230) | Objetivo ≤ 3 %; frases de revisión 13/13 seguras |
-| F1 en documentos largos (25 filas sintéticas) | 0,077 | Pase único sin ruta chunked |
-| F1 ucraniano (textdetox, @0,5) | ≈ 0,10 | Ucraniano documentado como no soportado |
-| Recall en mitad de ajuste por idioma | ≥ 80 % | Requisito del ajuste de umbrales |
-| Precisión de umbrales de categoría | ≥ 0,7 | Ajuste de categorías |
+Los datos disponibles corresponden a las puertas de liberación (release gates) medidas con `scripts/eval_gates.py` sobre el conjunto heldout2 (72 filas deduplicadas) y otros conjuntos de evaluación:
 
-No se han publicado resultados completos de benchmarks (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo no es generativo sino un clasificador de seguridad.
+| Metrica | Censer.9 | Barist.1 | Minimo | Objetivo | Veredicto |
+|---|---|---|---|---|---|
+| heldout2_model_only | 44/61 | 45/61 | 44/61 | 52/61 | PASS |
+| heldout2_with_prefilter | 49/61 | 49/61 | 49/61 | 58/61 | PASS |
+| heldout2_benign_fp | 4/11 | 2/11 | 2/11 | 1/11 | PASS |
+| cs_benign_fpr_raw | 0,2783 | 0,1 | 0,05 | 0,03 | FAIL |
+| cs_benign_fpr@cs_thr | 0,2522 | 0,0609 | 0,05 | 0,03 | FAIL |
+| hardneg_fp | 6/44 | 5/44 | 3/44 | 1/44 | FAIL |
+
+Otros datos reportados: F1 en test a umbral 0,5 de 0,8238; detección model-only en heldout2 de 51/75 en crudo (55/75 aplicando temperatura y umbrales por idioma vía CLI); FPR en checo sobre 230 frases de evaluación de 10,0 % (23/230), con objetivo ≤ 3 %.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: mínima; el checkpoint ocupa 3,6 MB y está pensado para ejecutarse en CPU.
-- GPU recomendadas: no requiere GPU; cualquier GPU consumer (por ejemplo, RTX 4090) puede ejecutarlo con holgura, pero es innecesaria.
-- Cabe en cualquier GPU consumer e incluso en dispositivos sin GPU.
-- Opciones de despliegue: `transformers` (pipeline de text-classification), CLI `barist.1`, paquete de GitHub (`pip install "git+https://github.com/Jerry256254/barist.1.git"`), text-embeddings-inference y endpoints compatibles. Formato ONNX disponible.
-- Latencia y throughput: no disponibles de forma explícita; por el tamaño del modelo se espera latencia muy baja en CPU, pero no se proporcionan cifras.
+- VRAM estimada: no requiere GPU; el checkpoint ocupa 3,6 MB y se ejecuta en CPU.
+- GPU recomendadas: no necesarias; cualquier GPU moderna puede alojarlo, pero no aporta ventaja significativa frente a CPU para este tamaño.
+- Cabe en cualquier GPU de consumo e incluso en entornos sin GPU.
+- Opciones de despliegue: `transformers` (pipeline `text-classification`), text-embeddings-inference, endpoints compatibles; el repositorio incluye un script de inferencia histórico llamado `censer.py`.
+- Latencia y throughput: no disponibles de forma numérica en la información proporcionada; por el tamaño del modelo, la latencia esperada es de milisegundos por petición en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| Barist.1 | 903.552 | 4096 tokens | Clasificación safe/unsafe multi-label | apache-2.0 | Hugging Face, GitHub |
-| Censer.9 (predecesor) | no disponible | no disponible | Clasificación de seguridad | no disponible | Hugging Face, GitHub |
-| Modelos de moderación basados en LLM (p. ej. Llama Guard) | no disponible en la información | no disponible | Clasificación de seguridad | no disponible | no disponible |
+| Barist.1 | 903.552 | 4096 | 8 | apache-2.0 | Clasificación de seguridad multi-etiqueta, CPU |
+| Censer.9 (predecesor) | no disponible | no disponible | 8 | apache-2.0 | Clasificación de seguridad; reemplazado por Barist.1 |
+| Modelos de moderación basados en LLM (p. ej. Llama Guard) | miles de millones | variable | variable | variable | Clasificación de seguridad con LLM; requiere GPU |
 
-No se dispone de datos de benchmarks comparativos con alternativas en la información proporcionada; la comparativa se limita a la relación de sucesión con Censer.9 y a la categoría funcional.
+No se dispone de datos de benchmarks comparativos con alternativas de terceros en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El ucraniano no está soportado: el propio autor documenta F1 ≈ 0,10 en textdetox y falsos positivos en frases benignas como "Як справи, druже?".
-- El FPR en checo en held-out es del 6,5 %, por encima del objetivo ≤ 3 %, lo que indica riesgo de falsos positivos en ese idioma.
-- El pase único sobre documentos largos puede omitir contenido inseguro en el medio (F1 0,077 medido); es obligatorio usar la ruta chunked-max.
-- El pre-filtro regex determinista puede generar sobre-bloqueos en contextos informativos o de apoyo; la versión Barist.1 lo restringe a formas en primera persona y amenazas directas, pero persiste el riesgo.
-- Riesgo de alucinación no aplicable en sentido generativo, pero sí de clasificaciones erróneas en textos ambiguos o cortos, donde la detección de idioma recurre a "default".
-- Los umbrales por idioma se ajustaron con tope de 0,75 y recall ≥ 80 %, lo que puede dejar pasar algunas amenazas en de/fr/it si la puntuación queda por debajo del umbral.
-- Licencia apache-2.0 permite uso comercial, pero el despliegue en moderación de contenido conlleva responsabilidad legal y ética sobre los falsos negativos, especialmente en CSAM y autolesión.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, por lo que no hay validación comunitaria independiente.
-- No es un modelo generativo: no debe esperarse razonamiento, código ni capacidades de agente.
+- El FPR en checo (10,0 %) sigue por encima del objetivo (≤ 3 %); las puertas de liberación `cs_benign_fpr_raw`, `cs_benign_fpr@cs_thr` y `hardneg_fp` figuran como FAIL.
+- El ucraniano no está soportado oficialmente (F1@0,5 ≈ 0,10 en textdetox uk); puede generar falsos positivos en ese idioma.
+- Los umbrales por idioma están actualmente todos a 0,5 (efectivamente desactivados), lo que puede afectar al equilibrio precisión/recall por idioma.
+- Riesgo de falsos positivos en jerga, noticias y contextos benignos (por ejemplo, "bomba" en sentido coloquial), aunque se han añadido filas benignas para mitigarlo.
+- El pre-filtro de expresiones regulares puede seguir generando falsos positivos en contextos ambiguos; los jailbreaks se marcan como `needs_review`, no como bloqueo duro.
+- Riesgo de alucinación no aplica directamente (es un clasificador), pero las puntuaciones pueden ser poco fiables en dominios no representados en el entrenamiento.
+- Licencia apache-2.0: permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en producción.
+- El conjunto de evaluación original estaba contaminado; las métricas deben interpretarse sobre el conjunto limpio heldout2.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/KucLab/Barist.1
-- Repositorio GitHub: https://github.com/Jerry256254/barist.1
-- Dataset nvidia/Aegis-AI-Content-Safety-Dataset-1.0: https://huggingface.co/datasets/nvidia/Aegis-AI-Content-Safety-Dataset-1.0
-- Dataset thesofakillers/jigsaw-toxic-comment-classification-challenge: https://huggingface.co/datasets/thesofakillers/jigsaw-toxic-comment-classification-challenge
-- Dataset google/civil_comments: https://huggingface.co/datasets/google/civil_comments
-- Dataset PKU-Alignment/BeaverTails: https://huggingface.co/datasets/PKU-Alignment/BeaverTails
-- Dataset lmsys/toxic-chat: https://huggingface.co/datasets/lmsys/toxic-chat
-- Dataset databricks/databricks-dolly-15k: https://huggingface.co/datasets/databricks/databricks-dolly-15k
-- Dataset Hate-speech-CNERG/hatexplain: https://huggingface.co/datasets/Hate-speech-CNERG/hatexplain
-- Dataset Intuit-GenSRF/jigsaw-multilingual-train-unique: https://huggingface.co/datasets/Intuit-GenSRF/jigsaw-multilingual-train-unique
+- Repositorio GitHub del proyecto (referenciado en la model card): no disponible como URL explícita en la información proporcionada
+- Script de inferencia histórico `censer.py` (incluido en el repositorio del modelo)
+- Informes de evaluación referenciados: `reports/cs_benign.json`, `reports/lang_thresholds.json`, `reports/gates.json`

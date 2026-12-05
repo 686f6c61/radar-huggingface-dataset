@@ -2,87 +2,91 @@
 
 ## Resumen
 
-AtmosRegime-Qwen3-8B-SFT-RL es un ajuste fino de Qwen3-8B desarrollado por el autor codercat en el marco de la investigación descrita en el manuscrito *Language models misapply atmospheric formulas until trained on a few worked examples* (Ran, Zhang, Ma y Song, 2026). El modelo aborda un problema concreto: los modelos de lenguaje aplican incorrectamente fórmulas de ciencias atmosféricas cuando se les plantea un problema sin indicarles explícitamente la fórmula a usar. La propuesta del trabajo es que un ajuste supervisado con unos pocos ejemplos resueltos, seguido de aprendizaje por refuerzo, repara mecanismos que el refuerzo por sí solo no logra corregir.
+AtmosRegime-Qwen3-8B-SFT-RL es un ajuste fino del modelo Qwen3-8B desarrollado por el autor codercat, orientado a la resolucion de problemas de fisica atmosferica mediante la generacion de programas Python. El modelo nace del articulo *Physical regime changes expose formula misuse in large language models* (arXiv:2611.28669), que estudia como los modelos de lenguaje aplican formulas fisicas fuera de su regimen de validez. La propuesta combina un ajuste supervisado sobre ejemplos verificados por ejecucion con un entrenamiento posterior de refuerzo (DAPO), y el articulo reporta que esta ruta repara mecanismos que el refuerzo por si solo no lograba corregir, con una mejora de 61 puntos en precision fuera de regimen.
 
-El modelo parte de Qwen3-8B con el modo de razonamiento (thinking) desactivado y se entrena en dos etapas: primero un epoch de SFT sobre ejemplos resueltos verificados por ejecución, y después DAPO en verl con recompensa por respuesta correcta. Según la model card, esta ruta incrementa en 61 puntos la precisión fuera de régimen en los mecanismos trabajados, comparado con el refuerzo aislado.
+Arquitectonicamente hereda la estructura transformer densa de Qwen3-8B, con 8.190.735.360 parametros totales y pesos en formato safetensors. El modelo se entrena con el modo de razonamiento (thinking) desactivado y responde siempre con un programa Python que define una funcion `solve()`, que despues se ejecuta y se califica de forma automatica. Su ambito es deliberadamente estrecho: no es un asistente general de ciencia atmosferica, sino una pieza de investigacion sobre el uso correcto de formulas fisicas.
 
-Es relevante por su enfoque metodológico: demuestra que unos pocos ejemplos resueltos bien elegidos pueden desbloquear capacidades que el RL no alcanza, y publica código y datos para replicarlo. No es un asistente generalista, sino una herramienta de investigación especializada en un subconjunto de mecanismos atmosféricos.
+La relevancia actual reside en su enfoque metodologico: demuestra que ejemplos trabajados de alta calidad combinados con RL pueden corregir errores sistematicos de aplicacion de formulas que el RL aislado no resuelve. Es un modelo pequeno (8B), con licencia Apache 2.0 y desplegable en hardware de consumo, lo que facilita su reproduccion y su uso como referencia en experimentos de razonamiento cientifico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3-8B), modo thinking desactivado |
+| Arquitectura | Transformer denso (derivado de Qwen3-8B) |
 | Parametros totales | 8.190.735.360 |
 | Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; el repo no documenta cuantizaciones) |
+| Tipos de cuantizacion | no disponible en la model card (pesos safetensors en el repo; cuantizaciones GGUF no publicadas) |
 | Idiomas soportados | en |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base Qwen3-8B, un transformer decoder-only denso de 8.190 millones de parámetros. El ajuste se realiza con el modo de razonamiento desactivado. El entrenamiento consta de dos etapas. La primera es un epoch de SFT sobre "worked examples": cada ejemplo es un programa que el modelo base escribió cuando la fórmula correcta estaba en el prompt, verificado por ejecución y emparejado con el mismo problema pero sin la fórmula. Los mecanismos que el RL aislado no había aprendido recibieron 0, 1, 2 o 4 ejemplos cada uno, asignados aleatoriamente. La segunda etapa es aprendizaje por refuerzo con DAPO implementado en verl, usando recompensa por respuesta correcta, con tasa de aprendizaje 1e-6, 128 problemas por paso con 8 muestras cada uno, y 120 pasos.
+El modelo parte de Qwen3-8B con el modo thinking desactivado. El entrenamiento se desarrollo en dos etapas. La primera es un ajuste supervisado de una epoca sobre "worked examples": programas que el modelo base escribio cuando la formula correcta estaba indicada en el enunciado, verificados por ejecucion y emparejados con el problema sin la formula. Los mecanismos que el RL aislado no habia aprendido recibieron 0, 1, 2 o 4 ejemplos cada uno, asignados al azar. La segunda etapa aplica refuerzo con DAPO en verl, usando la recompensa de respuesta, con tasa de aprendizaje 1e-6, 128 problemas por paso con 8 muestras cada uno y 120 pasos.
 
-Los datos de entrenamiento corresponden al fold 1 de las plantillas del estudio (29 de los 70 mecanismos) con semilla 42. La innovación técnica destacable no es arquitectónica sino metodológica: la combinación de unos pocos ejemplos resueltos verificados por ejecución con RL posterior, y el diseño aleatorizado de cuántos ejemplos recibe cada mecanismo, que permite atribuir la mejora al SFT y no solo al RL. No se documentan técnicas como decodificación especulativa ni atención lineal.
+Los datos de entrenamiento corresponden al fold 1 de las plantillas del estudio (29 de los 70 mecanismos) con semilla 42. La innovacion tecnica destacable no es arquitectonica sino metodologica: el uso de ejemplos trabajados verificados por ejecucion como semilla para el RL, y la evaluacion por ejecucion del programa generado en lugar de por coincidencia textual. El modelo esta entrenado para un unico formato de prompt, definido en la libreria `atmoscoder_rl.prompts` del repositorio, y debe recibir exactamente ese formato.
 
 ## Capacidades
 
-- Generación de programas Python que definen una función `solve()` a partir de un enunciado de problema atmosférico.
-- Aplicación de fórmulas de ciencias atmosféricas en problemas de los mecanismos cubiertos por las plantillas de entrenamiento (29 de 70).
-- Razonamiento numérico sobre magnitudes físicas (por ejemplo, forzamiento radiativo por CO2).
-- Generación de texto conversacional en formato chat (pipeline text-generation).
-- Compatible con text-generation-inference y endpoints compatibles según los tags del repo.
-- No soporta tool calling ni function calling de forma documentada.
-- No se documenta soporte de agentes ni razonamiento multi-paso más allá de la generación de un programa.
-- Multilingüe: no; únicamente inglés.
+- Generacion de programas Python que definen una funcion `solve()` a partir de un enunciado de fisica atmosferica.
+- Resolucion de problemas de regimen fisico: calculo de forzamiento radiativo, aplicacion de formulas con dominios de validez acotados y cambio de regimen.
+- Razonamiento cientifico guiado por ejecucion: la salida se valida ejecutando el programa y comparando el resultado.
+- Modo thinking desactivado de forma obligatoria; no se entrena ni se espera el uso de etiquetas think.
+- Respuesta en un unico formato de prompt; no soporta variantes libres de instruccion.
+- Capacidades multilingues: solo ingles.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso agentico.
+- No se documenta vision ni audio.
 
 ## Casos de uso
 
-- Investigación sobre aprendizaje por refuerzo en dominios científicos: el modelo sirve como punto de comparación reproducible para estudiar si el SFT con pocos ejemplos resueltos repara mecanismos que el RL no aprende, usando el código de `atmoscoder_rl/evaluation/` para ejecutar y calificar los programas generados.
-- Evaluación de generalización fuera de régimen: permite medir la precisión en problemas de los mismos mecanismos pero planteados sin la fórmula explícita, que es precisamente la métrica que el paper reporta con una mejora de 61 puntos.
-- Generación de código científico verificado por ejecución: el modelo devuelve un programa ejecutable, lo que facilita pipelines de validación automática en los que se compara la salida numérica con la esperada.
-- Docencia y material didáctico de ciencias atmosféricas: puede generar resoluciones programáticas de problemas de forzamiento radiativo y mecanismos similares para su revisión por un experto.
-- Estudio de formatos de prompt: al estar entrenado con un único formato, es útil para analizar la sensibilidad de los modelos ajustados a la plantilla de entrada.
-- Reproducción de experimentos: con el repositorio y los datos publicados, sirve para replicar la ruta SFT+RL del estudio y compararla con las otras rutas del mismo trabajo.
+- Investigacion sobre uso correcto de formulas: el modelo sirve como sujeto de estudio para medir si un ajuste con ejemplos verificados corrige errores de aplicacion fuera de regimen, comparando con el modelo base y con rutas solo de RL.
+- Generacion de codigo cientifico verificable: dado un enunciado de fisica atmosferica, produce un programa `solve()` que puede ejecutarse en un pipeline de evaluacion automatica, lo que permite auditar numericamente cada respuesta.
+- Reproduccion de experimentos: con el repositorio AtmosRegime y sus scripts de evaluacion, se puede reproducir el fold 1 y la semilla 42 del estudio y contrastar resultados.
+- Docencia y formacion en fisica atmosferica: como generador de soluciones programaticas que el estudiante puede ejecutar y comparar con la solucion analitica.
+- Benchmark de razonamiento cientifico: integrado en suites que evaluan modelos por ejecucion de codigo en lugar de por texto, aporta una referencia de 8B parametros entrenada especificamente para regimenes fisicos.
+- Base para nuevos ajustes: al ser Apache 2.0 y caber en GPU de consumo, sirve como punto de partida para experimentos de RL con recompensas verificables en otros dominios cientificos.
+- Validacion de pipelines de grading: los scripts de `atmoscoder_rl/evaluation/` permiten probar sistemas de calificacion automatica de codigo cientifico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente menciona una mejora agregada de 61 puntos de precisión fuera de régimen en los mecanismos reparados por esta ruta, pero no desglosa métricas por mecanismo ni ofrece tablas comparativas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente menciona que, en el articulo, la ruta SFT+RL eleva en 61 puntos la precision fuera de regimen respecto a la ruta de RL aislado, pero no se aportan cifras por benchmark ni tablas comparativas en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 16,4 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se recomienda una GPU de 24 GB o más.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para FP16 con contexto moderado.
-- En GPU de consumo: cabe en RTX 4090 en BF16; en tarjetas de 16 GB requeriría cuantización, que no está documentada en el repo.
-- Opciones de despliegue: transformers (documentado en la model card), text-generation-inference y endpoints compatibles según los tags; no se documenta soporte explícito de vLLM, llama.cpp ni Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en bf16/fp16: aproximadamente 16,4 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda 24 GB o mas.
+- Cuantizacion a 8 bits: alrededor de 8-9 GB de pesos; a 4 bits: alrededor de 4-5 GB, aunque no se han publicado pesos cuantizados oficiales.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bf16 sin cuantizar.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) en bf16; en tarjetas de 16 GB requeriria cuantizacion.
+- Opciones de despliegue: transformers (metodo documentado por el autor), text-generation-inference (tag `text-generation-inference`), vLLM y llama.cpp/Ollama previa conversion a GGUF (no publicada).
+- Latencia y throughput: no disponibles en la informacion proporcionada. La generacion usa `max_new_tokens=3072` y `temperature=0.3` en el ejemplo del autor.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AtmosRegime-Qwen3-8B-SFT-RL | 8,19 B | no disponible | Formulas atmosfericas (SFT+RL) | apache-2.0 | Hugging Face |
-| Qwen/Qwen3-8B (base) | 8,19 B | no disponible en esta ficha | Proposito general | apache-2.0 | Hugging Face |
-| Otros modelos de la coleccion AtmosRegime | no disponible | no disponible | Variantes del mismo estudio | apache-2.0 (segun modelo base) | Hugging Face (coleccion) |
+| AtmosRegime-Qwen3-8B-SFT-RL | 8,19B | no disponible | Fisica atmosferica, salida en codigo Python | Apache 2.0 | Hugging Face (238 descargas) |
+| Qwen/Qwen3-8B (base) | 8B | no disponible en esta ficha | Proposito general | Apache 2.0 | Hugging Face |
+| Otros modelos de la coleccion AtmosRegime | no disponible | no disponible | Variantes del mismo estudio | Apache 2.0 | Coleccion Hugging Face de codercat |
 
-La comparación más directa es con el modelo base Qwen3-8B, del que hereda arquitectura y licencia pero del que se diferencia por el ajuste en dos etapas. No se dispone de datos de benchmarks para comparar el rendimiento numérico frente a alternativas.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El checkpoint corresponde a un solo fold y una sola semilla de un diseño aleatorizado; los números del paper comparan mecanismos con y sin ejemplos en ambos folds y dos semillas, por lo que este modelo por sí solo no reproduce esos resultados.
-- La reparación se demostró en problemas de las mismas plantillas; no se probó si se transfiere a problemas del mismo mecanismo obtenidos de fuentes independientes.
-- No es un asistente generalista de ciencias atmosféricas; su uso fuera del formato y los mecanismos entrenados no está validado.
-- Entrenado con un único formato de prompt; debe usarse exactamente ese formato y con thinking desactivado, o el comportamiento puede degradarse.
-- Solo inglés.
-- Riesgo de alucinación en fórmulas y valores numéricos fuera de los mecanismos cubiertos; la verificación por ejecución del programa generado es recomendable en cualquier uso serio.
-- Licencia Apache 2.0, igual que el modelo base, sin restricciones adicionales documentadas para uso comercial; aun así, la falta de validación fuera del dominio de entrenamiento desaconseja su uso en producción sin evaluación propia.
-- No se documentan sesgos específicos más allá de los heredados del modelo base Qwen3-8B.
+- El checkpoint corresponde a un unico fold y una unica semilla de un diseno aleatorizado; por si solo no reproduce los numeros agregados del articulo, que comparan mecanismos con y sin ejemplos en dos folds y dos semillas.
+- La reparacion se demostro sobre problemas de las mismas plantillas; no se probo su transferencia a problemas del mismo mecanismo obtenidos de fuentes independientes.
+- No es un asistente general de ciencia atmosferica; su uso fuera del formato de prompt y del dominio de entrenamiento no esta validado.
+- Solo soporta ingles y un unico formato de prompt; desviarse de ese formato degrada la calidad de forma no cuantificada.
+- Riesgo de alucinacion en la formula o en el codigo generado: aunque la salida sea ejecutable, un programa puede ejecutarse sin error y dar un resultado fisicamente incorrecto; la evaluacion por ejecucion no garantiza correccion fisica.
+- Sesgos conocidos: no documentados en la model card.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo hereda las condiciones del modelo base Qwen3-8B; conviene revisar los terminos de Qwen.
+- Requiere el paquete `atmoscoder_rl` del repositorio para construir el prompt; no funciona correctamente con plantillas de chat genericas.
+- El modo thinking debe estar desactivado; activarlo introduce un comportamiento no entrenado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/codercat/AtmosRegime-Qwen3-8B-SFT-RL
-- Repositorio de código y datos: https://github.com/acodercat/AtmosRegime
-- Colección AtmosRegime: https://huggingface.co/collections/codercat/atmosregime-6af30cd9dd9f6d0865fdb4a5
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
+- Articulo: https://arxiv.org/abs/2611.28669
+- Repositorio de codigo y datos: https://github.com/acodercat/AtmosRegime
+- Coleccion AtmosRegime: https://huggingface.co/collections/codercat/atmosregime

@@ -2,97 +2,96 @@
 
 ## Resumen
 
-`yeowon/qwen3_asr_1.7b_ko-MLX-4bit` es una cuantización de 4 bits en formato MLX del modelo de reconocimiento automático del habla (ASR) en coreano `TeamUNIVA/qwen3_asr_1.7b_ko`, que a su vez deriva del `Qwen/Qwen3-ASR-1.7B` de Alibaba. El modelo original es un sistema ASR de tipo encoder-decoder: un encoder de audio que procesa la señal acústica y un decoder basado en la arquitectura Qwen3 de 28 capas que genera la transcripción como tokens de texto. Esta versión, publicada por el usuario yeowon, aplica cuantización de grupo (`group_size=64`) tanto al encoder de audio como al decoder de texto, reduciendo el peso de 4,48 GB en BF16 a 1,07 GB, un 75,5 % menos.
+`yeowon/qwen3_asr_1.7b_ko-MLX-4bit` es una versión cuantizada a 4 bits en formato MLX del modelo de reconocimiento automático del habla (ASR) en coreano `TeamUNIVA/qwen3_asr_1.7b_ko`, que a su vez es un ajuste fino de `Qwen/Qwen3-ASR-1.7B`. El autor de la cuantización es el usuario de Hugging Face `yeowon` (identificado en la model card como Yun Yeowon), y su objetivo es hacer viable la inferencia de un modelo ASR de 2.038 millones de parámetros en Apple Silicon (M1/M2/M3/M4) con un consumo de memoria muy reducido.
 
-El objetivo de esta variante es hacer viable la inferencia ASR en coreano sobre Apple Silicon (M1/M2/M3/M4) sin GPU dedicada, con tiempos de carga de aproximadamente 0,43 segundos en un M1 Pro y un RTF medio de 0,133x (unas 7,5 veces más rápido que tiempo real) sobre un conjunto de prueba de 26,34 segundos de audio. Frente a la versión BF16 original, que consume 3.887 MB y opera a 0,210x de RTF, la versión INT4 reduce el uso de memoria un 71,7 % y mejora el throughput un 36,6 %, a costa de la pérdida de precisión inherente a la cuantización de 4 bits.
+El modelo resuelve un problema muy concreto: ejecutar transcripción de voz en coreano en hardware de consumo Apple sin renunciar a una arquitectura de calidad. La cuantización reduce el peso de 4.480,9 MB en BF16 a 1.099,6 MB en INT4 con `group_size=64`, un ahorro del 75,5 %, manteniendo el codificador de audio en 176,4 MB y el decodificador de texto en 923,2 MB. En un M1 Pro de 16 GB se carga en aproximadamente 0,43 segundos y transcribe a un RTF medio de 0,133x (unas 7,5 veces más rápido que tiempo real).
 
-Es relevante ahora porque el ecosistema MLX permite ejecutar modelos de reconocimiento de voz especializados en idiomas distintos del inglés directamente en portátiles y equipos de sobremesa con chip de Apple, sin depender de servicios en la nube ni de GPUs NVIDIA. La licencia Apache-2.0 facilita su integración en productos comerciales, aunque el alcance lingüístico se limita al coreano.
+Es relevante ahora porque el ecosistema MLX de Apple está creciendo como alternativa local a CUDA para inferencia de modelos pequeños, y este repositorio ofrece pesos listos para usar junto con un script de inferencia (`mlx_quantized_asr.py`) y un servidor web de micrófono en streaming. La licencia Apache-2.0 facilita su integración comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder: encoder de audio + decoder transformer Qwen3 de 28 capas |
-| Parametros totales | 2.038.052.480 (~2,04 mil millones) |
+| Arquitectura | Encoder-decoder ASR basado en Qwen3 (audio tower + decodificador Qwen3 de 28 capas con embeddings ligados de 151.936 tokens) |
+| Parametros totales | 2.038.052.480 |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | MLX 4-bit con `group_size=64` (Linear 4-bit; Conv2D y capas Norm en BF16); el modelo base admite BF16 e INT8 en decoder |
-| Idiomas soportados | Coreano (`ko`) |
+| Tipos de cuantizacion | MLX 4-bit con `group_size=64` (Linear 4-bit; Conv2D y Normalization en BF16); existen variantes BF16 e INT8 del mismo modelo base |
+| Idiomas soportados | Coreano (ko) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors en formato MLX cuantizado (librería `mlx`) |
+| Formato de pesos | safetensors (MLX), librería `mlx` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema encoder-decoder típico de ASR. El encoder de audio (`audio_tower.*`, 176,4 MB tras cuantización) transforma la señal de entrada en representaciones latentes; el decoder (`model.*`, 923,2 MB) es un transformer Qwen3 de 28 capas con vocabulario de 151.936 tokens y embeddings atados (*tied embeddings*), que genera la transcripción token a token condicionada por las representaciones de audio. La cuantización aplicada en esta versión afecta a las capas lineales de ambos componentes, mientras que las convoluciones 2D y las capas de normalización se mantienen en BF16 para preservar estabilidad numérica.
+El modelo sigue la arquitectura de Qwen3-ASR: un codificador de audio (`audio_tower.*`) que procesa la señal y un decodificador de texto (`model.*`) de 28 capas tipo Qwen3 con embeddings ligados de 151.936 tokens. En esta versión MLX, las capas lineales del codificador y del decodificador se cuantizan a 4 bits con `group_size=64`, mientras que las convoluciones 2D y las capas de normalización se mantienen en BF16 para preservar estabilidad numérica. El resultado son 176,4 MB de codificador y 923,2 MB de decodificador.
 
-No se dispone de información sobre el volumen de datos de entrenamiento, la composición del corpus, ni si el fine-tuning de `TeamUNIVA/qwen3_asr_1.7b_ko` empleó RLHF, DPO o ajuste supervisado convencional. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal; la model card se centra en el proceso de cuantización y en las mediciones de rendimiento, no en el entrenamiento del modelo base.
+El ajuste fino al coreano lo realizó TeamUNIVA sobre el modelo base `Qwen/Qwen3-ASR-1.7B`; no se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card tampoco especifica innovaciones de decodificación (especulativa, atención lineal, etc.); únicamente documenta el proceso de cuantización y las métricas de latencia y memoria en Apple M1 Pro.
 
 ## Capacidades
 
-- Transcripción de voz a texto en coreano, con salida de texto plano a partir de ficheros WAV.
-- Procesamiento de audio de duración variable; el conjunto de prueba documentado cubre clips de 2,50 s, 7,20 s y 16,64 s.
-- Inferencia en tiempo real mediante servidor web integrado con entrada de micrófono en streaming (modo `--serve` en el script incluido).
-- Carga rápida de pesos pre-cuantizados (aproximadamente 0,43 s en Apple M1 Pro).
-- Ejecución exclusiva sobre Apple Silicon mediante MLX; no se documenta soporte para CUDA, ROCm ni CPU genérica.
-- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, visión, audio generativo ni modos de pensamiento extendido.
+- Reconocimiento automático del habla en coreano a partir de audio (WAV y otros formatos soportados por `soundfile`).
+- Transcripción de audio de duración variable; los ejemplos de la model card cubren desde 2,50 s hasta 16,64 s.
+- Inferencia en streaming en tiempo real mediante servidor web integrado (`--serve --port 7860`) con entrada de micrófono.
+- Carga rápida de pesos pre-cuantizados (aproximadamente 0,43 s en M1 Pro).
+- Ejecución local en Apple Silicon sin dependencia de CUDA ni de servicios en la nube.
+- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni razonamiento multi-paso; es un modelo especializado en ASR.
 
 ## Casos de uso
 
-- Transcripción de reuniones y clases en coreano: el modelo procesa clips de audio de hasta decenas de segundos con un RTF de 0,133x, lo que permite transcribir una hora de audio en unos ocho minutos en un M1 Pro, sin enviar datos a la nube.
-- Subtitulado automático de vídeo en coreano: la velocidad de 7,5x tiempo real y el bajo consumo de memoria (1,1 GB) permiten ejecutar el pipeline de subtitulado en paralelo con otras tareas en un portátil Apple Silicon.
-- Dictado por voz en aplicaciones de escritorio: el servidor de streaming incluido (`--serve --port 7860`) expone una interfaz web con micrófono, adecuada para integrarse en herramientas de productividad o editores de texto.
-- Investigación lingüística sobre coreano hablado: la licencia Apache-2.0 y el formato abierto permiten usar el modelo como componente de pipelines de análisis fonético o de evaluación de corpus, con la advertencia de que la cuantización de 4 bits puede introducir errores en fonemas poco frecuentes.
-- Prototipado rápido en entornos sin GPU: desarrolladores que trabajan en Mac pueden validar ideas de ASR en coreano antes de escalar a infraestructura con GPUs, gracias a los 1,07 GB de pesos y la carga en menos de medio segundo.
-- Aplicaciones de accesibilidad para hablantes de coreano: transcripción en tiempo real de conversaciones presenciales en un dispositivo local, con la ventaja de que el audio no abandona el equipo del usuario.
-- Transcripción de notas de voz en aplicaciones móviles o de escritorio para macOS: el tamaño reducido del modelo permite incluirlo en el bundle de una aplicación sin dependencias externas.
+- Transcripción de clases y conferencias en coreano: el modelo procesa audio de decenas de segundos a RTF 0,133x en un M1 Pro, por lo que una hora de audio se transcribe en unos 8 minutos en local, sin subir datos a la nube.
+- Subtitulado automático de vídeos: integrado en un pipeline que extrae audio con `ffmpeg` y llama a `engine.transcribe()`, genera subtítulos en coreano para contenido grabado en un Mac.
+- Dictado por voz en aplicaciones de escritorio: el servidor de micrófono en streaming del repositorio permite construir una herramienta de dictado en coreano para macOS con latencia baja y sin conexión.
+- Asistentes de voz locales: al ejecutarse en Apple Silicon con 1,1 GB de memoria, puede convivir con otros modelos en un mismo equipo y alimentar un pipeline de STT → LLM → TTS completamente local.
+- Investigación en ASR coreano: sirve como línea base cuantizada para comparar calidad y latencia frente a modelos más grandes o a variantes BF16/INT8 del mismo modelo.
+- Procesamiento por lotes de archivos de audio en un portátil: la carga en 0,43 s y el bajo consumo de memoria permiten transcribir carpetas completas de grabaciones en un M1/M2 sin GPU dedicada.
+- Aplicaciones de accesibilidad: transcripción en tiempo real de conversaciones presenciales en coreano en un portátil Apple, sin enviar audio a servidores externos.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados corresponden a mediciones de inferencia sobre tres audios coreanos (26,34 s en total) en un Apple M1 Pro de 16 GB, no a benchmarks estándar de ASR (WER, CER) ni a evaluaciones comparativas con otros modelos.
+La model card incluye mediciones de latencia y memoria, pero no resultados de benchmarks de calidad ASR (WER, CER) frente a otros modelos. Se reproducen las métricas de inferencia disponibles:
 
-| Configuracion | Memoria total | Memoria encoder | Memoria decoder | Tiempo total (3 audios) | RTF medio | Velocidad vs tiempo real |
+| Configuracion | Memoria total | Memoria encoder | Memoria decoder | Tiempo total (3 audios, 26,34 s) | RTF medio | Velocidad vs tiempo real |
 |---|---|---|---|---|---|---|
 | MLX BF16 (original) | 3.887,3 MB | 605,5 MB | 3.281,7 MB | 5.533,3 ms | 0,210x | 4,8x |
 | MLX INT8 (decoder 8-bit) | 2.349,1 MB | 605,5 MB | 1.743,5 MB | 3.707,1 ms | 0,141x | 7,1x |
-| MLX INT4 (encoder y decoder 4-bit, este modelo) | 1.099,6 MB | 176,4 MB | 923,2 MB | 3.499,4 ms | 0,133x | 7,5x |
+| MLX INT4 (encoder+decoder 4-bit, este modelo) | 1.099,6 MB | 176,4 MB | 923,2 MB | 3.499,4 ms | 0,133x | 7,5x |
 
-No se han publicado resultados de benchmarks estándar (WER, CER, MMLU, HumanEval, GSM8K) en la información disponible.
+Medición realizada en Apple M1 Pro de 16 GB con tres audios de prueba (`example_1.wav` 2,50 s, `example_2.wav` 7,20 s, `example_3.wav` 16,64 s). No se han publicado resultados de benchmarks de precisión (WER/CER) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: 1,07 GB de pesos en INT4, más el overhead del runtime MLX y los buffers de audio; el consumo real medido en M1 Pro es de 1.099,6 MB para todo el modelo.
-- GPU recomendadas: Apple Silicon exclusivamente (M1, M2, M3, M4 y variantes Pro/Max/Ultra). No se documenta soporte para NVIDIA A100, H100 ni RTX 4090.
-- Compatibilidad con GPU de consumo: sí, en cualquier Mac con chip de Apple y al menos 8 GB de memoria unificada; el modelo ocupa poco más de 1 GB.
-- Opciones de despliegue: librería `mlx` de Apple, paquete `qwen3-asr-mlx` y el script `mlx_quantized_asr.py` incluido en el repositorio, que ofrece modo CLI y servidor web con streaming de micrófono. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: RTF medio de 0,133x en M1 Pro (7,5x tiempo real); tiempo de carga de aproximadamente 0,43 s desde el repositorio de Hugging Face.
+- VRAM/memoria unificada estimada: aproximadamente 1,1 GB en INT4 (frente a 3,9 GB en BF16 y 2,3 GB en INT8).
+- GPU recomendadas: Apple Silicon M1, M2, M3 o M4 (probado en M1 Pro de 16 GB). No es compatible con CUDA ni con GPUs NVIDIA/AMD mediante MLX.
+- Cabe holgadamente en cualquier Mac con Apple Silicon; el consumo de 1,1 GB deja margen para otros procesos en equipos de 8 GB o más.
+- Opciones de despliegue: librería `mlx` con el script `mlx_quantized_asr.py` incluido en el repositorio; servidor web integrado con `--serve --port 7860`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: RTF medio 0,133x (7,5x tiempo real) y carga del modelo en 0,43 s en M1 Pro.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| `yeowon/qwen3_asr_1.7b_ko-MLX-4bit` (este modelo) | ~2,04 mil millones | No disponible | Coreano | Apache-2.0 | MLX safetensors 4-bit | Solo Apple Silicon; RTF 0,133x en M1 Pro |
-| `TeamUNIVA/qwen3_asr_1.7b_ko` | ~2,04 mil millones | No disponible | Coreano | Apache-2.0 | Safetensors (BF16/FP16) | Modelo base sin cuantizar; requiere más memoria (4,48 GB) |
-| `Qwen/Qwen3-ASR-1.7B` | ~1,7 mil millones | No disponible | Multilingüe (no detallado) | Apache-2.0 (según modelo base) | Safetensors | Modelo original de Alibaba; no especializado en coreano |
-| Whisper large-v3 (referencia de la categoría) | 1.550 millones | 30 s de audio | Multilingüe | MIT | Safetensors, GGUF, MLX | No se dispone de comparación directa de WER con este modelo en la información proporcionada |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `yeowon/qwen3_asr_1.7b_ko-MLX-4bit` (este) | 2.038 M | No disponible | MLX 4-bit, safetensors | Apache-2.0 | Hugging Face, 195 descargas |
+| `TeamUNIVA/qwen3_asr_1.7b_ko` (base) | No disponible | No disponible | Pesos originales (BF16/FP16) | Apache-2.0 | Hugging Face |
+| `Qwen/Qwen3-ASR-1.7B` (modelo original) | No disponible | No disponible | Pesos originales | No disponible en la información | Hugging Face |
 
-La comparación con Whisper large-v3 se incluye como referencia de categoría, pero no se han publicado métricas de calidad (WER/CER) que permitan establecer una comparación objetiva con este modelo.
+No se dispone de datos de benchmarks de calidad (WER/CER) para comparar el rendimiento relativo entre estas variantes. La comparación se limita a parámetros, formato, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Especialización monolingüe: el modelo solo está entrenado y evaluado para coreano; su uso con otros idiomas no está soportado y probablemente produzca transcripciones incorrectas.
-- Ausencia de métricas de calidad: no se publican valores de WER ni CER, por lo que no es posible cuantificar la degradación introducida por la cuantización de 4 bits frente al modelo base en BF16.
-- Dependencia de plataforma: requiere Apple Silicon y la librería MLX; no funciona en GPUs NVIDIA, AMD ni en CPU genérica, lo que limita su despliegue en servidores convencionales.
-- Riesgo de alucinación y errores en audio ruidoso: como todo modelo ASR, puede generar texto plausible pero incorrecto en segmentos con ruido, solapamiento de hablantes o vocabulario técnico poco frecuente; la cuantización agresiva puede agravar este comportamiento.
-- Sesgos no documentados: no se dispone de información sobre la composición demográfica o dialectal del corpus de entrenamiento, por lo que se desconoce el sesgo hacia determinados acentos o registros del coreano.
-- Licencia: Apache-2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; además, el modelo base `Qwen3-ASR-1.7B` puede tener condiciones adicionales que conviene verificar antes de un despliegue en producción.
-- Modelo de la comunidad: se trata de una cuantización no oficial publicada por un usuario independiente, con 117 descargas y 0 likes en el momento de la consulta, sin proceso de revisión por parte del equipo de Qwen o TeamUNIVA.
-- La model card incluye llamadas a donaciones y enlaces de pago que no afectan al funcionamiento del modelo, pero conviene ignorar como parte de la documentación técnica.
+- Especializado exclusivamente en coreano; no se garantiza calidad en otros idiomas.
+- No se han publicado métricas de precisión (WER/CER) en la información disponible, por lo que no es posible evaluar la degradación introducida por la cuantización a 4 bits frente al modelo BF16.
+- La cuantización INT4 puede introducir errores adicionales en nombres propios, términos técnicos o audio con ruido; conviene validar con muestras representativas antes de producción.
+- Riesgo de alucinación inherente a los modelos generativos: el decodificador puede producir texto plausible que no corresponda al audio, especialmente en segmentos silenciosos o ruidosos.
+- Dependencia exclusiva de MLX y Apple Silicon: no ejecutable en GPUs NVIDIA, AMD ni en entornos Linux con CUDA sin reconversión.
+- La model card incluye llamadas a donaciones y solicitudes de modelos; no debe interpretarse como aval técnico ni como parte del modelo.
+- Aunque la licencia es Apache-2.0, conviene verificar las condiciones del modelo base `Qwen/Qwen3-ASR-1.7B` antes de un despliegue comercial.
+- El repositorio tiene 195 descargas y 0 likes en el momento de la consulta; es un proyecto de autor individual sin validación comunitaria amplia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/yeowon/qwen3_asr_1.7b_ko-MLX-4bit
-- Modelo base (fine-tuning coreano): https://huggingface.co/TeamUNIVA/qwen3_asr_1.7b_ko
-- Modelo original de Qwen: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
+- Modelo base (ajuste fino coreano): https://huggingface.co/TeamUNIVA/qwen3_asr_1.7b_ko
+- Modelo original Qwen3-ASR: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
 - Foro de discusión del modelo: https://huggingface.co/yeowon/qwen3_asr_1.7b_ko-MLX-4bit/discussions
-- Aplicación Talkit del mismo autor: https://github.com/muzuksazo/desktop-recorder
-- Página de donaciones del autor (Buy Me a Coffee): https://buymeacoffee.com/tripleyoung
+- Aplicación Talkit (grabador de escritorio): https://github.com/muzuksazo/desktop-recorder
+- Apoyo al autor (Buy Me a Coffee): https://buymeacoffee.com/tripleyoung

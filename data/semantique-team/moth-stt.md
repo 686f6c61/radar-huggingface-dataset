@@ -2,118 +2,120 @@
 
 ## Resumen
 
-Moth STT 0.6.0 es un modelo de reconocimiento automático del habla (ASR) de tamano muy reducido, desarrollado por el equipo semantique-team, especializado en habla italiana con terminos y frases en ingles incrustados (code-switching it/en), tal y como se habla en entornos laborales, tecnologicos y de medios. Parte del encoder de `openai/whisper-tiny` (licencia MIT) y se fine-tunea con una cabeza CTC lineal sobre un vocabulario SentencePiece BPE compartido para italiano e ingles. El resultado son 11,6 millones de parametros empaquetados en un grafo ONNX int8 de 11,9 MB, acompanado de un modelo de lenguaje trigrama de 5,1 MB y un VAD Silero de 2,3 MB en el pipeline.
+Moth STT 0.8.1 es un modelo de reconocimiento automático del habla (ASR) de tamano muy reducido, desarrollado por semantique-team, especializado en habla natural en italiano con terminos en ingles incrustados (code-switching IT+EN). Parte del encoder de `openai/whisper-tiny` (MIT) y anade una cabeza CTC lineal sobre un vocabulario SentencePiece BPE compartido para ambos idiomas, con 11,6 M de parametros en el grafo acustico.
 
-Su relevancia actual radica en la eficiencia: funciona en CPU y en el navegador mediante ONNX Runtime Web (WASM), a 47 veces tiempo real con 4 hilos y 24 veces con 1 hilo sobre un Apple M5, con un paquete total de 19,4 MB. No es un modelo multilingue de proposito general ni soporta streaming: esta disenado para transcripcion por turnos (record-then-transcribe) como front-end de pulsar-para-hablar.
+El modelo se distribuye como un paquete ONNX int8 de 11,9 MB, acompanado de un modelo de lenguaje trigrama BPE de 5,4 MB y un VAD Silero de 2,3 MB, sumando un total de 19.706.289 bytes. Esta disenado para ejecutarse en CPU y en el navegador mediante ONNX Runtime Web (WASM), con un flujo de tipo "record-then-transcribe" (no streaming). No es un modelo multilingue de proposito general: su objetivo es reconocer italiano hablado con terminologia tecnica y profesional en ingles.
 
-La version 0.6.0 no modifica los pesos respecto a 0.5.1 (mismo checkpoint int8, byte a byte); lo que cambia es el decodificador. La busqueda por haces anterior penalizaba la probabilidad del modelo de lenguaje en cada token sin contrapeso, lo que provocaba eliminacion sistematica de palabras (12,2% de palabras de referencia perdidas por delecion frente a 0,8% de inserciones). Un bonus por token (`gamma`) corrige ese sesgo y, tras reajustar el peso del LM, el mismo modelo mejora 6,9 puntos de WER en el conjunto mixto de prueba.
+La version 0.8.1 es una actualizacion exclusivamente de decodificacion: los pesos acusticos son identicos byte a byte a los de 0.8.0 y solo se reconstruyo el LM trigrama. El cambio mejora la precision en terminos raros alineados del 28,4% al 46,9% y reduce el WER en el conjunto mixto T-600 de 24,71 a 24,08.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder tipo transformer (Whisper-tiny) + cabeza CTC lineal |
-| Parametros totales | 11,6 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; procesa segmentos de hasta 30 s por pasada (sin chunking) |
-| Tipos de cuantizacion | int8 (ONNX) |
-| Idiomas soportados | italiano (it) e ingles (en), con enfasis en code-switching it/en |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (int8); encoder base `openai/whisper-tiny` en safetensors |
+| Arquitectura | Whisper-tiny encoder + cabeza CTC lineal (transformer encoder, CTC) |
+| Parametros totales | 11,6 M (grafo acustico) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio de Whisper-tiny, no especificada en la informacion) |
+| Tipos de cuantizacion | int8 (ONNX); checkpoint fp32 de referencia para comparativas |
+| Idiomas soportados | italiano (it), ingles (en); orientado a code-switching IT+EN |
+| Licencia | Apache 2.0 (modelo); Whisper base bajo MIT |
+| Formato de pesos | ONNX (int8), LM binario BPE trigrama int16-CSR, VAD ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza el encoder de `openai/whisper-tiny` como inicializacion y lo fine-tunea con una cabeza CTC lineal sobre un vocabulario SentencePiece BPE compartido entre italiano e ingles. El paquete final incluye tres componentes: el grafo ONNX int8 (11,9 MB), un modelo de lenguaje trigrama sobre tokens BPE (5,1 MB) y un VAD Silero (2,3 MB) que filtra el audio antes de la transcripcion. El decodificado combina busqueda por haces (beam 12, top-k 10) con el LM trigrama (peso 0,5) y un bonus por token de 2,4 que contrarresta el sesgo de delecion introducido por el termino del LM.
+El modelo reutiliza el encoder de Whisper-tiny inicializado desde `openai/whisper-tiny` y lo combina con una cabeza CTC lineal sobre un vocabulario SentencePiece BPE compartido para italiano e ingles. El grafo acustico resultante tiene 11,6 M de parametros y se exporta a ONNX int8. La decodificacion utiliza busqueda por haz (beam 12, top-k 10) con un LM trigrama BPE (peso 0,55, bonus por token 2,7).
 
-Los datos de entrenamiento provienen de `google/fleurs`, `openslr/librispeech_asr` y `facebook/multilingual_librispeech`, segun los metadatos del modelo. No se especifica en la informacion disponible el numero exacto de horas de audio, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO (no aplicables habitualmente a ASR CTC). La innovacion tecnica destacable de la version 0.6.0 es precisamente el reajuste del decodificador: el bonus por token `gamma` elimina la penalizacion sistematica del LM que provocaba la perdida de la primera palabra en el 13,3% de los clips.
+El entrenamiento se realizo sobre datos derivados de `google/fleurs`, `openslr/librispeech_asr` y `facebook/multilingual_librispeech`, con un corpus interno congelado para el LM que contiene frases con terminos tecnicos. La actualizacion 0.8.1 reconstruyo el LM trigrama incluyendo todos los bigramas (trigramas con recuento >=2) y repitiendo x3 las 143 frases con terminos. No se uso entrenamiento consciente de cuantizacion (QAT); el coste de int8 se midio como empate frente a fp32 en PyTorch. No se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- Reconocimiento de habla italiano con terminos y frases en ingles incrustados ("il deploy e andato bene, facciamo un quick sync dopo la call").
-- Transcripcion de jerga tecnologica italiana, acronimos (KPI, MVP, API) y verbos italianizados (deployato, pushare, loggare).
-- Deteccion de actividad de voz (VAD Silero incluido) que produce cero palabras sobre silencio y ruido estacionario (0 palabras en 337 clips no musicales).
-- Ejecucion en navegador mediante ONNX Runtime Web (WASM), sin envio de audio al servidor.
-- Ejecucion en CPU sin GPU.
-- Salida en minusculas, sin puntuacion ni mayusculas, con numeros escritos con letras.
-- No soporta streaming; el modo de uso es record-then-transcribe.
-- No soporta tool calling, function calling ni razonamiento multi-paso (es un modelo ASR puro).
-- No soporta vision ni audio mas alla de la transcripcion.
+- Reconocimiento de voz (ASR) en italiano con insercion de terminos en ingles (code-switching IT+EN).
+- Transcripcion por lotes en modo "record-then-transcribe" (no streaming).
+- Deteccion de actividad de voz integrada mediante Silero VAD v5.
+- Decodificacion con LM trigrama BPE para mejorar terminos raros y tecnicos.
+- Ejecucion en CPU y en navegador via ONNX Runtime Web (WASM).
+- No soporta tool calling, agentes, vision ni audio mas alla del ASR.
+- Capacidad multilingue limitada a italiano e ingles; no es un modelo general.
 
 ## Casos de uso
 
-- **Dictado por pulsar-para-hablar en aplicaciones de escritorio**: el modelo transcribe segmentos de hasta 30 s en CPU con latencia baja (47x tiempo real en 4 hilos), lo que permite integrarlo como front-end de dictado sin depender de la nube.
-- **Transcripcion en el navegador con privacidad**: al ejecutarse via ONNX Runtime Web (WASM), el audio nunca sale de la pestana; adecuado para herramientas internas con requisitos de confidencialidad.
-- **Subtitulado de reuniones tecnicas italianas con jerga inglesa**: el modelo esta entrenado especificamente para el patron de habla de equipos de tecnologia italianos, con acronimos y verbos italianizados, lo que reduce errores frente a modelos genericos forzados a italiano.
-- **Notas de voz en aplicaciones moviles o de escritorio**: el paquete de 19,4 MB cabe en un binario de aplicacion y permite transcripcion offline en dispositivos sin GPU.
-- **Preprocesado de audio para pipelines de NLP**: la salida CTC sin puntuacion ni mayusculas es directamente consumible por etapas posteriores de normalizacion, traduccion o indexacion de texto.
-- **Filtrado de audio no vocal**: el VAD incluido descarta silencio y ruido estacionario, lo que permite usar el modelo como etapa de deteccion de voz en grabaciones largas antes de transcribir solo los segmentos con habla.
-- **Prototipado rapido de asistentes de voz en italiano**: al ser Apache 2.0 y ejecutable en CPU, sirve para validar flujos de voz sin infraestructura de GPU.
+- Transcripcion de reuniones de trabajo en italiano con terminologia tecnica en ingles: el LM trigrama y el vocabulario BPE compartido favorecen la precision en terminos como nombres de herramientas o conceptos de ingenieria.
+- Subtitulado en navegador de contenido hablado en italiano: el paquete ONNX int8 de 11,9 MB y el VAD permiten ejecutar todo el pipeline en el cliente sin backend.
+- Asistentes de voz en dispositivos de borde (edge): el reducido tamano (19,7 MB total) y la ejecucion en CPU lo hacen viable en hardware limitado.
+- Dictado en aplicaciones de productividad para profesionales italianos que usan anglicismos: el modelo esta ajustado especificamente a ese registro.
+- Preprocesado de audio para pipelines de NLP: transcripcion previa a analisis de texto, con VAD para segmentar y filtrar silencios.
+- Prototipado rapido de ASR en entornos sin GPU: la ausencia de dependencias de PyTorch y Python simplifica el despliegue en web y sistemas embebidos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (WER en porcentaje, tras normalizacion de texto; decodificacion beam+LM con beam 12, top-k 10, peso LM trigrama 0,5 y bonus por token 2,4):
+Resultados declarados por el autor (model-index y model card), con decodificacion beam+LM (beam 12, top-k 10, peso LM 0,55, bonus 2,7) y normalizacion de texto comun.
 
 | Conjunto | n | WER | ETA |
 |---|---|---|---|
-| Mixed test T, todos los hablantes | 600 | 25,92 | 52,64 |
-| T, hablante S3 (no visto en entrenamiento) | 200 | 26,66 | 47,32 |
-| T, hablante S1 (en entrenamiento) | 200 | 24,16 | 60,00 |
-| T, hablante S2 (en entrenamiento) | 200 | 26,93 | 50,99 |
-| FLEURS-IT test | 697 | 20,46 | no disponible |
-| FLEURS-EN test | 525 | 49,63 | no disponible |
-| Common Voice IT test | 14 643 | 24,88 | no disponible |
+| Mixto T, todos los hablantes | 600 | 24,08 | 55,23 |
+| T, hablante S3 (no visto en entrenamiento) | 200 | 24,96 | 51,27 |
+| T, hablante S1 (visto en entrenamiento) | 200 | 20,98 | 63,28 |
+| T, hablante S2 (visto en entrenamiento) | 200 | 26,32 | 51,56 |
+| FLEURS-IT test | 697 | 20,16 | — |
+| FLEURS-EN test | 525 | 49,81 | — |
 
-Comparativa sobre los mismos 600 clips mixtos:
+Comparativa 0.8.0 frente a 0.8.1 (mismo decodificador):
 
-| Sistema | Tamano | WER | ETA |
-|---|---|---|---|
-| Parakeet TDT 0.6B v3 int8 | 639 MB | 10,98 | 83,60 |
-| Moth 0.6.0 | 19,4 MB | 25,92 | 52,64 |
-| Whistle (forzado `it`) | 16,9 MB | 29,42 | 49,28 |
-| Whisper-tiny forzado `it`, beam 5 | 39 MB | 50,72 | 36,05 |
-| Whisper-tiny auto, beam 5 | 39 MB | 68,86 | 39,50 |
+| Conjunto | 0.8.0 | 0.8.1 | Delta | IC 95% |
+|---|---:|---:|---:|---|
+| T-600 WER | 24,71 | 24,08 | -0,63 | [-1,11, -0,20] |
+| T-600 ETA | 54,17 | 55,23 | +1,06 | [+0,09, +2,04] |
+| T-S3 WER / ETA | 25,21 / 50,14 | 24,96 / 51,27 | empates | — |
+| FLEURS-IT / EN | 20,25 / 49,81 | 20,16 / 49,81 | empates | — |
 
-El autor indica que Moth supera a ambas variantes de Whisper-tiny en WER y ETA (frente a la variante forzada `it`: WER -24,80 [-28,05, -21,80]; ETA +16,59 [+10,61, +22,74]), y que supera a Whistle en WER (-3,50 [-5,85, -1,24]), aunque queda por detras de Parakeet, 33 veces mas grande. En el hablante no visto S3 frente a Whisper forzado `it`: WER -19,51 [-24,31, -14,38] a favor de Moth, ETA +8,73 [-1,08, +20,00] empate.
+Terminos raros:
+
+| Metrica | 0.7.0 int8 | 0.8.0 int8 | 0.8.1 int8 |
+|---|---:|---:|---:|
+| ETA raro alineado (81 ocurrencias) | 22,2% | 28,4% | 46,9% |
+| Presencia rara (47 enunciados) | 8/47 | 11/47 | 24/47 |
+| WER raro | 40,2% | 35,9% | 28,2% |
+| Presencia de terminos naturales | 441/817 | 436/817 | 432/817 |
+| Regresion gold de 16 terminos | 22/27 | 19/27 | 19/27 |
+| ETA alineado T-600 | 565/1043 | 565/1043 | 576/1043 |
+
+Ruido (mismo checkpoint fp32, 100 clips S3): limpio 20,03 vs 20,37; 30 dB 21,22 vs 21,90; 20 dB 24,28 vs 25,47; 15 dB 27,67 vs 27,33; 10 dB 33,79 vs 34,63; 5 dB 40,41 vs 40,92. Todas las condiciones son empates estadisticos.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU; no requiere GPU.
-- Paquete total de 19,4 MB (11,9 MB ONNX int8 + 5,1 MB LM trigrama + 2,3 MB VAD Silero).
-- VRAM estimada: no aplica (ejecucion en CPU); no disponible una estimacion de memoria RAM exacta en la informacion proporcionada.
-- Throughput declarado: 47x tiempo real en 4 hilos y 24x en 1 hilo sobre Apple M5.
-- Despliegue via ONNX Runtime (CPU) y ONNX Runtime Web (WASM en navegador).
-- No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo ASR ONNX de este tamano).
-- Cabe en cualquier GPU de consumo, aunque no esta pensado para ejecucion en GPU.
+- VRAM: no aplica; el modelo esta pensado para CPU (grafo int8 de 11,9 MB, LM de 5,4 MB, VAD de 2,3 MB).
+- GPU: no requiere GPU; puede ejecutarse en cualquier CPU moderna. No se documentan requisitos de GPU especificos.
+- GPU de consumo: no es necesario; el modelo cabe en cualquier entorno CPU, incluido navegador.
+- Despliegue: ONNX Runtime Web (WASM), ONNX Runtime en CPU. No requiere PyTorch ni Python.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tamano | Contexto / segmento | WER (mixed test T) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Moth STT 0.6.0 | 11,6 M | 19,4 MB | hasta 30 s por pasada | 25,92 | Apache 2.0 | ONNX en HF |
-| Whisper-tiny (forzado `it`) | 39 M | 39 MB | 30 s | 50,72 | MIT | safetensors/ONNX en HF |
-| Whistle | no disponible | 16,9 MB | no disponible | 29,42 | no disponible | HF |
-| Parakeet TDT 0.6B v3 int8 | 600 M | 639 MB | no disponible | 10,98 | no disponible | HF |
+| Modelo | Parametros | Contexto/audio | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| Moth STT 0.8.1 | 11,6 M (acustico) | no disponible | it, en (code-switching) | Apache 2.0 | ONNX int8 |
+| openai/whisper-tiny | 39 M | 30 s (ventana Whisper) | multilingue (99 idiomas) | MIT | PyTorch, ONNX |
+| whisper-tiny.en | 39 M | 30 s | en | MIT | PyTorch, ONNX |
 
-Moth es el mas pequeno del grupo y supera a Whisper-tiny y Whistle en WER sobre el conjunto mixto, aunque Parakeet, 33 veces mayor, obtiene mejor precision. La ventaja de Moth es el tamano y la ejecucion en CPU/navegador.
+Moth STT es sustancialmente mas pequeno que whisper-tiny (11,6 M frente a 39 M) y esta especializado en code-switching IT+EN, mientras que whisper-tiny es multilingue de proposito general. No se dispone de datos de benchmarks comparativos directos con whisper-tiny en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Ingles puro debil**: 49,63% de WER en FLEURS-EN; el modelo esta pensado para code-switching, no para transcripcion general en ingles.
-- **Sin puntuacion ni mayusculas**: la salida es en minusculas, sin puntuacion y con numeros escritos con letras, lo que exige postprocesado para muchos usos.
-- **Sin streaming**: solo record-then-transcribe; no apto para transcripcion en tiempo real continua.
-- **Limite de 30 s por pasada** sin chunking; no maneja audio largo de forma nativa.
-- **Fuera de alcance**: musica, canto, habla superpuesta y cualquier idioma distinto de italiano o ingles.
-- **Musica**: el VAD no elimina toda la salida sobre musica (12 de 120 clips musicales produjeron palabras).
-- **Riesgo de alucinacion**: como todo modelo ASR, puede emitir texto en segmentos ambiguos; el VAD mitiga el caso de silencio y ruido, no el de musica.
-- **Sesgo de hablante**: 400 de los 600 clips del conjunto mixto provienen de hablantes presentes en entrenamiento; la cifra honesta es la del hablante S3 (26,66 WER).
-- **Licencia Apache 2.0**: permite uso comercial, pero el modelo base Whisper-tiny es MIT; conviene verificar la cadena de licencias en produccion.
-- **Repo de 0,0 GB y 0 descargas**: no hay evidencia de adopcion ni de validacion externa de los resultados; los benchmarks son declarados por el autor (`verified: false`).
+- No es un modelo multilingue general: solo italiano e ingles, y orientado a habla italiana con terminos ingleses.
+- No soporta streaming; el flujo es "record-then-transcribe".
+- El WER en FLEURS-EN es alto (49,81), por lo que su uso en ingles puro es limitado.
+- El WER agregado T-600 es optimista porque S1 y S2 contribuyeron audio al entrenamiento; la cifra honesta es S3 (24,96 WER).
+- Riesgo de alucinacion y errores en terminos raros: la presencia de terminos naturales bajo de 441/817 a 432/817 en 0.8.1.
+- La regresion gold de 16 terminos empeoro de 22/27 a 19/27.
+- No se uso QAT; el coste de int8 se midio como empate frente a fp32, pero no se re-midio la ruta int8/navegador en 0.8.1.
+- Licencia Apache 2.0 para el modelo; el encoder base Whisper esta bajo MIT. Verificar el NOTICE para obligaciones de atribucion.
+- No se documentan sesgos especificos; al estar entrenado con FLEURS, LibriSpeech y MLS, puede heredar sesgos de esos corpus.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/semantique-team/moth-stt
-- Demo en vivo (Space): https://huggingface.co/spaces/semantique-team/moth-demo
+- Hugging Face: https://huggingface.co/semantique-team/moth-stt
 - Modelo base: https://huggingface.co/openai/whisper-tiny
 - Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
-- Dataset LibriSpeech ASR: https://huggingface.co/datasets/openslr/librispeech_asr
-- Dataset Multilingual LibriSpeech: https://huggingface.co/datasets/facebook/multilingual_librispeech
+- Dataset LibriSpeech: https://huggingface.co/datasets/openslr/librispeech_asr
+- Dataset MLS: https://huggingface.co/datasets/facebook/multilingual_librispeech
+- Silero VAD: https://github.com/snakers4/silero-vad

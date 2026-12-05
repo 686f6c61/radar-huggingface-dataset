@@ -2,49 +2,51 @@
 
 ## Resumen
 
-`Phoonnx/styletts2-kokoro-82m` es un paquete de pesos en formato ONNX derivado del repositorio agregador `Phoonnx/phoonnx-styletts2`, del que constituye la carpeta `kokoro-82m`. No se trata de un modelo entrenado por el autor del repositorio, sino de una redistribucion empaquetada para su uso con la libreria `phoonnx` (proyecto de TigreGotico), un runtime de sintesis de voz. El modelo subyacente es Kokoro-82M, un TTS de 82 millones de parametros basado en la arquitectura StyleTTS2, pensado para sintesis de voz ligera y de baja latencia en CPU y GPU.
+styletts2-kokoro-82m es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura StyleTTS2, derivado del modelo Kokoro-82M desarrollado originalmente por hexgrad. El repositorio lo publica Phoonnx, que lo empaqueta en formato ONNX para su uso con su propia librería de inferencia TTS, también llamada phoonnx. El modelo original cuenta con 82 millones de parámetros, lo que lo sitúa en la gama ligera y lo hace apto para despliegue en CPU y en hardware modesto.
 
-La relevancia de este repositorio es fundamentalmente practica: expone los checkpoints de Kokoro en ONNX con identificadores de voz normalizados bajo el prefijo `kokoro/` (por ejemplo `kokoro/af_heart`, `kokoro/bf_emma`, `kokoro/zf_xiaoxiao`), de modo que un consumidor de `phoonnx` puede seleccionar voces por identificador estable sin gestionar rutas internas. La model card no aporta informacion sobre arquitectura detallada, datos de entrenamiento ni evaluaciones.
+El modelo resuelve el problema de la síntesis de voz multilingüe de calidad con un coste computacional bajo. Soporta ocho idiomas (inglés en variantes británica y estadounidense, español, francés, hindi, italiano, japonés, portugués brasileño y chino) mediante fonemización con espeak-ng y phonemizers específicos (misaki) para inglés, japonés y chino. La entrada no es texto crudo, sino fonemas en alfabeto IPA que la librería phoonnx genera a partir del texto.
 
-La informacion disponible es muy limitada: el repositorio tiene 0 descargas y 0 likes, fue creado el 14 de noviembre de 2026 y ocupa 0,2 GB. La licencia se declara como `other` porque el repositorio original agrega checkpoints de distintos laboratorios con licencias distintas; la propia libreria `phoonnx` es Apache-2.0.
+Es relevante ahora porque ofrece una alternativa ligera y de licencia Apache 2.0 para integrar TTS en asistentes de voz, sistemas de accesibilidad y aplicaciones de lectura en tiempo real, con un catálogo amplio de voces predefinidas (más de 50 identificadores de voz). Su empaquetado ONNX facilita el despliegue multiplataforma sin depender de frameworks de deep learning pesados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | StyleTTS2 (familia Kokoro), exportada a ONNX; detalles internos no disponibles |
-| Parametros totales | 82 M (segun el nombre del checkpoint `kokoro-82m`) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no generativo de texto) |
-| Tipos de cuantizacion | no disponible (el repo contiene pesos ONNX; no se documentan variantes) |
-| Idiomas soportados | no disponible de forma explicita; los identificadores de voz sugieren ingles britanico y americano (prefijos `af`, `am`, `bf`, `bm`), espanol (`ef`, `em`), frances (`ff`), hindi (`hf`, `hm`), italiano (`if`, `im`), japones (`jf`, `jm`), portugues (`pf`, `pm`) y chino mandarin (`zf`, `zm`) |
-| Licencia | `other` (agregacion de checkpoints con licencias heterogeneas; `phoonnx` es Apache-2.0) |
+| Arquitectura | StyleTTS2 |
+| Parametros totales | 82 millones (82M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto de texto) |
+| Tipos de cuantizacion | no disponible (pesos ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | en-GB, en-US, es, fr, hi, it, ja-JP, pt-BR, zh |
+| Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente pertenece a la familia Kokoro, construida sobre StyleTTS2, una arquitectura de sintesis de voz que combina un encoder de estilo y un decodificador vocacional con componentes de difusion para el modelado de prosodia. El tamano de 82 millones de parametros la situa en la gama muy ligera, apta para inferencia en tiempo real. El repositorio en si no contiene el codigo de entrenamiento ni los pesos originales en PyTorch: solo la exportacion ONNX empaquetada para `phoonnx`, conservando las rutas de ficheros del repositorio de origen.
+El modelo emplea la arquitectura StyleTTS2, un sistema de síntesis de voz neuronal que combina un modelo acústico basado en difusión con un decodificador de estilo y un vocoder integrado. StyleTTS2 se caracteriza por su capacidad de generar habla natural con control de estilo y prosodia, y por su eficiencia en comparación con modelos de mayor tamaño. El modelo subyacente, Kokoro-82M de hexgrad, es una variante compacta de esta familia.
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del corpus, el uso de RLHF/DPO ni innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.). La model card se limita a listar los identificadores de voz y a remitir al repositorio `Phoonnx/phoonnx-styletts2` para la licencia. Cualquier afirmacion sobre el proceso de entrenamiento de Kokoro-82M deberia verificarse en la documentacion del proyecto original, que no forma parte de la informacion proporcionada.
+No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La conversión a ONNX la realiza onnx-community (Kokoro-82M-v1.0-ONNX), y Phoonnx la reempaqueta para su librería. La entrada del modelo son fonemas en alfabeto IPA generados por espeak-ng o por los phonemizers misaki (inglés, japonés y chino), lo que implica que la calidad de la síntesis depende en gran medida del front-end de fonemización.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) a partir de texto, con salida de audio.
-- Seleccion de voz mediante identificadores estables con prefijo `kokoro/`, con 54 voces listadas en la model card.
-- Cobertura multilingue por familia de voces: ingles americano y britanico, espanol, frances, hindi, italiano, japones, portugues y chino mandarin (segun los prefijos de los identificadores; no se documenta el nivel de calidad por idioma).
-- Varias voces por idioma y genero, incluyendo voces masculinas y femeninas (por ejemplo `kokoro/am_adam`, `kokoro/af_bella`, `kokoro/em_alex`, `kokoro/ef_dora`).
-- Integracion con el runtime `phoonnx` mediante la libreria del mismo nombre.
-- No se documentan capacidades de clonacion de voz, control de emocion, tool calling, agentes ni razonamiento multi-paso; es un modelo exclusivamente de sintesis.
+- Síntesis de voz (text-to-speech) a partir de fonemas IPA en ocho idiomas: inglés (GB y US), español, francés, hindi, italiano, japonés, portugués brasileño y chino.
+- Catálogo amplio de voces predefinidas: más de 50 identificadores (por ejemplo, kokoro/af, kokoro/am_adam, kokoro/ef_dora, kokoro/jf_alpha, kokoro/zf_xiaobei), con voces masculinas y femeninas en varios idiomas.
+- Generación de audio en formato WAV mediante la API de phoonnx (método synthesize_wav).
+- Integración con OVOS mediante el plugin ovos-tts-plugin-phoonnx, configurable en mycroft.conf.
+- Front-end de texto con normalización y conversión de script mediante la librería scriptconv.
+- Soporte de fonemización con espeak-ng y con phonemizers misaki para inglés, japonés y chino.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-step: es un modelo exclusivamente de síntesis de voz.
+- No dispone de modo thinking ni capacidades de visión o audio de entrada.
 
 ## Casos de uso
 
-- Lectura de articulos y documentos: el modelo convierte texto plano en audio con voces en varios idiomas, adecuado para funciones de accesibilidad y lectura por voz en aplicaciones web o moviles gracias a su tamano reducido (82 M de parametros).
-- Asistentes de voz en local: al ejecutarse via ONNX con `phoonnx`, puede desplegarse en dispositivos sin GPU dedicada, lo que permite asistentes de voz offline con baja latencia.
-- Audiolibros y contenido narrado: la disponibilidad de multiples voces por idioma (`af_*`, `am_*`, `bf_*`, `bm_*`, etc.) permite asignar voces distintas a narradores o personajes en un mismo proyecto.
-- Doctrans de videojuegos y aplicaciones: la seleccion de voz por identificador estable facilita cambiar la voz de un personaje sin tocar el codigo, usando por ejemplo `kokoro/bf_emma` para un personaje femenino britanico.
-- Generacion de avisos y notificaciones: sintesis de mensajes cortos en tiempo real para sistemas de alerta, con voces en espanol (`ef_dora`, `em_alex`) o portugues (`pf_dora`, `pm_alex`) segun la region.
-- Prototipado de interfaces conversacionales: al ser un modelo ligero y empaquetado en ONNX, sirve para validar flujos de voz en entornos de desarrollo antes de escalar a modelos TTS mayores.
-- Localizacion de contenido: la cobertura de ocho familias de idiomas permite generar la misma locucion en varios idiomas cambiando solo el identificador de voz.
+- Asistentes de voz para OVOS: el modelo se integra mediante el plugin ovos-tts-plugin-phoonnx y se selecciona la voz en mycroft.conf, lo que permite dotar de voz a un asistente doméstico sin infraestructura GPU dedicada gracias a sus 82M de parámetros.
+- Lectura de textos largos y accesibilidad: conversión de artículos, documentos o notificaciones a audio en tiempo real en aplicaciones de lectura para personas con discapacidad visual, usando las voces en español (ef_dora, em_alex) o inglés.
+- Sistemas de anuncios y megafonía: generación de mensajes pregrabados o dinámicos en múltiples idiomas para aeropuertos, estaciones o comercios, aprovechando el soporte de ocho idiomas con un único modelo.
+- Audiolibros y contenido bajo demanda: síntesis de narraciones con voces consistentes (por ejemplo, kokoro/af_heart o kokoro/bf_emma) y control de estilo propio de StyleTTS2 para mantener una prosodia natural en pasajes largos.
+- Localización de vídeos y podcasts: doblaje automático a español, francés, italiano, portugués o hindi generando pistas de voz a partir de guiones de texto, con la ventaja de la licencia Apache 2.0 para uso comercial.
+- Prototipado e investigación en TTS: al estar empaquetado en ONNX y ser ejecutable en Python, sirve como base para experimentar con fonemización (espeak-ng frente a misaki) y evaluar el impacto en la calidad de la voz.
+- Aplicaciones de aprendizaje de idiomas: pronunciación de frases en inglés, japonés o chino con voces nativas (kokoro/jf_alpha, kokoro/zf_xiaobei) para ejercicios de escucha.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; por el tamano del repositorio (0,2 GB) y los 82 M de parametros, la inferencia en FP32 requeriria del orden de 0,3-0,5 GB de memoria, y menos en cuantizaciones INT8, aunque esta estimacion no esta confirmada por el autor.
-- GPU recomendadas: no disponibles; por su tamano, cualquier GPU consumer moderna (RTX 3060 o superior) deberia ser suficiente, y probablemente tambien CPU.
-- Cabe en GPU consumer: si, con alta probabilidad, dado el reducido numero de parametros; no hay confirmacion oficial.
-- Opciones de despliegue: el runtime previsto es `phoonnx` (https://github.com/TigreGotico/phoonnx) sobre ONNX Runtime; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI, que no aplican a un modelo TTS.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: al tratarse de un modelo de 82M de parámetros en formato ONNX, el peso de los pesos ronda los 0,3-0,5 GB (el repositorio completo ocupa 0,5 GB), por lo que la inferencia puede ejecutarse en CPU sin GPU dedicada.
+- GPU recomendadas: no se especifican en la documentación; por tamaño, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) es sobradamente suficiente, y también es viable en CPU.
+- Cabe en GPU consumer: sí, con margen amplio; incluso en GPUs de gama baja o en CPU.
+- Opciones de despliegue: librería phoonnx (Python) y plugin ovos-tts-plugin-phoonnx para OVOS; el modelo se distribuye en ONNX, por lo que puede ejecutarse con ONNX Runtime.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Idiomas | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| styletts2-kokoro-82m (este) | 82 M | no aplica | 8 familias de voces (segun identificadores) | `other` | ONNX |
-| Kokoro-82M (original) | 82 M | no aplica | multiple | Apache-2.0 (segun el proyecto original) | PyTorch / ONNX |
-| StyleTTS2 (original) | no disponible | no aplica | ingles principalmente | MIT (segun el proyecto original) | PyTorch |
-| Piper | no disponible | no aplica | multiple | MIT (segun el proyecto original) | ONNX |
+| styletts2-kokoro-82m (este) | 82M | 8 (en-GB, en-US, es, fr, hi, it, ja-JP, pt-BR, zh) | Apache 2.0 | ONNX | Empaquetado para phoonnx; más de 50 voces |
+| hexgrad/Kokoro-82M (upstream) | 82M | mismos idiomas | Apache 2.0 | safetensors/PyTorch | Modelo original de hexgrad; este repositorio es un derivado ONNX |
+| onnx-community/Kokoro-82M-v1.0-ONNX | 82M | mismos idiomas | Apache 2.0 | ONNX | Conversión ONNX de referencia; este repositorio se basa en ella |
 
-Las licencias de las filas comparativas se indican segun el conocimiento general de esos proyectos y no proceden de la informacion proporcionada; deben verificarse en sus repositorios oficiales. No se dispone de datos de rendimiento comparativo.
+No se dispone de datos de rendimiento comparativo (benchmarks) entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia es `other` y agrega checkpoints de distintos laboratorios con licencias heterogeneas; la model card menciona explicitamente que el checkpoint BSC Catalan es GPL-3.0. Es imprescindible revisar la licencia de cada voz antes de uso comercial.
-- La model card no documenta sesgos, calidad por idioma ni comportamiento en dominios especificos; no hay evaluaciones publicadas.
-- Riesgo de alucinacion no aplica en el sentido de generacion de texto, pero si existe riesgo de prosodia incorrecta o pronunciacion erronea en textos con nombres propios, siglas o idiomas mezclados, sin datos que lo cuantifiquen.
-- El repositorio tiene 0 descargas y 0 likes y fue creado recientemente; no hay evidencia de uso en produccion ni de mantenimiento continuado.
-- La informacion sobre idiomas se infiere de los prefijos de los identificadores de voz, no de una declaracion explicita del autor; la cobertura real por idioma no esta confirmada.
-- No se documentan limitaciones de longitud de texto de entrada; en modelos TTS de este tipo suele ser necesario trocear textos largos, pero no hay confirmacion en la informacion disponible.
-- El modelo depende del runtime `phoonnx`; no se garantiza compatibilidad con otros motores ONNX sin adaptacion.
+- La calidad de la síntesis depende del front-end de fonemización: con espyak (el port de espeak-ng incluido en phoonnx) algunos fonemas difieren de espeak-ng y el modelo puede pronunciar mal ciertas palabras; se recomienda instalar espeak-ng nativo.
+- El modelo recibe fonemas IPA, no texto crudo; requiere un paso previo de normalización y fonemización (scriptconv) que puede introducir errores en números, siglas o texto no estándar.
+- No se documentan sesgos específicos del modelo en la información disponible; al derivar de Kokoro-82M, hereda los posibles sesgos de sus datos de entrenamiento, no detallados aquí.
+- Riesgo de alucinación no aplica en el sentido de generación de texto, pero sí puede producirse una pronunciación incorrecta o prosodia inadecuada en frases ambiguas o fuera de dominio.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo upstream (hexgrad/Kokoro-82M) y de las dependencias (espeak-ng, misaki) antes de producción.
+- El soporte de idiomas está limitado a los ocho indicados; no hay cobertura de otras lenguas.
+- No se documentan requisitos de latencia ni límites de longitud de texto por síntesis.
+- El repositorio tiene pocas descargas (232) y ningún like, lo que sugiere una adopción limitada y menor validación comunitaria.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Phoonnx/styletts2-kokoro-82m
-- Repositorio de origen: https://huggingface.co/Phoonnx/phoonnx-styletts2
-- Runtime phoonnx: https://github.com/TigreGotico/phoonnx
+- Hugging Face: https://huggingface.co/Phoonnx/styletts2-kokoro-82m
+- Modelo upstream: https://huggingface.co/hexgrad/Kokoro-82M
+- Conversión ONNX: https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX
+- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- Librería scriptconv: https://github.com/TigreGotico/scriptconv
+- Colección StyleTTS2 de Phoonnx: https://huggingface.co/collections/Phoonnx/styletts2-6af8ea97037f3d7eaf4b89c7

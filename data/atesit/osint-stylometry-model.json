@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 156,
+  "downloads_30d": 161,
   "trending_score": 0,
   "parameters": 22713216,
   "parameters_human": "22.7M",
@@ -54,32 +54,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "Hugging Face - The AI community building the future.",
-      "url": "https://huggingface.co/",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
+      "task": "Author Attribution / Stylometry",
+      "dataset": null,
+      "metric": "Accuracy",
+      "value": 0.7567
     },
     {
-      "title": "AI Model Index",
-      "url": "https://www.modelindex.org/",
-      "snippet": "Search and explore AI models across providers, modalities, and capabilities. Currently supported providers: OpenAI, Google, Anthropic, Meta, and Mistral AI. See the Model Inclusion Policy for details on selection criteria."
+      "task": "Author Attribution / Stylometry",
+      "dataset": null,
+      "metric": "F1 Score",
+      "value": 0.7727
     },
     {
-      "title": "Detecting AI-Generated Code: A Semantic Analysis Guide",
-      "url": "https://inferensys.com/blog/digital-provenance-and-misinformation-defense/detecting-ai-generated-code-through-semantic-analysis-and-stylometry",
-      "snippet": "Learn how semantic analysis and stylometry expose AI-generated code. Move beyond syntax to detect logical flaws and stylistic drift for secure development."
-    },
-    {
-      "title": "Is This You, LLM? Recognizing AI-written Programs with Multilingual ...",
-      "url": "https://www.computer.org/csdl/proceedings-article/saner/2025/351000a394/26TItU7cI8g",
-      "snippet": "With the increasing popularity of LLM-based code completers, like GitHub Copilot, the interest in automatically detecting AI-generated code is also increasing-in particular in contexts where the use of LLMs to program is forbidden by policy due to security, intellectual property, or ethical concerns. We introduce a novel technique for AI code stylometry, i.e., the ability to distinguish code ..."
-    },
-    {
-      "title": "Your Writing Style Is a Fingerprint — And AI Can Read It in 30 Messages",
-      "url": "https://www.teammato.com/blog/ai-stylometry-anonymous-surveys-writing-fingerprint-2026",
-      "snippet": "Here&#x27;s a question most HR leaders have never considered: if you paste an \"anonymous\" survey response into an AI model alongside a team&#x27;s Slack history, can the AI identify who wrote it? The answer, according to peer-reviewed research, is yes — with over 90% accuracy. The field is called stylometry — the science of identifying authors by how they write, not what they write. And in 2026, it ..."
+      "task": "Author Attribution / Stylometry",
+      "dataset": null,
+      "metric": "ROC AUC",
+      "value": 0.9437
     }
-  ]
+  ],
+  "sources": []
 }

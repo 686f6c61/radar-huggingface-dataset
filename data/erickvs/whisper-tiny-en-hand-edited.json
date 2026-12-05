@@ -50,16 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "openai/whisper-tiny.en · Hugging Face",
-      "url": "https://huggingface.co/openai/whisper-tiny.en",
-      "snippet": "Whisper was proposed in the paper Robust Speech Recognition via Large-Scale Weak Supervision by Alec Radford et al. from OpenAI. The original code repository can be found here. Disclaimer: Content for this model card has partly been written by the Hugging Face team, and parts of it were copied and pasted from the original model card."
-    },
-    {
-      "title": "eriwik/whisper-tiny-en · Hugging Face",
-      "url": "https://huggingface.co/eriwik/whisper-tiny-en",
-      "snippet": "whisper-tiny-en This model is a fine-tuned version of openai/whisper-tiny on the Minds 14 dataset. It achieves the following results on the evaluation set:"
-    }
-  ]
+  "sources": []
 }

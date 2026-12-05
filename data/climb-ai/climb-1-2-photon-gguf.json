@@ -29,7 +29,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 255,
+  "downloads_30d": 262,
   "trending_score": 0,
   "parameters": 752393024,
   "parameters_human": "752.4M",
@@ -56,16 +56,6 @@
       "snippet": "J'ai créé Climb comme une alternative aux banques privées. Des conseillers appuyés par la technologie, une architecture ouverte, …"
     },
     {
-      "title": "Comment ça marche ? - Climb",
-      "url": "https://www.climb.fr/en-savoir-plus",
-      "snippet": "Climb vous aide à faire fructifier votre patrimoine et à réaliser vos projets de vie."
-    },
-    {
-      "title": "Climb - LinkedIn",
-      "url": "https://fr.linkedin.com/company/climb-fr",
-      "snippet": "Avec Climb, vous bénéficiez de : - Offre unique d’investissement : sélection indépendante, en architecture ouverte, au service de la …"
-    },
-    {
       "title": "Découvrez les plus beaux cols & ascensions mondial avec Climbfinder",
       "url": "https://climbfinder.com/fr",
       "snippet": "This is why we climb Chaque montée a une histoire. Découvrez de nouvelles routes, planifiez votre sortie, dépassez-vous et voyez …"
@@ -74,6 +64,16 @@
       "title": "Climb World | Salle de Bloc à Paris Montparnasse | 2800 m²",
       "url": "https://www.climb-world.fr/",
       "snippet": "Découvre Climb World, la plus grande salle d'escalade de bloc de Paris. 2800 m², 40 secteurs, KilterBoard XL, bar, yoga, cours kids. …"
+    },
+    {
+      "title": "Groupe Climb Up, le plus grand réseau de salles d'escalade",
+      "url": "https://www.climb-up.fr/",
+      "snippet": "Climb Up, c’est avant tout des années d’expérience, animées par la passion de l’escalade ! Avec une idée en tête, créer plus que …"
+    },
+    {
+      "title": "Comment ça marche ? - Climb",
+      "url": "https://www.climb.fr/en-savoir-plus",
+      "snippet": "Climb vous aide à faire fructifier votre patrimoine et à réaliser vos projets de vie."
     }
   ]
 }

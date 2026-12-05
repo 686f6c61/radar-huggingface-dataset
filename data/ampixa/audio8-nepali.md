@@ -2,78 +2,102 @@
 
 ## Resumen
 
-Audio8-nepali es un modelo de síntesis de voz (text-to-speech) desarrollado por ampixa, que consiste en un ajuste fino (fine-tune) para nepalí del modelo Audio8 TTS, concretamente a partir del checkpoint wave1 (ckpt6000). El modelo base es Audio8-TTS-Preview-0.1b, de arquitectura arktts, y el resultado es un sistema de TTS especializado en el idioma nepalí, una lengua con escasa representación en el ecosistema de modelos de voz open source.
+Eka (audio8-nepali) es un modelo de síntesis de voz (text-to-speech) en nepalí desarrollado por Ampixa como fine-tune del modelo base Audio8-TTS-Preview-0.1b. Su propósito es generar habla natural en nepalí con clonación de voz a partir de unos pocos segundos de audio de referencia, evitando el acento hindi que arrastran otros sistemas entrenados mayoritariamente en lenguas índicas. El checkpoint principal de la release es eka-ft-v7, con una variante eka-ft-v9 que prioriza la precisión de pronunciación sobre el parecido de la voz.
 
-Con aproximadamente 169,8 millones de parámetros, se trata de un modelo ligero y accesible para hardware de consumo, lo que lo hace relevante para desarrolladores que necesitan generar voz en nepalí sin depender de servicios de pago ni de modelos de gran tamaño. Su relevancia radica en la escasez de alternativas open source para este idioma, aunque conviene destacar que la propia model card advierte que los datos de entrenamiento se recopilaron sin licencia ni consentimiento, lo que restringe el uso del checkpoint.
+El generador tiene 169,8 millones de parámetros, lo que lo sitúa en la mitad del tamaño de Swar (337M) y en un cuarto de OmniVoice (613M), y está empaquetado en ONNX INT8 para ejecutarse en CPU de portátil sin GPU ni PyTorch. El repositorio incluye los pesos en safetensors además de los artefactos ONNX y el runtime necesario.
+
+Es relevante porque demuestra que un ajuste fino bien dirigido sobre un modelo base pequeño puede reducir drásticamente el error de carácter en nepalí (del 92,0% al 13,8% en NepTTS-Bench) manteniendo el mismo coste computacional, y porque publica benchmarks comparativos frente a modelos de mayor tamaño con métricas automáticas de naturalidad y de fuga de pronunciación hindi.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | arktts (text-to-speech) |
-| Parametros totales | 169.779.904 (~0,17 B) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | no disponible (modelo de TTS con generador de 170M parámetros; se distribuye en ONNX) |
+| Parametros totales | 169.779.904 (generador) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | ONNX INT8 (builds para CPU); safetensors en precisión original |
 | Idiomas soportados | nepalí (ne) |
-| Licencia | Other (Audio8 Community License v1.0 para los pesos; Apache-2.0 para el codigo) |
-| Formato de pesos | safetensors (tamano del repo: 1,7 GB) |
+| Licencia | audio8-community-license-v1.0 (etiquetada como "other") |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Audio8-TTS-Preview-0.1b, un modelo de sintesis de voz con arquitectura arktts, y se ajusta finamente para el nepalí utilizando el checkpoint wave1 en el paso 6000 (ckpt6000). No se han publicado detalles tecnicos sobre la arquitectura interna (tipo de attention, vocoder, tokenizacion de audio) ni sobre el proceso de entrenamiento concreto (numero de pasos, hardware, hiperparametros) en la informacion disponible.
+No se detalla en la información disponible la arquitectura interna del generador más allá de su tamaño (170M parámetros) y de que el modelo base es Audio8-TTS-Preview-0.1b, un sistema de TTS con capacidad de clonación de voz zero-shot. El pipeline declarado es text-to-speech y la librería de referencia es onnxruntime, con artefactos ONNX INT8 destinados a inferencia en CPU. El repositorio incluye un directorio `runtime/`, voces predefinidas en `voices/` y ejemplos en `examples/`.
 
-En cuanto a los datos, la model card del autor indica de forma explicita que el conjunto de datos de entrenamiento fue recopilado sin licencia ni consentimiento, y que por ello el checkpoint esta restringido. No se dispone de informacion sobre el volumen de datos ni sobre tecnicas de alineamiento posteriores.
+El entrenamiento consistió en un ajuste fino supervisado por oleadas: la release documenta nueve checkpoints (eka-ft-v1 a eka-ft-v9). La wave 1 usó 318,8 horas de audio supervisado (checkpoint en el paso 6000) y la wave 2 amplió a 575 horas (checkpoint en el paso 3000). No se especifica en la información proporcionada si hubo RLHF, DPO u otras fases de alineación, ni la composición exacta del dataset más allá del volumen de horas. La innovación principal es el ajuste específico para nepalí que corrige la deriva hacia pronunciación hindi del modelo base, medida con un "Hindi Leak Scorer" propio de Ampixa.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) en nepalí a partir de texto escrito.
-- Modelo ligero (~170 M de parametros), apto para inferencia en hardware modesto.
-- Pesos distribuidos en formato safetensors.
-- No consta soporte de tool calling, agentes, vision, audio de entrada (ASR) ni otras modalidades: se trata de un modelo TTS especializado.
+- Síntesis de voz en nepalí a partir de texto, con salida de audio en formato WAV.
+- Clonación de voz zero-shot: basta con 4 a 10 segundos de audio de una persona y la transcripción exacta de lo que dice en esa muestra.
+- Voz incorporada por defecto (hablante 0546 de OpenSLR 43) para uso sin referencia.
+- Dos checkpoints con compromisos distintos: eka-ft-v7 prioriza el parecido con la voz de referencia; eka-ft-v9 prioriza la precisión de palabras y pronunciación.
+- Modo streaming experimental (`--stream`, `--play`) que entrega audio por fragmentos durante la generación.
+- Ejecución en CPU sin GPU, sin PyTorch y sin cuenta, mediante ONNX Runtime.
+- Control de semilla (`--seed`) para reproducibilidad y para evitar frases vacías o desbordadas.
+- No se documenta soporte de tool calling, agentes, visión ni audio de entrada más allá de la referencia de voz.
 
 ## Casos de uso
 
-- Locucion de contenido educativo en nepalí: generación de audio para cursos, tutoriales o material didactico dirigido a hablantes de nepalí, aprovechando que es uno de los pocos modelos TTS open source para este idioma.
-- Lectores de pantalla y accesibilidad: integracion en herramientas de asistencia para usuarios con discapacidad visual que consumen contenido en nepalí, dado su bajo consumo de recursos.
-- Asistentes de voz locales: despliegue en dispositivos con GPU de consumo o incluso CPU como componente de voz de un asistente conversacional en nepalí.
-- Produccion de podcasts o noticias automatizadas: conversion de articulos o boletines de texto a audio en nepalí para canales de difusion.
-- Prototipado de aplicaciones de voz para Nepal: base ligera para desarrolladores que construyen IVR (sistemas de respuesta de voz interactiva) o notificaciones de audio.
-- Investigacion en TTS de lenguas de bajos recursos: punto de partida para estudios o ajustes finos adicionales sobre nepalí, dada la escasez de modelos comparables abiertos.
+- Lectura de textos largos en nepalí: el modelo convierte párrafos completos en audio (se midió RTF 1,18 en un párrafo de 39 segundos en un Apple M3 Pro con 4 hilos), adecuado para audiolibros, artículos o documentación accesible.
+- Anuncios y avisos institucionales: con eka-ft-v9, que minimiza errores de palabra, encaja en locuciones donde una palabra mal pronunciada es peor que un timbre ligeramente distinto.
+- Clonación de voz para creadores de contenido: a partir de 4-10 segundos de muestra se puede generar narración con la voz del propio autor, útil para doblaje o vídeos en nepalí.
+- Accesibilidad y lectores de pantalla: al ejecutarse en CPU de portátil con ONNX INT8, puede integrarse en aplicaciones de escritorio o navegador sin dependencia de GPU.
+- Atención al cliente automatizada en nepalí: la síntesis permite respuestas habladas en centros de contacto o asistentes telefónicos, con la ventaja de una pronunciación menos contaminada por el hindi.
+- Prototipado rápido de interfaces de voz: el ejemplo `examples/speak.py` y el modo streaming permiten validar experiencias conversacionales en local antes de invertir en infraestructura.
+- Localización de contenido educativo: generación de material audio en nepalí para cursos y tutoriales, con la opción de mantener una voz consistente mediante la referencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Para un modelo TTS, las metricas habituales (WER de resintesis, MOS, SIM-O) no constan en la model card ni en los metadatos.
+Resultados publicados por el autor en NepTTS-Bench (205 frases) y en su Hindi Leak Scorer:
+
+| Modelo | Parámetros del generador | UTMOS ↑ | SCOREQ ↑ | Hindi leak flags ↓ |
+|---|---|---|---|---|
+| Eka (eka-ft-v7) | 170M | 4,07 | 4,50 | 18 / 103 |
+| Eka (eka-ft-v9) | 170M | 4,02 | 4,48 | 15 / 103 |
+| OmniVoice | 613M | 4,02 | 4,17 | 34 / 104 |
+| VoxCPM2 | 2,31B | 3,91 | 4,07 | 55 / 91 |
+| Swar | 337M | 3,88 | 4,36 | 36 / 100 |
+| Audio8 stock (base) | 170M | 3,67 | 4,22 | no ejecutado |
+
+Frente al modelo base Audio8, el error de carácter en NepTTS-Bench bajó del 92,0% al 13,8% y en el banco de clonación Naamche del 84,5% al 8,8%. En 20 frases públicas de NepTTS-Bench con la voz incorporada y la misma semilla, los builds de CPU obtuvieron 12,5% (v7) y 10,2% (v9) de error de carácter según el reconocedor MMS; v9 fue mejor en 10 frases, peor en 6 y empató en 4.
+
+Rendimiento medido: RTF 1,18 en Apple M3 Pro con 4 hilos sobre un párrafo de 39 segundos. En streaming con fragmentos por defecto de 48 frames (unos 2,2 s), una frase de 5,5 s de audio produjo el primer audio a los 4,5 s y terminó en 11,4 s (frente a 7,7 s sin streaming); un párrafo de 13,9 s dio primer audio a los 4,9 s y terminó en 34,6 s (frente a 16,3 s sin streaming).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con ~170 M de parametros y 1,7 GB de pesos, se estima que basta con 2-4 GB de VRAM (estimacion basada en el tamano del repo; no hay cifra oficial).
-- GPU recomendadas: cualquier GPU moderna de gama media o baja; por su tamano, una RTX 3060 de 12 GB o incluso GPUs de 4-6 GB deberian ser suficientes (estimacion).
-- Cabe con holgura en GPUs de consumo: RTX 3060, RTX 4060, RTX 4090, etc. Es plausible que funcione tambien en CPU dada su escala, aunque no hay confirmacion.
-- Opciones de despliegue: no disponible de forma explicita. Al usar custom_code y arquitectura arktts, probablemente requiera el codigo del repositorio de GitHub del autor; no consta compatibilidad verificada con vLLM, llama.cpp, Ollama o TGI (orientados a LLM, no a TTS).
-- Latencia y throughput: no disponible.
+- VRAM: no requiere GPU; el build ONNX INT8 está pensado para CPU. El paquete completo de descarga ronda 1,6 GB y cada modelo por separado unos 820 MB.
+- GPU recomendadas: no se documentan; el modelo está optimizado para CPU. No se proporcionan cifras de VRAM para inferencia en GPU.
+- CPU: funciona en portátiles; se midió en Apple M3 Pro con 4 hilos. Advertencia conocida: en un Intel i5-10400 (AVX2 sin VNNI) el build INT8 produjo audio defectuoso en la mayoría de frases de prueba, por lo que debe validarse en cada CPU antes de confiar en él.
+- Despliegue: ONNX Runtime 1.23.2 con numpy < 2.5, soundfile, scipy, tokenizers y huggingface_hub; scripts de ejemplo `examples/speak.py`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: RTF 1,18 en M3 Pro con 4 hilos; las frases cortas tardan más por segundo de audio porque procesan primero el prompt de voz. El streaming en CPU de portátil aún no es fluido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Parametros | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parámetros | UTMOS | SCOREQ | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ampixa/audio8-nepali | TTS | ~170 M | nepalí | Audio8 Community License v1.0 (restringido) | Hugging Face (safetensors) |
-| Coqui XTTS-v2 | TTS multilingue | ~750 M | 17 idiomas (nepalí no incluido) | Coqui Public Model License (no comercial sin permiso) | Hugging Face |
-| Meta MMS-TTS | TTS | ~no disponible por variante | >1.100 idiomas, incluido nepalí | CC-BY-NC 4.0 | Hugging Face |
+| Eka (audio8-nepali) | 170M | 4,07 | 4,50 | audio8-community-license-v1.0 | Hugging Face, ONNX + safetensors |
+| Swar | 337M | 3,88 | 4,36 | no disponible | no disponible en la información |
+| OmniVoice | 613M | 4,02 | 4,17 | no disponible | no disponible en la información |
+| VoxCPM2 | 2,31B | 3,91 | 4,07 | no disponible | no disponible en la información |
 
-Nota: MMS-TTS de Meta es la alternativa mas directa al cubrir nepalí, aunque con licencia no comercial. No hay datos de rendimiento comparativos publicados entre estos modelos.
+Eka es el más pequeño de los cuatro y obtiene el mejor UTMOS y SCOREQ, además del menor número de marcas de fuga hindi junto con su variante v9. La comparativa se limita a los datos publicados por el autor; no se dispone de cifras independientes para el resto de modelos.
 
 ## Limitaciones y advertencias
 
-- Origen de los datos: la model card declara que los datos de entrenamiento se recopilaron sin licencia ni consentimiento, lo que plantea riesgos legales y eticos significativos para cualquier uso, especialmente comercial.
-- Licencia restringida: los pesos derivan de Audio8-TTS-Preview-0.1b bajo la Audio8 Community License v1.0 y el checkpoint esta explicitamente restringido; revisa el README del repositorio antes de cualquier despliegue.
-- Riesgo de calidad variable: al ser un fine-tune de un modelo "preview" (0.1b) en un paso temprano (ckpt6000), la estabilidad y naturalidad de la voz no estan verificadas con metricas publicas.
-- Idioma unico: solo soporta nepalí; no sirve para otros idiomas.
-- Codigo personalizado: el modelo requiere custom_code, lo que implica ejecutar codigo de terceros y puede complicar la integracion en entornos de produccion seguros.
-- Metricas de calidad no disponibles: no hay benchmarks (WER, MOS) publicados, por lo que conviene evaluarlo internamente antes de usarlo en produccion.
-- Adopcion minima: con 33 descargas y 1 like, no existe comunidad de soporte ni historial de uso en produccion.
+- El modelo solo soporta nepalí; no se documentan otros idiomas.
+- Riesgo de alucinación acústica: el autor advierte que algunas frases pueden salir vacías o desbordarse, y recomienda probar otra semilla.
+- Problema conocido de compatibilidad: el build INT8 genera audio defectuoso en CPUs Intel sin VNNI (probado en i5-10400); hay que validar en el hardware objetivo.
+- El streaming es experimental y en CPU de portátil no es fluido: cada fragmento redecodifica unos 6 segundos de audio previo, lo que provoca pausas audibles.
+- La licencia audio8-community-license-v1.0 está etiquetada como "other"; deben revisarse sus términos antes de uso comercial, ya que no se detallan en la información disponible.
+- La clonación de voz exige consentimiento y plantea riesgos de suplantación; no se documentan salvaguardas técnicas en la información proporcionada.
+- Los benchmarks son internos del autor (NepTTS-Bench, Hindi Leak Scorer) y no se han verificado de forma independiente.
+- No se dispone de datos sobre sesgos demográficos, cobertura de dialectos del nepalí ni comportamiento con texto mixto nepalí-inglés.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ampixa/audio8-nepali
-- Repositorio de GitHub del proyecto: https://github.com/Ampixa/audio8-tts-nepali
+- Modelo base: https://huggingface.co/Audio8/Audio8-TTS-Preview-0.1b
+- Página de release de Eka: https://ampixa.com/eka/
+- Blog sobre el Hindi Leak Scorer: https://ampixa.com/blog/does-a-nepali-tts-voice-still-say-it-the-hindi-way/

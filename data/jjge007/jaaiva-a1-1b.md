@@ -2,97 +2,103 @@
 
 ## Resumen
 
-Jaaiva A1 (alpha 1) es un modelo de lenguaje de tipo GPT-2 entrenado desde cero por el desarrollador jjge007, con 997,9 millones de parámetros (983,1 millones sin contar los embeddings). Se distribuye en el repositorio `jjge007/jaaiva-a1-1b` como una exportación cuantizada y en formato safetensors del checkpoint base `Jaaiva/jaaiva-a1`. El modelo sigue la arquitectura GPT-2 clásica (transformer decoder-only, pre-LN, activación `gelu_new`, embeddings atados y QKV fusionado) con 32 capas, 25 cabezas de atención, anchura 1600 y una ventana de contexto de 1024 tokens.
+Jaaiva A1 (alpha 1) es un modelo de lenguaje de tipo GPT-2 entrenado desde cero por el desarrollador independiente jjge007. Con 997,9 millones de parametros totales (983,1 millones sin contar los embeddings), se trata de un transformer decoder-only de 32 capas, 25 cabezas de atencion y una anchura oculta de 1600, con una ventana de contexto de tan solo 1024 tokens. El modelo se ha entrenado integramente en una GPU de consumo con 16 GB de VRAM, lo que constituye su principal seña de identidad tecnica.
 
-El interés del proyecto es fundamentalmente metodológico: demuestra el ciclo completo de entrenamiento de un modelo de ~1B parámetros en una única GPU de consumo de 16 GB, incluyendo un ajuste supervisado (SFT) posterior sobre datos de instrucciones. No obstante, el propio autor advierte que el modelo está infraentrenado (5.000 millones de tokens, aproximadamente 5 tokens por parámetro, frente a los ~20 de la regla de Chinchilla) y que su batería de evaluación es pequeña y parcialmente contaminada por el conjunto de SFT.
+El modelo parte de un preentrenamiento de 5.000 millones de tokens sobre una mezcla de FineWeb-Edu y datos de dialogo y prosa, seguido de un ajuste supervisado (SFT) sobre datos de instrucciones curados. Alcanza una perdida de validacion de 3,007 (perplejidad 20,2) y una perdida de test de 3,034 (perplejidad 20,8). El autor reconoce explicitamente que el modelo esta infraentrenado: 5 tokens por parametro frente a los aproximadamente 20 que recomendaria la ley de escalado de Chinchilla para este tamaño.
 
-Se trata, por tanto, de un modelo experimental y de desarrollo privado, no de un producto listo para producción. Su relevancia actual es como referencia reproducible de entrenamiento desde cero a pequeña escala y como ejemplo de los problemas prácticos (escalado de Adafactor, olvido catastrófico, orden de las etapas de SFT) que aparecen en este tipo de proyectos.
+La relevancia de este modelo es fundamentalmente experimental y educativa: documenta con inusual honestidad el proceso de entrenamiento de un LLM desde cero en hardware asequible, incluyendo los fallos encontrados (escalado de pasos con Adafactor, olvido catastrofico por falta de replay de preentrenamiento, sensibilidad al orden de las etapas de SFT). No es un modelo apto para produccion, pero si un caso de estudio util para quienes quieran entender las tripas del entrenamiento de modelos base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only estilo GPT-2 (pre-LN, `gelu_new`, QKV fusionado, embeddings atados) |
-| Parametros totales | 998.454.400 (997,9M; 983,1M sin embeddings) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer decoder-only tipo GPT-2 (pre-LN, `gelu_new`, QKV fusionado, embeddings atados) |
+| Parametros totales | 997.900.000 (983,1 M sin embeddings) |
+| Parametros activos | no disponible (modelo denso) |
 | Longitud de contexto | 1024 tokens |
-| Tipos de cuantizacion | f16 (GGUF f16 y safetensors f16); no se documentan otras cuantizaciones |
-| Idiomas soportados | No disponible (la model card no especifica idiomas; el entrenamiento usa FineWeb-Edu y una mezcla de diálogo y prosa) |
-| Licencia | other |
-| Formato de pesos | safetensors (f16, layout GPT-2) y GGUF (f16, compatible con llama.cpp y Ollama) |
+| Tipos de cuantizacion | f16 (GGUF y safetensors); no se documentan otras cuantizaciones |
+| Idiomas soportados | no disponible (la model card no especifica idiomas) |
+| Licencia | other (sin detalle de terminos en la informacion disponible) |
+| Formato de pesos | safetensors (f16, layout GPT-2) y GGUF (f16, ~1,9 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only con la topología de GPT-2: 32 capas, 25 cabezas de atención, dimensión de modelo 1600, normalización previa a cada subcapa (pre-LN), activación `gelu_new`, proyecciones QKV fusionadas y matriz de embeddings compartida con la cabeza de salida (`lm_head` como `Linear`, sin sesgos, inicializados a cero en la exportación). El tokenizador es un BPE a nivel de byte con vocabulario de 8k. La exportación transpone los pesos `Conv1D` de GPT-2 (`c_attn`, `c_fc`, `c_proj`) y se verificó contra la referencia en PyTorch con continuaciones greedy idénticas.
+La arquitectura es un transformer decoder-only clasico de estilo GPT-2: 32 capas, 25 cabezas de atencion, dimension de modelo 1600, normalizacion pre-LN, activacion `gelu_new`, proyeccion QKV fusionada y embeddings de entrada y salida atados. El tokenizador es un BPE byte-level de 8.000 tokens. El export a Hugging Face transpone los pesos `Conv1D` de GPT-2 (`c_attn`, `c_fc`, `c_proj`) y mantiene `lm_head` como `Linear`, con sesgos ausentes inicializados a cero (`bias=False`); el autor indica que se verifico contra la referencia de PyTorch con continuaciones greedy identicas.
 
-El preentrenamiento consumió 5.000 millones de tokens de una mezcla de FineWeb-Edu con datos de diálogo y prosa, alcanzando una pérdida de validación de 3,007 (perplejidad 20,2) y de test de 3,034 (perplejidad 20,8). Posteriormente se aplicó un pase de SFT sobre datos de instrucciones curados, con una receta corregida que usa tasas de aprendizaje de 4e-4 a 6e-4 (la original, con Adafactor a 1e-5–2,5e-5, apenas movía los pesos). El pipeline de SFT exige al menos un 20 % de repetición del corpus de preentrenamiento para evitar olvido catastrófico y termina en una etapa general (una etapa final centrada en matemáticas hacía que el modelo respondiera todo con expresiones aritméticas). No se documenta uso de RLHF ni DPO.
+El preentrenamiento consumio 5.000 millones de tokens de FineWeb-Edu mezclados con datos de dialogo y prosa, seguido de un pase de SFT sobre datos de instrucciones curados. No se menciona RLHF ni DPO. El autor documenta varias decisiones e incidencias tecnicas relevantes: el uso de Adafactor con un escalado de pasos que en la primera version del SFT movia los pesos apenas ~5e-7 por paso (lr 1e-5 a 2,5e-5), lo que ensenaba formatos e identidad pero no asociaciones; la receta actual emplea lr de 4e-4 a 6e-4. Tambien advierte de que las mezclas de SFT deben conservar al menos un 20 % de replay de preentrenamiento, ya que una mezcla que sumaba 1,0 elimino el replay y elevo la perdida de validacion general de 3,02 a 3,45. El orden de las etapas importa: una etapa final centrada en matematicas hace que el modelo responda a cualquier prompt con una expresion aritmetica, por lo que el pipeline termina en una etapa general.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno dentro de la plantilla `<|user|>…<|assistant|>…` con `<|eos|>` como token de parada.
-- Respuesta a instrucciones básicas y mantenimiento de identidad, aprendidos durante el SFT.
-- Razonamiento de forma limitada: el autor señala el razonamiento extenso y la aritmética como las primeras capacidades en degradarse por el infraentrenamiento.
-- Conocimiento factual muy limitado y sensible a mayúsculas: los prompts de identidad se entrenaron en minúsculas o tipo frase, por lo que variantes con mayúscula inicial quedan fuera de distribución.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
-- Capacidades multilingües no documentadas.
+- Generacion de texto conversacional en formato de chat con plantilla `<|user|>…<|assistant|>…` y token de parada `<|eos|>`.
+- Razonamiento aritmetico basico y respuestas de conocimiento general, con rendimiento limitado (ver benchmarks).
+- Generacion de codigo muy basica: 2 de 5 items superados en la bateria de evaluacion del autor.
+- Seguimiento de instrucciones simples: 3 de 8 items superados.
+- Modo de respuesta honesta: 6 de 7 items superados, la categoria con mejor tasa.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingue explicita; la model card no lista idiomas.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Reproducción de pipelines de entrenamiento desde cero: sirve como referencia práctica para validar recetas de preentrenamiento y SFT en una GPU de 16 GB, comparando pérdidas y curvas con las reportadas (validación 3,007, test 3,034).
-- Experimentación académica con SFT y olvido catastrófico: el modelo documenta explícitamente el efecto de mezclas sin repetición del preentrenamiento (pérdida de validación de 3,02 a 3,45), lo que lo convierte en un banco de pruebas controlado para estudiar estrategias de replay.
-- Pruebas de integración con llama.cpp y Ollama: el GGUF f16 y el Modelfile incluido permiten validar plantillas de chat, tokens de parada y decodificación greedy en un entorno local ligero.
-- Evaluación de robustez de plantillas: permite medir cómo degrada la calidad cuando el prompt no sigue el formato `<|user|>…<|assistant|>…`, un caso útil para diseñar capas de saneamiento de prompts en pipelines propios.
-- Docencia y divulgación sobre arquitecturas GPT-2: al mantener el layout original de GPT-2 con pesos transpuestos y verificados, es útil para explicar la correspondencia entre implementaciones y formatos de exportación.
-- Prototipado de demos conversacionales de bajo coste: con ~1,9 GiB en f16 cabe en GPUs de consumo y permite montar un endpoint compatible con la API de Ollama para pruebas internas, siempre con la advertencia de que es una demo y no un producto.
+- Estudio del entrenamiento de LLM desde cero: el modelo y su documentacion permiten reproducir el pipeline completo (preentrenamiento, SFT, exportacion a GGUF) en una GPU de consumo de 16 GB, lo que lo convierte en material didactico para cursos y talleres.
+- Experimentacion con tokenizadores pequenos: su BPE de 8.000 tokens permite analizar el impacto de un vocabulario reducido en la calidad y el coste de entrenamiento en modelos de menos de 1.000 millones de parametros.
+- Pruebas de infraestructura de inferencia: al caber en formato f16 en aproximadamente 1,9 GiB de GGUF, sirve para validar pipelines de llama.cpp u Ollama, plantillas de chat y tokens de parada antes de pasar a modelos mayores.
+- Evaluacion de tecnicas de SFT: sus fallos documentados (escalado de Adafactor, olvido catastrofico, orden de etapas) sirven como caso de referencia para disenar mezclas de datos y recetas de ajuste en modelos pequenos.
+- Demostraciones educativas de generacion de texto: en entornos controlados con temperatura 0 y contexto corto, puede ilustrar el comportamiento de un modelo infraentrenado y sus modos de fallo (repeticiones, derivas a prosa).
+- Investigacion sobre honestidad y calibracion: la categoria de honestidad es la de mejor rendimiento de la bateria, lo que permite estudiar como un modelo pequeno puede reconocer sus limites cuando se le entrena con ese objetivo.
+- Analisis de olvido catastrofico: la comparacion entre mezclas de SFT con y sin replay de preentrenamiento ofrece un escenario reproducible para medir la degradacion de la perdida de validacion.
 
 ## Benchmarks y rendimiento
 
-El autor menciona una batería de evaluación de 52 ítems con decodificación greedy, pero indica que se está reejecutando tras la corrección del SFT y no publica la tabla de resultados en la información disponible. Además advierte que la batería es pequeña y que sus ítems de matemáticas y conocimiento también están presentes en los datos de SFT, por lo que la puntuación mide en parte memorización. Los únicos datos cuantitativos publicados son las pérdidas:
+Bateria de 52 items del autor, decodificacion greedy (temperatura 0):
 
-| Metrica | Valor |
-|---|---|
-| Pérdida de validación | 3,007 (perplejidad 20,2) |
-| Pérdida de test | 3,034 (perplejidad 20,8) |
-| Tokens de preentrenamiento | 5.000 millones |
-| Batería de 52 ítems (greedy) | No disponible (reejecución pendiente) |
+| Categoria | Aciertos | Tasa |
+|---|---|---|
+| Matematicas | 5/10 | 50 % |
+| Conocimiento | 5/16 | 31 % |
+| Razonamiento | 0/6 | 0 % |
+| Instrucciones | 3/8 | 38 % |
+| Codigo | 2/5 | 40 % |
+| Honestidad | 6/7 | 86 % |
+| **Total** | **21/52** | **40 %** |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Respuestas repetitivas: 1,9 %. El propio autor advierte de que la bateria es pequena y de que los items de matematicas y conocimiento tambien estan presentes en los datos de SFT, por lo que la puntuacion mide en parte memorizacion y no capacidad general. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en f16: en torno a 2 GB para los pesos (~1,9 GiB en GGUF) más el coste del contexto de 1024 tokens y el estado de activaciones, por lo que cabe holgadamente en GPUs de consumo con 4 GB o más.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; no requiere A100 ni H100. El entrenamiento original se realizó en una GPU de consumo de 16 GB.
-- Cabe en GPU de consumo: sí, en la práctica totalidad de modelos con 4 GB o más de VRAM.
-- Opciones de despliegue: llama.cpp y Ollama mediante el GGUF f16; transformers con `AutoModelForCausalLM` y `AutoTokenizer` para los pesos safetensors (el repositorio es privado y requiere autenticación en Hugging Face). No se documenta soporte para vLLM ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 2 GB en f16 (pesos de ~1,9 GiB mas overhead de contexto y activaciones); no se documentan cuantizaciones de 8 o 4 bits.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el autor entreno el modelo en una GPU de consumo de 16 GB, por lo que la inferencia cabe holgadamente en tarjetas como RTX 3060, RTX 4060, RTX 4090 o superiores.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna de escritorio o portatil con 4 GB o mas de VRAM.
+- Opciones de despliegue: llama.cpp y Ollama mediante el GGUF f16; transformers con `AutoModelForCausalLM` para los pesos safetensors.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Jaaiva A1 1B | 997,9M | 1024 | 5B tokens, desde cero + SFT | other | GGUF f16 y safetensors en HF (repo privado) |
-| GPT-2 XL | 1,5B | 1024 | ~40B tokens (WebText) | MIT (pesos publicados por OpenAI) | Abierto en HF |
-| TinyLlama 1.1B | 1,1B | 2048 | 3T tokens + SFT/DPO | Apache 2.0 | Abierto en HF, GGUF y múltiples cuantizaciones |
-| Pythia 1B | 1,0B | 2048 | 300B tokens (The Pile) | Apache 2.0 | Abierto en HF |
+| Jaaiva A1 | 997,9 M | 1024 | other | Hugging Face (repo privado, requiere auth) | Entrenado desde cero en GPU de consumo; bateria propia 40 % |
+| GPT-2 large | 774 M | 1024 | MIT | Abierto | Referencia historica de la misma familia arquitectonica; sin datos comparables en la informacion disponible |
+| TinyLlama 1.1B | 1,1 B | 2048 | Apache 2.0 | Abierto | Entrenado con ~3 billones de tokens; no se dispone de comparacion directa en la informacion proporcionada |
 
-La comparación es desfavorable en volumen de entrenamiento y contexto frente a TinyLlama y Pythia, y la licencia "other" añade incertidumbre frente a las licencias permisivas de las alternativas. No se dispone de benchmarks comparativos publicados para Jaaiva A1.
+No se dispone de resultados de benchmarks comunes que permitan una comparacion cuantitativa fiable con estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Infraentrenamiento severo: 5 tokens por parámetro frente a los ~20 recomendados por Chinchilla; el razonamiento extenso y la aritmética son las capacidades más afectadas.
-- Riesgo elevado de alucinación y de conocimiento factual erróneo, dado el escaso volumen de preentrenamiento y la baja perplejidad relativa.
-- Sensibilidad a mayúsculas: prompts como `France` con mayúscula inicial quedan fuera de distribución según el autor.
-- Dependencia estricta de la plantilla de chat `<|user|>…<|assistant|>…` con `<|eos|>`; fuera de ella las respuestas degeneran en prosa.
-- Sin penalización de repetición en el Modelfile: la decodificación greedy puede entrar en bucles; el autor describe la receta de Ollama como demo, no como producto.
-- Riesgo de olvido catastrófico documentado si las mezclas de SFT no incluyen al menos un 20 % de repetición del preentrenamiento.
-- Licencia "other" sin términos comerciales explícitos en la información disponible; debe revisarse antes de cualquier uso en producción.
-- Repositorio privado: el acceso a los pesos requiere autenticación en Hugging Face.
-- Idiomas soportados no documentados; no se garantiza un comportamiento multilingüe.
-- Sin soporte documentado de tool calling, agentes, visión ni audio.
+- Modelo infraentrenado: 5 tokens por parametro frente a los ~20 recomendados por Chinchilla para este tamaño; el razonamiento largo y la aritmetica son las primeras capacidades afectadas.
+- Razonamiento practicamente nulo en la evaluacion del autor: 0 de 6 items superados.
+- Riesgo elevado de alucinacion y de respuestas repetitivas: el autor reporta un 1,9 % de respuestas repetitivas con decodificacion greedy y advierte de que el modelo puede entrar en bucles sin penalizacion de repeticion.
+- Sensibilidad a mayusculas: los prompts de identidad se entrenaron en minusculas o formato de frase, por lo que variantes con mayusculas iniciales quedan fuera de distribucion.
+- Dependencia estricta de la plantilla de chat `<|user|>…<|assistant|>…` con `<|eos|>` como token de parada; fuera de ella el modelo degrada a prosa.
+- Riesgo de olvido catastrofico si se ajusta con mezclas de SFT sin al menos un 20 % de replay de preentrenamiento.
+- El orden de las etapas de entrenamiento altera el comportamiento: una etapa final centrada en matematicas contamina todas las respuestas.
+- Contexto muy limitado (1024 tokens), insuficiente para documentos largos o conversaciones multi-turno extensas.
+- Licencia "other" sin terminos detallados en la informacion disponible: es imprescindible revisar las condiciones antes de cualquier uso comercial.
+- Repositorio privado: el acceso a los pesos requiere autenticacion en Hugging Face.
+- El propio autor califica la receta de Ollama como demostracion, no como producto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jjge007/jaaiva-a1-1b
-- Modelo base: https://huggingface.co/Jaaiva/jaaiva-a1
-- Repositorio de código (privado, citado en la model card): `jjgd008/jaaiva-a1` en GitHub (sin URL pública disponible)
-- Checkpoint citado: `checkpoints/jaaiva-a1-s4/jaaiva-test1-ft.pt` (sin URL pública disponible)
+- Modelo en Hugging Face: https://huggingface.co/jjge007/jaaiva-a1-1b
+- Repositorio de codigo de entrenamiento (privado, mencionado en la model card): `jjgd008/jaaiva-a1` en GitHub
+- No se han encontrado papers, blogs, demos ni otros enlaces en la informacion disponible.

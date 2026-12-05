@@ -2,96 +2,95 @@
 
 ## Resumen
 
-Hy4-flash-NVFP4 es una cuantización mixta calibrada con NVIDIA ModelOpt del modelo multimodal `tencent/Hy4-flash`, publicada por el usuario `timbuksu`. No se trata de un modelo entrenado desde cero, sino de una conversión de precisión reducida pensada para ejecutar el modelo original en una única GPU NVIDIA Blackwell de 96 GiB (arquitectura SM120) con al menos 64 GiB de RAM de sistema. El checkpoint combina NVFP4 para las capas de expertos enrutados del MoE, MXFP8 para determinadas proyecciones densas grandes y BF16/FP32 para las capas sensibles (embeddings, `lm_head`, routers, encoder de visión SigLIP2 y capas densas de Engram).
+Hy4-flash-NVFP4 es una cuantización de precisión mixta del modelo multimodal `tencent/Hy4-flash`, publicada por el usuario timbuksu. Se trata de un checkpoint de aproximadamente 146.000 millones de parámetros totales con arquitectura Mixture-of-Experts (MoE) y capacidad de entrada imagen-texto, orientado a su despliegue eficiente en GPUs Blackwell (SM120/SM121) mediante vLLM y SGLang. El objetivo es reducir la huella de VRAM del modelo original en BF16 sin perder calidad apreciable, combinando NVFP4 para los expertos enrutados, MXFP8 para las proyecciones de atención de la columna vertebral y FP8 por fila para las tablas Engram.
 
-El modelo base dispone de 192.530.932.486 parámetros totales (unos 192,5 mil millones) y una arquitectura MoE con 41 capas LatentMoE de expertos enrutados, además de un mecanismo Engram basado en tablas de n-gramas y un módulo de decodificación especulativa DFly. La pipeline declarada es `image-text-to-text`, por lo que cubre entrada de imagen y texto con salida de texto. La cuantización reduce el peso en disco a 122,71 GiB, de los cuales 89,64 GiB son pesos de GPU sin comprimir y 33,19 GiB corresponden a las tablas Engram de 4 bits residentes en RAM de sistema.
+La relevancia de esta ficha radica en que documenta una de las primeras cuantizaciones mixtas calibradas de un modelo MoE multimodal de gran tamaño lista para servir en hardware consumer profesional (por ejemplo, RTX PRO 6000 Blackwell de 96 GiB). El checkpoint ocupa 149,76 GiB en disco repartidos en 30 shards safetensors y unas 253.916 decenas de tensores, con cerca de 88,6 GiB de pesos residentes en GPU y 60,24 GiB de tablas Engram que pueden descargarse a memoria UVA del host.
 
-La relevancia de esta ficha es doble: por un lado, documenta una técnica de cuantización mixta poco habitual (NVFP4 + MXFP8 + BF16 con escalas CSF) orientada a hardware Blackwell; por otro, sirve como referencia práctica de los requisitos reales de despliegue del modelo Hy4-flash en configuraciones de una sola GPU, algo poco frecuente en modelos de casi 200 mil millones de parámetros. La licencia es la Tencent Hy License v1.0, heredada del modelo base.
+La licencia es `tencent-hy-license` (no estándar, requiere revisión para uso comercial) y los idiomas soportados no están declarados en la información disponible. El modelo base es `tencent/Hy4-flash` en la revisión `b2498eba6a1a3f9bbcab4190bc1313a3c7010c2f`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas LatentMoE (41 capas de expertos enrutados), mecanismo Engram de n-gramas, decodificación especulativa DFly y encoder de visión SigLIP2 |
-| Parametros totales | 192.530.932.486 (~192,5 mil millones) |
+| Arquitectura | Transformer MoE multimodal (image-text-to-text) con LatentMoE, atención MLA y tablas Engram |
+| Parametros totales | 145.961.689.510 (~146 B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la variante FLARE asociada declara capacidad de 1M+ tokens KV en una GPU de 96 GiB) |
-| Tipos de cuantizacion | NVFP4 (grupo 16) en 41 capas de expertos; MXFP8 (grupo 32) en `q_b_proj`, `linear_gate` y `o_proj`; BF16/FP32 en capas sensibles; tablas Engram en NVFP4_E4M3_GLOBAL de 4 bits |
+| Longitud de contexto | 32.768 tokens en la configuración de servicio verificada (límite real del modelo base no disponible) |
+| Tipos de cuantizacion | NVFP4 (expertos), MXFP8 (atención), FP8 por fila (Engram), BF16/FP32 (densas, visión, draft) |
 | Idiomas soportados | no disponible |
-| Licencia | Tencent Hy License, Version 1.0 (`tencent-hy-license`) |
-| Formato de pesos | safetensors (checkpoint ModelOpt mixto), con variantes exportadas para el runtime Flare |
+| Licencia | tencent-hy-license |
+| Formato de pesos | safetensors (30 shards, ~253.916 tensores) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Hy4-flash emplea una arquitectura de mezcla de expertos con capas LatentMoE: 41 capas de expertos enrutados que en esta cuantización se almacenan como tensores 3D apilados en NVFP4 con `group_size=16`. La cuantización se realizó con GPTQ por bloques de 16 con descomposición de Cholesky y técnica Four-Over-Six (margen de 1,5×), lo que permite mantener la fidelidad numérica en un formato de 4 bits. Las proyecciones densas grandes se cuantizaron a MXFP8 con escalas de bloque óptimas, mientras que las capas consideradas sensibles se conservan en BF16 o FP32 sin alteración.
+El modelo base Hy4-flash emplea una arquitectura MoE con 41 capas LatentMoE que contienen 20.992 expertos y 62.976 proyecciones enrutadas, combinadas con atención de tipo MLA (Multi-head Latent Attention) y un componente Engram de tablas de embeddings n-gram. Incluye además un codificador de visión SigLIP2 y capas draft DFly2 para decodificación especulativa. La cuantización preserva en BF16/FP32 todas las proyecciones densas, el encoder de visión, embeddings, `lm_head`, normas y routers, y solo cuantiza los componentes de mayor peso.
 
-Un elemento diferencial es el mecanismo Engram: cuatro tablas de embeddings de n-gramas que en el modelo original ocupan 60,84 GiB en FP8 y que aquí se comprimen a 33,19 GiB en NVFP4_E4M3_GLOBAL (una reducción del 45,4 %), lo que permite mantenerlas íntegramente en RAM de sistema sin accesos a disco. El proceso de cuantización se verificó capa a capa sobre 4 × 256 tokens disjuntos frente al checkpoint BF16 original. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF/DPO) del modelo base en la información proporcionada.
+El proceso de calibración se realizó con 772 documentos mult longitud (528.759 tokens válidos en buckets de 1024, 2048 y 4096 tokens), con una composición de 75,3 % en modo thinking y 24,7 % en modo `no_think`. El corpus cubre chat general en inglés (29,9 %), código en seis lenguajes (30,3 %), razonamiento y STEM (15,9 %), uso de herramientas multiturno (10,0 %), prosa legal de contexto largo (8,1 %) y texto en chino (6,0 %). Para los expertos NVFP4 se aplicó GPTQ por bloques de 16 con Cholesky, headroom Four-Over-Six (1,5×), shrinkage empírico-bayesiano H1 de 0,15 y H2 fuera de diagonal de 0,05, logrando cero expertos con impactos nulos en las 41 capas. Las tablas Engram pasan de 119,22 GiB en BF16 a 60,24 GiB en FP8 por fila, con un error RMS relativo del 2,58–2,60 %.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con soporte de modo de razonamiento (`--reasoning-parser hy_v4`).
-- Procesamiento de imagen y texto combinados (`image-text-to-text`), gracias al encoder de visión SigLIP2 conservado en BF16.
-- Tool calling y function calling, con parser dedicado (`--tool-call-parser hy_v4`) y elección automática de herramientas (`--enable-auto-tool-choice`).
-- Decodificación especulativa mediante cabecera DFly, con `num_speculative_tokens=5` en la configuración de referencia.
-- Razonamiento multi-paso y flujos de agente, apoyados en la ventana de contexto extendida (hasta 1M+ tokens KV en la variante FLARE).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Atención dispersa mediante backend FLASHMLA_SPARSE.
+- Generación de texto y razonamiento multimodal (entrada de imagen y texto).
+- Razonamiento multi-paso con modo thinking y modo `no_think` (etiquetas think gestionadas por el parser `hy_v4`).
+- Generación de código en Python, Rust, Java, JavaScript, Go y C++.
+- Soporte de tool calling y function calling (`--enable-auto-tool-choice`, parser `hy_v4`).
+- Automatización de terminal y flujos agénticos multiturno.
+- Procesamiento de contexto largo (hasta 32.768 tokens en la configuración verificada).
+- Capacidades multilingües: inglés y chino confirmados en el corpus de calibración; otros idiomas no disponibles.
+- Visión mediante encoder SigLIP2 (una imagen por prompt en la configuración verificada).
 
 ## Casos de uso
 
-- Asistencia conversacional con contexto largo: el modelo puede mantener diálogos multi-turno con historiales extensos gracias a la capacidad de 1M+ tokens KV de la variante FLARE, adecuado para soporte técnico o análisis de documentos largos.
-- Procesamiento de documentos con imagen y texto: al aceptar entradas `image-text-to-text`, sirve para extraer y razonar sobre información de capturas, formularios escaneados o diagramas combinados con instrucciones textuales.
-- Agentes con tool calling: la integración con `--enable-auto-tool-choice` y el parser `hy_v4` permite construir agentes que invocan APIs externas, consultan bases de datos o ejecutan acciones en pipelines automatizados.
-- Razonamiento multi-paso en modo thinking: útil para tareas de análisis que requieren descomposición explícita, como revisión de código, diagnóstico de errores o planificación de tareas.
-- Despliegue en una sola GPU Blackwell: pensado para entornos con una GPU de 96 GiB y 64 GiB de RAM, lo que simplifica la infraestructura frente a configuraciones multi-GPU para modelos de ~192,5 mil millones de parámetros.
-- Generación de código asistida con contexto de repositorio: la ventana extendida y el soporte de herramientas permiten integrar el modelo en flujos de CI/CD o asistentes de IDE que necesitan referenciar múltiples ficheros.
-- Investigación en cuantización: el checkpoint sirve como referencia reproducible de cuantización mixta NVFP4/MXFP8 con métricas de divergencia KL y acuerdo top-1 publicadas.
+- Asistencia conversacional multimodal: el modelo puede recibir una imagen junto a una consulta de texto y responder con razonamiento detallado, aprovechando el encoder SigLIP2 y la ventana de 32.768 tokens para conversaciones multi-turno con historial extenso.
+- Generación de código en producción: soporta tool calling y parser dedicado, lo que permite integrarlo en pipelines de CI/CD para autocompletar, revisar y refactorizar código en seis lenguajes, con cuantización NVFP4 que reduce el coste de VRAM por instancia.
+- Agentes autónomos de terminal: el modelo está calibrado con un 10 % de datos de uso de herramientas y automatización de terminal, lo que lo hace adecuado para agentes que ejecutan comandos, interpretan salidas y encadenan pasos multi-step.
+- Análisis de documentos legales largos: con 32.768 tokens de contexto y calibración específica en prosa legal (8,1 % del corpus), puede resumir, extraer cláusulas y comparar contratos extensos.
+- Razonamiento STEM y tutoría técnica: el 15,9 % del corpus de calibración es razonamiento y STEM, lo que respalda su uso en resolución de problemas matemáticos y explicaciones paso a paso con modo thinking.
+- Despliegue en hardware Blackwell de 96 GiB: al caber en una RTX PRO 6000 Blackwell con offload de tablas Engram a CPU UVA, permite servir el modelo en una sola GPU profesional para prototipos y entornos de investigación.
+- Servicio multi-GPU con TP=2: en 2×96 GiB o H200/B200, los pesos se reparten a ~44,3 GiB por GPU, habilitando mayor concurrencia y eliminando la necesidad de `--enforce-eager`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí publica métricas de fidelidad de la cuantización frente al checkpoint BF16 original:
-
-| Comparacion | Divergencia KL | Acuerdo top-1 | Perplejidad |
-|---|---:|---:|---|
-| Modelo completo de 42 capas (GPTQ NVFP4 denso selectivo vs. BF16) | 0,09434 | 91,02 % | 10,789 vs. 10,909 (0,9890×) |
-| Tablas Engram FP8 → 4 bits NVFP4_E4M3_GLOBAL | 0,0560 | 93,46 % | 10,82 vs. 11,14 (0,971×) |
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 89,64 GiB de pesos de GPU sin comprimir (~85,4 GiB con escalas CSF), más overhead de activaciones y caché KV.
-- RAM de sistema: mínimo 64 GiB para alojar las tablas Engram de 4 bits (33,19 GiB) íntegramente en memoria.
-- GPU recomendadas: una única NVIDIA Blackwell SM120 de 96 GiB (por ejemplo, variantes profesionales Blackwell con esa capacidad). No cabe en GPUs de consumo como RTX 4090 (24 GiB) ni en A100/H100 de 80 GiB por el tamaño de los pesos.
-- Despliegue recomendado: runtime Flare con `--embedding-table-storage ram` y paquetes preexportados (`Hy4-flash-NVFP4-FLARE` o `Hy4-flash-NVFP4-1M-FLARE`).
-- Despliegue alternativo: vLLM con la imagen `vllm/vllm-openai:hy4-flash`, tensor-parallel-size 1, backend `FLASHMLA_SPARSE` y configuración especulativa DFly. Requiere una build de vLLM que soporte ModelOpt mixed-precision stacked NVFP4 LatentMoE y tablas Engram NVFP4_E4M3_GLOBAL.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: ~88,57 GiB de pesos residentes en GPU en la configuración de una sola GPU; las tablas Engram (60,24 GiB) se descargan a memoria UVA del host con `EngramConfig(cpu_offload=True)`.
+- GPU recomendadas: RTX PRO 6000 Blackwell (96 GiB, SM120) para TP=1; H200 o B200 para TP=2; se requiere arquitectura Blackwell (SM120/SM121) para las rutas NVFP4 y FlashInfer.
+- Cabe en GPU consumer: no en RTX 4090 (24 GiB) ni en GPUs de 48 GiB; sí en GPUs profesionales Blackwell de 96 GiB.
+- RAM del host: 128 GiB o más para TP=1 con offload de Engram; existe una variante FLARE-src con tablas Engram de 33,19 GiB en 4 bits para hosts de 64 GiB.
+- Opciones de despliegue: vLLM (nightly con FlashInfer 0.7.4+ y PR #68387 aplicado) y SGLang; el checkpoint se autodetecta sin pasar `--quantization`.
+- Latencia y throughput: no disponibles; la configuración verificada usa `--max-num-seqs 4`, `--max-num-batched-tokens 512` y KV cache de 1.610.612.736 bytes en TP=1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hy4-flash-NVFP4 (este) | ~192,5 mil millones | no disponible (1M+ en variante FLARE) | NVFP4 + MXFP8 + BF16, 122,71 GiB en disco | Tencent Hy License 1.0 | Hugging Face, runtime Flare |
-| tencent/Hy4-flash (base) | ~192,5 mil millones | no disponible | BF16 | Tencent Hy License 1.0 | Hugging Face |
-| Hy4-flash-NVFP4-FLARE | ~192,5 mil millones | 1M+ tokens KV | NVFP4 empaquetado para Flare | Tencent Hy License 1.0 | Hugging Face |
-| Hy4-flash-NVFP4-1M-FLARE | ~192,5 mil millones | 1M+ tokens KV en una GPU de 96 GiB | NVFP4 empaquetado para Flare | Tencent Hy License 1.0 | Hugging Face |
+| Hy4-flash-NVFP4 (este) | ~146 B | 32.768 (config. servida) | NVFP4/MXFP8/FP8 mixta | tencent-hy-license | Hugging Face |
+| tencent/Hy4-flash (base) | ~146 B | no disponible | BF16 | tencent-hy-license | Hugging Face |
+| Hy4-flash-NVFP4-FLARE | ~146 B | no disponible | NVFP4 + Engram 4-bit | tencent-hy-license | Hugging Face |
+| Hy4-flash-NVFP4-FLARE-src | ~146 B | no disponible | NVFP4 apilado 3D | tencent-hy-license | Hugging Face |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento frente a modelos de otras familias con parámetros similares.
+No se dispone de datos de benchmarks que permitan comparar rendimiento con alternativas de otros desarrolladores.
 
 ## Limitaciones y advertencias
 
-- El checkpoint está diseñado específicamente para GPUs Blackwell SM120 de 96 GiB; no es portable a arquitecturas anteriores sin reconversión.
-- La carga directa en vLLM requiere una build con soporte de ModelOpt mixed-precision stacked NVFP4 LatentMoE y tablas Engram NVFP4_E4M3_GLOBAL; el autor valida el funcionamiento completo únicamente bajo Flare.
-- Las tablas Engram en formato NVFP4_E4M3_GLOBAL están empaquetadas en un formato propio de Flare, lo que limita su uso fuera de ese runtime sin conversión.
-- La cuantización introduce una divergencia medible (KL 0,09434, acuerdo top-1 91,02 %), por lo que tareas sensibles a la fidelidad numérica pueden requerir el modelo BF16 original.
-- Licencia Tencent Hy License v1.0: es necesario revisar sus términos para uso comercial; no es una licencia permisiva tipo Apache o MIT.
-- No hay información sobre idiomas soportados, sesgos conocidos ni tasas de alucinación en la información proporcionada.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria independiente.
-- El tamaño del repo (131,8 GB) implica requisitos de almacenamiento y tiempos de descarga considerables.
+- Licencia `tencent-hy-license` no estándar: es imprescindible revisar los términos antes de cualquier uso comercial; no es una licencia open source permisiva.
+- Idiomas soportados no declarados oficialmente; el corpus de calibración solo confirma inglés y chino, por lo que el rendimiento en castellano u otros idiomas no está garantizado.
+- Riesgo de alucinación inherente a modelos generativos de este tamaño; no se han publicado evaluaciones de fidelidad.
+- La cuantización NVFP4 de expertos y MXFP8 de atención introduce error numérico; las tablas Engram en FP8 presentan un error RMS relativo del 2,58–2,60 % frente a BF16.
+- Requiere builds nightly de vLLM y la aplicación manual del PR #68387 hasta que se fusione upstream; no funciona con versiones estables sin parchear.
+- Dependencia de hardware Blackwell (SM120/SM121) y de FlashInfer 0.7.4+ con compilación JIT de kernels; en drivers CUDA 13.0 con wheels cu132 puede requerirse `--mm-encoder-attn-backend TORCH_SDPA`.
+- La configuración verificada limita a una imagen por prompt y desactiva vídeo (`--limit-mm-per-prompt '{"video": 0, "image": 1}'`).
+- El contexto servido verificado es de 32.768 tokens; no se confirma el máximo real del modelo base.
+- Sesgos conocidos: no disponibles en la información proporcionada.
 
 ## Enlaces
 
-- Hugging Face del checkpoint: https://huggingface.co/timbuksu/Hy4-flash-NVFP4
+- Modelo en Hugging Face: https://huggingface.co/timbuksu/Hy4-flash-NVFP4
 - Modelo base: https://huggingface.co/tencent/Hy4-flash
 - Licencia del modelo base: https://huggingface.co/tencent/Hy4-flash/blob/main/LICENSE
-- Paquete Flare multimodal: https://huggingface.co/timbuksu/Hy4-flash-NVFP4-FLARE
-- Paquete Flare con 1M+ tokens KV: https://huggingface.co/timbuksu/Hy4-flash-NVFP4-1M-FLARE
-- Runtime Flare: https://github.com/NVIDIA/flare-local-inference
+- Variante FLARE source: https://huggingface.co/timbuksu/Hy4-flash-NVFP4-FLARE-src
+- Variante FLARE runtime: https://huggingface.co/timbuksu/Hy4-flash-NVFP4-FLARE
+- PR de vLLM #68387: https://github.com/vllm-project/vllm/pull/68387
+- Diff del PR #68387: https://patch-diff.githubusercontent.com/raw/vllm-project/vllm/pull/68387.diff
+- Wheels nightly de vLLM: https://wheels.vllm.ai/nightly

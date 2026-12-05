@@ -2,78 +2,93 @@
 
 ## Resumen
 
-vRBA es un paquete de investigación para aprendizaje de operadores aplicado a dinámica de burbujas, desarrollado por OneScience-Group. No es un modelo de lenguaje: se trata de un checkpoint de PyTorch (`weight/best_model.pth`) que reproduce un experimento de aprendizaje de operadores sobre datos de dinámica de fluidos, concretamente sobre las trayectorias de presión y radio de burbujas descritas en el dataset vRBA-Bubble.
+vRBA (variational residual-based attention) es un paquete de codigo y pesos que reproduce el experimento de aprendizaje de operadores para dinamica de burbujas presentado en un articulo cientifico publicado en Nature. No es un modelo de lenguaje: es un modelo neuronal de operadores fisicos que aprende a predecir la evolucion de presion y radio de una burbuja a partir de senales de sensores. Lo desarrolla OneScience-Group y se distribuye bajo licencia Apache 2.0 con pesos en formato PyTorch (.pth).
 
-El paquete incluye el código del modelo, la configuración de entrenamiento, los scripts de inferencia y las utilidades de visualización. La model card indica que el paquete se entrenó una sola vez y que las cifras reportadas no son garantías para otra ejecución. El repositorio tiene un tamaño de 0.0 GB, lo que sugiere que los pesos no están incluidos en la descarga de Hugging Face o que el artefacto es de tamaño despreciable.
+El modelo combina una representacion latente de 100 dimensiones con atencion basada en residuos variacionales (vRBA), aplicada sobre 200 sensores de entrada, anchura 100 y cuatro capas ocultas. Resuelve el problema de aproximar el operador que mapea condiciones iniciales y forzamientos a la respuesta dinamica de la burbuja, un caso de estudio clasico en PINNs y aprendizaje de operadores.
 
-Su relevancia es acotada y específica: sirve como referencia reproducible para investigadores que trabajan en PINNs, aprendizaje de operadores y simulación de dinámica de burbujas, no como un modelo de propósito general. La licencia es Apache 2.0 para el código, pero la model card advierte explícitamente que la licencia del dataset no debe inferirse de la del código.
+Es relevante ahora porque proporciona una reproduccion completa y verificable de un experimento publicado, con codigo de entrenamiento, inferencia, visualizacion, configuracion, resultados y checkpoint seleccionado. Su utilidad principal es como referencia reproducible en aprendizaje cientifico automatico (SciML), no como modelo generativo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (aprendizaje de operadores; la model card no detalla la arquitectura interna) |
+| Arquitectura | Red neuronal de operadores con atencion basada en residuos variacionales (vRBA); 4 capas ocultas, anchura 100, latente de 100 dimensiones |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de series temporales físicas, no de texto) |
+| Longitud de contexto | no aplica; entrada de 200 sensores y 1.000 pasos temporales |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (metadatos del repositorio) |
-| Licencia | apache-2.0 (código); licencia del dataset no especificada |
-| Formato de pesos | checkpoint PyTorch (`weight/best_model.pth`) |
+| Idiomas soportados | en (documentacion); el modelo no procesa lenguaje |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch checkpoint (`weight/best_model.pth`) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo más allá de etiquetarlo como aprendizaje de operadores (*operator learning*) en el contexto de PINNs (physics-informed neural networks) y atención basada en residuos variacionales, según la procedencia de los datos en el repositorio NABLA-SciML. No se especifican el número de capas, dimensiones ocultas, mecanismos de atención ni el número total de parámetros.
+El modelo es una red neuronal de operadores que procesa 200 senales de sensores y produce una representacion latente de 100 dimensiones mediante cuatro capas ocultas de anchura 100. La innovacion principal es la atencion basada en residuos variacionales (vRBA), que pondera las contribuciones de los residuos fisicos durante el aprendizaje, en la linea de las PINNs (physics-informed neural networks) y del aprendizaje de operadores.
 
-Los datos de entrenamiento provienen del dataset OneScience/vRBA-Bubble. El fichero `res_1000.npz` contiene `del_p` y `R` con forma [1500, 1000] en float64, y `t` con forma [1000]. El modelo utiliza las primeras 1.000 trayectorias, divididas en 800 de entrenamiento, 100 de validación y 100 de test. No se indica el número de tokens (no aplica), la composición del dataset más allá de estas trayectorias, ni si hubo RLHF, DPO u otras etapas de alineación (no aplica a este dominio). Tampoco se detallan innovaciones técnicas concretas como decodificación especulativa o atención lineal.
+El entrenamiento completo abarco 10.000 epocas y 160.000 actualizaciones del optimizador, sin parada temprana; el mejor checkpoint se selecciono en la epoca 9.971. Se usaron 1.000 de las 1.500 trayectorias publicas, divididas en 800/100/100 (entrenamiento/validacion/prueba). Los datos (`res_1000.npz`) contienen `del_p` y `R` con forma [1500, 1000] en float64 y un vector temporal `t` de 1.000 elementos. No se documenta el uso de RLHF ni de DPO, algo esperable al no tratarse de un modelo de lenguaje.
 
 ## Capacidades
 
-- Predicción de dinámica de burbujas: el modelo aprende el operador que mapea condiciones de entrada a la evolución temporal de `del_p` y `R` sobre trayectorias de 1.000 pasos temporales.
-- Aprendizaje de operadores sobre series temporales físicas: adecuado para problemas de simulación donde se busca aproximar un operador entre espacios funcionales.
-- Reproducibilidad de experimentos: incluye scripts de entrenamiento (`scripts/train.py`), inferencia (`scripts/inference.py`) y post-proceso (`scripts/result.py`), además de configuración en `config/config.yaml`.
-- Visualización de resultados: el paquete incorpora utilidades para representar las salidas registradas en `results/`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
-- No dispone de modo thinking, visión ni audio.
+- Prediccion de la dinamica de burbujas: estima presion y radio a lo largo del tiempo a partir de senales de sensores.
+- Aprendizaje de operadores fisicos: aproxima el mapeo entre condiciones de entrada y respuesta dinamica.
+- Inferencia sobre trayectorias: procesa series temporales de 1.000 pasos con 200 sensores.
+- Entrenamiento reproducible: incluye scripts de entrenamiento, inferencia y visualizacion, ademas de configuracion (`config/config.yaml`).
+- Evaluacion cuantitativa: incorpora metricas y visualizaciones en `results/`.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues ni de generacion de texto, vision o audio.
 
 ## Casos de uso
 
-- Reproducción de experimentos de aprendizaje de operadores: un investigador puede descargar el paquete, instalar dependencias y ejecutar `scripts/inference.py` para obtener las predicciones registradas y compararlas con las de `results/`, gracias a que el checkpoint y la configuración están incluidos.
-- Validación de PINNs en dinámica de burbujas: el modelo sirve como línea base para comparar variantes de atención basada en residuos variacionales sobre el mismo dataset de 1.000 trayectorias con split 800/100/100.
-- Desarrollo de simuladores sustitutos (*surrogate models*): en entornos donde la simulación física directa es costosa, el operador aprendido puede evaluarse como aproximación rápida sobre las 1.000 trayectorias del dataset.
-- Docencia y formación en SciML: el paquete incluye código, configuración y scripts de visualización, lo que facilita su uso en cursos o talleres sobre aprendizaje de operadores y física informada.
-- Extensión a nuevos datasets de burbujas: dado que el pipeline de entrenamiento es reproducible (`scripts/train.py` con `config/config.yaml`), se puede reentrenar sobre datos adicionales respetando la advertencia de preservar el checkpoint original.
-- Auditoría de resultados publicados: los resultados en `results/` y la referencia al DOI del artículo permiten verificar las cifras reportadas frente a una nueva ejecución, con la cautela de que el autor advierte que no son garantías para otro entrenamiento.
+- Reproduccion de resultados cientificos: ejecutar `scripts/inference.py` y `scripts/result.py` para verificar las metricas reportadas sobre las 100 trayectorias de prueba.
+- Investigacion en SciML: usar el modelo como linea base para comparar variantes de atencion basada en residuos en problemas de dinamica de fluidos.
+- Desarrollo de PINNs y aprendizaje de operadores: reutilizar el codigo y la configuracion para adaptar el modelo a otros dominios fisicos con estructura similar.
+- Validacion de pipelines de entrenamiento: el paquete incluye entrenamiento completo (10.000 epocas, 160.000 actualizaciones) util para probar infraestructura en nodos GPU/DCU.
+- Docencia y formacion: ejemplo completo y reproducible de un flujo de trabajo de aprendizaje cientifico, desde datos hasta visualizacion.
+- Benchmarking interno: comparar el error relativo L2 del modelo frente a implementaciones propias sobre el mismo conjunto de datos publico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a `results/` y al artículo con DOI `10.1038/s44387-026-00084-4` para el contexto de investigación, pero no incluye métricas numéricas en el texto proporcionado.
+| Metrica | Resultado |
+|---|---|
+| Error relativo L2 medio (radio fisico, 100 trayectorias de prueba) | 0,000834989 |
+| Error relativo L2 medio (escala normalizada) | 0,0477183 |
+| Referencia del articulo (Tabla 3, vRBA exponencial) | 0,00516 |
+
+La model card advierte que la division de datos y el protocolo de agregacion no estan completamente alineados con los del articulo, por lo que no se establece una equivalencia exacta de precision. El checkpoint incluido proviene de una ejecucion completada; otra ejecucion puede diferir.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se especifican parámetros ni tamaño del checkpoint).
-- GPU recomendadas: no disponible. El entrenamiento requiere un entorno PyTorch con acelerador, según indica la model card ("accelerator-enabled PyTorch environment"), sin especificar modelo de GPU.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: inferencia mediante PyTorch nativo con `scripts/inference.py`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- VRAM estimada: no disponible; el modelo es pequeno (4 capas, anchura 100) y probablemente quepa en GPUs de consumo, pero no se publican cifras.
+- GPU recomendadas: no disponible; la model card menciona nodos de computo con GPU/DCU y una build compatible de PyTorch.
+- Compatibilidad con GPU de consumo: probable por el tamano reducido, aunque no confirmada en la documentacion.
+- Opciones de despliegue: PyTorch nativo mediante los scripts incluidos; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
 - Latencia y throughput: no disponible.
+- Entorno de entrenamiento: nodos GPU/DCU con Slurm; los scripts especificos del cluster requieren adaptacion fuera de el.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de aprendizaje de operadores ni métricas que permitan establecer una comparación con alternativas de la misma categoría.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| vRBA (este) | Operador neuronal con atencion vRBA | no disponible | 200 sensores, 1.000 pasos | Apache 2.0 | Hugging Face, ModelScope |
+| Variantes PINN de dinamica de burbujas (NABLA-SciML) | PINN / aprendizaje de operadores | no disponible | no disponible | no disponible | GitHub (jdtoscano94/NABLA-SciML) |
+| Otras variantes de vRBA del articulo | Operador con atencion basada en residuos | no disponible | no disponible | no disponible | Articulo Nature |
+
+La comparacion cuantitativa con alternativas no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio muy restringido: solo aborda dinámica de burbujas sobre el dataset vRBA-Bubble; no es reutilizable como modelo de propósito general.
-- Entrenamiento único: la model card advierte explícitamente que el paquete se entrenó una vez y que las cifras reportadas no son garantías para otra ejecución.
-- Repositorio de tamaño 0.0 GB: existe riesgo de que los pesos no estén efectivamente incluidos en la descarga de Hugging Face; conviene verificar el contenido tras `hf download`.
-- Licencia del dataset no especificada: la model card indica que la licencia del dataset no debe inferirse de la licencia del código (Apache 2.0), lo que condiciona el uso comercial de los datos.
-- Idiomas: los metadatos declaran únicamente inglés; no hay soporte multilingüe ni relevancia lingüística en el modelo.
-- Sin datos de sesgos, alucinación o robustez: no se han publicado evaluaciones de este tipo en la información disponible, aunque el riesgo de alucinación en el sentido de LLM no aplica; sí aplica el riesgo de extrapolación fuera del régimen cubierto por las 1.000 trayectorias.
-- Sin pipeline declarado en Hugging Face: no se puede invocar mediante la API de inferencia estándar del Hub.
+- Modelo de dominio especifico: solo aborda dinamica de burbujas; no es un modelo de lenguaje ni de proposito general.
+- Riesgo de extrapolacion: el rendimiento fuera del regimen de datos de entrenamiento no esta documentado.
+- Dependencia de datos externos: la inferencia requiere descargar el dataset `OneScience/vRBA-Bubble` de ModelScope.
+- Protocolo de evaluacion no alineado con el articulo: las metricas reportadas no son directamente comparables con la Tabla 3 del paper.
+- Variabilidad entre ejecuciones: el checkpoint incluido corresponde a una unica ejecucion; otra puede dar resultados distintos.
+- Licencia: el codigo es Apache 2.0, pero los terminos de redistribucion del dataset no deben inferirse de la licencia del codigo.
+- Scripts de cluster: los scripts Slurm, si existen, requieren adaptacion fuera del entorno original.
+- Sin datos publicados sobre sesgos, alucinacion o limitaciones idiomaticas, al no ser un modelo generativo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OneScience-Group/vRBA
-- Dataset vRBA-Bubble (ModelScope): https://www.modelscope.cn/datasets/OneScience/vRBA-Bubble
-- Procedencia de los datos (NABLA-SciML): https://github.com/jdtoscano94/NABLA-SciML/tree/main/vRBA_variational_residual_based_attention_PINNs_Operator_learning
-- Artículo / página de datos (DOI): https://doi.org/10.1038/s44387-026-00084-4
+- Dataset en ModelScope: https://www.modelscope.cn/datasets/OneScience/vRBA-Bubble
+- Articulo (DOI): https://doi.org/10.1038/s44387-026-00084-4
+- Repositorio de datos y codigo original (NABLA-SciML): https://github.com/jdtoscano94/NABLA-SciML/tree/main/vRBA_variational_residual_based_attention_PINNs_Operator_learning

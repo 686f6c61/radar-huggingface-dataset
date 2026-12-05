@@ -2,114 +2,112 @@
 
 ## Resumen
 
-`socialprescribing/quantinuum-social-prescribing` es un repositorio de investigación publicado en Hugging Face por Arun Nadarasa (Innovation Fellow, Mid and South Essex NHS Foundation Trust; International Social Prescribing Pharmacy Association) que agrupa cinco publicaciones compiladas en PDF, veintiún ficheros JSON de procedencia sellados con SHA-256 y los artefactos asociados a los sistemas `QSPMLM`, `QSP-WM v0.5` y `SP-SwarmWorld v0.2`. No se trata de un modelo de lenguaje neuronal al uso: la librería declarada es `numpy` y el contenido técnico gira en torno a clasificadores cuánticos variacionales, kernels cuánticos y modelos de mundo aplicados a la optimización de la derivación social (social prescribing) en el NHS británico.
+El repositorio `socialprescribing/quantinuum-social-prescribing` no contiene un modelo de lenguaje en el sentido habitual, sino un paquete de artefactos de investigación sobre computación cuántica aplicada a la sanidad pública británica. Lo firma Arun Nadarasa, Innovation Fellow del Mid and South Essex NHS Foundation Trust, y agrupa seis publicaciones compiladas (PDF), 26 recibos de procedencia sellados con SHA-256, un clasificador cuántico variacional, un modelo de mundo denominado QSP-WM v0.8 y un entorno multiagente llamado SP-SwarmWorld v0.2. El repositorio se distribuye como código y datos con `library_name: numpy`, no como pesos de red neuronal.
 
-El repositorio documenta experimentos ejecutados sobre emuladores en la nube de Moth Quantum y sobre el procesador trapped-ion `Helios-1E-lite` de 18 qubits en Quantinuum Nexus (Guppy 1.0 a HUGR), con presupuestos de disparos declarados (5.120 shots, 1.024 shots, 4.096 shots) y sin uso de hardware QPU físico según los recibos incluidos (`0` physical QPU hardware shots, `0.00 HQC). El modelo de mundo `QSP-WM v0.5` se presenta como una evolución de versiones anteriores (v0.1 a v0.5) orientada a la falsificación de órdenes contrafactuales en tres olas de datos NHS y a la transferencia zero-shot entre ICBs.
+El objeto técnico central es un clasificador cuántico variacional (variational quantum classifier) con kernel cuántico, ejecutado sobre hardware IBM Quantum (procesadores Heron r2, concretamente `ibm_kingston` e `ibm_fez`) y sobre simuladores Quantinuum. El trabajo aplica modelos de mundo y optimización cuántica a la asignación de recursos de "social prescribing" en el NHS, con datos agregados de 7.814 consultorios de medicina general y 68 organismos de comisionado en las cuatro naciones del Reino Unido.
 
-Su relevancia actual es doble: por un lado, expone un caso de aplicación de computación cuántica variacional a un problema de salud pública concreto (asignación equitativa Core20PLUS5 en 1.296 PCNs y 42 ICBs); por otro, sirve como ejemplo de gobernanza de IA sanitaria con trazabilidad criptográfica (sellos SHA-256, ML-DSA-65) y declaración explícita de ausencia de datos identificables de pacientes. El tamaño del repositorio es de 0,1 GB y la licencia es MIT.
+Su relevancia es metodológica más que de producto: documenta un flujo completo de gobernanza de IA sanitaria (recibos criptográficos, cero registros identificables de pacientes, coste declarado de 0,00 en créditos Quantinuum) y explora marcos teóricos recientes como Platonic Reasoning de Balestriero y LeCun. No es un modelo generativo desplegable para tareas de texto.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible como modelo neuronal; el repositorio contiene clasificadores cuánticos variacionales (VQC), kernels cuánticos, circuitos de preparación de estado (protocolo Tessa) y modelos de mundo (`QSP-WM`, `SP-SwarmWorld`) implementados sobre `numpy` y Guppy/HUGR |
-| Parametros totales | No aplica; los circuitos documentados emplean 4, 12, 16 y 18 qubits según el experimento |
-| Parametros activos | No aplica (no es un modelo MoE) |
+| Arquitectura | Clasificador cuántico variacional (VQC) con kernel cuántico; modelo de mundo QSP-WM v0.8; entorno multiagente SP-SwarmWorld v0.2 |
+| Parámetros totales | No disponible (no es un modelo de parámetros neuronales; se ejecuta sobre circuitos de 4, 12, 16, 18 y 156 qubits) |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
+| Tipos de cuantización | No disponible |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | No disponible; el repositorio contiene PDFs, JSON de recibos SHA-256 y artefactos de circuitos (Guppy 1.0 a HUGR) |
+| Formato de pesos | No disponible (repositorio con PDF, JSON de recibos y código Python; `library_name: numpy`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no describe un transformer ni una red neuronal convencional. La arquitectura subyacente es un conjunto de circuitos cuánticos variacionales y protocolos de preparación de estado ejecutados sobre emuladores y sobre hardware trapped-ion. Destaca la adaptación del protocolo bipartito **Tessa** de Daniel Bultrini (*"Tessa: Encoding Classical Data Across an Entire Quantum Processor"*, arXiv:2611.18440v1), aplicado a la codificación de las 143 consultas de medicina general de Mid & South Essex sobre un circulante de König 4-regular de 18 qubits (9D + 9A, 16 capas CX paralelas). Se documentan también constelaciones de Bloch de Fibonacci para 20 estados de rutas NHS con normalización radial, y un testigo $K_a$ de Hadamard simple.
+El componente principal es un clasificador cuántico variacional con kernel cuántico, implementado con Qiskit y ejecutado sobre circuitos de 4 qubits (espacio interactivo en Hugging Face Spaces) y de 156 qubits en los procesadores IBM Heron r2 `ibm_kingston` e `ibm_fez`. El trabajo reporta 122.880 disparos (shots) sin SWAPs, con métricas de fidelidad de 0,5522 frente a 0,5541 en el conjunto QYG y de 0,5894 frente a 0,5809 en el conjunto Sussex 156:156. Se emplean además técnicas de optimización clásica-cuántica híbrida: MILP con HiGHS (19,19 ms), QAOA con `LP-WS-BF-QAOA` sobre `Helios-1E-lite` de 12 y 16 qubits (83,40 % en Top-5 %) y estados matriciales de producto (MPS) de 12 y 18 qubits.
 
-En el plano del modelo de mundo, `QSP-WM v0.5` incorpora falsificación de órdenes contrafactuales en tres olas NHS con ANCOVA (+10,05 pp) y análisis de sensibilidad de Rosenbaum ($\Gamma^* = 2{,}6304$), imaginación tipo Dyna con regret de 0,57 pp, y comparación de `Triad-Kempe` con 64 arranques frente a QAOA de 18 qubits con ASPS. `SP-SwarmWorld v0.2` añade deconfounding $M=24$ $2\times2$ ($p = 0{,}0462$ frente a `Shock-QD` omnisciente con 0,4657) y transferencia zero-shot a 4 ICBs (115 PCNs). No se especifican volúmenes de datos de entrenamiento en tokens ni composición del dataset, ni se documenta RLHF/DPO, por lo que estos datos deben considerarse no disponibles.
+El modelo de mundo QSP-WM v0.1–v0.8 incorpora falsificación de órdenes NHS en tres oleadas con ANCOVA (+10,05 pp) y análisis de sensibilidad de Rosenbaum (Γ* = 2,6304), imaginación tipo Dyna con regret de 0,57 pp, y un puente de razonamiento abierto basado en Platonic Reasoning (arXiv:2611.41696v1) con alineamiento Wasserstein-Procrustes y CSLS que reporta una mejora del 111,1 % (de 0,0744 a 0,1570) usando solo n = 10 muestras. El entrenamiento no sigue el paradigma de preentrenamiento con tokens: no se declara número de tokens ni composición de dataset lingüístico.
 
 ## Capacidades
 
-- Ejecución de clasificadores cuánticos variacionales y kernels cuánticos sobre emuladores (Moth Quantum `qpixl-v1`, `blur-core-v1`, `aer`) y sobre `Helios-1E-lite` de 18 qubits en Quantinuum Nexus.
-- Preparación de estado cuántico de datos clásicos mediante el protocolo Tessa, con codificación de hasta 143 prácticas GP en 18 qubits.
-- Modelado de mundo con imaginación Dyna y regret bajo (0,57 pp) para planificación de políticas de derivación social.
-- Falsificación de órdenes contrafactuales en datos observacionales NHS con análisis de sensibilidad de Rosenbaum.
-- Optimización combinatoria (MILP con HiGHS, QAOA, `Triad-Kempe`) para asignación equitativa Core20PLUS5.
-- Transferencia zero-shot entre ICBs (4 ICBs, 115 PCNs) sin reentrenamiento.
-- Trazabilidad criptográfica de experimentos mediante 21 ficheros JSON sellados con SHA-256 y firmas ML-DSA-65.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo thinking en el sentido de los LLM convencionales.
+- Clasificación cuántica variacional sobre datos tabulares de salud pública (indicadores Core20PLUS5, asignación de recursos por PCN e ICB).
+- Optimización combinatoria híbrida (MILP, QAOA) para asignación equitativa de presupuesto.
+- Modelado de mundo con planificación por imaginación (Dyna) y evaluación contrafactual de intervenciones de social prescribing.
+- Simulación multiagente con deconfounding (SP-SwarmWorld, M = 24 agentes, p = 0,0462) y transferencia zero-shot entre 4 ICB y 115 PCN.
+- Razonamiento multimodal abierto sin pares de datos entrenados (Platonic Reasoning), con alineamiento entre modalidades.
+- Ejecución en hardware cuántico real (IBM Heron r2, 156 qubits) y en simuladores Quantinuum.
+- Trazabilidad criptográfica: 26 recibos JSON sellados con SHA-256 y firmas ML-DSA-65.
+- No soporta tool calling, function calling ni generación de texto: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Asignación equitativa de recursos sanitarios: el repositorio incluye una herramienta gratuita de asignación Core20PLUS5 para 1.296 PCNs y 42 ICBs, construida sobre el MILP HiGHS con resolución en 19,19 ms y una mejora declarada de +12,69 pp en el frente de Pareto Core20.
-- Optimización de derivación social en atención primaria: `QSP-WM` permite simular contrafactuales de derivación sobre tres olas de datos NHS, con análisis de sensibilidad que cuantifica la robustez frente a confusión no observada ($\Gamma^* = 2{,}6304$).
-- Investigación metodológica en computación cuántica aplicada a salud: los circuitos de 12 y 18 qubits documentados sirven como referencia reproducible para comparar emuladores (Moth Quantum) con hardware trapped-ion (Helios-1E-lite) en tareas de codificación de datos clásicos.
-- Auditoría y gobernanza de IA sanitaria: los 21 recibos SHA-256 y las firmas ML-DSA-65 permiten verificar la integridad y procedencia de cada experimento, útil en comités de ética y revisiones regulatorias del NHS.
-- Formación y divulgación: el portal GitHub Pages con lector de cinco artículos y grafo de conocimiento facilita la difusión de resultados de investigación cuántica aplicada entre clínicos y gestores no especialistas.
-- Estudio de transferibilidad entre regiones sanitarias: la transferencia zero-shot a 4 ICBs y 115 PCNs documentada en `SP-SwarmWorld v0.2` sirve como caso de referencia para evaluar si un modelo de mundo entrenado en una región es reutilizable en otra sin reentrenamiento.
-- Comparación de paradigmas de optimización: la comparación entre `Triad-Kempe` con 64 arranques y QAOA de 18 qubits con ASPS proporciona un banco de pruebas para decidir cuándo merece la pena el enfoque cuántico frente al clásico.
+- Asignación de presupuesto de social prescribing por PCN: el optimizador MILP con HiGHS (19,19 ms) y el clasificador cuántico permiten priorizar las 1.296 PCN según criterios Core20PLUS5, con una mejora reportada de +12,69 pp en equidad.
+- Evaluación contrafactual de políticas sanitarias: QSP-WM v0.8 modela el efecto de intervenciones de derivación social mediante falsificación de órdenes NHS en tres oleadas y análisis de sensibilidad de Rosenbaum, útil para equipos de salud pública que necesitan estimar impacto antes de desplegar un programa.
+- Planificación multi-ICB con agentes: SP-SwarmWorld v0.2 simula 24 agentes con deconfounding y transferencia zero-shot a 115 PCN de 4 ICB, adecuado para explorar escenarios de coordinación regional sin datos identificables.
+- Investigación en computación cuántica aplicada: los circuitos de 156 qubits con 122.880 shots y las comparativas MPS frente a Helios-1E-lite sirven como referencia reproducible para grupos que evalúan ventaja cuántica en optimización con restricciones.
+- Auditoría y gobernanza de IA sanitaria: los 26 recibos SHA-256 y las firmas ML-DSA-65 proporcionan un modelo de trazabilidad reproducible para comités de ética e innovación del NHS.
+- Docencia y divulgación: el espacio interactivo de 4 qubits en Hugging Face Spaces y el lector de 6 publicaciones en GitHub Pages permiten explicar conceptos de kernel cuántico y QAOA a audiencias no técnicas.
+- Prototipado de marcos teóricos: la implementación del puente Platonic Reasoning sobre 165 documentos no emparejados y 68 organismos de comisionado sirve para validar técnicas de alineamiento multimodal sin datos pareados.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card, sin verificación independiente, son los siguientes:
+| Métrica | Resultado reportado |
+|---|---|
+| Fidelidad QYG (`ibm_kingston` vs `ibm_fez`) | 0,5522 vs 0,5541 |
+| Fidelidad Sussex 156:156 | 0,5894 vs 0,5809 |
+| Group-MV + SUTURE (14 geodésicas) | +0,4402 |
+| Certificación de entropía H | 0,0615 |
+| QAOA `LP-WS-BF-QAOA` (12q/16q) | 83,40 % Top-5 % |
+| MILP HiGHS | 19,19 ms |
+| ANCOVA falsificación de órdenes NHS | +10,05 pp |
+| Sensibilidad de Rosenbaum | Γ* = 2,6304 |
+| Regret Dyna | 0,57 pp |
+| Reducción de compuertas CX (ZX pictórico) | −55,6 % |
+| Alineamiento Platonic Reasoning (CSLS) | 0,0744 → 0,1570 (+111,1 %) |
+| Mejora LOO-CV Ridge | +65,4 % |
+| Deconfounding SP-SwarmWorld | p = 0,0462 vs 0,4657 omnisciente |
+| Equidad Core20 Pareto (1.296 PCN) | +12,69 pp |
 
-| Metrica | Resultado | Contexto |
-|---|---|---|
-| MAE DRR (mean_std) | 0,0310 ($r = 0{,}9799$) | 18q König circulante, `Helios-1E-lite`, 1.024 shots |
-| MAE DRR | 0,0547 | Heavy-hex `fake_fez` 156q, Moth `qpixl-v1`, 4.096 shots |
-| MAE DRR | 0,0132 | Emulador `aer` |
-| MAE DRR | 0,0161 | `tessa-image-v1` de doble ángulo |
-| Recuperación exacta constelaciones Fibonacci Bloch | 100,00% | +55,94 pp frente a ángulo Z lineal + DRR, 1.024 shots |
-| MAE testigo $K_a$ (18q) | 0,0351 | Frente a $K_a$ clásico exacto (5,78 ms) |
-| RMSE con $N=64$ | 0,0854 (0% bins indefinidos) | Frente a 0,3048 (24,5% indefinidos) |
-| ANCOVA falsificación de órdenes | +10,05 pp | Tres olas NHS |
-| Rosenbaum $\Gamma^*$ | 2,6304 | Análisis de sensibilidad |
-| Regret Dyna | 0,57 pp | Imaginación del modelo de mundo |
-| Deconfounding $M=24$ $2\times2$ | $p = 0{,}0462$ | Frente a `Shock-QD` omnisciente (0,4657) |
-| Divergencia tras transiciones cross-PCN | 0,3410 | Ruptura de la Proposición 1 |
-| Entrelazamiento de datos $\mathcal{N}(D:D)$ | 0,00136 (127× MI) | Tras transiciones no conmutativas |
-| Reducción clásica 18q Tessa | 0,053 ms | 2,66e-15 diff de statevector, TVD MPS $\chi=2$ = 0,0000 |
-| Concentración de cresta de onda (Gini) | 0,2087 a 0,6019 | Moth `blur-core-v1` (c224c902), negativo honesto |
-
-No se han publicado resultados en benchmarks estándar de LLM (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados en benchmarks estándar de NLP (MMLU, HumanEval, GSM8K) porque el artefacto no es un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el sentido convencional; los circuitos se ejecutan en emuladores cuánticos o en QPU. El repositorio ocupa 0,1 GB en disco.
-- GPU recomendadas: no especificadas. Los emuladores `aer` y `qpixl-v1` pueden ejecutarse en CPU o GPU según configuración, pero el repositorio no documenta requisitos.
-- Cabe en GPU de consumo: no disponible.
-- Opciones de despliegue: emuladores en la nube de Moth Quantum (modo `emu`), Quantinuum Nexus con `Helios-1E-lite` (18 qubits), y ejecución local de circuitos Guppy 1.0 compilados a HUGR.
-- Latencia y throughput: se documentan tiempos puntuales (5,78 ms para $K_a$ clásico exacto, 19,19 ms para MILP HiGHS, 0,053 ms para reducción clásica de Tessa 18q), pero no se ofrece throughput agregado ni latencia de extremo a extremo.
+- No requiere GPU para el clasificador de 4 qubits del espacio interactivo: se ejecuta en CPU con NumPy y Qiskit.
+- Los circuitos de 156 qubits requieren acceso a IBM Quantum (procesadores Heron r2 `ibm_kingston` e `ibm_fez`); el autor declara uso del plan Open gratuito con coste de 0,00 USD.
+- Los circuitos de 12 y 16 qubits (`Helios-1E-lite`) y las simulaciones MPS de 12 y 18 qubits pueden ejecutarse en simuladores Quantinuum o locales.
+- El repositorio ocupa 0,1 GB; el almacenamiento necesario para reproducir los PDF y recibos es mínimo.
+- Opciones de despliegue: Qiskit, Guppy (lenguaje de Quantinuum), Modal para ejecución serverless, y el Hugging Face Space oficial.
+- No se dispone de datos de latencia o throughput de inferencia en el sentido convencional; el único dato temporal es el MILP HiGHS de 19,19 ms.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Qubits / tamano | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `quantinuum-social-prescribing` (este) | VQC + modelo de mundo + kernel cuántico | 4 a 18 qubits | No disponible | MIT | Hugging Face + GitHub + Samskrift |
-| `Helios-1E-lite` (Quantinuum) | QPU trapped-ion | 18 qubits | No aplica | Propietaria | Quantinuum Nexus |
-| `fake_fez` (IBM) | Emulador heavy-hex | 156 qubits | No aplica | No disponible | Moth Quantum `qpixl-v1` |
-| `AlphaGenome 2 v2.0.0` | Modelo genómico | No disponible | No disponible | Research-Use-Only | Citado en la publicación 5 |
+| Modelo | Tipo | Qubits / escala | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| quantinuum-social-prescribing (este) | VQC + modelo de mundo + multiagente | 4 a 156 qubits | MIT | Hugging Face, GitHub, Space |
+| PennyLane QML demos | Framework de QML | Variable | Apache 2.0 | GitHub |
+| Qiskit Machine Learning | Librería de clasificadores cuánticos | Variable | Apache 2.0 | GitHub, PyPI |
+| Helios-1E-lite (referencia interna) | Simulador QAOA | 12 y 16 qubits | No disponible | Uso interno del autor |
 
-No se dispone de comparativas con modelos de lenguaje de propósito general porque este repositorio no es un LLM. Las alternativas comparables son plataformas cuánticas y emuladores, no modelos de fundación.
+La comparación directa con modelos de lenguaje no procede: no comparte categoría con LLM de texto. Frente a frameworks de QML como PennyLane o Qiskit Machine Learning, este repositorio aporta un caso de aplicación vertical (salud pública del NHS) con trazabilidad criptográfica, pero carece de la generalidad y el mantenimiento de esas librerías.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no responde a prompts y no soporta tool calling ni agentes en el sentido convencional. Cualquier uso como LLM sería un error de categoría.
-- Los resultados declarados no han sido verificados de forma independiente y proceden exclusivamente de la model card del autor.
-- Cero disparos en QPU física según los recibos (`0` physical QPU hardware shots, `0.00 HQC): todos los resultados provienen de emuladores o de `Helios-1E-lite` en modo emulado, lo que limita la extrapolación a hardware real con ruido.
-- El propio autor documenta un resultado negativo honesto (concentración de cresta de onda en `blur-core-v1`, Gini 0,2087 a 0,6019) y la ruptura de la Proposición 1 (divergencia 0,3410), lo que sugiere que el marco teórico aún no está cerrado.
-- Riesgo de alucinación: no aplica en el sentido de LLM, pero los contrafactuales del modelo de mundo pueden reflejar sesgos de los datos observacionales NHS subyacentes (ELSA W10/CPRD, 6.105 GPs ingleses bajo OGL v3.0).
-- Restricciones de licencia: el repositorio es MIT, pero `AlphaGenome 2 v2.0.0` citado en la publicación 5 es Research-Use-Only, lo que puede afectar a la reproducibilidad comercial de esa parte.
-- Gobernanza: aunque se declara `0` patient-identifiable records, cualquier despliegue en producción sanitaria requeriría revisión ética y regulatoria adicional del NHS.
-- Idiomas soportados: no disponibles; el material está en inglés.
-- Fecha de creación (2026-11-11) y referencias a arXiv con identificadores 2611.18440 y 2608.26081: verificar la vigencia y existencia de dichos preprints antes de citarlos.
+- No es un modelo de lenguaje: no genera texto, no responde a prompts y no soporta tool calling ni agentes conversacionales.
+- Los resultados de fidelidad cuántica (0,55–0,59) son modestos y dependen de las condiciones de calibración del hardware IBM en el momento de la ejecución; no se reporta intervalo de confianza en la información disponible.
+- El uso de `AlphaGenome 2 v2.0.0` se restringe a investigación (Research-Use-Only), lo que puede limitar la reutilización comercial de parte del pipeline aunque la licencia global sea MIT.
+- El autor declara cero registros identificables de pacientes, pero los datos agregados de 7.814 consultorios y 68 organismos de comisionado requieren verificación independiente de gobernanza antes de cualquier uso en producción.
+- No se han publicado evaluaciones por pares de los seis documentos en la información disponible; los identificadores arXiv citados (2611.41696, 2608.26081, 2611.18440) deben verificarse de forma independiente.
+- La reproducibilidad depende de acceso a IBM Quantum y Quantinuum; el plan gratuito puede cambiar sus condiciones.
+- No hay datos de sesgo, alucinación ni cobertura idiomática porque el artefacto no procesa lenguaje natural.
+- La licencia MIT cubre el código del repositorio, pero los PDF y datos subyacentes del NHS pueden estar sujetos a la Open Government Licence v3.0 y a restricciones adicionales.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/socialprescribing/quantinuum-social-prescribing
-- Space interactivo 4 qubits: https://huggingface.co/spaces/socialprescribing/quantinuum-social-prescribing
-- Portal GitHub Pages (lector de 5 artículos + herramienta NHS PCN + grafo de conocimiento): https://arunnadarasa.github.io/quantum-social-prescribing/
-- Herramienta Core20PLUS5 para PCN e ICB: https://arunnadarasa.github.io/quantum-social-prescribing/#pcn-tool
+- Modelo en Hugging Face: https://huggingface.co/socialprescribing/quantinuum-social-prescribing
+- Space interactivo de 4 qubits: https://huggingface.co/spaces/socialprescribing/quantinuum-social-prescribing
+- Portal GitHub Pages (lector de 6 publicaciones, brief ejecutivo, herramienta PCN, grafo de conocimiento): https://arunnadarasa.github.io/quantum-social-prescribing/
+- Herramienta gratuita Core20PLUS5 para PCN e ICB: https://arunnadarasa.github.io/quantum-social-prescribing/#pcn-tool
 - Repositorio GitHub: https://github.com/arunnadarasa/quantum-social-prescribing
-- Paper Tessa (Bultrini): https://arxiv.org/abs/2611.18440
-- Paper `SP-SwarmWorld`: arXiv:2608.26081
-- Vistas Samskrift de las cinco publicaciones: https://samskrift.com/view/e6628414-9373-4a34-accd-cc8b6d46e0ce/7c7a2c96-238a-4e05-9d8d-230d04da8440, https://samskrift.com/view/b2cef0ea-fbe0-4df7-8546-92b62c7498b3/6631fd61-d667-4328-a798-55b12b7a57fd, https://samskrift.com/view/828fbe1b-e53c-43ef-bbe2-81d0024deea8/e0639112-27a8-457f-9268-1cfc9e1bc14a, https://samskrift.com/view/f13f8ee0-6355-466a-9259-4de72f18f499/b1fb1545-2a95-4aaa-96d8-210726b7ff92, https://samskrift.com/view/0db305b3-9a91-4fdb-ada8-b760beda1ec5/668cdf7d-9840-478a-9101-88989e408c54
+- Paper Platonic Reasoning (Balestriero y LeCun): https://arxiv.org/abs/2611.41696
+- Paper SP-SwarmWorld: https://arxiv.org/abs/2608.26081
+- Paper adicional citado: https://arxiv.org/abs/2611.18440
+- Vista Samskrift del brief ejecutivo: https://samskrift.com/view/095e879d-1bfd-4311-9b1f-166bb0c8a180/c35329b6-a6a8-42f2-8c3e-24317c90f98c

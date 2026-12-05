@@ -2,95 +2,103 @@
 
 ## Resumen
 
-Llama-JP-1B-PT-stage1 es un modelo de lenguaje decoder-only de tipo Llama, desarrollado por el usuario iamtatsuki05 dentro del proyecto MIREI, orientado exclusivamente al idioma japonés. Con 1.407.538.944 parámetros totales (aproximadamente 1,4B), se trata de un checkpoint de preentrenamiento que continúa desde iamtatsuki05/Llama-JP-1B-init y que ha sido entrenado sobre el corpus hotchpotch/fineweb-2-edu-japanese, observando unos 18B tokens con ventanas de contexto de 1.024 tokens durante el entrenamiento.
+Llama-JP-1B-PT-stage1 es un modelo de lenguaje decoder-only de tipo Llama, desarrollado por Tatsuki Okada (usuario iamtatsuki05) y presentado como parte de la serie MIREI. Se trata de un checkpoint de preentrenamiento (stage 1) que continúa desde el modelo inicial iamtatsuki05/Llama-JP-1B-init y se entrena sobre el corpus japonés hotchpotch/fineweb-2-edu-japanese, acumulando aproximadamente 18.000 millones de tokens vistos con ventanas de contexto de 1.024 tokens durante el preentrenamiento.
 
-El modelo forma parte de una serie comparativa que incluye un checkpoint gemelo con arquitectura ModernBERT (iamtatsuki05/ModernBERT-JP-1B-PT-stage1), entrenado con la misma receta y el mismo dataset. Esta pareja encoder/decoder está pensada para el estudio académico de arquitecturas en tareas de embeddings de frases en japonés, según la cita asociada al proyecto (NLP2026).
+El modelo cuenta con 1.407.538.944 parámetros totales (unos 1,4B), dimensión de embedding de 1792 y un tokenizador SentencePiece con vocabulario de 102.400 entradas, lo que supone una cobertura léxica amplia para japonés. Está pensado como base generativa para tareas posteriores en japonés (fine-tuning, ajuste instructivo, tareas de generación), no como un modelo listo para uso conversacional directo.
 
-Su relevancia actual es acotada pero clara: ofrece un backbone japonés de tamaño contenido, licencia MIT y pesos en safetensors, adecuado para experimentación, ajuste fino posterior y despliegue en hardware modesto. No es un modelo instruido ni alineado; es una base de preentrenamiento que requiere etapas adicionales de SFT o instrucción para tareas conversacionales.
+Su relevancia actual reside en dos factores: por un lado, la licencia MIT, poco habitual en modelos de este tamaño, que permite uso comercial sin restricciones relevantes; por otro, forma parte de un estudio comparativo (paper arXiv 2611.41554) sobre arquitecturas encoder frente a decoder para embeddings de frases, lo que lo convierte en una pieza de investigación reproducible más que en un producto final. El contexto máximo declarado es de 8.192 tokens, aunque el preentrenamiento se realizó con ventanas de 1.024.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Llama (decoder-only transformer) |
+| Arquitectura | Llama (transformer decoder-only) |
 | Parametros totales | 1.407.538.944 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens (máximo de secuencia); entrenado con ventanas de 1.024 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16; cuantizaciones GGUF no publicadas por el autor) |
-| Idiomas soportados | japonés (ja) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens (maximo declarado); preentrenado con ventanas de 1.024 tokens |
+| Tipos de cuantizacion | no disponible (el repo solo publica safetensors en bfloat16) |
+| Idiomas soportados | Japones (ja) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-
-Datos adicionales de la model card: dimensión de embedding 1792, tokenizador SentencePiece con vocabulario de 102.400 tokens, codificación posicional RoPE.
+| Formato de pesos | safetensors (transformers) |
+| Dimension de embedding | 1792 |
+| Tokenizador | SentencePiece, vocabulario 102.400 |
+| Codificacion posicional | RoPE |
+| Modelo base | iamtatsuki05/Llama-JP-1B-init |
+| Dataset de entrenamiento | hotchpotch/fineweb-2-edu-japanese |
+| Tokens vistos en preentrenamiento | ~18B |
+| Tamano del repo | 2,8 GB |
+| Descargas | 277 |
+| Fecha de creacion | 2026-08-31 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only con la arquitectura Llama estándar, con atención causal y RoPE como codificación posicional. La dimensión de embedding es 1792 y el tokenizador es SentencePiece con un vocabulario de 102.400 entradas, un tamaño de vocabulario elevado que sugiere una tokenización optimizada para japonés (mayor cobertura de caracteres y subpalabras japonesas). El modelo soporta hasta 8.192 tokens de secuencia, aunque el preentrenamiento se realizó con contextos de 1.024 tokens.
+La arquitectura es un transformer decoder-only estándar de la familia Llama, con dimensión de embedding de 1792, codificación posicional rotatoria (RoPE) y tokenizador SentencePiece de 102.400 tokens. El modelo parte del checkpoint iamtatsuki05/Llama-JP-1B-init y se somete a una fase de preentrenamiento continuado (stage 1) sobre el corpus japonés hotchpotch/fineweb-2-edu-japanese, un dataset derivado de FineWeb-2 con filtrado educativo. El volumen de entrenamiento declarado es de aproximadamente 18.000 millones de tokens observados, lo que supone una ratio de unos 12,8 tokens por parámetro, moderada para los estándares actuales.
 
-El entrenamiento consistió en una etapa de preentrenamiento continuado desde iamtatsuki05/Llama-JP-1B-init sobre el dataset hotchpotch/fineweb-2-edu-japanese, con aproximadamente 18B tokens observados. No se documenta en la model card el uso de RLHF, DPO ni ninguna etapa de alineación; se trata, por tanto, de un modelo base. Tampoco se detallan innovaciones técnicas adicionales como decodificación especulativa o atención lineal. La receta es compartida con el checkpoint ModernBERT de la misma serie, lo que permite una comparación controlada entre arquitecturas encoder y decoder bajo condiciones idénticas de datos y cómputo.
+Un detalle técnico relevante es la discrepancia entre la longitud de contexto usada en entrenamiento (1.024 tokens) y la máxima declarada en la model card (8.192 tokens). Esto implica que, aunque el modelo acepte secuencias de hasta 8.192 tokens por configuración, no ha sido entrenado con esa ventana y su rendimiento en contextos largos será previsiblemente degradado. No se documenta en la información disponible el uso de RLHF, DPO ni ajuste instructivo alguno: se trata de un checkpoint puramente de preentrenamiento. Tampoco se detalla la composición exacta del dataset, el número de épocas, la configuración de hardware ni innovaciones como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de texto en japonés: continuación de texto y generación libre a partir de un prompt, en modo decoder-only.
-- Modelo base sin instrucción: no está entrenado para seguir instrucciones ni para formato conversacional; requiere SFT para tareas de asistente.
-- Razonamiento y conocimiento factual limitados por el tamaño (1,4B) y por el volumen de entrenamiento (18B tokens).
-- Capacidades de código y matemáticas: no documentadas ni destacadas en la model card; previsiblemente limitadas.
-- Tool calling / function calling: no soportado de forma nativa.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma nativa.
-- Capacidades multilingües: no; el modelo está declarado únicamente para japonés.
-- Capacidad especial: ninguna declarada (sin modo thinking, sin visión, sin audio).
-- Compatibilidad con text-generation-inference y endpoints compatibles, según los tags del repositorio.
+- Generación de texto en japonés: continuación de texto libre a partir de un prompt, con temperatura y top-p configurables.
+- Modelo base para fine-tuning: sirve como punto de partida para ajuste supervisado, DPO o tareas específicas en japonés.
+- Cobertura léxica amplia en japonés gracias al vocabulario de 102.400 tokens, que reduce la fragmentación de caracteres kanji y kana.
+- Capacidad de modelado de lenguaje general (predicción del siguiente token) entrenada sobre corpus educativo filtrado.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso explícito.
+- No se documenta modo thinking, visión, audio ni otras modalidades.
+- Capacidades multilingües: limitadas al japonés según la model card; no se declara competencia en otros idiomas.
 
 ## Casos de uso
 
-- Investigación comparativa encoder vs. decoder: el modelo sirve como brazo decoder de un experimento controlado frente a ModernBERT-JP-1B-PT-stage1, con el mismo dataset y receta, para analizar diferencias en representaciones y embeddings de frases en japonés.
-- Ajuste fino supervisado (SFT) para asistentes japoneses: al ser un modelo base de 1,4B con licencia MIT, es un punto de partida económico para crear un modelo instruido de dominio específico con un presupuesto de cómputo reducido.
-- Generación de texto japonés en dominios educativos: el corpus de entrenamiento (fineweb-2-edu-japanese) está orientado a contenido educativo, por lo que el modelo puede emplearse para generar material didáctico o resúmenes tras un ajuste fino.
-- Prototipado rápido en local: con 1,4B parámetros en bfloat16 (unos 2,8 GB de pesos), cabe en GPUs de consumo y permite iterar en experimentos de generación sin infraestructura dedicada.
-- Base para modelos de embeddings japoneses: la serie está vinculada a un trabajo sobre embeddings de frases, por lo que el checkpoint puede utilizarse para extraer representaciones o inicializar modelos de recuperación en japonés.
-- Evaluación de tokenizadores japoneses: el vocabulario de 102.400 tokens de SentencePiece permite estudiar el impacto de la tokenización en la eficiencia y calidad de la generación en japonés.
-- Filtrado y aumentación de datos japoneses: generación de texto sintético o paráfrasis para pipelines de datos, con supervisión humana y control de calidad.
+- Fine-tuning para clasificación o etiquetado de textos japoneses: el checkpoint sirve como inicialización para tareas downstream (análisis de sentimiento, categorización de documentos) aprovechando el preentrenamiento sobre corpus educativo japonés.
+- Generación de texto japonés en entornos con recursos limitados: con 1,4B parámetros cabe en GPU de consumo y permite prototipado rápido de aplicaciones de generación sin infraestructura dedicada.
+- Base para ajuste instructivo: el modelo puede someterse a SFT con pares instrucción-respuesta en japonés para construir un asistente conversacional específico de dominio.
+- Investigación en arquitecturas encoder frente a decoder: forma parte de la serie MIREI comparada con ModernBERT-JP-1B-PT-stage1 en el paper asociado, útil para reproducir experimentos de embeddings de frases.
+- Completado de texto y autocompletado en herramientas de escritura japonesa: con prompts cortos y generación controlada (temperatura 0,8, top-p 0,9 según el ejemplo del autor).
+- Generación de datos sintéticos en japonés: el modelo puede producir corpus de texto para aumentar datasets de entrenamiento de otros sistemas, siempre con revisión humana por el riesgo de alucinación.
+- Experimentación académica con licencia permisiva: la licencia MIT permite usar el modelo en proyectos docentes y de investigación sin las restricciones de licencias tipo Llama Community.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni evaluaciones japonesas como JGLUE o JCommonsenseQA.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K, JGLUE ni ninguna otra evaluación cuantitativa, y el paper citado (arXiv 2611.41554) se centra en embeddings de frases, no en rendimiento generativo de este checkpoint.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bfloat16: aproximadamente 2,8 GB solo para pesos; con caché KV y activaciones, entre 4 y 6 GB para contextos moderados.
-- VRAM estimada en cuantización de 8 bits: alrededor de 1,5 GB de pesos; en 4 bits, alrededor de 0,8 GB (cuantizaciones no publicadas por el autor, requerirían conversión propia).
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bfloat16 (RTX 3060 Ti, RTX 4060, RTX 4090, A10, L4); A100/H100 no son necesarias salvo para entrenamiento o lotes grandes.
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090 y similares.
-- Opciones de despliegue: transformers (versión >= 4.51.0) con accelerate >= 1.6.0 y flash-attn >= 2.7.3; text-generation-inference por los tags del repositorio; conversión a GGUF para llama.cpp u Ollama no publicada, pero viable al ser arquitectura Llama.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 2,8 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica unos 4-5 GB para secuencias cortas.
+- VRAM estimada en cuantización de 8 bits: alrededor de 1,5 GB de pesos; en 4 bits, unos 0,8 GB (aunque el repo no publica versiones GGUF, la conversión es viable con llama.cpp).
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para bfloat16 (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090); para despliegue en servidor, A100 o H100 no son necesarias por el tamaño reducido, pero permiten mayor throughput con batching.
+- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090 y superiores; también en GPUs de 8 GB con cuantización.
+- Opciones de despliegue: transformers (versión >= 4.51.0), accelerate >= 1.6.0, flash-attn >= 2.7.3, text-generation-inference (el tag endpoints_compatible está presente), vLLM y llama.cpp/Ollama previa conversión a GGUF.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| iamtatsuki05/Llama-JP-1B-PT-stage1 | 1,41B | 8.192 (entrenado a 1.024) | japonés | MIT | Modelo base, 18B tokens, sin benchmarks publicados |
-| iamtatsuki05/ModernBERT-JP-1B-PT-stage1 | no disponible en la informacion | no disponible | japonés | MIT (misma serie) | Brazo encoder de la misma receta; no es decoder generativo |
-| iamtatsuki05/Llama-JP-1B-init | no disponible en la informacion | no disponible | japonés | MIT (misma serie) | Checkpoint inicial previo al preentrenamiento de esta etapa |
+| Llama-JP-1B-PT-stage1 | 1,4B | 8.192 (entrenado a 1.024) | Japones | MIT | Checkpoint de preentrenamiento, sin benchmarks publicados |
+| ModernBERT-JP-1B-PT-stage1 | ~1B (no confirmado) | no disponible | Japones | no disponible | Misma receta de entrenamiento; arquitectura encoder, orientado a embeddings |
+| Modelos Llama base de 1B-3B | 1B-3B | 4.096-8.192 | Multilingue | Llama Community License | Mayor cobertura idiomática, pero licencia mas restrictiva que MIT |
 
-No se dispone de datos de rendimiento comparativo con modelos de terceros de tamaño similar (por ejemplo, modelos japoneses de 1-2B de otros autores), por lo que la comparación se limita a los checkpoints de la propia serie MIREI.
+La comparación cuantitativa de rendimiento no es posible porque ninguno de los modelos de la serie MIREI publica benchmarks generativos en la información disponible. La ventaja diferencial de este checkpoint frente a alternativas de tamaño similar es la licencia MIT y su especialización en japonés; la desventaja es la ausencia de evaluación pública y de ajuste instructivo.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin alineación: no sigue instrucciones de forma fiable y puede generar contenido incoherente o inapropiado; no debe desplegarse directamente en producción conversacional.
-- Riesgo de alucinación elevado: con 1,4B parámetros y 18B tokens de entrenamiento, el conocimiento factual es limitado y la propensión a inventar datos es alta.
-- Contexto efectivo corto: aunque soporta 8.192 tokens, el entrenamiento se realizó con ventanas de 1.024 tokens, por lo que el rendimiento más allá de ese rango puede degradarse.
-- Monolingüe: solo japonés declarado; el uso en castellano u otros idiomas no está soportado ni evaluado.
-- Sesgos: no documentados por el autor; el corpus fineweb-2-edu-japanese puede introducir sesgos propios de la web filtrada, sin que se hayan publicado análisis al respecto.
-- Licencia MIT: permisiva para uso comercial, pero sin garantías; el autor no ofrece cláusulas de responsabilidad adicionales ni documentación sobre procedencia de datos más allá del dataset citado.
-- Madurez del proyecto: repositorio con muy pocas descargas y sin benchmarks; no hay evidencia pública de calidad en producción.
-- Dependencias específicas: requiere transformers >= 4.51.0 y flash-attn >= 2.7.3 para el código de ejemplo, lo que puede complicar entornos con versiones fijas.
+- Modelo exclusivamente de preentrenamiento: no ha pasado por RLHF, DPO ni SFT, por lo que no sigue instrucciones de forma fiable y puede generar continuaciones incoherentes o repetitivas.
+- Contexto efectivo limitado: aunque declare 8.192 tokens, el entrenamiento se hizo con ventanas de 1.024, por lo que el rendimiento en contextos largos no está garantizado.
+- Riesgo de alucinación elevado: al ser un modelo base sin alineación, puede producir afirmaciones factualmente incorrectas con fluidez.
+- Sesgos: el corpus FineWeb-2 filtrado educativamente puede arrastrar sesgos de la web japonesa; no se documenta ninguna mitigación.
+- Monolingüe en la práctica: solo se declara japonés; el uso en castellano u otros idiomas producirá resultados deficientes.
+- Licencia MIT: permisiva para uso comercial, pero el autor no ofrece garantías sobre el contenido generado ni sobre el cumplimiento de normativas de datos.
+- Sin benchmarks públicos: no es posible evaluar su calidad relativa frente a otros modelos sin ejecutar evaluaciones propias.
+- Tokenizador de 102.400 entradas: aunque mejora la cobertura del japonés, aumenta el tamaño de la capa de embeddings y puede complicar la conversión a algunos formatos.
+- Fecha de creación futura (2026-08-31) según los metadatos: conviene verificar la vigencia y el estado del repositorio antes de usarlo en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/iamtatsuki05/Llama-JP-1B-PT-stage1
 - Modelo base: https://huggingface.co/iamtatsuki05/Llama-JP-1B-init
-- Checkpoint ModernBERT de la serie: https://huggingface.co/iamtatsuki05/ModernBERT-JP-1B-PT-stage1
-- Colección MIREI: https://huggingface.co/collections/iamtatsuki05/mirei
+- Modelo hermano (ModernBERT): https://huggingface.co/iamtatsuki05/ModernBERT-JP-1B-PT-stage1
+- Coleccion MIREI: https://huggingface.co/collections/iamtatsuki05/mirei
 - Repositorio GitHub: https://github.com/iamtatsuki05/MIREI
 - Dataset de entrenamiento: https://huggingface.co/datasets/hotchpotch/fineweb-2-edu-japanese
+- Paper arXiv: https://arxiv.org/abs/2611.41554
 - Licencia MIT: https://opensource.org/license/mit/

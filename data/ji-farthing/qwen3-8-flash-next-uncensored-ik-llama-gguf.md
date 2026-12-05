@@ -2,86 +2,89 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-Uncensored-ik-llama-GGUF es una cuantizacion GGUF del modelo orcarouter/Qwen3.8-Flash-Next-Uncensored, publicada por el usuario ji-farthing. Se trata de una variante "abliterated" y sin censura de un modelo de la familia Qwen, con 176.943.899.520 parametros totales segun los datos de safetensors del modelo base. El repositorio pesa 538,5 GB y esta pensado para su uso con la rama ik_llama.cpp, una bifurcacion optimizada de llama.cpp que incorpora imatrix, soporte de MTP (multi-token prediction) y decodificacion especulativa.
+Qwen3.8-Flash-Next-Uncensored-ik-llama-GGUF es una cuantización en formato GGUF, optimizada para el motor ik_llama, del modelo orcarouter/Qwen3.8-Flash-Next-Uncensored, un derivado "abliterated" y sin censura de la familia Qwen3.8-Flash-Next. El trabajo de cuantización y empaquetado lo firma el usuario ji-farthing, mientras que el modelo base procede de orcarouter. La relevancia de esta ficha reside en que combina un modelo de gran escala (176.943.899.520 parámetros reales en safetensors, aproximadamente 177.000 millones) con técnicas de decodificación especulativa y matrices de importancia (imatrix) para preservar calidad tras la cuantización.
 
-La relevancia de esta ficha reside en que combina tres elementos poco habituales: un modelo de escala muy grande (del orden de 177.000 millones de parametros), una modificacion de alineamiento orientada a eliminar rechazos ("uncensored"/"abliterated") y un formato de cuantizacion especifico para inferencia local eficiente mediante ik_llama. Los tags del repositorio incluyen `qwen4exp`, `mtp` y `speculative-decoding`, lo que sugiere arquitectura experimental de la familia Qwen con prediccion multi-token.
+El modelo está pensado para generación de texto conversacional en entornos donde se busca eliminar los mecanismos de rechazo del modelo original, manteniendo a la vez un rendimiento de inferencia razonable gracias al ecosistema ik_llama. El repositorio ocupa 540,7 GB e incluye múltiples niveles de cuantización, lo que permite desplegarlo desde estaciones de trabajo con varias GPU hasta configuraciones más modestas, siempre con las limitaciones propias de un modelo de este tamaño.
 
-El acceso esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. La licencia declarada es qwen-community-license-1.0, lo que condiciona el uso comercial. No se dispone de informacion publica sobre idiomas soportados, composicion del dataset de entrenamiento ni resultados de benchmarks en la informacion proporcionada.
+El acceso está restringido en Hugging Face (gated) y la licencia es la qwen-community-license-1.0, con implicaciones importantes para uso comercial que se detallan más abajo. No se dispone de información publicada sobre idiomas soportados, composición del dataset de entrenamiento ni resultados de benchmarks en la información proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen, tag `qwen4exp`), con soporte de MTP y decodificacion especulativa segun tags; detalles no disponibles |
-| Parametros totales | 176.943.899.520 (dato de safetensors del modelo base) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer (derivada de Qwen3.8-Flash-Next; detalles específicos no disponibles) |
+| Parámetros totales | 176.943.899.520 (~177.000 M) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con imatrix (variantes concretas de bits no disponibles) |
+| Tipos de cuantización | GGUF con imatrix; niveles concretos no disponibles en la información proporcionada |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-license-1.0 (acceso restringido/gated) |
-| Formato de pesos | GGUF (compatible con ik_llama.cpp) |
+| Licencia | qwen-community-license-1.0 |
+| Formato de pesos | GGUF (optimizado para ik_llama) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de las etiquetas del repositorio. Los tags `qwen4exp`, `mtp` y `speculative-decoding` apuntan a un transformer de la familia Qwen con capacidad de prediccion multi-token (MTP), lo que permite generar varios tokens por paso y acelera la decodificacion. El modelo base es orcarouter/Qwen3.8-Flash-Next-Uncensored, a su vez derivado de un modelo Qwen mediante tecnicas de "abliteration" (modificacion de pesos para eliminar el comportamiento de rechazo). No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset ni si se aplico RLHF o DPO en la variante sin censura.
+La información disponible no detalla la arquitectura interna del modelo base más allá de su pertenencia a la familia Qwen3.8-Flash-Next. Los tags del repositorio indican el uso de matrices de importancia (imatrix) durante la cuantización, una técnica que pondera la precisión de cada tensor según su relevancia para la calidad de salida, y la presencia de decodificación especulativa (speculative-decoding) junto con un componente etiquetado como "mtp" (probablemente multi-token prediction, aunque no se confirma en la información). También aparece el tag "qwen4exp", cuyo significado exacto no se especifica.
 
-La cuantizacion la realiza ji-farthing con imatrix (matriz de importancia) para ik_llama.cpp, una bifurcacion de llama.cpp orientada a rendimiento en CPU y GPU. El repositorio incluye el tag `endpoints_compatible`, lo que indica compatibilidad con endpoints de inferencia estandar. El peso total del repositorio (538,5 GB) refleja que contiene multiples variantes de cuantizacion de un modelo de gran tamano, no una sola.
+El modelo base es un derivado "abliterated" y "uncensored" de orcarouter, lo que implica que se han aplicado técnicas de modificación de direcciones de activación para eliminar los comportamientos de rechazo del modelo original. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO en el modelo base. La cuantización se ha realizado específicamente para el motor ik_llama, un fork optimizado de llama.cpp orientado a rendimiento en CPU y GPU.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno (pipeline: text-generation, tag `conversational`).
-- Modelo exclusivamente de texto (tag `text-only`); no hay indicios de vision ni audio.
-- Razonamiento y generacion de codigo: capacidades heredadas del modelo base Qwen, aunque no se documentan resultados especificos.
-- Sin censura / abliterated: el modelo esta modificado para reducir rechazos ante peticiones que el modelo original declinaria.
-- Soporte de decodificacion especulativa y MTP para acelerar la generacion.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y multi-step reasoning: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de texto conversacional multi-turno (tag "conversational").
+- Modelo de solo texto (tag "text-only"); no se indica soporte de visión ni audio.
+- Comportamiento sin censura y "abliterated": ausencia de rechazos ante contenido que el modelo original bloquearía.
+- Compatibilidad con endpoints (tag "endpoints_compatible"), lo que sugiere integración con APIs de inferencia estándar.
+- Decodificación especulativa para acelerar la generación.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible; los idiomas no están declarados.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar el efecto de la abliteration comparando respuestas con el modelo base original, util para analizar que comportamientos de rechazo se eliminan y cuales persisten.
-- Inferencia local de gran escala con ik_llama.cpp: gracias a las cuantizaciones GGUF con imatrix, equipos con suficiente memoria pueden ejecutar un modelo de ~177.000 millones de parametros sin depender de APIs externas.
-- Generacion de texto creativo sin restricciones editoriales: escritura de ficcion, guiones o narrativa donde el autor necesita que el modelo no imponga filtros de contenido.
-- Evaluacion de decodificacion especulativa y MTP: el repositorio sirve como banco de pruebas para medir aceleraciones de throughput con MTP frente a decodificacion autoregresiva clasica en ik_llama.
-- Procesamiento por lotes de texto en entornos aislados (air-gapped): al ejecutarse localmente, es adecuado para pipelines que no pueden enviar datos a servicios en la nube.
-- Experimentacion con cuantizacion imatrix: util para comparar calidad y velocidad entre variantes de bits sobre un mismo modelo de referencia grande.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de sistemas sin mecanismos de rechazo, comparando respuestas frente al modelo base censurado para analizar qué se elimina y qué se conserva tras la abliteración.
+- Generación creativa sin restricciones temáticas: escritura de ficción, guiones o narrativa que aborde temas sensibles, donde los filtros del modelo original interrumpirían la generación.
+- Despliegue en infraestructura propia con ik_llama: al estar cuantizado específicamente para este motor, encaja en entornos que ya usan ik_llama para servir modelos GGUF con decodificación especulativa y buen throughput.
+- Evaluación comparativa de cuantizaciones: los distintos niveles GGUF con imatrix permiten medir la degradación de calidad frente al modelo en precisión completa, útil para calibrar qué cuantización es aceptable en producción.
+- Experimentación con decodificación especulativa: el tag "speculative-decoding" y el componente "mtp" lo hacen adecuado para probar técnicas de aceleración de inferencia en modelos de gran escala.
+- Asistentes de texto para dominios donde la moderación automática resulta contraproducente: por ejemplo, investigación en ciberseguridad o análisis de contenido, siempre con las salvaguardas externas adecuadas y respetando la licencia.
+- Fine-tuning posterior sobre el modelo base: al estar el modelo base disponible en orcarouter, se puede partir de él para ajustes específicos antes de cuantizar de nuevo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision. Con ~177.000 millones de parametros, incluso en cuantizacion de 4 bits se requiere del orden de 90-100 GB de memoria, y en 8 bits aproximadamente 180 GB; estas cifras son estimaciones por tamano, no datos publicados.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por volumen de memoria, cabria esperar configuraciones multi-GPU (A100 80 GB, H100 80 GB) o el uso de memoria unificada/CPU offload.
-- Consumer GPU: no cabe en una sola GPU de consumo (RTX 4090 con 24 GB) en ninguna cuantizacion practica; requeriria offload a RAM del sistema.
-- Opciones de despliegue: ik_llama.cpp (objetivo principal del repositorio); compatibilidad con llama.cpp no confirmada; vLLM, TGI y Ollama no disponibles en la informacion proporcionada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: con ~177.000 millones de parámetros, en FP16 se necesitarían aproximadamente 354 GB solo para pesos. Las cuantizaciones GGUF reducen esto de forma sustancial, pero el tamaño exacto por nivel no se especifica en la información; el repo completo ocupa 540,7 GB, lo que sugiere que incluye varios niveles de cuantización.
+- GPU recomendadas: para cuantizaciones de 4-5 bits se requieren del orden de 90-110 GB de VRAM, lo que implica múltiples A100 80 GB, H100 80 GB o configuraciones con varias RTX 4090 (24 GB cada una, cuatro o más).
+- GPU de consumo: no cabe en una sola GPU de consumo; se necesitan al menos 4-5 RTX 4090 o equivalentes, o bien descarga parcial a CPU/RAM.
+- Opciones de despliegue: ik_llama (motor objetivo de esta cuantización), llama.cpp, y potencialmente otros servidores compatibles con GGUF; vLLM y TGI no soportan GGUF de forma nativa en la mayoría de configuraciones.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-Uncensored-ik-llama-GGUF | ~177.000 M | no disponible | qwen-community-license-1.0 (gated) | GGUF | Abliterated, imatrix, MTP |
-| orcarouter/Qwen3.8-Flash-Next-Uncensored | no disponible | no disponible | no disponible | safetensors (presumible) | Modelo base del que deriva esta cuantizacion |
-| Alternativas de tamano similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos para una comparacion rigurosa |
+| Qwen3.8-Flash-Next-Uncensored-ik-llama-GGUF | ~177.000 M | no disponible | qwen-community-license-1.0 | GGUF | Cuantización abliterated para ik_llama |
+| orcarouter/Qwen3.8-Flash-Next-Uncensored (base) | ~177.000 M | no disponible | no disponible | safetensors | Modelo base sin cuantizar |
+| Cuantizaciones GGUF estándar de la familia Qwen3.8-Flash-Next | ~177.000 M | no disponible | qwen-community-license-1.0 | GGUF | Sin abliteración ni optimización ik_llama |
+
+No se dispone de datos de rendimiento para establecer comparaciones cuantitativas con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina barreras de rechazo, pero no garantiza la ausencia de contenido problematico ni corrige sesgos subyacentes del modelo base.
-- Riesgo elevado de alucinacion, especialmente en un modelo sin alineamiento reforzado documentado.
-- No hay informacion sobre idiomas soportados; el rendimiento en castellano no esta verificado.
-- La licencia qwen-community-license-1.0 impone condiciones especificas; es necesario revisar sus terminos antes de cualquier uso comercial.
-- El acceso esta restringido (gated): hay que aceptar condiciones en Hugging Face, lo que puede limitar la redistribucion.
-- El repositorio ocupa 538,5 GB; la descarga y el almacenamiento requieren infraestructura considerable.
-- Orientado a ik_llama.cpp; el soporte en otras herramientas (vLLM, Ollama, TGI) no esta confirmado y puede fallar.
-- No se han publicado benchmarks, por lo que no hay evidencia objetiva de calidad frente al modelo base.
-- Uso responsable: al tratarse de un modelo sin censura, conviene aplicar filtros y supervision en cualquier despliegue orientado al publico.
+- Modelo "uncensored" y "abliterated": no aplica rechazos ante contenido dañino, lo que exige salvaguardas externas si se despliega en producción orientada al público.
+- Riesgo elevado de alucinación: no se han publicado evaluaciones de fidelidad factual para este derivado.
+- Idiomas soportados no declarados: el comportamiento multilingüe es incierto y debe validarse empíricamente.
+- Longitud de contexto no disponible: no se puede planificar el uso con documentos largos sin verificación previa.
+- Licencia qwen-community-license-1.0: impone condiciones específicas para uso comercial que deben revisarse antes de cualquier despliegue productivo; el acceso al repositorio está restringido y requiere aceptar condiciones en Hugging Face.
+- Tamaño prohibitivo: ~177.000 millones de parámetros implican requisitos de hardware de varios cientos de GB en precisión completa y decenas de GB incluso cuantizado.
+- Cuantización orientada a ik_llama: la compatibilidad con otros motores GGUF puede no estar garantizada o rendir peor.
+- Sin datos de benchmarks: no es posible comparar su calidad frente al modelo base ni frente a alternativas con evidencia publicada.
+- El tag "qwen4exp" y el componente "mtp" no están documentados en la información disponible; su significado y efecto real deben verificarse en la model card completa.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ji-farthing/Qwen3.8-Flash-Next-Uncensored-ik-llama-GGUF
 - Modelo base: https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored
-- ik_llama.cpp (repositorio del runtime): no disponible en la informacion proporcionada
-- Paper, blog o demo oficial: no disponible en la informacion proporcionada
+- ik_llama (motor de inferencia): no disponible en la búsqueda web proporcionada
+- Paper, blog o demo oficial: no disponible en la información proporcionada

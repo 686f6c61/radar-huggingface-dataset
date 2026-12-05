@@ -2,95 +2,95 @@
 
 ## Resumen
 
-Qwen3.8-40B-Ultimate-Heretic-Uncensored-Build2-v14 es una conversión de arquitectura, no un reentrenamiento, del modelo DavidAU/Qwen3.8-40B-Ultimate-Heretic-Uncensored-Build2. El autor, LTM-Lab, mantiene los pesos originales bit a bit y añade una capa de memoria episódica persistente implementada mediante código remoto (`configuration_qwen_dense_v14_reinstatement.py` y `modeling_qwen_dense_v14_reinstatement.py`) y una arquitectura declarada `Qwen3_5V14ForConditionalGeneration`. El modelo resuelve el problema de la memoria entre peticiones independientes: lo que se dijo en una conversación puede recuperarse en otra sesión posterior sin reinyectar texto en el prompt.
+Qwen3.8-40B-Ultimate-Heretic-Uncensored-Build2-v14 es una conversión de arquitectura, no un reentrenamiento, del modelo DavidAU/Qwen3.8-40B-Ultimate-Heretic-Uncensored-Build2, publicado por LTM-Lab. Los pesos son idénticos byte a byte al checkpoint original (39.958.026.224 parámetros en bfloat16); lo que cambia es el envoltorio: se renombra la arquitectura a `Qwen3_5V14ForConditionalGeneration`, se añade un `auto_map` y dos ficheros de código que implementan una memoria episódica persistente entre peticiones.
 
-El modelo base es un Qwen3.5 dense de 39.958.026.224 parámetros (unos 40B) con 96 capas, combinación de capas Gated DeltaNet y capas de atención, y una cabeza MTP (multi-token prediction) para decodificación especulativa EAGLE. La conversión v14 hereda la arquitectura de la conversión de 27B del mismo linaje, ampliada de 64 a 96 capas. Los pesos están en bfloat16 y el repositorio ocupa 79,9 GB.
+El modelo hereda la arquitectura Qwen3.5 densa con capas híbridas Gated DeltaNet y atención clásica, escalada a 96 capas (frente a las 64 de la conversión de 27B). Incorpora una cabeza MTP para decodificación especulativa EAGLE. La variante "Heretic/Uncensored/abliterated" del checkpoint base implica que se han eliminado las capas de rechazo del ajuste original, lo que condiciona fuertemente su uso responsable.
 
-La relevancia de esta ficha es doble: por un lado, documenta un modelo de 40B con licencia Apache 2.0 y capacidades multimodales (pipeline image-text-to-text); por otro, describe un mecanismo de memoria episódica en disco que se aparta del patrón habitual de RAG y de ventanas de contexto largas, con implicaciones claras de privacidad y multi-tenencia que conviene evaluar antes de desplegarlo.
+La relevancia de esta build v14 radica en la capa de memoria episódica: el servidor SGLang modificado del autor escribe en disco las claves y valores de atención de cada prompt, troceados en eventos de hasta 128 tokens, junto con un "engrama" de bajo rango del estado recurrente. En peticiones posteriores, un mecanismo de voto por capas y cabezas recupera eventos afines y los fusiona en la atención, de modo que el modelo puede responder a preguntas formuladas en conversaciones anteriores y separadas. No se recupera texto ni se inyecta en el prompt.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen3.5 dense (Gated DeltaNet + capas de atención), 96 capas; conversión declarada `Qwen3_5V14ForConditionalGeneration` |
-| Parametros totales | 39.958.026.224 (≈40B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 65.536 tokens en la configuración de servicio recomendada; longitud máxima nativa no disponible |
-| Tipos de cuantizacion | pesos publicados en bfloat16; no se documentan GGUF, AWQ ni GPTQ en la información disponible |
-| Idiomas soportados | ar, zh, en, fr, de, hi, id, it, ja, ko, pl, pt, ru, es, th, vi (16 idiomas) |
+| Arquitectura | Qwen3.5 densa híbrida (Gated DeltaNet + atención), 96 capas, cabeza MTP; envoltorio `Qwen3_5V14ForConditionalGeneration` con memoria episódica |
+| Parámetros totales | 39.958.026.224 (≈40B) |
+| Parámetros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 65.536 tokens (configuración de servicio recomendada; el máximo nativo del checkpoint base no se detalla) |
+| Tipos de cuantización | pesos publicados en bfloat16; no se documentan GGUF, AWQ ni GPTQ en esta build |
+| Idiomas soportados | ar, zh, en, fr, de, hi, id, it, ja, ko, pl, pt, ru, es, th, vi |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers, con `auto_map` y código remoto) |
+| Formato de pesos | safetensors (transformers), repo de 79,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 96 capas que alterna capas de atención con capas Gated DeltaNet (un mecanismo de estado recurrente lineal), e incluye una cabeza MTP que sirve como draft para decodificación especulativa EAGLE. El checkpoint de origen incorpora ya esa cabeza. La conversión v14 no entrena, no fusiona ni cuantiza: los pesos son idénticos byte a byte a los del modelo base. Lo que se añade es el nombre de arquitectura, un `auto_map`, las opciones de memoria (`qwen_dense_v14_memory_config`) en `config.json` y dos ficheros de código que implementan el almacén de memoria.
+El checkpoint base es un fine-tune multi-etapa del linaje Qwen3.8-40B "Ultimate-Heretic-Uncensored", entrenado por DavidAU con las técnicas que el autor denomina Cold Fusion, GAIN Training y multi-stage tuning, sobre los datasets DavidAU/Polar-STRICT-Datasets y DavidAU/F451-STRICT-Datasets. Esta build v14 no entrena nada: copia los pesos y añade `configuration_qwen_dense_v14_reinstatement.py` y `modeling_qwen_dense_v14_reinstatement.py`, que implementan la memoria. El checkpoint fuente ya incluye la cabeza MTP usada para el borrador de decodificación especulativa.
 
-El mecanismo de memoria funciona así: durante la lectura de un prompt, las claves y valores que calculan las capas de atención se fragmentan en eventos de hasta 128 tokens y se escriben en un almacén en disco, cada uno con un engram de bajo rango del estado que deja en las capas recurrentes. Ante un prompt nuevo, se lee una vez para determinar qué solicita; los eventos almacenados cuyas claves captarían su atención se recuperan mediante un voto único para todas las capas y cabezas; sus engrams se componen en el estado recurrente de la petición y el prompt se relee con las claves y valores recuperados fusionados en la atención. No se recupera texto ni se añade nada al prompt. Un prompt que no requiere nada del almacén no recupera nada y se responde como el modelo plano.
-
-No se dispone de información sobre el dataset de entrenamiento del modelo base (número de tokens, composición, uso de RLHF o DPO). Los tags de la model card mencionan "Cold Fusion", "GAIN Training" y "Multi-stage tuning", pero sin detalle verificable en la información proporcionada.
+La innovación técnica es la memoria episódica en disco. Durante la lectura de un prompt, las claves y valores de atención se segmentan en eventos de hasta 128 tokens y se almacenan con un engrama de bajo rango del estado recurrente resultante. En una petición posterior, un primer pase identifica la consulta, un voto agregado por capas y cabezas selecciona los eventos cuyas claves atraerían la atención, sus engramas se componen en el estado recurrente y se relee el prompt con esas claves y valores fusionados. Además, durante la generación se atiende al evento que el "modelo del mundo" de la memoria predice como siguiente (foresight). El servidor mantiene CUDA graphs, caché de prefijo y decodificación especulativa EAGLE activos, con backend de atención FlashInfer y backend de atención lineal Triton.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en modo thinking, con 27 modos de razonamiento y 27 modos instruct declarados por el autor.
-- Generación de código y soporte de tool calling (parser `qwen3_coder` en la configuración de SGLang).
-- Capacidades multimodales de entrada imagen-texto (pipeline `image-text-to-text`).
-- Memoria episódica persistente entre peticiones independientes, con almacén en disco que sobrevive a reinicios del servidor.
-- Escritura creativa, ficción, roleplay y narración en todos los géneros, según los tags del autor.
-- Capacidades multilingües en 16 idiomas.
-- 15 "AI Constructs" y 5 "Super AI Constructs" declarados (Brainstorm, Brainstorm Business, Universal Teacher, Agent, Coder), junto con "Turbo-Brilliance" y 9 modos de razonamiento "Xhigh"; se trata de etiquetas del autor sin especificación técnica publicada.
-- Decodificación especulativa EAGLE con cabeza MTP integrada en el checkpoint.
+- Generación de texto conversacional y de razonamiento en modo thinking, con 27 modos de razonamiento y 27 modos instruct declarados por el autor.
+- Generación de código y soporte de tool calling (parser `qwen3_coder` en la configuración de servicio).
+- Procesamiento image-text-to-text según el `pipeline_tag`, heredado del checkpoint base.
+- Memoria episódica persistente entre peticiones y entre reinicios del servidor, con almacén en disco.
+- Escritura creativa, ficción, roleplay y "todos los géneros" según los tags del autor.
+- Multilingüismo en 16 idiomas, con especial cobertura de árabe, chino, japonés, coreano, hindi, tailandés y vietnamita además de las lenguas europeas.
+- Constructos de agente declarados (Agent AI Construct, Coder AI Construct, Brainstorm AI Construct, Brainstorm Business AI Construct, Universal Teacher AI Construct), sin especificación técnica pública de qué son.
+- Decodificación especulativa EAGLE integrada en el despliegue recomendado.
 
 ## Casos de uso
 
-- Asistentes conversacionales con memoria entre sesiones: el almacén episódico permite que un usuario retome una conversación días después y el modelo recupere eventos previos sin que el front-end reenvíe el historial completo. Adecuado cuando el contexto histórico excede la ventana de 65.536 tokens.
-- Atención al cliente multi-turno: con `--max-running-requests 2` y contexto de 65.536 tokens, el modelo puede gestionar conversaciones largas; la memoria persistente evita repetir el contexto en cada turno. Requiere un servidor y un directorio `/memory` por tenant.
-- Generación de código en pipelines: el soporte de tool calling con parser `qwen3_coder` y el modo coder permiten integrarlo en flujos de CI/CD para generación de parches, revisión de diffs o generación de tests, siempre que el pipeline gestione el almacén de memoria de forma aislada.
-- Agentes multi-paso: la combinación de tool calling, razonamiento en modo thinking y memoria persistente facilita agentes que acumulan observaciones entre ejecuciones. La limitación de dos peticiones concurrentes obliga a serializar la carga.
-- Análisis de documentos e imágenes: el pipeline image-text-to-text permite extraer información de capturas, diagramas o documentos escaneados y mantener los resultados en memoria para consultas posteriores.
-- Escritura creativa y roleplay de larga duración: la memoria episódica mantiene coherencia de personajes y tramas a lo largo de sesiones separadas, algo que las ventanas de contexto finitas no cubren sin reinyección.
-- Investigación sobre memoria en LLM: el código de recuperación por votación y composición de engrams es un artefacto reproducible para estudiar recuperación de KV sin texto intermedio.
+- Asistentes con memoria entre sesiones: el almacén `/memory` conserva claves y valores de prompts anteriores, de modo que un usuario puede retomar un tema en una conversación nueva y el modelo recupera el contexto sin que el front-end reenvíe el historial. Adecuado para asistentes personales de larga duración.
+- Atención al cliente multi-turno: con 65.536 tokens de contexto y memoria episódica, el modelo puede mantener hilos de soporte largos y recuperar incidencias previas del mismo cliente, siempre que se despliegue una instancia y un `/memory` por tenant.
+- Generación de código en pipelines: el soporte de tool calling con parser `qwen3_coder` y la decodificación especulativa permiten integrarlo en flujos de CI/CD para generar parches, tests o revisiones, con la cautela de que el modelo está abliterado y puede producir contenido no filtrado.
+- Escritura creativa y ficción larga: los tags de "all genres", story, fiction y roleplaying apuntan a un ajuste orientado a narrativa; la memoria persistente permite continuar una novela o campaña de rol entre sesiones.
+- Agentes multi-paso: la combinación de tool calling, contexto de 64k y memoria de eventos permite construir agentes que consultan herramientas y recuerdan resultados de ejecuciones anteriores sin reinyectar todo el historial.
+- Investigación sobre memoria en LLM: la implementación de recuperación por voto y engramas de bajo rango es un caso de estudio reproducible para medir hasta qué punto la memoria episódica altera las respuestas frente al modelo base (el autor documenta que una pregunta sin coincidencias puede no responder igual que el modelo plano).
+- Procesamiento de documentos con imagen y texto: al heredar el pipeline image-text-to-text, puede emplearse en tareas de extracción o descripción multimodal, aunque no se documentan benchmarks específicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni métricas de latencia o throughput medidas; solo menciona que los argumentos de servicio están ajustados a una GPU de 96 GB a partir de la experiencia con el modelo de 27B y que no fueron ejecutados.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye MMLU, HumanEval, GSM8K ni comparaciones numéricas con otros modelos; solo describe el comportamiento cualitativo de la memoria y las restricciones de despliegue.
 
 ## Requisitos de hardware
 
-- VRAM: los pesos en bfloat16 ocupan 75 GB; el repositorio completo son 79,9 GB. Se necesita una GPU de 96 GB para servir con `--mem-fraction-static 0.92`.
-- GPU recomendadas: una única GPU de 96 GB (por ejemplo, H100 80GB no es suficiente; se requiere H100 NVL 94GB, H200 o similar). La model card indica explícitamente "one 96 GB GPU".
-- Consumer GPU: no cabe en ninguna GPU de consumo actual en bfloat16. No se documentan cuantizaciones que permitan reducir el requisito.
-- Despliegue: SGLang mediante la imagen Docker `lovewin10/sglang-v14:nightly-dev-cu13-20260924-ffac53d7-v14`, con `--attention-backend flashinfer` (o `fa3`), `--linear-attn-backend triton`, `--mamba-ssm-dtype float32` y TP, PP y DP attention de 1. También es usable con transformers mediante código remoto.
-- Configuración de servicio recomendada: contexto de 65.536 tokens, `--max-prefill-tokens 16384`, `--max-running-requests 2`, `--kv-cache-dtype fp8_e4m3`, `--max-mamba-cache-size 8`, decodificación especulativa EAGLE con 3 pasos y 4 tokens draft.
-- Latencia y throughput: no disponibles.
+- VRAM: los pesos en bfloat16 ocupan aproximadamente 75 GB, por lo que se necesita una GPU de 96 GB (A100 80GB no basta; H100 80GB tampoco; se requiere H100 NVL 94GB, H200 141GB o similar).
+- El autor indica que la configuración de servicio está ajustada para una única GPU de 96 GB y que no fue ejecutada en pruebas.
+- No cabe en GPUs de consumo (RTX 4090, 5090, etc.) en bfloat16; no se publican cuantizaciones GGUF ni AWQ que permitan reducir huella.
+- Despliegue: exclusivamente mediante la imagen Docker `lovewin10/sglang-v14:nightly-dev-cu13-20260924-ffac53d7-v14` (SGLang modificado), con `--trust-remote-code` y montaje de un directorio `/memory` escribible.
+- Parámetros de servicio recomendados: `--context-length 65536`, `--max-prefill-tokens 16384`, `--max-running-requests 2`, `--kv-cache-dtype fp8_e4m3`, `--mem-fraction-static 0.92`, decodificación especulativa EAGLE con 3 pasos y 4 tokens de borrador, `--max-mamba-cache-size 8`.
+- Variables de entorno: `SGLANG_V14_MEMORY=0` desactiva la memoria, `SGLANG_V14_TRACE=1` registra cada decisión de recuperación, `SGLANG_V14_INDEX_GB` (por defecto 2) reserva VRAM para el índice.
+- Latencia y throughput: no disponibles; el límite de dos peticiones simultáneas sugiere un throughput bajo orientado a calidad y memoria, no a serving masivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Memoria entre peticiones | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Memoria persistente | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-40B-Ultimate-Heretic-Uncensored-Build2-v14 | ≈40B | 65.536 (config. de servicio) | Sí, almacén en disco con engrams | Apache 2.0 | Hugging Face, requiere SGLang modificado |
-| DavidAU/Qwen3.8-40B-Ultimate-Heretic-Uncensored-Build2 (modelo base) | ≈40B | no disponible | No | Apache 2.0 (heredada) | Hugging Face |
-| Conversión v14 del mismo linaje en 27B | ≈27B | no disponible | Sí | Apache 2.0 | Hugging Face |
-| Otros modelos densos de ~40B con contexto largo | no disponible | no disponible | No (requieren reinyección de contexto) | variable | variable |
+| Qwen3.8-40B-Ultimate-Heretic-Uncensored-Build2-v14 | ≈40B densos | 65.536 | Sí (SGLang modificado) | Apache 2.0 | Hugging Face, 161 descargas |
+| DavidAU/Qwen3.8-40B-Ultimate-Heretic-Uncensored-Build2 (base) | ≈40B densos | no disponible | No | Apache 2.0 | Hugging Face |
+| Conversión Qwen3.8-27B (referencia del autor) | ≈27B densos | no disponible | Sí (misma arquitectura, 64 capas) | Apache 2.0 | Hugging Face |
+| Qwen3.5 densa original (upstream) | no disponible | no disponible | No | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks que permitan una comparación cuantitativa de rendimiento con alternativas.
+La comparación con el modelo base es la más relevante: los pesos son idénticos, por lo que cualquier diferencia de calidad en las respuestas se debe exclusivamente al mecanismo de memoria y a la recuperación de eventos. Frente a la conversión de 27B, esta build duplica aproximadamente el número de capas (96 frente a 64) y requiere el doble de VRAM.
 
 ## Limitaciones y advertencias
 
-- El almacén `/memory` contiene los token ids y las claves y valores de atención de cada prompt leído: debe tratarse como registro de conversaciones y borrarse para olvidar. No hay separación entre usuarios; se necesita un servidor con su propio `/memory` por tenant.
-- El texto generado no se escribe en memoria; una respuesta solo se convierte en memoria cuando un prompt posterior la transporta, como hacen los front-ends de chat al reenviar la conversación.
-- La memoria exige `--attention-backend flashinfer` o `fa3`, y TP, PP y DP attention de 1; no escala con paralelismo de tensor.
-- La configuración de servicio recomendada no fue ejecutada por el autor; los valores son estimaciones derivadas del modelo de 27B.
-- El modelo está etiquetado como "uncensored" y "abliterated": cabe esperar una reducción de los rechazos ante contenido sensible y un mayor riesgo de generar material inapropiado o dañino. Requiere filtrado y moderación en producción.
-- Riesgo de alucinación no cuantificado; no hay benchmarks publicados que permitan estimarlo.
-- Las etiquetas "27 reasoning modes", "15 AI Constructs" y similares carecen de especificación técnica publicada; no deben tratarse como garantías de comportamiento.
-- Licencia Apache 2.0 permite uso comercial, pero el despliegue depende de una imagen Docker de terceros (`lovewin10/sglang-v14`) cuyo mantenimiento y auditoría no están documentados.
-- El modelo depende de código remoto (`trust_remote_code`), lo que implica ejecutar código del autor en el proceso de inferencia.
-- Longitud máxima de contexto nativa del modelo base no documentada; la cifra de 65.536 corresponde a la configuración de servicio, no a un límite arquitectónico confirmado.
+- Modelo "abliterated/uncensored": se han eliminado las capas de rechazo, por lo que puede generar contenido dañino, ilegal o sexualmente explícito sin filtros. No apto para exposición directa a usuarios sin moderación externa.
+- El almacén `/memory` contiene los token ids y las claves y valores de atención de cada prompt leído: equivale a registros de conversación y debe tratarse como dato sensible. No hay separación entre usuarios; es obligatorio desplegar una instancia con su propio `/memory` por tenant.
+- El texto generado no se escribe en memoria; solo se memoriza lo que un prompt posterior reenvía, lo que puede generar comportamientos inconsistentes según el front-end.
+- La recuperación por voto puede activar eventos espurios: el autor advierte que una pregunta sin coincidencias claras puede no responder igual que el modelo plano, y que el mecanismo de foresight puede desviar la generación.
+- La configuración de servicio recomendada no fue ejecutada por el autor; el rendimiento real en una GPU de 96 GB está sin validar.
+- Dependencia de una imagen Docker concreta de SGLang modificado; no hay soporte en vLLM, llama.cpp, Ollama ni TGI documentado.
+- Sin benchmarks publicados: no hay evidencia numérica de calidad frente al base ni frente a otros modelos de 40B.
+- Riesgo de alucinación no cuantificado y sesgos no evaluados; el linaje de fine-tunes comunitarios sobre datasets propietarios del autor dificulta la auditoría.
+- Contexto máximo efectivo limitado a 65.536 tokens en la configuración recomendada, con solo dos peticiones concurrentes.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de filtros de seguridad traslada toda la responsabilidad legal al desplegador.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/LTM-Lab/Qwen3.8-40B-Ultimate-Heretic-Uncensored-Build2-v14
 - Modelo base: https://huggingface.co/DavidAU/Qwen3.8-40B-Ultimate-Heretic-Uncensored-Build2
-- Imagen Docker de SGLang modificada: https://hub.docker.com/r/lovewin10/sglang-v14
-- Imagen SGLang original: `lmsysorg/sglang:nightly-dev-cu13-20260924-ffac53d7`
-- Datasets referenciados: https://huggingface.co/datasets/DavidAU/Polar-STRICT-Datasets y https://huggingface.co/datasets/DavidAU/F451-STRICT-Datasets
+- Imagen Docker del servidor SGLang modificado: https://hub.docker.com/r/lovewin10/sglang-v14
+- Dataset DavidAU/Polar-STRICT-Datasets: https://huggingface.co/datasets/DavidAU/Polar-STRICT-Datasets
+- Dataset DavidAU/F451-STRICT-Datasets: https://huggingface.co/datasets/DavidAU/F451-STRICT-Datasets
+- Repositorio SGLang: https://github.com/sgl-project/sglang

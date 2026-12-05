@@ -2,86 +2,82 @@
 
 ## Resumen
 
-XSDPO-Nemotron-1.5B es un ajuste fino (fine-tune) del modelo `nvidia/Nemotron-Research-Reasoning-Qwen-1.5B`, publicado por el usuario `ahmedselhady` en Hugging Face. Se trata de un checkpoint intermedio (step 150) de una ejecución de entrenamiento con SDPO (una variante de optimización por preferencias con destilación, según la nomenclatura del nombre del modelo), orientada a mejorar el razonamiento matemático en inglés. El nombre codifica los hiperparámetros de la ejecución: 750 pasos × 5 épocas, learning rate 3e-6, coeficiente KL 0.001, entrenamiento full (no LoRA), referencia de 10752 tokens, k=512 y alpha 1.0, con idioma restringido a inglés (`en_only`).
+XSDPO-Nemotron-1.5B es un ajuste fino (fine-tuning) del modelo de razonamiento Nemotron-Research-Reasoning-Qwen-1.5B de NVIDIA, publicado por el usuario ahmedselhady en Hugging Face. Se trata de un checkpoint intermedio (paso 200) de una ejecución de entrenamiento con SDPO (una variante de optimización de preferencias directas, DPO) sobre un modelo base de 1.5B parámetros con arquitectura Qwen2. El nombre del repositorio codifica la mayor parte de la configuración del experimento: 750 pasos por 5 épocas, tasa de aprendizaje 3e-6, coeficiente KL de 0.001, referencia completa de 10752 tokens, K=512, congelado y entrenamiento solo en inglés con alpha 1.0.
 
-El modelo hereda la arquitectura Qwen2 del modelo base, con 1.777.088.000 parámetros totales según los pesos en safetensors, y está pensado para generación de texto conversacional y razonamiento. Su relevancia es acotada: se trata de un artefacto de investigación con cero descargas y una única interacción, sin model card descriptiva más allá de la identificación de la ejecución y del checkpoint. No se documentan datos de entrenamiento, benchmarks ni limitaciones.
+El modelo resuelve un problema de investigación: explorar cómo se comporta el ajuste por preferencias sobre un modelo pequeño ya entrenado para razonamiento, en lugar de partir de un modelo generalista. Al derivar de Nemotron-Research-Reasoning-Qwen-1.5B, hereda la capacidad de generar cadenas de razonamiento largas y su tokenizador Qwen2, lo que lo hace interesante para experimentos de alineación de bajo coste computacional.
 
-La ficha se elabora, por tanto, a partir de la información estructural disponible (metadatos de Hugging Face, arquitectura heredada del modelo base y convenciones de la familia Qwen2/Nemotron). Todo dato no confirmado se marca explícitamente como no disponible.
+Es relevante ahora porque los modelos de razonamiento pequeños (1-2B) están ganando tracción para despliegues locales y para investigación reproducible en alineación. Sin embargo, la información publicada es mínima: la model card apenas describe la ejecución de entrenamiento, y no hay datos de benchmarks, licencia explícita ni idiomas declarados en los metadatos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), según modelo base |
-| Parametros totales | 1.777.088.000 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (el nombre de la ejecución menciona `ref10752`, pero no se confirma como longitud de contexto) |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; no se listan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | Inglés (según el sufijo `en_only` del nombre de la ejecución); resto no disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (librería transformers) |
+| Arquitectura | Transformer decoder-only (Qwen2) |
+| Parametros totales | 1.777.088.000 (1,78B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (configuracion de referencia de 10752 tokens en el entrenamiento) |
+| Tipos de cuantizacion | no disponible en la model card; al ser safetensors se puede cuantizar a GGUF/AWQ con herramientas externas |
+| Idiomas soportados | no disponible en metadatos; el entrenamiento se etiqueta como "en_only" (solo ingles) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune completo del checkpoint `nvidia/Nemotron-Research-Reasoning-Qwen-1.5B`, que a su vez se apoya en la arquitectura Qwen2 (transformer decoder-only con atención causal, RMSNorm y RoPE). No se introduce ninguna modificación arquitectónica conocida: el ajuste afecta únicamente a los pesos. El entrenamiento se realizó con SDPO (según el nombre de la ejecución, "XSDPO"), con los siguientes hiperparámetros explícitos en el identificador: 750 pasos, 5 épocas, learning rate 3e-6, coeficiente KL de 0.001, modo full (todos los parámetros entrenables), referencia de 10752 tokens, k=512, alpha=1.0 y entrenamiento congelado de la referencia (`frozen`). El dataset de entrenamiento se denomina `macereason-math` en el nombre de la ejecución, lo que sugiere un corpus de razonamiento matemático, aunque no se detalla su composición, número de tokens ni proceso de filtrado.
+El modelo base es Nemotron-Research-Reasoning-Qwen-1.5B de NVIDIA, un transformer decoder-only de la familia Qwen2 con 1.78B parámetros. Sobre él se aplica un entrenamiento SDPO (variante de optimización de preferencias) descrito en el nombre del repositorio: 750 pasos de entrenamiento repetidos durante 5 épocas, tasa de aprendizaje 3e-6, coeficiente de divergencia KL de 0.001 frente a un modelo de referencia, longitud de referencia de 10752 tokens, K=512 y un modo "frozen". La etiqueta "en_only" indica que los datos de preferencia empleados son exclusivamente en inglés, y "alpha1.0" sugiere un peso unitario en la combinación de la pérdida.
 
-No se documenta si hubo RLHF, DPO clásico, destilación o una combinación, ni se especifican innovaciones técnicas como decodificación especulativa o atención lineal. La model card únicamente indica que la revisión publicada corresponde al step 150 y que la rama por defecto apunta al último step publicado, permitiendo cargar checkpoints concretos mediante `revision="step-150"`.
+El checkpoint publicado corresponde al paso 200 de esa ejecución, no al modelo final. El autor indica que la rama por defecto apunta al último paso publicado y que se puede cargar un checkpoint concreto mediante `revision="step-200"`. No se documentan en la model card la composición del dataset de preferencias, el número de pares de preferencia, ni detalles sobre RLHF adicional, decodificación especulativa o innovaciones de atención. La información técnica disponible es, por tanto, limitada a los hiperparámetros codificados en el nombre del repositorio.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada del modelo base Qwen2.
-- Razonamiento matemático y de tipo chain-of-thought, presumiblemente reforzado por el entrenamiento SDPO sobre el corpus `macereason-math`.
-- Razonamiento multi-paso (el modelo base es un modelo de razonamiento de NVIDIA; el fine-tune mantiene esa orientación).
-- Soporte de tool calling / function calling: no confirmado en la información disponible.
-- Soporte de agentes: no confirmado.
-- Capacidades multilingües: limitadas al inglés según el sufijo `en_only`; no se documentan otros idiomas.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
-- Compatibilidad con text-generation-inference y endpoints (según los tags del repositorio).
+- Generación de texto conversacional, heredada del modelo base Nemotron-Research-Reasoning-Qwen-1.5B.
+- Razonamiento multi-paso con cadenas de pensamiento largas, propia de la familia Nemotron-Research-Reasoning.
+- Razonamiento matemático y de tipo STEM, presumiblemente reforzado por el entrenamiento de preferencias sobre datos de razonamiento.
+- Soporte de tool calling / function calling: no disponible en la información publicada.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explícitamente, aunque el modelo base está orientado a razonamiento.
+- Capacidades multilingües: limitadas, ya que el ajuste se realizó solo en inglés ("en_only").
+- Capacidades especiales (visión, audio, modo thinking explícito): no disponible en la información publicada.
 
 ## Casos de uso
 
-- Experimentación en investigación de métodos de optimización por preferencias: el checkpoint permite reproducir o comparar la evolución del entrenamiento SDPO en pasos intermedios (step 150) frente al modelo base, útil para estudiar dinámicas de KL y estabilidad.
-- Evaluación de razonamiento matemático en inglés: adecuado para pruebas controladas de problemas aritméticos y algebraicos de dificultad media, dado el corpus de entrenamiento orientado a matemáticas.
-- Generación de cadenas de razonamiento como material de análisis: permite extraer trazas de razonamiento para estudiar su calidad, longitud y coherencia en un modelo pequeño (1.5B).
-- Baseline en pipelines de comparación de fine-tunes: al ser un checkpoint de una ejecución con hiperparámetros conocidos, sirve como punto de referencia en experimentos de ablación.
-- Prototipado de asistentes conversacionales en inglés de bajo coste: con 1.5B parámetros puede desplegarse en hardware modesto para demos internas, siempre que no se requiera calidad de producción.
-- Docencia y formación: útil para ilustrar cómo se publican checkpoints intermedios de entrenamientos con SDPO y cómo cargarlos por revisión en `transformers`.
+- Investigación en alineación de modelos pequeños: el checkpoint permite reproducir y analizar el efecto del entrenamiento SDPO sobre un modelo de razonamiento de 1.5B, comparando el paso 200 con el modelo base y con pasos posteriores.
+- Experimentos de razonamiento matemático en local: al ser un modelo de 1.78B parámetros, puede ejecutarse en una GPU de consumo para probar la calidad de las cadenas de razonamiento en problemas de matemáticas y lógica.
+- Evaluación de métodos de preferencia: sirve como punto de comparación frente a DPO estándar u otras variantes, dado que el nombre del repositorio documenta los hiperparámetros exactos.
+- Generación de texto en inglés para prototipos: útil para tareas de generación y conversación en inglés donde no se requiera una licencia comercial clara, siempre que se resuelva la ambigüedad de licencia.
+- Base para nuevos ajustes finos: el checkpoint puede servir como punto de partida para fine-tuning adicional en dominios específicos, con la ventaja de su reducido tamaño.
+- Docencia y divulgación: permite ilustrar en un aula o taller cómo se entrena un modelo de razonamiento con preferencias sin necesidad de infraestructura de gran escala.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 3.6 GB solo para pesos (1.777 millones de parámetros × 2 bytes), más overhead de activaciones y KV cache; en la práctica, en torno a 4-6 GB según longitud de contexto y batch.
-- VRAM estimada en cuantización de 8 bits: aproximadamente 1.8 GB de pesos; en 4 bits, alrededor de 0.9 GB de pesos, aunque no se publican variantes cuantizadas oficiales.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para FP16 (RTX 3060 Ti, RTX 4060, RTX 4090); A100/H100 no son necesarias para este tamaño.
-- Cabe en GPU de consumo: sí, en RTX 3060/4060/4070/4090 con margen suficiente en FP16 y amplio en cuantización de 8 o 4 bits.
-- Opciones de despliegue: `transformers` (librería declarada), text-generation-inference y endpoints compatibles según los tags; llama.cpp/Ollama requerirían conversión a GGUF, no publicada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precisión completa (fp16/bf16): aproximadamente 3,6 GB solo para los pesos, más la caché KV; en la práctica, unos 5-6 GB para contextos moderados.
+- En cuantización de 8 bits: alrededor de 2 GB de pesos; en 4 bits: alrededor de 1 GB de pesos, más caché KV.
+- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM para fp16 (RTX 3060 Ti, RTX 4060, RTX 4070); para cuantización 4 bits basta con 4-6 GB (RTX 3050, GTX 1660 con 6 GB).
+- Cabe en GPU de consumo: sí, en la mayoría de tarjetas modernas con 6-8 GB de VRAM, especialmente cuantizado.
+- Opciones de despliegue: transformers (librería declarada), text-generation-inference (TGI) según los tags, y herramientas externas como llama.cpp, Ollama o vLLM tras conversión a los formatos correspondientes.
+- Latencia y throughput estimados: no disponible en la información publicada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| XSDPO-Nemotron-1.5B (este) | 1.777 M | No disponible | No disponible | Hugging Face, checkpoint step 150 |
-| nvidia/Nemotron-Research-Reasoning-Qwen-1.5B (base) | ~1.5B (según nombre) | No disponible en esta ficha | No disponible en esta ficha | Hugging Face |
-| Qwen2.5-1.5B-Instruct | ~1.5B | 32.768 tokens (según documentación pública de Qwen) | Apache 2.0 (según documentación pública de Qwen) | Hugging Face |
-| DeepSeek-R1-Distill-Qwen-1.5B | ~1.5B | 32.768 tokens (según documentación pública) | MIT (según documentación pública) | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| XSDPO-Nemotron-1.5B (este) | 1,78B | no disponible | sin benchmarks publicados | no disponible | Hugging Face, 190 descargas |
+| nvidia/Nemotron-Research-Reasoning-Qwen-1.5B | 1,78B | no disponible | modelo base de referencia | no disponible en esta ficha | Hugging Face (NVIDIA) |
+| Qwen2.5-1.5B | 1,54B | 32K (versión estándar) | benchmarks públicos de Qwen | Apache 2.0 (versión estándar) | Hugging Face, amplia adopción |
 
-La comparación con Qwen2.5-1.5B-Instruct y DeepSeek-R1-Distill-Qwen-1.5B se ofrece como referencia de categoría (modelos densos de ~1.5B orientados a razonamiento); los datos de contexto y licencia de esas filas provienen de documentación pública general y no de la información proporcionada para este modelo. No se dispone de benchmarks comparativos del modelo objeto de la ficha.
+La comparación con Qwen2.5-1.5B es pertinente por compartir arquitectura y tamaño, pero los datos de rendimiento de este checkpoint no están publicados, por lo que no es posible una comparación cuantitativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- Model card prácticamente inexistente: no se documentan datos de entrenamiento, composición del corpus, proceso de alineación ni evaluación.
-- Licencia no especificada: no se puede garantizar el uso comercial; es imprescindible verificar la licencia del modelo base `nvidia/Nemotron-Research-Reasoning-Qwen-1.5B` antes de cualquier despliegue.
-- Checkpoint intermedio (step 150): no representa el estado final del entrenamiento y puede presentar una calidad inferior al modelo base o a checkpoints posteriores.
-- Entrenamiento restringido a inglés (`en_only`): el rendimiento en castellano u otros idiomas no está garantizado y probablemente sea deficiente.
-- Riesgo de alucinación inherente a modelos de 1.5B, especialmente en razonamiento matemático multi-paso y en contextos largos.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de mejora frente al modelo base.
-- Cero descargas y una única interacción: no hay validación comunitaria ni informes de uso en producción.
-- El nombre de la ejecución sugiere un corpus matemático (`macereason-math`), lo que puede implicar un sesgo hacia ese dominio y un rendimiento inferior en tareas generales.
-- No se publican variantes cuantizadas, por lo que el despliegue eficiente requiere conversión manual.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; conviene contactar con el autor o consultar la licencia del modelo base antes de usarlo en producción.
+- Sesgos conocidos: no documentados; al entrenarse solo en inglés, los sesgos culturales y lingüísticos del corpus de preferencias en inglés pueden estar acentuados.
+- Riesgo de alucinación: presente como en cualquier modelo de 1.5B; el tamaño reducido aumenta la probabilidad de errores factuales en dominios especializados.
+- Limitaciones de idioma: el ajuste se realizó solo en inglés ("en_only"), por lo que el rendimiento en castellano u otros idiomas puede degradarse respecto al modelo base.
+- Checkpoint intermedio: el paso 200 no es necesariamente el mejor checkpoint de la ejecución; el autor indica que la rama por defecto apunta al último paso publicado, pero no hay evaluación comparativa entre pasos.
+- Documentación escasa: la model card no detalla el dataset de preferencias, los criterios de evaluación ni las métricas de entrenamiento, lo que dificulta la reproducibilidad.
+- Uso en producción: no se recomienda sin una evaluación propia de calidad, latencia y seguridad, dado que no hay benchmarks ni garantías de licencia.
 
 ## Enlaces
 

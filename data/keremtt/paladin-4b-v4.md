@@ -2,91 +2,93 @@
 
 ## Resumen
 
-Paladin 4B v4 es un ajuste fino supervisado del modelo Qwen/Qwen3-4B-Instruct-2507, desarrollado por el usuario KeremTT, orientado a asistencia educativa en turco para estudiantes de secundaria y universidad. El modelo se distribuye como pesos completos en bf16 resultantes de fusionar (merge) un adaptador LoRA sobre el modelo base, con 4.022.468.096 parámetros totales y licencia Apache 2.0.
+Paladin 4B v4 es un ajuste fino supervisado del modelo Qwen3-4B-Instruct-2507, desarrollado por el usuario KeremTT, orientado a funcionar como asistente educativo en turco para estudiantes de secundaria y universidad. El modelo parte de una arquitectura transformer densa de 4.022 millones de parametros y se distribuye con los pesos fusionados en bf16 tras aplicar un adaptador LoRA sobre el modelo base. Su proposito principal es ofrecer explicaciones academicas breves y cercanas, responder a partir de fuentes proporcionadas con citas numericas y ejecutar llamadas a herramientas matematicas y cientificas.
 
-El problema que aborda es concreto: explicaciones academicas en turco con estilo breve y cercano, respuesta fundamentada en fuentes proporcionadas con citas numericas (`[1]`, `[2]`) y capacidad de invocar herramientas externas mediante el formato de function calling de Qwen (`<tool_call>…</tool_call>`). El modelo esta disenado para operar detras de un servidor que aporta recuperacion documental (RAG) y ejecuta las llamadas a herramientas, de modo que las evaluaciones sin retrieval miden un escenario distinto al de produccion.
+La relevancia de este modelo reside en su especializacion: no compite como modelo generalista, sino que esta optimizado para un flujo de produccion concreto en el que un servidor anade recuperacion documental y ejecuta las llamadas a herramientas que el modelo genera. El repositorio se encuentra marcado como archivado por el propio autor, que recomienda la version posterior Paladin v5, por lo que esta ficha debe interpretarse como referencia de una iteracion historica.
 
-Es relevante por su especializacion: en lugar de competir en conocimiento general, apunta a un nicho (educacion en turco) con un contrato de comportamiento explicito (no inventar hechos, admitir cuando las fuentes no contienen la respuesta, derivar mensajes de crisis a numeros de emergencia en Turquia) y un conjunto acotado de 13 funciones matematicas y cientificas verificadas durante el entrenamiento.
+El modelo se entreno con unas 8.600 conversaciones mayoritariamente en turco, con una ventana de secuencia de 8.192 tokens durante el entrenamiento, y se publica bajo licencia Apache 2.0. Soporta turco e ingles, aunque el ingles no es el foco del ajuste.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3), ajuste fino con QLoRA fusionado |
+| Arquitectura | Transformer denso (derivado de Qwen3-4B-Instruct-2507) |
 | Parametros totales | 4.022.468.096 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (entrenamiento con longitud de secuencia 8192) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (entrenamiento con secuencia de 8192 tokens) |
 | Tipos de cuantizacion | bf16 en este repositorio; GGUF Q4_K_M disponible en KeremTT/paladin-v4 |
-| Idiomas soportados | turco (tr), ingles (en) |
+| Idiomas soportados | Turco (tr), ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B-Instruct-2507, un transformer decoder-only de 4B parametros, y se entrena mediante QLoRA con r = 16, alpha = 32 y adaptadores en todas las capas lineales, continuando desde el adaptador de Paladin v3. El entrenamiento consiste en 1 epoca con learning rate 5e-5 y longitud de secuencia de 8192 tokens. Posteriormente el adaptador se fusiona en los pesos del modelo base, dando lugar a este repositorio de pesos completos en bf16.
+El modelo hereda la arquitectura transformer densa de Qwen3-4B-Instruct-2507, con 4.022 millones de parametros. El ajuste se realizo mediante QLoRA con rango 16, alpha 32 y aplicacion a todas las capas lineales, continuando desde el adaptador de Paladin v3. Se entreno durante una epoca con tasa de aprendizaje 5e-5 y longitud de secuencia de 8.192 tokens. Posteriormente, el adaptador se fusiono en el modelo base para producir los pesos completos en bf16 que contiene este repositorio.
 
-Los datos de entrenamiento son aproximadamente 8.600 conversaciones con predominio de turco: Q&A fundamentado en fuentes, uso de herramientas (verificado con las herramientas reales), chat multi-turno, ayuda con deberes y ejemplos de identidad, seguridad y rechazo. El texto de entrenamiento se genero con plantillas y varios LLM, y se filtro con comprobaciones automaticas. Una innovacion operativa destacable es la integracion del system prompt de Paladin en la plantilla de chat (`chat_template.jinja`): si el usuario no proporciona un mensaje de sistema, la plantilla lo inserta automaticamente, de modo que las evaluaciones sin system prompt ven el modelo tal como fue entrenado. Ademas, cada turno del asistente comienza con un bloque de pensamiento vacio (`<think>\n\n</think>`) cuando se usa `add_generation_prompt=True`.
+El conjunto de datos de entrenamiento consta de aproximadamente 8.600 conversaciones con predominio del turco: preguntas y respuestas ancladas a fuentes, uso de herramientas verificado con las herramientas reales, chat multiturno, ayuda con deberes y ejemplos de identidad, seguridad y rechazo. El texto de entrenamiento se genero con plantillas y varios modelos de lenguaje, y se filtro mediante comprobaciones automaticas. No se menciona en la informacion disponible el uso de RLHF o DPO en esta version; el autor indica que la version posterior (v5) incorpora SFT mas DPO.
+
+Una particularidad tecnica destacable es la integracion de la plantilla de chat de Qwen3 con dos modificaciones propias: la insercion automatica del system prompt de Paladin cuando el usuario no proporciona uno, y el inicio de cada turno del asistente con un bloque de razonamiento vacio (etiquetas think) tal como se hizo durante el entrenamiento.
 
 ## Capacidades
 
 - Generacion de texto conversacional en turco con estilo breve, cercano y orientado a estudiantes.
 - Explicaciones de materias escolares y universitarias.
-- Respuesta fundamentada en fuentes proporcionadas, con citas numericas (`[1]`, `[2]`) y reconocimiento explicito cuando las fuentes no contienen la respuesta.
-- Function calling con el formato de Qwen (`<tool_call>…</tool_call>`) sobre 13 funciones: calculadora, fecha, conversion de unidades, tabla periodica, estadistica, resolucion de ecuaciones, calculo, geometria, probabilidad, teoria de numeros y balanceo de ecuaciones quimicas, entre otras.
-- Razonamiento multi-turno con contexto de conversacion.
-- Comportamiento de identidad consistente y respuestas seguras ante mensajes de crisis, derivando a numeros de emergencia en Turquia.
-- Capacidad de rechazo y abstención ante peticiones inadecuadas o informacion no disponible.
-- Ingles funcional, aunque no es el foco del ajuste.
-- No se documentan capacidades de vision ni audio.
+- Respuestas ancladas a fuentes proporcionadas, con citas en formato [1], [2] y capacidad declarada de indicar cuando las fuentes no contienen la respuesta.
+- Llamada a herramientas mediante el formato de function calling de Qwen (<tool_call>...</tool_call>), con 13 funciones: calculadora, fecha, conversion de unidades, tabla periodica, estadistica, resolucion de ecuaciones, calculo, geometria, probabilidad, teoria de numeros y ajuste de ecuaciones quimicas, entre otras.
+- Razonamiento multietapa orientado a agentes, apoyado en el bloque de pensamiento y en la ejecucion externa de herramientas.
+- Respuestas seguras ante mensajes de crisis, derivando a numeros de emergencia en Turquia.
+- Identidad consistente y rechazo a inventar personas, obras o hechos.
+- Capacidades multilingues limitadas a turco e ingles, con foco claro en turco.
+- No se mencionan capacidades de vision ni de audio en la informacion disponible.
 
 ## Casos de uso
 
-- Tutor academico en turco: el modelo explica conceptos de secundaria y universidad en un registro adaptado al estudiante, con respuestas cortas y ejemplos; su entrenamiento especifico en este dominio lo hace mas adecuado que el modelo base para este publico.
-- Asistente de estudio con RAG: desplegado tras un servidor que recupera apuntes o libros de texto, el modelo responde citando las fuentes (`[1]`, `[2]`) y admite cuando la documentacion recuperada no cubre la pregunta, lo que reduce alucinaciones en entornos documentales.
-- Resolucion de problemas matematicos y cientificos: mediante las 13 herramientas de calculo, estadistica, geometria, probabilidad y balanceo quimico, el modelo delega el calculo en funciones deterministas en lugar de improvisar aritmetica.
-- Ayuda con deberes multi-turno: gestiona conversaciones de varias rondas en las que el alumno reformula preguntas o pide aclaraciones, manteniendo el contexto de la sesion.
-- Moderacion y derivacion en contextos de crisis: ante mensajes de riesgo, el modelo responde con pautas seguras y numeros de emergencia de Turquia, lo que permite usarlo como primera capa en plataformas educativas.
-- Generacion de material didactico: produccion de explicaciones y ejercicios resueltos en turco para docentes, con estilo homogeneo gracias al system prompt fijo.
-- Evaluacion de pipelines de function calling: al usar el formato estandar de Qwen, sirve como banco de pruebas para validar orquestadores de herramientas en turco.
+- Asistencia academica a estudiantes turcos: el modelo gestiona conversaciones multiturno de ayuda con deberes y explicaciones de conceptos, con un estilo adaptado a secundaria y universidad y una ventana de entrenamiento de 8.192 tokens que permite mantener contexto de varias interacciones.
+- Tutor con recuperacion documental: desplegado tras un servidor que inyecta fragmentos de apuntes o libros de texto, el modelo responde citando las fuentes con marcas [1], [2] y admitiendo cuando la informacion no aparece, lo que reduce el riesgo de respuestas inventadas en materia academica.
+- Resolucion de problemas matematicos con herramientas: el modelo emite llamadas a funciones de calculo, algebra, geometria o estadistica que el servidor ejecuta, de modo que los resultados numericos no dependen de la aritmetica interna del modelo de 4B.
+- Conversion de unidades y consultas cientificas: mediante las funciones de conversion y tabla periodica, resulta adecuado para preguntas puntuales de fisica y quimica en entornos educativos.
+- Chatbot de apoyo en plataformas de e-learning: su licencia Apache 2.0 y su tamano de 4B permiten integrarlo en infraestructura modesta y servirlo con text-generation-inference o vLLM para atender consultas de estudiantes en turco.
+- Filtro de seguridad en contextos educativos: los ejemplos de identidad, seguridad y rechazo del entrenamiento permiten usarlo como primera capa de respuesta ante mensajes sensibles, derivando a recursos de emergencia cuando corresponde.
+- Prototipado de agentes educativos con function calling: sirve como base para construir flujos de agente que combinan recuperacion, ejecucion de herramientas y razonamiento en varios pasos sobre un modelo pequeno y desplegable en una sola GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card advierte explicitamente de que las evaluaciones que ejecutan el modelo de forma aislada lo miden sin retrieval ni herramientas, y que ese es el ajuste previsto para benchmarks generales.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni comparaciones numericas con otros modelos; unicamente remite a la ficha de Paladin v5 para una comparacion de benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 8-9 GB solo para pesos (4.022 millones de parametros a 2 bytes), mas overhead de KV cache y activaciones; en la practica, 10-12 GB para contextos moderados.
-- Cuantizacion Q4_K_M (GGUF disponible en KeremTT/paladin-v4): alrededor de 2,5-3 GB de pesos, apta para GPUs de consumo con 6-8 GB de VRAM.
-- GPU recomendadas: A100 o H100 para despliegue en bf16 con alto throughput; RTX 4090, RTX 3090 o RTX 4080 para inferencia en bf16 o fp16 con contextos moderados; RTX 3060 12 GB o RTX 4060 Ti 16 GB para bf16 ajustado o cuantizaciones.
-- Cabe en GPU de consumo: si, tanto en bf16 en tarjetas de 12-16 GB como en Q4_K_M en tarjetas de 6-8 GB.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`), llama.cpp u Ollama mediante el GGUF Q4_K_M, y vLLM por compatibilidad con la arquitectura Qwen3 (no confirmado explicitamente en la informacion proporcionada).
-- Latencia y throughput: no disponibles.
-- Parametros de muestreo recomendados: temperature 0,3-0,7 y top-p 0,9.
+- VRAM estimada para inferencia en bf16: aproximadamente 8-9 GB solo para los pesos, mas overhead de activaciones y cache KV; en la practica conviene reservar 10-12 GB.
+- VRAM estimada con cuantizacion Q4_K_M (GGUF disponible en KeremTT/paladin-v4): del orden de 3-4 GB para los pesos, con margen adicional para el contexto.
+- GPU recomendadas: A100 o H100 para despliegues con concurrencia alta; L40S o A10G para servicio moderado; RTX 4090 para inferencia en bf16 sin problema de memoria.
+- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas en bf16 (RTX 3060 12 GB, RTX 4070 Ti, RTX 4090) y en tarjetas de 6-8 GB con cuantizacion Q4.
+- Opciones de despliegue: transformers, text-generation-inference (el repositorio incluye la etiqueta text-generation-inference y endpoints_compatible), vLLM y llama.cpp u Ollama mediante el GGUF Q4_K_M.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| Paladin 4B v4 | 4,02B | no disponible | tr, en | Apache 2.0 | Ajuste educativo en turco con tool calling y citas |
-| Qwen/Qwen3-4B-Instruct-2507 (base) | 4B | no disponible | multilingue | Apache 2.0 | Modelo general; sin especializacion educativa ni formato de citas |
-| Paladin v3 (adaptador previo) | 4B | no disponible | tr, en | no disponible | Version anterior del adaptador LoRA; v4 continua su entrenamiento |
+| Paladin 4B v4 | 4.022 M | No disponible | tr, en | Apache 2.0 | Especializado en educacion en turco, con function calling y citas de fuentes; repositorio archivado |
+| Qwen3-4B-Instruct-2507 (base) | 4.000 M aprox. | No disponible en la informacion proporcionada | Multilingue | Apache 2.0 | Modelo generalista del que deriva; mayor cobertura de conocimiento general, sin especializacion educativa ni plantilla de citas |
+| Paladin v5 | No disponible | No disponible | tr, en | No disponible en la informacion proporcionada | Version posterior recomendada por el autor, con SFT mas DPO y mejor uso de herramientas |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento numerico entre estas alternativas.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Con 4B parametros el conocimiento del mundo es limitado; sin retrieval puede equivocarse en hechos especificos, tal como advierte el autor.
-- Optimizado para turco; el ingles funciona pero no es el foco, por lo que su calidad en otros idiomas no esta garantizada.
-- No es una autoridad medica, legal ni psicologica; no debe usarse como sustituto de profesionales en esas areas.
-- Riesgo de alucinacion en preguntas factuales fuera del alcance de las fuentes recuperadas, aunque el entrenamiento incluye ejemplos de abstención.
-- El comportamiento esperado depende de la plantilla de chat incluida: omitir el system prompt o el bloque de pensamiento vacio puede degradar la calidad de las respuestas.
-- Los benchmarks ejecutados sin retrieval ni herramientas no reflejan el rendimiento en el escenario de produccion previsto.
-- Sesgos: no se documentan sesgos especificos en la informacion proporcionada; el dataset se genero con plantillas y varios LLM y se filtro automaticamente, lo que puede introducir sesgos de esos generadores.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda verificar las condiciones del modelo base Qwen3-4B-Instruct-2507, tambien Apache 2.0.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de validacion por parte de la comunidad.
+- Con 4.000 millones de parametros, el conocimiento del mundo es limitado; sin recuperacion documental puede equivocarse en hechos especificos.
+- Esta optimizado para turco; el ingles funciona pero no es el foco del entrenamiento, por lo que su calidad en ese idioma es inferior.
+- No es una autoridad medica, legal ni psicologica; no debe usarse para decisiones en esos ambitos.
+- Riesgo de alucinacion en preguntas factuales cuando no se le proporcionan fuentes, pese a que el entrenamiento incluye ejemplos de rechazo a inventar hechos.
+- El repositorio esta marcado como archivado y el autor recomienda la version v5; conviene evaluar esa sustitucion para nuevos despliegues.
+- Los benchmarks ejecutados sin recuperacion ni herramientas no reflejan el rendimiento real en produccion, donde el modelo opera con ambos componentes.
+- El system prompt propio se inserta automaticamente si no se proporciona uno; sustituirlo por otro mensaje de sistema puede alterar el comportamiento entrenado.
+- No se detallan sesgos especificos en la informacion disponible; al estar entrenado con datos generados por plantillas y varios modelos, puede heredar sesgos de esas fuentes.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-4B-Instruct-2507 impone sus propias condiciones, que deben verificarse antes de un despliegue comercial.
 
 ## Enlaces
 
-- Hugging Face (pesos completos bf16): https://huggingface.co/KeremTT/paladin-4b-v4
-- Repositorio con adaptador original y GGUF Q4_K_M: https://huggingface.co/KeremTT/paladin-v4
+- Modelo en Hugging Face: https://huggingface.co/KeremTT/paladin-4b-v4
+- Repositorio del adaptador y GGUF Q4_K_M: https://huggingface.co/KeremTT/paladin-v4
+- Version posterior recomendada: https://huggingface.co/KeremTT/paladin-v5
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507

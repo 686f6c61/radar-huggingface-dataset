@@ -2,105 +2,107 @@
 
 ## Resumen
 
-Sophon-Realtime v1 es un modelo open source de voz a voz (audio-to-audio) en modo full-duplex desarrollado por Adventists AI. Su propuesta central es que el modelo escuche y hable con tono: no solo transcribe y responde, sino que interpreta paralingüística (emoción, énfasis, sarcasmo, risas, suspiros) y genera respuestas habladas con expresión vocal coherente con la conversación. Se publica bajo licencia Apache-2.0, con pesos y código abiertos, y admite inglés y chino.
+Sophon-Realtime v1 es una familia de modelos de voz full-duplex de extremo a extremo desarrollada por Adventists AI, publicada bajo licencia Apache-2.0. Su rasgo diferencial es que escucha y habla de forma simultanea, como en una llamada telefonica: detecta el turno de palabra, se detiene cuando el usuario interrumpe y responde con entonacion propia, incluyendo risas, suspiros o carraspeos cuando la conversacion lo requiere. Ademas de transcribir contenido, interpreta la prosodia del interlocutor (dudas, enfasis, sarcasmo, risas) y la refleja en su respuesta.
 
-El modelo se apoya en una representación interna de vectores continuos que el autor describe como un "lenguaje vectorial": el mismo espacio sirve para comprender el audio entrante y para generar el audio saliente, de modo que el tono que el modelo puede oír es el mismo que puede producir. La escucha es continua y el modelo decide en un único token si el usuario ha terminado, sigue hablando, hace back-channeling o está pensando; a partir de la primera pausa redacta un borrador de respuesta que libera cuando determina que le toca hablar, y lo descarta si el usuario sigue hablando.
+La familia comparte un mismo "cerebro" de 32B parametros que escucha, decide cuando tomar el turno y redacta la respuesta; las tres variantes se diferencian en como convierten esa respuesta en sonido: Tag (etiquetas de sonido interpretadas por un modelo de sintesis expresiva), Flash (sintesis mas ligera y rapida) y E2E (un talker compacto de unos 350M parametros que genera vectores de voz continuos). El repositorio `Sophon-Realtime-v1` contiene los pesos de la variante Tag, recomendada por el autor, con un tamano de 44,6 GB.
 
-Es relevante ahora porque compite directamente con modelos propietarios de voz en tiempo real en benchmarks de conversación, razonamiento hablado y tool calling, y porque puede desplegarse en una sola GPU (con una build cuantizada en una GPU de consumo). La información disponible no detalla el número de parámetros, la longitud de contexto ni la composición exacta del dataset de entrenamiento.
+El modelo esta pensado para agentes de voz en tiempo real: atencion al cliente, companeros conversacionales, asistentes en vehiculo y demos interactivas. Su relevancia actual radica en que combina comprension paralinguistica de primer nivel entre modelos open full-duplex con latencias de primera respuesta de 0,22-0,45 s y soporte de tool calling en modo full-duplex, todo servible en una unica GPU de 80 GB.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo de voz full-duplex con representación vectorial compartida entre escucha y habla; detalles de capas y bloques no publicados) |
-| Parámetros totales | No disponible |
-| Parámetros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (se menciona una "build cuantizada" que cabe en una GPU de consumo, sin especificar formatos) |
-| Idiomas soportados | Inglés (en) y chino (zh) |
+| Arquitectura | Full-duplex speech-to-speech; cerebro de 32B parametros (escucha, gestion de turno y generacion de respuesta) con modulos de sintesis segun variante (Tag, Flash, E2E con talker de ~350M) |
+| Parametros totales | 32B (cerebro compartido); talker E2E ~350M |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; despliegue via vLLM-Omni) |
+| Idiomas soportados | chino (zh) e ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | No disponible (se descarga vía `hf download`; no se especifica safetensors, GGUF ni otro formato) |
+| Formato de pesos | safetensors (repositorio de 44,6 GB); tambien ONNX y vLLM |
+| Pipeline | audio-to-audio |
+| Libreria de despliegue | vLLM (vLLM-Omni) |
+| Tamano del repositorio | 44,6 GB |
 
 ## Arquitectura y entrenamiento
 
-La información disponible describe el diseño funcional, no los detalles de arquitectura. El modelo mantiene un flujo de vectores continuos mientras escucha; según el autor, ese flujo constituye un lenguaje completo que un LLM congelado puede leer como si fuera texto y que transporta tanto el contenido lingüístico como la prosodia (entonación, énfasis, emoción). Sophon-Realtime v1 escribe directamente en ese lenguaje vectorial y lo convierte de nuevo en audio, compartiendo representación entre entrada y salida.
+La familia Sophon-Realtime v1 se articula en torno a un unico modelo central de 32B parametros que cumple tres funciones: escuchar el audio entrante de forma continua, decidir cuando tomar el turno y redactar la respuesta. Sobre ese cerebro se montan tres estrategias de sintesis. En la variante Tag, el cerebro escribe la respuesta con etiquetas de sonido y un modelo de sintesis expresiva las interpreta; en Flash, la misma respuesta etiquetada la pronuncia un modelo de sintesis mas ligero y rapido; en E2E, un talker compacto de aproximadamente 350M parametros genera directamente vectores de voz continuos, sin tokens de habla intermedios.
 
-El comportamiento full-duplex se resuelve con una decisión de un solo token en cada pausa (fin de turno, habla en curso, back-channeling o pausa de pensamiento), con redacción anticipada de la respuesta y descarte del borrador si el usuario continúa. El historial conserva el audio real de ambas partes y, en caso de interrupción, solo la parte que el usuario llegó a oír. No se han publicado datos sobre número de tokens de entrenamiento, composición del dataset, ni si hubo RLHF, DPO u otras etapas de alineación. El módulo de escucha paralingüística se comercializa como componente separado, DuplexJev (variante DuplexJev-32B-Para).
+El modelo incorpora DuplexJev, un modelo abierto propio de decision de habla que actua como "oidos" del sistema y gestiona la deteccion de turno y la comprension paralinguistica. El diseno es full-duplex real: el sistema escucha mientras habla, anticipa su respuesta durante la intervencion del usuario y se detiene al ser interrumpido para responder a la nueva pregunta. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO. El articulo tecnico asociado es arXiv:2609.21967.
 
 ## Capacidades
 
-- Conversación de voz a voz full-duplex con escucha continua y cambio de turno natural.
-- Comprensión paralingüística: emoción, énfasis, sarcasmo, estrés, entonación, risas y suspiros.
-- Generación de habla expresiva: el modelo decide cuándo reír, suspirar o carraspear según el contexto conversacional.
-- Respuesta rápida: empieza a hablar aproximadamente 0,4 s después de que el usuario deja de hablar.
-- Gestión de interrupciones: si el usuario corta, el modelo se detiene y responde a la nueva pregunta.
-- Tool calling y function calling en voz (Full-Duplex-Bench v3), con modo "live" que delega en un modelo backend mayor.
-- Razonamiento hablado: responde preguntas formuladas oralmente y se evalúa sobre lo que realmente dice.
-- Streaming conjunto de texto y voz, con transcripción auditable de cada respuesta.
-- Compatibilidad con el formato de interfaz OpenAI GPT-Live, lo que permite conectar clientes de voz en tiempo real existentes.
-- Multilingüe limitado a inglés y chino.
+- Generacion de voz expresiva con entonacion, risas, suspiros, respiraciones y carraspeos controlados mediante etiquetas de sonido (variantes Tag y Flash).
+- Comprension paralinguistica: detecta duda, enfasis, sarcasmo, risas y suspiros en el habla del usuario.
+- Conversacion full-duplex: escucha continua, deteccion de turno y gestion de interrupciones (barge-in).
+- Tool calling en modo full-duplex, con modo live compatible con la interfaz OpenAI GPT-Live para delegar en un modelo backend mayor.
+- Transcripcion auditable de cada respuesta.
+- Capacidades multilingues limitadas a chino e ingles.
+- Generacion de primera respuesta de audio en aproximadamente 0,22 s (Flash), 0,25 s (E2E) y 0,45 s (Tag) con un solo usuario.
+- Despliegue en una unica GPU de 80 GB con hasta 16 usuarios concurrentes (Tag, E2E) o 40 (Flash).
 
 ## Casos de uso
 
-- Agentes de atención al cliente por voz: el modelo mantiene conversaciones multi-turno, detecta el estado emocional del cliente (frustración, prisa, sarcasmo) y ajusta el tono de la respuesta, con transcripción auditable para trazabilidad y control de calidad.
-- Asistentes telefónicos con interrupciones: gracias al full-duplex y a la detección de turno en un token, el usuario puede cortar al agente a mitad de frase y este responde a la nueva pregunta sin esperar a terminar la anterior.
-- Automatización de tareas con tool calling: en un centro de soporte o de reservas, el modelo puede invocar funciones (consultar pedidos, cambiar citas, abrir tickets) mientras habla, con un 100 % de tasa de respuesta en Full-Duplex-Bench v3.
-- Pruebas de usabilidad y simulación de entrevistas: el habla expresiva y la paralingüística permiten construir interlocutores sintéticos que reaccionan con risas o suspiros, útiles para investigación en interacción humano-máquina.
-- Accesibilidad y compañía conversacional: conversaciones de voz naturales para personas con movilidad reducida o que prefieren la voz a la pantalla, con soporte de inglés y chino.
-- Evaluación de modelos de voz en pipelines de I+D: al ser Apache-2.0 y compatible con la interfaz GPT-Live, sirve como baseline abierto y desplegable en una sola GPU para comparar sistemas full-duplex propietarios frente a abiertos.
-- Modo híbrido con backend mayor: en modo "live", el modelo gestiona el turno y la expresión vocal mientras delega el razonamiento complejo en un LLM mayor, útil para asistentes empresariales que necesitan precisión factual sin sacrificar latencia de voz.
+- Atencion al cliente automatizada: un agente de voz full-duplex puede mantener conversaciones multi-turno, detectar cuando el cliente duda o se impacienta por la prosodia y responder con entonacion adecuada; la variante Flash permite hasta 40 usuarios concurrentes por GPU de 80 GB, lo que la hace viable para volumenes altos.
+- Companeros conversacionales y personajes: la variante Tag, con puntuacion NVV-SuperBench de 0,86 en chino y 0,80 en ingles, permite que el personaje ria, suspire o carraspee de forma natural, lo que resulta adecuado para aplicaciones de entretenimiento y acompanamiento.
+- Asistentes en vehiculo: la baja latencia de primera respuesta (0,22 s con Flash) y la gestion de interrupciones permiten al conductor corregir o cortar al asistente sin esperas, en un entorno donde la atencion es limitada.
+- Agentes de voz con tool calling: el modelo alcanza Pass@1 del 48% en Full-Duplex-Bench v3, con tasa de respuesta del 100%, y puede integrarse en flujos que consultan APIs, reservan citas o gestionan pedidos mientras conversa.
+- Triaje y soporte en centros de llamadas: la transcripcion auditable de cada respuesta facilita el registro y la supervision, y la comprension paralinguistica ayuda a detectar clientes molestos o confundidos para escalar la llamada.
+- Demos interactivas y prototipado: el Space publico en Hugging Face y la API compatible con OpenAI Realtime permiten probar el modelo sin GPU y validar casos de uso antes de desplegarlo en infraestructura propia.
+- Investigacion en interaccion voz-habla: DuplexJev y las tres variantes de sintesis ofrecen una base abierta (Apache-2.0) para estudiar deteccion de turno, paralinguistica y sintesis expresiva.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Sophon-Realtime v1 | Referencia propietaria | Mejor open comparable |
-|---|---|---|---|
-| VoiceBench (overall, juez gpt-4o-mini) | 82,8 | GPT-4o-Audio 86,8; GPT-4o-mini-Audio 82,8 | MiniCPM-o 4.5: 76,1 |
-| Big Bench Audio (1.000 preguntas habladas) | 81,8 % | GPT-Live-1: 90 % | Raon SpeechChat: 58 % |
-| Full-Duplex-Bench v3, Pass@1 | 48 % | GPT-Realtime 60 %; Gemini Live 3.1 54 % | Ultravox v0.7: 41 % |
-| Full-Duplex-Bench v3, responde cuando debe | 100 % | GPT-Realtime 96 % | No disponible |
-| Paralingüística combinada (LISTEN + StressTest + MSPB) | 48,6 (DuplexJev) | Gemini 3.8 Flash 46,9 | Qwen3-Omni: 44,6 |
-| NVV-SuperBench F1 chino | 0,74 | Baseline sin expresión: 0,37 | No disponible |
-| NVV-SuperBench F1 inglés | 0,68 | Baseline sin expresión: 0,27 | No disponible |
-
-Notas de metodología publicadas por el autor: VoiceBench usa el subconjunto estándar de 199 preguntas en AlpacaEval y el resto de puntuaciones proviene del leaderboard de VoiceBench y de la tabla 3 del paper NemotronLabs VoiceChat (arXiv:2609.21967); Big Bench Audio se autoevalúa transcribiendo las respuestas habladas y juzgándolas con gpt-4.1; Full-Duplex-Bench v3 usa 100 tareas juzgadas por GPT-4o y se reporta el mejor de varias ejecuciones; NVV-SuperBench usa 50 ítems por categoría juzgados por Gemini 3 Flash.
+| Benchmark | Sophon-Realtime v1 (Tag) | Referencia comparada |
+|---|---|---|
+| VoiceBench | 82,8 | GPT-4o-mini-Audio (nivel similar) |
+| Big Bench Audio | 81,8% | no disponible |
+| Paralinguistica (LISTEN, StressTest, MSPB) | 48,6 | Gemini 3.8 Flash 46,9; Qwen3-Omni 44,6 |
+| NVV-SuperBench (zh / en), Tag | 0,86 / 0,80 | Flash 0,77 / 0,63; E2E 0,85 / 0,75 |
+| Full-Duplex-Bench v3 tool calling, Pass@1 | 48% | Grok 43% |
+| Tasa de respuesta en tool calling | 100% | no disponible |
+| Primera respuesta de audio, un usuario | ~0,45 s (Tag); 0,22 s (Flash); ~0,25 s (E2E) | no disponible |
+| Primera respuesta con 40 usuarios por GPU | ~0,33 s (Flash) | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el autor no publica el tamaño del modelo ni cifras de VRAM).
-- GPU recomendadas: no disponible para el build completo; se indica que el modelo corre en una sola GPU y que una build cuantizada corre en una sola GPU de consumo.
-- ¿Cabe en GPU de consumo? Sí, según el autor, mediante la build cuantizada; no se especifica qué modelos concretos (RTX 4090, RTX 3090, etc.) ni con qué cuantización.
-- Opciones de despliegue: paquete `sophon-realtime` vía `pip install sophon-realtime`, descarga de pesos con `hf download adventists-ai/Sophon-Realtime-v1`, y servidor compatible con el formato de interfaz OpenAI GPT-Live. Los comandos de lanzamiento están en el directorio `deploy/` del repositorio de GitHub. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: latencia de inicio de habla de aproximadamente 0,4 s tras la pausa del usuario. No se publican cifras de throughput ni de latencia por token.
+- VRAM estimada: una GPU de 80 GB sirve cualquiera de las tres variantes; los pesos Tag ocupan aproximadamente 42-45 GB.
+- GPU recomendadas: A100 80 GB, H100 80 GB o equivalentes con 80 GB de memoria.
+- Cabe en GPU de consumo: no para la variante de 32B; el autor remite a Sophon-Realtime-4B-Flash para una unica GPU de 24 GB o un Mac de 16 GB.
+- Opciones de despliegue: vLLM-Omni (soporte nativo en upstream en revision, PR #11149), paquete `sophon-realtime` con extra `[trt]` (Python 3.12, Linux, CUDA 13), motor propio para E2E, y API compatible con OpenAI Realtime.
+- Latencia y throughput: primera respuesta de ~0,45 s (Tag), 0,22 s (Flash) y ~0,25 s (E2E) con un usuario; hasta 16 usuarios concurrentes por GPU (Tag, E2E) y 40 (Flash); sin TensorRT la voz es aproximadamente 3 veces mas lenta bajo carga.
 
 ## Comparativa con modelos similares
 
-| Modelo | Full-duplex | Pesos abiertos | VoiceBench | Big Bench Audio | Tool calling (FDB v3 Pass@1) | Licencia |
-|---|---|---|---|---|---|---|
-| Sophon-Realtime v1 | Sí | Sí | 82,8 | 81,8 % | 48 % | Apache-2.0 |
-| MiniCPM-o 4.5 | Sí | Sí | 76,1 | No disponible | No disponible | No disponible en la información |
-| Freeze-Omni | Sí | Sí | 55,2 | 33 % | No disponible | No disponible en la información |
-| Moshi | Sí | Sí | 29,5 | 4 % | No disponible | No disponible en la información |
-| GPT-4o-Audio / GPT-Realtime | Parcial / Sí | No | 86,8 (4o-Audio) | 90 % (GPT-Live-1) | 60 % | Propietaria |
-
-La ventaja declarada por el autor es ser el modelo abierto full-duplex con mejores resultados en VoiceBench y Big Bench Audio, además de liderar la comprensión paralingüística combinada. Frente a los modelos propietarios, queda por debajo en razonamiento hablado (81,8 % frente a 90 % de GPT-Live-1) y en tool calling (48 % frente a 60 % de GPT-Realtime), aunque supera a Grok (43 %) y a una pipeline en cascada (45 %).
+| Modelo | Parametros | Contexto | Paralinguistica | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sophon-Realtime v1 (Tag) | 32B | no disponible | 48,6 | Apache-2.0 | Pesos abiertos, vLLM-Omni, Space y API |
+| Qwen3-Omni | no disponible | no disponible | 44,6 | no disponible | no disponible |
+| Gemini 3.8 Flash | no disponible | no disponible | 46,9 | propietaria | API cerrada |
+| GPT-4o-mini-Audio | no disponible | no disponible | no disponible | propietaria | API cerrada |
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo inglés y chino; no hay soporte declarado de castellano ni de otras lenguas.
-- Sesgos: no se documentan análisis de sesgo demográfico, acento o dialecto; la paralingüística puede interpretar de forma errónea emociones según cultura o prosodia no nativa.
-- Alucinación: no se publican tasas de alucinación ni mecanismos de verificación factual; el modo "live" con backend mayor se presenta como mitigación, pero sin datos.
-- Transparencia técnica: no se publican número de parámetros, contexto, dataset, etapas de alineación ni formato de pesos, lo que dificulta la reproducibilidad y la estimación de costes.
-- Benchmarks autoevaluados: Big Bench Audio y NVV-SuperBench los ejecuta el propio autor, con jueces LLM (gpt-4.1, Gemini 3 Flash) y sin verificación independiente; Full-Duplex-Bench v3 reporta el mejor de varias ejecuciones.
-- Licencia: Apache-2.0 permite uso comercial, pero conviene revisar los términos de los componentes auxiliares (DuplexJev, servidor y dependencias) y las licencias de los datasets de evaluación.
-- Producción: el número de descargas en Hugging Face es 0 y el modelo se publicó el 7 de noviembre de 2026, por lo que la madurez del ecosistema (clientes, herramientas de despliegue, soporte) es baja.
-- Hardware: la ausencia de cifras de VRAM y de modelos de GPU concretos impide planificar el despliegue sin pruebas propias.
+- Solo soporta chino e ingles; no hay soporte declarado de castellano ni de otros idiomas.
+- No se han publicado datos sobre sesgos, composicion del dataset ni evaluaciones de robustez fuera de los benchmarks citados.
+- Riesgo de alucinacion inherente a un modelo de 32B, especialmente en tool calling, donde el Pass@1 es del 48% y no del 100%.
+- Las capacidades expresivas dependen de la variante: Flash sacrifica calidad paralinguistica (0,63 en ingles frente a 0,80 de Tag) a cambio de velocidad y concurrencia.
+- El despliegue recomendado exige una GPU de 80 GB; sin TensorRT el rendimiento bajo carga cae aproximadamente 3 veces.
+- El soporte nativo en vLLM-Omni esta en revision (PR #11149), por lo que la integracion upstream puede cambiar.
+- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las licencias de los modelos de sintesis y del articulo asociado antes de un despliegue en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/adventists-ai/Sophon-Realtime-v1
+- Variante Tag: https://huggingface.co/adventists-ai/Sophon-Realtime-32B-Tag
+- Variante Flash: https://huggingface.co/adventists-ai/Sophon-Realtime-32B-Flash
+- Variante E2E: https://huggingface.co/adventists-ai/Sophon-Realtime-32B-E2E
+- Variante ligera: https://huggingface.co/adventists-ai/Sophon-Realtime-4B-Flash
+- Space de demostracion: https://huggingface.co/spaces/adventists-ai/Sophon-Realtime
+- Space de la variante 4B: https://huggingface.co/spaces/adventists-ai/sophon-realtime-4b-flash
 - Repositorio GitHub: https://github.com/adventists-ai/sophon-realtime
-- Organización en GitHub: https://github.com/adventists-ai
-- ModelScope: https://www.modelscope.cn/models/AdventistsAI/Sophon-Realtime-v1
-- README en chino: https://huggingface.co/adventists-ai/Sophon-Realtime-v1/blob/main/README_CN.md
-- Componente de escucha DuplexJev: https://huggingface.co/adventists-ai/DuplexJev-32B-Para
-- Paper citado en la model card: arXiv:2609.21967 (NemotronLabs VoiceChat)
+- Documentacion del modo live: https://github.com/adventists-ai/sophon-realtime/blob/main/live/README.md
+- API hospedada: https://api.adventists.ai/console/
+- Documentacion de la API: https://api.adventists.ai/console/docs
+- PR de vLLM-Omni: https://github.com/vllm-project/vllm-omni/pull/11149
+- Articulo tecnico: arXiv:2609.21967

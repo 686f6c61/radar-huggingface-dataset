@@ -23,12 +23,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 66,
   "trending_score": 0,
   "parameters": 65568768,
   "parameters_human": "65.6M",
-  "storage_bytes": 262365600,
-  "storage_human": "262 MB",
+  "storage_bytes": 131182784,
+  "storage_human": "131 MB",
   "context_length": null,
   "base_model": "google/gemma-4-12B-it",
   "formats": [

@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Monikielinen kieliteknologia ja -palvelut | Semantix",
-      "url": "https://www.semantix.com/fi/",
-      "snippet": "Viestitkö useilla kielillä? Lue lisää käännös- ja tulkkauspalveluistamme ja siitä, miten ne voivat auttaa sinua loistamaan kielellä kuin …"
-    },
-    {
-      "title": "Working at Semantix",
-      "url": "https://www.semantix.com/careers/work-at-semantix",
-      "snippet": "At Semantix, we create value and drive development towards new and better solutions for our customers and business partners. …"
-    },
-    {
-      "title": "Log in | Semantix",
-      "url": "https://interpreting.semantix.com/",
-      "snippet": "May 13, 2026 · Never ordered interpretation from us before? Register here For those who have never ordered interpretation from us …"
-    },
-    {
-      "title": "Log in | Semantix",
-      "url": "https://interpreting.semantix.com/orders",
-      "snippet": "May 13, 2026 · Never ordered interpretation from us before? Register here For those who have never ordered interpretation from us …"
-    },
-    {
-      "title": "Transfer.semantix.com",
-      "url": "https://transfer.semantix.com/WebInterface/login.html",
-      "snippet": "Current Password New Password Confirm Password Cancel Change Password Generate Password Use This Cancel We use …"
-    }
-  ]
+  "sources": []
 }

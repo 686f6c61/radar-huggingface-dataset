@@ -2,49 +2,55 @@
 
 ## Resumen
 
-Inkling-2-Mini-g13-q4-affine-fp16 es una compilacion cuantizada en formato MLX del modelo base thinkingmachines/Inkling-2-Mini, publicada por el usuario yonlyyone. El artefacto esta pensado para ejecutar inferencia en GPUs de Apple Silicon (familias M1, M2 y M3) mediante la herramienta `g13`, un motor de conversion y servicio desarrollado por el mismo autor. El modelo conserva la arquitectura y los pesos del modelo original, pero se ha reconvertido a un esquema de cuantizacion de 4 bits con escalas afines y una capa de precision FP16, lo que reduce el peso del repositorio a 16,1 GB frente a los aproximadamente 26.388.641.280 parametros totales del modelo en precision completa.
+Inkling-2-Mini-g13-q4-affine-fp16 es una compilación cuantizada en formato MLX del modelo base thinkingmachines/Inkling-2-Mini, publicada por el usuario yonlyyone. El artefacto está generado con la herramienta `g13 convert` del motor g13-engine y está orientado específicamente a GPUs de Apple Silicon (M1, M2 y M3) con pesos en FP16 afinados para cuantización de 4 bits. El repositorio contiene 26.388.641.280 parámetros en safetensors (unos 26,4 mil millones) y ocupa 16,1 GB, lo que lo sitúa en la gama de modelos de tamaño medio-grande pensados para ejecución local en hardware de Apple.
 
-El modelo base, Inkling-2-Mini, pertenece a Thinking Machines y esta publicado bajo licencia Apache 2.0. La ficha del artefacto cuantizado no documenta el pipeline, los idiomas soportados ni los datos de entrenamiento del modelo original; toda la informacion tecnica disponible se limita a los metadatos de Hugging Face y a la model card del autor de la conversion. Esto hace que la ficha deba leerse como una descripcion del artefacto de despliegue, no del modelo fundacional.
+La relevancia de esta ficha radica en que no se trata de un modelo original, sino de un derivado cuantizado: el interés está en la cadena de herramientas (g13) y en la posibilidad de ejecutar un modelo de ~26B en Macs de 16 a 24 GB de memoria unificada mediante cuantización q4-affine. El modelo base pertenece a la familia Inkling-2 de Thinking Machines, e incorpora un codificador de visión completo (`vision_tower.*`, 422 tensores) con su proyector, lo que indica capacidades multimodales.
 
-La relevancia de esta publicacion es practica: permite ejecutar un modelo de aproximadamente 26.400 millones de parametros en equipos Apple Silicon con 16-24 GB de memoria unificada, algo que en FP16 requeriria del orden de 52 GB solo para los pesos. La contrapartida es que se trata de una conversion de terceros, sin benchmarks publicados ni garantias de fidelidad numerica frente al modelo original.
+La información pública disponible es limitada: la model card del derivado es muy escueta y no documenta arquitectura interna, datos de entrenamiento, idiomas ni benchmarks. Por tanto, esta ficha distingue en todo momento entre lo que consta en los metadatos del repositorio y lo que no está disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer, segun convencion; no confirmado en la informacion) |
-| Parametros totales | 26.388.641.280 |
+| Arquitectura | no disponible (modelo base Inkling-2-Mini; transformer multimodal con vision encoder, detalles no publicados) |
+| Parametros totales | 26.388.641.280 (~26,4B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits con escalas afines (`q4-affine`) y capa FP16 (`fp16`) |
+| Tipos de cuantizacion | q4-affine con pesos FP16 (build MLX); el repo incluye pesos de vision en el mismo formato |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato MLX) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX), libreria `mlx` |
+| Tamano del repositorio | 16,1 GB |
+| Modelo base | thinkingmachines/Inkling-2-Mini |
+| Herramienta de conversion | g13 convert (g13-engine) |
+| Hardware objetivo | Apple Silicon M1/M2/M3, Macs de 16-24 GB |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base Inkling-2-Mini: no se especifica si es un transformer denso, un modelo de mezcla de expertos, un hibrido SSM ni el numero de capas, cabezas de atencion o dimension oculta. Lo unico confirmado es el recuento de parametros totales (26.388.641.280) y la presencia de un codificador de vision completo, con 422 tensores identificados bajo los prefijos `vision_tower.*` y el proyector asociado, lo que indica que el modelo base es multimodal (texto e imagen).
+No se dispone de información publicada sobre la arquitectura interna del modelo base thinkingmachines/Inkling-2-Mini en la documentación proporcionada. Los metadatos del derivado indican que se trata de un modelo multimodal: el repositorio incluye pesos completos del codificador de visión y del proyector (`vision_tower.*`, 422 tensores), lo que confirma la presencia de una torre visual acoplada a un modelo de lenguaje. El tag `inkling2_loop` sugiere algún mecanismo de bucle o recurrencia interna, pero no se detalla su funcionamiento.
 
-El artefacto en si no aporta informacion sobre datos de entrenamiento, numero de tokens, composicion del corpus ni procesos de alineacion como RLHF o DPO. Tampoco documenta innovaciones de decodificacion especulativa, atencion lineal u otras tecnicas. La unica transformacion aplicada es la cuantizacion: el autor ha generado una build `q4-affine-fp16` con la herramienta `g13 convert`, que convierte los pesos a 4 bits con escalas afines y mantiene ciertas capas en FP16 para preservar precision. En Macs de 16-24 GB, la herramienta desactiva la vision por defecto para ahorrar unos 620 MiB de VRAM, lo que sugiere que el codificador visual es el componente mas costoso en memoria tras la cuantizacion.
+Respecto al entrenamiento, no consta el número de tokens, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Tampoco hay información sobre innovaciones técnicas como decodificación especulativa o atención lineal. Lo único documentado es el proceso de conversión: la herramienta `g13 convert` transforma los pesos del modelo base a un formato MLX con cuantización q4-affine y pesos en FP16, optimizado para GPUs de Apple Silicon. El motor g13 permite desactivar la torre de visión por defecto en Macs de 16 a 24 GB para ahorrar aproximadamente 620 MiB de VRAM, reactivable con `g13 serve --vision on`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: heredadas del modelo base Inkling-2-Mini, aunque sin documentacion especifica en esta ficha.
-- Vision: el repositorio incluye los pesos completos del codificador visual (`vision_tower.*`, 422 tensores) y el proyector, por lo que el modelo puede procesar imagenes si se activa con `g13 serve --vision on`.
-- Soporte multimodal texto-imagen: confirmado por la presencia de los tensores de vision, aunque no se detallan tareas concretas (VQA, captioning, OCR).
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking o razonamiento extendido: no disponible.
+- Generación de texto y razonamiento: capacidades inferidas del modelo base, no documentadas explícitamente en la model card del derivado.
+- Procesamiento de imágenes: incluye codificador de visión completo (422 tensores `vision_tower.*`) y proyector, por lo que soporta entrada multimodal.
+- Ejecución local en Apple Silicon: pensado para Macs con GPU M1, M2 o M3 mediante el motor g13.
+- Modo visión conmutable: la visión puede activarse o desactivarse para ajustar el consumo de memoria.
+- Tool calling / function calling: no disponible en la documentación.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la documentación.
+- Capacidades multilingües: no disponible en la documentación.
+- Modo thinking u otras capacidades especiales: no disponible en la documentación.
 
 ## Casos de uso
 
-- Inferencia local en Mac con memoria unificada limitada: el artefacto permite cargar un modelo de ~26,4 mil millones de parametros en equipos de 16-24 GB gracias a la cuantizacion a 4 bits, algo inviable en FP16. Se usaria con `g13 serve --model yonlyyone/Inkling-2-Mini-g13-q4-affine-fp16` para prototipos y pruebas offline.
-- Procesamiento de imagenes en local: activando la vision con `g13 serve --vision on`, el modelo puede recibir imagenes junto a texto, adecuado para tareas de descripcion, extraccion de informacion o asistencia visual sin enviar datos a la nube.
-- Desarrollo y evaluacion de pipelines MLX: sirve como banco de pruebas para integraciones con el ecosistema MLX de Apple, validando conversiones, cuantizaciones y el motor `g13` antes de desplegar en produccion.
-- Asistencia de escritura y generacion de texto en escritorio: con 26,4 mil millones de parametros, el modelo ofrece calidad de generacion superior a modelos pequenos, ejecutable en un portatil Apple Silicon sin GPU dedicada.
-- Investigacion sobre cuantizacion: util para estudiar la degradacion de calidad entre FP16 y `q4-affine-fp16` en un modelo multimodal concreto, comparando salidas frente al modelo base.
-- Prototipado de aplicaciones multimodales privadas: al ejecutarse integramente en local, encaja en escenarios con requisitos de privacidad (datos medicos, documentos internos) donde no se permite el envio a APIs externas.
+- Inferencia local en Mac: ejecutar un modelo de ~26B en un MacBook con 16-24 GB de memoria unificada usando `g13 serve --model yonlyyone/Inkling-2-Mini-g13-q4-affine-fp16`; la cuantización q4-affine reduce el peso a 16,1 GB, lo que encaja en esos equipos.
+- Análisis de imágenes en local: con la visión activada (`--vision on`), el modelo puede procesar capturas de pantalla, documentos escaneados o fotografías sin enviar datos a la nube, útil para flujos de trabajo con datos sensibles.
+- Prototipado de asistentes multimodales: desarrolladores que quieran validar un pipeline de visión-lenguaje en hardware de consumo Apple antes de desplegar en servidores.
+- Investigación en cuantización: comparar el comportamiento del modelo base frente a la versión q4-affine para estudiar la degradación de calidad en tareas de razonamiento y visión.
+- Automatización de escritorio en macOS: integrar el modelo en scripts locales que requieran describir imágenes o resumir texto sin depender de APIs externas.
+- Evaluación de la cadena g13: probar el motor g13-engine y su comando de conversión como alternativa a llama.cpp u Ollama en el ecosistema MLX.
+- Uso educativo: desplegar un modelo multimodal de gran tamaño en aulas o laboratorios con equipos Apple sin infraestructura GPU dedicada.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +58,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 16,1 GB, por lo que se necesita al menos esa cantidad de memoria unificada mas overhead del runtime. En Macs de 16-24 GB, la herramienta desactiva la vision por defecto para ahorrar ~620 MiB.
-- GPU recomendadas: Apple Silicon M1, M2 y M3 (la model card indica "FP16-tuned" para estas familias). No se documenta soporte para GPUs NVIDIA o AMD.
-- Cabe en consumer GPU: si, en equipos Apple Silicon con 16 GB o mas de memoria unificada, siempre que se acepte desactivar la vision en configuraciones de 16 GB.
-- Opciones de despliegue: `g13 serve` (motor del autor, disponible en https://github.com/yonlyyone/g13-engine). No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI, dado que el formato es MLX.
+- VRAM estimada: el repositorio pesa 16,1 GB en q4-affine; en Macs de 16-24 GB la torre de visión se desactiva por defecto para ahorrar ~620 MiB, quedando un consumo aproximado de 15,5 GB sin visión.
+- GPU recomendadas: Apple Silicon M1, M2 y M3 (objetivo explícito del build). No está pensado para GPUs NVIDIA ni AMD.
+- Cabe en consumer GPU: sí, en Macs con memoria unificada de 16 GB o superior; en 16 GB conviene mantener la visión desactivada.
+- Opciones de despliegue: motor g13 (`g13 serve --model ...`), con la librería `mlx`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, dado que el formato es MLX específico.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-g13-q4-affine-fp16 (este) | 26,4 B | no disponible | MLX safetensors 4-bit | Apache 2.0 | Hugging Face, via `g13` |
-| thinkingmachines/Inkling-2-Mini (base) | 26,4 B | no disponible | safetensors FP16 | Apache 2.0 | Hugging Face |
-| Alternativas de ~27 B en MLX | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Inkling-2-Mini-g13-q4-affine-fp16 (este) | ~26,4B | no disponible | MLX safetensors q4-affine | apache-2.0 | Build para Apple Silicon con vision |
+| thinkingmachines/Inkling-2-Mini (base) | ~26,4B (presumible) | no disponible | no disponible | no disponible | Modelo original sin cuantizar |
+| Alternativas de ~26B en MLX | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables |
 
-No se dispone de informacion sobre modelos comparables de la misma categoria en la documentacion proporcionada; la comparativa se limita al modelo base frente a su version cuantizada.
+No se dispone de información suficiente para comparar con alternativas concretas de la misma categoría; los datos del modelo base y de posibles rivales no están publicados en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 4 bits puede degradar la calidad de generacion y, especialmente, la precision en tareas de vision o razonamiento numerico frente al modelo base en FP16.
-- No se han publicado evaluaciones que cuantifiquen la perdida de rendimiento respecto al modelo original.
-- La model card no documenta sesgos, riesgos de alucinacion ni limitaciones de idioma del modelo base.
-- El artefacto depende exclusivamente del motor `g13` y del ecosistema MLX; no es portable a otras pilas de inferencia sin reconversion.
-- La licencia Apache 2.0 permite uso comercial, pero el autor de la conversion no ofrece garantias sobre el artefacto; la responsabilidad sobre el modelo base recae en Thinking Machines.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de comunidad ni validacion externa.
-- En equipos de 16 GB, la vision se desactiva por defecto; activarla puede provocar errores de memoria.
-- No se especifican los idiomas soportados, por lo que el rendimiento en castellano no esta garantizado.
+- La model card del derivado es mínima: no documenta arquitectura, entrenamiento, idiomas ni evaluación, lo que dificulta valorar su calidad real.
+- Al ser una cuantización de 4 bits, es esperable cierta degradación frente al modelo base en tareas sensibles a la precisión, aunque no se han publicado mediciones.
+- Riesgo de alucinación: inherente a los modelos de lenguaje; no hay evaluación específica disponible.
+- Sesgos conocidos: no documentados.
+- Limitaciones de idioma y contexto: no disponibles; no se puede confirmar el soporte del castellano.
+- Restricción de plataforma: el build es exclusivo para Apple Silicon con MLX; no funciona en CUDA ni en CPU genérica sin conversión adicional.
+- La licencia apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base thinkingmachines/Inkling-2-Mini, que no se detalla en la información proporcionada.
+- El autor del repositorio (yonlyyone) es un tercero, no el desarrollador original; la trazabilidad y el mantenimiento no están garantizados (0 likes, 202 descargas en el momento de la consulta).
+- En Macs de 16 GB, la visión está desactivada por defecto; quien la necesite debe activarla y asumir el consumo extra de memoria.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/yonlyyone/Inkling-2-Mini-g13-q4-affine-fp16
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Motor g13: https://github.com/yonlyyone/g13-engine
+- Motor g13-engine: https://gitlab.com/karulab/g13-engine

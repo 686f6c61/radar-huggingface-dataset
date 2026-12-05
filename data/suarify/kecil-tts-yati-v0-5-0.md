@@ -2,104 +2,114 @@
 
 ## Resumen
 
-Kecil-TTS Yati v0.5.0 es un modelo de síntesis de voz (text-to-speech) en bahasa melayu (malasio) con voz femenina, desarrollado por Suarify. Se trata de un modelo extremadamente pequeno: 7,9 millones de parametros y un unico archivo ONNX de 8,47 MB con pesos cuantizados a int8. Su proposito es ofrecer TTS de calidad razonable para malayo ejecutable en el navegador (transformers.js con WebGPU o WASM) o en un solo hilo de CPU en Python, sin servidor ni API y sin salida de datos del dispositivo.
+Kecil-TTS Yati v0.5.0 es un modelo de síntesis de voz (text-to-speech) en bahasa melayu (malasio) con voz femenina, desarrollado por Suarify. Se trata de un modelo extremadamente compacto: 7,9 millones de parámetros y un único archivo ONNX de 8,47 MB con pesos en int8, lo que permite ejecutarlo íntegramente en el navegador mediante transformers.js (WebGPU o WASM) o en un solo hilo de CPU en Python, sin enviar datos a ningún servidor.
 
-La version v0.5.0 parte de Yati v0.4.1 y solo modifica el decodificador, que ha sido afinado de forma adversarial (warm-up de discriminador y etapa GAN en fp32). El lado del texto, la arquitectura del decodificador, la receta de exportacion y el tamano del archivo no cambian respecto a la version anterior. La relevancia actual reside en su perfil de despliegue: inferencia local, offline y en el cliente, con licencia Apache-2.0, lo que lo hace adecuado para aplicaciones web y embebidas con requisitos estrictos de privacidad y coste.
+El modelo deriva de Paradee-8M-v1.3 de Sahil Mahendrakar y se distribuye como una destilación práctica de un profesor de mayor calidad (Chatterbox Multilingual de Resemble AI). La versión 0.5.0 incorpora un decodificador afinado de forma adversarial (calentamiento del discriminador más etapa GAN en fp32) respecto a la versión 0.4.1, manteniendo intactos el lado del texto, la arquitectura del decodificador y el tamaño del archivo.
 
-El modelo base es Paradee-8M-v1.3 de Sahil Mahendrakar. La salida es audio mono a 24 kHz y la entrada son `input_ids` (int64 `[1,T]`) y un parametro `speed` (float32 `[1]`). No se han publicado datos sobre el numero de tokens de entrenamiento ni sobre la composicion exacta del dataset.
+Su relevancia radica en la combinación de tamaño mínimo, funcionamiento totalmente offline y soporte de code-switching con palabras inglesas habituales en el habla malasia, lo que lo hace adecuado para aplicaciones embebidas, web y de privacidad estricta donde no cabe un modelo TTS convencional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS derivado de Paradee-8M-v1.3; decodificador afinado adversarialmente) |
+| Arquitectura | TTS neuronal basada en Paradee-8M, con decodificador afinado adversarialmente; exportada a ONNX |
 | Parametros totales | 7,9 M |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (pesos del archivo ONNX publicado) |
-| Idiomas soportados | Bahasa Melayu (Malasia), con palabras inglesas de uso comun en el habla malasia |
-| Licencia | Apache-2.0 (los lexicos `lexicon_e.json` derivan de Wiktionary y son CC BY-SA 4.0) |
-| Formato de pesos | ONNX (`onnx/model_quantized.onnx`, 8,47 MB) |
+| Tipos de cuantizacion | int8 (pesos del archivo `onnx/model_quantized.onnx`); sin operaciones float64 |
+| Idiomas soportados | Bahasa Melayu (Malasia), con palabras inglesas comunes en el habla malasia |
+| Licencia | CC BY 4.0 (código y pesos); `lexicon_e.json` derivado de Wiktionary bajo CC BY-SA 4.0 |
+| Formato de pesos | ONNX (`onnx/model_quantized.onnx`, 8,47 MB); paquete Python `kecil_tts-0.5.0-py3-none-any.whl` |
+| Frecuencia de salida | 24 kHz mono |
+| Entradas | `input_ids` (int64 `[1,T]`) y `speed` (float32 `[1]`) |
+| Tamano del repositorio | 0,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una adaptacion de Paradee-8M-v1.3 (7,9 M de parametros) orientada a TTS en malayo. La unica diferencia de v0.5.0 respecto a v0.4.1 es el decodificador, que se ha afinado de forma adversarial mediante un warm-up de discriminador seguido de una etapa GAN en fp32 (fase 3 del documento REVIEW.md del repositorio de entrenamiento). El lado del texto, la arquitectura del decodificador, la receta de exportacion FIX H y el tamano del archivo permanecen sin cambios.
+El modelo parte de Paradee-8M-v1.3, un TTS neuronal de 7,9 M de parámetros, y se ha destilado a partir de clips del profesor Chatterbox Multilingual. La versión 0.5.0 introduce únicamente un cambio respecto a 0.4.1: un decodificador afinado de forma adversarial, con una fase de calentamiento del discriminador seguida de una etapa GAN en fp32 (fase 3 del documento REVIEW.md del repositorio de entrenamiento). El lado del texto, la receta de exportación FIX H, la arquitectura del decodificador y el tamaño del archivo permanecen sin cambios.
 
-El autor documenta que una fase 1 previa (modelo de F0/UV en el lado del texto) y una fase 2 (fine-tune del decodificador con GTA) se probaron y no se publicaron porque no mejoraron las metricas ni el resultado de escucha. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF/DPO. La exportacion a ONNX esta parcheada para WebGPU, sin operaciones en float64.
+El entrenamiento se evaluó con UTMOS22-strong sobre un conjunto fijo de 80 frases (40 generales, 20 de code-switching y 20 numéricas). Un intento de expansión de datos (fase 4) fue descartado: sobre 50 frases nuevas, los clips generales (2,2 %) y conversacionales (1,9 %) superaron la puerta de 2,5 % CER, pero los numéricos (43,8 %) y de code-switching (10,8 %) no lo hicieron. El modelo conserva el problema de sonoridad F0 identificado en REVIEW.md (aproximadamente un 18 % de caídas de voz sonora) porque esta versión no modificó el lado del texto. No se dispone de información sobre el número de tokens de entrenamiento ni sobre la composición exacta del dataset.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto en bahasa melayu con voz femenina.
-- Salida de audio mono a 24 kHz.
-- Control de velocidad mediante el parametro de entrada `speed` (float32).
-- Manejo de palabras inglesas de uso comun en el habla malasia (code-switching limitado).
-- Ejecucion en navegador mediante transformers.js con WebGPU o WASM.
-- Ejecucion en Python con onnxruntime en un solo hilo de CPU.
-- Inferencia completamente offline: un unico archivo, sin llamadas a servidor ni API.
-- No dispone de tool calling, function calling, razonamiento multi-paso, vision ni audio de entrada.
+- Síntesis de voz femenina en bahasa melayu a 24 kHz mono.
+- Control de velocidad mediante la entrada `speed` (float32).
+- Code-switching: admite palabras inglesas de uso común en el habla malasia.
+- Ejecución en navegador mediante transformers.js con WebGPU o WASM.
+- Ejecución en Python en un solo hilo de CPU con onnxruntime.
+- Funcionamiento totalmente offline: un único archivo, sin servidor ni API.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un modelo TTS).
+- No dispone de modo thinking, visión ni audio de entrada.
+- Capacidades multilingües limitadas al malasio y al inglés incrustado.
 
 ## Casos de uso
 
-- Lectura de contenido web en malayo dentro del navegador: el modelo se ejecuta con transformers.js y WebGPU sobre el propio dispositivo, de modo que una aplicacion puede leer articulos o notificaciones en voz alta sin enviar texto a un servidor.
-- Asistentes de voz embebidos en dispositivos de bajos recursos: con 7,9 M de parametros y 8,47 MB en int8, cabe en entornos con memoria muy limitada y puede ejecutarse en un solo hilo de CPU.
-- Accesibilidad para personas con discapacidad visual en aplicaciones malayas: sintesis local de interfaz y contenido sin depender de conectividad.
-- Prototipado rapido de interfaces de voz: el paquete Python `suaradee` permite generar audio con unas pocas lineas para validar flujos de producto antes de invertir en un TTS mayor.
-- Aplicaciones con requisitos estrictos de privacidad: al no salir los datos del dispositivo, es apto para entornos donde el texto del usuario no puede transmitirse a terceros.
-- Aprendizaje de pronunciacion y materiales educativos en malayo: generacion de clips de audio con velocidad ajustable mediante el parametro `speed`.
-- Demos y pruebas automatizadas de pipelines TTS: su tamano reducido permite incluirlo en contenedores ligeros y en tests de integracion sin coste de infraestructura.
+- Lectura de contenido web en malasio: integración con transformers.js para leer artículos o avisos en voz alta directamente en el navegador, sin enviar el texto a un servidor y con un único archivo de 8,47 MB.
+- Asistentes de voz embebidos en dispositivos de bajos recursos: el modelo cabe en un solo hilo de CPU y en 8,47 MB, por lo que puede ejecutarse en Raspberry Pi o dispositivos IoT para dar respuestas habladas en malasio.
+- Atención al cliente automatizada en malasio: generar respuestas de voz para sistemas IVR o chatbots telefónicos, con soporte de palabras inglesas frecuentes en el habla malasia y control de velocidad para adaptarse a distintos contextos.
+- Accesibilidad para personas con discapacidad visual: lectura de pantalla en aplicaciones móviles o de escritorio en bahasa melayu, con funcionamiento offline que garantiza la privacidad del contenido leído.
+- Aplicaciones de privacidad estricta: sectores sanitario, legal o financiero donde el texto no puede salir del dispositivo; el modelo procesa todo localmente en el navegador o en CPU.
+- Prototipado rápido de interfaces de voz: gracias al paquete Python `kecil_tts` y a la integración con transformers.js, permite validar flujos de voz en malasio sin infraestructura de servidores ni costes de API.
+- Generación de avisos y anuncios pregrabados: producción de clips de voz para megafonía, transporte público o aplicaciones de domótica en malasio, con la advertencia de que es voz sintética.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados de UTMOS22-strong a 16 kHz sobre un conjunto fijo de 80 frases (40 generales, 20 con code-switching y 20 con numeros), con media y percentil 10:
+Resultados medidos con UTMOS22-strong a 16 kHz sobre un conjunto fijo de 80 frases (40 generales, 20 de code-switching, 20 numéricas), media y percentil 10:
 
 | Modelo | UTMOS media | UTMOS p10 |
 |---|---|---|
-| Chatterbox teacher clips (techo) | 3,553 | 3,162 |
-| Yati v0.5 (este modelo) | 2,275 | 1,793 |
+| Chatterbox teacher (techo) | 3,553 | 3,162 |
+| **Yati v0.5 (este modelo)** | **2,275** | **1,793** |
 | Yati v0.4.1 | 2,158 | 1,738 |
-| Nicole v0.1 | no puntuado | no puntuado |
 | Michael v0.3.1 | 1,813 | 1,445 |
 
-La mejora frente a v0.4.1 es de +0,12 UTMOS. El autor indica que en su prueba de escucha ciega con igualacion de sonoridad la diferencia no fue claramente perceptible. La brecha frente al profesor Chatterbox sigue siendo grande (aproximadamente 1,28 UTMOS) y el problema de voicing de F0 documentado en REVIEW.md (aproximadamente un 18 % de caidas de voz) no cambia en esta version porque no se ha modificado el lado del texto. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de texto, al no ser un modelo de lenguaje.
+Clasificación completa del desarrollo (mismo conjunto de 80 frases):
+
+| Candidato | UTMOS media | UTMOS p10 | Publicado |
+|---|---|---|---|
+| Chatterbox teacher (techo) | 3,553 | 3,162 | — |
+| **P3 → v0.5 (decodificador adversarial)** | **2,275** | **1,793** | Sí, este modelo |
+| P1 (cabeza de texto log-F0 + voiced/unvoiced) | 2,180 | 1,765 | No, sin ganancia audible |
+| Yati v0.4.1 (base) | 2,158 | 1,738 | Sí, versión anterior |
+| P2 (fine-tune del decodificador GTA) | 2,010 | 1,540 | No, peor que la base |
+
+La mejora sobre v0.4.1 es de +0,12 UTMOS y, según la prueba de escucha ciega del autor con igualación de sonoridad, no fue claramente perceptible. La distancia al profesor Chatterbox es de aproximadamente 1,28 UTMOS.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; el archivo ONNX ocupa 8,47 MB en int8 y el modelo tiene 7,9 M de parametros.
-- GPU recomendadas: no requiere GPU dedicada; puede ejecutarse en CPU. En navegador aprovecha WebGPU cuando esta disponible.
-- Cabe en cualquier GPU de consumo (RTX 4090, RTX 3060, integradas) y en CPU de un solo hilo.
-- Opciones de despliegue: onnxruntime en Python mediante el paquete `suaradee`, y transformers.js en navegador con WebGPU o WASM.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- El autor indica coste de inferencia de RM 0 (sin servidor ni API) y funcionamiento offline con un unico archivo.
+- VRAM estimada para inferencia: inferior a 1 GB; el archivo ONNX ocupa 8,47 MB con pesos int8.
+- GPU recomendadas: no requiere GPU; funciona en CPU de un solo hilo. En navegador puede acelerarse con WebGPU.
+- Cabe en cualquier GPU de consumo, incluida una GTX 1050 o una iGPU; también en Raspberry Pi y dispositivos IoT.
+- Opciones de despliegue: onnxruntime (Python), transformers.js (WebGPU o WASM en navegador), paquete `kecil_tts` (wheel de Python).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | UTMOS media (conjunto del autor) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | UTMOS media | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Yati v0.5.0 | 7,9 M | no disponible | 2,275 | Apache-2.0 | ONNX en Hugging Face |
-| Yati v0.4.1 | 7,9 M | no disponible | 2,158 | Apache-2.0 | version anterior del mismo autor |
-| Michael v0.3.1 | no disponible | no disponible | 1,813 | no disponible | modelo del mismo ecosistema |
-| Nicole v0.1 | no disponible | no disponible | no puntuado | no disponible | modelo del mismo ecosistema |
-| Chatterbox Multilingual (profesor) | no disponible | no disponible | 3,553 | no disponible | citado como fuente de clips |
-
-No se dispone de datos de parametros, contexto ni licencia de los modelos comparables distintos de los publicados por el autor. La comparacion se limita a las metricas UTMOS del conjunto de evaluacion del propio autor, por lo que no es una comparacion independiente.
+| **Kecil-TTS Yati v0.5.0** | 7,9 M | no disponible | 2,275 | CC BY 4.0 | Hugging Face, ONNX |
+| Yati v0.4.1 | 7,9 M | no disponible | 2,158 | CC BY 4.0 | Hugging Face |
+| Michael v0.3.1 | no disponible | no disponible | 1,813 | no disponible | Hugging Face |
+| Chatterbox teacher (techo) | no disponible | no disponible | 3,553 | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La calidad es claramente inferior a la del profesor Chatterbox: aproximadamente 1,28 UTMOS de brecha en la metrica del autor.
-- Problema de voicing de F0 sin resolver: aproximadamente un 18 % de caidas de voz segun REVIEW.md, sin cambios en esta version.
-- La mejora frente a v0.4.1 (+0,12 UTMOS) no fue claramente perceptible en la prueba de escucha del autor.
-- Cobertura linguistica limitada a bahasa melayu de Malasia, con solo palabras inglesas comunes; no es un modelo multilingue.
-- Riesgo de pronunciacion incorrecta en numeros, siglas y texto fuera del dominio de entrenamiento.
-- Es voz sintetica: el autor pide indicarlo explicitamente cuando se utilice.
-- Restricciones de licencia: el codigo y los pesos son Apache-2.0, pero `kecil_tts/lexicon_e.json` y `js/g2p/lexicon_e.json` derivan de datos de Wiktionary y estan bajo CC BY-SA 4.0, lo que impone obligaciones de atribucion y comparticion para esos lexicos.
-- No se han publicado datos sobre sesgos, composicion del dataset ni evaluacion independiente; el modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta.
-- No apto para tareas de razonamiento, codigo, vision ni agentes: es exclusivamente un modelo TTS.
+- La mejora sobre v0.4.1 es de +0,12 UTMOS y no fue claramente perceptible en la prueba de escucha ciega del autor; no debe presentarse como un salto cualitativo.
+- Persiste el problema de sonoridad F0 identificado en REVIEW.md (aproximadamente un 18 % de caídas de voz sonora), sin cambios en esta versión.
+- Distancia grande al profesor Chatterbox: aproximadamente 1,28 UTMOS por debajo del techo.
+- El rendimiento en números es deficiente: el intento de expansión de datos mostró un 43,8 % CER en frases numéricas, por lo que no se recomienda para lectura de cifras críticas.
+- El code-switching presenta un 10,8 % CER en la evaluación de expansión, superior a la puerta del 2,5 %.
+- Idioma limitado al malasio con palabras inglesas; no soporta otros idiomas.
+- Es voz sintética: el autor pide indicarlo explícitamente cuando se utilice.
+- Licencia CC BY 4.0 para código y pesos, pero `lexicon_e.json` (y su copia en `js/g2p/`) deriva de Wiktionary y está bajo CC BY-SA 4.0, lo que impone obligaciones de compartir igual en esos componentes.
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Suarify/kecil-tts-yati-v0.5.0
-- Modelo base Paradee-8M-v1.3: https://huggingface.co/sahilmahendrakar/Paradee-8M-v1.3
-- Paquete Python `suaradee` (wheel): https://huggingface.co/Suarify/kecil-tts-yati-v0.5.0/resolve/main/dist/suaradee-0.5.0-py3-none-any.whl
-- Repositorio de entrenamiento con REVIEW.md y STATUS.md: no disponible en la informacion proporcionada
-- Kokoro-82M (creditos): https://huggingface.co/hexgrad/Kokoro-82M
-- Chatterbox Multilingual (creditos): https://huggingface.co/ResembleAI/chatterbox
+- Modelo base: https://huggingface.co/sahilmahendrakar/Paradee-8M-v1.3
+- Wheel de Python: https://huggingface.co/Suarify/kecil-tts-yati-v0.5.0/resolve/main/dist/kecil_tts-0.5.0-py3-none-any.whl
+- Archivo ONNX: https://huggingface.co/Suarify/kecil-tts-yati-v0.5.0/resolve/main/onnx/model_quantized.onnx
+- Créditos y licencias (NOTICE): https://huggingface.co/Suarify/kecil-tts-yati-v0.5.0/resolve/main/NOTICE
+- Kokoro-82M (hexgrad): https://huggingface.co/hexgrad/Kokoro-82M
+- Chatterbox Multilingual (Resemble AI): https://huggingface.co/ResembleAI/chatterbox

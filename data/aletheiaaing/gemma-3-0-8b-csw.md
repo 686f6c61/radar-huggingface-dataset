@@ -2,51 +2,50 @@
 
 ## Resumen
 
-`gemma-3-0.8b-csw` es una cuantización Q8_0 en formato GGUF de un modelo derivado de `google/gemma-3-1b-it`, publicada por AletheiaAING. No es un modelo de propósito general: está especializado en dos tareas concretas sobre 37 lenguas africanas, la alternancia de código (code-switching, mezclar una segunda lengua en el discurso base tal como hacen los hablantes nativos) y la reescritura idiomática (convertir texto plano o literal en un registro coloquial rico en modismos).
+gemma-3-0.8b-csw es un modelo de generacion de texto derivado de google/gemma-3-1b-it, publicado por AletheiaAING como cuantizacion GGUF de 8 bits (Q8_0) del modelo base, con un vocabulario recortado que reduce el peso a unos 877 MB y 822 millones de parametros reales. Su proposito no es la generacion generalista, sino dos tareas muy especificas sobre 37 lenguas africanas: code-switching controlado (mezclar dos idiomas dentro de una misma frase al estilo del habla real) y reescritura idiomatica (convertir texto plano en lenguaje coloquial lleno de expresiones y refranes).
 
-El modelo conserva 822.510.208 parámetros (aproximadamente 0,82B), pero aplica una poda del vocabulario: retiene 108.172 de los 262.144 tokens originales del tokenizador de Gemma 3, lo que reduce el tamaño del archivo a 877 MB y permite ejecución en CPU con llama.cpp. La cabeza de salida está atada (tied) a la matriz de embeddings.
+El modelo se distribuye exclusivamente en formato GGUF y esta pensado para ejecutarse en CPU de portatil mediante llama.cpp, sin necesidad de GPU. Esto lo situa en un nicho de bajo coste computacional: generacion de datos sinteticos, aumentacion de corpus para ASR/TTS, pruebas de robustez de sistemas multilingues y creacion de material para aprendizaje de idiomas.
 
-Su relevancia es de nicho pero clara: cubre un hueco de herramientas ligeras y desplegables en local para procesamiento de lenguas africanas con control explícito de la tarea mediante etiquetas en el prompt, algo poco común en modelos de este tamaño. La licencia es la Gemma de Google, heredada del modelo base.
+La relevancia actual radica en la escasez de recursos para lenguas africanas de bajos recursos y, en particular, para fenomenos de mezcla de codigos, que son la norma en la comunicacion real pero estan practicamente ausentes en los corpus de entrenamiento convencionales. El modelo expone esta capacidad mediante un protocolo de prompts con etiquetas explicitas y una salida estructurada que marca los tramos mezclados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Gemma 3 1B instruct) |
+| Arquitectura | Transformer decoder-only (derivado de Gemma 3), cuantizado GGUF Q8_0 |
 | Parametros totales | 822.510.208 (0,82B) |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (GGUF); el repo contiene un único archivo cuantizado |
-| Idiomas soportados | 37 lenguas africanas base (yo, ha, ig, sw, zu, xh, af, am, so, rw, ln, lg, sn, ny, st, tn, mg, wo, ee, tw, om, ti, entre otras) más pares de alternancia con eng, fra, ara, swh, pcm, etc. |
-| Licencia | Gemma (Google) |
+| Tipos de cuantizacion | Q8_0 (unico fichero publicado: csw-gemma3-1b-rl3-pruned-Q8_0.gguf) |
+| Idiomas soportados | 37 lenguas africanas: yo, ha, ig, sw, zu, xh, af, am, so, rw, ln, lg, sn, ny, st, tn, mg, wo, ee, tw, om, ti (etiquetas de la model card; la lista completa de 37 no se detalla) |
+| Licencia | other (uso comercial y no comercial con atribucion a AletheiaAING; aplican ademas los Gemma Terms of Use) |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-3-1b-it`, un transformer decoder-only de la familia Gemma 3 en su variante instruct de 1B. Sobre esa base se ha realizado un ajuste específico para las tareas de code-switching e idiomaticidad en lenguas africanas, seguido de una poda del vocabulario del tokenizador que reduce el espacio de tokens de 262.144 a 108.172. La model card referencia el identificador anterior `gemma-3-1b-csw-rl3-pruned-gguf`, lo que sugiere una etapa de ajuste por refuerzo (el sufijo `rl3`) antes de la poda y la cuantización.
+El modelo parte de google/gemma-3-1b-it, un transformer decoder-only denso de la familia Gemma 3, y se distribuye como cuantizacion de 8 bits en formato GGUF. El autor indica que se ha aplicado un recorte de vocabulario (vocabulary pruning) que reduce el tamano del fichero a 877 MB manteniendo unos 0,82B parametros. El nombre del fichero (csw-gemma3-1b-rl3-pruned-Q8_0.gguf) sugiere un proceso de ajuste con refuerzo (RL) en su tercera iteracion sobre el modelo base, aunque la model card no documenta el dataset, el numero de tokens de entrenamiento ni la composicion de los datos.
 
-El entrenamiento cubre pares de alternancia de código restringidos por lengua base: la model card indica explícitamente que se eliminaron combinaciones poco realistas y que solo deben usarse los pares listados en su tabla de lenguas. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni los hiperparámetros de RLHF/DPO. La innovación técnica destacable es el control de tarea mediante etiquetas de un solo token (`<hm>`, `<ood>`) y códigos de lengua entre ángulos (`<yor>`, `<eng>`) que forman parte del vocabulario podado, junto con un formato de salida estructurado que incluye un bloque `<dev>` con los dispositivos lingüísticos empleados.
+La innovacion principal no es arquitectonica sino de interfaz: el modelo se controla mediante un protocolo de etiquetas en el prompt (`<hm>` para code-switching, `<ood>` para reescritura idiomatica, codigos ISO de tres letras entre angulos para los idiomas) y produce una salida estructurada con un bloque `<dev>` que enumera las expresiones mezcladas o los idiotismos utilizados antes del texto generado. Este diseno convierte al modelo en una herramienta de generacion de datos etiquetados, no solo de texto. No se documentan detalles sobre RLHF, DPO ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
 
-- Reescritura con alternancia de código (`<hm>`): inserta frases de una segunda lengua en un texto base, respetando los pares de lenguas entrenados.
-- Reescritura idiomática (`<ood>`): transforma texto plano o literal en un registro coloquial con modismos y expresiones.
-- Conversión combinada (`hm_ood`): reescribe un texto ya code-switched manteniendo la alternancia y añadiendo idiomaticidad.
-- Conversión desde inglés (`eng_hm`, `eng_ood`): traduce y reescribe desde inglés hacia la lengua base con las transformaciones anteriores.
-- Salida estructurada: etiquetas de lengua y bloque `<dev>` con la lista exacta de dispositivos usados, parseable programáticamente.
-- Cobertura de 37 lenguas africanas base con pares de alternancia predefinidos.
-- Generación de texto conversacional (pipeline `text-generation`, tag `conversational`).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso de forma nativa; no es multimodal ni tiene modo thinking.
+- Code-switching controlado: genera texto que mezcla una lengua base con una lengua secundaria, respetando el registro oral real (por ejemplo, yoruba con insertos en ingles).
+- Reescritura idiomatica: transforma texto plano en versiones coloquiales con refranes, comparaciones y expresiones propias de hablantes nativos.
+- Transformacion cruzada: acepta entrada en ingles (`eng_`), en la lengua base (`m_`) o ya mezclada (`hm_ood`) y produce la variante solicitada.
+- Etiquetado de spans: el bloque `<dev>` de la salida marca las frases mezcladas o los idiotismos empleados, lo que permite usarlo como generador de datos etiquetados para detectores de code-switching.
+- Cobertura multilingue en 37 lenguas africanas, con pares de mezcla predefinidos en la tabla de idiomas del autor.
+- Generacion de texto conversacional e instruccional en el formato de un unico turno de usuario, sin system prompt.
+- No realiza traduccion convencional: el autor lo indica explicitamente y remite a modelos de traduccion para esa tarea.
 
 ## Casos de uso
 
-- Localización de contenido para redes sociales: dado un texto en inglés o en lengua base, generar versiones con alternancia de código que reflejen cómo hablan realmente los usuarios bilingües, útil para campañas en Nigeria, Kenia o Sudáfrica.
-- Enriquecimiento de corpus lingüísticos: producir variantes idiomáticas y code-switched de frases para ampliar datasets de entrenamiento o evaluación de PLN en lenguas africanas de bajos recursos.
-- Traducción asistida con registro coloquial: convertir material literal (manuales, avisos) en texto con modismos locales para comunicación comunitaria, manteniendo el significado.
-- Chatbots de atención al cliente de nicho: al ser un GGUF de 877 MB ejecutable en CPU con llama.cpp, puede desplegarse en servidores modestos o en el borde para respuestas en lengua local con mezcla de inglés o francés.
-- Herramientas educativas de preservación lingüística: generar ejemplos de expresiones idiomáticas y alternancia para materiales de enseñanza de lenguas africanas.
-- Normalización y aumentación en pipelines de ASR/TTS: producir variantes de texto con code-switching para entrenar o evaluar sistemas de voz que deban manejar habla bilingüe real.
-- Análisis de estilo en estudios sociolingüísticos: usar el bloque `<dev>` para extraer y catalogar los dispositivos (modismos, préstamos) presentes en un texto.
+- Generacion de datos de chat code-switched: a partir de instrucciones en ingles o en una sola lengua, producir variantes mezcladas (`eng_hm`, `m_hm`) para entrenar asistentes que entiendan como escriben realmente los usuarios bilingues.
+- Aumentacion de corpus para ASR y TTS: generar frases mezcladas para guiones de grabacion y texto de entrenamiento, con revision posterior por hablantes nativos.
+- Pruebas de robustez de sistemas multilingues: crear entradas mixtas para evaluar chatbots, traductores, detectores de idioma y modelos de NER o analisis de sentimiento frente a la mezcla de codigos.
+- Entrenamiento y evaluacion de detectores de code-switching: el bloque `<dev>` proporciona spans etiquetados directamente utilizables como supervision.
+- Redaccion de copy y dialogos con tono natural: reescritura idiomatica (`ood`) de textos planos para narrativa, dialogos de videojuegos, publicaciones sociales o publicidad, con revision humana.
+- Material de aprendizaje de idiomas: mostrar a estudiantes como los hablantes nativos mezclan lenguas y que refranes emplean en contextos cotidianos.
+- Generacion de datos sinteticos a escala para ajuste de modelos propios: muestreo multiple por prompt y filtrado o seleccion por MBR antes de incorporar los datos.
 
 ## Benchmarks y rendimiento
 
@@ -54,39 +53,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo Q8_0 pesa 877 MB; en GPU requiere aproximadamente 1 GB de VRAM más overhead de contexto (estimación orientativa, no publicada por el autor).
-- Ejecutable en CPU con llama.cpp, que es el caso de uso declarado por el autor.
-- Cabe holgadamente en cualquier GPU consumer: RTX 3060 12 GB, RTX 4060 8 GB, RTX 4090, e incluso iGPU con memoria unificada suficiente.
-- GPU de datacenter (A100, H100) no necesarias; sobredimensionadas para este modelo.
-- Opciones de despliegue: llama.cpp (soporte nativo, librería declarada), Ollama y servidores compatibles con la API de llama.cpp; el tag `endpoints_compatible` sugiere compatibilidad con endpoints estándar de inferencia.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Inferencia en CPU: el autor indica que funciona en la CPU de un portatil convencional con llama.cpp, sin GPU.
+- VRAM estimada: no aplica en CPU; en GPU, el fichero Q8_0 de 877 MB requiere aproximadamente 1-1,5 GB de memoria considerando overhead de contexto y runtime.
+- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM puede alojarlo; no se requiere A100 ni H100.
+- Cabe en GPU consumer: si, en practicamente todas las GPU modernas de gama baja y media (GTX 1050 Ti en adelante, iGPU con memoria compartida suficiente).
+- Opciones de despliegue: llama.cpp (libreria declarada), Ollama y cualquier runtime compatible con GGUF; endpoints compatibles segun los tags del repositorio.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especialización | Licencia | Formato |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
 |---|---|---|---|---|---|
-| gemma-3-0.8b-csw | 0,82B | no disponible | Code-switching e idiomas en 37 lenguas africanas | Gemma | GGUF Q8_0 |
-| google/gemma-3-1b-it | 1B | no disponible | Propósito general instruct | Gemma | safetensors |
-| Modelos multilingües africanos de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| gemma-3-0.8b-csw | 0,82B | no disponible | Code-switching e idiomatismos en 37 lenguas africanas | other (atribucion + Gemma Terms) | GGUF Q8_0 |
+| google/gemma-3-1b-it | 1B | no disponible | Generacion e instrucciones generalistas | Gemma Terms of Use | safetensors y GGUF |
+| Modelos de traduccion para lenguas africanas (p. ej. NLLB) | variable | variable | Traduccion multilingue | variable (a menudo CC-BY-NC) | safetensors |
 
-La comparación directa con alternativas especializadas en lenguas africanas de este tamaño no está disponible en la información proporcionada. Frente a su modelo base, la diferencia principal es la poda de vocabulario (108.172 frente a 262.144 tokens), la cuantización a GGUF y el ajuste específico de tareas.
+La comparacion con NLLB es solo orientativa: este modelo no traduce, sino que transforma el registro y mezcla lenguas, por lo que cubre una funcion distinta. No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo debe usarse con los pares de lenguas base/alternancia listados en la tabla del autor; otras combinaciones no fueron entrenadas y producen resultados antinaturales.
-- El formato de prompt es estricto: una única mensaje de usuario sin system prompt, etiquetas entre ángulos, dos espacios tras los dos puntos y códigos de tres letras. Desviarse degrada la salida.
-- La salida debe validarse: si falta el bloque `<dev>`, el autor indica tratar la respuesta como inválida y remuestrear.
-- El propio autor documenta fallos visibles: dispositivos inventados o torpes (el ejemplo de modismo en Pidgin) y salidas en Pidgin con exceso de inglés.
-- Riesgo de alucinación en la generación de modismos y expresiones, especialmente en lenguas con menos datos.
-- La poda de vocabulario puede afectar a la cobertura de textos fuera del dominio entrenado.
-- Licencia Gemma: impone restricciones de uso comercial y obligaciones de atribución según los términos de Google; revisar antes de producción.
-- No soporta tool calling, agentes ni razonamiento multi-paso; no es adecuado como modelo generalista.
-- Contexto máximo no documentado; no asumir ventanas largas.
-- Modelo con muy poca adopción (15 descargas, 0 likes en el momento de la consulta): sin validación comunitaria extensa.
+- No es un modelo de traduccion: el autor lo declara explicitamente; usarlo para traducir produce resultados fuera de su dominio.
+- Protocolo de prompt estricto: requiere un unico mensaje de usuario sin system prompt, codigos ISO de tres letras entre angulos, dos espacios tras los dos puntos y el tokenizer del repositorio; desviarse degrada la salida.
+- Salidas potencialmente invalidas: si falta el bloque `<dev>`, el autor recomienda descartar la salida y volver a muestrear, lo que implica necesidad de validacion en produccion.
+- Contenido generado por maquina: el autor advierte que todo el texto es sintetico y debe filtrarse y revisarse por hablantes nativos antes de usarlo.
+- Riesgo de alucinacion y de idiotismos mal formados: al ser un modelo de 0,82B ajustado para un dominio estrecho, la fidelidad semantica y la naturalidad de las expresiones no estan garantizadas.
+- Cobertura limitada a los pares de mezcla documentados en la tabla de idiomas del autor; no se especifican todos los pares disponibles.
+- Licencia con obligaciones: uso comercial permitido con atribucion a AletheiaAING y cumplimiento adicional de los Gemma Terms of Use; debe conservarse el aviso de licencia.
+- Sesgos: no documentados en la informacion disponible; cabe esperar los del corpus de ajuste y los del modelo base Gemma.
+- Vocabulario recortado: el pruning puede degradar la cobertura lexica frente al modelo base original.
+- Longitud de contexto no documentada: no hay garantia sobre el manejo de entradas largas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AletheiaAING/gemma-3-0.8b-csw
+- Modelo en Hugging Face: https://huggingface.co/AletheiaAING/gemma-3-0.8b-csw
+- Perfil del autor: https://huggingface.co/AletheiaAING
 - Modelo base: https://huggingface.co/google/gemma-3-1b-it
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Términos de licencia Gemma: https://ai.google.dev/gemma/terms
+- Gemma Terms of Use: no disponible en la informacion proporcionada
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada

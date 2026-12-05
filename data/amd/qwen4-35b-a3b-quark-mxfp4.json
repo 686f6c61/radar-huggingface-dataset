@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "amd/Qwen4-35B-A3B-Quark-MXFP4",
+  "slug": "amd-qwen4-35b-a3b-quark-mxfp4",
+  "author": "amd",
+  "url": "https://huggingface.co/amd/Qwen4-35B-A3B-Quark-MXFP4",
+  "created_at": "2026-12-04T17:18:53.000Z",
+  "updated_at": "2026-12-04T17:32:42.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen4_moe",
+    "image-text-to-text",
+    "en",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "quark",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 40717134483,
+  "parameters_human": "40.72B",
+  "storage_bytes": 66361645964,
+  "storage_human": "66.4 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

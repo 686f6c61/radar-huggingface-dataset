@@ -54,16 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "kataguru/Industry-Coder-27B-v2.0-W4A16-AWQ · Hugging Face",
-      "url": "https://huggingface.co/kataguru/Industry-Coder-27B-v2.0-W4A16-AWQ",
-      "snippet": "Instructions to use kataguru/Industry-Coder-27B-v2.0-W4A16-AWQ with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "mradermacher/Industry-Coder-27B-v2.0-i1-GGUF · Hugging Face",
-      "url": "https://huggingface.co/mradermacher/Industry-Coder-27B-v2.0-i1-GGUF",
-      "snippet": "/ Industry-Coder-27B-v2.0-i1-GGUF Like 1 Transformers GGUF 5 languages kataguru qwen3.8 qwen3_5 bf16 vllm multimodal vision mtp software-engineering plc cnc iec-61131-3 twincat siemens-scl cybersecurity agentic-coding finnish soma ara uncensored anti-sycophancy imatrix conversational License:apache-2.0 Model card FilesFiles and versions xet ..."
-    }
-  ]
+  "sources": []
 }

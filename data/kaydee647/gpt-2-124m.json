@@ -42,19 +42,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": null,
-      "dataset": "Cosmopedia (held-out docs of training subsets)",
-      "metric": null,
-      "value": 4.8727
-    },
-    {
-      "task": null,
-      "dataset": "Cosmopedia (held-out docs of training subsets)",
-      "metric": null,
-      "value": 130.68
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

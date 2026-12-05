@@ -2,133 +2,123 @@
 
 ## Resumen
 
-DFlash2 es un modelo borrador (draft model) para decodificación especulativa que se usa junto a `google/gemma-4-E2B-it` como verificador. Lo publica el usuario rasyosef y se ha entrenado con la librería `speculators` del proyecto vLLM. Tiene 323.042.560 parámetros (~0,32B) en bfloat16 y una arquitectura decoder de estilo Qwen3 con solo 5 capas: dimensión oculta 1536, MLP de 6144, 12 cabezas de consulta sobre 4 de clave-valor (GQA, dimensión de cabeza 128) y tamaño de bloque 8.
+DFlash2 es un modelo borrador (draft model) para decodificación especulativa sobre el verificador `google/gemma-4-E2B-it`. Lo desarrolla el usuario rasyosef, no Google, y se distribuye con licencia Apache 2.0. Su función no es generar respuestas de forma autónoma, sino proponer bloques de 7 tokens que el verificador valida en una única pasada forward. Al aceptarse solo los tokens que el verificador habría generado, la salida es idéntica a la del modelo base: se trata de una aceleración sin pérdida (lossless).
 
-El problema que resuelve es la latencia de la generación autorregresiva. El borrador propone 7 tokens por paso y el verificador los valida en un único forward pass, de modo que la salida es idéntica a la del verificador en solitario: la aceleración es sin pérdida (lossless). La longitud de aceptación media es de 3,09 tokens comprometidos por paso de verificación, con un máximo de 5,41 en math_reasoning, lo que se traduce en 3,57× de aceleración en math_reasoning y 3,06× en HumanEval, y una media de 2,02× sobre los nueve subconjuntos evaluados.
+El modelo tiene 323.042.560 parámetros en bfloat16 y una arquitectura decoder de estilo Qwen3 con 5 capas de borrador. Se entrenó con la librería `speculators` del proyecto vLLM sobre 100.000 muestras filtradas de Open PerfectBlend, con las respuestas regeneradas por el propio verificador. Su relevancia práctica es directa: reduce el coste de servir Gemma-4-E2B-it en producción sin tocar la calidad de las respuestas.
 
-Su relevancia práctica es que reduce el coste de inferencia sin modificar los pesos del modelo grande ni degradar la calidad, y se distribuye con licencia Apache 2.0. El repositorio no registraba descargas ni likes en el momento de la consulta, y el autor no documenta cuantizaciones alternativas ni una lista explícita de idiomas soportados.
+La ganancia media de aceptación es de 3,179 tokens comprometidos por paso de verificación, con picos de 5,602 en razonamiento matemático. En throughput sobre una A100, el speedup medio es de 2,10× frente al verificador sin decodificación especulativa, con máximos de 3,74× en math_reasoning y 3,13× en HumanEval.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder transformer estilo Qwen3, 5 capas de borrador; GQA con 12 cabezas de consulta y 4 de clave-valor (dimensión de cabeza 128); ventana deslizante de 2048 en las 4 primeras capas y atención completa en la última; tamaño de bloque 8 |
-| Parámetros totales | 323.042.560 (~0,32B), bfloat16 |
-| Parámetros activos | No aplica: modelo denso, no es MoE |
-| Longitud de contexto | No especificada por el autor para el borrador; entrenado con longitud de secuencia 8192 y prompts preparados a 2048 tokens, con ventana deslizante de 2048 en 4 de las 5 capas |
-| Tipos de cuantización | No disponible; los pesos se publican en bfloat16 y no se documentan variantes GGUF, AWQ ni GPTQ |
-| Idiomas soportados | No especificado por el autor. El vocabulario del borrador es el del verificador, sin reducción (262.144 tokens); Google declara para la familia Gemma 4 soporte en más de 140 idiomas |
-| Licencia | Apache 2.0 (coincide con la del verificador) |
-| Formato de pesos | safetensors en bfloat16, con `custom_code`; carga mediante transformers y vLLM |
-| Modelo verificador | google/gemma-4-E2B-it (obligatorio, no intercambiable) |
-| Estados ocultos auxiliares | Capas 3, 13, 23 y 33 del verificador |
-| Tamaño del repositorio | 4,7 GB |
+| Arquitectura | Decoder transformer de estilo Qwen3, 5 capas de borrador, hidden size 1536, MLP 6144, GQA con 12 query heads sobre 4 KV heads (head dim 128); las cuatro primeras capas usan sliding-window attention de ventana 2048 y la última atención completa |
+| Parametros totales | 323.042.560 (aprox. 0,32B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Prompts preparados a 2048 tokens; longitud de secuencia de entrenamiento 8192; ventana de atención deslizante de 2048 en 4 de 5 capas |
+| Tipos de cuantizacion | No disponible (pesos publicados en bfloat16) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, con código personalizado (`custom_code`) y librería transformers |
 
 ## Arquitectura y entrenamiento
 
-El borrador es un decoder de 5 capas con atención de consultas agrupadas (12 cabezas de consulta, 4 de clave-valor, dimensión de cabeza 128), dimensión oculta 1536 y MLP de 6144, lo que da los ~0,32B parámetros. Las cuatro primeras capas usan atención de ventana deslizante de 2048 tokens y la última, atención completa. El bloque de decodificación especulativa es de 8 posiciones: el modelo propone 7 tokens y el verificador añade el token de bonificación. El vocabulario del borrador es exactamente el del verificador, 262.144 tokens, sin reducción, y consume estados ocultos auxiliares extraídos de las capas 3, 13, 23 y 33 del verificador.
+El borrador es un decoder de 5 capas que recibe estados ocultos auxiliares del verificador extraídos de las capas 3, 13, 23 y 33, lo que le da acceso a representaciones intermedias del modelo grande sin replicar su profundidad. El vocabulario del borrador es el completo del verificador, 262.144 tokens, sin reducción, y el tamaño de bloque es 8, es decir, 7 tokens propuestos por paso más el token de bonificación. La atención combina ventana deslizante en las cuatro primeras capas con atención completa en la última.
 
-El entrenamiento se hizo con la librería `speculators` del proyecto vLLM: 4 épocas con AdamW, learning rate 4e-4 y schedule coseno con un 4% de warmup. El conjunto de datos son 100.000 prompts filtrados de Open PerfectBlend regenerados por el propio verificador, divididos 96/4 en entrenamiento y validación, con prompts preparados a 2048 tokens, longitud de secuencia de entrenamiento de 8192 y hasta 512 anclas por muestra. Los estados ocultos del verificador se solicitaban bajo demanda a un servidor vLLM en ejecución y se eliminaban tras su uso, en lugar de almacenarse en disco previamente. No se documenta RLHF ni DPO para el borrador.
+El entrenamiento consistió en 4 épocas con AdamW, learning rate 4e-4 y schedule coseno con 4 % de warmup, sobre 100.000 prompts filtrados de Open PerfectBlend cuyas respuestas fueron regeneradas por el propio verificador. El split train/validation es 96/4, con prompts de 2048 tokens y hasta 512 anclas por muestra. Los estados ocultos del verificador se obtenían bajo demanda desde un servidor vLLM en ejecución y se eliminaban tras su uso, sin almacenamiento previo en disco. El código de entrenamiento está publicado en el repositorio `rasyosef/train-dspark-draft-models`.
 
 ## Capacidades
 
-- Decodificación especulativa sin pérdida: la distribución de salida es idéntica a la del verificador en solitario, porque este valida cada token propuesto.
-- Propuesta de 7 tokens por paso de verificación (bloque de 8, incluido el token de bonificación).
-- Aceptación muy alta en contenido estructurado y predecible: 5,41 tokens de media en math_reasoning y 4,20 en HumanEval.
-- Aceleración de throughput dependiente de la tarea: 3,57× en math_reasoning, 3,06× en HumanEval, 1,98× en traducción, 1,88× en tool_call, 1,61× en rag, 1,35× en summarization.
-- Herencia del vocabulario multilingüe del verificador (262.144 tokens), sin lista de idiomas publicada por el autor.
-- Integración con vLLM mediante un endpoint compatible con la API de OpenAI; el verificador se carga automáticamente desde la configuración.
-- No es un modelo autónomo: no genera texto por sí solo ni se puede usar sin el verificador.
-- No se documentan capacidades de visión, audio, tool calling ni modo de razonamiento propias del borrador; las métricas de tool_call miden el comportamiento del conjunto verificador más borrador.
-- Soporte de `custom_code` en transformers, además del soporte nativo en vLLM.
+- Aceleración de inferencia por decodificación especulativa: propone 7 tokens por paso y el verificador los valida en una sola pasada, con salida idéntica a la del modelo base.
+- Aceptación media de 3,179 tokens por paso de verificación sobre 105.194 pasos medidos en nueve subsets.
+- Mayor rendimiento en dominios predecibles: 5,602 de aceptación en math_reasoning y 4,270 en HumanEval.
+- Integración con vLLM: el servidor carga el verificador automáticamente desde la configuración del borrador.
+- Compatibilidad con endpoints OpenAI a través de vLLM.
+- No es un modelo de propósito general: no genera respuestas por sí solo ni debe usarse sin el verificador `google/gemma-4-E2B-it`.
 
 ## Casos de uso
 
-- Servicio de razonamiento matemático de alto rendimiento: es el escenario con mayor aceptación (5,41 tokens por paso, 3,57× de aceleración, 597,7 tokens/s en una A100). Adecuado para tutores de matemáticas, verificación de demostraciones o resolución de problemas paso a paso donde el texto generado es muy predecible.
-- Asistencia de código en IDE o editor: en HumanEval alcanza 505,1 tokens/s y 3,06× de aceleración, el mayor margen frente al borrador alternativo DSpark (2,42×). El autocompletado y la generación de funciones se benefician de la alta tasa de aceptación en posiciones 1 a 4.
-- Generación de código en producción dentro de pipelines de CI/CD: el despliegue con `vllm serve` expone un endpoint compatible con OpenAI, de modo que puede integrarse en tareas de generación de tests, parches o documentación sin cambiar el código del verificador ni la calidad de la salida.
-- Traducción automática: 1,98× de aceleración y 2,84 tokens de aceptación media. Útil en servicios de traducción por lotes o en tiempo real donde se quiere reducir el coste por token manteniendo exactamente la salida del verificador.
-- Atención al cliente con recuperación aumentada (RAG): 1,61× de aceleración en el subconjunto rag (247,4 tokens/s frente a 153,3 de la línea base). La ganancia es moderada porque el texto de respuesta es menos predecible, pero el coste computacional por consulta baja sin alterar las respuestas.
-- Agentes con tool calling: 1,88× de aceleración en el subconjunto tool_call (292,5 tokens/s). Aprovechable en flujos multi-paso donde el modelo emite llamadas a funciones y observaciones con estructura repetitiva.
-- Resumen por lotes fuera de línea: 1,35× de aceleración (215,3 tokens/s), la ganancia más baja de todas las tareas evaluadas, pero todavía positiva para procesar grandes volúmenes de documentos.
-- Sustitución de infraestructura de inferencia sin reentrenamiento: al ser un borrador independiente con licencia Apache 2.0, se puede añadir a un despliegue existente de `gemma-4-E2B-it` en vLLM para reducir latencia sin tocar el modelo verificado.
+- Servicio de razonamiento matemático en producción: con aceptación de 5,602 tokens por paso y un speedup de 3,74× sobre una A100, es el escenario donde el borrador aporta más; útil en pipelines de resolución de problemas paso a paso donde el verificador genera secuencias largas y predecibles.
+- Generación de código en asistentes IDE: HumanEval alcanza 3,13× de speedup y 4,270 de aceptación, lo que reduce la latencia percibida en autocompletado y generación de funciones completas.
+- Atención al cliente automatizada: los subsets de question (1,65×) y qa (1,60×) muestran ganancias moderadas pero positivas, suficientes para abaratar conversaciones multi-turno servidas con Gemma-4-E2B-it.
+- Traducción automática por lotes: speedup de 2,08× en el subset de translation, adecuado para procesos batch donde el coste por token es el factor dominante.
+- Generación de documentación y resúmenes: aunque summarization es el subset con menor ganancia (1,38×), el borrador sigue reduciendo el coste de tareas de escritura larga (writing, 1,62×).
+- Pipelines RAG: con 1,59× en el subset rag, permite servir recuperación aumentada con menor latencia por consulta, siempre que el verificador sea Gemma-4-E2B-it.
+- Despliegue en una sola A100: el modelo está evaluado con vLLM 0.31.0 en una A100 y `--gpu-memory-utilization 0.8`, lo que facilita montar un endpoint compatible con OpenAI sin infraestructura adicional.
 
 ## Benchmarks y rendimiento
 
-Longitud de aceptación (tokens comprometidos por paso de verificación, incluido el token de bonificación; suelo 1,0 y techo 8,0 con bloque de 8) sobre los nueve subconjuntos de `RedHatAI/speculator_benchmarks`:
+Aceptación por posición (media de tokens comprometidos por paso de verificación, suelo 1,0 y techo 8,0 con block size 8):
 
-| Subconjunto | acceptance_length | pos_0 | pos_1 | pos_2 | pos_3 | pos_4 | pos_5 | pos_6 |
+| Subset | acceptance_length | pos_0 | pos_1 | pos_2 | pos_3 | pos_4 | pos_5 | pos_6 |
 |---|---|---|---|---|---|---|---|---|
-| math_reasoning | 5,408 | 88,4% | 78,2% | 69,8% | 61,4% | 54,1% | 47,6% | 41,2% |
-| HumanEval | 4,200 | 79,4% | 63,8% | 51,3% | 41,8% | 34,2% | 27,6% | 21,9% |
-| tool_call | 2,916 | 65,2% | 43,0% | 29,4% | 21,2% | 15,4% | 10,6% | 6,9% |
-| translation | 2,840 | 64,6% | 43,2% | 29,2% | 19,8% | 13,1% | 9,0% | 5,1% |
-| rag | 2,792 | 68,1% | 43,8% | 28,1% | 17,5% | 10,9% | 7,1% | 3,6% |
-| question | 2,648 | 60,6% | 36,1% | 23,4% | 16,6% | 12,4% | 9,0% | 6,7% |
-| writing | 2,647 | 59,7% | 36,1% | 23,5% | 16,8% | 12,6% | 9,3% | 6,8% |
-| qa | 2,248 | 55,4% | 29,9% | 16,9% | 10,4% | 6,6% | 3,7% | 2,0% |
-| summarization | 2,111 | 56,0% | 27,8% | 13,7% | 7,2% | 3,9% | 1,8% | 0,7% |
+| math_reasoning | 5,602 | 90,1 % | 80,8 % | 72,6 % | 64,4 % | 57,1 % | 50,6 % | 44,6 % |
+| HumanEval | 4,270 | 79,9 % | 64,3 % | 51,8 % | 42,8 % | 35,5 % | 29,2 % | 23,6 % |
+| tool_call | 2,943 | 65,7 % | 43,5 % | 30,0 % | 21,4 % | 15,7 % | 10,6 % | 7,3 % |
+| translation | 2,926 | 66,4 % | 45,1 % | 31,4 % | 20,9 % | 14,0 % | 9,3 % | 5,5 % |
+| rag | 2,821 | 68,2 % | 45,6 % | 28,1 % | 17,9 % | 11,8 % | 6,7 % | 3,9 % |
+| writing | 2,726 | 61,4 % | 37,5 % | 25,0 % | 17,9 % | 13,3 % | 10,0 % | 7,5 % |
+| question | 2,696 | 60,7 % | 37,1 % | 24,3 % | 17,4 % | 13,0 % | 9,8 % | 7,4 % |
+| qa | 2,305 | 56,1 % | 31,6 % | 18,2 % | 11,4 % | 6,8 % | 4,1 % | 2,2 % |
+| summarization | 2,126 | 56,3 % | 28,8 % | 14,6 % | 7,2 % | 3,4 % | 1,6 % | 0,8 % |
 
-Media ponderada de todos los subconjuntos: 3,094 sobre 108.043 pasos de verificación.
+Media ponderada global: 3,179 sobre 105.194 pasos de verificación.
 
-Throughput (tokens/s) en una única A100 con concurrencia máxima 1. La línea base es `gemma-4-E2B-it` sin decodificación especulativa:
+Throughput en tokens/s sobre una A100, concurrencia máxima 1, temperatura 1,0, top_p 0,95, top_k 64:
 
-| Subconjunto | Baseline (sin borrador) | DSpark | DFlash2 (este modelo) |
-|---|---|---|---|
-| math_reasoning | 167,6 | **626,5 (3,74×)** | 597,7 (3,57×) |
-| HumanEval | 164,9 | 399,3 (2,42×) | **505,1 (3,06×)** |
-| tool_call | 155,3 | 275,8 (1,78×) | **292,5 (1,88×)** |
-| translation | 168,2 | 298,5 (1,77×) | **332,4 (1,98×)** |
-| rag | 153,3 | 216,4 (1,41×) | **247,4 (1,61×)** |
-| question | 167,3 | **272,2 (1,63×)** | 262,8 (1,57×) |
-| writing | 166,7 | **268,3 (1,61×)** | 267,7 (1,61×) |
-| qa | 166,2 | **261,6 (1,57×)** | 250,6 (1,51×) |
-| summarization | 159,9 | 194,0 (1,21×) | **215,3 (1,35×)** |
-| Aceleración media | 1,00× | 1,90× | **2,02×** |
+| Subset | Baseline (sin drafter) | MTP | DSpark | DFlash2 | Speedup DFlash2 |
+|---|---|---|---|---|---|
+| math_reasoning | 167,6 | 520,2 | 709,1 | 626,8 | 3,74× |
+| HumanEval | 164,9 | 478,5 | 607,1 | 515,5 | 3,13× |
+| tool_call | 155,3 | 346,7 | 369,1 | 321,8 | 2,07× |
+| translation | 168,2 | 417,4 | 355,2 | 350,1 | 2,08× |
+| rag | 153,3 | 270,8 | 268,3 | 243,6 | 1,59× |
+| question | 167,3 | 266,8 | 323,9 | 276,8 | 1,65× |
+| writing | 166,7 | 265,2 | 333,1 | 270,2 | 1,62× |
+| qa | 166,2 | 257,9 | 309,4 | 265,8 | 1,60× |
+| summarization | 159,9 | 237,0 | 240,8 | 220,4 | 1,38× |
+| Media de speedup | 1,00× | 2,08× | 2,38× | 2,10× | 2,10× |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, GSM8K u otros) porque el borrador no altera la salida del verificador: cualquier métrica de calidad es la de `gemma-4-E2B-it`.
+DFlash2 queda por detrás de DSpark en los nueve subsets y ligeramente por delante de MTP en la media (2,10× frente a 2,08×), con ventaja sobre MTP en math_reasoning, HumanEval, question, writing y qa, y desventaja en tool_call, translation, rag y summarization.
 
 ## Requisitos de hardware
 
-- Pesos del borrador: 323.042.560 parámetros en bfloat16 equivalen a unos 0,65 GB. Con caché KV (5 capas, 4 cabezas KV por capa) y overhead del runtime, la estimación razonable es de 0,8 a 1,2 GB adicionales sobre el verificador.
-- El borrador no se ejecuta solo: hay que sumar el coste del verificador `gemma-4-E2B-it`. El informe técnico de Gemma 4 sitúa la familia entre 2,3B y 31B parámetros; no se detalla el desglose exacto de la variante E2B en la información disponible.
-- GPU probada por el autor: una única A100, con concurrencia máxima 1 y `--gpu-memory-utilization 0.8`.
-- GPU de consumo: no se publican pruebas. Dado que el borrador solo añade ~0,65 GB de pesos, cabe en cualquier GPU que ya pueda servir el verificador, como una RTX 4090 o una RTX 3090, siempre que la memoria restante sea suficiente para el verificador y su caché KV.
-- Opciones de despliegue: vLLM es la vía documentada (`vllm serve rasyosef/gemma-4-E2B-it-dflash2 --port 8000 --gpu-memory-utilization 0.8`), con endpoint compatible con OpenAI en `http://localhost:8000/v1`. También se declara soporte de transformers con `custom_code` y la librería `speculators`. No se documenta soporte en llama.cpp, Ollama ni TGI.
-- Latencia y throughput medidos: 155 a 168 tokens/s de línea base en A100 a concurrencia 1; con DFlash2 se alcanzan 597,7 tokens/s en math_reasoning y 505,1 en HumanEval. La aceleración media es 2,02× y la desviación entre tareas es grande (de 1,35× en summarization a 3,57× en math_reasoning).
+- VRAM estimada: los pesos del borrador suman unos 0,65 GB en bfloat16 (323 M de parámetros); el repositorio ocupa 6,2 GB por los estados auxiliares y artefactos adicionales. A esto hay que sumar la memoria del verificador Gemma-4-E2B-it, que es el grueso del consumo.
+- GPU recomendadas: A100 para reproducir las cifras publicadas; también cabe en H100 y en GPUs consumer de gama alta con suficiente VRAM para el verificador.
+- Despliegue: vLLM 0.31.0 es la opción documentada; el servidor carga el verificador automáticamente desde la configuración, por lo que no debe pasarse por separado. Ejemplo: `vllm serve rasyosef/gemma-4-E2B-it-dflash2 --port 8000 --gpu-memory-utilization 0.8`.
+- Endpoint: compatible con la API de OpenAI en `http://localhost:8000/v1`.
+- Throughput estimado: entre 220,4 y 626,8 tokens/s según subset en una A100 a concurrencia 1; el baseline sin borrador se sitúa entre 153,3 y 168,2 tokens/s.
+- No se documentan opciones de despliegue con llama.cpp, Ollama o TGI en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Bloque | Aceleración media | Licencia |
-|---|---|---|---|---|---|
-| gemma-4-E2B-it (verificador, sin borrador) | Modelo generativo completo | No disponible el desglose de E2B; familia entre 2,3B y 31B | No aplica | 1,00× | Apache 2.0 |
-| gemma-4-E2B-it-dspark | Borrador para el mismo verificador | No disponible | No disponible | 1,90× | Apache 2.0 |
-| DFlash2 (este modelo) | Borrador para el mismo verificador | 323.042.560 (~0,32B) | 8 (7 tokens propuestos) | 2,02× | Apache 2.0 |
+| Modelo | Parámetros | Tipo | Aceptación media | Speedup medio | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| DFlash2 (este modelo) | 0,32B | Draft DFlash2, block size 8 | 3,179 | 2,10× | Apache 2.0 | Hugging Face |
+| DSpark | No disponible | Draft DSpark | No disponible en la ficha | 2,38× | No disponible | Hugging Face (`rasyosef/gemma-4-E2B-it-dspark`) |
+| MTP (Gemma assistant) | No disponible | Multi-token prediction de Google | No disponible en la ficha | 2,08× | No disponible | Hugging Face (`google/gemma-4-E2B-it-assistant`) |
 
-Frente a DSpark, DFlash2 gana en HumanEval (3,06× frente a 2,42×), traducción (1,98× frente a 1,77×), rag (1,61× frente a 1,41×), summarization (1,35× frente a 1,21×) y tool_call (1,88× frente a 1,78×); pierde en math_reasoning (3,57× frente a 3,74×), question (1,57× frente a 1,63×) y qa (1,51× frente a 1,57×); en writing empatan. La documentación de Google indica que todos los modelos Gemma 4 incluyen un borrador propio para decodificación especulativa, pero no se dispone de datos de parámetros, bloque ni aceleración de ese borrador nativo para compararlo con DFlash2.
+DSpark supera a DFlash2 en los nueve subsets evaluados; MTP queda muy cerca en la media pero con un perfil distinto por dominio. La ventaja de DFlash2 frente a MTP se concentra en math_reasoning y HumanEval.
 
 ## Limitaciones y advertencias
 
-- Solo funciona con `google/gemma-4-E2B-it`; no es utilizable como modelo independiente ni con otros verificadores.
-- La aceptación cae bruscamente a partir de las dos primeras posiciones en tráfico tipo prosa: en summarization la posición 6 solo se acepta el 0,7% de las veces y el bloque completo casi nunca se aprovecha. Las ganancias se concentran en matemáticas y código.
-- La aceleración real depende de la mezcla de tráfico. Un despliegue con mucho texto libre o resumen verá un 1,2× a 1,4× en lugar del 2,02× medio, mientras que uno centrado en matemáticas o código se acercará o superará el 3×.
-- Al ser una verificación sin pérdida, el borrador hereda íntegramente los sesgos, alucinaciones y limitaciones del verificador; no los corrige ni los atenúa.
-- No se documentan cuantizaciones (GGUF, AWQ, GPTQ) ni soporte fuera de bfloat16, lo que limita su uso en hardware con poca memoria o en runtimes de CPU.
-- No hay lista publicada de idiomas soportados para el borrador; el comportamiento multilingüe es el del verificador, cuyo vocabulario de 262.144 tokens se reutiliza sin reducción.
-- El repositorio no registraba descargas ni likes en el momento de la consulta y no está en la pipeline de transformers, lo que indica ausencia de validación por parte de terceros.
-- La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, pero conviene verificar por separado los términos aplicables al verificador en su propia ficha.
-- Al requerir el servidor vLLM del verificador para extraer estados ocultos durante el entrenamiento, reproducir el pipeline exige infraestructura de GPU adicional.
+- Solo funciona acoplado al verificador `google/gemma-4-E2B-it`; no es un modelo autónomo y no puede usarse para generar texto por sí solo.
+- El rendimiento depende fuertemente del dominio: la aceptación cae de 5,602 en math_reasoning a 2,126 en summarization, de modo que el speedup en tareas de resumen es de solo 1,38×.
+- DSpark es más rápido en todos los subsets medidos, por lo que DFlash2 no es la mejor opción disponible ni siquiera dentro del mismo autor.
+- Las cifras publicadas corresponden a una única A100, vLLM 0.31.0 y concurrencia 1; el comportamiento con mayor concurrencia, otras GPUs u otras versiones de vLLM no está documentado.
+- No se especifican idiomas soportados ni sesgos conocidos; al heredar el comportamiento del verificador, cualquier sesgo de Gemma-4-E2B-it se traslada a la salida.
+- El riesgo de alucinación es el del verificador, no el del borrador: la decodificación especulativa es sin pérdida y no altera la distribución de salida.
+- El modelo tiene 167 descargas y 0 likes en el momento de la consulta, con historial limitado de validación por terceros.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del verificador Gemma-4-E2B-it, que se rige por su propia licencia.
+- Requiere código personalizado (`custom_code`), lo que puede complicar la integración fuera de transformers y vLLM.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rasyosef/gemma-4-E2B-it-dflash2
-- Modelo verificador: https://huggingface.co/google/gemma-4-E2B-it
-- Borrador alternativo DSpark: https://huggingface.co/rasyosef/gemma-4-E2B-it-dspark
+- Modelo base (verificador): https://huggingface.co/google/gemma-4-E2B-it
+- Borrador DSpark del mismo autor: https://huggingface.co/rasyosef/gemma-4-E2B-it-dspark
+- Borrador MTP de Google: https://huggingface.co/google/gemma-4-E2B-it-assistant
 - Código de entrenamiento: https://github.com/rasyosef/train-dspark-draft-models
 - Librería speculators (vLLM): https://github.com/vllm-project/speculators
-- Dataset de entrenamiento Open PerfectBlend: https://huggingface.co/datasets/mlabonne/open-perfectblend
-- Dataset de evaluación speculator_benchmarks: https://huggingface.co/datasets/RedHatAI/speculator_benchmarks
-- Página oficial de Gemma 4 (Google DeepMind): https://deepmind.google/models/gemma/gemma-4/
-- Visión general de Gemma 4 para desarrolladores: https://ai.google.dev/gemma/docs/core
-- Model card de Gemma 4: https://ai.google.dev/gemma/docs/core/model_card_4
-- Informe técnico de Gemma 4: https://arxiv.org/html/2607.02770v2
+- Dataset de entrenamiento: https://huggingface.co/datasets/mlabonne/open-perfectblend
+- Benchmarks de referencia: https://huggingface.co/datasets/RedHatAI/speculator_benchmarks

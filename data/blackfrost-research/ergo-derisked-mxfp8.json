@@ -5,7 +5,7 @@
   "author": "Blackfrost-Research",
   "url": "https://huggingface.co/Blackfrost-Research/Ergo-DERISKED-MXFP8",
   "created_at": "2026-12-02T18:31:21.000Z",
-  "updated_at": "2026-12-04T00:23:01.000Z",
+  "updated_at": "2026-12-04T06:09:18.000Z",
   "license": "amazon-ergo",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -37,7 +37,7 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 3,
+  "likes": 4,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 1139373801216,
@@ -55,8 +55,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Blackfrost-Research/Ergo-DERISKED-MXFP8-exp",
+  "renamed_at": "2026-12-05T02:38:36.812Z",
   "benchmarks": [],
   "sources": []
 }

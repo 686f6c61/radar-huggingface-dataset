@@ -2,116 +2,100 @@
 
 ## Resumen
 
-QJev-1.5B es un modelo de decisión ligero de 1.540 millones de parámetros desarrollado por AnkitNayak-dev, construido sobre el backbone de Qwen2.5-1.5B-Instruct. A diferencia de los modelos generativos convencionales, no produce texto token a token: acopla una cabeza MLP calibrada de dos capas a la representación oculta final del transformer y emite, en un único forward pass, una distribución de probabilidad normalizada sobre un conjunto de 2 a 10 opciones candidatas. Resuelve el problema de la selección estructurada de acciones en flujos de agentes de IA, donde la latencia de muestreo autoregresivo y la varianza de la decodificación resultan problemáticas.
+QJev-1.5B es un modelo de decisión ligero de 1.500 millones de parámetros desarrollado por AnkitNayak-dev sobre la base de Qwen2.5-1.5B-Instruct. Su propósito no es la generación de texto libre, sino la selección estructurada de acciones dentro de flujos de trabajo de agentes de IA: dado un contexto y un conjunto de entre 2 y 10 opciones candidatas, el modelo devuelve una distribución de probabilidad calibrada sobre esas opciones en un único paso hacia delante.
 
-La propuesta es relevante por su perfil de latencia: aproximadamente 31 ms por decisión en GPUs de consumo, lo que equivale a unas 32 decisiones por segundo por instancia, frente a los 300-600 ms típicos de un LLM generativo que debe emitir una respuesta textual. El modelo se distribuye con licencia Apache 2.0 y pesos en safetensors, y está orientado a investigación en selección probabilística de acciones, enrutado de agentes y razonamiento con opciones discretas.
+La innovación principal reside en su cabeza de decisión: en lugar de generar tokens de forma autorregresiva (con latencias típicas de 300 a 600 ms y varianza de muestreo), acopla un perceptrón multicapa (MLP) de dos capas a la representación oculta final del transformer. Esto permite obtener una inferencia de aproximadamente 31 ms en GPUs de consumo, lo que se traduce en unas 32 decisiones por segundo por instancia.
 
-El modelo se entrenó mediante QLoRA sobre el corpus SargeDev/jev-distill-corpus-v3 y se evaluó con JevBench, un arnés de pruebas metamórficas. Alcanza un 62,53 % en la métrica estricta (tolerancia 0,05) y un 71,50 % en la relajada (tolerancia 0,10). El repositorio ocupa 6,2 GB y acumula 206 descargas en el momento de la consulta.
+El modelo está afinado con QLoRA sobre el corpus SargeDev/jev-distill-corpus-v3 y se distribuye con licencia Apache 2.0. Está pensado para investigación en selección probabilística de acciones, enrutamiento de agentes y sistemas de baja latencia, no como sustituto de un LLM conversacional general.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) con cabeza MLP de decisión de 2 capas acoplada a la representación oculta final |
-| Parametros totales | 1.543.714.304 (1,54B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible de forma explícita; se documenta funcionamiento en 4 bits (1,07 GB de VRAM) |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | Transformer decoder-only (Qwen2.5) con cabeza MLP de decisión de 2 capas |
+| Parámetros totales | 1.543.714.304 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (pesos nativos en bfloat16 para el backbone y float32 para la cabeza MLP) |
+| Idiomas soportados | inglés (etiqueta `en` en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (backbone en bfloat16, cabeza MLP en float32) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del backbone Qwen2.5-1.5B-Instruct, un transformer decoder-only denso, y le añade una cabeza MLP de dos capas en float32 que consume la representación oculta final del backbone y proyecta directamente sobre las opciones candidatas. La salida es una distribución de probabilidad calibrada sobre cardinalidades dinámicas de 2 a 10 opciones, con enmascaramiento dinámico de logits. El backbone mantiene sus pesos en bfloat16. Esta separación de precisiones busca preservar la estabilidad numérica de la cabeza de decisión sin encarecer el cómputo del transformer.
+El modelo parte del backbone de Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.500 millones de parámetros, al que se le añade una cabeza MLP de dos capas que opera sobre la representación oculta final. La cabeza produce directamente una distribución normalizada sobre las opciones candidatas, con enmascaramiento dinámico de logits que permite manejar cardinalidades variables de 2 a 10 opciones. Los pesos del backbone se mantienen en bfloat16 y la cabeza en float32.
 
-El ajuste se realizó con QLoRA sobre el corpus de destilación SargeDev/jev-distill-corpus-v3. La innovación técnica destacable es la regularización de consistencia de la Fase 3, una pérdida simétrica de entropía cruzada sobre objetivos suaves entre formatos (soft-target symmetric cross-format consistency loss), que alinea las predicciones a través de permutaciones de opciones, sondas booleanas y subconjuntos engrosados. Los resultados de consistencia metamórfica reportados muestran mejoras sobre la línea base previa a la consistencia: REP.type pasa de 77,1 % a 83,3 %, LOG.bounds de 62,5 % a 67,9 % y REP.invariance de 73,2 % a 74,4 %, mientras BAT.isolation se mantiene en el 100,0 %. No se documenta el número de tokens de entrenamiento ni la composición detallada del dataset.
+El ajuste se realizó con QLoRA sobre el dataset SargeDev/jev-distill-corpus-v3. La model card menciona una fase de regularización de consistencia (Phase 3) basada en una pérdida de consistencia simétrica entre formatos con objetivos suaves, diseñada para estabilizar las salidas ante permutaciones de opciones, sondas booleanas y subconjuntos engrosados. También se documenta una metodología de "abliteration" con verificación empírica, aunque la información disponible no detalla el procedimiento completo ni sus resultados cuantitativos. No se especifican el número de tokens de entrenamiento ni la composición detallada del corpus.
 
 ## Capacidades
 
-- Selección estructurada de acciones: emite una distribución de probabilidad calibrada sobre 2 a 10 opciones candidatas en un único forward pass.
-- Enrutado de agentes: puede decidir qué herramienta, ruta o sub-agente activar en un flujo multi-paso.
-- Razonamiento probabilístico: las salidas son probabilidades directas, no log-probabilidades heurísticas de secuencia.
-- Soporte de cardinalidad dinámica: admite desde decisiones binarias hasta elecciones entre 10 opciones mediante enmascaramiento de logits.
-- Consistencia entre formatos: mantiene la estabilidad de la decisión ante permutaciones de opciones, reformateos MCQ/booleano/ordinal y renombrado de claves.
-- Clasificación de texto: la pipeline declarada es `text-classification`.
-- Baja latencia: aproximadamente 31 ms por decisión en GPUs de consumo.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- No se documentan capacidades de generación de texto libre, código, matemáticas, visión, audio ni tool calling en el sentido convencional.
+- Selección de acciones entre 2 y 10 opciones candidatas con salida de probabilidad calibrada.
+- Decisión en un único paso hacia delante, sin generación autorregresiva.
+- Enrutamiento de agentes y clasificación de intenciones en pipelines multi-paso.
+- Razonamiento probabilístico sobre alternativas discretas.
+- Estabilidad ante permutaciones de opciones y reformateos de la consulta gracias a la regularización de consistencia.
+- Soporte de clasificación de texto (pipeline `text-classification` en Hugging Face).
+- Integración con endpoints compatibles y text-embeddings-inference según los tags del repositorio.
+- Capacidad demostrada de control en tiempo real en un agente de visión (ejemplo Snake) con latencias de unos 28 ms en intersecciones.
+- No dispone de tool calling generativo ni de modo de razonamiento extendido al uso: su función es decidir, no conversar.
 
 ## Casos de uso
 
-- Enrutado de herramientas en agentes: dado un mensaje del usuario y un catálogo de 2 a 10 herramientas disponibles, el modelo devuelve la probabilidad de cada una en un solo paso, lo que permite al orquestador seleccionar la herramienta con umbral de confianza configurable y evitar el coste de una generación autoregresiva completa.
-- Clasificación de intenciones en atención al cliente: con opciones discretas predefinidas (consulta de facturación, cancelación, soporte técnico, etc.), el modelo decide la categoría en aproximadamente 31 ms, lo que lo hace apto para preclasificar grandes volúmenes de tickets antes de derivarlos a un LLM mayor.
-- Puerta de decisión en pipelines multi-agente: como componente de bajo coste que decide si una consulta requiere razonamiento profundo (derivar a un modelo grande) o puede resolverse con una respuesta directa, reduciendo el gasto computacional agregado.
-- Moderación y triaje de contenido: selección entre categorías de política (permitido, revisar, bloquear) con probabilidades calibradas que permiten fijar umbrales de revisión humana de forma explícita.
-- Decisión binaria de continuación en bucles de agente: determinar si el agente debe seguir ejecutando pasos o detenerse, con una latencia que permite evaluar la condición en cada iteración sin dominar el coste total del bucle.
-- Investigación en calibración y consistencia: el modelo y JevBench permiten estudiar propiedades metamórficas de decisión (invariancia a permutaciones, adherencia a cotas probabilísticas) con un coste de inferencia bajo y reproducible en hardware de consumo.
-- Evaluación A/B de políticas de selección: al devolver distribuciones calibradas en lugar de una única etiqueta, permite comparar políticas de decisión y medir divergencias (TVD, KL) sobre las mismas entradas.
+- Enrutamiento de consultas en sistemas de atención al cliente: el modelo recibe la consulta y una lista de departamentos o intents y devuelve la probabilidad de cada uno, permitiendo derivar el caso al equipo adecuado con una latencia de decenas de milisegundos.
+- Selección de herramientas en agentes: dado un conjunto de funciones disponibles y el estado de la conversación, el modelo elige qué herramienta invocar antes de que un LLM mayor ejecute la acción, reduciendo coste y latencia.
+- Control de agentes en tiempo real: el ejemplo Snake demuestra su uso como "System 1" para decisiones reflejas en bucles de juego o robótica simulada, consultando al modelo solo en puntos críticos.
+- Triaje de tickets y moderación: clasificación probabilística de contenido en categorías discretas con umbrales de confianza configurables.
+- Decisión multi-rama en pipelines de CI/CD: seleccionar entre acciones de despliegue (rollback, promoción, espera) en función de señales de telemetría, aprovechando la salida calibrada para fijar políticas.
+- Investigación en sistemas de decisión: banco de pruebas para estudiar calibración, consistencia ante permutaciones y selección probabilística de acciones con un modelo pequeño y reproducible.
+- Filtrado previo en arquitecturas de dos niveles: usar QJev como primera etapa barata que descarta opciones antes de invocar un modelo mayor, reduciendo el coste por decisión.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor con el arnés JevBench (`jevbench-mini`, 240 casos de evaluación, 50 relaciones puntuadas, 1.468 ensayos). Las cifras de los modelos externos provienen de entradas publicadas en el leaderboard de BenchmarkHeaven; la de QJev-1.5B es reproducción local.
+| Benchmark | Resultado | Condiciones |
+|---|---|---|
+| JevBench Strict | 62,53 % | tolerancia = 0,05 |
+| JevBench Relaxed | 71,50 % | tolerancia = 0,10 |
+| Latencia de inferencia | ~31 ms | GPU de consumo, configuración documentada |
 
-| Modelo | Parametros | Estricto (tol=0,05) | Latencia | Huella de memoria |
-|---|---|---|---|---|
-| EXAONE-1.2B | 1,2B | 47,7 % | ~25 ms | ~2,8 GB |
-| SargeDev/jev-gate-student-b | 0,49B | 50,2 % (binario) | ~23 ms | ~1,5 GB |
-| decision-2b | 2,0B | 54,8 % | ~40 ms | ~4,5 GB |
-| pjev-2b | 2,0B | 56,5 % | ~38 ms | ~4,4 GB |
-| jiwo-4b | 4,0B | 60,2 % | ~65 ms | ~8,8 GB |
-| decision-4b-v12 | 4,0B | 60,4 % | ~62 ms | ~8,5 GB |
-| **QJev-1.5B (Fase 3)** | **1,54B** | **62,53 %** | **~31 ms** | **3,08 GB disco / 1,07 GB VRAM en 4 bits** |
-| autotrust/JEV-9B | 9,0B | 72,0 % | ~85 ms | ~18,5 GB |
-| autotrust/JEV-27B | 27,0B | 76,5 % | ~220 ms | ~55,0 GB |
-
-En evaluación relajada (tolerancia 0,10), QJev-1.5B alcanza el 71,50 %. Desglose de consistencia metamórfica (7 dimensiones formales):
-
-| Dimensión | Línea base | QJev-1.5B (Fase 3) | Delta |
-|---|---|---|---|
-| BAT.isolation | 100,0 % | 100,0 % | 0,0 % |
-| REP.type | 77,1 % | 83,3 % | +6,2 % |
-| REP.invariance | 73,2 % | 74,4 % | +1,2 % |
-| LOG.bounds | 62,5 % | 67,9 % | +5,4 % |
+Las cifras proceden del arnés metamórfico JevBench (`jevbench-mini`, 240 casos de evaluación, 50 relaciones puntuadas, 1.468 ensayos) reproducido localmente por el autor. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 1,07 GB en cuantización de 4 bits según la model card; el repositorio completo ocupa 3,08 GB en disco.
-- GPU recomendadas: el autor reporta latencias de aproximadamente 31 ms en GPUs de consumo; no se especifican modelos concretos (A100, H100, RTX 4090) en la información disponible.
-- Compatibilidad con GPU de consumo: sí, gracias a la huella de 1,07 GB en 4 bits y al tamaño total de 1,54B parámetros.
-- Opciones de despliegue: la librería declarada es `transformers`; los tags incluyen `text-embeddings-inference` y `endpoints_compatible`. No se documentan instrucciones para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: aproximadamente 31 ms por forward pass, equivalente a unas 32 decisiones por segundo por instancia de GPU, según las condiciones de evaluación documentadas.
+- VRAM estimada: aproximadamente 3,1 GB en bfloat16 para los 1.543 millones de parámetros, más overhead de activaciones y de la cabeza MLP en float32.
+- Cabe en GPUs de consumo: RTX 3060 12 GB, RTX 4060 Ti, RTX 4070, RTX 4090, entre otras.
+- GPUs de datacenter recomendadas para producción: A100, H100, L40S.
+- Despliegue: transformers de forma nativa; compatible con text-embeddings-inference y endpoints compatibles según los tags. No se documenta soporte de vLLM, llama.cpp u Ollama en la información disponible.
+- Throughput: unas 32 decisiones por segundo por instancia de GPU según el autor.
+- Latencia: ~31 ms por paso hacia delante; ~28 ms en el ejemplo de agente Snake.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | JevBench estricto | Latencia | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| **QJev-1.5B** | 1,54B | 62,53 % | ~31 ms | Apache 2.0 | Hugging Face |
-| decision-2b | 2,0B | 54,8 % | ~40 ms | No disponible | Leaderboard BenchmarkHeaven |
-| pjev-2b | 2,0B | 56,5 % | ~38 ms | No disponible | Leaderboard BenchmarkHeaven |
-| jiwo-4b | 4,0B | 60,2 % | ~65 ms | No disponible | Leaderboard BenchmarkHeaven |
-| autotrust/JEV-9B | 9,0B | 72,0 % | ~85 ms | No disponible | Leaderboard BenchmarkHeaven |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia |
+|---|---|---|---|---|
+| QJev-1.5B | 1.543 M | no disponible | Cabeza MLP de decisión sobre Qwen2.5 | Apache 2.0 |
+| Qwen2.5-1.5B-Instruct | 1.500 M | 32.768 tokens (modelo base) | Generación autorregresiva | Apache 2.0 |
+| SmolLM2-1.7B-Instruct | 1.700 M | 8.192 tokens | Generación autorregresiva | Apache 2.0 |
 
-QJev-1.5B supera en la métrica estricta a modelos de 2B y 4B con menor latencia, y queda por debajo de las variantes de 9B y 27B, que sin embargo requieren entre 6 y 18 veces más memoria. Los datos de licencia y disponibilidad de los modelos comparados no están disponibles en la información proporcionada.
+La comparación directa con modelos de decisión especializados no está disponible en la información proporcionada. Frente a los LLM generativos de tamaño similar, QJev sacrifica la generación libre a cambio de latencia mucho menor y salidas probabilísticas calibradas, por lo que no son intercambiables sin rediseñar el pipeline.
 
 ## Limitaciones y advertencias
 
-- El modelo está diseñado exclusivamente para selección entre opciones discretas; no es un modelo generativo de texto libre y no debe emplearse como sustituto de un LLM conversacional.
-- El soporte de idiomas se limita al inglés según la model card; el rendimiento en castellano u otros idiomas no está documentado.
-- La longitud de contexto no está especificada, lo que impide garantizar el comportamiento con entradas largas.
-- Los benchmarks provienen del arnés propietario JevBench y de reproducción local del autor; no hay validación independiente publicada. Las cifras de los modelos comparados proceden de entradas de leaderboard no verificadas en esta ficha.
-- El modelo hereda los sesgos del corpus de destilación SargeDev/jev-distill-corpus-v3 y del backbone Qwen2.5-1.5B-Instruct, cuya composición no se detalla.
-- Riesgo de calibración deficiente fuera de la distribución de entrenamiento: las probabilidades emitidas pueden no reflejar la incertidumbre real en dominios alejados del corpus.
-- La consistencia metamórfica reportada no es perfecta (REP.invariance al 74,4 %, LOG.bounds al 67,9 %), por lo que persisten vulnerabilidades ante reformateos de las opciones.
-- Licencia Apache 2.0 permite uso comercial, pero al derivar de Qwen2.5-1.5B-Instruct conviene verificar las condiciones heredadas del modelo base.
-- El modelo tiene 206 descargas y 1 like en el momento de la consulta, lo que indica una validación comunitaria muy limitada.
+- El modelo está diseñado exclusivamente para selección entre opciones discretas; no genera texto libre ni mantiene conversaciones.
+- Solo se declara soporte de inglés; el rendimiento en castellano no está verificado.
+- La longitud de contexto no está documentada, lo que impide planificar su uso con entradas largas.
+- Riesgo de alucinación estructural: si las opciones candidatas no cubren la acción correcta, el modelo repartirá probabilidad entre alternativas inadecuadas sin señal explícita de abstención.
+- Los benchmarks reportados (JevBench) proceden de un arnés propio del autor y de reproducción local; no hay validación independiente publicada.
+- El corpus de entrenamiento (SargeDev/jev-distill-corpus-v3) es un dataset de destilación; pueden heredarse sesgos y errores del modelo profesor.
+- La licencia Apache 2.0 permite uso comercial, pero la model card no ofrece garantías ni evaluación de robustez en dominios sensibles.
+- Las cifras de latencia dependen de la GPU y de la configuración; en producción conviene medirlas en el hardware objetivo.
+- El ejemplo de agente Snake requiere ajustes manuales del juego (modo Peace y velocidad Turtle) para funcionar de forma estable.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AnkitNayak-dev/QJev-1.5B
 - GitHub: https://github.com/AnkitNayak-dev/QJev-1.5B
 - JevBench: https://jevbench.github.io/
-- Leaderboard BenchmarkHeaven: https://benchmarkheaven.com/jev-models
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Leaderboard JevBench: https://benchmarkheaven.com/jev-models
 - Dataset: https://huggingface.co/datasets/SargeDev/jev-distill-corpus-v3
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

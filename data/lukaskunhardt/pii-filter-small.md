@@ -2,109 +2,110 @@
 
 ## Resumen
 
-pii-filter-small es un modelo de clasificación de tokens (token classification) especializado en la detección de información personal identificable (PII) en texto multilingüe. Lo desarrolla LukasKunhardt y se distribuye con licencia MIT. Su propósito es sustituir a modelos mucho más grandes en tareas de anonimización y redacción de datos, manteniendo una calidad de detección comparable a un coste computacional muy inferior. Emplea exactamente las 33 etiquetas de `openai/privacy-filter`, lo que permite reutilizar el código existente escrito para ese modelo.
+pii-filter-small es un modelo de clasificación de tokens especializado en la detección de información personal identificable (PII) en texto multilingüe. Lo desarrolla Lukas Kunhardt, investigador independiente, y se distribuye bajo licencia MIT. El modelo es una destilación de openai/privacy-filter: reproduce exactamente las 33 etiquetas de ese modelo, de modo que el código que funciona con privacy-filter a través de `transformers` es compatible con este, pero con 141 millones de parámetros en lugar de 1.400 millones.
 
-El modelo se ha obtenido por destilación (distillation) a partir de `openai/privacy-filter`, un modelo de 1.400 millones de parámetros, y cuenta con 140.654.241 parámetros, es decir, aproximadamente una décima parte. Se basa en la arquitectura ModernBERT, concretamente en el checkpoint `jhu-clsp/mmBERT-small`, y está pensado para ejecutarse en CPU con latencia baja: según el autor, el archivo int8 es unas diez veces más rápido que privacy-filter ejecutado mediante `transformers` (121 ms frente a 1.281 ms por cada 1.000 caracteres).
+La arquitectura es ModernBERT small, construida sobre el modelo base jhu-clsp/mmBERT-small, un encoder multilingüe con atención de contexto largo. El modelo resuelve un problema concreto: la detección y anonimización de datos personales en pipelines de procesamiento de texto, con un coste computacional muy inferior al de su modelo profesor. En CPU, el archivo int8 de 268 MB es aproximadamente seis veces más rápido que privacy-filter a través de `transformers` (202 ms frente a 1.281 ms por cada 1.000 caracteres).
 
-Es relevante ahora porque cubre una necesidad creciente de cumplimiento normativo (RGPD, anonimización previa al envío de datos a APIs de terceros, filtrado de logs) con un modelo pequeño, multilingüe (23 idiomas declarados) y desplegable en infraestructura modesta. No obstante, el propio autor advierte de que no supera a privacy-filter y de que los conjuntos de prueba son sintéticos.
+Es relevante ahora porque ofrece una alternativa ligera y desplegable en navegador (transformers.js) o en CPU para tareas de privacidad y cumplimiento normativo, con 24 idiomas soportados y compatibilidad directa con Presidio y LLM Guard. El modelo fue creado el 22 de noviembre de 2026 y actualizado al día siguiente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT, base `jhu-clsp/mmBERT-small`) |
-| Parámetros totales | 140.654.241 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (ventana de entrenamiento y prueba; el código del repo lee en ventanas de 512) |
-| Tipos de cuantización | int8 (archivo ONNX `onnx/model_int8.onnx`); pesos PyTorch en safetensors |
-| Idiomas soportados | en, de, fr, es, it, nl, pt, sv, da, no, fi, pl, cs, ro, tr, ru, ar, hi, ja, zh, ko, id |
+| Arquitectura | ModernBERT (encoder transformer), destilado de openai/privacy-filter |
+| Parametros totales | 140.654.241 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (ventana de entrenamiento y prueba; textos largos se procesan en ventanas de 512 tokens) |
+| Tipos de cuantizacion | int8 (solo la tabla de embeddings en `onnx/model_quantized.onnx`), fp32 (`onnx/model.onnx`), PyTorch nativo |
+| Idiomas soportados | en, de, fr, es, it, nl, pt, sv, da, no, fi, pl, cs, ro, tr, ru, ar, hi, ja, zh, ko, id (24 idiomas) |
 | Licencia | MIT |
-| Formato de pesos | safetensors, ONNX (int8) |
+| Formato de pesos | safetensors, ONNX (fp32 e int8) |
+| Modelo base | jhu-clsp/mmBERT-small |
+| Pipeline | token-classification |
+| Etiquetas | 33 etiquetas BIOES en 8 categorias: account_number, private_address, private_date, private_email, private_person, private_phone, private_url, secret |
+| Tamano del repo | 1.9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder Transformer de tipo ModernBERT, inicializado desde `jhu-clsp/mmBERT-small`, una variante multilingüe de ModernBERT. La cabeza de salida es de clasificación de tokens con 33 etiquetas en esquema BIOES: ocho categorías (`account_number`, `private_address`, `private_date`, `private_email`, `private_person`, `private_phone`, `private_url`, `secret`), cada una con prefijos B-, I-, E- y S-, más la etiqueta O. La lectura de etiquetas se realiza por argmax por token y posterior unión de spans BIOES.
+El modelo es un encoder transformer ModernBERT de 141 millones de parámetros, destilado del modelo profesor openai/privacy-filter (1.400 millones de parámetros). Emplea un esquema de etiquetado BIOES (Begin, Inside, End, Single) con 33 etiquetas que cubren ocho categorías de PII: números de cuenta (bancarios, tarjetas, identificadores, pasaportes y números fiscales), direcciones privadas, fechas privadas, correos electrónicos, personas (incluidos nombres de usuario), teléfonos, URLs (incluidas direcciones IP) y secretos (contraseñas, claves de API). Desde la versión 1.0.4, el `config.json` renombra las clases E- y S- como I- y B- para que el pipeline devuelva entidades completas; los nombres originales se conservan en `bioes_id2label`.
 
-El entrenamiento se hizo por destilación a partir de `openai/privacy-filter`. El autor fija los conjuntos de prueba, el mapeo de etiquetas y una puerta de calidad (gate) antes de entrenar, y documenta el proceso en el directorio `rules/` del repositorio. La puerta tenía cuatro condiciones: calidad y velocidad se superaron, pero el archivo int8 perdió 0,018 de F1 de caracteres medio frente a los pesos PyTorch, por encima del límite de 0,01 fijado, por lo que los pesos safetensors son el archivo principal y el int8 es opcional. No se detalla en la información disponible el volumen de tokens de entrenamiento ni la composición exacta del dataset de destilación.
+El entrenamiento se realizó mediante destilación a partir de openai/privacy-filter, usando los conjuntos de datos nvidia/Nemotron-PII, gretelai/synthetic_pii_finance_multilingual, DataikuNLP/kiji-pii-training-data, ai4privacy/pii-masking-300k y piimb/pii-masking-benchmark. Los textos se procesan en ventanas de 512 tokens, tanto en entrenamiento como en prueba. No se dispone de información sobre el número exacto de tokens de entrenamiento ni sobre el uso de RLHF o DPO. La exportación ONNX cuantizada a int8 aplica la cuantización únicamente a la tabla de embeddings; en 242 textos de desarrollo, las salidas PyTorch y ONNX coinciden en el 100 % y el 99,93 % de los tokens respectivamente.
 
 ## Capacidades
 
-- Detección de PII en texto multilingüe con ocho categorías: números de cuenta/tarjeta/identificación/pasaporte/fiscales, direcciones, fechas, correos electrónicos, personas y nombres de usuario, teléfonos, URLs e IPs, y secretos (contraseñas, PINs, claves de API).
-- Clasificación de tokens con etiquetas BIOES compatibles con `openai/privacy-filter`, lo que permite reutilizar código existente.
-- Procesamiento por ventanas de 512 tokens mediante la función `read()` del repositorio para textos largos.
-- Inferencia en CPU con el archivo int8 ONNX mediante ONNX Runtime.
-- Soporte de 23 idiomas declarados, incluyendo lenguas europeas, árabe, hindi, japonés, chino, coreano e indonesio.
-- No dispone de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni capacidades de agente: es exclusivamente un modelo de etiquetado.
+- Detección de información personal identificable en texto multilingüe con 33 etiquetas BIOES.
+- Clasificación de tokens con fronteras de entidad a nivel de carácter (inicio y fin).
+- Soporte de 24 idiomas, incluidos inglés, alemán, francés, español, italiano, neerlandés, portugués, sueco, danés, noruego, finés, polaco, checo, rumano, turco, ruso, árabe, hindi, japonés, chino, coreano e indonesio.
+- Compatibilidad directa con el pipeline `token-classification` de `transformers`.
+- Exportación ONNX para inferencia en CPU y en navegador mediante transformers.js (`dtype: "q8"`).
+- Integración con Presidio como modelo NER para inglés, alemán, francés y español.
+- Integración probada como reconocedor del escáner Anonymize de LLM Guard (PyTorch y ONNX).
+- Procesamiento de textos largos mediante ventanas de 512 tokens con la función `read()` del código auxiliar.
+- No dispone de tool calling, function calling, capacidades de agente, visión, audio ni modo de razonamiento extendido; es un modelo exclusivamente de clasificación de tokens.
 
 ## Casos de uso
 
-- Anonimización previa al envío de datos a APIs de terceros: el modelo detecta nombres, correos, teléfonos y secretos en el texto del usuario antes de reenviarlo a un LLM externo, reduciendo la exposición de PII con una latencia de 121 ms por 1.000 caracteres en CPU.
-- Filtrado de logs y trazas de aplicación: se puede ejecutar sobre flujos de logs para enmascarar claves de API, contraseñas y direcciones IP antes de almacenarlos o enviarlos a un sistema de observabilidad, gracias a su bajo coste y a la categoría `secret`.
-- Cumplimiento del RGPD en pipelines de datos: integrado como etapa de preprocesado en un ETL, redacta PII en documentos antes de persistirlos o de usarlos para análisis, con soporte para 23 idiomas.
-- Redacción de documentos en atención al cliente: permite enmascarar datos personales en transcripciones de conversaciones multi-turno, procesando el texto por ventanas de 512 tokens con la función `read()`.
-- Preprocesado para datasets de entrenamiento: elimina PII de corpus sintéticos o reales antes de entrenar otros modelos, con la ventaja de que las etiquetas coinciden con las de `openai/privacy-filter` y el código de integración es reutilizable.
-- Despliegue en entornos con recursos limitados: al caber en CPU y en GPU de consumo, puede ejecutarse en el propio dispositivo (edge) o en servidores sin GPU para tareas de redacción en tiempo real.
-- Moderación y revisión de contenido generado: detecta secretos y datos personales en salidas de modelos generativos antes de mostrarlas al usuario final.
+- Anonimización en pipelines de cumplimiento (RGPD): el modelo detecta nombres, correos, teléfonos y direcciones en textos multilingües y permite sustituirlos por marcadores antes de almacenar o enviar datos a terceros. Su ventana de 512 tokens y el procesamiento por ventanas permiten tratar documentos completos.
+- Integración con Presidio para redacción automática: mediante el archivo `presidio/pii_filter_small.yaml`, el modelo actúa como NER de Presidio para inglés, alemán, francés y español, combinándose con los reconocedores regex propios de Presidio para cubrir patrones estructurados.
+- Filtrado de PII en registros de aplicaciones y logs: al ser un modelo de 141 millones de parámetros con versión int8 de 268 MB, puede ejecutarse en CPU junto al servicio de logging para eliminar datos personales antes de persistirlos.
+- Protección de datos en el navegador: con transformers.js y `dtype: "q8"`, el modelo se ejecuta del lado del cliente para detectar PII en formularios o textos antes de enviarlos al servidor, sin coste de infraestructura.
+- Preprocesamiento para entrenamiento de modelos: limpieza de datasets que contienen información personal antes de usarlos en ajuste fino, reduciendo el riesgo de memorización de datos sensibles.
+- Detección de secretos en repositorios y documentación: la categoría `secret` cubre contraseñas y claves de API, lo que permite integrar el modelo en revisiones de código o pipelines de CI para alertar sobre credenciales expuestas.
+- Moderación y revisión de contenido generado: verificación de que las salidas de un LLM no incluyen datos personales reales antes de mostrarlas al usuario.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados por el autor se miden sobre cuatro conjuntos de prueba sintéticos: ai4privacy/pii-masking-300k (1.200 documentos, 6 idiomas), nvidia/Nemotron-PII (1.000, inglés), DataikuNLP/kiji-pii-training-data (900, 6 idiomas) y gretelai/synthetic_pii_finance_multilingual (1.050, 7 idiomas).
+Datos de la model card sobre cuatro conjuntos de prueba públicos (4.150 documentos en 8 idiomas): validación de ai4privacy/pii-masking-300k y splits de test de Nemotron-PII, Kiji y Gretel finance. La F1 de carácter evalúa cada carácter como personal o no, independientemente de la categoría; la F1 de span exige coincidencia de inicio, fin y categoría.
 
-F1 de caracteres:
+| Modelo | ai4privacy | Nemotron | Kiji | Gretel | F1 caracter medio | F1 span medio |
+|---|---|---|---|---|---|---|
+| pii-filter-small, PyTorch (semilla 43) | 0,929 | 0,817 | 0,830 | **0,661** | 0,809 | 0,538 |
+| pii-filter-small, `onnx/model_quantized.onnx` | 0,924 | **0,823** | **0,844** | 0,649 | 0,810 | 0,530 |
+| privacy-filter, decodificador oficial `opf` | **0,952** | **0,823** | 0,832 | 0,637 | **0,811** | **0,601** |
+| privacy-filter vía `transformers` (argmax) | 0,868 | 0,696 | 0,737 | 0,606 | 0,726 | 0,471 |
 
-| Modelo | ai4privacy | Nemotron | Kiji | Gretel | Media |
-|---|---|---|---|---|---|
-| pii-filter-small (seed 43) | 0,929 | 0,817 | 0,830 | 0,661 | 0,809 |
-| pii-filter-small, media de 3 seeds | 0,931 | 0,813 | 0,833 | 0,660 | 0,809 |
-| pii-filter-small, int8 ONNX | 0,915 | 0,791 | 0,815 | 0,645 | 0,791 |
-| privacy-filter, decodificador oficial `opf` | 0,952 | 0,823 | 0,832 | 0,637 | 0,811 |
-| privacy-filter vía `transformers` (argmax) | 0,868 | 0,696 | 0,737 | 0,606 | 0,726 |
-
-F1 de spans:
-
-| Modelo | ai4privacy | Nemotron | Kiji | Gretel | Media |
-|---|---|---|---|---|---|
-| pii-filter-small (seed 43) | 0,735 | 0,613 | 0,374 | 0,429 | 0,538 |
-| pii-filter-small, int8 ONNX | 0,686 | 0,583 | 0,352 | 0,388 | 0,502 |
-| privacy-filter, decodificador oficial `opf` | 0,883 | 0,661 | 0,397 | 0,465 | 0,601 |
-| privacy-filter vía `transformers` (argmax) | 0,735 | 0,471 | 0,327 | 0,353 | 0,471 |
-
-Velocidad sobre 50 documentos Nemotron con 3 hilos de CPU: int8 ONNX 121 ms por 1.000 caracteres, pesos PyTorch 225 ms, privacy-filter vía `opf` 16.894 ms.
+Tiempo de CPU en 50 documentos Nemotron con 3 hilos, en ms por 1.000 caracteres: int8 202, `onnx/model.onnx` 231, PyTorch 225. El modelo no supera a privacy-filter en términos globales: gana en Gretel, pierde en ai4privacy y sus fronteras de span son peores en todos los conjuntos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 140,7 millones de parámetros en fp32 los pesos ocupan unos 0,56 GB, y en int8 aproximadamente 0,14 GB.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria libre es suficiente; el modelo está diseñado principalmente para CPU.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (por ejemplo, RTX 3060, RTX 4060, RTX 4090) y también en CPU.
-- Opciones de despliegue: `transformers` (pipeline de token-classification), ONNX Runtime con `onnx/model_int8.onnx`, y la función `read()` del repositorio para textos largos. No se mencionan vLLM, llama.cpp ni TGI, que no aplican a un encoder de clasificación.
-- Latencia y throughput: 121 ms por 1.000 caracteres con int8 ONNX y 225 ms con PyTorch, ambos con 3 hilos de CPU; cifras de throughput en GPU no disponibles.
+- VRAM estimada: inferior a 1 GB en fp32 para los 141 millones de parámetros; el archivo ONNX int8 ocupa 268 MB y el fp32 563 MB.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en RTX 3060, RTX 4090, A100 o H100, aunque su diseño está optimizado para CPU.
+- Cabe en cualquier GPU consumer e incluso en CPU sin GPU dedicada; el caso de uso principal es la inferencia en CPU.
+- Opciones de despliegue: `transformers` (pipeline de token-classification), ONNX Runtime, transformers.js en navegador, Presidio, LLM Guard.
+- Latencia y throughput: 202 ms por 1.000 caracteres en CPU con int8 y 3 hilos; 225 ms en PyTorch; 231 ms con ONNX fp32. Aproximadamente seis veces más rápido que privacy-filter vía `transformers` en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | F1 caracteres medio | F1 spans medio | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| pii-filter-small | 140,7 M | 512 tokens | 0,809 | 0,538 | MIT | Hugging Face |
-| openai/privacy-filter | 1.400 M | no disponible | 0,811 (con `opf`) | 0,601 (con `opf`) | no disponible en la información | Hugging Face |
-| privacy-filter vía `transformers` | 1.400 M | no disponible | 0,726 | 0,471 | no disponible en la información | Hugging Face |
+| Modelo | Parametros | Contexto | F1 caracter medio | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| pii-filter-small | 141 M | 512 tokens | 0,809 | MIT | Hugging Face, ONNX, transformers.js |
+| openai/privacy-filter | 1.400 M | no disponible | 0,811 (decodificador `opf`) | no disponible en la informacion | Hugging Face, paquete `opf` |
+| jhu-clsp/mmBERT-small (base) | 141 M | no disponible | no aplica (modelo base) | no disponible en la informacion | Hugging Face |
 
-No se dispone de datos de otros modelos comparables de detección de PII en la información proporcionada.
+La comparación principal es con openai/privacy-filter: pii-filter-small iguala prácticamente la F1 de carácter media (0,809 frente a 0,811) con una décima parte de los parámetros, pero obtiene peor F1 de span (0,538 frente a 0,601), lo que indica fronteras de entidad menos precisas. Frente a privacy-filter leído por argmax en `transformers`, el modelo pequeño es claramente superior (0,809 frente a 0,726), aunque la comparación justa es con el decodificador Viterbi oficial de privacy-filter.
 
 ## Limitaciones y advertencias
 
-- No se ha probado en notas clínicas, en idiomas fuera de los ocho idiomas de prueba ni en datos reales; los cuatro conjuntos de prueba son sintéticos.
-- El autor reconoce que no supera a privacy-filter: gana en Gretel pero pierde en ai4privacy, y sus límites de span son peores en todos los conjuntos.
-- Los números con espacios largos presentan problemas según las pruebas del propio autor (la descripción de esta limitación queda truncada en la información disponible).
-- El archivo int8 pierde 0,018 de F1 de caracteres medio frente a los pesos PyTorch, por encima del umbral de 0,01 fijado en la puerta de calidad; úsese con cautela cuando la precisión sea crítica.
-- `aggregation_strategy="simple"` de `transformers` no interpreta las etiquetas E- y S- y divide spans; es necesario unir manualmente los tokens BIOES o usar la función `read()` del repositorio.
-- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de falsos positivos y negativos en la detección; no se han publicado métricas de sesgo.
-- Licencia MIT: permite uso comercial, pero el modelo deriva de `openai/privacy-filter` y no está afiliado a OpenAI; conviene revisar las condiciones del modelo base.
-- Para producción, validar sobre datos reales del dominio antes de confiar en la redacción automática.
+- No es un modelo de OpenAI ni está afiliado a OpenAI; es una destilación independiente de openai/privacy-filter.
+- Las fronteras de span son menos precisas que las del modelo profesor (F1 de span 0,538 frente a 0,601), lo que puede provocar que se incluyan palabras vecinas o el punto final en una entidad.
+- En la integración con Presidio, los spans pueden crecer por alineación con tokens de spaCy; el autor solo verificó una frase por idioma.
+- El rendimiento varía según el dominio: es peor que privacy-filter en ai4privacy y mejor en Gretel, por lo que conviene evaluarlo en el dominio objetivo antes de producción.
+- Riesgo de alucinación y falsos positivos en la clasificación de entidades, especialmente en textos con formatos atípicos o idiomas con menos representación en los datos de entrenamiento.
+- La ventana de contexto es de 512 tokens; los textos más largos requieren segmentación en ventanas, lo que puede partir entidades en los límites.
+- No se han publicado datos sobre sesgos demográficos o lingüísticos específicos; el comportamiento en variedades dialectales o jerga no está documentado.
+- La licencia MIT permite uso comercial, pero el modelo se distribuye sin garantías y el autor no ofrece soporte ni compromiso de mantenimiento.
+- El modelo no realiza anonimización por sí mismo: solo detecta entidades; la sustitución o redacción debe implementarse con Presidio, LLM Guard u otra herramienta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/LukasKunhardt/pii-filter-small
-- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
-- Modelo de referencia: https://huggingface.co/openai/privacy-filter
-- Resultados detallados: RESULTS.md en el repositorio del modelo
-- Reglas y mapeo de etiquetas: directorio `rules/` del repositorio del modelo
-- Código de lectura por ventanas: directorio `code/` del repositorio del modelo
+- Repositorio de código en GitHub: https://github.com/lukaskunhardt/pii-filter-small
+- Modelo profesor openai/privacy-filter: https://huggingface.co/openai/privacy-filter
+- Modelo base jhu-clsp/mmBERT-small: https://huggingface.co/jhu-clsp/mmBERT-small
+- Documentación de transformers.js: https://huggingface.co/docs/transformers.js
+- Presidio: https://github.com/data-privacy-stack/presidio
+- Dataset nvidia/Nemotron-PII: https://huggingface.co/datasets/nvidia/Nemotron-PII
+- Dataset gretelai/synthetic_pii_finance_multilingual: https://huggingface.co/datasets/gretelai/synthetic_pii_finance_multilingual
+- Dataset DataikuNLP/kiji-pii-training-data: https://huggingface.co/datasets/DataikuNLP/kiji-pii-training-data
+- Dataset ai4privacy/pii-masking-300k: https://huggingface.co/datasets/ai4privacy/pii-masking-300k
+- Dataset piimb/pii-masking-benchmark: https://huggingface.co/datasets/piimb/pii-masking-benchmark

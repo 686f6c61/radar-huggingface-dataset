@@ -5,7 +5,7 @@
   "author": "Naitives",
   "url": "https://huggingface.co/Naitives/typology",
   "created_at": "2026-01-28T15:22:59.000Z",
-  "updated_at": "2026-11-27T15:31:37.000Z",
+  "updated_at": "2026-12-01T16:22:14.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -14,7 +14,7 @@
   "tags": [
     "region:us"
   ],
-  "likes": 1,
+  "likes": 0,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

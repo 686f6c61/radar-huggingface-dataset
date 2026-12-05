@@ -2,90 +2,103 @@
 
 ## Resumen
 
-GPTTrace v8s 1B MLX int8 es una conversión no oficial del detector de texto generado por IA `nakas/gpttrace-v8s-1b`, publicada por el usuario AdeelK93. El modelo original lo desarrolla Andrew Nakas dentro del proyecto GPTTrace y se distribuye como un clasificador de texto basado en ModernBERT con 1.031.267.330 parámetros. Esta variante concreta cuantiza a int8 los pesos de las capas lineales del encoder y de los embeddings, manteniendo en FP16 las activaciones, las capas de normalización y la cabeza de scoring.
+GPTTrace v8s 1B MLX INT8 es una conversión cuantizada a 8 bits del detector de texto generado por IA GPTTrace v8s, desarrollado originalmente por Andrew Nakas. El modelo base es un fine-tuning de Ettin-1B, el encoder de JHU CLSP, y esta adaptado para ejecutarse en Apple Silicon mediante el framework MLX. El repositorio lo publica AdeelK93 como conversión no oficial bajo licencia CC BY-SA 4.0.
 
-La relevancia de esta versión es práctica: reduce el peso del repositorio a 1,1 GB y permite ejecutar el detector en local sobre Apple Silicon mediante la librería MLX, sin depender de infraestructura de GPU. El autor documenta que la deriva numérica frente a FP16 es mínima (cambio máximo de 0,000830 en 23 textos sintéticos de comparación), aunque advierte de que esa métrica mide acuerdo numérico, no precisión real del detector.
+La tarea del modelo es clasificación binaria de texto: recibe un documento y devuelve una puntuación que indica si el texto ha sido generado por un modelo de lenguaje, junto con la decisión respecto a un umbral fijo. No es un modelo generativo ni un asistente conversacional; es un clasificador de una sola pasada sobre la secuencia de entrada.
 
-Se trata de un modelo de clasificación, no de generación: recibe un texto y devuelve una puntuación orientada a determinar si fue escrito por un humano o por un modelo de lenguaje. Conserva la normalización original, el tokenizador, el límite de 512 tokens y el umbral de margen de logit de 9,3 del modelo base. Los textos cortos se consideran poco fiables y esta variante no ha sido recalibrada.
+Es relevante porque ofrece una alternativa ligera (1,10 GB de pesos) para detección de contenido sintético en local sobre hardware Apple, con un contexto de hasta 7.999 tokens y una estabilidad numérica validada frente a la versión FP16. La contrapartida es que el autor advierte explícitamente de que no debe confiarse en los resultados para textos de menos de unas 150 palabras y de que esta variante no se ha recalibrado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer), clasificador de texto |
+| Arquitectura | Transformer encoder (ModernBERT, base Ettin-1B) con cabeza de clasificación |
 | Parametros totales | 1.031.267.330 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (límite del modelo original) |
-| Tipos de cuantizacion | int8 affine, group_size 64, en capas lineales del encoder y embeddings; activaciones, normas y cabeza de scoring en FP16 |
-| Idiomas soportados | inglés (en) |
-| Licencia | CC BY-SA 4.0 |
-| Formato de pesos | safetensors (librería MLX) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 7.999 tokens (incluyendo tokens especiales); error a partir de 8.000 |
+| Tipos de cuantizacion | INT8 afín con grupos de 64 en lineales del encoder y embeddings; normas y cabeza de scoring en FP16; mean pooling acumulado en FP32 |
+| Idiomas soportados | en (inglés) |
+| Licencia | CC BY-SA 4.0 (conversión no oficial) |
+| Formato de pesos | safetensors (MLX), repositorio de 1,1 GB; pesos de 1,10 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un encoder ModernBERT de aproximadamente 1.000 millones de parámetros, adaptado como clasificador binario o de scoring para detección de texto generado por IA. La arquitectura sigue el patrón de un transformer encoder con atención bidireccional, orientado a representaciones contextuales del texto completo de entrada en lugar de a la generación autorregresiva. La cabeza de clasificación produce una puntuación que se compara con un umbral de margen de logit fijado en 9,3.
+El modelo base es Ettin-1B de JHU CLSP, un encoder de la familia ModernBERT con 1.031 millones de parámetros. Sobre esa base, el autor original (Andrew Nakas / GPTTrace) realizó un fine-tuning para la tarea de detección de texto generado por IA, que produce una puntuación a partir de un margen de logits de 9,3 y una decisión binaria respecto a un umbral. La conversión MLX cuantiza a 8 bits los pesos lineales y de embedding con grupos afines de tamaño 64, mantiene las capas de normalización y la cabeza de scoring en FP16 y acumula el mean pooling en FP32 para preservar la estabilidad numérica.
 
-Esta variante no introduce cambios arquitectónicos: es una conversión de pesos a MLX con cuantización affine de 8 bits y tamaño de grupo 64 aplicada a las matrices lineales y a los embeddings, dejando en FP16 las activaciones, las capas de normalización y la cabeza de scoring. El autor no documenta en la información disponible detalles sobre el corpus de entrenamiento del modelo base, el número de tokens utilizados, la composición del dataset ni si hubo fases de ajuste fino con RLHF o DPO. Tampoco se especifican innovaciones técnicas adicionales más allá de la propia cuantización y del script de scoring incluido en el repositorio.
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; esos datos no aparecen en la model card. La innovación técnica destacable de esta variante es la propia cuantización INT8 para MLX, cuya benchmark frente a FP16 sobre 23 textos sintéticos reporta una diferencia máxima de puntuación de 0,000830 sin cambios en las decisiones de umbral, si bien esa medición es anterior a las correcciones de entrada completa y pooling.
 
 ## Capacidades
 
-- Clasificación de texto orientada a detectar contenido generado por IA, devolviendo una puntuación y una decisión basada en umbral.
-- Procesamiento de entradas de hasta 512 tokens con la normalización y el tokenizador originales del modelo base.
-- Ejecución local en Apple Silicon mediante MLX, con un script de scoring propio (`gpttrace.py`) incluido en el repositorio.
-- Inferencia en precisión mixta int8/FP16 con deriva numérica documentada frente a la versión FP16.
-- No soporta tool calling ni function calling: es un clasificador, no un modelo conversacional.
-- No soporta agentes ni razonamiento multi-step.
-- Capacidades multilingües limitadas al inglés.
-- No dispone de modo thinking, visión ni audio.
+- Clasificación de texto: asigna una puntuación de "probabilidad de ser generado por IA" y una decisión binaria según umbral.
+- Detección sobre documentos largos: procesa la entrada completa hasta 7.999 tokens, incluyendo tokens especiales.
+- Salida estructurada: devuelve JSON con la puntuación de IA, la decisión de umbral, el recuento de tokens y el tiempo de inferencia.
+- Procesamiento por lotes: la validación cubre lotes con padding.
+- Ejecución local en Apple Silicon mediante MLX y el script `gpttrace.py` del repositorio.
+- Modos de uso: puntuación de texto directo, lectura de fichero UTF-8 (`--file`) y modo interactivo con el modelo cargado (`--interactive`).
+- No soporta tool calling, function calling, razonamiento multi-paso ni generación de texto.
+- No tiene capacidades multimodales (visión, audio) ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Filtrado de contenido en plataformas editoriales: el modelo puede puntuar textos recibidos y marcar aquellos con alta probabilidad de haber sido generados por IA antes de su publicación, usando el umbral de 9,3 para decisiones automáticas y revisión humana en la zona gris.
-- Moderación de foros y comunidades: integrado como paso previo en un pipeline de moderación, permite detectar aportaciones sintéticas masivas y priorizar la revisión manual de los casos dudosos.
-- Análisis de integridad académica: como señal adicional (nunca como prueba única) en la revisión de entregas, aprovechando que el modelo está pensado para textos de hasta 512 tokens y funciona mejor con fragmentos sustanciales.
-- Auditoría de datasets: puntuar grandes volúmenes de texto para estimar la proporción de contenido sintético antes de usar un corpus en entrenamiento, ejecutando el modelo en local sobre Apple Silicon sin coste de API.
-- Investigación sobre detección de IA: servir como referencia cuantizada para reproducir experimentos de detección, comparar la versión int8 con la FP16 y medir el impacto de la cuantización en las decisiones del clasificador.
-- Despliegue en estaciones de trabajo sin GPU dedicada: al ocupar 1,1 GB en disco y ejecutarse con MLX, encaja en portátiles y equipos de sobremesa con chip Apple para tareas de scoring por lotes.
-- Prototipado de herramientas antiplagio o anti-bot: permite validar rápidamente una idea de producto basada en detección de texto sintético antes de invertir en infraestructura o en el modelo original completo.
+- Moderación de contenido en foros y comunidades: puntuar publicaciones antes de su publicación para marcar posibles textos generados por IA y derivarlos a revisión humana, aprovechando que el modelo cabe en 1,1 GB y se ejecuta en local sin enviar datos a terceros.
+- Detección en pipelines editoriales: integrar el script `gpttrace.py score --file` en un paso de CI o en un pre-commit hook que marque documentos sospechosos antes de aceptar un pull request de contenido.
+- Análisis forense de documentación: procesar informes o artículos de hasta 7.999 tokens completos para obtener una puntuación con recuento de tokens y tiempo de inferencia registrables en un informe de auditoría.
+- Investigación sobre detección de texto sintético: usar la variante INT8 como referencia ligera frente a FP16 para estudiar el impacto de la cuantización en las puntuaciones, dado que la benchmark reporta diferencias por debajo de 0,001.
+- Filtrado previo en datasets de entrenamiento: aplicar el clasificador por lotes sobre corpus de texto para separar muestras potencialmente sintéticas antes de un proceso de curación, con la cautela de que el autor desaconseja fiarse de textos cortos.
+- Herramientas de escritorio para macOS: empaquetar el modelo en una aplicación nativa de Apple Silicon que evalúe textos del portapapeles o de ficheros locales, gracias al soporte de MLX y al reducido tamaño de pesos.
+- Verificación en flujos de atención al cliente: comprobar mensajes entrantes de cierta longitud para detectar respuestas automatizadas no declaradas, siempre que el texto supere el umbral de ~150 palabras recomendado por el autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor únicamente documenta una comparación numérica frente a la versión FP16: en 23 textos sintéticos de comparación, el cambio máximo de puntuación fue de 0,000830 y no se modificó ninguna decisión calibrada por umbral. Esa métrica mide acuerdo numérico entre precisiones, no precisión del detector. Los detalles completos están en `quantization-benchmark.json` y `quantization-benchmark.md` del repositorio.
+La model card no publica resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni métricas de detección como AUROC o exactitud). Solo se documentan pruebas de validación internas:
+
+| Prueba | Resultado |
+|---|---|
+| Diferencia máxima de puntuación INT8 vs FP16 (23 textos sintéticos) | 0,000830 |
+| Cambios en decisiones de umbral (misma prueba) | 0 |
+| Pruebas de contexto (27, 600, 1.024 y 7.999 tokens) | Superadas (manejo de entrada y estabilidad numérica) |
+| Rechazo a 8.000 tokens | Verificado |
+| Lotes con padding | Verificado |
+
+No se han publicado resultados de benchmarks de precisión de detección en la información disponible. Las pruebas de contexto validan el manejo de entrada y la estabilidad numérica, no la exactitud sobre documentos largos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido habitual; el modelo está pensado para MLX sobre memoria unificada de Apple Silicon. El repositorio ocupa 1,1 GB, por lo que la huella en memoria es del orden de 1-2 GB según el lote y los buffers de activación.
-- GPU recomendadas: chips Apple Silicon (series M1, M2, M3, M4 y posteriores) con MLX. No se documentan requisitos para GPU NVIDIA o AMD en esta variante.
-- ¿Cabe en GPU de consumo? Sí, en el ecosistema Apple Silicon; para GPUs NVIDIA no se proporciona una ruta de despliegue en esta conversión.
-- Opciones de despliegue: MLX con el script incluido (`uv run python gpttrace.py score --model . --text "..."`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI para esta variante.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/unified memory estimada: en torno a 1,1-1,5 GB para los pesos más overhead de activaciones; el repositorio ocupa 1,1 GB.
+- Hardware objetivo: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) mediante MLX; no está pensado para GPU NVIDIA ni CUDA.
+- Cabe holgadamente en cualquier Mac con Apple Silicon, incluso con 8 GB de memoria unificada.
+- Despliegue: script `gpttrace.py` del repositorio ejecutado con `uv`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que el formato es MLX y la tarea es clasificación, no generación.
+- Latencia y throughput: no disponibles; la salida JSON incluye el tiempo de inferencia medido en cada ejecución, pero no se publican cifras de referencia.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| AdeelK93/gpttrace-v8s-1b-mlx-int8 | 1.031.267.330 | 512 tokens | safetensors MLX int8/FP16 | CC BY-SA 4.0 | Conversión no oficial, cuantizada, para Apple Silicon |
-| AdeelK93/gpttrace-v8s-1b-mlx-fp16 | no disponible en la información | 512 tokens | safetensors MLX FP16 | CC BY-SA 4.0 | Versión de referencia en FP16 del mismo autor de la conversión |
-| nakas/gpttrace-v8s-1b | no disponible en la información | 512 tokens | no disponible | no disponible | Modelo original de Andrew Nakas / GPTTrace |
+| GPTTrace v8s 1B MLX INT8 (este) | 1.031 M | 7.999 tokens | MLX safetensors INT8 | CC BY-SA 4.0 | Conversión no oficial, solo Apple Silicon |
+| GPTTrace v8s 1B MLX FP16 | 1.031 M | 7.999 tokens | MLX safetensors FP16 | CC BY-SA 4.0 | 2,06 GB, misma familia, mayor precisión |
+| GPTTrace v8s 1B original (nakas) | 1.031 M | no disponible | safetensors | no disponible en la información | Modelo base del fine-tuning |
+| Ettin-1B (jhu-clsp) | 1.031 M | no disponible | safetensors | MIT | Encoder base sin fine-tuning para detección |
 
-No se dispone de datos de benchmarks comparativos entre estas variantes ni frente a otros detectores de texto generado por IA en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes más allá de la diferencia de puntuación INT8 vs FP16 reportada.
 
 ## Limitaciones y advertencias
 
-- Es una conversión no oficial: los pesos y la conversión están bajo CC BY-SA 4.0, con atribución y modificaciones documentadas en `NOTICE.md` y `LICENSE.md`. El uso comercial queda sujeto a las condiciones de esa licencia (compartir igual).
-- El modelo no ha sido recalibrado tras la cuantización; el umbral de 9,3 se hereda del modelo base y puede no ser óptimo en todos los dominios.
-- Los textos cortos se consideran poco fiables según el propio autor.
-- La detección de texto generado por IA es inherentemente probabilística: existen falsos positivos y falsos negativos, y los resultados no deben usarse como prueba definitiva en contextos disciplinarios o legales.
-- Riesgo de sesgo: no se documenta la composición del dataset de entrenamiento del modelo base, por lo que se desconocen sesgos por dominio, registro o variedad de inglés.
-- Limitación de idioma: solo inglés; el rendimiento en castellano u otros idiomas no está garantizado.
-- Límite de contexto de 512 tokens: textos más largos deben fragmentarse, lo que puede alterar la puntuación global.
-- La comparación numérica publicada (23 textos sintéticos) es reducida y no constituye una validación de precisión del detector.
-- Dependencia del ecosistema MLX: no hay ruta documentada para GPUs NVIDIA en esta variante, lo que limita su uso en servidores convencionales.
-- El repositorio no registra descargas ni interacciones, por lo que no existe validación comunitaria de su comportamiento en producción.
+- El autor desaconseja confiar en los resultados para textos de menos de aproximadamente 150 palabras.
+- Esta variante no se ha recalibrado tras la cuantización; las puntuaciones no son probabilidades calibradas.
+- Solo soporta inglés; el rendimiento en otros idiomas no está validado.
+- Límite duro de 7.999 tokens: entradas de 8.000 o más provocan un error.
+- Las pruebas de contexto validan estabilidad numérica, no exactitud de detección en documentos largos; no hay evidencia publicada de precisión en ese régimen.
+- Riesgo de falsos positivos y negativos inherente a un clasificador con umbral fijo de margen de logits de 9,3; no se documentan métricas de error.
+- La benchmark de cuantización es anterior a las correcciones de entrada completa y pooling, por lo que puede no reflejar el comportamiento actual.
+- Licencia CC BY-SA 4.0: impone compartir bajo la misma licencia las obras derivadas, lo que puede condicionar su integración en productos propietarios.
+- Es una conversión no oficial; el soporte y el mantenimiento dependen del autor de la conversión, no del autor original.
+- Dependencia exclusiva de MLX y Apple Silicon; no es portable a otros backends sin reconversión.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AdeelK93/gpttrace-v8s-1b-mlx-int8
-- Versión FP16 del mismo autor de la conversión: https://huggingface.co/AdeelK93/gpttrace-v8s-1b-mlx-fp16
-- Modelo original: https://huggingface.co/nakas/gpttrace-v8s-1b
-- Proyecto GPTTrace (referencia citada en la model card): https://huggingface.co/nakas/gpttrace-v8s-1b
+- Repositorio Hugging Face: https://huggingface.co/AdeelK93/gpttrace-v8s-1b-mlx-int8
+- Modelo base del fine-tuning: https://huggingface.co/nakas/gpttrace-v8s-1b
+- Versión FP16 de la conversión: https://huggingface.co/AdeelK93/gpttrace-v8s-1b-mlx-fp16
+- Encoder base Ettin-1B: https://huggingface.co/jhu-clsp/ettin-encoder-1b
+- Documentación de uv: https://docs.astral.sh/uv/
+- Ficheros de validación citados en la model card: `context-validation.json`, `quantization-benchmark.md`, `validation.json`, `NOTICE.md`, `LICENSE.md` (en el repositorio de Hugging Face)

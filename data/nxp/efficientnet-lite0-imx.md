@@ -2,107 +2,96 @@
 
 ## Resumen
 
-`nxp/efficientnet-lite0-imx` es un repositorio publicado por NXP Semiconductors en Hugging Face que, por su identificador, corresponde a una adaptacion o redistribucion de EfficientNet-Lite0 orientada a los SoC de la familia i.MX de NXP. EfficientNet-Lite0 es una red neuronal convolucional de clasificacion de imagenes desarrollada originalmente por Google dentro de la familia EfficientNet, con la variante "Lite" rediseñada para inferencia en dispositivos de borde: sustituye la activacion swish por ReLU6 y elimina los bloques de squeeze-and-excitation para mejorar la compatibilidad con aceleradores enteros.
+EfficientNet-lite0-imx es una version cuantizada a int8 y compilada del clasificador de imagenes EfficientNet-lite0 de Google, publicada por NXP para sus procesadores de borde i.MX 8M Plus, i.MX 93, i.MX 95 e i.MX 952. El modelo original forma parte de la familia EfficientNet, que escala profundidad, anchura y resolucion de forma compuesta mediante un unico coeficiente, y la variante lite sustituye las activaciones swish por RELU6 y elimina los bloques squeeze-and-excite para facilitar el despliegue en hardware embebido y la cuantizacion post-entrenamiento.
 
-El modelo resuelve el problema de clasificacion de imagenes a resolucion fija (224x224 píxeles en su configuracion estandar) con un coste computacional muy bajo, del orden de 4,7 millones de parametros y unas 407 MAdds. Ese perfil lo hace adecuado para inspeccion visual industrial, vision embebida en automocion y aplicaciones de IoT donde no hay margen para ejecutar modelos generativos o transformers de vision.
+El repositorio no contiene pesos nuevos ni reentrenamiento: NXP descarga el checkpoint int8 ya cuantizado publicado por los autores de TensorFlow y lo compila para las NPU de sus SoCs (Ethos-U65 en i.MX 93 y eIQ Neutron en i.MX 95/952) con las versiones de BSP y SDK indicadas en el manifiesto. El resultado son ficheros TFLite listos para ejecutarse con el runtime eIQ LiteRT y el delegado NPU correspondiente.
 
-La relevancia de este repositorio concreto es limitada y debe señalarse con claridad: la model card esta practicamente vacia (unicamente la linea `license: apache-2.0`), no declara pipeline, idiomas, formato de pesos ni procedencia de los pesos, y el repositorio registra 0 descargas y 0 likes. Toda la informacion tecnica que se detalla a continuacion sobre la arquitectura EfficientNet-Lite0 proviene de la documentacion publica del modelo original de Google, no de la model card de NXP, y por tanto no esta verificada para este artefacto en particular.
+Es relevante para quien disene sistemas de vision embebida: con unos 4,7 millones de parametros, 814 MOPS y un fichero int8 de 5,3 MB, ofrece clasificacion ImageNet de 1000 clases en un formato ya optimizado para aceleradores de bajo consumo, evitando al integrador el trabajo de conversion y compilacion por plataforma.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN (EfficientNet-Lite0, basada en bloques MBConv con compound scaling; referencia publica del modelo original, no confirmada en la model card) |
-| Parametros totales | ~4,7 M (cifra de referencia de EfficientNet-Lite0; no confirmada en la model card) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de vision no generativo, sin ventana de contexto) |
-| Tipos de cuantizacion | No disponible en la model card; el modelo original de Google se distribuye en FP32 y en INT8 con cuantizacion post-entrenamiento |
-| Idiomas soportados | No disponible; al ser un clasificador de imagenes no procesa texto (las etiquetas de ImageNet estan en ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (la model card no especifica si son TFLite, ONNX, safetensors u otro) |
+| Arquitectura | EfficientNet-lite (CNN con escalado compuesto, sin squeeze-and-excite, activaciones RELU6) |
+| Parametros totales | 4,7 M |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, entrada fija de 224x224) |
+| Tipos de cuantizacion | int8 (entrada uint8, salida uint8) |
+| Idiomas soportados | no aplica (clasificacion de imagenes) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | TFLite / LiteRT (int8), compilado para NPU por plataforma |
+| Entrada | imagen RGB (1, 224, 224, 3), uint8 |
+| Salida | vector (1, 1001), uint8 cuantizado (1000 clases ImageNet + clase de fondo en indice 0) |
+| Coste computacional | 814 MOPS |
+| Tamano del fichero int8 | 5,3 MB |
+| Framework de origen | TensorFlow |
+| Runtime | eIQ LiteRT (TensorFlow Lite) con delegado NPU (VX, Ethos-U, Neutron) |
 
 ## Arquitectura y entrenamiento
 
-EfficientNet-Lite0 es una red convolucional de la familia EfficientNet, construida a partir de bloques MBConv (inverted residual con convoluciones separables en profundidad) apilados mediante una estrategia de escalado compuesto que equilibra profundidad, anchura y resolucion de entrada. La variante "Lite" introduce dos cambios respecto a EfficientNet-B0: reemplaza la activacion swish por ReLU6 y elimina por completo los modulos de squeeze-and-excitation. Ambos cambios buscan que la red cuantizada a enteros de 8 bits funcione correctamente sobre aceleradores de borde (DSP, NPU, Edge TPU), que habitualmente no implementan swish ni ciertas operaciones de agregacion global.
+EfficientNet-lite0 es una red neuronal convolucional de la familia EfficientNet, que aplica escalado compuesto para balancear profundidad, anchura y resolucion con un unico coeficiente. La variante lite, pensada para movil y borde, fija el stem y la cabeza entre escalas, elimina los bloques squeeze-and-excite y reemplaza todas las activaciones swish por RELU6, lo que mejora el soporte hardware y simplifica la cuantizacion post-entrenamiento.
 
-Los pesos originales de EfficientNet-Lite se entrenaron sobre ImageNet (aproximadamente 1,28 millones de imagenes de entrenamiento y 1000 clases), partiendo de los pesos de EfficientNet-B0 y aplicando un ajuste fino con las modificaciones anteriores. No hay informacion en la model card de NXP sobre si los pesos de este repositorio son los originales de Google, una version ajustada con datos propios o una conversion de formato para las herramientas eIQ de NXP. Tampoco se documenta ningun proceso de RLHF, DPO o ajuste con datos especificos del cliente, algo por otra parte esperable en un clasificador convolucional.
+El entrenamiento corresponde al modelo original de Google (autores Mingxing Tan y Quoc V. Le) sobre ImageNet; NXP no realiza reentrenamiento ni re-cuantizacion local. La aportacion de NXP es la compilacion para las NPU de destino: Vela con las etiquetas lf-6.18.20_2.0.0 y lf-6.18.37_2.1.0 para Ethos-U65 en i.MX 93, y el SDK eIQ Neutron en versiones 3.1.3, 3.2.1 y 3.2.3 para i.MX 95 e i.MX 952. El repositorio incluye el script `recipe.sh` de descarga y compilacion y un ejemplo de inferencia `example.py`.
 
 ## Capacidades
 
-- Clasificacion de imagenes en 1000 clases de ImageNet con una sola etiqueta por imagen (top-1 / top-5), a resolucion de entrada de 224x224 píxeles en la configuracion estandar.
-- Extraccion de caracteristicas visuales: la salida de las capas convolucionales previas al cabezal de clasificacion puede reutilizarse como backbone para deteccion de objetos, segmentacion o recuperacion de imagenes mediante ajuste fino.
-- Inferencia en el borde: diseño compatible con cuantizacion INT8, apto para ejecucion en CPU, DSP y NPU de bajo consumo.
-- No soporta tool calling ni function calling: no es un modelo de lenguaje.
-- No dispone de modo de razonamiento (thinking mode), agentes ni razonamiento multi-paso.
-- No procesa texto, audio ni video de forma nativa; unicamente fotogramas individuales de imagen.
-- Capacidad multilingue: no aplica.
-- Eficiencia energetica: es su ventaja principal frente a alternativas mas grandes, no una capacidad funcional adicional.
+- Clasificacion de imagenes en 1000 clases de ImageNet mas una clase de fondo (1001 logits).
+- Inferencia cuantizada int8 con entrada y salida uint8, apta para aceleracion NPU.
+- Ejecucion en i.MX 8M Plus (delegado VX), i.MX 93 (Ethos-U65) e i.MX 95 / i.MX 952 (eIQ Neutron).
+- Extraccion de probabilidades por clase tras des-cuantizar con escala y punto cero del tensor.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto.
+- No dispone de capacidades multilingues ni de modalidad distinta de la vision.
+- No incluye modo thinking, audio ni vision-lenguaje.
 
 ## Casos de uso
 
-- Inspeccion visual en linea de produccion: clasificacion binaria o multiclase de piezas (correcta / defectuosa, tipo de defecto) a partir de fotogramas capturados por una camara industrial. El coste de 4,7 M de parametros permite ejecutar la inferencia en el propio controlador de la celda, sin enviar imagenes a la nube.
-- Vision embebida en automocion: clasificacion de escenas, deteccion de presencia de peatones o lectura de senalizacion en modulos de bajo consumo, ambito natural para un artefacto publicado por NXP.
-- Analitica en comercio minorista: conteo y categorizacion de productos en estanteria o clasificacion de flujo de clientes en camaras de techo, con procesamiento local que evita problemas de privacidad y coste de ancho de banda.
-- Agricultura de precision: clasificacion de estado de cultivos o deteccion de plagas a partir de imagenes de dron o de sensores de campo, donde el consumo energetico y el coste por inferencia son determinantes.
-- Domotica y electrodomesticos inteligentes: reconocimiento de objetos o alimentos en camaras integradas de frigorificos, hornos o robots aspiradora, con modelos de menos de 20 MB en FP32.
-- Prototipado rapido de pipelines de vision: servir como linea base reproducible frente a la cual medir el beneficio real de arquitecturas mayores antes de invertir en modelos mas costosos.
-- Precribado en imagen medica o industrial especializada: clasificacion preliminar que descarta casos claros y deriva el resto a un modelo mayor o a revision humana.
+- Clasificacion en linea de inspeccion industrial: el modelo etiqueta cada fotograma de una camara en una linea de produccion y la NPU del i.MX 95 procesa la imagen de 224x224 en el propio dispositivo, sin enviar datos a la nube.
+- Deteccion de presencia y categorizacion en camaras IP: integrado con el delegado VX del i.MX 8M Plus, permite filtrar eventos por clase (persona, vehiculo, animal) antes de transmitir metadatos.
+- Preetiquetado de datasets de vision: ejecutado por lotes sobre imagenes recogidas en campo, genera etiquetas iniciales de las 1000 clases ImageNet que un humano revisa despues, reduciendo el coste de anotacion.
+- Control de calidad en agricultura de precision: clasificacion de cultivos o estados de planta en dispositivos alimentados por bateria con i.MX 93, donde los 814 MOPS y el fichero de 5,3 MB encajan en el presupuesto energetico.
+- Clasificacion de residuos en puntos de recogida inteligentes: el modelo distingue categorias visuales basicas y activa el compartimento correspondiente mediante la logica del sistema anfitrion.
+- Prototipado rapido en placas de evaluacion NXP: usando `example.py` y los assets precompilados, un equipo puede validar el pipeline de captura, preprocesado e inferencia NPU antes de disenar el producto final.
+- Filtrado previo en sistemas de vision multi-etapa: como primera etapa barata que descarta fotogramas sin objeto de interes antes de invocar un modelo mayor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de `nxp/efficientnet-lite0-imx` no incluye ninguna tabla de metricas ni referencia a un conjunto de evaluacion.
-
-A modo de contexto, y sin que estos valores puedan atribuirse a este repositorio concreto, los datos publicados por Google para la familia EfficientNet-Lite original sobre ImageNet son los siguientes:
-
-| Modelo | Top-1 ImageNet | Parametros | MAdds | Resolucion |
-|---|---|---|---|---|
-| EfficientNet-Lite0 | 75,1 % | 4,7 M | 407 M | 224x224 |
-| EfficientNet-Lite1 | 76,7 % | 5,4 M | 631 M | 240x240 |
-| EfficientNet-Lite2 | 77,5 % | 6,1 M | 899 M | 260x260 |
-| EfficientNet-Lite3 | 79,8 % | 8,2 M | 1497 M | 280x280 |
-| EfficientNet-Lite4 | 81,5 % | 13 M | 2713 M | 300x300 |
-
-Estos numeros corresponden al modelo de referencia de Google y no han sido verificados sobre los pesos alojados en este repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente indica el coste computacional (814 MOPS) y el tamano (4,7 M de parametros, 5,3 MB int8), sin cifras de precision top-1/top-5 ni latencias medidas por plataforma.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 19 MB para los pesos en FP32 y unos 4,7 MB en INT8, mas el espacio de activaciones (unas pocas decenas de MB segun el tamano de lote). Cabe holgadamente en cualquier GPU con 2 GB o mas.
-- GPU recomendadas: para inferencia no se necesita GPU; una GTX 1650 o superior ya resulta sobredimensionada. Para ajuste fino, una RTX 3060 (12 GB) o RTX 4090 es mas que suficiente con lotes grandes. Las A100 y H100 no aportan ventaja alguna a este tamano de modelo.
-- GPU consumer: si, cabe en cualquier GPU de consumo e incluso en graficas integradas. El cuello de botella no es la memoria, sino el coste de lanzamiento de kernels si se ejecuta en lotes pequenos.
-- Despliegue en borde: candidatos habituales de la gama i.MX de NXP, como i.MX 8M Plus (NPU de 2,3 TOPS), i.MX 93 (microNPU Arm Ethos-U65 de 0,5 TOPS) o i.MX 95, asi como Coral Edge TPU y Raspberry Pi 4 o 5 en CPU. Esta lista es una inferencia razonable a partir del identificador del repositorio, no un dato declarado en la model card.
-- Opciones de despliegue: TensorFlow Lite / LiteRT, ONNX Runtime, NXP eIQ Toolkit y TFLite Micro son las vias tipicas para este tipo de modelo. La model card no confirma cual de ellas soporta el artefacto publicado. vLLM, TGI y llama.cpp no aplican, al no tratarse de un modelo de lenguaje.
-- Latencia y throughput: no disponibles. Dependen por completo del formato de pesos y del backend de ejecucion, ninguno de los cuales esta documentado en el repositorio.
+- VRAM: no aplica; el modelo esta pensado para NPU integradas en SoC, no para GPU de escritorio.
+- Plataformas objetivo: i.MX 8M Plus (delegado VX), i.MX 93 (Ethos-U65), i.MX 95 e i.MX 952 (eIQ Neutron).
+- Memoria: el fichero int8 ocupa 5,3 MB, por lo que cabe holgadamente en la memoria interna de los SoC objetivo.
+- GPU de consumo: no es el destino previsto; puede ejecutarse en CPU mediante el runtime LiteRT estandar, pero sin la aceleracion NPU.
+- Despliegue: runtime eIQ LiteRT con el delegado correspondiente; los assets precompilados dependen de la version de BSP y SDK indicada en `release_manifest.json`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | MAdds | Top-1 ImageNet | Licencia | Disponibilidad |
+| Modelo | Parametros | Entrada | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EfficientNet-Lite0 (referencia) | 4,7 M | 407 M | 75,1 % | Apache 2.0 | TF Hub / TensorFlow Model Garden |
-| MobileNetV3-Large | 5,4 M | 219 M | 75,2 % | Apache 2.0 | TF Hub / torchvision |
-| MobileNetV2 | 3,4 M | 300 M | 72,0 % | Apache 2.0 | TF Hub / torchvision |
-| EfficientNet-B0 | 5,3 M | 390 M | 77,1 % | Apache 2.0 | TF Hub / torchvision |
+| EfficientNet-lite0-imx (este) | 4,7 M | 224x224 RGB | int8, compilado para NPU NXP | Apache-2.0 | Hugging Face (nxp) |
+| EfficientNet-lite0 original (TensorFlow) | 4,7 M | 224x224 RGB | float32 e int8 TFLite | Apache-2.0 | GitHub tensorflow/tpu |
+| MobileNetV3-Small | no disponible en la informacion | 224x224 RGB | int8 disponible en TFLite | Apache-2.0 | TensorFlow Model Garden |
+| EfficientNet-lite1 | no disponible en la informacion | 240x240 RGB | int8 disponible en TFLite | Apache-2.0 | GitHub tensorflow/tpu |
 
-Los valores de la tabla corresponden a los modelos de referencia de cada familia y no a los artefactos redistribuidos por terceros. Comparado con MobileNetV3-Large, EfficientNet-Lite0 ofrece una precision practicamente identica con menos parametros, pero casi el doble de MAdds, lo que lo hace menos eficiente en terminos de computo por imagen en aceleradores con presupuesto estricto de operaciones. Frente a EfficientNet-B0, la variante Lite pierde unos dos puntos de top-1 a cambio de una cuantizacion INT8 mucho mas limpia. No se dispone de datos que permitan comparar este repositorio concreto de NXP frente a otras redistribuciones del mismo modelo.
+La comparativa se limita a caracteristicas documentadas; no se dispone de cifras de precision comparadas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card esta vacia salvo la licencia: no declara formato de pesos, procedencia del entrenamiento, pipeline, resolucion de entrada ni metrica alguna. Cualquier uso en produccion exige verificar el artefacto antes de integrarlo.
-- El repositorio registra 0 descargas y 0 likes y fue creado en una fecha futura segun los metadatos (2026-10-01), lo que sugiere un artefacto no validado por la comunidad o un error de publicacion. Tratarlo como experimental.
-- Al ser un clasificador de imagenes, no genera texto ni mantiene conversaciones: no puede usarse para tareas de lenguaje, razonamiento simbolico ni agentes.
-- Sesgos conocidos: ImageNet presenta desequilibrios notables de representacion geografica, etnica y de contexto. Un clasificador entrenado sobre ella hereda esos sesgos y puede degradar su precision en dominios visuales alejados de fotografias de objetos cotidianos (imagen medica, industrial, aerea o termica).
-- Riesgo de alucinacion en el sentido de falsos positivos con alta confianza: como cualquier clasificador, devuelve una distribucion de probabilidad sobre 1000 clases aunque la imagen no corresponda a ninguna de ellas. Es imprescindible calibrar umbrales y anadir una clase de rechazo en produccion.
-- Limitacion de idioma: las etiquetas de salida estan en ingles; una aplicacion en castellano requiere un mapeo de etiquetas propio.
-- Licencia: Apache 2.0 permite uso comercial y modificacion con atribucion y sin garantias. Conviene comprobar, no obstante, que los pesos redistribuidos cumplen efectivamente la licencia declarada, ya que la model card no aporta trazabilidad del entrenamiento.
-- Sin informacion sobre cuantizacion soportada, no puede confirmarse que el modelo funcione correctamente sobre la NPU de un SoC i.MX concreto sin una validacion previa de precision tras la conversion.
-- El rendimiento real en el borde depende de operadores soportados por el backend (ReLU6 y convoluciones separables en profundidad suelen estarlo, pero la capa de pooling global y el reshape final son puntos habituales de fallo de delegacion).
+- Solo clasifica las 1000 clases de ImageNet; cualquier categoria fuera de ese vocabulario se mapea a la clase mas cercana o al fondo, con riesgo de etiquetas erroneas.
+- La salida es uint8 cuantizada: es obligatorio des-cuantizar con la escala y el punto cero del tensor antes de interpretar probabilidades.
+- Los ficheros precompilados dependen de versiones concretas de BSP y SDK; usar una version distinta puede impedir la ejecucion en la NPU o degradar el rendimiento.
+- No se han publicado metricas de precision ni de latencia para estas compilaciones, por lo que la validacion en el hardware final es responsabilidad del integrador.
+- Posibles sesgos heredados del dataset ImageNet (desequilibrio de clases, sesgos culturales y geograficos en las imagenes de entrenamiento).
+- No apto para tareas generativas, de texto, de razonamiento ni multimodales mas alla de la clasificacion visual.
+- Licencia Apache-2.0 permite uso comercial, pero conviene conservar los avisos de atribucion del modelo original de Google y de las modificaciones de NXP.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/nxp/efficientnet-lite0-imx
-- NXP Semiconductors (sitio oficial): https://www.nxp.com/
-- Catalogo de productos de NXP: https://www.nxp.com/products:PCPRODCAT
-- NXP Semiconductors en Wikipedia: https://en.wikipedia.org/wiki/NXP_Semiconductors
-- NXP Semiconductors en Wikipedia (frances): https://fr.wikipedia.org/wiki/NXP_Semiconductors
-- Empleo en NXP: https://weare.nxp.com/wEEwkDbxyd
-
-Nota: la busqueda web realizada no ha devuelto enlaces a la documentacion tecnica de EfficientNet-Lite, al paper original ni a guias de despliegue en i.MX. No se dispone de enlaces a paper, blog, repositorio de codigo o demo especificos de este modelo.
+- Modelo en Hugging Face: https://huggingface.co/nxp/efficientnet-lite0-imx
+- EfficientNet-lite en TensorFlow: https://github.com/tensorflow/tpu/blob/master/models/official/efficientnet/lite/README.md
+- EfficientNet (familia completa): https://github.com/tensorflow/tpu/tree/master/models/official/efficientnet
+- Paper EfficientNet (arXiv:1905.11946): https://arxiv.org/abs/1905.11946
+- Vela (compilador Ethos-U de NXP): https://github.com/nxp-imx/ethos-u-vela
+- Licencia Apache-2.0: https://github.com/tensorflow/tpu/blob/master/LICENSE

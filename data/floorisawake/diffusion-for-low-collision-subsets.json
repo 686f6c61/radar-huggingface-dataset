@@ -5,7 +5,7 @@
   "author": "FloorIsAwake",
   "url": "https://huggingface.co/FloorIsAwake/diffusion-for-low-collision-subsets",
   "created_at": "2026-12-03T23:54:06.000Z",
-  "updated_at": "2026-12-04T02:50:17.000Z",
+  "updated_at": "2026-12-04T05:43:05.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 35,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

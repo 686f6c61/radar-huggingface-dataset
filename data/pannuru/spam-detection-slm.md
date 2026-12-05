@@ -2,86 +2,91 @@
 
 ## Resumen
 
-Spam-Detection-SLM es un modelo de clasificacion binaria de texto publicado por el usuario Pannuru en Hugging Face bajo licencia MIT. Su proposito es etiquetar mensajes como spam (1) o no spam (0), segun la convencion declarada en la model card. Se presenta como un Small Language Model (SLM) orientado a una unica tarea de clasificacion, no como un modelo generativo de proposito general.
+Spam-Detection-SLM es un clasificador binario de texto desarrollado por el usuario Pannuru bajo licencia MIT. Pese a la etiqueta "SLM" (Small Language Model) del nombre, no es un modelo generativo de lenguaje, sino un transformer clasificador entrenado desde cero para distinguir entre mensajes spam y ham (legítimos). Su salida es una de dos clases: 0 = Ham, 1 = Spam.
 
-La arquitectura descrita por el autor es la de un transformer encoder compacto: capa de embeddings, normalizacion RMS, atencion multi-cabeza, red feed-forward y capa de clasificacion. No se especifican el numero de capas, la dimension oculta, el numero de cabezas de atencion ni el numero total de parametros. El repositorio ocupa 0,1 GB, lo que sugiere un modelo de escala muy reducida, coherente con la etiqueta "SLM".
+El modelo emplea una arquitectura transformer propia inspirada en Qwen, con dimensiones muy reducidas: 19.711.490 parámetros totales, embedding de 128 dimensiones, 4 cabezas de atención, 2 grupos KV y solo 2 capas transformer con feed-forward de 256 dimensiones. El vocabulario es de 151.669 tokens, heredado del tokenizador de Qwen. El repositorio ocupa 0,3 GB e incluye los pesos en formato PyTorch (`.pth`), configuración, tokenizador y fichero de requisitos.
 
-La relevancia de esta ficha es limitada y debe interpretarse con cautela: el modelo no registra descargas ni likes, no incluye resultados de benchmarks, no documenta el dataset de entrenamiento ni los idiomas soportados, y no se ha publicado informacion sobre proceso de entrenamiento, tokenizador o formato de pesos. Toda evaluacion en produccion deberia precederse de una validacion empirica propia.
+Es relevante como ejemplo de clasificador ligero y especializado para filtrado de spam en pipelines de mensajería, con un coste computacional mínimo. Sin embargo, conviene subrayar que no soporta conversión directa a GGUF ni ejecución estándar en Ollama, y que el autor usa Qwen2.5 0.5B como asistente explicativo separado, no como parte del clasificador.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder con embeddings, RMSNorm, atencion multi-cabeza, feed-forward y capa de clasificacion |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer propio inspirado en Qwen (clasificador, no generativo) |
+| Parámetros totales | 19.711.490 |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible (pesos en `.pth`; no se documenta cuantización) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | PyTorch (`.pth`) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe una pila clasica de transformer encoder: capa de embeddings, normalizacion RMS, atencion multi-cabeza, red feed-forward y capa de clasificacion final para dos etiquetas. La normalizacion RMS (RMSNorm) es habitual en arquitecturas tipo LLaMA y en transformers modernos, pero el autor no detalla la profundidad, el numero de cabezas, la dimension del modelo ni el vocabulario del tokenizador. El tamano del repositorio (0,1 GB) es compatible con un modelo de decenas de millones de parametros o con pesos en precision reducida, pero no permite inferir la configuracion exacta.
+El modelo es un transformer clasificador con vocabulario de 151.669 tokens, dimensión de embedding de 128, 4 cabezas de atención, 2 grupos KV y 2 capas transformer con feed-forward de 256 dimensiones. La salida es una capa de clasificación de 2 clases (Ham/Spam). La arquitectura se describe como "inspirada en Qwen", lo que explica el uso de un tokenizador con vocabulario amplio pese al tamaño reducido del modelo.
 
-No se ha publicado informacion sobre el corpus de entrenamiento: ni numero de tokens, ni composicion del dataset, ni proporcion de ejemplos spam/no spam, ni si se aplicaron tecnicas de aumento de datos, balanceo de clases o fine-tuning supervisado. Tampoco se documenta el uso de RLHF, DPO ni ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, etc.). La unica informacion sobre la tarea es que se trata de clasificacion binaria de texto con etiquetas 0 (Not Spam) y 1 (Spam).
+El entrenamiento se realizó sobre un dataset propio de 28.544 registros (13.998 ham y 14.546 spam), con columnas `text` y `label`, publicado por el mismo autor en Hugging Face. No se documenta el número de tokens de entrenamiento, la composición detallada del dataset, ni si hubo técnicas de alineación como RLHF o DPO (no aplicables a un clasificador). No se mencionan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Clasificacion binaria de texto: asigna una de dos etiquetas (spam o no spam) a un mensaje de entrada.
-- Integracion en pipelines de `text-classification` de Hugging Face, segun el campo `pipeline` del repositorio.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingue; los idiomas soportados figuran como no disponibles.
-- No se documenta modo thinking, vision, audio ni ninguna capacidad multimodal.
-- No se documenta generacion de texto libre; el uso previsto es exclusivamente clasificatorio.
+- Clasificación binaria de texto en dos clases: Ham (0) y Spam (1).
+- Detección de mensajes spam en inglés (idioma no confirmado explícitamente; el dataset no documenta composición lingüística).
+- Integración en pipelines de PyTorch para inferencia de clasificación.
+- Uso conjunto con un asistente generativo externo (Qwen2.5 0.5B vía Ollama) para generar explicaciones de la predicción.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No soporta generación de texto, código, matemáticas, visión ni audio.
+- No dispone de modo thinking ni capacidades multimodales.
 
 ## Casos de uso
 
-- Filtrado de correo electronico corporativo: el modelo puede integrarse como clasificador previo en un pipeline de correo para marcar mensajes sospechosos antes de que lleguen a la bandeja de entrada, siempre que se valide su tasa de falsos positivos sobre el dominio concreto.
-- Moderacion de comentarios en foros y comunidades: clasificar mensajes entrantes como spam permite derivar automaticamente los positivos a una cola de revision humana, reduciendo la carga de moderadores.
-- Deteccion de spam en formularios web: conectado a un endpoint de inferencia, el modelo puede evaluar el texto de formularios de contacto y bloquear envios automatizados antes de persistirlos en base de datos.
-- Prefiltrado en sistemas de ticketing: clasificar el cuerpo de los tickets de soporte para separar mensajes legitimos de envios masivos o fraudulentos, priorizando la cola de atencion.
-- Analisis de reseñas y comentarios en plataformas de comercio: marcar reseñas promocionales o repetitivas como spam para su exclusion de rankings y agregados.
-- Prototipado rapido de clasificadores: al ser un modelo pequeno (repositorio de 0,1 GB) y con licencia MIT, sirve como base para experimentos academicos o pruebas de concepto de deteccion de spam antes de invertir en modelos mayores.
-- Filtrado en pipelines de mensajeria: clasificar mensajes de chat o SMS en entornos con recursos limitados, dado el reducido tamano del modelo, aunque la ausencia de datos de latencia y contexto exige medicion propia.
+- Filtrado de spam en pasarelas de mensajería SMS: el clasificador recibe el texto del mensaje y devuelve la etiqueta Ham/Spam con un coste de inferencia mínimo gracias a sus ~19,7 M de parámetros, adecuado para volúmenes altos en tiempo real.
+- Moderación de comentarios en foros y redes sociales: se puede desplegar como servicio de clasificación detrás de un endpoint HTTP para etiquetar automáticamente contenido sospechoso antes de la revisión humana.
+- Pre-filtrado en bandejas de correo electrónico: como primera capa de un sistema antispam más amplio, descartando mensajes claramente spam antes de pasar a modelos más costosos.
+- Enriquecimiento de datasets de entrenamiento: uso del clasificador para etiquetar grandes corpus no etiquetados y generar datos adicionales para entrenar modelos mayores.
+- Detección de spam en formularios de contacto y soporte: clasificación automática de mensajes entrantes para priorizar tickets legítimos y aislar intentos de phishing o publicidad.
+- Demo educativa de clasificación con transformers: por su tamaño reducido y licencia MIT, sirve como ejemplo didáctico de arquitectura transformer clasificadora y de integración con un asistente generativo para explicaciones.
+- Sistema híbrido de explicabilidad: combinar la predicción del clasificador con Qwen2.5 0.5B para generar una justificación en lenguaje natural de por qué un mensaje se ha marcado como spam.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; por el tamano del repositorio (0,1 GB) es plausible que quepa en GPU consumer de gama baja, pero no hay confirmacion oficial.
-- GPU recomendadas: no disponibles; no se documenta ninguna GPU de referencia.
-- Compatibilidad con GPU consumer: probable por el tamano del repositorio, pero no verificada.
-- Opciones de despliegue: no documentadas. Al declararse pipeline `text-classification`, es compatible en principio con `transformers` y potencialmente con servidores de inferencia como TGI o vLLM, pero no se confirma ni el formato de pesos ni la tokenizacion.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 (19,7 M de parámetros ≈ 79 MB de pesos); en la práctica, el modelo cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; funciona también en CPU.
+- Cabe en GPU consumer: sí, en cualquier modelo (GTX 1050, RTX 3060, RTX 4090, etc.) e incluso en dispositivos de baja potencia.
+- Opciones de despliegue: PyTorch nativo (carga de `spam_slm_model.pth` con la arquitectura custom); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI. La conversión a GGUF no está soportada actualmente según el autor.
+- Latencia y throughput estimados: no disponibles; por el tamaño, se espera latencia de milisegundos en GPU y decenas de milisegundos en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Spam-Detection-SLM (Pannuru) | no disponible | no disponible | Clasificacion binaria spam/no spam | MIT | Hugging Face, 0 descargas |
-| Modelos de clasificacion tipo BERT/DistilBERT fine-tuned para spam | no disponible en esta ficha | no disponible en esta ficha | Clasificacion binaria | variable (MIT, Apache 2.0) | Amplia en Hugging Face |
-| Modelos generativos de proposito general (p. ej. familias LLaMA, Mistral) | no disponible en esta ficha | no disponible en esta ficha | Generacion y clasificacion via prompting | variable | Amplia |
+| Spam-Detection-SLM (Pannuru) | 19,7 M | no disponible | Clasificación binaria spam/ham | MIT | Hugging Face |
+| Qwen2.5 0.5B | 0,5 B | 32.768 tokens (típico) | Generación de texto | Apache 2.0 | Hugging Face, Ollama |
+| DistilBERT base | 66 M | 512 tokens | Clasificación de texto (fine-tuning) | Apache 2.0 | Hugging Face |
+| BERT tiny | 4,4 M | 512 tokens | Clasificación de texto (fine-tuning) | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento del modelo para establecer una comparacion cuantitativa con alternativas. La comparacion anterior es meramente categorica.
+La comparación con Qwen2.5 0.5B es solo referencial: ese modelo es generativo y el autor lo usa como asistente explicativo, no como clasificador. Frente a DistilBERT o BERT tiny, el modelo de Pannuru es más pequeño que DistilBERT pero mayor que BERT tiny, y está entrenado específicamente para spam/ham, aunque sin benchmarks publicados que permitan comparar rendimiento.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia publicada de precision, recall, F1 ni AUC sobre ningun conjunto de datos.
-- Dataset de entrenamiento no documentado: se desconoce la composicion, el idioma y el dominio de los datos, lo que impide estimar sesgos y generalizacion.
-- Idiomas no declarados: no se puede asumir soporte de castellano ni de ningun otro idioma concreto.
-- Riesgo de alucinacion no aplicable en sentido generativo, pero si riesgo de clasificaciones erroneas (falsos positivos y falsos negativos) sin calibracion conocida.
-- Sin informacion sobre el tokenizador ni la longitud maxima de entrada: mensajes largos podrian truncarse de forma no documentada.
-- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso en produccion ni validacion por parte de la comunidad.
-- Fecha de creacion futura en los metadatos (2026-11-17): conviene verificar la integridad del repositorio antes de adoptarlo.
-- No se documenta el formato de pesos: la integracion con `transformers` u otros runtimes debe comprobarse empiricamente.
+- No es un modelo generativo: no puede usarse para generar texto, responder preguntas ni mantener conversaciones.
+- No soporta conversión directa a GGUF ni ejecución estándar en Ollama; requiere implementación de inferencia dedicada para la arquitectura custom.
+- No se documentan los idiomas soportados; el dataset no especifica composición lingüística, por lo que el rendimiento fuera del dominio de entrenamiento es incierto.
+- No hay benchmarks publicados: no es posible evaluar su precisión, recall ni F1 frente a alternativas.
+- Riesgo de sesgo y sobreajuste al dataset de 28.544 registros, con posible degradación ante spam de dominios distintos (phishing, spam multilingüe, mensajes adversariales).
+- Riesgo de alucinación no aplicable en sentido generativo, pero sí de falsos positivos y falsos negativos en la clasificación.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantías ni soporte; el repositorio tiene 0 likes y 186 descargas, lo que sugiere poca validación comunitaria.
+- El campo "GitHub" de la model card está sin rellenar, lo que limita la reproducibilidad del entrenamiento.
+- La fecha de creación del repositorio (2026) y la ausencia de documentación adicional aconsejan tratar el modelo con cautela en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Pannuru/Spam-Detection-SLM
-- No se han encontrado en la busqueda web papers, blogs, repositorios adicionales ni demos asociados al modelo.
+- Hugging Face: https://huggingface.co/Pannuru/Spam-Detection-SLM
+- Dataset: https://huggingface.co/datasets/Pannuru/Spam-Detection-Dataset
+- Repositorio GitHub: no disponible (el autor indica "Add your GitHub repository URL here")
+- Paper: no disponible
+- Demo: no disponible

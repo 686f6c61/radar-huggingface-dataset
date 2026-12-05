@@ -2,104 +2,103 @@
 
 ## Resumen
 
-GolemPII-v2-tiny es un modelo de clasificación de tokens (token classification) especializado en la detección de información personal identificable (PII) en hebreo. Lo desarrolla CordwainerSmith como la variante más pequeña de la familia GolemPII v2, que incluye también las versiones base (277M parámetros) y small (125M parámetros). El modelo se construye mediante fine-tuning del checkpoint `dicta-il/dictabert-tiny`, un BERT diminuto preentrenado para hebreo, y detecta 15 etiquetas de PII distintas.
+GolemPII-v2-tiny es un modelo de clasificación de tokens (token classification) especializado en la detección de información personal identificable (PII) en hebreo. Lo desarrolla CordwainerSmith (Liran Baba) como la variante más pequeña de la familia GolemPII v2, que también incluye las versiones base (277M parámetros) y small (125M parámetros). El modelo parte de `dicta-il/dictabert-tiny`, un encoder BERT entrenado específicamente para hebreo, y se afina para etiquetar 15 categorías de PII.
 
-El modelo resuelve un problema concreto: la anonimización y el filtrado de datos personales en textos hebreos, un idioma con escasa cobertura en herramientas comerciales de redacción automática. Con 44,7 millones de parámetros y un tamaño de repositorio de 0,2 GB, está diseñado para escenarios donde la velocidad o el tamaño del despliegue priman sobre la precisión máxima, siendo aproximadamente cinco veces más rápido que la variante base según el autor.
+El problema que resuelve es concreto: las organizaciones que procesan texto en hebreo (correos, tickets, logs, JSON) necesitan anonimizar datos personales antes de almacenarlos o enviarlos a terceros. Los detectores de PII comerciales suelen estar optimizados para inglés, y el hebreo presenta retos propios (escritura de derecha a izquierda, morfología rica, mezcla frecuente con caracteres latinos). GolemPII v2 cubre ese hueco con un modelo abierto y ligero.
 
-Es relevante para equipos que necesitan preprocesar o enmascarar datos antes de enviarlos a modelos generativos, registrar conversaciones o cumplir requisitos de privacidad en pipelines de datos en hebreo. Su licencia CC BY 4.0 permite uso comercial con atribución.
+La relevancia de esta variante tiny está en el coste: con 44,7 millones de parámetros y un repo de 0,2 GB, es aproximadamente cinco veces más rápida que el modelo base, a cambio de una precisión menor en texto empresarial. Está pensada para escenarios donde la latencia o el tamaño del despliegue pesan más que la exactitud máxima.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo BERT (encoder), fine-tuning de `dicta-il/dictabert-tiny` |
-| Parámetros totales | 44.675.431 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (límite estándar de BERT; la model card muestra `stride=128` para textos más largos mediante ventana deslizante) |
-| Tipos de cuantización | no disponible |
+| Arquitectura | Transformer encoder tipo BERT (DictaBERT-tiny) |
+| Parametros totales | 44.675.431 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (ventana estándar BERT; el pipeline admite textos más largos con stride) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32/fp16; cuantización posible vía herramientas estándar) |
 | Idiomas soportados | hebreo (he) |
 | Licencia | CC BY 4.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un encoder transformer de tipo BERT, concretamente un fine-tuning del modelo `dicta-il/dictabert-tiny`, que cuenta con 45M parámetros. La tarea es clasificación de tokens con 15 etiquetas de PII (la model card remite a la del modelo base para el detalle de etiquetas y datos de entrenamiento). El entrenamiento parte del mismo conjunto de datos que la variante base de la familia GolemPII v2, pero sobre el checkpoint tiny.
+El modelo es un encoder Transformer de tipo BERT en su variante tiny, construido sobre `dicta-il/dictabert-tiny`, un checkpoint preentrenado en hebreo por Dicta. Sobre esa base se realiza un ajuste fino para token classification con 15 etiquetas de PII, empleando el mismo conjunto de datos de entrenamiento que el modelo base de la familia. La model card no detalla el número de tokens de entrenamiento ni la composición exacta del dataset, y tampoco menciona el uso de RLHF o DPO (no aplica en un modelo discriminativo de este tipo).
 
-No se proporciona en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables habitualmente a un modelo de clasificación de tokens). La evaluación se realizó una sola vez sobre la mitad `final` del benchmark REDACT tras el entrenamiento, según indica el autor.
+La innovación principal no está en la arquitectura, sino en el enfoque de evaluación y en la familia de variantes: tres tamaños (base, small, tiny) entrenados sobre los mismos datos y con las mismas etiquetas, lo que permite elegir el compromiso entre precisión y velocidad. La evaluación se realizó sobre la mitad `final` del benchmark REDACT, puntuada una sola vez tras el entrenamiento, lo que reduce el riesgo de sobreajuste a las métricas reportadas.
 
 ## Capacidades
 
-- Detección y clasificación de entidades de PII en texto hebreo con 15 etiquetas distintas.
-- Reconocimiento de nombres de persona, organizaciones, direcciones, números de identificación, tarjetas de crédito, cuentas bancarias, correos electrónicos, teléfonos y fechas, entre otros (según el ejemplo de la model card).
-- Soporte de textos superiores a 512 tokens mediante `stride` en el pipeline de `transformers` (ventana deslizante).
-- Integración directa con el pipeline `token-classification` de Hugging Face con `aggregation_strategy="simple"`.
-- No soporta tool calling, function calling, generación de texto, razonamiento multi-paso ni capacidades multimodales: es un modelo exclusivamente de etiquetado.
-- Capacidad monolingüe: hebreo únicamente.
+- Detección de PII en hebreo con 15 etiquetas (la model card remite a la del modelo base para el listado completo).
+- Reconocimiento de entidades nombradas: nombres de persona, organizaciones, direcciones, correos, teléfonos.
+- Identificación de números sensibles: documento de identidad, tarjetas de crédito, cuentas bancarias (IBAN), códigos postales.
+- Detección de fechas y otros identificadores presentes en texto empresarial.
+- Clasificación a nivel de token con agregación de entidades mediante `pipeline` de transformers y `aggregation_strategy="simple"`.
+- Procesamiento de textos más largos que 512 tokens mediante `stride` en el pipeline.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es un modelo puramente discriminativo.
+- Capacidad multilingüe limitada: solo hebreo; el texto mixto hebreo-inglés se maneja mejor en la variante base según el autor.
 
 ## Casos de uso
 
-- Redacción automática de PII en correos y tickets de soporte: el modelo identifica nombres, identificadores y datos bancarios en hebreo, y el código de la model card muestra cómo sustituirlos por etiquetas como `[FIRST_NAME]` antes de almacenar o reenviar el texto.
-- Preprocesamiento previo a modelos generativos: filtrar y enmascarar datos personales en prompts hebreos antes de enviarlos a un LLM, reduciendo el riesgo de fuga de datos en registros de conversación.
-- Cumplimiento normativo y auditoría de datos: detección de PII en corpus hebreos almacenados para tareas de gobernanza de datos y protección de la privacidad.
-- Anonimización de logs y JSON de aplicaciones: el modelo base se orienta a texto empresarial mixto hebreo-inglés; la variante tiny es adecuada cuando el volumen es alto y la latencia importa, aceptando menor precisión.
-- Enmascarado en tiempo real en sistemas de mensajería o formularios: con 45M parámetros y ~0,2 GB, puede ejecutarse en CPU o GPU de gama baja con baja latencia.
-- Construcción de datasets de entrenamiento anonimizados: etiquetado masivo de corpus hebreos antes de su publicación o uso en fine-tuning.
-- Despliegue en entornos con recursos limitados: edge computing o contenedores pequeños donde la variante base (277M) no cabe o no cumple los requisitos de velocidad.
+- Anonimización previa a almacenamiento: el modelo etiqueta PII en correos y tickets antes de que se guarden en bases de datos, permitiendo sustituir o enmascarar los spans detectados. Adecuado por su bajo coste computacional en pipelines de alto volumen.
+- Cumplimiento normativo (RGPD y equivalentes): integrado en un flujo de preprocesado que redacta datos personales de documentos en hebreo antes de exportarlos a terceros o a sistemas de análisis.
+- Enmascarado en logs de aplicaciones: procesar líneas de log con `stride` para cubrir textos largos y eliminar identificadores (documento de identidad, tarjeta, IBAN) antes de enviarlos a un agregador de logs.
+- Preprocesado para LLM: filtrar PII de prompts y contextos en hebreo antes de enviarlos a un modelo generativo, reduciendo la exposición de datos personales a servicios externos.
+- Detección en tiempo real en formularios: validar o marcar campos de texto libre donde el usuario introduce datos sensibles, con latencia baja gracias a los 45M de parámetros.
+- Moderación y auditoría de contenidos: revisar corpus de atención al cliente para localizar y clasificar datos personales con fines de auditoría interna.
+- Despliegue en entornos con recursos limitados: servir el modelo en CPU o en GPUs de gama baja donde la variante base no cabría con el throughput requerido.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index (no verificados por un tercero):
+Resultados declarados por el autor (no verificados de forma independiente) sobre la mitad `final` del benchmark REDACT PII para hebreo:
 
-| Dataset | Métrica | Valor |
-|---|---|---|
-| REDACT PII Benchmark (hebreo, mitad held-out) | Precisión a nivel de carácter | 0,844 |
-| REDACT PII Benchmark (hebreo, mitad held-out) | Recall a nivel de carácter | 0,927 |
-| REDACT PII Benchmark (hebreo, mitad held-out) | F1 a nivel de carácter | 0,884 |
-| REDACT PII Benchmark (hebreo, mitad held-out) | Precisión a nivel de entidad | 0,797 |
-| REDACT PII Benchmark (hebreo, mitad held-out) | Recall a nivel de entidad | 0,968 |
-| REDACT PII Benchmark (hebreo, mitad held-out) | F1 a nivel de entidad | 0,874 |
-| NEMO corpus, nombres de persona | Precisión | 0,856 |
-| NEMO corpus, nombres de persona | Recall | 0,945 |
-| NEMO corpus, nombres de persona | F1 | 0,899 |
+| Dataset | Metrica | Precision | Recall | F1 |
+|---|---|---:|---:|---:|
+| REDACT PII Benchmark (hebreo, mitad held-out) | Caracter | 0,844 | 0,927 | 0,884 |
+| REDACT PII Benchmark (hebreo, mitad held-out) | Entidad | 0,797 | 0,968 | 0,874 |
+| NEMO corpus (nombres de persona) | Persona | 0,856 | 0,945 | 0,899 |
+
+El recall es notablemente alto (0,968 a nivel de entidad), lo que indica una buena cobertura de PII a costa de una precisión menor (0,797). El autor advierte que la precisión es inferior a la del modelo base en texto empresarial.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (44,7M parámetros); en la práctica el repositorio completo ocupa 0,2 GB.
-- GPU recomendadas: cualquier GPU moderna sirve; el modelo cabe holgadamente en RTX 3060, RTX 4090, A100 o H100, aunque estas últimas están sobredimensionadas para 45M de parámetros.
-- Cabe en GPU de consumo y también en CPU: es viable la inferencia en CPU para volúmenes moderados.
-- Opciones de despliegue: pipeline de `transformers`, Hugging Face Inference Endpoints (el tag `endpoints_compatible` lo indica), y exportación a otros runtimes compatibles con BERT (ONNX, etc.) aunque no se documenta explícitamente.
-- Latencia y throughput: el autor afirma que es aproximadamente cinco veces más rápido que la variante base de 277M; no se publican cifras absolutas de latencia o tokens por segundo.
+- VRAM estimada para inferencia: por debajo de 1 GB en fp32 (44,7M de parámetros, repo de 0,2 GB); menos de 500 MB en fp16.
+- GPU recomendadas: cualquier GPU moderna sirve; no requiere A100 ni H100. Una RTX 4090 o incluso una GTX 1650 son suficientes.
+- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 1 GB de VRAM, y también en CPU.
+- Opciones de despliegue: `transformers` con `pipeline` (token-classification), ONNX Runtime, o exportación a otros runtimes de inferencia. El uso de `stride` en el pipeline permite procesar textos largos.
+- Latencia y throughput: el autor indica que es aproximadamente cinco veces más rápido que el modelo base (277M), aunque no publica cifras absolutas de latencia ni de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Uso recomendado (según autor) | Licencia |
-|---|---|---|---|
-| GolemPII-v2-base | 277M | Hebreo mezclado con inglés en texto empresarial; mejor recall en identidad, tarjetas y números bancarios | CC BY 4.0 |
-| GolemPII-v2-small | 125M | Prosa en hebreo; mejor distinción entre nombres de persona y organizaciones | CC BY 4.0 |
-| GolemPII-v2-tiny (este modelo) | 45M | Velocidad o tamaño prioritarios; menor precisión en texto empresarial | CC BY 4.0 |
+| Modelo | Parametros | Contexto | F1 REDACT (entidad) | Licencia | Enfoque |
+|---|---:|---|---:|---|---|
+| GolemPII-v2-tiny (este) | 45M | 512 | 0,874 | CC BY 4.0 | Hebreo, velocidad |
+| GolemPII-v2-small | 125M | 512 | no disponible en la informacion | CC BY 4.0 | Hebreo, prosa |
+| GolemPII-v2-base | 277M | 512 | no disponible en la informacion (el autor indica mejor recall en texto empresarial) | CC BY 4.0 | Hebreo mixto con inglés |
 
-No se dispone en la información proporcionada de comparaciones con modelos de PII de otros autores ni con modelos multilingües de detección de PII.
+Las tres variantes comparten etiquetas y datos de entrenamiento; la elección depende del compromiso entre velocidad y precisión. No se dispone de datos de benchmarks de modelos competidores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Menor precisión que las variantes base y small en texto empresarial, según el propio autor.
-- Modelo monolingüe: solo hebreo; no cubre texto en inglés ni otros idiomas.
-- Límite de contexto de 512 tokens; para textos más largos es necesario usar ventana deslizante (`stride`), lo que puede fragmentar entidades en los bordes.
-- Riesgo de falsos negativos y falsos positivos inherente a la clasificación de tokens; la precisión a nivel de entidad (0,797) es notablemente inferior al recall (0,968), lo que sugiere tendencia a sobre-detectar.
-- Los benchmarks son declarados por el autor y no están verificados de forma independiente.
-- No se documentan sesgos específicos del modelo; al derivar de un corpus hebreo, puede heredar sesgos del preentrenamiento de `dictabert-tiny`.
-- Licencia CC BY 4.0: permite uso comercial con atribución; conviene revisar los términos exactos antes de integrarlo en productos.
-- No es un modelo generativo: no puede sustituir texto ni razonar sobre el contenido, solo etiquetar tokens.
+- Precisión inferior a la del modelo base en texto empresarial; el autor recomienda la variante base cuando la exactitud prima sobre la velocidad.
+- Solo hebreo: no está entrenado para otros idiomas, y el texto mixto hebreo-inglés se maneja mejor en la variante base.
+- Ventana de contexto de 512 tokens; los textos más largos requieren gestión de `stride` en el pipeline, con el coste asociado.
+- Riesgo de falsos positivos por la precisión relativamente baja a nivel de entidad (0,797): conviene revisar los spans antes de aplicar redacciones irreversibles.
+- Riesgo de falsos negativos en dominios no representados en el entrenamiento; el recall alto no garantiza cobertura total.
+- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente (`verified: false`).
+- Licencia CC BY 4.0: permite uso comercial con atribución; hay que revisar los términos de la licencia del modelo base (`dicta-il/dictabert-tiny`) para el despliegue.
+- No es un modelo generativo: no puede explicar ni justificar sus detecciones, solo etiquetar tokens.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/CordwainerSmith/GolemPII-v2-tiny
 - Modelo base de la familia: https://huggingface.co/CordwainerSmith/GolemPII-v2-base
 - Variante small: https://huggingface.co/CordwainerSmith/GolemPII-v2-small
-- Demo: https://huggingface.co/spaces/CordwainerSmith/GolemPII-v2-demo
+- Modelo base preentrenado: https://huggingface.co/dicta-il/dictabert-tiny
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/CordwainerSmith/GolemPII-v2-demo
+- Blog del autor: https://liranbaba.dev/blog/agent-built-hebrew-pii-model/
+- Repositorio GitHub: https://github.com/cordwainersmith/golempii
 - Código de evaluación: https://huggingface.co/CordwainerSmith/GolemPII-v2-base/tree/main/evaluation
-- Modelo base de preentrenamiento: https://huggingface.co/dicta-il/dictabert-tiny
 - Benchmark REDACT PII: https://huggingface.co/datasets/guneeshv/REDACT-PII-Benchmark
 - Corpus NEMO: https://huggingface.co/datasets/imvladikon/nemo_corpus
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-- Sitio del autor: https://liranbaba.dev

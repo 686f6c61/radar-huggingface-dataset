@@ -2,90 +2,100 @@
 
 ## Resumen
 
-Inkling-2-Mini-MLX-W4W8 es una distribucion de pesos del modelo Inkling-2-Mini, publicada por el usuario ofnordo en Hugging Face bajo licencia Apache 2.0. El sufijo del identificador indica que se trata de una conversion orientada a MLX, el framework de Apple para ejecutar modelos en silicio de la compania (chips M1/M2/M3/M4), con una cuantizacion mixta de 4 bits para pesos (W4) y 8 bits para activaciones (W8). Esta orientacion lo hace especialmente relevante para desarrolladores que quieren ejecutar inferencia local en Macs sin depender de CUDA ni de GPUs dedicadas.
+Inkling-2-Mini-MLX-W4W8 es una cuantización experimental del modelo multimodal Inkling-2-Mini de Thinking Machines, adaptada específicamente para ejecutarse en Apple Silicon (M1/M2) mediante la librería MLX. El autor, ofnordo, ha desarrollado kernels Metal personalizados y una estrategia de precisión mixta que replica el esquema de entrenamiento nativo del modelo base (NVFP4/MXFP8) en formato affine de MLX, logrando un checkpoint de 5.524 bits por peso y 18 GB de tamaño.
 
-La model card publicada es practicamente vacia: unicamente declara la licencia Apache 2.0, sin especificar arquitectura, parametros, contexto, idiomas ni datos de entrenamiento. El repositorio no registra descargas ni likes en el momento de la consulta, lo que sugiere una publicacion reciente y de baja difusion. Tampoco se declara pipeline ni se listan idiomas soportados.
+El modelo base es un transformer con arquitectura MoE y capas recurrentes (loop), con 25.790 millones de parámetros totales y 3.000 millones activos por token, 24 capas físicas que se ejecutan como 48 visitas de capa por token y una ventana de contexto máxima de 1 millón de tokens. Esta cuantización preserva las capas de lectura finales en 8 bits y mantiene atención, embeddings y cabeza de salida también en 8 bits, mientras que los expertos MoE de las capas 0-19 se comprimen a 4 bits.
 
-Dado que la informacion disponible es minima, esta ficha se limita a documentar lo verificable (formato MLX, cuantizacion W4W8, licencia Apache 2.0) y marca explicitamente como no disponible todo aquello que el autor no ha publicado. Se recomienda consultar el repositorio original de Inkling-2-Mini (no enlazado en la informacion proporcionada) para obtener las especificaciones completas del modelo base.
+La relevancia de esta ficha radica en que demuestra una vía práctica para ejecutar un modelo de 25.79B con contexto de 1M en hardware consumer de Apple, algo que las cuantizaciones uniformes de 4 bits no logran sin degradar el razonamiento de largo horizonte. El autor reporta mejoras de prefill del 33-50% y de decodificación del 11-19% frente al PR base de mlx-lm, aunque advierte que se trata de kernels experimentales sin garantía de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W4W8 (pesos 4 bits, activaciones 8 bits) para MLX |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE con capas recurrentes (loop), 24 capas físicas / 48 visitas por token |
+| Parametros totales | 25.79B |
+| Parametros activos | 3.0B |
+| Longitud de contexto | 1.000.000 tokens (modelo base) |
+| Tipos de cuantizacion | Mixta: 4-bit affine (expertos capas 0-19), 8-bit affine (expertos 20-23, atención, embeddings, lm_head), BF16 (norms, shortconv, gates), FP32 (AttnRes y router queries); 5.524 bpw efectivos |
+| Idiomas soportados | Inglés (según model card); no disponible información adicional |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX (formato nativo de Apple MLX) |
-| Framework de inferencia | MLX |
-| Pipeline declarado | no disponible |
-| Fecha de publicacion | 2026-11-25 |
+| Formato de pesos | safetensors (MLX), incluye `mtp.safetensors` para decodificación especulativa |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base Inkling-2-Mini en la model card de esta distribucion. El identificador sugiere un modelo de la familia "Inkling-2" en su variante "Mini", pero no se especifica si se trata de un transformer denso, un modelo MoE, un hibrido SSM/attention ni ninguna otra variante. Tampoco se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+El modelo base Inkling-2-Mini emplea una arquitectura híbrida que combina capas de atención completa con capas recurrentes en bucle: 24 capas físicas se ejecutan como 48 visitas por token, lo que permite profundidad efectiva sin duplicar parámetros. La componente MoE activa 3.0B de los 25.79B totales, con 8 expertos por token (top-k = 8). Incorpora mecanismos específicos como AttnRes (atención con consultas de residuales), short-convolutions causales depthwise, y un cabezal MTP (Multi-Token Prediction) denominado DSpark con 3 capas draft y un cabezal RNN de Markov que actúa como drafter para decodificación especulativa.
 
-Lo unico verificable desde el punto de vista tecnico es el proceso de conversion: los pesos han sido transformados al formato MLX y cuantizados con un esquema mixto W4W8. La cuantizacion de pesos a 4 bits reduce el espacio en disco y la memoria necesaria para cargar el modelo, mientras que mantener las activaciones en 8 bits busca preservar cierta precision numerica durante el forward pass, un compromiso habitual en despliegues locales sobre hardware Apple.
+El entrenamiento nativo del modelo base utiliza precisión mixta NVFP4 (group_size=16, escalas FP8) para los expertos de las capas 0-19 y MXFP8 (group_size=32) para las cuatro capas de lectura finales (20-23), con atención y embeddings en BF16. Esta cuantización replica esa frontera de precisión en formato affine de MLX: 4 bits para expertos 0-19, 8 bits para expertos 20-23 y módulos de atención/embedding/head, manteniendo BF16 en norms y FP32 en las consultas de AttnRes y router. El autor señala que cuantizaciones uniformes de 4 bits (W4A16) degradan el razonamiento de largo horizonte hasta 0/12 en su test de workflow DAG de 64k, mientras que esta configuración mixta preserva la capacidad.
+
+Los kernels Metal personalizados incluyen `short_conv` (fusión de convolución causal + residual + actualización de estado, 1.21-1.29× más rápido que nn.Conv1d), `moe_short_conv` (fusión de la reducción top-k=8 con la short-conv post-MLP), `dynamic_conv`, `qkv_post` (clipping L2 de Q/K/Rel + RMSNorm de V + escalado tau en un solo dispatch) y `relative_attention_splitk` (Split-K de dos pasadas con GQA agrupado G=3, softmax online en float32, indexación circular de ring-buffer). Además, el recasteo de BF16 a FP16 en M1/M2 (que ejecutan float16 nativamente sin emulación) aporta las mejoras de rendimiento reportadas.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperada por tratarse de un modelo de lenguaje, aunque no se documenta explicitamente en la model card.
-- Razonamiento y codigo: no disponible.
-- Matematicas: no disponible.
-- Vision: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (thinking mode, audio, etc.): no disponible.
+- Generación de texto y razonamiento multimodal imagen-texto (pipeline `image-text-to-text`).
+- Razonamiento de largo horizonte con etiquetas think (modo de contenido de pensamiento) y contexto de hasta 1M tokens.
+- Decodificación especulativa mediante el drafter MTP DSpark incluido en el checkpoint.
+- Soporte de tool calling y function calling (heredado del modelo base; no se detalla en la información disponible).
+- Capacidades de agente y razonamiento multi-paso (el autor menciona un test de workflow DAG de 64k tokens).
+- Procesamiento de imágenes junto con texto (pipeline multimodal declarado).
+- Capacidades multilingües limitadas: la model card declara únicamente inglés.
 
 ## Casos de uso
 
-- Inferencia local en Mac: el formato MLX y la cuantizacion W4W8 permiten cargar el modelo en equipos Apple Silicon sin GPU dedicada, usando el framework MLX para aprovechar la memoria unificada del sistema.
-- Prototipado rapido en portatiles: desarrolladores que trabajan en macOS pueden iterar sobre prompts y evaluar respuestas sin depender de servicios en la nube.
-- Evaluacion comparativa de cuantizaciones: util para medir la perdida de calidad entre el modelo original y esta variante W4W8 en tareas concretas del usuario.
-- Despliegue en entornos con restricciones de red: al ejecutarse localmente, no requiere conexion a APIs externas, lo que encaja en escenarios con requisitos de privacidad.
-- Integracion en herramientas de escritorio para macOS: al estar en formato MLX, puede integrarse en aplicaciones nativas que usen el runtime de Apple.
-- Experimentacion academica: permite a investigadores reproducir experimentos en hardware de consumo Apple sin acceso a clusters con GPUs NVIDIA.
+- Razonamiento sobre documentos largos: con 1M de contexto, el modelo puede procesar libros completos, expedientes o repositorios de código en una sola pasada, adecuado para análisis jurídico, auditoría documental o investigación.
+- Agentes autónomos con planificación multi-paso: el modo de pensamiento y la ventana de 1M permiten mantener trazas de razonamiento extensas y ejecutar workflows tipo DAG (el autor valida con un test de 64k), útil para automatización de tareas complejas.
+- Análisis de imágenes con descripción textual: el pipeline image-text-to-text permite generar informes, descripciones o respuestas sobre capturas, diagramas o documentos escaneados.
+- Asistencia de código en local: 3.0B parámetros activos y tool calling permiten integrarlo en editores o pipelines de CI/CD en un Mac, sin depender de la nube.
+- Prototipado e investigación en Apple Silicon: sirve como banco de pruebas para kernels Metal, cuantización mixta y decodificación especulativa en M1/M2, con benchmarks reproducibles en el repositorio GitHub.
+- Generación de documentación técnica con contexto largo: puede ingerir manuales o especificaciones extensas y producir resúmenes o guías coherentes gracias a la ventana de 1M tokens.
+- Evaluación comparativa de cuantizaciones: el checkpoint y los kernels permiten medir el impacto de distintas estrategias de precisión (4-bit uniforme vs mixta 4/8-bit) sobre tareas de razonamiento largo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor reporta métricas internas de rendimiento:
+
+| Métrica | Resultado reportado |
+|---|---|
+| Prefill (M2 Max, hasta 32k) | 501–603 tok/s (+33% a +50% vs PR #2086) |
+| Decodificación (M2 Max) | +11% a +19% vs PR #2086 |
+| `short_conv` vs nn.Conv1d | 1.21×–1.29× más rápido (B=1..16) |
+| `relative_attention_splitk` (MTP verify, L=2..8) | 1.85×–3.02× más rápido |
+| `relative_attention_splitk` (decode batched, B>1) | 1.50×–2.16× más rápido |
+| Test workflow DAG 64k (W4W8 mixto) | 12/12 (vs 0/12 con W4A16 uniforme, 10/12 con oQ4e) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, ya que se desconoce el numero de parametros del modelo base.
-- GPU recomendadas: al ser un formato MLX, el hardware objetivo son chips Apple Silicon (series M1, M2, M3, M4 y variantes Pro/Max/Ultra). No se documenta soporte para GPUs NVIDIA o AMD.
-- Compatibilidad con GPU de consumo: previsiblemente si en equipos Apple Silicon con memoria unificada suficiente, pero no se especifica la cantidad minima de memoria.
-- Opciones de despliegue: MLX (mlx-lm u otras librerias compatibles). No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, que no consumen pesos en formato MLX.
-- Latencia y throughput: no disponibles.
+- VRAM/unified memory estimada: 18 GB de pesos en disco; en inferencia se requiere espacio adicional para caché KV (contexto de 1M tokens puede consumir decenas de GB adicionales según batch y longitud).
+- GPU recomendadas: Apple Silicon M1/M2 (Apple GPU Family 7/8, G13/G14), con kernels Metal personalizados; el autor también menciona M3/M4/M5 como compatibles con MLX nativo pero sin las optimizaciones específicas.
+- Cabe en consumer GPU de Apple: sí, en configuraciones con suficiente memoria unificada (≥ 32 GB recomendable para contexto largo; 18 GB de pesos dejan margen limitado en equipos de 24 GB).
+- Opciones de despliegue: MLX (librería `mlx`), con el PR `ml-explore/mlx-lm#2086` (rama `jundot/mlx-lm` `inkling2-mini` @ `e2b5bbd`) y los parches del repositorio GitHub del autor. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: prefill de 501–603 tok/s hasta 32k y decodificación con mejoras del 11-19% sobre el PR base en M2 Max; no se proporcionan cifras absolutas de decodificación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-MLX-W4W8 | no disponible | no disponible | MLX W4W8 | Apache 2.0 | Conversion comunitaria para Apple Silicon |
-| Inkling-2-Mini (original) | no disponible | no disponible | no disponible | no disponible | Modelo base del que deriva esta conversion |
-| Alternativas MLX de proposito general | no disponible | no disponible | MLX | variable | No se dispone de datos para comparar en la informacion proporcionada |
+| Inkling-2-Mini-MLX-W4W8 | 25.79B totales / 3.0B activos | 1M | Apache 2.0 | Hugging Face (MLX) | Cuantización mixta 4/8-bit para M1/M2; kernels Metal propios |
+| Inkling-2-Mini (base) | 25.79B totales / 3.0B activos | 1M | Apache 2.0 | Hugging Face | Pesos nativos NVFP4/MXFP8; requiere hardware con soporte de esas precisiones |
+| Cuantizaciones uniformes 4-bit del mismo base (p. ej. oQ4e) | 25.79B totales / 3.0B activos | 1M | Apache 2.0 | Hugging Face | Menor tamaño (~4.91 bpw) pero degradan razonamiento largo (10/12 en test DAG) |
 
-No se dispone de informacion suficiente para establecer una comparativa cuantitativa con alternativas concretas.
+No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta arquitectura, parametros, contexto ni datos de entrenamiento, lo que impide evaluar el modelo con rigor antes de usarlo.
-- La cuantizacion W4W8 puede introducir degradacion de calidad respecto a los pesos originales; no se publican evaluaciones que cuantifiquen esa perdida.
-- No se declaran idiomas soportados, por lo que el rendimiento en castellano es desconocido.
-- No se documentan sesgos conocidos ni riesgos de alucinacion especificos.
-- El repositorio no registra descargas ni likes, lo que sugiere ausencia de validacion por parte de la comunidad.
-- Aunque la licencia es Apache 2.0, conviene verificar que el modelo base del que deriva tambien permite uso comercial y redistribucion.
-- El formato MLX limita el despliegue a hardware Apple Silicon; no es directamente utilizable en servidores con GPUs NVIDIA.
-- No se especifica el pipeline ni la tarea para la que fue entrenado el modelo base.
+- Checkpoint y kernels experimentales: el autor declara explícitamente "vibe-coded", sin garantía ni SLA de producción.
+- Riesgo de alucinación inherente al modelo base; no se documentan mitigaciones específicas en esta cuantización.
+- Idiomas: solo inglés declarado; el rendimiento en castellano u otros idiomas no está verificado.
+- Licencia Apache 2.0 permite uso comercial, pero el estado experimental de los kernels y la falta de benchmarks estándar desaconsejan producción sin validación propia.
+- Contexto de 1M tokens: el consumo de memoria para caché KV puede exceder la memoria unificada disponible en equipos de gama baja.
+- Dependencia de hardware Apple Silicon M1/M2 para las optimizaciones; en otras plataformas el rendimiento no está caracterizado.
+- El drafter MTP incluido (`mtp.safetensors`) se cuantiza en tiempo de ejecución (8-bit capas draft, 4-bit cabeza), lo que añade overhead de carga.
+- No se han publicado evaluaciones de sesgos ni de seguridad en la información disponible.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ofnordo/Inkling-2-Mini-MLX-W4W8
-- Framework MLX: https://github.com/ml-explore/mlx
-- Documentacion de MLX: https://ml-explore.github.io/mlx/
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Hugging Face: https://huggingface.co/ofnordo/Inkling-2-Mini-MLX-W4W8
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- GitHub (código, kernels, CLI y benchmarks): https://github.com/ofnordo/inkling-2-mini-mlx-m1-2
+- PR base de mlx-lm: https://github.com/ml-explore/mlx-lm/pull/2086
+- Parches de kernels: https://github.com/ofnordo/inkling-2-mini-mlx-m1-2/tree/main/mlx_lm_patch/mlx_lm/models/inkling2
+- Diff unificado del PR: https://github.com/ofnordo/inkling-2-mini-mlx-m1-2/blob/main/mlx_lm_patch/inkling2_pr2086_diff.patch

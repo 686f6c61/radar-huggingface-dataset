@@ -2,110 +2,101 @@
 
 ## Resumen
 
-Catplusplus/Qwen3.8-Flash-Next-uncensored-NVFP4-mixed es una cuantizacion mixta publicada por el usuario catplusplus sobre mazinb/Qwen3.8-Flash-Next-Uncensored-NVFP4, que a su vez deriva de orcarouter/Qwen3.8-Flash-Next-Uncensored. Se trata de un modelo de generacion de texto de tipo MoE hibrido (etiquetas qwen4_exp, moe, linear-attention, mamba) con 48 capas, dimension oculta 2560 y 512 expertos enrutados con top-10 activos por token mas un experto compartido. La arquitectura combina Gated Linear Attention (GLA) recurrente con atencion softmax completa, incorpora torres de vision nativas y arrastra una tabla de embeddings n-gram PLE de 51 mil millones de elementos.
+Qwen3.8-Flash-Next-uncensored-NVFP4-mixed es una cuantizacion mixta de un modelo de lenguaje multimodal de gran escala derivado de la familia Qwen3.8-Flash-Next, desarrollada por el usuario catplusplus. Se trata de un checkpoint de 172 GB que combina pesos NVFP4 para los expertos enrutados, MXFP8 para las proyecciones activas y anclas BF16, disenado especificamente para ejecutarse en hardware de memoria unificada de un solo nodo (NVIDIA Thor sm_110 / GB10) en lugar de clusters de centro de datos. El modelo base es la variante abliterated (sin alineacion de seguridad) de mazinb, a su vez derivada de orcarouter/Qwen3.8-Flash-Next-Uncensored.
 
-El checkpoint combina tres precisiones segun el rol de cada tensor: NVFP4 en los expertos enrutados, MXFP8 (OCP) en las proyecciones de atencion activas (`in_proj_qkv`, `in_proj_z`) y anclas en BF16. El objetivo declarado por el autor es ejecutar un modelo de clase frontier en un unico nodo con memoria unificada (NVIDIA Thor `sm_110` / GB10, 121-128 GiB) sin clusters de datacenter, pasando de 16,9 tok/s en el baseline a 26-35 tok/s mediante un drafter de Multi-Token Prediction (MTP, capa 48) afinado especificamente.
+La arquitectura es un transformer hibrido MoE con 48 capas, dimension oculta 2560, 512 expertos enrutados con top-10 activos por token mas un experto compartido, atencion lineal con dinamicas recurrentes tipo Gated Linear Attention (GLA) combinada con atencion softmax completa, torres de vision nativas y una tabla de embeddings n-gram PLE de 51 mil millones de elementos. El modelo resuelve el problema de servir un modelo de clase frontier en hardware de consumo profesional mediante una combinacion de cuantizacion selectiva y decodificacion especulativa personalizada (DSpark), pasando de unos 16,9 tok/s a mas de 41 tok/s.
 
-Su relevancia es doble: por un lado documenta una receta reproducible de cuantizacion selectiva y decodificacion especulativa para hardware de home-lab; por otro, es un checkpoint abliterado, es decir, con el alineamiento de seguridad eliminado del flujo residual (Arditi et al., 2024), por lo que se publica estrictamente para investigacion, red-teaming y evaluacion local. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamano declarado por Hugging Face es de 188,3 GB, mientras que la propia model card muestra una insignia de ~172 GB.
+La relevancia actual radica en que demuestra que un MoE hibrido de gran tamano puede ejecutarse como driver diario en un laboratorio domestico con memoria unificada, sin necesidad de racks de centro de datos. El autor publica todos los scripts de entrenamiento, cuantizacion, verificacion y servicio en el directorio `extra/` del repositorio para reproducibilidad completa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4ExpForConditionalGeneration: MoE hibrido con Gated Linear Attention (GLA) recurrente y atencion softmax completa; 48 capas, dimension oculta 2560 |
-| Parametros totales | no disponible |
-| Parametros activos | 512 expertos enrutados con top-10 activos por token mas un experto compartido (cifra total de parametros activos no disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados), MXFP8 OCP (proyecciones de atencion activas), BF16 (anclas); drafter MTP en FP8 / NVFP4 |
-| Idiomas soportados | en, zh |
-| Licencia | qwen-community-1.0 (campo declarado: other; enlace a Qwen Community License 1.0) |
-| Formato de pesos | no especificado en la documentacion (repositorio de 188,3 GB, libreria transformers) |
+| Arquitectura | Transformer hibrido MoE con atencion lineal GLA y softmax completa, vision nativa, clase `Qwen4ExpForConditionalGeneration` |
+| Parametros totales | no disponible (repo de 188,3 GB; checkpoint citado de ~172 GB) |
+| Parametros activos | top-10 de 512 expertos enrutados + experto compartido (numero total no disponible) |
+| Longitud de contexto | hasta 73K+ tokens en sesiones de agente de codigo (maximo nativo no disponible) |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados), MXFP8 (proyecciones activas), BF16 (anclas); formatos OCP |
+| Idiomas soportados | en, zh (entrenamiento declarado); el autor menciona rollouts EN/JP para el drafter |
+| Licencia | qwen-community-1.0 (etiquetada como "other" en el campo license) |
+| Formato de pesos | safetensors (cuantizacion mixta NVFP4/MXFP8/BF16), compatible con transformers, SGLang DSpark y vLLM |
 
 ## Arquitectura y entrenamiento
 
-El backbone es un transformer MoE hibrido. Cada token activa 10 de los 512 expertos enrutados mas el experto compartido, y la secuencia se procesa combinando dinamicas recurrentes de Gated Linear Attention con bloques de atencion softmax completa, un patron habitual en las etiquetas `linear-attention` y `mamba` del repositorio. El modelo incluye torres de vision nativas (la etiqueta `image-text-to-text` aparece en los metadatos, aunque el `pipeline_tag` sea `text-generation`) y una tabla de embeddings PLE de n-gramas de 51 mil millones de elementos que, sin cuantizar, ocupaba aproximadamente 95 GB en BF16 en el modelo base.
+El modelo base emplea una arquitectura hibrida que combina capas de atencion lineal con dinamicas recurrentes Gated Linear Attention (GLA) y capas de atencion softmax completa, con 48 capas y dimension oculta de 2560. La componente MoE consta de 512 expertos enrutados con top-10 activos por token mas un experto compartido, lo que permite una gran capacidad total con un coste de computo por token relativamente contenido. Incluye torres de vision nativas (pipeline image-text-to-text) y una tabla de embeddings n-gram PLE de 51 mil millones de elementos, que en el modelo original permanecia en BF16 ocupando unos 95 GB.
 
-No se dispone de informacion sobre el entrenamiento del backbone: numero de tokens, composicion del dataset, fases de RLHF o DPO y datos de preentrenamiento figuran como no disponibles. Lo que si documenta la model card es el post-entrenamiento aplicado. En primer lugar, una abliteracion de rechazo sobre el flujo residual (Arditi et al., 2024) heredada de orcarouter/Qwen3.8-Flash-Next-Uncensored, que elimina los filtros de rechazo incorporados. En segundo lugar, un proceso propio sobre la capa MTP 48: extraccion y preparacion de estados ocultos con `extra/mtp/stream_stage_mtp.py` y `extra/mtp/dataset.py`, entrenamiento del drafter y las dinamicas de router con `extra/mtp/train_mtp.py` y `extra/mtp/pipeline_stage_and_train.sh` sobre datos conversacionales, de razonamiento y de programacion, y cuantizacion final de la cabeza drafter a FP8/NVFP4 mediante `extra/mtp/quantize_drafter_fp8.py`.
-
-La innovacion principal es esa decodificacion especulativa nativa: bajo ejecucion NEXTN de SGLang, la tasa de aceptacion del drafter alcanza el 70%-81% (longitud media de aceptacion de 2,0 a 2,6 tokens por paso), lo que aproximadamente duplica el throughput efectivo. La model card menciona ademas la aplicacion de directrices de precision dinamica de Unsloth y experimentos comparativos entre cuantizacion agresiva y preservacion selectiva de precision realizados sobre bancos de prueba de 9B (directorio `src/spectrum`), aunque el texto descriptivo de esa fase esta truncado en la informacion disponible.
+El trabajo de catplusplus se centra en la cuantizacion y el servicio, no en el entrenamiento del backbone. La innovacion principal es la cuantizacion mixta: los expertos enrutados se mantienen en NVFP4, las proyecciones activas de atencion lineal (`in_proj_qkv`, `in_proj_z`) se convierten a MXFP8 alineado con OCP para reducir ancho de banda de memoria, y se preservan anclas en BF16 con precision dinamica estilo Unsloth. Adicionalmente, el autor entrena un drafter especulativo DSpark propio: captura 2,09 millones de tokens de trayectorias reales de sesiones de agente de codigo (OpenCode, 16K-73K), chats EN/JP y rollouts multilingues desde las capas objetivo [1, 12, 23, 34, 45], aplica LoRA r=64 sobre contextos de 0-64K+ y ejecuta 2 epocas de QAT W8A8 MXFP8 STE sobre las 15 proyecciones MLP, dejando `fc`, `self_attn`, normas y cabezas Markov/confianza en BF16. El resultado es un drafter de 967,3 MB con zero quantization loss.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino, con pipeline declarado `text-generation`.
-- Razonamiento explicito (etiqueta `reasoning`) heredado de la familia Qwen3.8-Flash-Next.
-- Procesamiento conjunto de imagen y texto: incorpora torres de vision nativas y la etiqueta `image-text-to-text` en los metadatos.
-- Prediccion multi-token (MTP) integrada como mecanismo interno de decodificacion especulativa en la capa 48.
-- Generacion de codigo: los datos de afinado del drafter incluyen tokens de programacion, aunque no hay evaluacion publicada de calidad en codigo.
-- Evaluacion local de agentes y red-teaming: es el uso declarado por el autor para el checkpoint abliterado.
-- Sin filtros de rechazo: responde a consultas complejas o sensibles sin las barreras de seguridad habituales.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte explicito de agentes multi-paso: no documentado mas alla de la mencion a la evaluacion de agentes locales.
-- Capacidades multilingues: limitadas a en y zh segun los metadatos; no hay datos de rendimiento en castellano.
+- Generacion de texto conversacional y razonamiento multi-paso, con modo de razonamiento (reasoning) y etiquetas think.
+- Generacion de codigo y sesiones de agente de codigo de contexto largo (probado en sesiones de 16K-73K tokens).
+- Comprension de imagen y texto (image-text-to-text) mediante torres de vision nativas.
+- Soporte de tool calling y function calling, segun los tags y el pipeline declarado.
+- Capacidades multilingues limitadas a ingles y chino en el modelo base; el drafter incluye rollouts EN/JP.
+- Decodificacion especulativa mediante drafter DSpark acoplado, con aceleracion de throughput.
+- Comportamiento sin filtros de rechazo (abliterated): responde a consultas sensibles sin guardarrailes de seguridad estandar.
+- Compatibilidad de despliegue con SGLang DSpark y vLLM, ademas de transformers.
 
 ## Casos de uso
 
-- Red-teaming y evaluacion de seguridad: al no incorporar filtros de rechazo, permite medir la robustez de clasificadores de contenido y estudiar como se comporta un modelo sin alineamiento de seguridad en consultas adversarias.
-- Investigacion sobre abliteracion: sirve para reproducir y auditar el efecto de la abliteracion del flujo residual (Arditi et al., 2024) sobre las capacidades del modelo, comparando su comportamiento con el checkpoint original sin abliterar.
-- Inferencia en home-lab con un solo nodo: disenado para ejecutarse en una maquina con memoria unificada de 121-128 GiB (NVIDIA Thor / GB10) a 26-35 tok/s, sin necesidad de un cluster ni de varias GPU profesionales.
-- Desarrollo de decodificacion especulativa: los scripts de entrenamiento y cuantizacion del drafter MTP estan incluidos en el repositorio, lo que lo convierte en un banco de pruebas para estudiar tasas de aceptacion y longitud media de aceptacion.
-- Estudio de cuantizacion mixta por capas: la combinacion NVFP4/MXFP8/BF16 permite analizar la perdida de calidad asociada a comprimir solo los expertos enrutados y las proyecciones de atencion activas, dejando el resto en mayor precision.
-- Despliegue de servicio de inferencia compatible con clientes OpenAI: las etiquetas `endpoints_compatible`, `vllm` y `sglang` apuntan a su uso como backend de API en entornos controlados y de acceso restringido.
-- Procesamiento multimodal de imagenes con texto en flujos internos de anotacion o descripcion, aprovechando las torres de vision nativas del modelo.
+- Agente de codigo en local: el modelo puede mantener sesiones de 38K-73K tokens con un throughput de 26,84 tok/s en contexto largo sobre un solo Thor, adecuado para tareas de refactorizacion y navegacion de repositorios en un laboratorio domestico.
+- Evaluacion de seguridad y red-teaming: al carecer de filtros de rechazo, sirve para probar la robustez de pipelines de moderacion y estudiar comportamientos abliterated en condiciones controladas.
+- Asistente conversacional multilingue EN/ZH: gestiona conversaciones multi-turno con contexto extendido, apropiado para prototipos de atencion al cliente en esos idiomas.
+- Procesamiento de documentos con imagen y texto: las torres de vision permiten extraer y razonar sobre contenido de capturas, diagramas o PDFs escaneados en flujos de automatizacion.
+- Desarrollo de agentes con tool calling: la compatibilidad con function calling permite integrarlo en orquestadores que consultan APIs, bases de datos o ejecutan comandos en pipelines de CI/CD.
+- Investigacion sobre cuantizacion y decodificacion especulativa: los scripts de `extra/` permiten reproducir el pipeline de cuantizacion mixta NVFP4/MXFP8 y el entrenamiento del drafter DSpark para estudiar tecnicas de compresion.
+- Servicio de inferencia en hardware de memoria unificada: demostracion de referencia para desplegar modelos de clase frontier en GB10/Thor sin cluster, util para laboratorios con presupuesto limitado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval, GSM8K ni metricas equivalentes para este checkpoint ni para sus predecesores en la documentacion consultada). Las unicas cifras medibles son de inferencia:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos numericos publicados son de throughput de inferencia:
 
-| Metrica | mazinb/...-NVFP4 (baseline) | Este checkpoint |
-|---|---|---|
-| Velocidad de decodificacion, un solo usuario | ~16,9 tok/s (58 ms/token) | 26-35 tok/s |
-| Latencia por token (derivada) | 58 ms | ~29-38 ms |
-| Tasa de aceptacion del drafter MTP | baja, sin cuantificar | 70%-81% |
-| Longitud media de aceptacion | no disponible | 2,0-2,6 tokens por paso |
-| Tamano declarado | 174 GB | 188,3 GB (Hugging Face) |
-
-La mejora de throughput procede de dos fuentes segun la model card: la cuantizacion de las proyecciones de atencion activas, que reduce el ancho de banda de memoria consumido en memoria LPDDR5X unificada, y el drafter MTP afinado, que eleva la aceptacion especulativa. No se aportan curvas de degradacion de calidad asociadas a ninguna de las dos intervenciones.
+| Metrica | Valor |
+|---|---|
+| Throughput baseline (modelo NVFP4 original) | ~16,9 tok/s (58 ms/token) |
+| Throughput con drafter DSpark, prompts cortos greedy | 41,55 tok/s de media |
+| Throughput con drafter DSpark, codigo | 54,70 tok/s |
+| Throughput con drafter DSpark, contexto 38K-73K | 26,84 tok/s |
+| Mejora en chats EN/JP de asistente y herramientas | +22,1% |
+| Tamano del drafter | 967,3 MB (block-size 5) |
+| Hardware de referencia | 1x NVIDIA Thor sm_110 / GB10, memoria unificada 121-128 GiB |
 
 ## Requisitos de hardware
 
-- Plataforma objetivo: un unico nodo con memoria unificada, NVIDIA Thor / GB10 (`sm_110`) con 121-128 GiB de LPDDR5X compartida entre CPU y GPU.
-- No cabe en GPU de consumo con VRAM discreta: el repositorio ocupa 188,3 GB y el ejemplo citado por el autor es una RTX 4090 con 24 GB, muy por debajo del requisito.
-- En el modelo base, la tabla PLE de ~95 GB en BF16 obligaba a paginar a un swapfile NVMe de unos 100 GB, lo que limitaba la decodificacion a 16,9 tok/s; parte del trabajo de este checkpoint consiste en reducir esa dependencia de swapping.
-- Despliegue: SGLang con ejecucion especulativa NEXTN y vLLM, ambos declarados como runtimes compatibles; la libreria base es transformers.
-- Throughput medido: 26-35 tok/s en decodificacion de un solo usuario sobre Thor / GB10, frente a los 16,9 tok/s del baseline.
-- Latencia derivada: aproximadamente 29-38 ms por token, calculada a partir del rango de throughput declarado.
-- No se proporcionan estimaciones de VRAM por rango de cuantizacion mas alla de las cifras globales de 172-188 GB ni datos de throughput en lote (batch) o con multiples usuarios concurrentes.
+- VRAM/memoria estimada: el checkpoint ocupa ~172 GB en disco; requiere un pool de memoria unificada de al menos 121-128 GiB para el modelo completo con la configuracion de cuantizacion mixta. En el baseline original era necesario paginar la tabla PLE BF16 (~95 GB) a un swapfile NVMe de ~100 GB, lo que degradaba el rendimiento a 16,9 tok/s.
+- GPU recomendadas: NVIDIA Thor (sm_110) / GB10 con memoria unificada LPDDR5X; arquitecturas con soporte NVFP4 y MXFP8 (Blackwell y posteriores). No cabe en GPUs consumer discretas de 24-48 GB.
+- Cabe en consumer GPU: no en el sentido habitual; requiere hardware de memoria unificada de clase workstation (GB10) o servidores con suficiente VRAM agregada.
+- Opciones de despliegue: SGLang con runtime DSpark (recomendado), vLLM, transformers. El drafter DSpark se sirve junto al modelo principal.
+- Latencia y throughput: 41,55 tok/s de media y 54,70 tok/s en codigo con drafter en un solo Thor; 26,84 tok/s a 38K-73K de contexto. Sin drafter, el baseline ronda los 16,9 tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Relacion | Cuantizacion | Tamano | Licencia | Idiomas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| catplusplus/Qwen3.8-Flash-Next-uncensored-NVFP4-mixed | este checkpoint | NVFP4 + MXFP8 + BF16, drafter FP8/NVFP4 | 188,3 GB | qwen-community-1.0 | en, zh |
-| mazinb/Qwen3.8-Flash-Next-Uncensored-NVFP4 | modelo base directo | NVFP4 | 174 GB | no disponible | no disponible |
-| orcarouter/Qwen3.8-Flash-Next-Uncensored | ancestro abliterado | no disponible | no disponible | no disponible | no disponible |
-| Qwen/Qwen3.8-Flash-Next | modelo original de referencia | no disponible | no disponible | qwen-community-1.0 | no disponible |
+| Qwen3.8-Flash-Next-uncensored-NVFP4-mixed (este) | no disponible (MoE 512 expertos, top-10) | 73K+ en uso | NVFP4 + MXFP8 + BF16 | qwen-community-1.0 | 1x Thor/GB10 unificado |
+| mazinb/Qwen3.8-Flash-Next-Uncensored-NVFP4 | mismo backbone | mismo | NVFP4 (PLE en BF16) | qwen-community-1.0 | 1x Thor/GB10 unificado |
+| orcarouter/Qwen3.8-Flash-Next-Uncensored | mismo backbone | mismo | BF16 original | qwen-community-1.0 | cluster multi-GPU |
+| Qwen/Qwen3.8-Flash-Next (original) | mismo backbone | mismo | BF16 | qwen-community-1.0 | cluster multi-GPU |
 
-No se dispone de datos de rendimiento comparativos entre estos checkpoints, ni de modelos alternativos de terceros de la misma categoria con los que contrastar parametros, contexto o calidad. La comparativa se limita, por tanto, a la linea de descendencia del propio modelo.
+La ventaja diferencial de este checkpoint frente a sus predecesores es el throughput (2,4x sobre el baseline NVFP4) y la reduccion de cuello de botella de memoria mediante MXFP8 en proyecciones activas y el drafter DSpark. No se dispone de datos de benchmarks de calidad para comparar rendimiento cognitivo entre variantes.
 
 ## Limitaciones y advertencias
 
-- Carece de filtros de rechazo por construccion: la abliteracion del flujo residual elimina las barreras de seguridad, de modo que respondera a practicamente cualquier peticion, incluidas las sensibles. No es apto para exposicion publica sin moderacion externa.
-- Riesgo de alucinacion no cuantificado: no hay benchmarks ni evaluaciones de fidelidad publicadas para este checkpoint.
-- La abliteracion puede degradar la calidad en tareas que dependen del alineamiento previo, ademas de alterar el estilo de respuesta; no hay mediciones de esa degradacion.
-- Cuantizacion agresiva: los expertos enrutados en NVFP4 y las proyecciones activas en MXFP8 implican una perdida de precision no cuantificada frente al modelo original.
-- Cobertura idiomatica limitada a en y zh; el rendimiento en castellano no esta documentado ni validado.
-- Licencia Qwen Community License 1.0 con condiciones adicionales; conviene revisar el texto completo antes de cualquier uso comercial o redistribucion.
-- Requisito de hardware muy por encima de una GPU de consumo: 172-188 GB de pesos exigen memoria unificada o agregados de gran capacidad, y el rendimiento optimo descrito asume hardware Thor / GB10.
-- Sin validacion de la comunidad: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de verificacion independiente de las cifras declaradas.
-- Inconsistencia documental: la model card encabeza el documento con el nombre `Qwen3.8-Flash-Next-Spectrum-MXFP8`, distinto del identificador del repositorio, y su seccion descriptiva final aparece truncada, por lo que parte de la receta de cuantizacion no es verificable con el texto disponible.
-- El autor del checkpoint declara que su uso queda restringido a investigacion legitima, red-teaming, evaluacion local de agentes y desarrollo de home-lab, asumiendo el usuario toda la responsabilidad.
+- Ausencia total de filtros de rechazo por abliteration del residual stream (Arditi et al., 2024): puede generar contenido sensible o danino sin guardarrailes. Uso declarado solo para investigacion, red-teaming y evaluacion local de agentes.
+- Riesgo de alucinacion inherente a los modelos de lenguaje de gran escala; no se han publicado evaluaciones de factualidad.
+- Idiomas limitados a ingles y chino en el modelo base; el rendimiento en castellano no esta documentado y probablemente sea inferior.
+- Licencia qwen-community-1.0 con posibles restricciones para uso comercial; debe revisarse el enlace de licencia antes de desplegar en produccion.
+- Requiere hardware especifico (memoria unificada GB10/Thor con soporte NVFP4 y MXFP8); no es portable a GPUs consumer convencionales.
+- El rendimiento publicado depende del drafter DSpark acoplado; sin el, el throughput cae al entorno de 16,9 tok/s.
+- El modelo tiene solo 162 descargas y 0 likes en el momento de la ficha, lo que implica escasa validacion comunitaria independiente.
+- La cuantizacion mixta puede introducir degradaciones no documentadas en tareas especificas; el autor afirma "zero quantization loss" solo para el drafter, no para el backbone.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/catplusplus/Qwen3.8-Flash-Next-uncensored-NVFP4-mixed
-- Modelo base directo: https://huggingface.co/mazinb/Qwen3.8-Flash-Next-Uncensored-NVFP4
-- Ancestro abliterado: https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored
-- Licencia Qwen Community License 1.0: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
-- Modelo original de la familia: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Referencia de abliteracion citada en la model card (Arditi et al., 2024): https://arxiv.org/abs/2406.11717
-- Scripts de entrenamiento, cuantizacion y servicio incluidos en el propio repositorio, en el directorio `extra/` (drafter MTP en `extra/mtp/`, experimentos de precision en `src/spectrum`).
+- Hugging Face del modelo: https://huggingface.co/catplusplus/Qwen3.8-Flash-Next-uncensored-NVFP4-mixed
+- Drafter DSpark: https://huggingface.co/catplusplus/Qwen3.8-Flash-Next-uncensored-DSpark-MXFP8
+- Modelo base cuantizado: https://huggingface.co/mazinb/Qwen3.8-Flash-Next-Uncensored-NVFP4
+- Modelo base sin alinear: https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Licencia Qwen Community 1.0: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE

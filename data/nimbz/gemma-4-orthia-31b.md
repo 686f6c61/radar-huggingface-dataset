@@ -2,106 +2,95 @@
 
 ## Resumen
 
-Nimbz/Gemma-4-Orthia-31B es un checkpoint publicado en Hugging Face por el usuario Nimbz. Por la nomenclatura del identificador, todo apunta a un modelo derivado de la familia Gemma con aproximadamente 31.000 millones de parametros, pero esta informacion no se confirma en los metadatos disponibles y debe tratarse como una inferencia a partir del nombre, no como un dato verificado. No se especifica pipeline de uso, idiomas soportados, ni arquitectura concreta.
+Gemma-4-Orthia-31B es un modelo de lenguaje de 32 682 375 020 parámetros (aproximadamente 32,7 mil millones) obtenido mediante un merge de tres modelos de la familia Gemma 4. Lo desarrolla el usuario Nimbz y se publica en Hugging Face bajo licencia Apache 2.0. El modelo está orientado explícitamente a roleplay, interpretación de personajes, escritura creativa, narración y conversación, con una política de rechazo reducida (low-refusal) y sin restricciones declaradas para contenido para adultos.
 
-Se trata de un repositorio de acceso restringido (gated): para descargarlo es necesario aceptar condiciones en Hugging Face. El repositorio ocupa 99,5 GB, un tamano coherente con pesos en precision completa o mixta para un modelo de ese orden de parametros, e incluye pesos en formato safetensors. La licencia declarada es Apache 2.0, aunque conviene recordar que, si el modelo deriva de Gemma, podrian aplicar terminos adicionales de la licencia original.
+El problema que aborda es la rigidez de los modelos instructivos generalistas en tareas de ficción y diálogo de personaje: los merges de modelos afinados para roleplay suelen combinar capacidades creativas con el conocimiento y la estabilidad de un modelo base instructivo grande. Orthia combina `google/gemma-4-31B-it` como base instructiva, `Blazed-Forge/Gemma-4-Giftige-Blume-31B-v1` y `TheDrummer/Artemis-31B-v1.2`, dos modelos ya orientados a roleplay y escritura creativa.
 
-El modelo registra 0 descargas y 0 likes en el momento de la consulta, con fecha de creacion y actualizacion en septiembre de 2026. Es, por tanto, un checkpoint reciente y practicamente sin validacion por parte de la comunidad, lo que limita cualquier evaluacion de calidad, rendimiento o idoneidad para produccion.
+Es relevante ahora porque los merges de gran tamaño con licencia permisiva y sin gating permiten desplegar modelos creativos de 31B en infraestructura propia, algo que los modelos propietarios de roleplay no ofrecen. La model card destaca además el uso de `untied-lm_head`, es decir, la separación de la matriz de salida del embedding de entrada, un detalle técnico poco habitual en merges de esta escala.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere una base Gemma de tipo transformer, sin confirmar) |
-| Parametros totales | no disponible (el nombre indica 31B; no verificado en los metadatos) |
-| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
+| Arquitectura | Transformer decoder-only de la familia Gemma 4 (según tags del repo); detalles internos no disponibles |
+| Parámetros totales | 32 682 375 020 (~32,7B) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio contiene safetensors; se desconoce si incluye variantes cuantizadas) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 99,5 GB |
-| Acceso | restringido (gated), requiere aceptar condiciones en Hugging Face |
-| Pipeline declarado | no disponible |
+| Tipos de cuantización | no disponible en la model card; al ser safetensors, admite cuantización posterior a GGUF/AWQ/GPTQ con herramientas externas |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repo de 65,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura, el proceso de entrenamiento, la composicion del dataset ni las tecnicas de alineacion (RLHF, DPO u otras) empleadas en este checkpoint. El identificador sugiere una base de la familia Gemma con 31.000 millones de parametros y un sufijo "Orthia" que podria corresponder a un ajuste fino, una fusion de modelos o un entrenamiento especifico del autor, pero ninguno de estos extremos puede confirmarse con los datos proporcionados.
+El modelo es un merge, no un entrenamiento desde cero. Según los metadatos, se construye con mergekit a partir de tres modelos: `google/gemma-4-31B-it` (base instructiva), `Blazed-Forge/Gemma-4-Giftige-Blume-31B-v1` y `TheDrummer/Artemis-31B-v1.2`. La relación declarada es `merge`, y la model card menciona el tag `untied-lm_head`, lo que indica que durante el merge se mantuvo o generó una cabeza de lenguaje separada del embedding de entrada, en lugar de compartir pesos entre ambas matrices.
 
-El unico dato tecnico objetivo disponible es que los pesos se distribuyen en formato safetensors y que el repositorio pesa 99,5 GB. Ese volumen es compatible con pesos en bf16/fp16 acompanados de otros artefactos (optimizador, pesos en mayor precision o multiples copias), pero no permite deducir la arquitectura ni el regimen de entrenamiento.
+No se especifican en la información disponible la receta exacta del merge (método tipo SLERP, TIES, DARE, passthrough, etc.), los hiperparámetros, el número de tokens de entrenamiento de los modelos de origen ni si hubo etapas de RLHF o DPO en los componentes. Tampoco se detalla la composición del dataset de los modelos base. Cualquier afirmación sobre datos de entrenamiento o innovaciones como decodificación especulativa o atención lineal sería especulativa y no se incluye aquí.
 
 ## Capacidades
 
-No se han documentado capacidades especificas en la informacion disponible. A continuacion se enumeran los aspectos que no pueden confirmarse:
-
-- Generacion de texto: no disponible.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Capacidades de agente y razonamiento multi-paso: no disponible.
-- Cobertura multilingue: no disponible.
-- Capacidades especiales (modo thinking, vision, audio, etc.): no disponible.
-
-Cualquier afirmacion sobre las capacidades del modelo requeriria consultar la model card del repositorio (acceso restringido) o realizar una evaluacion directa tras su descarga.
+- Generación de texto conversacional multi-turno, con énfasis en mantener la coherencia de personaje a lo largo de la conversación.
+- Roleplay e interpretación de personajes (character-rp), incluyendo fichas de personaje, system prompts y narrativa en primera o tercera persona.
+- Escritura creativa y narración: relatos, diálogos, descripciones y continuaciones de ficción.
+- Política de rechazo reducida (low-refusal) y soporte declarado de contenido para adultos (tag `nsfw`), sujeto a la licencia y a la legislación aplicable.
+- Capacidades instructivas heredadas de `google/gemma-4-31B-it`: razonamiento general, respuesta a instrucciones y conocimiento factual, aunque no cuantificadas en la información disponible.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles; la model card no declara idiomas.
+- Modo thinking, visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-Los siguientes escenarios son hipoteticos y se derivan unicamente del tamano y de la posible base arquitectonica. No estan respaldados por documentacion del autor ni por evaluaciones publicadas:
-
-- Generacion de codigo asistida: un modelo de ~31B parametros suele emplearse en tareas de autocompletado avanzado y generacion de funciones, aunque no hay evidencia publicada para este checkpoint concreto.
-- Razonamiento sobre documentos largos: requiere conocer la longitud de contexto efectiva, dato no disponible; no puede confirmarse su idoneidad.
-- Atencion al cliente automatizada: factible en principio para cualquier LLM de este tamano, pero sin datos sobre idiomas ni comportamiento multi-turno.
-- Resumen y extraccion de informacion: uso generico de un modelo de lenguaje; no verificado para este checkpoint.
-- Despliegue en entornos on-premise: el peso (99,5 GB) obliga a infraestructura con GPU de alta capacidad de memoria, lo que condiciona su uso a equipos con hardware dedicado.
-- Investigacion y experimentacion: dado que no hay benchmarks ni documentacion, su uso mas razonable hoy es la exploracion por parte de investigadores que acepten las condiciones de acceso.
-- Fine-tuning posterior: el formato safetensors lo permite tecnicamente, pero se desconoce si la licencia derivada de Gemma impone restricciones adicionales.
+- Roleplay de personaje en producción: el modelo se usa como backend de una aplicación de chat con fichas de personaje y system prompts largos; su naturaleza de merge orientado a character-rp reduce las salidas fuera de personaje y los rechazos innecesarios en ficción.
+- Escritura creativa asistida: generación de relatos, capítulos y diálogos donde se necesita un tono narrativo consistente y menor tendencia a la moralización que un instructivo generalista.
+- Videojuegos y narrativa interactiva: motor de diálogo para NPCs o ficción interactiva, con respuestas coherentes dentro de un personaje definido y capacidad de mantener contexto conversacional.
+- Plataformas de ficción para adultos: dado el tag `nsfw` y la política low-refusal, encaja en entornos con verificación de edad y moderación propia, donde un modelo con rechazo alto rompería la experiencia.
+- Generación de contenido para comunidades de fanfiction: borradores de escenas, continuaciones de historias existentes y variaciones de trama, con el modelo desplegado en infraestructura propia para control de datos.
+- Prototipado de asistentes con personalidad: creación de chatbots de marca o compañía con un tono definido, usando el modelo como base y ajustando el system prompt en lugar de reentrenar.
+- Evaluación comparativa de merges: como referencia en experimentos de mergekit para estudiar cómo interactúan un instructivo grande con dos modelos de roleplay, gracias a que los tres componentes están identificados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-Las siguientes cifras son estimaciones estandar calculadas a partir de un hipotetico modelo de 31.000 millones de parametros; no proceden de documentacion del autor y deben tomarse como orientativas:
-
-- Pesos en fp16/bf16: aproximadamente 62 GB solo de pesos, mas cache KV.
-- Pesos en int8: aproximadamente 31 GB, mas cache KV.
-- Pesos en int4: aproximadamente 16-18 GB, mas cache KV.
-- GPU profesionales recomendadas para precision completa: A100 80 GB, H100 80 GB, o multiples GPU con tensor parallelism.
-- GPU de consumo: un modelo de este tamano en int4 podria caber en una RTX 4090 (24 GB) o RTX 3090 (24 GB), aunque con contexto limitado y dependiendo del soporte de cuantizacion.
-- Opciones de despliegue: no confirmadas. Habria que verificar compatibilidad con vLLM, llama.cpp, Ollama o TGI una vez descargado el checkpoint; el formato safetensors no garantiza por si solo compatibilidad directa con llama.cpp (que requiere GGUF).
-- Latencia y throughput: no disponible.
-
-Advertencia adicional: el repositorio es de acceso restringido, por lo que la descarga requiere aprobacion previa en Hugging Face.
+- VRAM estimada en BF16/FP16: aproximadamente 65 GB solo para pesos, más overhead de KV cache; requiere al menos 80 GB y idealmente 2×80 GB para contexto largo.
+- Cuantización de 8 bits: alrededor de 33-35 GB de pesos, viable en una A100 80 GB o H100 80 GB con margen.
+- Cuantización de 4 bits (GPTQ/AWQ/GGUF Q4): alrededor de 17-20 GB de pesos, viable en una RTX 4090 de 24 GB con contexto moderado, o en dos RTX 3090/4090.
+- GPU recomendadas: H100 80 GB o A100 80 GB para BF16; A100 40 GB o RTX 4090 24 GB para cuantización 4-8 bits.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) con cuantización de 4 bits y contexto limitado; en 16 GB solo con cuantizaciones agresivas y contexto muy corto.
+- Opciones de despliegue: vLLM y TGI para safetensors en FP16/BF16; llama.cpp y Ollama para GGUF; también es posible servir con transformers y accelerate. Los GGUF no están publicados en el repo según la información disponible, por lo que habría que generarlos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque se desconocen los parametros reales, el contexto y el rendimiento de Nimbz/Gemma-4-Orthia-31B. A modo de referencia de categoria (modelos abiertos de ~25-35B parametros), se citan alternativas ampliamente documentadas, sin que ello implique equivalencia funcional:
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Gemma-4-Orthia-31B | ~32,7B | no disponible | Roleplay, escritura creativa, low-refusal | Apache 2.0 | Hugging Face, sin gating declarado |
+| google/gemma-4-31B-it | ~31B (según nombre) | no disponible | Instructivo generalista | Términos de Gemma (no verificados aquí) | Hugging Face |
+| TheDrummer/Artemis-31B-v1.2 | ~31B (según nombre) | no disponible | Roleplay y escritura creativa | no disponible | Hugging Face |
+| Blazed-Forge/Gemma-4-Giftige-Blume-31B-v1 | ~31B (según nombre) | no disponible | Roleplay y escritura creativa | no disponible | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Nimbz/Gemma-4-Orthia-31B | no disponible (nombre: 31B) | no disponible | apache-2.0 | gated |
-| Gemma 3 27B (Google) | 27B | 128K (segun Google) | Gemma license | publica |
-| Qwen2.5-32B | 32B | 128K (segun Qwen) | Apache 2.0 | publica |
-| Mistral Small 3.1 24B | 24B | 128K (segun Mistral) | Apache 2.0 | publica |
-
-Los datos de las tres alternativas corresponden a informacion publica ampliamente difundida de sus respectivos desarrolladores; deben verificarse en las fuentes oficiales antes de usarse en decisiones tecnicas.
+La comparación cuantitativa de rendimiento no está disponible: no hay benchmarks publicados para Orthia ni datos de evaluación de los modelos de origen en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible. No hay evaluaciones de sesgo publicadas para este checkpoint.
-- Riesgo de alucinacion: no evaluado. Al no existir benchmarks, se desconoce su tasa de error factologico.
-- Limitaciones de contexto e idioma: no disponible. Se desconoce la ventana de contexto efectiva y los idiomas soportados.
-- Licencia: declarada como apache-2.0, pero si el modelo deriva de Gemma, la licencia original de Google podria imponer restricciones adicionales para uso comercial. Conviene revisar ambos terminos antes de explotarlo en produccion.
-- Acceso restringido: el modelo es gated, lo que anade un paso administrativo y puede limitar su uso en automatizaciones o pipelines de CI/CD.
-- Ausencia de validacion: 0 descargas y 0 likes. No hay evidencia de que el checkpoint funcione correctamente ni de que sus pesos esten completos o bien fusionados.
-- Procedencia incierta: no se documenta el autor, el metodo de entrenamiento ni la relacion exacta con la familia Gemma.
-- Uso en produccion: desaconsejado sin una evaluacion previa exhaustiva, dado que no existe informacion tecnica verificable.
+- Al ser un merge, hereda los sesgos de los tres modelos de origen; no se documenta ninguna evaluación de sesgos.
+- Riesgo de alucinación factual: el énfasis en creatividad y roleplay puede aumentar la generación de datos inventados en contextos que requieren precisión.
+- La política low-refusal implica que el modelo puede producir contenido sensible, incluido contenido para adultos; requiere moderación propia y verificación de edad en producción.
+- El tag `not-for-all-audiences` indica que el repo no es apto para todo público.
+- No se declaran idiomas soportados; el rendimiento fuera del inglés es incierto.
+- No se especifica la longitud de contexto; asumir contextos muy largos sin verificación puede provocar degradación.
+- La licencia Apache 2.0 se declara en los metadatos, pero conviene verificar que los términos de los modelos base (en particular los de Gemma) sean compatibles con el uso comercial previsto, ya que los merges pueden arrastrar restricciones de origen.
+- No hay benchmarks ni evaluación de calidad publicados; el uso en producción debería ir precedido de una evaluación propia en el dominio objetivo.
+- El modelo tiene 160 descargas y 22 likes en el momento de la consulta, lo que indica una validación comunitaria todavía limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Nimbz/Gemma-4-Orthia-31B
-- Paper: no disponible.
-- Blog o documentacion del autor: no disponible.
-- Repositorio de codigo: no disponible.
-- Demo: no disponible.
+- Modelo en Hugging Face: https://huggingface.co/Nimbz/Gemma-4-Orthia-31B
+- Modelo base instructivo: https://huggingface.co/google/gemma-4-31B-it
+- Modelo base de roleplay: https://huggingface.co/Blazed-Forge/Gemma-4-Giftige-Blume-31B-v1
+- Modelo base de roleplay: https://huggingface.co/TheDrummer/Artemis-31B-v1.2
+- Herramienta de merge citada: https://github.com/arcee-ai/mergekit
+- Paper de referencia de Gemma: no disponible en la información proporcionada.

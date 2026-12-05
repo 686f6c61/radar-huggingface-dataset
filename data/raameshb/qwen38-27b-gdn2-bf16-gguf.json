@@ -5,7 +5,7 @@
   "author": "RaameshB",
   "url": "https://huggingface.co/RaameshB/qwen38-27b-gdn2-bf16-gguf",
   "created_at": "2026-12-03T22:02:34.000Z",
-  "updated_at": "2026-12-03T22:45:45.000Z",
+  "updated_at": "2026-12-04T23:18:55.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 745,
   "trending_score": 0,
   "parameters": 32287683312,
   "parameters_human": "32.29B",

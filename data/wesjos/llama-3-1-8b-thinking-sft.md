@@ -2,96 +2,95 @@
 
 ## Resumen
 
-Llama-3.1-8B-Thinking-SFT es un ajuste fino supervisado (SFT) del modelo `meta-llama/Llama-3.1-8B-Instruct`, publicado por el usuario wesjos en Hugging Face. El modelo introduce un modo de razonamiento explícito: antes de emitir la respuesta final, genera un bloque de cadena de pensamiento delimitado por las etiquetas `<think>...</think>`, reutilizando dos tokens especiales del vocabulario de Llama-3.1 (IDs 128002 y 128003) a los que se ha cambiado el nombre visible por el estilo de Qwen. La version publicada corresponde al checkpoint step3000, descrito por el autor como version final.
+Llama-3.1-8B-Thinking-SFT es un ajuste fino supervisado (SFT) del modelo meta-llama/Llama-3.1-8B-Instruct, publicado por el usuario wesjos en Hugging Face. El objetivo es dotar a un Llama 3.1 de 8B de un modo de razonamiento explícito tipo cadena de pensamiento: el modelo abre los turnos del asistente con un bloque de razonamiento delimitado por etiquetas think y a continuación emite la respuesta final. La innovación principal es que el autor reutiliza dos tokens reservados del tokenizador original de Llama 3.1 (ids 128002 y 128003) renombrándolos como etiquetas think de apertura y cierre, sin modificar el vocabulario ni redimensionar los embeddings.
 
-El objetivo es dotar a un modelo denso de 8.000 millones de parametros de capacidad de razonamiento multi-paso sin cambiar el tokenizador ni el esquema de atencion, de modo que pueda desplegarse con las mismas herramientas que el modelo base (transformers, llama.cpp, vLLM). El autor reporta una mejora en GSM8K de 75,94% a 84,38% respecto al base, aunque sin detallar la metodologia de evaluacion mas alla de "1319 preguntas en ciego".
+El modelo tiene 8.030.261.248 parámetros en BF16, se distribuye en un único archivo safetensors de aproximadamente 16 GB y mantiene intacta la arquitectura, el config.json y el tamaño de vocabulario (128.256) del Llama 3.1 original. Por tanto, es un reemplazo directo para cualquier runtime que ya sirva Llama 3.1, siempre que se carguen los ficheros de tokenizador y la plantilla de chat de este repositorio.
 
-La relevancia practica es doble: por un lado, demuestra una receta sencilla para anadir razonamiento explicito a un modelo Llama-3.1 existente; por otro, su escasa adopcion (0 descargas, 0 likes en el momento de la consulta) y la ausencia de licencia e idiomas declarados lo convierten en un artefacto de investigacion mas que en una opcion lista para produccion.
+El entrenamiento se basa únicamente en SFT, sin etapa de RL, sobre una limpieza conversacional del dataset saidutta69/qwen-glm-kimi-distillation-clean, es decir, trazas de destilación procedentes de modelos como Qwen, GLM y Kimi. El modelo está pensado para inglés y su relevancia actual es la de servir como experimento reproducible de bajo coste para añadir razonamiento explícito a un modelo abierto de 8B con licencia Llama 3.1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama-3.1), denso |
-| Parametros totales | 8.030.261.248 |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible (heredada de Llama-3.1-8B-Instruct: 128.000 tokens, no confirmado en la model card) |
-| Tipos de cuantizacion | no disponible en la model card; el autor menciona cabeceras GGUF con parametros de muestreo, lo que implica existencia de builds GGUF |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (repo de 16,1 GB); GGUF mencionado indirectamente |
+| Arquitectura | Transformer decoder-only (Llama 3.1), sin modificaciones estructurales |
+| Parametros totales | 8.030.261.248 (8,03B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Llama 3.1 Instruct: 128.000 tokens segun el modelo base, no confirmado en esta ficha) |
+| Tipos de cuantizacion | No especificados por el autor; al ser compatible con Llama 3.1 se pueden aplicar cuantizaciones estandar (GGUF, AWQ, GPTQ) siempre que se conserven los ficheros de tokenizador de este repo |
+| Idiomas soportados | Ingles (declarado en la model card) |
+| Licencia | Llama 3.1 (license: llama3.1) |
+| Formato de pesos | safetensors (BF16, un unico archivo de ~16 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `meta-llama/Llama-3.1-8B-Instruct`, un transformer decoder-only denso con 8.030 millones de parametros, y se somete a un ajuste fino supervisado (SFT) orientado a generar cadenas de pensamiento. La innovacion principal es la incorporacion de dos tokens especiales de "thinking" que ocupan los slots 128002 y 128003 del vocabulario de Llama-3.1; el autor renombra su representacion textual a `<think>` y `</think>` siguiendo la convencion de Qwen, pero mantiene intactos los IDs, lo que preserva la compatibilidad con tokenizadores y herramientas existentes.
+La arquitectura es la de Llama 3.1 8B Instruct sin cambios: transformer decoder-only denso con atención por cabezas agrupadas (GQA), RoPE y un vocabulario de 128.256 tokens. El autor no redimensiona embeddings ni altera el config.json; lo único que cambia es el nombre de dos tokens reservados del tokenizador (`<|reserved_special_token_0|>` y `<|reserved_special_token_1|>`, ids 128002 y 128003) que pasan a llamarse etiquetas think de apertura y cierre. El token EOS sigue siendo `<|eot_id|>` (128009) y el PAD `<|finetune_right_pad_id|>` (128004), de modo que el cierre de pensamiento no termina la generación.
 
-No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron etapas de RLHF o DPO adicionales. Tampoco se detalla la configuracion de hardware ni la duracion del entrenamiento. El checkpoint publicado corresponde al step3000. Los parametros de muestreo recomendados son temperature 0.6, top_p 0.95, top_k desactivado y repetition_penalty 1.05, valores que el autor indica que estan embebidos en las cabeceras GGUF (`general.sampling.*`) para que llama.cpp los aplique sin configuracion manual.
+El entrenamiento es exclusivamente SFT, sin etapa posterior de RLHF ni DPO. El corpus es una versión limpia y solo conversacional del dataset saidutta69/qwen-glm-kimi-distillation-clean, que contiene trazas de destilación de modelos Qwen, GLM y Kimi. La plantilla de chat incluida es la de Llama 3.1 con tres añadidos: el pensamiento está activado por defecto (se prellena la etiqueta de apertura tras la cabecera del asistente), el parámetro `enable_thinking=False` elimina ese prellenado para que el modelo decida por sí mismo, y se admite el campo `reasoning_content` estilo OpenAI para envolver trazas del profesor en etiquetas think durante conversaciones multiturno. Para desactivar el razonamiento en inferencia se puede enmascarar el logit del token 128002 con `-inf`.
 
 ## Capacidades
 
-- Generacion de texto con razonamiento explicito: emite primero un bloque `<think>...</think>` y despues la respuesta final, lo que permite auditar el proceso de razonamiento.
-- Razonamiento matematico: el autor reporta mejoras sustanciales en GSM8K respecto al modelo base.
-- Razonamiento multi-paso: el formato de cadena de pensamiento esta disenado para problemas que requieren descomposicion.
-- Conversacion multi-turno: heredada del modelo Instruct base, con soporte de `apply_chat_template`.
-- Compatibilidad con el ecosistema Llama-3.1: mismos tokens especiales, mismo tokenizador, mismos formatos de pesos.
-- Tool calling y function calling: no confirmado en la model card; al derivar de Llama-3.1-Instruct es plausible que conserve parte de esta capacidad, pero no esta verificado.
-- Capacidades multilingues: no disponibles; el autor no declara idiomas y la model card esta redactada en chino.
-- Vision y audio: no soportados (modelo exclusivamente de texto).
+- Generación de texto conversacional multiturno en inglés, heredada del Llama 3.1 8B Instruct.
+- Razonamiento explícito tipo cadena de pensamiento: el modelo emite un bloque de razonamiento delimitado por etiquetas think antes de la respuesta final.
+- Control del modo de pensamiento mediante la plantilla de chat (`enable_thinking=False`) o enmascarando el logit del token de apertura.
+- Soporte de `reasoning_content` en mensajes del asistente para reproducir trazas del profesor en conversaciones multiturno.
+- Razonamiento aritmético y lógico básico (el ejemplo de la model card muestra una multiplicación simple).
+- Redacción y explicación de conceptos, resúmenes y respuestas abiertas sobre conocimiento general.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo thinking nativo más allá del bloque de razonamiento descrito.
+- Capacidades multilingües no confirmadas: la model card declara solo inglés.
 
 ## Casos de uso
 
-- Razonamiento matematico asistido: el modelo puede resolver problemas aritmeticos y algebraicos de varios pasos mostrando el desarrollo dentro de `<think>`, lo que facilita la verificacion por parte del usuario y la depuracion de errores. Es adecuado por la mejora reportada en GSM8K (84,38% frente a 75,94% del base).
-- Tutorizacion educativa: el bloque de pensamiento permite mostrar al estudiante el razonamiento intermedio en lugar de solo la respuesta, util en plataformas de aprendizaje que quieran explicar el "por que" de cada paso.
-- Generacion de datos sinteticos de razonamiento: el formato `<think>` estructurado facilita el filtrado y la extraccion automatica de cadenas de pensamiento para construir datasets de entrenamiento de otros modelos.
-- Investigacion en interpretabilidad: al separar explicitamente razonamiento y respuesta, el modelo sirve como banco de pruebas para estudiar si el contenido de `<think>` correlaciona con la respuesta final o si es post-hoc.
-- Prototipado de agentes con trazas auditables: en pipelines internos donde se requiere registrar el proceso de decision, el bloque de pensamiento actua como log estructurado de cada paso.
-- Evaluacion comparativa de tecnicas de SFT: util como referencia para equipos que investigan recetas de razonamiento sobre Llama-3.1 y necesitan un punto de comparacion reproducible con el checkpoint step3000.
+- Experimentación académica sobre razonamiento explícito: sirve para estudiar cómo un SFT ligero sobre trazas de destilación induce cadenas de pensamiento en un modelo de 8B, comparando la calidad del bloque de razonamiento con la respuesta final.
+- Investigación en destilación de modelos grandes a pequeños: el corpus procede de Qwen, GLM y Kimi, por lo que el modelo es un banco de pruebas para medir cuánto razonamiento se transfiere a un Llama 3.1 de 8B.
+- Asistente conversacional en inglés con trazabilidad del razonamiento: al separar el bloque de pensamiento de la respuesta, es posible registrar y auditar la cadena de razonamiento en aplicaciones de soporte o educación.
+- Generación de datos sintéticos de razonamiento: el modelo puede producir trazas etiquetadas con etiquetas think que luego se filtren y reutilicen para entrenar otros modelos.
+- Evaluación de plantillas de chat y tokenizadores personalizados: útil para probar cómo distintos runtimes (vLLM, SGLang, llama.cpp) manejan tokens especiales renombrados y plantillas Jinja con prellenado condicional.
+- Prototipado de bajo coste en una sola GPU: al ocupar unos 16 GB en BF16, se puede servir en una GPU consumer de gama alta o en una GPU de datacenter pequeña para demos y pruebas internas.
+- Reproducción de pipelines SFT con Unsloth: el autor etiqueta el modelo con `unsloth`, por lo que sirve de referencia para flujos de ajuste fino eficiente en memoria sobre Llama 3.1.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Base (Llama-3.1-8B-Instruct) | Llama-3.1-8B-Thinking-SFT |
-|---|---|---|
-| GSM8K (1319, ciego) | 75,94% | 84,38% |
-| "Problemas dificiles" (453) | 72,63% | 72,63% |
-
-Los datos provienen exclusivamente de la model card del autor. No se detalla la metodologia de evaluacion (prompting, numero de muestras, criterio de correccion) ni se aportan resultados en MMLU, HumanEval, MATH u otros benchmarks estandar. El conjunto de "problemas dificiles" de 453 items no muestra mejora alguna, lo que sugiere que la ganancia se concentra en problemas de dificultad media.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bfloat16: aproximadamente 16 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomiendan 20-24 GB.
-- VRAM estimada en cuantizacion de 8 bits: alrededor de 8-9 GB de pesos.
-- VRAM estimada en cuantizacion de 4 bits (Q4_K_M): alrededor de 5 GB de pesos, apto para GPUs de consumo.
-- GPU recomendadas: A100 40/80 GB o H100 para inferencia en bf16 con contexto largo; RTX 4090 (24 GB) para bf16 con contexto moderado; RTX 3090, 4080 o 4070 Ti para cuantizaciones de 8 y 4 bits.
-- Cabe en GPU de consumo: si, en cuantizaciones de 4-8 bits; en bf16 requiere al menos 24 GB.
-- Opciones de despliegue: transformers (ejemplo oficial en la model card), llama.cpp (el autor menciona cabeceras GGUF con parametros de muestreo embebidos), y previsiblemente vLLM y TGI al ser compatible con la arquitectura Llama-3.1, aunque no esta confirmado en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada en BF16: aproximadamente 16 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se recomienda al menos 20-24 GB para contexto moderado.
+- VRAM estimada en cuantización de 8 bits: en torno a 8-9 GB de pesos, con margen adicional para el contexto.
+- VRAM estimada en cuantización de 4 bits: en torno a 4,5-5,5 GB de pesos, apta para GPUs consumer de 8 GB o más, siempre que la cuantización se genere a partir de este repositorio y conserve su tokenizador.
+- GPU recomendadas: A100 40 GB, H100, L40S o RTX 6000 Ada para producción en BF16; RTX 4090 (24 GB) para BF16 en contexto corto o para cuantizaciones de 8 bits; RTX 3090, 4080 o 4070 Ti para cuantizaciones de 4-8 bits.
+- Cabe en GPU consumer: sí, en BF16 en una RTX 4090 con contexto limitado, y en cuantizaciones de 4-8 bits en GPUs de 8-16 GB.
+- Opciones de despliegue: transformers, vLLM, SGLang, llama.cpp, TGI y Ollama, siempre sirviendo desde este repositorio para que el runtime cargue su `tokenizer.json`, `tokenizer_config.json` y `chat_template.jinja`.
+- Advertencia de despliegue: con los ficheros de tokenizador estándar de Llama 3.1 el modelo emite etiquetas think como texto literal en lugar de como tokens especiales, degradando la calidad.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Razonamiento explicito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Llama-3.1-8B-Thinking-SFT | 8,03 B | no disponible | Si (`<think>`) | no disponible | Hugging Face, 0 descargas |
-| Llama-3.1-8B-Instruct | 8,03 B | 128 K | No | Llama 3.1 Community License | Ampliamente disponible |
-| Qwen3-8B | 8,2 B | 32 K nativo (hasta 128 K con YaRN) | Si (modo thinking) | Apache 2.0 | Ampliamente disponible |
-| DeepSeek-R1-Distill-Llama-8B | 8,03 B | 128 K | Si (`<think>`) | MIT | Ampliamente disponible |
+| wesjos/Llama-3.1-8B-Thinking-SFT | 8,03B | No disponible (heredado de Llama 3.1) | Si, via tokens renombrados y plantilla de chat | Llama 3.1 | Hugging Face, 196 descargas |
+| meta-llama/Llama-3.1-8B-Instruct | 8,03B | 128.000 tokens | No | Llama 3.1 | Hugging Face, ampliamente soportado |
+| Qwen2.5-7B-Instruct | 7,6B | 131.072 tokens | No (el razonamiento explicito llega con QwQ y Qwen3) | Apache 2.0 | Hugging Face |
+| DeepSeek-R1-Distill-Llama-8B | 8,03B | 128.000 tokens | Si, con etiquetas think | Llama 3.1 (con condiciones MIT para el destilado) | Hugging Face |
 
-La comparativa se basa en caracteristicas publicas de los modelos alternativos; no se dispone de resultados de benchmarks homogeneos entre ellos en la informacion proporcionada. Frente a las alternativas, el modelo de wesjos carece de licencia declarada y de adopcion verificable, lo que limita su uso en produccion.
+La comparación con DeepSeek-R1-Distill-Llama-8B es la más directa: ambos parten de Llama 3.1 8B y añaden razonamiento explícito mediante destilación, pero el modelo de DeepSeek cuenta con un pipeline de destilación a mayor escala y evaluación pública, mientras que este modelo es un experimento personal con SFT únicamente y sin benchmarks publicados.
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia declarada: no se especifica bajo que terminos puede usarse, modificarse o redistribuirse, lo que impide el uso comercial con garantias juridicas.
-- Ausencia de idiomas declarados: no se confirma el soporte multilingue ni la calidad en castellano; la model card esta en chino y el dataset de SFT podria estar sesgado hacia ese idioma.
-- Adopcion nula: 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
-- Benchmarks limitados: solo GSM8K y un conjunto no identificado de 453 problemas; sin MMLU, HumanEval, MATH ni evaluaciones de seguridad.
-- Riesgo de alucinacion: inherente a los modelos de 8 B; el bloque `<think>` puede contener razonamiento plausible pero incorrecto que no correlacione con la respuesta final.
-- Naturaleza del "thinking": al ser SFT y no RL, el modelo puede producir cadenas de pensamiento superficiales o post-hoc; el autor no reporta evaluaciones de fidelidad del razonamiento.
-- Compatibilidad de plantilla: el renombrado de tokens a `<think>`/`</think>` mantiene los IDs, pero herramientas que esperen los nombres originales de Llama-3.1 podrian comportarse de forma inesperada.
-- Sin informacion sobre sesgos: no se documentan evaluaciones de sesgo, toxicidad ni seguridad.
-- Checkpoint unico: solo se publica el step3000, sin acceso a estados intermedios para reproducir la curva de entrenamiento.
+- No se han publicado evaluaciones de calidad ni benchmarks; el propio autor reconoce que el modelo "no es tan bueno como los modelos modernos".
+- El entrenamiento es solo SFT, sin RLHF ni DPO, por lo que no hay garantía de alineación ni de robustez ante prompts adversarios.
+- El corpus de entrenamiento son trazas de destilación de otros modelos (Qwen, GLM, Kimi), lo que puede introducir sesgos y estilos heredados de esos profesores.
+- Riesgo de alucinación inherente a un modelo de 8B; el bloque de razonamiento no garantiza la veracidad de la respuesta final.
+- El modelo está declarado solo para inglés; el rendimiento en castellano u otros idiomas no está evaluado.
+- El bloque de razonamiento consume tokens de la ventana de generación; hay que presupuestar `max_new_tokens` para el pensamiento y la respuesta.
+- Si se sirve con los ficheros de tokenizador estándar de Llama 3.1, el modelo emite etiquetas think como texto literal, lo que degrada la salida.
+- La licencia Llama 3.1 impone restricciones de uso comercial (política de uso aceptable de Meta, obligación de atribución y límite de 700 millones de usuarios mensuales para ciertos supuestos); revisar los términos antes de un despliegue en producción.
+- El modelo se creó en noviembre de 2026 según los metadatos del repositorio y tiene un historial de uso muy limitado (196 descargas, 0 likes), por lo que no hay validación comunitaria.
+- No se documenta soporte de tool calling, agentes, visión ni audio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/wesjos/Llama-3.1-8B-Thinking-SFT
+- Hugging Face: https://huggingface.co/wesjos/Llama-3.1-8B-Thinking-SFT
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Repositorio de Llama 3.1 en Meta: https://github.com/meta-llama/llama-models
-- Documentacion de Llama 3.1: https://ai.meta.com/blog/meta-llama-3-1/
+- Dataset de entrenamiento: https://huggingface.co/datasets/saidutta69/qwen-glm-kimi-distillation-clean
+- Referencia de DeepSeek-R1-Distill-Llama-8B: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Llama-8B
+- Referencia de Qwen2.5-7B-Instruct: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct

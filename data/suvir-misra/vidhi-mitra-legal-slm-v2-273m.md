@@ -2,66 +2,51 @@
 
 ## Resumen
 
-Vidhi-Mitra (विधि-मित्र) Legal SLM v2 es un modelo de lenguaje pequeno (SLM) de 273,1 millones de parametros entrenado desde cero por el autor independiente Suvir-Misra, especializado en derecho indio y fiscalidad indirecta. Se construye sobre una arquitectura causal de estilo Llama con normalizacion RMSNorm, activacion SwiGLU, embeddings atados y una ventana de contexto de 2.048 tokens, ampliada respecto a versiones anteriores mediante un valor de RoPE theta de 20.000,0.
+Vidhi-Mitra (विधि-मित्र) Legal SLM v2 es un modelo de lenguaje de pequeno tamano (SLM) de 273,1 millones de parametros desarrollado por Suvir-Misra y entrenado desde cero para el dominio juridico y fiscal indio. Se construye sobre una arquitectura causal de estilo Llama con una ventana de contexto de 2.048 tokens y se alinea mediante ORPO y WiSE-FT. Su proposito es ofrecer un asistente especializado en derecho indio (GST, IRPF, BNSS, SEBI, PMLA, CESTAT, DGFT, GSTAT, SAT) que pueda operar de forma agentica con llamadas a herramientas.
 
-El modelo cubre multiples dominios del ordenamiento juridico indio: GST e impuestos indirectos (CGST, IGST, UTGST, SGST, aduanas y impuesto especial central), impuesto sobre la renta (Ley de 1961, regimen por defecto de la seccion 115BAC, ganancias de capital, TDS), derecho penal y procesal (BNSS 2023, BNS), derecho de sociedades y valores (SEBI LODR), delitos economicos (PMLA 2002) y jurisprudencia de tribunales (CESTAT y GSTAT). Incorpora ademas actualizaciones normativas y precedentes judiciales de 2025-2026, como el regimen unificado de requerimiento de la seccion 74A del CGST y la amnistia condicional de la seccion 128A.
+El modelo incorpora de forma nativa capacidades de tool calling (busqueda web, ejecucion segura de Python, calculos fiscales, inspeccion de fecha y hora) y memoria conversacional multiturno. Su entrenamiento cubre promulgaciones estatutarias indias de 2025-2026, procedimientos de tribunales y jurisprudencia reciente, lo que lo hace relevante para despachos, asesores fiscales y desarrolladores que necesiten un componente ligero y desplegable en local para tareas de consulta legal acotadas.
 
-Su rasgo diferencial es la capacidad agentica nativa: el modelo emite invocaciones estructuradas de herramientas (fecha y hora del sistema, calculo de intereses fiscales, ejecucion de Python y busqueda web con consentimiento explicito del usuario) y mantiene memoria conversacional multi-turno dentro de su ventana de 2.048 tokens. Se distribuye bajo licencia Apache 2.0, lo que facilita su adopcion comercial, y esta pensado para despliegues ligeros donde un modelo de este tamano puede ejecutarse en hardware modesto.
+Con 273 millones de parametros y licencia Apache 2.0, el modelo esta pensado para inferencia en hardware modesto, incluyendo GPU de consumo, y para integrarse en pipelines de agentes sin depender de APIs externas. Su alcance es deliberadamente limitado al ordenamiento juridico indio y a los idiomas ingles y hindi.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal de estilo Llama (RMSNorm, SwiGLU, RoPE, embeddings atados) |
-| Parametros totales | 273.115.136 (273,1 M) |
+| Arquitectura | Transformer causal de estilo Llama (custom) |
+| Parametros totales | 273.390.592 (273,1M) |
 | Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | No disponible (la model card solo menciona float32 y bfloat16 para inferencia) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos safetensors; cuantizacion GGUF/AWQ no confirmada) |
 | Idiomas soportados | Ingles (en) e hindi (hi) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (libreria transformers, PyTorch) |
 
-Otras especificaciones de arquitectura declaradas por el autor:
-
-| Atributo | Valor |
-|---|---|
-| Dimension oculta (n_embd) | 1.024 |
-| Capas del transformer (n_layer) | 19 |
-| Cabezas de atencion (n_head) | 16 (dimension por cabeza: 64) |
-| Dimension intermedia FFN (ffn_hidden) | 2.752 (SwiGLU) |
-| Base de frecuencia RoPE (rope_theta) | 20.000,0 |
-| Vocabulario | 32.000 tokens SentencePiece + 256 slots de byte-fallback |
-| Normalizacion | RMSNorm (epsilon = 1e-6) |
-| Embeddings atados | Si (embed_tokens = lm_head) |
-| Tamano del repositorio | 1,1 GB |
-
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura transformer causal densa de estilo Llama con 19 capas, dimension oculta de 1.024, 16 cabezas de atencion de 64 dimensiones cada una y una FFN con activacion SwiGLU de 2.752 dimensiones intermedias. Usa RMSNorm con epsilon de 1e-6, embeddings de entrada y salida atados y embeddings posicionales rotatorios con theta de 20.000,0, valor que el autor justifica para acomodar extractos estatutarios largos y dialogos multi-turno dentro de la ventana de 2.048 tokens. El tokenizador es SentencePiece con 32.000 tokens y 256 slots de byte-fallback.
+El modelo emplea una arquitectura transformer causal de estilo Llama construida de forma personalizada (no es un fine-tuning de un modelo existente, sino entrenamiento desde cero). Cuenta con 273,1 millones de parametros y una ventana de contexto extendida de 2.048 tokens. La alineacion se realiza mediante ORPO (Odds Ratio Preference Optimization) combinado con WiSE-FT (Weight-Space Ensembling for Fine-Tuning), una tecnica que mezcla los pesos del modelo ajustado con los del modelo base para preservar capacidades generales y reducir el olvido catastrofico.
 
-El proceso de entrenamiento se describe como una progresion en cinco etapas: preentrenamiento desde cero sobre un corpus juridico y estatutario indio multi-dominio; ajuste supervisado (SFT) con cadenas de razonamiento IRAC (Issue, Rule, Analysis, Conclusion), seguimiento de turnos multi-turno y esquemas de herramientas; optimizacion de preferencias ORPO con pares generados por auto-juego que penalizan alucinaciones y fallos de sintaxis; ensamblado en el espacio de pesos WiSE-FT para preservar fluidez y fundamentacion estatutaria; y un reentrenamiento extendido a 2026 con ajuste de la herramienta de navegador con control de permisos. No se especifican en la informacion disponible el numero de tokens de entrenamiento ni la composicion exacta del dataset.
+El entrenamiento esta especializado en dominios concretos del derecho y la fiscalidad india: regulaciones SEBI (LODR, PIT, AIF, ERP, SAT), notificaciones DGFT y politica de comercio exterior 2023-2026, jurisprudencia PMLA y casos de la Direccion de Cumplimiento (ED), estructura y procedimientos del GSTAT, y precedentes del Tribunal Supremo en materia de GST (Safari Retreats, Mohit Minerals, Radha Krishan Industries, Bharti Airtel). No se especifica en la informacion disponible el numero exacto de tokens de entrenamiento ni la composicion detallada del dataset. La innovacion principal es la integracion nativa de tool calling agentico y memoria multiturno en un modelo de este tamano.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento juridico estructurado mediante cadenas IRAC explicitas dentro de etiquetas `<think>`.
-- Cobertura multi-dominio del derecho indio: GST e impuestos indirectos, impuesto sobre la renta, BNSS/BNS, SEBI, PMLA y jurisprudencia de CESTAT/GSTAT.
-- Conocimiento de enmiendas y precedentes de 2025-2026: seccion 74A del CGST, amnistia condicional de la seccion 128A, secciones 187 y 479 de la BNSS, doctrina de doble condicion de la seccion 45 de la PMLA armonizada con el articulo 21.
-- Tool calling agentico con cuatro herramientas declaradas: `system_date_time()`, `calculate_interest_tax(tax_amount, days, rate)` para intereses del 18 % anual (seccion 50(1)) o 24 % anual (seccion 50(3)), `python_repl(code)` y `browser_search_and_summarize(query)`.
-- Busqueda web con consentimiento explicito del usuario antes de abrir el navegador local o consultar motores de busqueda.
-- Memoria conversacional multi-turno dentro de la ventana de 2.048 tokens.
+- Generacion de texto especializada en derecho y fiscalidad india.
+- Razonamiento juridico sobre estatutos, circulares, notificaciones y jurisprudencia reciente (2025-2026).
+- Tool calling / function calling nativo: busqueda en navegador, ejecucion segura de Python, calculos fiscales, inspeccion de fecha y hora.
+- Operacion agentica multi-paso (agentic tool use) para resolver consultas que requieren varias llamadas a herramientas.
+- Memoria conversacional multiturno para mantener contexto en dialogos prolongados.
 - Capacidades multilingues limitadas a ingles y hindi.
-- Calculo de intereses fiscales estatutarios y computacion matematica o algoritmica via ejecucion de Python.
+- Consulta sobre dominios especificos: GST, IRPF, BNSS, SEBI, PMLA, CESTAT, DGFT, GSTAT y SAT.
+- No se documentan capacidades de vision, audio ni modo de razonamiento extendido (thinking mode) en la informacion disponible.
 
 ## Casos de uso
 
-- Asistencia en cumplimiento de GST: el modelo distingue el regimen unificado de requerimiento de la seccion 74A (ejercicio 2024-25 en adelante) de los procedimientos duales heredados de las secciones 73 y 74, y puede calcular intereses estatutarios del 18 % o 24 % anual invocando `calculate_interest_tax`.
-- Consulta de derecho penal y procesal indio: resuelve dudas sobre la BNSS 2023, la BNS, la custodia policial de la seccion 187 y la liberacion de presos preventivos primerizos de la seccion 479, con cadenas IRAC que separan hechos, norma y conclusion.
-- Analisis de delitos economicos y fianzas: evalua las condiciones duales de la seccion 45 de la PMLA frente a las garantias constitucionales del articulo 21 y los protocolos de detencion de la seccion 19, util para despachos que preparan escritos de fianza.
-- Soporte a litigios ante tribunales: asiste en la interpretacion de las Reglas Generales de Interpretacion (GRI) y en la invocacion de la limitacion ampliada de la seccion 28(4) ante CESTAT y el GSTAT recien operativo.
-- Cumplimiento de sociedades y valores: ayuda a redactar y revisar divulgaciones materiales bajo la regulacion 30 de SEBI LODR y a encuadrar supuestos de abuso de mercado o contratos de futuros y opciones.
-- Automatizacion de atencion al contribuyente: al ser un modelo de 273 M con contexto de 2.048 tokens, puede desplegarse en entornos con recursos limitados para resolver consultas fiscales multi-turno con memoria conversacional y sin dependencia de APIs externas.
-- Agente de investigacion juridica con control humano: la herramienta `browser_search_and_summarize` exige consentimiento explicito antes de consultar la web, lo que permite construir flujos donde el modelo solicita actualizaciones normativas en tiempo real y el operador las autoriza.
-- Verificacion de calculos fiscales en pipelines internos: mediante `python_repl`, el modelo puede ejecutar comprobaciones aritmeticas o algoritmicas sobre importes, plazos e intereses antes de emitir una respuesta final.
+- Asistencia a despachos de abogados fiscalistas: el modelo responde consultas sobre procedimientos del GSTAT, plazos de pre-deposito (10% del impuesto en disputa, tope de 20 crore CGST y 20 crore SGST) y estructura de recursos, usando su contexto de 2.048 tokens para mantener el hilo de la consulta.
+- Calculo y verificacion de obligaciones fiscales: gracias a la ejecucion segura de Python y las herramientas de calculo fiscal, puede computar pre-depositos, intereses y limites de amnistia en escenarios de GST y DGFT.
+- Analisis de jurisprudencia SEBI y SAT: permite consultar requisitos como la verificacion de rumores de mercado en 24 horas (LODR 30(11)) o el regimen de sanciones del articulo 15J, integrable en herramientas internas de compliance.
+- Soporte en cumplimiento de PMLA y casos ED: el modelo conoce precedentes como *Prem Prakash* o *Pankaj Bansal* y puede asistir en la evaluacion de condiciones de fianza y validez de detenciones.
+- Agente de consulta para comercio exterior: responde sobre el regimen RoDTEP, la amnistia DGFT para obligaciones de exportacion incumplidas y la liquidacion en rupias via cuentas Vostro (Para 2.52 FTP).
+- Chatbot de atencion a contribuyentes: al ser un SLM de 273M desplegable en local, puede servir como primera linea de respuesta en portales fiscales con latencia baja y sin coste de API, derivando casos complejos a expertos.
+- Integracion en pipelines de agentes con tool calling: puede encadenar busqueda web y ejecucion de codigo para resolver consultas que requieren datos actualizados o calculos, dentro de un flujo multi-paso.
 
 ## Benchmarks y rendimiento
 
@@ -69,34 +54,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,1 GB en float32 (273 M de parametros) y en torno a 0,55 GB en bfloat16 o float16; la cuantizacion a 8 o 4 bits reduciria aun mas la huella, aunque el autor no publica pesos cuantizados.
-- GPU recomendadas: cualquier GPU consumer moderna con al menos 2 GB de VRAM es suficiente para float32; tarjetas como RTX 3060, RTX 4060, RTX 4090 o superiores ofrecen margen amplio. En entornos de servidor, A100 o H100 no son necesarias para este tamano y solo tendrian sentido para servir muchas peticiones concurrentes.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU dedicada de los ultimos anos, e incluso en CPU para inferencia por lotes pequenos.
-- Opciones de despliegue: transformers (referencia oficial de la model card), text-generation-inference (el modelo esta etiquetado como compatible con endpoints), y herramientas habituales del ecosistema como llama.cpp u Ollama si se generan pesos GGUF, aunque el autor no los publica.
+- VRAM estimada para inferencia en FP16: aproximadamente 0,55 GB solo para pesos (273M x 2 bytes), mas overhead de activaciones y KV cache; en la practica cabe holgadamente en cualquier GPU con 4 GB o mas.
+- En cuantizacion de 8 bits: en torno a 0,3 GB de pesos; en 4 bits: en torno a 0,15 GB (estimaciones teoricas, no confirmadas por el autor).
+- GPU recomendadas: cualquier GPU de consumo moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; tambien funciona en CPU para inferencia por lotes pequenos.
+- Cabe en GPU de consumo y en hardware de gama baja; el cuello de botella real es la ventana de contexto de 2.048 tokens, no el tamano del modelo.
+- Opciones de despliegue: transformers (libreria nativa), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`), y previsiblemente llama.cpp/Ollama si se generan pesos GGUF (no confirmado).
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Vidhi-Mitra Legal SLM v2 | 273,1 M | 2.048 tokens | Apache 2.0 | Derecho indio multi-dominio con tool calling agentico |
-| Modelos legales genericos de ~7 B (p. ej. variantes de Llama o Mistral ajustadas) | ~7.000 M | 4.096-8.192 tokens | Variable (a menudo no comercial) | Derecho general, sin especializacion en derecho indio |
-| SLM genericos de ~270-500 M (p. ej. Qwen2.5-0.5B, SmolLM2-360M) | 270-500 M | 2.048-32.768 tokens | Apache 2.0 o similar | Proposito general, sin conocimiento juridico especializado ni herramientas legales |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Especializacion |
+|---|---|---|---|---|---|
+| Vidhi-Mitra Legal SLM v2 | 273M | 2.048 | en, hi | Apache 2.0 | Derecho y fiscalidad india, agentico |
+| Modelos legales genericos de 1-7B (p. ej. family Legal-BERT o LLMs legales) | 1B-7B | 2.048-8.192 | en (mayoria) | variable | Derecho general, no especifico de India |
+| SLMs genericos de ~270M-500M (p. ej. Qwen2.5-0.5B, SmolLM2-360M) | 270M-500M | 2.048-32.768 | multilingue | Apache 2.0 / MIT | Proposito general, sin especializacion legal |
 
-La comparativa cuantitativa de rendimiento no esta disponible: el autor no publica benchmarks que permitan contrastar el modelo con alternativas de la misma categoria. La principal ventaja diferencial declarada es la especializacion en derecho indio con actualizaciones de 2025-2026 y el soporte nativo de herramientas; la principal desventaja frente a modelos mayores es la ventana de contexto de 2.048 tokens y la menor capacidad de razonamiento general asociada a un tamano de 273 M.
+No se dispone de datos de rendimiento comparativo (benchmarks) en la informacion proporcionada para establecer una comparacion cuantitativa. La comparativa anterior es cualitativa y basada en categorias de modelo, no en resultados medidos.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion juridica: a pesar del ajuste ORPO que penaliza alucinaciones, un modelo de 273 M tiene capacidad limitada para verificar citas normativas y jurisprudenciales; toda salida debe ser revisada por un profesional cualificado.
-- Ventana de contexto corta: 2.048 tokens limitan la cantidad de texto estatutario o historial conversacional que puede procesarse de una vez, lo que puede provocar perdida de informacion en casos complejos.
-- Cobertura idiomatica restringida a ingles y hindi; no se declara soporte de otras lenguas oficiales de la India ni de castellano.
-- Especializacion muy concreta en el ordenamiento indio: el modelo no es util para otras jurisdicciones y podria producir respuestas incorrectas si se le consulta sobre derecho de otros paises.
-- No se han publicado resultados de benchmarks ni evaluaciones independientes, por lo que el rendimiento real en tareas juridicas no esta verificado.
-- Ausencia de pesos cuantizados oficiales (GGUF, AWQ, GPTQ) en el repositorio, lo que obliga a generarlos si se desea un despliegue optimizado.
-- El modelo no sustituye asesoramiento juridico profesional; su uso en produccion para decisiones legales o fiscales requiere supervision humana y validacion contra fuentes oficiales.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre la exactitud del contenido juridico generado.
+- Ventana de contexto muy limitada (2.048 tokens), insuficiente para documentos legales extensos o contratos completos; requiere troceado o recuperacion externa (RAG).
+- Cobertura restringida al ordenamiento juridico indio; no es util para otras jurisdicciones.
+- Solo soporta ingles y hindi; no hay soporte de castellano ni de otras lenguas.
+- Riesgo de alucinacion en citas de jurisprudencia, numeros de articulo y plazos; toda salida debe verificarse contra fuentes oficiales antes de uso profesional.
+- Al ser un modelo de 273M entrenado desde cero, su capacidad de razonamiento general y de conocimiento factual fuera del dominio es limitada en comparacion con LLMs de mayor tamano.
+- No se documentan evaluaciones de sesgo; al entrenarse sobre derecho indio podria reflejar sesgos presentes en las fuentes estatutarias y jurisprudenciales.
+- La licencia Apache 2.0 permite uso comercial, pero no exime de la responsabilidad profesional ni de las obligaciones de verificacion legal.
+- No se confirma la disponibilidad de pesos cuantizados (GGUF/AWQ); el despliegue en CPU requeriria conversion previa.
+- Fecha de creacion (2026-11-20) y actualizacion (2026-12-03) indican un modelo muy reciente con escasa validacion externa (312 descargas, 0 likes).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Suvir-Misra/Vidhi-Mitra-Legal-SLM-v2-273M
-- Perfil del autor en Hugging Face: https://huggingface.co/Suvir-Misra
+- Hugging Face: https://huggingface.co/Suvir-Misra/Vidhi-Mitra-Legal-SLM-v2-273M
+- No se han encontrado en la informacion proporcionada enlaces adicionales a papers, blogs, repositorios o demos.

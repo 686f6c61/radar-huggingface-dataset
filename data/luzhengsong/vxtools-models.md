@@ -2,96 +2,94 @@
 
 ## Resumen
 
-`luzhengsong/vxtools-models` no es un modelo único, sino un paquete de 11 archivos de pesos y vocabularios (unos 3,53 GB según la model card; 3,8 GB de repositorio) que constituyen el conjunto completo de modelos locales que necesita el cliente de escritorio «速记纪要» (EN) de HiPangWork para funcionar sin conexión. El paquete encadena varias piezas: un Qwen3-4B cuantizado en GGUF Q4_K_M para generación de actas y esquemas, un sistema ASR Fun-ASR-Nano en ONNX int8 (encoder + adaptador + decoder LLM con vocabulario Qwen3-0.6B), un SenseVoice int8 para transcripción en tiempo real, un extractor de embeddings de hablante ERes2Net de 3D-Speaker para diarización y un módulo GTCRN de mejora de voz.
+vxtools-models es un repositorio de recursos locales empaquetados para el cliente de escritorio HiPangWork "速记纪要" (actas de reunion) en su version EN. No es un modelo unico, sino un contenedor de 64 archivos que agrupa 12 pesos/vocabularios y 52 binarios del runtime de llama.cpp para Windows. El conjunto ocupa unos 2,29 GB y esta disenado para inferencia completamente offline, sin dependencia de APIs remotas de IA. El autor, luzhengsong, actua como espejo de redistribucion de pesos de terceros; no posee los derechos de los modelos incluidos.
 
-Su relevancia es práctica: demuestra un patrón de despliegue de IA de voz totalmente offline sobre `onnxruntime` + `llama.cpp`, sin dependencia de APIs remotas, empaquetando ASR, diarización, denoising y un LLM pequeño en menos de 4 GB de disco. El repositorio se declara explícitamente como espejo de redistribución de pesos de terceros, sin titularidad sobre los modelos, y su licencia es `other` (`mixed-third-party-model-licenses`).
+El componente de lenguaje natural es un unico LFM3-1.7B en cuantizacion Q4_K_M (1.048,7 MB), de Liquid AI, con arquitectura hibrida de tres capas y 256K de contexto segun la model card. Este mismo GGUF se reutiliza para dos funciones: resumen de actas de reunion y conversacion del asistente. La parte de voz la cubren Fun-ASR-Nano (encoder, adaptador, embeddings y decodificador LLM en ONNX int8), SenseVoice para transcripcion en tiempo real y un conjunto de utilidades (VAD de Silero, embeddings de hablante ERes2Net y realce de voz GTCRN).
 
-Los metadatos del repositorio declaran 4.022.468.096 parámetros totales, cifra coherente con el componente principal Qwen3-4B. Es un repositorio recién creado, sin descargas ni valoraciones, por lo que no existe validación comunitaria ni resultados de evaluación publicados.
+La relevancia de este repositorio es practica: muestra un patron de despliegue de IA local en escritorio Windows combinando ONNX Runtime para el pipeline de audio y llama.cpp para el LLM, con verificacion de integridad SHA-256 y descarga por trozos. La cifra de parametros totales reportada por safetensors (1.728.801.600) corresponde al modelo de lenguaje incluido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Paquete multi-modelo: Qwen3-4B (transformer decoder-only) en GGUF; Fun-ASR-Nano (encoder de audio + adaptador + decoder LLM, ONNX int8); SenseVoice (encoder ASR no autorregresivo, ONNX int8); 3D-Speaker ERes2Net-Base (embeddings de hablante); GTCRN (mejora de voz) |
-| Parametros totales | 4.022.468.096 (según metadatos del repositorio); el desglose por componente no está documentado |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (el repositorio no documenta la ventana de contexto de ninguno de los componentes) |
-| Tipos de cuantizacion | GGUF Q4_K_M (Qwen3-4B); ONNX int8 (Fun-ASR-Nano, SenseVoice) |
-| Idiomas soportados | No disponible a nivel de repositorio. El nombre del archivo upstream de SenseVoice indica chino, inglés, japonés, coreano y cantonés; Fun-ASR-Nano y Qwen3-4B no están documentados en la model card |
-| Licencia | `other` — `mixed-third-party-model-licenses` (cada archivo se rige por la licencia de su modelo upstream) |
-| Formato de pesos | GGUF (`.gguf`), ONNX (`.onnx`), más `tokenizer.json`, `vocab.json`, `merges.txt`, `tokens.txt` y `sha256sums.txt` |
+| Arquitectura | Conjunto heterogeneo: LFM3-1.7B (hibrida de tres capas, segun model card) + Fun-ASR-Nano (encoder/adaptador/LLM decoder) + SenseVoice (ASR) + ERes2Net (speaker embedding) + GTCRN (realce) + Silero VAD |
+| Parametros totales | 1.728.801.600 (safetensors, corresponde al LLM) |
+| Parametros activos | no disponible (no es un unico MoE; LFM3 no se describe como MoE) |
+| Longitud de contexto | 256K para LFM3-1.7B (segun model card); no disponible para los componentes ASR |
+| Tipos de cuantizacion | Q4_K_M (GGUF) para LFM3; int8 (ONNX) para Fun-ASR-Nano y SenseVoice |
+| Idiomas soportados | SenseVoice: chino, ingles, japones, coreano y cantonés; LFM3: no disponible en la informacion |
+| Licencia | other / mixed-third-party-model-licenses (cada archivo rige por su licencia upstream) |
+| Formato de pesos | GGUF (LFM3), ONNX (resto de modelos), DLL/EXE (runtime llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena nada: es una agregación de pesos ya entrenados, organizada por carpetas. `qwen-4b/Qwen3-4B-Q4_K_M.gguf` (2.381,6 MB) es una cuantización comunitaria de `Qwen/Qwen3-4B` pensada para `llama.cpp`, y se usa para el resumen de reuniones y la generación de esquemas de presentaciones. `funasr-nano/` contiene un pipeline ASR en tres piezas ONNX int8 (encoder + adaptador de 226,8 MB, embeddings de 148,4 MB y decoder LLM de 572,5 MB) más el vocabulario BPE de Qwen3-0.6B, lo que sugiere un decoder de tipo LLM acoplado a un encoder de audio, orientado a transcripción precisa de audio largo. `sense-voice/model.int8.onnx` (228,2 MB) es la exportación int8 de SenseVoiceSmall vía sherpa-onnx para transcripción de baja latencia.
+El repositorio no entrena ningun modelo propio: redistribuye pesos ya publicados. El LLM es LFM3-1.7B de Liquid AI, descrito en la model card como arquitectura hibrida de tres capas con 256K de contexto; se distribuye en Q4_K_M y se sirve con llama.cpp (build b12721, primera que soporta el tipo de arquitectura `lfm3`). El pipeline de voz combina un encoder y adaptador de audio con un decodificador basado en un LLM (Fun-ASR-Nano, con tokenizer derivado de Qwen3-0.6B), un modelo SenseVoiceSmall exportado a ONNX int8 para transcripcion, embeddings de hablante ERes2Net de 3D-Speaker, realce GTCRN y VAD de Silero v5.
 
-El resto de componentes cubren tareas auxiliares: `speaker-embedding/3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx` (37,8 MB) genera embeddings de voz a 16 kHz para agrupar segmentos por hablante (diarización), y `speech-denoise/gtcrn_simple.onnx` (0,5 MB) aplica mejora de voz GTCRN antes o después del ASR. La model card no aporta datos de entrenamiento (número de tokens, composición del dataset, RLHF/DPO) de ninguno de los componentes, y remite a las model cards upstream para esos detalles.
+No se aportan datos de entrenamiento (numero de tokens, composicion del dataset, RLHF/DPO) en la informacion disponible. La innovacion tecnica del paquete no esta en el entrenamiento, sino en la integracion: un unico GGUF sirve dos funciones (resumen y chat) reduciendo descarga y disco un 70 % frente al esquema anterior con dos modelos Qwen3; el runtime de llama.cpp incluye variantes de `ggml-cpu-*.dll` compiladas por conjunto de instrucciones (sse42, haswell, icelake, zen4) con seleccion automatica en tiempo de carga.
 
 ## Capacidades
 
-- Transcripción de audio largo a texto con Fun-ASR-Nano (pipeline encoder-adaptador-decoder en ONNX int8).
-- Transcripción en tiempo real o de baja latencia con SenseVoice, con cobertura declarada de chino, inglés, japonés, coreano y cantonés (según el identificador del export upstream).
-- Diarización de hablantes por embeddings de voz (ERes2Net de 3D-Speaker) y agrupación posterior de segmentos.
-- Mejora de voz y reducción de ruido a 16 kHz con GTCRN, aplicable como preprocesado del ASR.
-- Generación de texto en local con Qwen3-4B Q4_K_M: resumen de reuniones, actas y esquemas de presentaciones.
-- Inferencia completamente offline: el paquete no requiere ninguna interfaz de IA remota en tiempo de ejecución.
-- Distribución verificable: `sha256sums.txt` permite comprobar la integridad de los 11 archivos.
-- No se documentan en la información disponible capacidades de tool calling, agentes, visión ni audio nativo del LLM.
+- Generacion de texto y resumen de actas de reunion (LFM3-1.7B).
+- Conversacion multi-turno como asistente (mismo GGUF, en un segundo slot).
+- Generacion de esquemas de presentaciones (PPT) segun la model card.
+- Transcripcion de audio de larga duracion con Fun-ASR-Nano (decodificador LLM).
+- Transcripcion en tiempo real multilingue (chino, ingles, japones, coreano, cantonés) con SenseVoice.
+- Diarizacion de hablantes por embeddings de voz (ERes2Net).
+- Deteccion de actividad de voz (VAD) neuronal con Silero.
+- Realce y reduccion de ruido de audio a 16 kHz con GTCRN.
+- Servicio HTTP compatible con OpenAI (`/v1/chat/completions`) mediante `llama-server`.
+- Inferencia completamente local y offline, sin llamadas a APIs remotas.
 
 ## Casos de uso
 
-- Actas de reuniones offline: el cliente graba la reunión, transcribe con Fun-ASR-Nano y pasa el texto a Qwen3-4B Q4_K_M para generar el resumen y los puntos de acción, todo en la máquina del usuario y sin enviar audio a la nube.
-- Subtitulado y transcripción de baja latencia: SenseVoice int8 (228 MB) permite transcripción en streaming con un coste de cómputo bajo, adecuado para dictado o subtítulos en directo donde no se necesita el pipeline largo.
-- Diarización de conversaciones multiparticipante: los embeddings de 3D-Speaker permiten agrupar segmentos por voz y etiquetar «hablante 1», «hablante 2», etc., lo que hace legible un acta con intervenciones atribuidas.
-- Preprocesado en entornos ruidosos: GTCRN (0,5 MB) actúa como etapa de denoising antes del ASR en grabaciones de móvil, salas compartidas u oficinas, reduciendo errores de transcripción sin coste apreciable de VRAM.
-- Aplicaciones de escritorio con requisito de privacidad: al empaquetar los 11 archivos en `data/models` y ejecutarlos con `onnxruntime` + `llama.cpp`, se puede distribuir un cliente que cumpla requisitos de residencia de datos (sanidad, legal, administración pública) sin DPA con terceros.
-- Generación de esquemas y borradores a partir de transcripciones: Qwen3-4B recibe el texto transcrito y produce la estructura de una presentación o un índice de contenidos, un caso de uso de generación de texto corto que un modelo de 4B cuantizado a 4 bits puede asumir con latencia aceptable en GPU consumer.
-- Procesado por lotes de archivos de audio en pipelines de datos: los ONNX int8 se pueden ejecutar en CPU con `onnxruntime`, lo que permite transcribir carpetas enteras de grabaciones en servidores sin GPU.
-- Verificación de integridad en despliegues: el uso de `sha256sums.txt` encaja en un pipeline de empaquetado que valide los pesos antes de firmar el instalador del cliente.
+- Actas de reunion automaticas: el cliente transcribe audio con Fun-ASR-Nano, segmenta con Silero VAD y resume con LFM3-1.7B; todo el flujo ocurre en local, sin enviar audio a la nube.
+- Asistente de escritorio offline: el mismo GGUF atiende el chat del asistente mediante el endpoint compatible con OpenAI que expone `llama-server`, ideal para entornos sin conectividad o con requisitos de privacidad.
+- Subtitulado y transcripcion en tiempo real: SenseVoice int8 permite transcribir en chino, ingles, japones, coreano y cantonés con baja latencia sobre CPU.
+- Identificacion de participantes: los embeddings ERes2Net permiten agrupar segmentos por hablante y etiquetar quien dijo que en la transcripcion.
+- Preprocesado de audio ruidoso: GTCRN reduce ruido de fondo antes de la transcripcion, mejorando la precision en grabaciones de sala.
+- Generacion de resumenes de reuniones largas: el contexto de 256K de LFM3 permite procesar transcripciones extensas sin truncar.
+- Base para prototipos de IA local en Windows: el paquete sirve como referencia de integracion ONNX Runtime + llama.cpp con verificacion SHA-256 y descarga por trozos.
+- Redistribucion controlada en entornos aislados: el manifiesto de hashes y la estructura de directorios facilitan el despliegue en maquinas sin acceso a internet.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de WER, MMLU ni de ningún otro conjunto de evaluación para ninguno de los componentes, y los resultados de la búsqueda web no aportan datos técnicos sobre este repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Disco: 3,8 GB de repositorio; 3,53 GB de pesos según la model card. Conviene reservar espacio adicional para la caché de `huggingface_hub`.
-- Qwen3-4B Q4_K_M (2.381,6 MB): cabe en GPUs consumer de 8 GB (RTX 3060 Ti, 4060 Ti, 3070) con margen para contexto moderado; en 6 GB (RTX 2060, 3060 laptop) requiere reducir la ventana de contexto. Ejecutable también en CPU con `llama.cpp`, con latencia mucho mayor.
-- Fun-ASR-Nano int8 (unos 948 MB sumando encoder, adaptador, embeddings y decoder): pensado para CPU con `onnxruntime`; también puede acelerarse en GPU con los execution providers de ONNX Runtime (CUDA, DirectML, CoreML).
-- SenseVoice int8 (228,2 MB), embeddings de hablante (37,8 MB) y GTCRN (0,5 MB): ejecutables en CPU sin problema, perfil propio de un cliente de escritorio.
-- Opciones de despliegue: `onnxruntime` (librería declarada), `llama.cpp` para el GGUF, `sherpa-onnx` para el stack ASR/diarización/denoising, y Ollama si se quiere servir el GGUF como endpoint local. vLLM y TGI no aplican a este empaquetado ONNX/GGUF int8.
-- Latencia y throughput: no disponible. No hay cifras de RTF ni de tokens/s publicadas.
+- Inferencia sobre CPU x64: el runtime incluido es la build `llama-b12721-bin-win-cpu-x64` de llama.cpp, sin backend GPU.
+- VRAM: no aplica en la configuracion empaquetada (CPU). Para LFM3-1.7B Q4_K_M (1.048,7 MB) se estima en torno a 2 GB de RAM para pesos y estado, sin cifra oficial en la informacion.
+- GPU recomendadas: no disponibles para esta configuracion; al ser CPU-only no requiere GPU.
+- Cabe en cualquier PC Windows x64 moderno con RAM suficiente; no requiere GPU de consumo.
+- Despliegue: llama.cpp (`llama-server`) para el LLM y ONNX Runtime para el pipeline de audio; no se incluyen configuraciones para vLLM, TGI u Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Alternativa | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| `luzhengsong/vxtools-models` | Paquete ASR + diarización + LLM (ONNX/GGUF) | 4.022.468.096 declarados (conjunto) | No disponible | `other` (licencias upstream mixtas) | Hugging Face, espejo de terceros |
-| `Qwen/Qwen3-4B` (upstream) | LLM decoder-only | 4 B (coherente con los metadatos del paquete) | No disponible en la información proporcionada | No disponible en la información proporcionada | Hugging Face, oficial |
-| `sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17` (upstream) | ASR (SenseVoiceSmall int8) | No disponible | No aplica (modelo de audio) | No disponible en la información proporcionada | Release de k2-fsa/sherpa-onnx |
-| 3D-Speaker `speech_eres2net_base_sv_zh-cn_3dspeaker_16k` (upstream) | Embeddings de hablante | No disponible | No aplica | No disponible en la información proporcionada | ModelScope / GitHub de 3D-Speaker |
-
-La comparación relevante no es de rendimiento sino de empaquetado: este repositorio ahorra al integrador la tarea de localizar, convertir a int8 y verificar cada uno de los cinco componentes, a cambio de depender de un espejo no oficial y de asumir la revisión manual de las licencias upstream. No hay datos de benchmarks que permitan comparar calidad frente a las versiones originales sin cuantizar.
+| vxtools-models (este repo) | 1.728.801.600 (LLM) | 256K (LFM3) | other / mixta | GGUF + ONNX | Paquete de escritorio offline con ASR, diarizacion y LLM |
+| LiquidAI/LFM3-1.7B-GGUF | ~1,7B | 256K | segun upstream Liquid AI | GGUF | Solo el LLM, sin pipeline de audio |
+| Qwen3-4B / Qwen3-1.7B (esquema anterior) | 4B / 1,7B | no disponible | segun upstream | GGUF | Esquema previo del cliente; el autor reporta un 70 % menos de descarga con el cambio a LFM3 |
+| Fun-ASR-Nano (upstream) | no disponible | no disponible | segun upstream | ONNX int8 | Solo ASR de larga duracion |
 
 ## Limitaciones y advertencias
 
-- Es un espejo de redistribución: el autor no tiene derechos sobre los pesos y cada archivo se rige por la licencia de su modelo upstream (Apache-2.0, MIT, CC o similares, según el caso). La model card advierte explícitamente de que hay que revisar los términos de redistribución antes de publicar o comercializar.
-- Trazabilidad incompleta: no se indica la licencia concreta de cada componente, solo la cadena de procedencia (ModelScope, releases de sherpa-onnx, Qwen).
-- Repositorio sin validación comunitaria: 0 descargas, 0 likes, creado y actualizado el mismo día (2026-10-17 según los metadatos). No hay informes de terceros sobre su funcionamiento.
-- Sin datos de entrenamiento ni evaluación: no hay WER, ni métricas de resumen, ni comparación con los modelos originales en precisión fp32.
-- Cuantización agresiva: Q4_K_M en el LLM y int8 en el ASR implican pérdida de calidad frente a los pesos originales; el impacto no está cuantificado.
-- Riesgo de alucinación en el componente generativo: Qwen3-4B es un modelo de 4B cuantizado a 4 bits; en resúmenes de reuniones largas puede inventar acuerdos, nombres o cifras, por lo que conviene mantener el texto transcrito como referencia auditable.
-- Limitaciones de idioma: SenseVoice cubre cinco idiomas según el identificador upstream; el rendimiento en castellano no está documentado en este paquete, y el resto de componentes no declara cobertura lingüística.
-- Diarización dependiente de la calidad del audio y del número de hablantes: los embeddings de 3D-Speaker son un extractor, no un sistema de diarización completo; el agrupamiento y la umbralización corren a cargo del integrador.
-- Dependencia de la ruta: la estructura de directorios (`data/models`, `funasr-nano/`, `sense-voice/`, etc.) está pensada para un cliente concreto; reutilizarla en otro producto exige adaptar las rutas.
-- Sin soporte declarado de tool calling ni de modo agente para el LLM incluido.
+- No es un modelo unico: es un espejo de pesos de terceros; la licencia `other` obliga a revisar los terminos de cada upstream antes de redistribuir o usar comercialmente.
+- El autor no posee los derechos de los modelos incluidos; la model card advierte de verificar las clausulas de redistribucion de cada model card original.
+- El runtime empaquetado es exclusivamente Windows x64 CPU; no hay backend CUDA, Metal ni Vulkan.
+- La version de Silero VAD esta fijada: solo `silero_vad.onnx` y `silero_vad_16k_op15.onnx` son aceptados por sherpa-onnx 1.13.6; otros variantes provocan terminacion del proceso (`SHERPA_ONNX_EXIT(-1)`), no una excepcion.
+- `llama-server.exe` depende de las DLL del mismo directorio; descargar solo el ejecutable no funciona.
+- Riesgo de alucinacion inherente a un LLM de 1,7B en tareas de resumen; no se documentan evaluaciones de fidelidad.
+- Sesgos: no documentados en la informacion disponible.
+- Idiomas: el LLM no declara cobertura; el ASR cubre cinco idiomas, con el castellano no listado explicitamente.
+- No se aportan benchmarks, por lo que el rendimiento real en produccion no esta cuantificado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/luzhengsong/vxtools-models
-- Modelo upstream del LLM: https://huggingface.co/Qwen/Qwen3-4B
-- Repositorio de referencia para el stack ASR/diarización/denoising: https://github.com/k2-fsa/sherpa-onnx
-- Origen citado en la model card (ModelScope): `lu18851615825/fuyuan_sherpa_onnx_funasr_nano_int8_2025_12_30_mirror` — https://modelscope.cn/models/lu18851615825/fuyuan_sherpa_onnx_funasr_nano_int8_2025_12_30_mirror
-- Export upstream de SenseVoice citado: `sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17` (release `speech-enhancement-models` de k2-fsa/sherpa-onnx)
-- Embeddings de hablante upstream citados: 3D-Speaker `speech_eres2net_base_sv_zh-cn_3dspeaker_16k`
-- No se han encontrado papers, blogs ni demos adicionales en la búsqueda web realizada.
+- Hugging Face: https://huggingface.co/luzhengsong/vxtools-models
+- Liquid AI LFM3-1.7B-GGUF: https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Silero VAD: https://github.com/snakers4/silero-vad
+- sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
+- ModelScope (mirror de Fun-ASR-Nano y SenseVoice): https://modelscope.cn/models/lu18851615825/fuyuan_sherpa_onnx_funasr_nano_int8_2025_12_30_mirror

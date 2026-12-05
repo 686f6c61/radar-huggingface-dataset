@@ -5,7 +5,7 @@
   "author": "Kalarislabs",
   "url": "https://huggingface.co/Kalarislabs/Bujji-NVFP4",
   "created_at": "2026-12-03T15:07:34.000Z",
-  "updated_at": "2026-12-03T19:11:52.000Z",
+  "updated_at": "2026-12-04T10:18:31.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 162,
   "trending_score": 0,
   "parameters": 14119310926,
   "parameters_human": "14.12B",

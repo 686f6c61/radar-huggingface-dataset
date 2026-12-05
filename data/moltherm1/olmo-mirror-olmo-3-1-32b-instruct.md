@@ -2,94 +2,94 @@
 
 ## Resumen
 
-Olmo-3.1-32B-Instruct es un modelo de lenguaje autoregresivo de tipo transformer, desarrollado por el Allen Institute for AI (Ai2) dentro de la familia Olmo 3. Se trata de la variante "Instruct" (no "Think") del modelo de 32 000 millones de parametros, entrenada para seguir instrucciones y mantener conversaciones multi-turno, sin el modo de razonamiento de cadena de pensamiento larga que caracteriza a las variantes Think. El modelo que nos ocupa es un espejo (mirror) publicado por el usuario moltherm1 sobre el checkpoint oficial `allenai/Olmo-3.1-32B-Instruct-DPO`.
+Olmo-3.1-32B-Instruct es un modelo de lenguaje autoregresivo de tipo transformer desarrollado por el Allen Institute for AI (Ai2) dentro de la familia Olmo 3, una serie de modelos abiertos ("Open language models") cuyo objetivo es habilitar la investigación reproducible sobre modelos de lenguaje. Esta ficha corresponde a un espejo publicado por el usuario moltherm1 del checkpoint final de la variante Instruct de 32B, afinada sobre `allenai/Olmo-3.1-32B-Instruct-DPO`. El modelo cuenta con 32.233.522.176 parámetros y se distribuye en formato safetensors bajo licencia Apache 2.0.
 
-La relevancia de Olmo radica en su caracter completamente abierto: Ai2 publica los pesos, el codigo de entrenamiento, los checkpoints intermedios y los datos (Dolma 3 para preentrenamiento y Dolci para postentrenamiento), lo que permite reproducir y auditar el proceso completo. Esto lo convierte en una alternativa poco habitual frente a modelos de pesos abiertos pero datos cerrados. El modelo esta pensado para investigacion y uso educativo, con licencia Apache 2.0.
+La relevancia de Olmo 3 radica en su carácter completamente abierto: Ai2 publica pesos, código de entrenamiento (OLMo-core para preentrenamiento y SFT, Open-Instruct para DPO y RLVR), datasets (Dolma 3 para preentrenamiento, Dolci para postentrenamiento) y logs. La variante Instruct está optimizada para conversación y seguimiento de instrucciones, mientras que la variante Think incorpora cadenas de razonamiento largas orientadas a matemáticas y código.
 
-La ficha se basa en la model card del repositorio espejo, que reproduce la informacion del modelo original de Ai2. No se dispone de datos especificos de benchmarks en la informacion proporcionada, por lo que esos apartados se marcan como no disponibles.
+Este espejo concreto tiene un uso muy limitado (184 descargas, 0 likes) y no añade modificaciones documentadas respecto al modelo original de Ai2; se trata de una réplica del checkpoint base. Para uso en producción se recomienda acudir al repositorio oficial `allenai/Olmo-3.1-32B-Instruct`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer autoregresivo (estilo decoder-only) |
-| Parametros totales | 32 000 millones (32B) |
-| Parametros activos | no disponible (no es MoE segun la informacion) |
+| Parametros totales | 32.233.522.176 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 via bitsandbytes (mencionado en la model card); otras no disponibles |
+| Tipos de cuantizacion | 8-bit via bitsandbytes (documentado en la model card); fp16 recomendado para inferencia |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repositorio de transformers); otros no disponibles |
+| Formato de pesos | safetensors (repo de 64,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer autoregresivo de estilo decoder-only, segun la descripcion oficial de Ai2. Forma parte de la familia Olmo 3, que incluye variantes de 7B y 32B en versiones Instruct y Think. El preentrenamiento se realizo sobre el dataset Dolma 3 y el postentrenamiento sobre los datasets Dolci. La cadena de postentrenamiento incluye una fase de SFT (supervised fine-tuning) seguida de DPO (direct preference optimization) y, en los modelos finales, RLVR (reinforcement learning with verifiable rewards). El checkpoint base de este modelo es `allenai/Olmo-3.1-32B-Instruct-DPO`, y el dataset de postentrenamiento citado es `allenai/Dolci-Instruct-RL`.
+El modelo es un transformer autoregresivo de tipo decoder-only, entrenado en varias fases según la convención de la familia Olmo 3: preentrenamiento sobre el dataset Dolma 3, seguido de SFT (supervised fine-tuning), DPO (Direct Preference Optimization) y finalmente RLVR (Reinforcement Learning with Verifiable Rewards). El checkpoint que replica este espejo es el resultado de la etapa DPO sobre el modelo base Olmo-3-32B, esto es, `allenai/Olmo-3.1-32B-Instruct-DPO`.
 
-La fecha de corte de conocimiento indicada por Ai2 es diciembre de 2024. La model card menciona que se publican codigo, checkpoints, logs y detalles de entrenamiento, y que el modelo es compatible con transformers 4.57.0 o superior. No se especifican en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion detallada del dataset ni innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+Los datos de postentrenamiento provienen de los datasets Dolci, y el tag del repositorio referencia `allenai/Dolci-Instruct-RL`. La model card indica que la fecha de corte de conocimiento es diciembre de 2024. Ai2 publica recetas de ajuste fino mediante OLMo-core (`torchrun --nproc-per-node=8`) y conserva checkpoints intermedios con la convención `step_XXXX`, aunque para este modelo solo se liberaron los últimos checkpoints por un problema de checkpointing. No se especifican en la información disponible el número exacto de tokens de entrenamiento ni detalles de atención (ventana, mecanismos lineales o decodificación especulativa).
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en ingles.
-- Seguimiento de instrucciones (variante Instruct, sin modo de razonamiento largo).
-- Razonamiento general y tareas de conocimiento, segun el proposito declarado de la familia (las variantes Think mejoran matematicas y codigo; esta variante no incluye ese modo).
-- Capacidades multilingues limitadas al ingles segun la model card.
-- Compatibilidad con la libreria transformers y con cuantizacion int8 mediante bitsandbytes.
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Capacidades de vision o audio: no disponibles.
+- Generación de texto y conversación multi-turno en inglés.
+- Seguimiento de instrucciones (variante Instruct, postentrenada con SFT y DPO).
+- Razonamiento y matemáticas: la familia Olmo 3 incluye variantes Think con cadena de pensamiento larga; esta variante Instruct no documenta modo thinking explícito.
+- Generación de código: la model card menciona que las variantes Think mejoran tareas de matemáticas y programación, sin detallar métricas para la variante Instruct.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según el campo `language` del repositorio.
+- Capacidades especiales (visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Asistente conversacional en ingles: el modelo puede gestionar dialogos multi-turno gracias a su entrenamiento Instruct con DPO, adecuado para prototipos de atencion al cliente en entornos de investigacion.
-- Generacion de texto y redaccion asistida: util para tareas de resumen, reescritura y generacion de contenido en ingles con un modelo de 32B parametros.
-- Investigacion en alineacion y postentrenamiento: al ser un modelo completamente abierto con checkpoints intermedios, permite estudiar el efecto de SFT, DPO y RLVR en el comportamiento final.
-- Fine-tuning especifico de dominio: la model card documenta recetas de ajuste fino con OLMo-core y permite partir de checkpoints intermedios (`step_XXXX`) para experimentos controlados.
-- Evaluacion comparativa de modelos abiertos: sirve como referencia reproducible en estudios de rendimiento y sesgos frente a otros modelos de tamano similar.
-- Despliegue en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 facilita su integracion en productos y pipelines internos, sujeto a las guias de uso responsable de Ai2.
-- Educacion y docencia: la disponibilidad de codigo, datos y logs lo hace adecuado para ensenar el ciclo completo de entrenamiento de un LLM.
+- Asistente conversacional en inglés para atención al cliente: el modelo puede mantener diálogos multi-turno y seguir instrucciones de sistema, adecuado para prototipos y entornos de investigación donde se prioriza la transparencia del entrenamiento sobre el rendimiento absoluto.
+- Generación y revisión de código en pipelines internos: al ser un modelo de 32B con licencia Apache 2.0, puede desplegarse en infraestructura propia para autocompletado o revisión de código sin dependencias de API externas.
+- Investigación sobre alineación y postentrenamiento: al publicarse las etapas SFT, DPO y RLVR junto con los datasets Dolci, sirve como base reproducible para estudiar el efecto de cada fase.
+- Ajuste fino específico de dominio: la model card documenta recetas de fine-tuning con OLMo-core y checkpoints intermedios, lo que permite adaptar el modelo a vocabularios o tareas concretas.
+- Evaluación comparativa de modelos abiertos: útil como referencia en estudios que comparan modelos de 32B con licencia permisiva frente a alternativas cerradas.
+- Despliegue en clústeres con GPU de 80 GB: con cuantización de 8 bits o fp16, el modelo cabe en una o dos GPU de gama alta para inferencia por lotes en entornos de investigación.
+- Generación de documentación técnica en inglés: adecuado para tareas de redacción asistida donde se requiera control total sobre los pesos y el pipeline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 64 GB solo para los pesos (32B × 2 bytes), mas overhead de activaciones y cache KV; se recomienda al menos 80 GB para comodidad.
-- VRAM estimada con cuantizacion int8: aproximadamente 32 GB para los pesos, mas overhead; cabe en GPUs de 40-48 GB.
-- GPU recomendadas: A100 80 GB, H100 80 GB para fp16 sin cuantizar; A100 40 GB o L40S 48 GB con int8.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) en fp16 ni en int8 sin tecnicas adicionales de offloading o cuantizacion mas agresiva (no documentadas en la informacion).
-- Opciones de despliegue: transformers (soporte oficial desde 4.57.0) y bitsandbytes para int8; vLLM, llama.cpp, Ollama o TGI no se mencionan en la informacion disponible.
+- VRAM estimada para inferencia en fp16: aproximadamente 64 GB de pesos, más overhead de activaciones y KV cache; en la práctica requiere una GPU de 80 GB (A100, H100) o dos GPU de 40-48 GB con paralelismo de tensor.
+- VRAM estimada con cuantización de 8 bits: alrededor de 32 GB de pesos, lo que permite ejecución en una RTX 4090 (24 GB no es suficiente) o en una A6000 de 48 GB; una RTX 4090 de 24 GB no cabe sin cuantización de 4 bits, no documentada oficialmente.
+- GPU recomendadas: A100 80 GB, H100 80 GB, A6000 48 GB para 8 bits.
+- Cabe en GPU de consumo: solo con cuantizaciones agresivas no documentadas (4 bits); no se garantiza estabilidad.
+- Opciones de despliegue: transformers >= 4.57.0 (soporte oficial), bitsandbytes para 8 bits; vLLM, llama.cpp, Ollama y TGI no están documentados en la información disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Olmo-3.1-32B-Instruct (este) | 32B | no disponible | Apache 2.0 | Pesos abiertos en HF |
-| Olmo-3.1-32B-Think | 32B | no disponible | Apache 2.0 | Pesos abiertos en HF |
-| Olmo-3-7B-Instruct | 7B | no disponible | Apache 2.0 | Pesos abiertos en HF |
-| Olmo-3.1-32B-Instruct-DPO (base) | 32B | no disponible | Apache 2.0 | Pesos abiertos en HF |
+| Olmo-3.1-32B-Instruct (este espejo) | 32,2B | no disponible | Apache 2.0 | Hugging Face (espejo de terceros) |
+| Olmo-3-32B-Instruct (Ai2) | 32B (familia) | no disponible | Apache 2.0 | Hugging Face (oficial) |
+| Olmo-3-7B-Instruct (Ai2) | 7B (familia) | no disponible | Apache 2.0 | Hugging Face (oficial) |
+| Olmo-3.1-32B-Think (Ai2) | 32B (familia) | no disponible | Apache 2.0 | Hugging Face (oficial) |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo en la información proporcionada; la comparación se limita a parámetros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Idioma: el modelo esta entrenado y declarado unicamente para ingles; su rendimiento en castellano no esta garantizado.
-- Fecha de corte: diciembre de 2024; no conoce eventos posteriores.
-- Riesgo de alucinacion: inherente a los modelos generativos; no se documentan evaluaciones especificas de fidelidad en la informacion disponible.
-- Sesgos: no se detallan evaluaciones de sesgo en la model card proporcionada.
-- Licencia: Apache 2.0 permite uso comercial, pero Ai2 indica que el modelo esta pensado para investigacion y uso educativo conforme a sus guias de uso responsable; conviene revisar dichas guias antes de un despliegue en produccion.
-- Repositorio espejo: este repositorio (`moltherm1/olmo-mirror-olmo-3.1-32b-instruct`) es una copia de terceros con 0 descargas y 0 likes; para uso en produccion es preferible referenciar el repositorio oficial de Ai2.
-- Checkpoints: la model card advierte que, por un problema de checkpointing, solo se publican los ultimos checkpoints del modelo original.
-- No se documentan capacidades de tool calling, agentes ni vision; no deben asumirse.
+- Sesgos conocidos: no documentados en la información disponible; al entrenarse principalmente con datos en inglés, puede reflejar sesgos culturales y lingüísticos de ese corpus.
+- Riesgo de alucinación: inherente a los modelos generativos; no se han publicado evaluaciones específicas de factualidad para esta variante.
+- Limitaciones de contexto e idioma: solo se declara soporte de inglés; la longitud de contexto no se especifica en la información disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero Ai2 remite a sus Responsible Use Guidelines para uso ético y responsable.
+- Es un espejo de terceros (moltherm1): no hay garantía de que los pesos coincidan bit a bit con el checkpoint oficial; para producción conviene usar `allenai/Olmo-3.1-32B-Instruct`.
+- Fecha de corte de conocimiento: diciembre de 2024, por lo que no conoce eventos posteriores.
+- Solo se liberaron los últimos checkpoints de RL por un problema de checkpointing, lo que limita la reproducibilidad de etapas intermedias.
 
 ## Enlaces
 
-- Repositorio espejo en Hugging Face: https://huggingface.co/moltherm1/olmo-mirror-olmo-3.1-32b-instruct
+- Repositorio del espejo: https://huggingface.co/moltherm1/olmo-mirror-olmo-3.1-32b-instruct
 - Modelo base: https://huggingface.co/allenai/Olmo-3.1-32B-Instruct-DPO
-- Modelo final oficial: https://huggingface.co/allenai/Olmo-3.1-32B-Instruct
-- Pagina del proyecto Olmo: https://allenai.org/olmo
-- Repositorio Open-Instruct (DPO y RLVR): https://github.com/allenai/open-instruct
-- Repositorio OLMo-core (preentrenamiento y SFT): https://github.com/allenai/OLMo-core
-- Guias de uso responsable de Ai2: https://allenai.org/responsible-use
-- Paper citado en los tags (arxiv:2512.13961): https://arxiv.org/abs/2512.13961
+- Modelo oficial final: https://huggingface.co/allenai/Olmo-3.1-32B-Instruct
+- Página del proyecto Olmo: https://allenai.org/olmo
+- Guías de uso responsable: https://allenai.org/responsible-use
+- Repositorio OLMo-core: https://github.com/allenai/OLMo-core
+- Repositorio Open-Instruct: https://github.com/allenai/open-instruct
+- Paper de referencia (arXiv): https://arxiv.org/abs/2512.13961
+- Contacto técnico: olmo@allenai.org

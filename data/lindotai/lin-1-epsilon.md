@@ -2,82 +2,100 @@
 
 ## Resumen
 
-Lin-1-Epsilon es un modelo publicado en Hugging Face por el usuario LindotAI bajo licencia Apache 2.0. La model card asociada al repositorio no contiene ninguna descripción técnica, arquitectura, tamaño, datos de entrenamiento ni resultados de evaluación: únicamente incluye la declaración de licencia. Por tanto, la información disponible es insuficiente para caracterizar el modelo más allá de su identificador, su autor y su licencia.
+Lin-1 Epsilon Preview es un modelo de generación de código especializado en Rust, desarrollado por LindotAI y publicado como versión preliminar. Se trata de un fine-tuning de Qwen2.5-Coder-0.5B-Instruct, un transformer decoder-only denso de aproximadamente 494 millones de parámetros (0,5B). Su propósito es ofrecer completados rápidos, generación de funciones simples y bucles de generar-y-probar en entornos con recursos limitados, incluyendo CPU de portátil.
 
-El repositorio registra cero descargas y cero likes en el momento de la consulta, y no declara pipeline, idiomas ni etiquetas de tarea. Esto sugiere una publicación reciente o un artefacto sin documentación ni validación por parte de la comunidad. Cualquier evaluación de sus capacidades requeriría inspeccionar directamente los archivos de pesos del repositorio, algo que la información proporcionada no permite.
+El modelo resulta relevante por su tamaño reducido y su enfoque vertical: en lugar de competir en capacidades generales, optimiza el rendimiento en tareas de Rust mediante un pipeline de ajuste supervisado sobre código compilado, seguido de aprendizaje por refuerzo con GRPO y una recompensa basada en el paso de tests, más un promediado de pesos entre los checkpoints de SFT y RL. Según los datos del autor, supera de forma notable a su modelo base en benchmarks de Rust (48,4 frente a 23,8 en HumanEval-Rust p@1).
 
-Esta ficha se limita, por tanto, a documentar lo que consta de forma verificable y a marcar explícitamente como "no disponible" todo aquello que la model card no especifica. No se debe asumir ninguna capacidad, tamaño o rendimiento no declarado por el autor.
+La ficha se basa exclusivamente en la información publicada en Hugging Face y en la model card; los datos no disponibles se indican explícitamente como tales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only denso (derivado de Qwen2, según tag `qwen2`) |
+| Parametros totales | 494.032.768 (~0,5B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q8_0 incluido en el repo (~0,5 GB); otras cuantizaciones no disponibles |
+| Idiomas soportados | Inglés (declarado en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card del repositorio no describe la arquitectura (transformer, MoE, SSM u otra), el número de parámetros, la composición del dataset de entrenamiento, el volumen de tokens procesados ni si se aplicaron técnicas de alineación como RLHF, DPO o instrucción supervisada.
+El modelo es un transformer decoder-only denso de la familia Qwen2, heredado de Qwen2.5-Coder-0.5B-Instruct. No se documentan modificaciones arquitectónicas propias; la innovación reside en el proceso de entrenamiento. El pipeline consta de tres fases: ajuste supervisado (SFT) sobre código Rust curado y verificado por compilación, aprendizaje por refuerzo con GRPO usando una recompensa basada en el paso de tests sobre tareas de Rust, y finalmente un promediado de pesos entre los checkpoints de SFT y RL.
 
-Tampoco se documentan innovaciones técnicas como decodificación especulativa, atención lineal, ventanas de contexto extendidas o mecanismos de razonamiento explícito. Sin acceso a los archivos del repositorio o a documentación adicional del autor, no es posible determinar estos extremos.
+El autor indica que todos los datos de entrenamiento fueron decontaminados contra los conjuntos de evaluación mediante un filtro de solapamiento de n-gramas de tamaño 12, lo que refuerza la validez de los resultados reportados. No se especifica el número de tokens de entrenamiento, la composición exacta del dataset ni detalles sobre el tokenizador más allá de su herencia del modelo base.
 
 ## Capacidades
 
-- No disponible. La información proporcionada no enumera capacidades de generación de texto, razonamiento, código, matemáticas, visión o audio.
-- No consta soporte de tool calling ni de function calling.
-- No consta soporte para flujos de agentes o razonamiento multi-paso.
-- No consta información sobre capacidades multilingües.
-- No consta la existencia de modos especiales (thinking mode, visión, audio).
+- Generación de código en Rust: funciones, completados y fragmentos con verificación por compilación.
+- Generación de texto conversacional en formato chat (plantilla de chat heredada de Qwen2.5).
+- Razonamiento de un solo paso y tareas de lógica simple; el autor advierte de más errores en lógica multi-paso.
+- Capacidad de generar y probar: adecuado para bucles iterativos donde el código generado se compila y ejecuta contra tests.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado; limitado por el tamaño del modelo.
+- Capacidades multilingües: solo inglés declarado.
+- Capacidades especiales (thinking mode, visión, audio): no disponibles.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin conocer las capacidades, el tamaño y el contexto del modelo. A modo de orientación general sobre qué habría que verificar antes de plantear un despliegue:
-
-- Evaluación previa de pesos: inspeccionar los archivos del repositorio (config.json, tokenizer, safetensors o GGUF) para determinar arquitectura, tamaño y formato antes de cualquier prueba.
-- Pruebas de humo controladas: ejecutar prompts de referencia en un entorno aislado para comprobar si el modelo genera texto coherente y en qué idiomas.
-- Medición de requisitos de inferencia: estimar VRAM y latencia reales a partir del tamaño efectivo de los pesos, una vez identificado.
-- Verificación de licencia en producción: aunque la licencia declarada es Apache 2.0, conviene confirmar que todos los artefactos del repositorio (tokenizer, pesos, datos auxiliares) están cubiertos por ella.
-- Integración en pipelines internos solo tras validación: no se recomienda su uso en producción sin benchmarks propios, dado que no hay resultados publicados.
-- Seguimiento del repositorio: al tener cero descargas y cero likes, el modelo carece de validación comunitaria; conviene monitorizar actualizaciones de la model card.
+- Completado de código en el editor: el modelo puede sugerir funciones Rust cortas y completados de línea en IDE con latencia baja, gracias a sus 0,5B de parámetros y su ejecución viable en CPU.
+- Bucles de generar-y-probar en CI: integrar el modelo en un pipeline que genere una función, la compile con `cargo` y ejecute tests, usando los fallos como señal para reintentar; el entrenamiento con recompensa de tests lo hace especialmente adecuado para este patrón.
+- Asistente de refactorización local: proponer versiones alternativas de funciones Rust (por ejemplo, invertir un `Vec<i32>` in situ) en herramientas de desarrollo sin conexión a la nube.
+- Generación de tests unitarios: producir casos de prueba para funciones existentes en proyectos Rust, aprovechando su familiaridad con la sintaxis y las convenciones del lenguaje.
+- Prototipado en portátiles y entornos sin GPU: al caber en CPU y disponer de un GGUF Q8_0 de ~0,5 GB, permite experimentar con generación de código en máquinas modestas mediante llama.cpp u Ollama.
+- Educación y ejemplos de Rust: generar fragmentos didácticos y ejercicios simples de Rust para materiales de aprendizaje, con revisión humana posterior.
+- Preprocesado en pipelines de datos: generar borradores de código Rust a gran escala que después se filtran por compilación, como paso previo a un modelo mayor como Lin-1 Locus (4B).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados medidos por el autor con el mismo arnés para todos los modelos (ports a Rust de los benchmarks; el código generado se compila y ejecuta contra los tests).
+
+| Modelo | HumanEval-Rust p@1 / p@10 | MBPP-Rust p@1 / p@10 | Holdout (Rust) | LBPP-Rust |
+|---|---|---|---|---|
+| Lin-1 Epsilon Preview (0.5B) | 48,4 / 65,2 | 41,3 / 54,2 | 30,3 | 4,1 |
+| Temper 2 Ion | 48,1 / 57,6 | 45,5 / 53,8 | 31,0 | 4,5 |
+| Temper 1 0.5B | 36,3 / 46,3 | 39,3 / 46,9 | — | — |
+| ThoxEdge-RustCoder-0.5B | 28,7 / 44,8 | 33,2 / 43,1 | — | — |
+| Qwen2.5-Coder-0.5B-Instruct (base) | 23,8 / — | — | — | — |
+| Qwen3.5-0.8B | 10,1 / 22,1 | 14,5 / 25,5 | — | — |
+
+El conjunto Holdout es un conjunto privado de tareas Rust con tests que nunca se usó para entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el número de parámetros.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; depende del formato de pesos, que tampoco se especifica.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: en FP16, aproximadamente 1 GB para los pesos (494M parámetros); en Q8_0, alrededor de 0,5 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (por ejemplo, GTX 1650, RTX 3050); también funciona en A100/H100 sin aprovechar su capacidad.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna e incluso en CPU.
+- Opciones de despliegue: transformers (con `device_map="auto"`), llama.cpp (`llama-cli`), Ollama (a partir del GGUF incluido), text-generation-inference (el repo declara compatibilidad con TGI y endpoints).
+- Latencia y throughput estimados: no disponibles; por el tamaño del modelo, se espera latencia de decodificación baja en CPU y muy baja en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin conocer el tamaño, la arquitectura ni la tarea del modelo, no es posible identificar alternativas comparables de forma rigurosa.
+| Modelo | Parámetros | Contexto | HumanEval-Rust p@1 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Lin-1 Epsilon Preview | 0,5B | No disponible | 48,4 | Apache 2.0 | Hugging Face (safetensors + GGUF) |
+| Temper 2 Ion | No disponible | No disponible | 48,1 | No disponible | No disponible en la información |
+| ThoxEdge-RustCoder-0.5B | 0,5B | No disponible | 28,7 | No disponible | No disponible en la información |
+| Qwen2.5-Coder-0.5B-Instruct | 0,5B | No disponible | 23,8 | Apache 2.0 | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Lin-1-Epsilon | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Alternativa 1 | no disponible | no disponible | no disponible | no disponible |
-| Alternativa 2 | no disponible | no disponible | no disponible | no disponible |
+Frente a su modelo base, Lin-1 Epsilon duplica aproximadamente el p@1 en HumanEval-Rust y mejora el p@10 (65,2 frente a sin dato). Frente a Temper 2 Ion, el rendimiento es muy similar en p@1 (48,4 frente a 48,1), aunque Lin-1 Epsilon es mejor en p@10 y peor en MBPP-Rust y LBPP-Rust.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: la model card solo contiene la licencia, lo que impide evaluar idoneidad, sesgos o rendimiento.
-- Sin validación comunitaria: cero descargas y cero likes en el momento de la consulta.
-- Riesgo de alucinación y sesgos: no evaluables sin información sobre datos de entrenamiento y alineación.
-- Idiomas y contexto: no declarados; no se debe asumir soporte multilingüe ni una ventana de contexto concreta.
-- Licencia: se declara Apache 2.0, que permite uso comercial, pero conviene verificar que los artefactos reales del repositorio estén cubiertos por dicha licencia.
-- Producción: no se recomienda su uso en entornos productivos sin una evaluación propia previa, dado que no existen benchmarks ni especificaciones publicadas.
+- Versión preview: un modelo de 0,5B comete más errores que modelos mayores en lógica multi-paso; el autor lo advierte explícitamente.
+- Enfoque exclusivo en Rust: el rendimiento en otros lenguajes no está garantizado ni documentado.
+- El código generado debe compilarse y probarse siempre; no debe asumirse corrección.
+- Riesgo de alucinación en APIs inexistentes o firmas de funciones incorrectas, típico de modelos pequeños.
+- Idiomas: solo inglés declarado; el soporte de castellano no está documentado.
+- Longitud de contexto no disponible; no se debe asumir una ventana amplia.
+- Licencia Apache 2.0, igual que el modelo base, por lo que el uso comercial está permitido con las obligaciones habituales de atribución y aviso de licencia.
+- Los benchmarks son mediciones del propio autor con su arnés; no hay validación independiente publicada.
+- El modelo base es Qwen2.5-Coder-0.5B-Instruct, por lo que hereda sus sesgos y limitaciones subyacentes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/LindotAI/Lin-1-Epsilon
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/LindotAI/Lin-1-Epsilon
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct
+- Modelo hermano mayor (Lin-1 Locus, 4B): https://huggingface.co/LindotAI/Lin-1-Locus

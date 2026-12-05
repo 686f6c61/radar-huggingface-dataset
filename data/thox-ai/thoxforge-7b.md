@@ -2,52 +2,52 @@
 
 ## Resumen
 
-ThoxForge-7B es un ajuste fino mediante LoRA (rango 8) de Mistral-7B-Instruct-v0.3, desarrollado por Thox-ai y orientado a tareas de codigo y asistencia conversacional. Se publica como adaptador PEFT en safetensors acompanado de un GGUF cuantizado Q4_K_M dentro del mismo repositorio, de modo que el artefacto ejecutable completo se distribuye en un unico lugar sin necesidad de conversion adicional. El modelo base es de Mistral AI; Thox-ai aporta el entrenamiento del adaptador y la conversion a GGUF.
+ThoxForge-7B es un ajuste fino mediante LoRA de rango 8 sobre Mistral-7B-Instruct-v0.3, publicado por Thox-ai (THOX.ai) como adaptador en safetensors junto con un GGUF Q4_K_M empaquetado para uso directo. El modelo se presenta como asistente orientado a codigo dentro del ecosistema THOX (ThoxOS, MeshStack), pensado para ejecucion local-first en hardware de clase host y para servir superficies de chat y agentes a traves de un endpoint local de Ollama.
 
-Con 7.248.023.552 parametros totales, hereda de Mistral-7B-Instruct-v0.3 la arquitectura transformer decoder-only y una ventana de contexto de 32.768 tokens, aunque la model card no detalla el proceso de entrenamiento ni los datos utilizados. El repositorio ocupa 4,5 GB e incluye el adaptador (83.945.296 bytes) y el GGUF Q4_K_M (4.372.812.160 bytes), con tokenizer propio.
+Al tratarse de un adaptador sobre una base de 7.248.023.552 parametros, hereda la arquitectura transformer densa de Mistral-7B-Instruct-v0.3, incluida su ventana de contexto de 32.768 tokens y su tokenizador. El repositorio incluye tanto el adaptador (83,9 MB en safetensors) como el GGUF cuantizado en Q4_K_M (4.372.812.160 bytes), de modo que el artefacto ejecutable se distribuye en un unico repositorio sin necesidad de conversion adicional.
 
-Su relevancia practica reside en la doble via de carga: el adaptador puede montarse sobre el modelo base con Transformers y PEFT, mientras que el GGUF permite ejecucion directa en Ollama o llama.cpp. Esta pensado como asistente de clase host para el stack de Thox-ai (ThoxOS y MeshStack), con despliegue local-first. La licencia Apache-2.0 facilita su integracion comercial, si bien el modelo solo declara soporte para ingles.
+La relevancia actual del modelo radica en su enfoque de despliegue: pesos abiertos bajo licencia Apache-2.0, sin gating, con dos rutas de carga (Transformers + PEFT o llama.cpp/Ollama) y una orientacion explicita a la inferencia en dispositivo. No obstante, la informacion publicada no incluye detalles sobre el dataset de entrenamiento, el numero de tokens utilizados ni resultados de evaluacion, lo que limita la comparacion objetiva con otras alternativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Mistral-7B-Instruct-v0.3) |
+| Arquitectura | Transformer denso (derivado de Mistral-7B-Instruct-v0.3) |
 | Parametros totales | 7.248.023.552 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card (el modelo base Mistral-7B-Instruct-v0.3 soporta 32.768 tokens) |
-| Tipos de cuantizacion | GGUF Q4_K_M incluido; el adaptador se distribuye en safetensors |
+| Longitud de contexto | no disponible en la model card (la base Mistral-7B-Instruct-v0.3 soporta 32.768 tokens) |
+| Tipos de cuantizacion | GGUF Q4_K_M empaquetado; adaptador en safetensors (precision original del adaptador no especificada) |
 | Idiomas soportados | en (ingles) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (adaptador LoRA) y GGUF (Q4_K_M) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino LoRA de rango 8 sobre Mistral-7B-Instruct-v0.3, un transformer decoder-only de 7B parametros. El adaptador se publica en safetensors (83,9 MB) y se aplica sobre el modelo base mediante PEFT, de forma que los pesos base no se redistribuyen en este repositorio. La model card no especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO; unicamente indica que se trata de un SFT (supervised fine-tuning) orientado a codigo.
+El modelo es un ajuste fino con LoRA de rango 8 sobre Mistral-7B-Instruct-v0.3, un transformer denso con atencion de ventana deslizante y contexto de 32.768 tokens en su version base. El adaptador se publica en safetensors (83.945.296 bytes) y se aplica sobre la base mediante PEFT; el repositorio incluye ademas el tokenizador y el GGUF Q4_K_M resultante de la fusion y cuantizacion del adaptador con la base.
 
-La innovacion practica del repositorio es el empaquetado: incluye simultaneamente el adaptador y un GGUF Q4_K_M ya convertido, lo que elimina el paso de fusionar el adaptador con el modelo base y cuantizar. La plantilla de chat declarada es `<s>[INST] {prompt} [/INST]`, la habitual de la familia Mistral Instruct.
+La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens de SFT, ni si se aplicaron etapas de RLHF o DPO. Tampoco se especifican hiperparametros del ajuste LoRA mas alla del rango 8. La unica innovacion tecnica documentada es la distribucion conjunta de adaptador y GGUF en un mismo repositorio, que elimina el paso de conversion manual para el despliegue en llama.cpp u Ollama.
 
 ## Capacidades
 
-- Generacion de texto y asistencia conversacional en ingles.
-- Enfasis en tareas de codigo, segun la orientacion declarada del ajuste fino (tag `code`).
-- Ejecucion en dispositivo local (`on-device`, `local-first`) mediante GGUF en Ollama o llama.cpp.
-- Integracion como asistente de clase host para las superficies de chat y agentes de ThoxOS a traves del endpoint local de Ollama.
-- Comparticion entre nodos de una malla MeshStack desde un unico nodo.
-- Prompt de sistema de facturacion de THOX: responde preguntas de empresa solo con hechos verificados y declina inventar datos no publicos.
+- Generacion de texto conversacional en ingles, heredada de Mistral-7B-Instruct-v0.3.
+- Asistencia orientada a codigo: el modelo se presenta como "code-oriented assistant", aunque no se documentan benchmarks que cuantifiquen esta capacidad.
+- Ejecucion local en dispositivo mediante GGUF Q4_K_M (Ollama, llama.cpp).
+- Carga como adaptador PEFT sobre la base para inferencia en precision completa o cuantizacion alternativa.
+- Integracion con el stack THOX: superficies de chat y agentes de ThoxOS a traves del endpoint local de Ollama, y comparticion entre nodos de una malla MeshStack.
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades multimodales (vision, audio): no disponibles.
-- Modo de razonamiento explicito (thinking): no disponible.
+- Capacidades de agente multi-paso: no documentadas explicitamente; la model card menciona superficies de agentes en ThoxOS pero no detalla el comportamiento del modelo en ese rol.
+- Capacidades multilingues: limitadas al ingles segun el campo `language`.
+- Modo thinking, vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Asistencia de programacion en local: el adaptador puede cargarse con Transformers y PEFT para autocompletar y explicar codigo en un entorno de desarrollo sin conexion, aprovechando el enfasis del ajuste en tareas de codigo.
-- Despliegue en estaciones de trabajo sin GPU de datacenter: el GGUF Q4_K_M (4,37 GB) permite ejecutar el modelo en Ollama o llama.cpp en equipos de consumo, adecuado para flujos local-first.
-- Chat integrado en ThoxOS: el modelo sirve las superficies de chat y agentes del sistema operativo de Thox-ai a traves del endpoint local de Ollama, tal como declara la model card.
-- Servicio compartido en una malla MeshStack: un unico nodo con el modelo cargado puede atender a varios clientes de la malla, reduciendo la necesidad de replicar pesos.
-- Respuestas de empresa con control de facturacion: con el prompt de sistema de THOX, puede emplearse en atencion interna respondiendo solo con hechos verificados y rechazando detalles no publicos.
-- Prototipado rapido de asistentes conversacionales en ingles: la plantilla `<s>[INST] ... [/INST]` y la disponibilidad en Ollama simplifican la puesta en marcha de demos.
-- Evaluacion de adaptadores LoRA: util como referencia para comparar el rendimiento de un adaptador de rango 8 frente al modelo base en tareas de codigo.
+- Asistencia de codigo en local: el GGUF Q4_K_M permite ejecutar el modelo en una maquina de desarrollo sin GPU dedicada mediante Ollama, ofreciendo autocompletado y explicacion de fragmentos de codigo sin enviar datos a la nube.
+- Chat integrado en ThoxOS: el modelo sirve las superficies conversacionales del sistema operativo THOX a traves del endpoint local de Ollama, manteniendo los datos del usuario en el dispositivo.
+- Despliegue en malla MeshStack: al poder compartirse desde un unico nodo, el modelo actua como servicio de inferencia centralizado para varios dispositivos de la malla, reduciendo la duplicacion de pesos.
+- Prototipado rapido con PEFT: el adaptador en safetensors permite a desarrolladores evaluar el ajuste sobre la base Mistral con Transformers, comparar contra la base sin ajustar y experimentar con merges o cuantizaciones propias.
+- Pipelines de CI/CD para pruebas de codigo: el modelo puede integrarse como generador de parches o explicaciones en entornos con requisitos de privacidad, al ejecutarse completamente en infraestructura propia.
+- Educacion y formacion en programacion: al ser un modelo pequeno y ejecutable en hardware de consumo, sirve para entornos docentes donde no se dispone de acceso a APIs comerciales.
+- Investigacion sobre ajustes LoRA: el par adaptador + GGUF facilita estudiar el efecto del rango 8 sobre una base conocida y reproducible.
 
 ## Benchmarks y rendimiento
 
@@ -55,37 +55,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el GGUF Q4_K_M: aproximadamente 4,4 GB de pesos, con overhead adicional de contexto (del orden de 5-6 GB en total segun longitud de contexto).
-- VRAM estimada para el adaptador en precision nativa (fp16/bf16): en torno a 14-15 GB para el modelo base de 7B mas el adaptador.
-- GPU recomendadas para cuantizacion Q4_K_M: cualquier GPU consumer con 8 GB o mas (RTX 3060, RTX 4060, RTX 4070, RTX 4090); tambien A100 y H100 para despliegues de mayor concurrencia.
-- Cabe en GPU consumer: si, tanto en el rango de 8 GB (Q4_K_M) como en 16-24 GB (precision completa del base con adaptador).
-- Opciones de despliegue: Ollama (`ollama run Thox-ai/thoxforge-7b`), llama.cpp (`llama-cli`), Transformers + PEFT para el adaptador. Soporte de vLLM o TGI: no confirmado en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para el GGUF Q4_K_M: aproximadamente 4,4 GB de pesos mas overhead de contexto; en la practica, entre 5 y 6 GB para contextos moderados.
+- VRAM estimada para el adaptador sobre la base en fp16: alrededor de 14,5 GB (7.248 millones de parametros a 2 bytes por parametro) mas overhead de activaciones y cache KV.
+- GPU recomendadas: para Q4_K_M, cualquier GPU consumer con 6-8 GB de VRAM (RTX 3060, RTX 4060, RTX 2070); para fp16, A100 40 GB, H100 o RTX 4090 24 GB.
+- Cabe en GPU de consumo: si, en configuracion Q4_K_M con 8 GB o mas de VRAM.
+- Opciones de despliegue: Ollama (`ollama run Thox-ai/thoxforge-7b`), llama.cpp (`llama-cli`), Transformers + PEFT para el adaptador. No se documenta soporte explicito de vLLM o TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formatos | Notas |
 |---|---|---|---|---|---|
-| ThoxForge-7B | 7,25B | no disponible en la card (base: 32.768) | Apache-2.0 | safetensors (LoRA) + GGUF Q4_K_M | Ajuste LoRA rango 8 sobre Mistral-7B-Instruct-v0.3, orientado a codigo |
-| Mistral-7B-Instruct-v0.3 | 7,25B | 32.768 | Apache-2.0 | safetensors, GGUF | Modelo base; sin ajuste especifico de codigo |
-| Mistral-7B-Instruct-v0.2 | 7,25B | 32.768 | Apache-2.0 | safetensors, GGUF | Version anterior del base, sin soporte de tool calling en v0.3 |
-| CodeLlama-7B-Instruct | 6,74B | 16.384 | Llama 2 Community License | safetensors, GGUF | Alternativa especifica de codigo, licencia mas restrictiva |
+| ThoxForge-7B | 7,25 B | no disponible en la card (base: 32.768) | Apache-2.0 | safetensors (LoRA) + GGUF Q4_K_M | Ajuste LoRA rango 8 sobre Mistral-7B-Instruct-v0.3; sin benchmarks publicados |
+| Mistral-7B-Instruct-v0.3 | 7,25 B | 32.768 | Apache-2.0 | safetensors, GGUF (comunidad) | Modelo base; ampliamente evaluado y con soporte en vLLM, TGI y llama.cpp |
+| CodeLlama-7B-Instruct | 6,74 B | 16.384 | Llama 2 Community License | safetensors, GGUF | Especializado en codigo; licencia con restricciones para uso comercial a gran escala |
+| Qwen2.5-Coder-7B-Instruct | 7,62 B | 32.768 | Apache-2.0 | safetensors, GGUF | Orientado a codigo con benchmarks publicados (HumanEval, MBPP); alternativa directa en el mismo rango de tamano |
 
 ## Limitaciones y advertencias
 
-- Solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta documentado.
-- No se publican benchmarks ni evaluaciones cuantitativas, por lo que el rendimiento real frente al modelo base es desconocido.
-- La model card no detalla los datos de entrenamiento del adaptador, lo que impide evaluar sesgos o contaminacion del dataset.
-- Riesgo de alucinacion inherente a los modelos de 7B; el prompt de facturacion de THOX mitiga parcialmente el problema en el dominio de la empresa, pero no lo elimina.
-- El adaptador requiere descargar el modelo base por separado; el repositorio no incluye los pesos completos fusionados en safetensors.
-- La longitud de contexto efectiva del ajuste no se especifica: aunque el base soporta 32.768 tokens, el adaptador podria haberse entrenado con secuencias mas cortas.
-- El repositorio ThoxForge-7B-GGUF se describe como marcador de posicion sin pesos; los artefactos reales estan en este repositorio.
-- La documentacion de Thox-ai advierte que las tarjetas "Pro" de su catalogo son una linea planificada y no nombres de instalacion actuales en Ollama o Hugging Face.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar los terminos del modelo base Mistral-7B-Instruct-v0.3, tambien Apache-2.0.
+- No se publican resultados de evaluacion, por lo que no es posible verificar la mejora del ajuste frente a la base Mistral-7B-Instruct-v0.3 en tareas de codigo.
+- El modelo solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta documentado y probablemente sea inferior al de la base.
+- Riesgo de alucinacion inherente a los modelos de 7B, especialmente en generacion de codigo y APIs inexistentes; requiere validacion en produccion.
+- La model card incluye notas del fundador sobre "libertad creativa" y ausencia de restricciones artificiales, lo que sugiere que el ajuste puede no incluir capas adicionales de alineamiento o filtrado; conviene evaluar el comportamiento en dominios sensibles.
+- Al ser un adaptador LoRA, el rendimiento depende de la version exacta de la base Mistral-7B-Instruct-v0.3 y de la correcta aplicacion del chat template `<s>[INST] {prompt} [/INST]`.
+- La licencia Apache-2.0 cubre el ajuste y las adiciones del repositorio, pero el uso comercial debe verificar tambien los terminos de la base Mistral.
+- El repositorio ThoxForge-7B-GGUF separado es un placeholder sin pesos; el artefacto valido es el GGUF incluido en este repositorio.
+- No se documenta soporte de tool calling ni de modo de razonamiento explicito, lo que limita su uso en pipelines de agentes complejos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Thox-ai/ThoxForge-7B
-- Ollama: https://ollama.com/Thox-ai/thoxforge-7b
-- Catalogo de modelos de THOX: https://www.thox.ai/docs/model-catalog
+- Modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxForge-7B
 - Modelo base: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3
+- Repositorio placeholder GGUF: https://huggingface.co/Thox-ai/ThoxForge-7B-GGUF
+- Perfil de Ollama: Thox-ai/thoxforge-7b (referenciado en la model card)
+- PEFT: https://github.com/huggingface/peft
+- llama.cpp: https://github.com/ggerganov/llama.cpp
+- Ollama: https://ollama.com

@@ -2,91 +2,94 @@
 
 ## Resumen
 
-Bulle d'Encre es un checkpoint de difusión text-to-image de tipo single-file, derivado del modelo MOSS-Image de OpenMOSS-Team, publicado por el usuario DeVilDoNia bajo licencia Apache 2.0. Se trata de una fusión de MOSS-Image-SFT y MOSS-Image-Base con dos LoRA integrados: un LoRA de estilo entrenado sobre imágenes propias del autor y el LoRA HaDeS MOSS Turbo 8-steps v1.0. El resultado está orientado a la generación de viñetas e ilustraciones con estética de cómic europeo (tinta y color) combinada con influencias anime, incluyendo páginas con paneles, bocadillos de diálogo y texto legible integrado en la imagen.
+Bulle d'Encre es un checkpoint de generacion texto-a-imagen de un solo archivo para ComfyUI, construido sobre la familia MOSS-Image de OpenMOSS-Team. Lo desarrolla el usuario DeVilDoNia (firma HaDeS) como una vista previa de un futuro finetune completo, combinando los modelos MOSS-Image-SFT y MOSS-Image-Base mediante merges con LoRAs de estilo propios integrados. Su objetivo es producir ilustracion con estetica de comic europeo (entintado y color) con alma anime, incluyendo paginas con vinetas y bocadillos, y texto legible dentro de la imagen, que es una de las fortalezas de MOSS-Image.
 
-El autor lo presenta explícitamente como una preview, no como un modelo final: forma parte de las pruebas de un futuro finetune HaDeS de MOSS-Image con un dataset mayor. El repositorio contiene dos variantes: una en BF16 (10,16 GB) y una conversión int8 ConvRot (5,41 GB), pensadas para su uso en ComfyUI junto con el text encoder Qwen3.5-9B int8 ConvRot y el VAE flux2-vae, que no están incluidos en este repositorio.
+El modelo se distribuye como archivo unico safetensors que contiene exclusivamente el modelo de difusion: no incluye el codificador de texto MOSS ni el VAE, que deben cargarse por separado. La version actual es Preview 2 (30 de noviembre de 2026), con una receta basada en dos LoRAs de estilo aplicadas sobre cada modelo base, con ajustes medidos sobre 352 imagenes. Existe tambien una Preview 1 (19 de noviembre de 2026) que se mantiene sin cambios.
 
-La relevancia actual del modelo radica en su enfoque: no es un modelo generalista, sino un checkpoint de estilo especializado en cómic con capacidad de renderizar texto legible dentro de la imagen, algo poco común en modelos de difusión. Está etiquetado como not-for-all-audiences, lo que implica contenido potencialmente sensible.
+Es relevante ahora porque demuestra el potencial de la arquitectura MOSS-Image para generar texto legible y maquetacion de comic, un caso historicamente debil en modelos de difusion. No obstante, se trata de una vista previa temprana, no de un modelo final, y su dataset de entrenamiento es reducido en comparacion con el finetune completo que el autor tiene en curso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | difusión text-to-image (basada en MOSS-Image; detalles de la arquitectura interna no disponibles) |
+| Arquitectura | Modelo de difusion (text-to-image) basado en MOSS-Image; no disponible el detalle interno |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | BF16 e int8 ConvRot (dos archivos publicados) |
-| Idiomas soportados | no disponible (el texto renderizado en imagen es predominantemente inglés y francés en los ejemplos) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (single-file para ComfyUI) |
+| Longitud de contexto | no aplica (modelo de imagen); el codificador de texto asociado es qwen3.5_9b |
+| Tipos de cuantizacion | BF16 e int8 ConvRot |
+| Idiomas soportados | no disponible (el texto generado en imagen es predominantemente latino, segun ejemplos) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (archivo unico, single-file) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un checkpoint de difusión derivado de MOSS-Image, construido mediante la fusión de MOSS-Image-SFT y MOSS-Image-Base, con dos LoRA horneados en los pesos: un LoRA de estilo entrenado sobre imágenes del propio autor y el LoRA HaDeS MOSS Turbo 8-steps v1.0, este último integrado a media fuerza (0,5) para permitir muestreo a 15 pasos sin alterar el estilo. El autor documenta mediciones sobre el LoRA de estilo previo a la fusión: a 15 pasos sin Turbo, la distancia a la imagen de referencia a 25 pasos sin Turbo es de 0,35-0,45 (en unidades de distancia entre dos semillas); con Turbo a 0,25 baja a 0,28, lo que indica que fuerzas bajas de Turbo acercan el resultado al estilo de 25 pasos. Fuerzas superiores a 0,35 no fueron medidas.
+Bulle d'Encre es un checkpoint de difusion para generacion de imagenes condicionada por texto, derivado de MOSS-Image. No se dispone de informacion detallada sobre el backbone interno (tipo de transformer de difusion, mecanismo de atencion o numero de parametros) en la informacion proporcionada. El pipeline declarado es text-to-image y la libreria es diffusion-single-file, pensada para cargarse directamente en ComfyUI mediante Load Diffusion Model.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO. El autor indica que el finetune completo, con un dataset mucho mayor, está en progreso. El checkpoint integra únicamente el modelo de difusión; requiere por separado el text encoder Qwen3.5-9B int8 ConvRot y el VAE flux2-vae de Comfy-Org/MOSS-Image. Los ajustes de muestreo documentados son: tamaño 1344 × 1792, 15 pasos, CFG 2,5 (hasta 5 en pruebas del autor), sampler Euler, scheduler sgm_uniform, flow shift 5, skip-layer guidance desactivado, y prompt negativo `worst quality, bad anatomy, jpeg artifact, colorful`.
+El entrenamiento consiste en merges de MOSS-Image-SFT y MOSS-Image-Base con LoRAs de estilo del autor integradas en los pesos, sin necesidad de cargar LoRAs adicionales en tiempo de inferencia. La Preview 2 emplea una receta con dos LoRAs de estilo, una sobre cada modelo base, con hiperparametros medidos sobre 352 imagenes en una RTX 5090 a 1472 x 1920. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; al tratarse de un modelo de difusion, estos conceptos no aplican del mismo modo. El autor indica que el finetune completo, con un dataset mucho mayor, esta en curso.
 
 ## Capacidades
 
-- Generación de imágenes text-to-image con estética de cómic europeo (tinta y color) y influencia anime.
-- Composición de páginas de cómic con paneles múltiples, bocadillos de diálogo y texto legible renderizado en la imagen (capacidad destacada de MOSS-Image).
-- Renderizado de texto en escenas: títulos de portada, texto en camisetas y cartelas dentro de la viñeta.
-- Acepta prompts en lenguaje natural largo, así como prompts estilo Danbooru (tags), según indica el autor.
-- Compatible con ComfyUI mediante Load Diffusion Model o el nodo MOSS Loader de HaDeS MOSS Suite.
-- Muestreo rápido opcional: con el LoRA Turbo 8-steps v1.0 añadido a 0,5 (sumando al 0,5 ya integrado, Turbo completo) permite 4-8 pasos, con pérdida de calidad según el autor (no medida).
-- No dispone de tool calling, capacidades de agente, visión de entrada ni audio: es exclusivamente un modelo generativo de imagen.
+- Generacion de imagenes texto-a-imagen con estetica de comic europeo, entintado y color, con influencia anime.
+- Creacion de paginas de comic con vinetas multiples y bocadillos de dialogo.
+- Generacion de texto legible dentro de la imagen, aprovechando la fortaleza de MOSS-Image en este aspecto.
+- Estilos variados demostrados: poster vintage de viaje, grabado en blanco y negro, tarjeta Art Nouveau, collage de papel recortado, lamina botanica al cobre, ilustracion isometrica de edificios.
+- Composicion de escenas complejas: multitud, interiores, arquitectura en corte, escenas de ciencia ficcion.
+- No dispone de tool calling ni function calling (es un modelo de imagen, no de lenguaje).
+- No dispone de capacidades de agente ni razonamiento multi-paso.
+- No se documentan capacidades multilingues en el texto generado; los ejemplos muestran texto en latin (frances, italiano, ingles).
 
 ## Casos de uso
 
-- Ilustración de cómic y fanzine: generación de páginas con paneles, bocadillos y texto legible para prototipado rápido de secuencias narrativas, aprovechando la capacidad de renderizar diálogo dentro de la viñeta.
-- Portadas de álbum y publicaciones: creación de cubiertas con títulos integrados (los ejemplos incluyen portadas con texto "BULLE D'ENCRE" y "THE SECRET OF THE BLACK LIGHTHOUSE"), útil para maquetas editoriales.
-- Dirección de arte y exploración de estilo: el LoRA de estilo permite mantener una estética coherente de tinta europea en series de imágenes, con seed fija para comparar variaciones de prompt.
-- Previsualización de guiones gráficos (storyboards): generación de viñetas individuales a 1344 × 1792 para planificar encuadres y composición antes de producción final.
-- Prototipado en ComfyUI: integración en flujos de trabajo existentes con el text encoder Qwen3.5-9B y VAE flux2, permitiendo iterar con distintos CFG (2,5-5) y pasos.
-- Generación de ilustraciones con texto en prendas y carteles: el modelo renderiza texto en camisetas y cartelas (ejemplo "LIONESSES"), aplicable a merchandising ficticio o ambientación de escenas.
-- Experimentación con LoRA Turbo: uso del checkpoint como base para muestreo rápido a 4-8 pasos en entornos con recursos limitados, aceptando la pérdida de calidad documentada.
+- Creacion de paginas de comic y novela grafica: el modelo puede generar vinetas multiples con bocadillos y texto legible en una sola pasada, lo que lo hace adecuado para prototipado rapido de guiones graficos y maquetas editoriales.
+- Ilustracion editorial y portadas: su estetica de entintado europeo con color permite generar portadas de revista, carteles y posters con texto integrado (por ejemplo, "RIVIERA ITALIANA" o "FLORA MECHANICA") sin postproduccion tipografica.
+- Diseno de carteles vintage y material promocional: los ejemplos de poster de viaje y tarjetas Art Nouveau demuestran su utilidad para piezas de marketing con estetica retro.
+- Storyboarding para animacion y cine: la capacidad de mantener consistencia de estilo y generar escenas narrativas (una mujer abriendo el abrigo para mostrar un oceano, una expedicion al desierto) lo hace util para previsualizacion de secuencias.
+- Ilustracion de libros infantiles y juveniles: escenas con personajes (un revisor de tren y un zorro con bufanda verde) y composiciones calidas encajan con publicacion editorial.
+- Generacion de arte conceptual para videojuegos: interiores isometricos en corte, naves espaciales en gravedad cero y escenas de epoca permiten explorar direccion de arte.
+- Creacion de laminas decorativas y prints: el estilo de grabado y lamina botanica al cobre es adecuado para productos de impresion bajo demanda.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor aporta únicamente mediciones internas de distancia entre imágenes (0,35-0,45 a 15 pasos sin Turbo frente a 0,28 con Turbo a 0,25) y observaciones no medidas sobre calidad visual. No hay datos de FID, CLIP score, MMLU ni métricas comparables.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor menciona que los ajustes se midieron sobre 352 imagenes con MOSS Text Check para evaluar el texto dibujado, pero no se proporcionan metricas numericas (FID, CLIP score, precision de texto, etc.) ni comparaciones cuantitativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. El archivo BF16 pesa 10,16 GB y el int8 5,41 GB; a estos hay que sumar el text encoder Qwen3.5-9B int8 ConvRot y el VAE flux2, no incluidos en el repo, por lo que el consumo total supera el del checkpoint.
-- GPU recomendadas: no especificadas en la información disponible. Por tamaño de pesos, el int8 (5,41 GB) más encoder y VAE apunta a GPUs de gama alta con 16-24 GB de VRAM; el BF16 requiere más margen.
-- Compatibilidad con GPU de consumo: probable en RTX 4090 (24 GB) y potencialmente en GPUs de 16 GB con la variante int8, aunque no hay confirmación del autor.
-- Opciones de despliegue: ComfyUI (Load Diffusion Model o MOSS Loader de HaDeS MOSS Suite). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusión de imagen.
-- Latencia y throughput: no disponibles. El autor documenta 15 pasos como configuración recomendada y 4-8 pasos con Turbo completo, pero sin cifras de tiempo.
+- VRAM estimada para inferencia: el archivo BF16 pesa 10,16 GB (9,47 GiB); el int8 ConvRot pesa 5,41 GB (5,04 GiB). A esto hay que sumar el codificador de texto qwen3.5_9b int8 y el VAE flux2, que incrementan notablemente el consumo total.
+- GPU recomendadas: el autor realizo las pruebas en una RTX 5090. Para BF16 se recomienda una GPU con al menos 24 GB de VRAM (RTX 4090, RTX 5090, A100, H100). La version int8 ConvRot reduce el peso del modelo de difusion y puede facilitar su uso en GPUs de 16-24 GB, aunque el codificador de texto de 9B sigue siendo exigente.
+- Cabe en GPU de consumo: si, en RTX 4090 y RTX 5090 con la version int8; en BF16 es ajustado en 24 GB y depende del codificador de texto y del VAE.
+- Opciones de despliegue: ComfyUI (Load Diffusion Model o MOSS Loader de la HaDeS MOSS Suite), con el codificador de texto qwen3.5_9b_int8_convrot y el VAE flux2-vae de Comfy-Org/MOSS-Image. No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion de este tipo.
+- Latencia y throughput estimados: no disponibles. El autor usa 15 pasos (20 para escenas cargadas) con sampler Euler y scheduler simple, CFG 3,5 y flow shift 7, pero no publica tiempos por imagen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Bulle d'Encre (este) | no disponible | no aplica | sin benchmarks publicados | Apache 2.0 | Hugging Face, 0 descargas |
-| MOSS-Image-SFT / Base (OpenMOSS-Team) | no disponible | no aplica | sin datos en esta ficha | no disponible en esta ficha | Hugging Face |
-| Illustrious / NoobAI (citados por el autor como referencia de prompts por tags) | no disponible | no aplica | no disponible | no disponible | no disponible |
+No se dispone de datos cuantitativos de benchmarks para comparar con alternativas. A continuacion se comparan caracteristicas cualitativas con modelos de la misma categoria (generacion texto-a-imagen con enfasis en texto legible y comic):
 
-No se dispone de datos suficientes para una comparación cuantitativa con alternativas de la misma categoría (difusión text-to-image especializada en cómic). El propio autor menciona Illustrious y NoobAI como modelos con convención de prompts por tags, pero sin cifras comparativas.
+| Modelo | Parametros | Contexto | Texto legible | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Bulle d'Encre (Preview 2) | no disponible | no aplica | Si, destacado | apache-2.0 | Hugging Face, ComfyUI |
+| MOSS-Image-Base / SFT (OpenMOSS-Team) | no disponible | no aplica | Si, base del anterior | no disponible en la informacion | Hugging Face |
+| Modelos de difusion tipo Flux / SDXL con LoRAs de comic | no disponible | no aplica | Limitado, requiere LoRA o postproceso | variable | amplia |
+
+No se dispone de informacion suficiente para comparar rendimiento numerico con alternativas concretas; se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- Es una preview, no un modelo final: el autor indica que muestra hacia dónde va el finetune, no el resultado terminado.
-- Solo contiene el modelo de difusión; requiere text encoder Qwen3.5-9B int8 ConvRot y VAE flux2-vae de Comfy-Org/MOSS-Image, que no están incluidos.
-- No se han medido otros números de pasos, valores de CFG o tamaños distintos de 1344 × 1792; el comportamiento fuera de esa configuración es desconocido.
-- La fuerza de Turbo a 0,5 está justificada por mediciones parciales (solo hasta 0,35) y por impresiones del autor no medidas; a fuerza 1,0 el estilo se desplaza hacia un look común entre checkpoints.
-- La opción rápida de 4-8 pasos con Turbo completo implica pérdida de calidad según el autor, sin medición.
-- Etiquetado not-for-all-audiences: puede generar contenido sensible; requiere filtrado y revisión en producción.
-- Riesgo de alucinación visual y errores anatómicos: el prompt negativo recomendado incluye `bad anatomy` y `jpeg artifact`, lo que sugiere artefactos conocidos.
-- Sesgos: no documentados en la información disponible; al derivar de MOSS-Image y de un LoRA de estilo personal, puede heredar sesgos del dataset base y del estilo del autor.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los componentes externos (text encoder, VAE) deben verificarse por separado.
-- El repositorio tiene 0 descargas y 1 like: validación comunitaria prácticamente nula.
+- Es una vista previa temprana, no un modelo final: el autor advierte que muestra hacia donde va el proyecto, no el resultado terminado.
+- El dataset de entrenamiento es reducido; el finetune completo con un dataset mucho mayor esta en curso.
+- No incluye el codificador de texto MOSS ni el VAE; requiere cargarlos por separado desde Comfy-Org/MOSS-Image, lo que anade complejidad de despliegue.
+- Los resultados pueden variar con una configuracion distinta de ComfyUI (otros custom nodes, atencion), especialmente a 15 pasos; el autor lo atribuye al setup, no al modelo.
+- Las imagenes de muestra son intentos unicos con la misma semilla (1200), no una tasa de exito medida; no deben interpretarse como rendimiento garantizado.
+- Riesgo de alucinacion visual: errores en anatomia, manos y texto en escenas cargadas; el autor recomienda prompt negativo y 20 pasos para escenas complejas.
+- Contenido marcado como not-for-all-audiences; puede generar material no apto para todos los publicos.
+- Sesgos conocidos: no documentados en la informacion disponible; al derivar de MOSS-Image, hereda los sesgos de sus datos de entrenamiento.
+- Licencia apache-2.0 permite uso comercial, pero conviene verificar las condiciones de los modelos base MOSS-Image y del codificador de texto qwen3.5_9b, cuyas licencias no se detallan aqui.
+- El texto generado en imagen se limita a caracteres latinos segun los ejemplos; no se documenta soporte para otros alfabetos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/DeVilDoNia/Bulle-d-Encre
-- LoRA Turbo HaDeS MOSS Turbo 8-steps v1.0: https://huggingface.co/DeVilDoNia/HaDeS-MOSS-Turbo
-- Repositorio HaDeS MOSS Suite: https://github.com/Devildonia/HaDeS-MOSS-Suite
-- Componentes Comfy-Org/MOSS-Image (text encoder y VAE): https://huggingface.co/Comfy-Org/MOSS-Image
 - Modelo base MOSS-Image-SFT: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
 - Modelo base MOSS-Image-Base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
+- Codificador de texto y VAE (Comfy-Org): https://huggingface.co/Comfy-Org/MOSS-Image
+- Repositorio HaDeS MOSS Suite: https://github.com/Devildonia/HaDeS-MOSS-Suite
+- Manifiesto de ajustes de Preview 2: assets/preview2/manifest.json (dentro del repositorio de Hugging Face)

@@ -43,21 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "bartowski/Qwen_Qwen3-4B-Instruct-2507-GGUF · Hugging Face",
-      "url": "https://huggingface.co/bartowski/Qwen_Qwen3-4B-Instruct-2507-GGUF",
-      "snippet": "Llamacpp imatrix Quantizations of Qwen3-4B-Instruct-2507 by Qwen Prompt format Download a file (not the whole branch) from below: Embed/output weights Downloading using huggingface-cli ARM/AVX information Which file should I choose? Credits"
-    },
-    {
-      "title": "Qwen/Qwen3-4B-Instruct-2507 · Hugging Face",
-      "url": "https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507",
-      "snippet": "Text Generation model with 4B parameters. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "冬泉魂精问题在冬泉打出的魂精都有什么种类，每种的各",
-      "url": "https://zhidao.baidu.com/question/1962238522413250700.html",
-      "snippet": "解法:跟冬泉谷永望镇里的 巫医 马艾里 (食人妖)接再要一个,会得到quot;玛艾里的容器quot;,带在身上打冬泉谷里特定的怪,会掉任务道 …"
-    }
-  ]
+  "sources": []
 }

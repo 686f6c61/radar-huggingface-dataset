@@ -2,55 +2,55 @@
 
 ## Resumen
 
-Ripple-65B-Preview-APEX-GGUF es un repositorio de cuantizacion publicado por el usuario Myric que empaqueta el *drafter* DFlash2 (borrador de decodificacion especulativa) del modelo denso Ripple-65B-Preview de ricursiveAI, junto con las notas de ejecucion y los parches necesarios para reproducir una evaluacion agentica completa en llama.cpp. No se trata de un modelo de lenguaje independiente, sino de un artefacto auxiliar (7,6 GB en BF16) cuyo proposito es acelerar la inferencia del modelo objetivo de 65B mediante decodificacion especulativa por bloques.
+Ripple-65B-Preview-APEX-GGUF es un repositorio de cuantizacion publicado por el usuario Myric que contiene un drafter DFlash2 en formato GGUF para el modelo denso Ripple-65B-Preview, desarrollado por ricursiveAI. El repositorio no es una cuantizacion objetivo del modelo de 65B, sino un componente auxiliar de decodificacion especulativa (draft speculative decoding) que acelera la inferencia del modelo principal en hardware con ancho de banda de memoria limitado, como la DGX Spark con GB10 y aproximadamente 273 GB/s de memoria unificada.
 
-El modelo base, Ripple-65B-Preview, es un transformer denso de aproximadamente 65.000 millones de parametros (el repositorio declara 4.037.752.064 parametros en safetensors, cifra que corresponde al drafter, no al modelo objetivo). La relevancia de esta ficha radica en que documenta un caso practico de despliegue de un modelo grande en hardware de memoria unificada de gama workstation (DGX Spark / GB10, ~273 GB/s) y cuantifica con detalle el impacto real de la decodificacion especulativa: de 5,4 a 16,9 tokens por segundo en generacion de 512 tokens, un factor de 3,1x.
+El modelo base es un transformer denso de 65B parametros (aunque la metadata real de safetensors del repo indica 4.037.752.064 parametros, dato que corresponde al drafter y no al modelo completo). El drafter incluido tiene 7,6 GB en BF16 y se convierte desde ricursiveAI/Ripple-65B-Preview-DFlash2 con llama.cpp. La relevancia de este repositorio radica en que documenta una receta completa de servicio (llama-server con decodificacion especulativa) y un informe de resultados del benchmark agentico APEX, donde el modelo alcanzo 42/42 suites y 253/253 tests.
 
-La licencia declarada es Apache 2.0 y el formato de pesos es GGUF, orientado a llama.cpp. El repositorio esta pensado para desarrolladores que necesiten reproducir el benchmark APEX o servir Ripple-65B con el drafter en produccion; incluye advertencias explicitas sobre cuantizaciones comunitarias defectuosas y sobre dos bugs de llama.cpp que requieren parcheo.
+La licencia es Apache 2.0 y el repositorio esta etiquetado como compatible con endpoints, orientado a conversacion. No se dispone de informacion sobre el pipeline ni sobre los idiomas soportados en la metadata proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Drafter de decodificacion especulativa DFlash2 (block_size=16) sobre modelo objetivo transformer denso Ripple-65B-Preview |
-| Parametros totales | 4.037.752.064 (drafter, segun safetensors); Ripple-65B-Preview ~65B (no verificado en la informacion disponible) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 65.536 tokens (configuracion de servicio `-c 65536`) |
-| Tipos de cuantizacion | Drafter en BF16 (7,6 GB); modelo objetivo en Q4_K_M (38,8 GB); drafters preconvertidos Q4_0, Q4_K_M y Q8_0 en repo de terceros |
+| Arquitectura | Transformer denso (modelo base); drafter DFlash2 con block_size=16, selector_top_k=32, selector_rank=256, target_layers=[1,20,39,58,77] |
+| Parametros totales | 4.037.752.064 (segun safetensors del repo, corresponde al drafter); modelo base reportado como 65B |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 65.536 tokens (configuracion de servicio con `-c 65536`) |
+| Tipos de cuantizacion | BF16 (drafter); el modelo base se sirve con Q4_K_M de la comunidad; existen Q4_0, Q4_K_M y Q8_0 del drafter en ashbash/Ripple-65B-Preview-DFlash2-GGUF |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El artefacto central es un drafter DFlash2 convertido a GGUF desde `ricursiveAI/Ripple-65B-Preview-DFlash2` con `convert_hf_to_gguf.py` (build `7d7f02875`) usando el tokenizador de Ripple como directorio de modelo objetivo. Sus metadatos declaran `dflash.block_size=16`, `selector_top_k=32`, `selector_rank=256` y `target_layers=[1,20,39,58,77]`, es decir, el borrador engancha representaciones intermedias de cinco capas del modelo objetivo para proponer bloques de hasta 16 tokens que luego se verifican contra los logits del modelo grande.
+El modelo base Ripple-65B-Preview es un transformer denso de 65B parametros. El repositorio documenta la arquitectura del drafter DFlash2, un modelo de decodificacion especulativa con bloques de tamano 16, selector de top-k 32, rango de selector 256 y capas objetivo en los indices [1, 20, 39, 58, 77] del modelo principal. El drafter fue convertido desde ricursiveAI/Ripple-65B-Preview-DFlash2 con el script `convert_hf_to_gguf.py` de llama.cpp (build 7d7f02875) usando `--target-model-dir` apuntando al tokenizer de Ripple.
 
-El modelo objetivo es un transformer denso de 65B del que la informacion disponible no detalla composicion del dataset, numero de tokens de entrenamiento ni si hubo RLHF o DPO. La model card si aclara un rasgo relevante para el despliegue: Ripple no es un modelo con canal de razonamiento, por lo que debe servirse y evaluarse con el razonamiento desactivado. La innovacion tecnica documentada es la propia decodificacion especulativa por bloques con verificacion contra logits del objetivo, que en llama.cpp preserva la salida greedy del modelo grande.
+La model card no proporciona informacion sobre el dataset de entrenamiento, el numero de tokens, ni si hubo RLHF o DPO. Se indica explicitamente que Ripple no es un modelo de canal de razonamiento (reasoning-channel model) y debe servirse y evaluarse con el razonamiento desactivado. La innovacion tecnica destacable es el uso de decodificacion especulativa con drafter DFlash2 para amortizar el coste de ancho de banda del modelo denso: cada pasada del drafter (~8 GB) se reparte entre hasta 16 tokens propuestos, lo que permite multiplicar el throughput en hardware de memoria unificada.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun el tag `conversational` del repositorio.
-- Aceleracion de inferencia mediante decodificacion especulativa: el drafter propone hasta 16 tokens por bloque y el objetivo los verifica.
-- Ejecucion de tareas agenticas multi-paso: el pack APEX se ejecuto con el harness de agente OpenCode 2, con 42 tareas y 253 tests superados.
-- Integracion con llama.cpp mediante `--spec-type draft-dflash` y `--spec-draft-n-max`.
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags del repositorio).
-- Capacidades multilingues: no disponible.
-- Vision, audio, tool calling nativo o modo thinking: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en formato multi-turno.
+- Ejecucion de tareas agenticas de multiples pasos: el benchmark APEX se ejecuto con el harness OpenCode 2 y el modelo completo 42/42 suites y 253/253 tests.
+- Decodificacion especulativa integrada mediante drafter DFlash2, con verificacion contra los logits del modelo objetivo.
+- Servicio compatible con endpoints (tag `endpoints_compatible`).
+- Soporte de plantillas Jinja (`--jinja` en llama-server).
+- No se documentan capacidades de vision, audio ni tool calling explicito en la informacion disponible.
+- El modelo no es de canal de razonamiento; se recomienda desactivar el modo thinking (etiquetas think) durante el servicio.
 
 ## Casos de uso
 
-- Servicio de inferencia de Ripple-65B en hardware de memoria unificada: el drafter permite pasar de 5,4 a 16,9 t/s en generacion de 512 tokens, lo que hace viable servir un denso de 65B en una maquina con ~273 GB/s de ancho de banda.
-- Reproduccion del benchmark APEX: el repositorio documenta la receta exacta (comando `llama-server`, parches y version de build) para repetir la evaluacion de 42 tareas agenticas con 253 tests.
-- Evaluacion de cuantizaciones: las notas identifican que las conversiones comunitarias previas al PR #31692 generan salida basura, lo que sirve como guia para validar cualquier GGUF nuevo antes de publicarlo.
-- Despliegue en pipelines de agentes con contexto largo: la configuracion de 65.536 tokens de contexto permite mantener historiales extensos en tareas de varios pasos, con un consumo medido de 203,6k tokens de entrada y 91,9k de salida en la suite completa.
-- Prototipado en estaciones de trabajo con GPU consumer o workstation: el objetivo en Q4_K_M ocupa 38,8 GB y el drafter 7,6 GB, unos 46 GB totales, lo que encaja en equipos con 48 GB o mas de VRAM o memoria unificada.
-- Investigacion sobre decodificacion especulativa: los datos de aceptacion (17,0% de posiciones aceptadas, runs medios de 2,7 a 4,7 tokens por verificacion) permiten calibrar y comparar drafters en condiciones reales de carga agentica.
+- Servicio de inferencia en hardware de memoria unificada: la receta de llama-server con drafter DFlash2 permite ejecutar un modelo denso de 65B en una DGX Spark (GB10, ~273 GB/s) a 16,9 t/s con n_max 16, frente a 5,4 t/s sin drafter. Adecuado para prototipos y entornos de investigacion con recursos limitados.
+- Evaluacion de agentes autonomos: el modelo se uso con el harness OpenCode 2 sobre el pack APEX, lo que lo hace util para reproducir benchmarks agenticos y validar pipelines de evaluacion.
+- Generacion conversacional de contexto largo: la ventana de 65.536 tokens permite gestionar conversaciones multi-turno extensas y documentos largos en una sola sesion.
+- Aceleracion de pipelines existentes: el drafter GGUF puede integrarse en despliegues llama.cpp ya existentes para reducir la latencia de generacion sin cambiar el modelo objetivo.
+- Investigacion en decodificacion especulativa: el repositorio documenta los parches necesarios en llama.cpp (PR #31904) y los bugs de `graph_max_nodes` y `t_layer_inp`, lo que lo convierte en material de referencia para estudiar drafters de bloque 16.
+- Despliegue en entornos con cuantizacion Q4_K_M: el modelo base en Q4_K_M (38,8 GB) mas el drafter BF16 (7,6 GB) suman unos 46 GB, viables en equipos con 64 GB o mas de memoria unificada.
 
 ## Benchmarks y rendimiento
 
-Resultados del pack APEX con el harness OpenCode 2 sobre GB10 (tomados de la model card):
+Resultados del pack APEX (harness OpenCode 2, GB10, ~160 min de tiempo de tarea, 203,6k tokens de entrada / 91,9k de salida):
 
-| Suite | Superados | Tests |
+| Suite | Passed | Tests |
 |---|---:|---:|
 | general (25) | 25/25 | 25/25 |
 | hard (5) | 5/5 | 59/59 |
@@ -58,56 +58,54 @@ Resultados del pack APEX con el harness OpenCode 2 sobre GB10 (tomados de la mod
 | tier4a (3) | 3/3 | 27/27 |
 | **total** | **42/42** | **253/253** |
 
-Rendimiento de decodificacion (generacion de 512 tokens):
+Rendimiento de generacion (512 tokens, llama.cpp 7d7f02875):
 
-| Configuracion | Tokens/s | Aceleracion |
+| Configuracion | Throughput | Aceleracion |
 |---|---:|---:|
-| Sin drafter | 5,4 | 1,0x |
-| n_max 4 | 13,7 | 2,5x |
-| n_max 8 | 16,3 | 3,0x |
-| n_max 16 | 16,9 | 3,1x |
+| sin drafter | 5,4 t/s | 1,0x |
+| n_max 4 | 13,7 t/s | 2,5x |
+| n_max 8 | 16,3 t/s | 3,0x |
+| n_max 16 | 16,9 t/s | 3,1x |
 
-En regimen sostenido durante el benchmark completo el modelo mantuvo ~8,5 t/s, con una tasa de aceptacion del 17,0% de posiciones y runs aceptados de 2,7 a 4,7 tokens por verificacion. No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+En el bucle completo del benchmark el modelo sostuvo ~8,5 t/s, con una tasa de aceptacion del drafter del 17,0% de las posiciones y una media de 2,7 a 4,7 tokens aceptados por verificacion. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: ~46 GB en total para la combinacion Q4_K_M (38,8 GB) mas drafter BF16 (7,6 GB).
-- Hardware de referencia del autor: DGX Spark clase GB10 con ~273 GB/s de memoria unificada y 115 GiB disponibles.
-- GPU recomendadas: no disponible de forma explicita; por capacidad de memoria encajan A100 80 GB, H100 80 GB y RTX 6000 Ada 48 GB. En consumer, solo GPUs con 48 GB o mas (RTX 4090 de 24 GB no es suficiente para la combinacion completa).
-- Despliegue: llama.cpp build `7d7f02875` con `llama-server`, flags `-ngl 99 -ngld 99 --jinja -c 65536 --fit off --spec-type draft-dflash --spec-draft-n-max 16`.
-- Parches necesarios: anadir `res->t_layer_inp[il] = inpL;` en `src/models/ricursive.cpp` y elevar el presupuesto DFLASH de `12×n_tensors` a `48×n_tensors` (minimo 4096) en `src/llama-context.cpp::graph_max_nodes`; ambos corregidos en el PR abierto #31904.
-- Latencia y throughput: 5,4 t/s sin drafter y hasta 16,9 t/s con `n_max 16`; ~8,5 t/s sostenidos en carga agentica. El decode denso esta limitado por ancho de banda (~38,8 GB de pesos por pasada).
+- VRAM/memoria estimada: modelo base Q4_K_M de 38,8 GB mas drafter BF16 de 7,6 GB, aproximadamente 46 GB en total.
+- GPU recomendadas: DGX Spark con GB10 (memoria unificada, ~273 GB/s) es el hardware de referencia documentado; el modelo tambien puede ejecutarse en GPU con suficiente memoria (A100 80 GB, H100) y en CPU.
+- Cabe en consumer GPU: no de forma holgada; se requiere al menos 48 GB de memoria para el conjunto Q4_K_M mas drafter. En GPUs de 24 GB no es viable sin cuantizaciones adicionales no documentadas.
+- Opciones de despliegue: llama.cpp (llama-server, build 7d7f02875) con `--spec-type draft-dflash --spec-draft-n-max 16`, `-ngl 99 -ngld 99`, `--jinja -c 65536 --fit off`. Requiere aplicar dos parches (PR #31904) para el correcto funcionamiento del drafter.
+- Latencia y throughput: 5,4 t/s sin drafter; hasta 16,9 t/s con n_max 16 en generacion de 512 tokens; ~8,5 t/s sostenidos en el benchmark agentico completo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Ripple-65B-Preview + DFlash2 (este) | ~65B denso + drafter 4,04B | 65.536 | 42/42 APEX; 16,9 t/s con drafter en GB10 | Apache 2.0 | GGUF en HF |
-| Ripple-65B-Preview sin drafter | ~65B denso | 65.536 | 5,4 t/s en GB10 | Apache 2.0 | GGUF en HF |
-| Cuantizaciones comunitarias previas al PR #31692 | ~65B denso | no disponible | Salida defectuosa (dot/newline streams) en llama.cpp mainline | Apache 2.0 | GGUF en HF (mrfakename, AtomicChat, DevQuasar) |
-| Drafters preconvertidos de terceros (ashbash) | no disponible | no disponible | No evaluados en la informacion disponible | no disponible | GGUF Q4_0 / Q4_K_M / Q8_0 |
+| Ripple-65B-Preview (este repo, drafter) | 65B denso (base); drafter 4,04B | 65.536 | Apache 2.0 | GGUF | Drafter DFlash2 para decodificacion especulativa |
+| prithivMLmods/Ripple-65B-Preview-GGUF | 65B denso | no disponible | Apache 2.0 | GGUF | Cuantizacion Q4_K_M del mismo modelo base, publicada tras el merge del PR #31692 |
+| ashbash/Ripple-65B-Preview-DFlash2-GGUF | drafter | no disponible | no disponible | GGUF (Q4_0, Q4_K_M, Q8_0) | Mismo drafter en varias cuantizaciones |
 
-No se dispone de comparaciones con modelos de la misma categoria (otros densos de 65B con decodificacion especulativa) en la informacion proporcionada.
+No se dispone de informacion sobre modelos alternativos de otros desarrolladores con los que comparar rendimiento en el mismo rango de tamano y tarea.
 
 ## Limitaciones y advertencias
 
-- El drafter no es un modelo de lenguaje autonomo: no admite comprobaciones de perplejidad, KLD ni top-token, y solo funciona emparejado con Ripple-65B-Preview.
-- Ripple no es un modelo con canal de razonamiento; servirlo con razonamiento activado degrada el comportamiento esperado.
-- Las cuantizaciones comunitarias publicadas antes del PR #31692 (mrfakename, AtomicChat, DevQuasar) decodifican basura en llama.cpp mainline en CUDA y CPU pese a tener metadatos completos; deben evitarse.
-- Requiere parchear dos bugs de llama.cpp (taps DFlash no registrados y presupuesto de nodos del grafo) o usar el PR #31904; sin ellos el primer decode aborta o falla la reserva del contexto de borrador.
-- `--fit off` es necesario para evitar los bugs de medida #31610 y #31643.
-- La tasa de aceptacion del drafter es baja (17,0% de posiciones), por lo que la aceleracion sostenida en carga agentica (~8,5 t/s) queda lejos del pico de 16,9 t/s.
-- No hay datos de sesgos, idiomas soportados ni evaluaciones de calidad del modelo objetivo en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ha iniciado la puerta de calidad estandar para las cuantizaciones APEX del objetivo derivadas del BF16.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion externa de la comunidad.
+- El repositorio contiene un drafter, no el modelo completo; no debe usarse como modelo de lenguaje autonomo ni evaluarse con metricas de perplejidad o KLD.
+- Las cuantizaciones GGUF publicadas desde forks previos al merge del PR #31692 (mrfakename, AtomicChat, DevQuasar) generan salida basura (flujos de puntos y saltos de linea) en llama.cpp mainline, tanto en CUDA como en CPU. Es imprescindible usar conversiones posteriores al merge o convertir el BF16 manualmente.
+- Se requieren dos parches en llama.cpp (PR #31904): anadir `res->t_layer_inp[il] = inpL;` en `src/models/ricursive.cpp` y ampliar el presupuesto DFLASH de `12×n_tensors` a `48×n_tensors` (minimo 4096) en `src/llama-context.cpp::graph_max_nodes`. Sin ellos, la decodificacion aborta o falla la reserva del contexto del drafter.
+- La opcion `--fit off` es necesaria para evitar bugs de medicion de `--fit`/`ctx_other` (#31610/#31643).
+- Ripple no es un modelo de canal de razonamiento; debe servirse con el razonamiento desactivado.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
+- Idiomas soportados: no disponibles; no se puede garantizar cobertura multilingue.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y los componentes derivados deben verificarse individualmente.
+- El rendimiento depende fuertemente del ancho de banda de memoria; en GPUs con mayor ancho de banda el beneficio del drafter puede ser distinto al documentado en GB10.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Myric/Ripple-65B-Preview-APEX-GGUF
 - Modelo base: https://huggingface.co/ricursiveAI/Ripple-65B-Preview
 - Drafter original: https://huggingface.co/ricursiveAI/Ripple-65B-Preview-DFlash2
+- Drafter GGUF alternativo: https://huggingface.co/ashbash/Ripple-65B-Preview-DFlash2-GGUF
+- Cuantizacion Q4_K_M del modelo base: https://huggingface.co/prithivMLmods/Ripple-65B-Preview-GGUF
 - Pack de benchmarks APEX: https://huggingface.co/Myric/apex-quant-benchmarks
-- Cuantizacion Q4_K_M de referencia: https://huggingface.co/prithivMLmods/Ripple-65B-Preview-GGUF
-- Drafters preconvertidos de terceros: https://huggingface.co/ashbash/Ripple-65B-Preview-DFlash2-GGUF
-- PR de llama.cpp con los parches: https://github.com/ggml-org/llama.cpp/pull/31904
-- PR de llama.cpp de conversion correcta: https://github.com/ggml-org/llama.cpp/pull/31692
+- PR de llama.cpp #31692: https://github.com/ggml-org/llama.cpp/pull/31692
+- PR de llama.cpp #31904: https://github.com/ggml-org/llama.cpp/pull/31904

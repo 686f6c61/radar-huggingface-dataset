@@ -2,85 +2,93 @@
 
 ## Resumen
 
-Elena es un modelo compacto de síntesis de voz (text-to-speech) para malayo, publicado por Suarify bajo el identificador `Suarify/kucing-tts-elena-0.1`. El modelo toma como referencia la voz "Eleanor" del sistema Kitten TTS 2 y la traslada al malayo mediante conversión de voz con Chatterbox, de modo que el resultado es una voz clonada que pronuncia texto malayo con las características tímbricas del hablante original. No se trata de un producto oficial de Kitten TTS ni está afiliado a sus autores.
+Elena es un modelo compacto de sintesis de voz (text-to-speech) en malayo, desarrollado por Suarify dentro del proyecto Kucing TTS. Su objetivo es generar audio inteligible en malayo a partir de texto, partiendo de una voz de referencia en ingles (la voz Eleanor de Kitten TTS 2) que se clona al malayo mediante conversion de voz con Chatterbox. El decodificador es una cabeza source-filter Paradee entrenada sobre esos objetivos de voz clonados, y el front-end de texto es el modulo G2P del propio proyecto.
 
-La arquitectura combina un front-end lingüístico (G2P del propio proyecto) que convierte texto malayo en fonemas, y un decodificador basado en un cabezal source-filter de Paradee entrenado sobre los objetivos de voz de Kitten. El modelo se distribuye en formato ONNX cuantizado en int8 (con constantes en fp16 y bases DFT generadas), con un tamaño de fichero de 8,46 MB y un repositorio total de aproximadamente 8,7 MB, lo que lo sitúa en la categoría de modelos extremadamente ligeros, aptos para inferencia en CPU o dispositivos con recursos muy limitados.
+La relevancia del modelo esta en su tamano: 3,65 millones de parametros (aproximadamente 4M), con un fichero ONNX cuantizado de 8,06 MB y un repositorio total de unos 8,7 MB. Esto permite inferencia en CPU a velocidades muy altas (unas 24 veces tiempo real en un solo hilo con ONNX Runtime) y en navegador via WASM (unas 4,4 veces tiempo real), lo que lo hace adecuado para despliegues en el borde o en entornos con recursos muy limitados.
 
-Su relevancia actual radica en la escasez de modelos TTS específicos para malayo con licencia permisiva (Apache 2.0) y en su huella mínima, que facilita el despliegue embebido o en entornos sin GPU. La ficha se basa exclusivamente en la información publicada en la model card; los datos no presentes se indican como no disponibles.
+Es importante subrayar que, segun la model card, no se redistribuye ningun peso, codigo ni vector de voz de Kitten TTS: solo se uso audio de referencia sintetizado a partir de su voz Eleanor (licencia Apache-2.0) como objetivo de clonacion. Elena es un modelo independiente de Suarify, no un producto oficial de Kitten TTS. La licencia del paquete es Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decodificador source-filter de Paradee con front-end G2P para malayo; síntesis TTS |
-| Parametros totales | no disponible (pesos int8 en un fichero ONNX de 8,46 MB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (pesos), fp16 (constantes); fichero `onnx/model_quantized.onnx` |
+| Arquitectura | Decodificador source-filter Paradee (cabeza de sintesis) con front-end G2P para malayo; paquete ONNX |
+| Parametros totales | 3,65 M (aproximadamente 4M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, sin ventana de contexto de texto declarada) |
+| Tipos de cuantizacion | int8 en pesos, constantes fp16, bases DFT generadas (fichero `onnx/model_quantized.onnx`) |
 | Idiomas soportados | malayo (ms) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (modelo cuantizado); código de inferencia Python incluido |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (modelo cuantizado); paquete con G2P, config y codigo de inferencia |
+| Frecuencia de muestreo de salida | 24 kHz, float32 |
+| Tamano del fichero ONNX | 8,06 MB |
+| Tamano total del repositorio | aproximadamente 8,7 MB |
 
 ## Arquitectura y entrenamiento
 
-El modelo se compone de dos bloques. Por un lado, un front-end de conversión grafema-fonema (G2P) específico para malayo, desarrollado dentro del proyecto, que transforma el texto de entrada en una secuencia de fonemas. Por otro, un decodificador basado en un cabezal source-filter de Paradee, entrenado sobre los objetivos de voz de Kitten TTS 2 "Eleanor" (`voices_en.npz["eleanor"][64]`). La voz objetivo se clonó al malayo mediante conversión de voz con Chatterbox, y el decodificador se entrenó sobre ese audio profesor clonado en malayo.
+Elena emplea un decodificador source-filter Paradee, una cabeza de sintesis que separa la fuente glotal del filtro vocal, entrenada sobre objetivos de audio en malayo clonados con Chatterbox a partir de la voz Eleanor de Kitten TTS 2. El front-end de texto es el modulo G2P (grafema a fonema) del proyecto Kucing, encargado de convertir texto malayo en la representacion fonetica que consume el decodificador. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; son datos no disponibles.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO (no aplicables habitualmente en TTS). Tampoco se detallan innovaciones como decodificación especulativa o atención lineal. El modelo no redistribuye pesos ni activos de Kitten TTS: el decodificador se entrenó sobre audio profesor propio generado con Chatterbox.
+La innovacion principal es la eficiencia extrema: un modelo de unos 4M de parametros que cabe en 8,06 MB en int8 y se ejecuta en CPU o en navegador. La model card especifica que no se incluyen pesos, codigo ni vectores de voz de Kitten TTS; solo se uso audio de referencia sintetizado a partir de su vector de voz Eleanor como objetivo de clonacion, y el decodificador se entreno sobre audio profesor en malayo clonado con Chatterbox por el propio equipo.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto malayo, con salida en float32 a 24 kHz.
-- Voz clonada con timbre de Kitten TTS 2 "Eleanor", adaptada al malayo.
-- Front-end G2P propio para malayo integrado en el pipeline de inferencia.
-- Inferencia vía API Python (`kucing.Elena`) o script de línea de comandos (`infer.py`).
-- Ejecución sobre ONNX cuantizado en int8, adecuada para CPU y entornos de bajos recursos.
-- No se documentan capacidades de tool calling, agentes, visión, audio de entrada ni modo de razonamiento (no aplicables a un TTS).
-- Cobertura multilingüe limitada al malayo según la model card.
+- Sintesis de voz en malayo a partir de texto, con salida float32 a 24 kHz.
+- Conversion de grafema a fonema (G2P) para el front-end de texto malayo.
+- Clonacion de timbre: reproduce el timbre de la voz Eleanor de Kitten TTS 2 adaptado al malayo.
+- Inferencia en CPU con ONNX Runtime (unas 24x tiempo real en un hilo).
+- Inferencia en navegador mediante WASM (unas 4,4x tiempo real).
+- Uso programatico mediante la clase `Elena` del paquete `kucing` o el script `infer.py`.
+- No dispone de tool calling, capacidades de agente, vision, audio de entrada ni modo de razonamiento: es exclusivamente un modelo TTS.
 
 ## Casos de uso
 
-- Lectura de textos en malayo en aplicaciones móviles o de escritorio: el modelo, con 8,46 MB en int8, puede empaquetarse dentro de la propia aplicación sin depender de servicios en la nube, generando audio a 24 kHz a partir de texto.
-- Asistentes de voz embebidos en dispositivos con CPU: la inferencia ONNX int8 permite sintetizar respuestas habladas en malayo en hardware sin GPU, reduciendo coste y latencia de red.
-- Accesibilidad para personas con discapacidad visual: conversión de contenido textual malayo (noticias, documentación, correo) en audio mediante el script `infer.py` o la API Python.
-- Prototipado rápido de interfaces conversacionales en malayo: la API `Elena.from_pretrained(...)` permite integrar la síntesis en notebooks o servicios ligeros para validar flujos de voz antes de invertir en modelos mayores.
-- Generación de locuciones para contenido educativo o de formación: síntesis de lecciones o guiones en malayo con una voz consistente y ligera, sin necesidad de infraestructura de GPU.
-- Pruebas de integración en pipelines de CI: al ser un artefacto de menos de 10 MB, puede descargarse y ejecutarse en runners estándar para verificar regresiones en la salida de audio.
-- Investigación sobre clonación de voz y adaptación de timbre entre idiomas: sirve como caso de estudio de transferencia de voz (Kitten TTS 2 a malayo) mediante Chatterbox y un decodificador source-filter.
+- Lectura de contenido en malayo en aplicaciones moviles: el modelo cabe en 8,06 MB y corre en CPU, por lo que puede empaquetarse en apps Android o iOS para leer articulos, notificaciones o mensajes sin conexion.
+- Asistentes de voz embebidos: con inferencia en navegador via WASM (4,4x tiempo real), puede integrarse en una web para dar respuestas habladas en malayo sin enviar texto a un servidor.
+- Audiolibros y podcasts automatizados: la velocidad de 24x tiempo real en un solo hilo de CPU permite generar horas de audio en minutos con hardware modesto.
+- Accesibilidad para personas con discapacidad visual: lectura en voz alta de interfaces y documentos en malayo en dispositivos de bajo consumo, donde modelos TTS grandes no caben.
+- Avisos y anuncios en sistemas de transporte o comercio: sintesis de mensajes cortos y repetitivos en malayo con latencia baja y sin GPU.
+- Prototipado rapido de productos de voz: la licencia Apache-2.0 y el tamano reducido facilitan experimentar e integrar el modelo en pipelines de investigacion y demos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluacion con Whisper large-v3 sobre 40 frases en malayo no vistas en entrenamiento (metricas CER, no WER):
+
+| Metrica | Elena (estudiante) | Profesor (referencia) |
+|---|---|---|
+| CER medio | 8,43 % | 11,64 % |
+| CER mediana | 4,0 % | 4,85 % |
+
+| Metrica de velocidad | Valor |
+|---|---|
+| Inferencia en CPU (1 hilo, ONNX Runtime) | aproximadamente 24x tiempo real |
+| Inferencia en navegador (WASM) | aproximadamente 4,4x tiempo real |
+
+La propia model card advierte que la transcripcion con Whisper es un proxy imperfecto de la escucha humana.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; por el tamaño del artefacto (8,46 MB en int8) es viable la ejecución en CPU sin GPU dedicada.
-- GPU recomendadas: no se especifican; cualquier GPU con soporte ONNX Runtime podría ejecutar el modelo, aunque no hay datos de rendimiento publicados.
-- Compatibilidad con GPU de consumo: previsiblemente sí, dado el tamaño reducido, aunque no se confirma en la información disponible.
-- Opciones de despliegue: ONNX Runtime (formato nativo del artefacto); API Python del paquete `kucing` y script `infer.py`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a TTS).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no requiere GPU; el modelo es de 8,06 MB en int8 y esta pensado para CPU.
+- GPU recomendadas: no aplica; cualquier GPU moderna puede ejecutarlo, pero no es necesario.
+- Cabe en cualquier GPU de consumo e incluso en dispositivos moviles y navegadores.
+- Opciones de despliegue: ONNX Runtime (CPU), WASM en navegador, la clase `Elena` del paquete `kucing` y el script `infer.py`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo TTS de este tipo.
+- Latencia y throughput: aproximadamente 24x tiempo real en un hilo de CPU y 4,4x en WASM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idioma | Tamano | Licencia | Notas |
-|---|---|---|---|---|---|
-| Suarify/kucing-tts-elena-0.1 | TTS source-filter (Paradee) + G2P | Malayo | 8,46 MB (ONNX int8) | Apache 2.0 | Voz clonada de Kitten TTS 2 "Eleanor" |
-| Kitten TTS 2 (referencia de voz) | TTS | Inglés (voz Eleanor) | no disponible | no disponible en la información | Fuente del timbre; no redistribuido por Elena |
-| Chatterbox (herramienta de conversión de voz) | Conversión de voz | Multilingüe (no detallado) | no disponible | no disponible en la información | Usado para clonar la voz al malayo |
-
-No se dispone de datos de benchmarks ni de otros modelos TTS malayos comparables en la información proporcionada.
+No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada. Como referencia cualitativa, los sistemas TTS neuronales habituales (por ejemplo, los basados en arquitecturas tipo VITS o Tacotron) manejan ordenes de magnitud mas de parametros y requieren GPU para inferencia en tiempo real, mientras que Elena prioriza el tamano minimo y la ejecucion en CPU. No hay cifras comparativas verificadas disponibles.
 
 ## Limitaciones y advertencias
 
-- Modelo independiente de Suarify: no es un producto oficial de Kitten TTS ni está afiliado o respaldado por sus autores.
-- Cobertura lingüística limitada exclusivamente al malayo; no se documenta soporte para otros idiomas.
-- No se han publicado métricas de calidad (MOS, inteligibilidad, naturalidad) ni benchmarks; el rendimiento real no está verificado de forma independiente.
-- Posibles sesgos y artefactos derivados del audio profesor clonado con Chatterbox y del corpus de entrenamiento, no documentados.
-- Riesgo de errores de pronunciación por el front-end G2P ante palabras extranjeras, siglas o neologismos no cubiertos.
-- La licencia Apache 2.0 permite uso comercial, pero el autor advierte que no se redistribuyen pesos ni activos de Kitten TTS; conviene verificar la procedencia de la voz clonada antes de un uso comercial a gran escala.
-- Sin datos de latencia ni throughput en producción; no se recomienda asumir rendimiento sin medición previa.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema y validación comunitaria inexistentes.
+- Solo soporta malayo (ms); no se declaran otros idiomas.
+- El CER medio del 8,43 % indica que la inteligibilidad no es perfecta; puede haber errores en palabras poco frecuentes o nombres propios.
+- La evaluacion se hizo con Whisper large-v3, que no equivale a la percepcion humana; el rendimiento real puede diferir.
+- El timbre deriva de una voz sintetizada en ingles clonada al malayo, por lo que puede sonar artificial o con trazas de acento no nativo.
+- No se dispone de informacion sobre sesgos de genero, dialecto o registro del corpus de entrenamiento.
+- La licencia Apache-2.0 permite uso comercial, pero la model card aclara que no se concede derecho sobre las marcas de Kitten TTS ni implica respaldo de sus autores; "Kitten TTS" y los nombres de voces pertenecen a sus respectivos propietarios.
+- El modelo no es un producto oficial de Kitten TTS y no esta afiliado a sus autores.
+- Para produccion, conviene validar la calidad subjetiva con hablantes nativos de malayo y comprobar el comportamiento en textos largos, ya que no se declara limite de longitud de entrada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Suarify/kucing-tts-elena-0.1
-- Demo (Gradio Space): https://huggingface.co/spaces/Suarify/kucing-tts-elena-0.1
+- Demo Gradio: https://huggingface.co/spaces/Suarify/kucing-tts-elena-0.1

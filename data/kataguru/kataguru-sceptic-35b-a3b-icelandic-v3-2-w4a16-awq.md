@@ -2,103 +2,106 @@
 
 ## Resumen
 
-Kataguru-Sceptic-35B-A3B-Icelandic-v3.2-W4A16-AWQ es una cuantizacion INT4 (W4A16-AWQ, empaquetado con `compressed-tensors`) del modelo multimodal islandes Kataguru-Sceptic-35B-A3B-Icelandic-v3.2, publicado por el usuario kataguru en Hugging Face. Se trata de un modelo de mezcla de expertos (MoE) con 35.951.822.704 parametros totales y 3B parametros activos por token, construido sobre la base Kataguru-Sceptic-35B-A3B-v3.1 y orientado a texto, razonamiento, vision y traduccion de pagina completa entre islandes, ingles y finlandes.
+Kataguru-Sceptic-35B-A3B-Icelandic-v3.2-W4A16-AWQ es la variante cuantizada en INT4 (W4A16 con AWQ y kernels Marlin, empaquetada con compressed-tensors) del modelo Kataguru-Sceptic-35B-A3B-Icelandic-v3.2, desarrollado por Datasein Oy (Finlandia) bajo la direccion de arquitectura de Jari Katajisto. Se trata de un modelo de mezcla de expertos (MoE) construido sobre el transformer Qwen3.5-MoE, con 35.951.822.704 parametros totales, 3B parametros activos por token y 256 expertos por capa en 40 capas: 254 expertos congelados heredados del modelo base Kataguru-Sceptic-35B-A3B-v3.1 mas 2 expertos nuevos especializados en islandes.
 
-La innovacion principal del modelo es su arquitectura de 256 expertos por capa (40 capas): 254 expertos congelados del nucleo Sceptic original y 2 expertos nuevos especializados en islandes (uno para gramatica, morfologia y terminologia tecnica; otro para literatura, no ficcion y traduccion bidireccional). Los expertos congelados preservan las capacidades de razonamiento cientifico, codigo y tool calling del modelo base, mientras que los nuevos anaden competencia linguistica especifica en islandes sin olvido catastrofico.
+El modelo resuelve un nicho muy concreto: la programacion industrial (PLC/CNC) y el desarrollo de sistemas en islandes, fines y ingles, combinando esa especializacion con capacidades generales de razonamiento cientifico, codigo competitivo, tool calling y vision multimodal. Su interes practico inmediato esta en que la cuantizacion W4A16-AWQ reduce el peso a unos 19,3-19,5 GiB, lo que permite desplegarlo en una unica GPU de 24 GB, algo inviable con los pesos maestros en BF16 (~67,5 GB).
 
-Esta version AWQ reduce el peso del modelo BF16 original (unos 67,5 GB) hasta aproximadamente 25,3 GB, lo que permite desplegarlo en configuraciones de una o dos GPU de gama alta. Es relevante para desarrolladores que necesiten un modelo soberano para islandes con capacidades multimodales y de agente, en un ecosistema donde los modelos de gran calidad para lenguas nordicas minoritarias son escasos.
+La relevancia actual reside en dos factores: por un lado, la apuesta por "soberania linguistica" para una lengua de bajos recursos como el islandes sin sacrificar el nucleo de capacidades tecnicas del modelo original; por otro, la preservacion de la vision multimodal y el motor de agentes basado en AST de tool calls dentro de una sola instancia, lo que evita mantener varios modelos especializados en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) transformer multimodal, `qwen3_5_moe`, 256 expertos por capa, 40 capas |
-| Parametros totales | 35.951.822.704 |
+| Arquitectura | Mixture-of-Experts (MoE) sobre transformer Qwen3.5-MoE, 40 capas, 256 expertos por capa, Top-8 |
+| Parametros totales | 35.951.822.704 (35,95B) |
 | Parametros activos | 3B por token |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | W4A16-AWQ (INT4 pesos, activaciones FP16), `group_size=32`, observer MSE, pack-quantized con `compressed-tensors`; el suite incluye BF16, NVFP4 y GGUF APEX |
-| Idiomas soportados | Ingles (en), islandes (is), finlandes (fi) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | W4A16 INT4 con AWQ, kernels Marlin, formato compressed-tensors; existen variantes NVFP4 y GGUF del mismo modelo |
+| Idiomas soportados | Ingles (en), islandes (is), fines (fi) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (AWQ INT4, `compressed-tensors`); variantes GGUF y NVFP4 en repos separados |
+| Formato de pesos | safetensors (compatible con transformers y vLLM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una mezcla de expertos con 256 expertos por capa sobre 40 capas. Los expertos #0 a #253 son el nucleo congelado heredado de Kataguru-Sceptic-35B-A3B-v3.1, que conserva intactas las capacidades de razonamiento cientifico, programacion competitiva, tool calling y control industrial PLC/CNC. Los expertos #254 y #255 se anaden especificamente para islandes: el primero cubre gramatica, morfologia (cuatro casos, tres generos, declinaciones fuertes y debiles, umlaut U e I, regimen casual irregular) y terminologia tecnica, medica y legal; el segundo cubre prosa literaria, no ficcion, dialogo natural y traduccion bidireccional EN-IS.
+La arquitectura es una mezcla de expertos con 256 expertos por capa repartidos en 40 capas. Los expertos #0 a #253 corresponden al nucleo congelado del modelo base Kataguru-Sceptic-35B-A3B-v3.1 y los expertos #254 y #255 son expertos nativos anadidos para el islandes. En cada paso de token se activan los 8 expertos mas relevantes (Top-8), de modo que los expertos islandeses coactivan junto a los del nucleo congelado y el modelo conserva las capacidades originales mientras incorpora la nueva lengua. El modelo incluye ademas un codificador de vision ViT de 27 capas para entrada image-text-to-text.
 
-El entrenamiento de los nuevos expertos se realizo sobre un banco linguistico de 4.833 muestras verificadas humanamente, con calibracion contrastiva del router (`--moe-mode new_experts_only --recalibrate-router`, `r=32, alpha=64`). Se anadio una plantilla de chat nativa en islandes (`chat_template.jinja`) con modos `/is` y `/translate`, y una calibracion de cuantizacion dedicada en islandes (`calib_nvfp4_awq_256_is.jsonl`, `imatrix_calibration_is.txt`). El modelo conserva el encoder de vision multimodal de 27 capas (333 tensores) y la cabeza especulativa MTP de la capa 40 (785 tensores) del modelo base. No se detalla en la informacion disponible la composicion completa del dataset de preentrenamiento original, ni el uso de RLHF o DPO.
+No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO. La model card si menciona un modo de operacion multimodo (6 en 1) que permite cambiar de rol por peticion sin reiniciar el servidor, y un motor de agentes con tool calls en formato AST. La cuantizacion W4A16-AWQ aplica cuantizacion de pesos a 4 bits con activaciones en 16 bits, usando kernels Marlin para acelerar la inferencia en vLLM.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de nivel graduate en STEM (fisica, quimica, biologia molecular).
-- Programacion competitiva y algoritmica (LiveCodeBench v6).
-- Tool calling y function calling nativo con `<tool_call>` en formato AST, incluida deteccion de irrelevancia.
-- Razonamiento agente multi-paso (hereda capacidades del nucleo Sceptic).
-- Vision multimodal: pipeline `image-text-to-text`, encoder de 27 capas.
-- Traduccion bidireccional EN-IS y soporte de finlandes, con modo `/translate` de pagina completa que preserva parrafos y evita charlataneria.
-- Modo islandes nativo mediante prefijo `/is` o `chat_template_kwargs={"response_language": "is"}`.
-- Control de profundidad de razonamiento mediante etiquetas `{REASON:spoon}`, `{REASON:einstein}`, `{REASON:007}`, `{REASON:deep}`, `{REASON:low}` y `{REASON:off}`.
-- Capacidades industriales heredadas: PLC/CNC, medicina clinica, terminologia estatutaria y de patentes.
+- Programacion de automatas IEC 61131-3: texto estructurado (ST) para Beckhoff TwinCAT 3 (maquinas de estado con CASE, control de movimiento MC_MoveAbsolute, MC_Power, MC_GearIn, relojes distribuidos EtherCAT, diagnostico ADS) y Siemens TIA Portal SCL/S7-1500 (bloques FB/FC, DB de instancia, PID_Compact, diagnostico PROFINET).
+- Codigo G y postprocesadores CNC para Fanuc, Siemens Sinumerik 840D y Heidenhain: compensacion de radio de herramienta G41/G42, offsets G54-G59, ciclos fijos G71/G76/G81-G89, verificacion de carga de husillo y auditoria de trayectorias sin colision.
+- Protocolos industriales y diagnostico SCADA/MES: OPC UA (IEC 62541), Modbus TCP/RTU, EtherCAT, PROFINET, CANopen y telemetria SQL Server/WCF.
+- Seguridad funcional y normativa de maquinaria: ISO 13849-1 (PLa-PLe), IEC 62061/IEC 61508 (SIL 1-SIL 3), Safe Torque Off (STO), enclavamientos de paro de emergencia de doble canal y watchdogs.
+- Ingenieria de software de sistemas y embebido: C++20, Rust, C para RTOS, Python 3.12, C#/.NET, SQL y Bash/Linux, con enfasis en concurrencia, memoria segura y hardening de red.
+- Tool calling y function calling con cadenas de herramientas en formato AST; la model card declara 0 errores de sintaxis y un resultado BFCL V4 AST de 83,67 %.
+- Razonamiento agéntico multi-paso y soporte de RAG.
+- Vision multimodal: lectura de diagramas P&ID, esquematicos electricos, pantallas de error de HMI y graficos de ingenieria mediante el codificador ViT de 27 capas.
+- Capacidades STEM y matematicas (GPQA Diamond 70,20 % declarado) y codigo competitivo (LiveCodeBench v6 39,43 %).
+- Multilingue en ingles, islandes y fines, con traduccion entre ellos.
+- Modo "uncensored" segun las etiquetas del autor (sin filtrado declarado).
 
 ## Casos de uso
 
-- Traduccion profesional EN-IS de pagina completa: el modo `/translate` produce traducciones literarias y tecnicas preservando estructura de parrafos, adecuado para editoriales, administraciones publicas islandesas y documentacion legal.
-- Atencion al cliente en islandes: con 262.144 tokens de contexto puede gestionar conversaciones multi-turno largas e historiales extensos manteniendo coherencia morfologica si se usa temperatura baja (0,2-0,3).
-- Generacion y revision de codigo en produccion: el soporte nativo de tool calling con `<tool_call>` AST (BFCL V4 83,67 %) permite integrarlo en pipelines de CI/CD y agentes de desarrollo.
-- Procesamiento de documentos tecnicos islandeses: lectura de manuales PLC/CNC, patentes y documentacion clinica con terminologia especializada gracias al experto #254.
-- Razonamiento cientifico asistido: analisis de problemas de fisica, quimica y biologia molecular a nivel graduate (GPQA Diamond 70,20 %) para investigacion y educacion.
-- Digitalizacion y traduccion de patrimonio literario islandes: el experto #255 esta disenado para prosa literaria y no ficcion, util para bibliotecas nacionales y proyectos de preservacion linguistica.
-- Asistente multimodal con vision: descripcion y analisis de imagenes combinado con generacion de texto en islandes o ingles, para accesibilidad o documentacion tecnica.
-- Traduccion tecnica EN-FI-IS: el modelo declara soporte de finlandes, util para empresas nordicas con operaciones en varios paises.
+- Generacion y auditoria de logica PLC en produccion: el modelo escribe y revisa bloques de texto estructurado para TwinCAT 3 y S7-1500, detectando condiciones de carrera, estados no alcanzables y enclavamientos ausentes en maquinas de estado CASE; su resultado declarado del 96,67 % en el benchmark PLC/CNC lo hace adecuado para revision previa a la puesta en marcha.
+- Postprocesado y validacion de G-code: dado un programa de mecanizado Fanuc o Sinumerik, el modelo puede verificar compensaciones G41/G42, offsets de pieza y ciclos fijos, y senalar colisiones o cargas de husillo fuera de rango antes de enviar el programa a maquina.
+- Diagnostico de redes industriales y SCADA: interpretando capturas o descripciones de trafico OPC UA, Modbus TCP o PROFINET, el modelo ayuda a localizar fallos de comunicacion y a redactar procedimientos de troubleshooting para tecnicos de planta.
+- Asistente de ingenieria en islandes: empresas islandesas pueden mantener conversaciones tecnicas multi-turno en su lengua (documentacion de seguridad funcional, procedimientos de mantenimiento, traduccion de manuales) sin depender de un modelo separado para el islandes.
+- Agente de automatizacion con tool calling: integrado en un pipeline de CI/CD o en un orquestador de agentes, el modelo encadena llamadas a herramientas (consulta de repositorios, ejecucion de tests, lectura de esquematicos) gracias a su soporte de cadenas AST y a los 3B parametros activos, que reducen el coste por token frente a un modelo denso de 35B.
+- Lectura de esquematicos y pantallas HMI: con su codificador de vision, el modelo puede extraer informacion de diagramas P&ID o de capturas de errores de HMI y convertirla en texto estructurado o en pasos de resolucion.
+- Generacion de codigo de sistemas en Rust, C++ o Python para entornos embebidos e industriales, con enfasis en concurrencia y memoria segura.
+- Despliegue en una sola GPU de 24 GB: al ocupar unos 19,3-19,5 GiB en W4A16-AWQ, encaja en estaciones de trabajo con RTX 4090 o A10G para prototipos y entornos de planta con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| Media de 15 benchmarks del nucleo | 70,26 % | Heredado intacto via expertos congelados #0-#253 |
-| GPQA Diamond | 70,20 % (139/198) | STEM a nivel de doctorado |
-| LiveCodeBench v6 (Pass@1) | 39,43 % (Easy: 90,70 %) | Programacion algoritmica competitiva |
-| BFCL V4 Single-Turn AST | 83,67 % (Non-Live: 88,44 %) | Tool calling; deteccion de irrelevancia 80,26 % |
-| Auditoria islandesa 10/10 | 10/10 PASS (100 %) | Miðeind Icelandic LLM Leaderboard (WikiQA-IS, GEC-IS, Idioms-IS, ARC-IS) y traduccion literaria/tecnica de pagina completa |
+Los datos siguientes proceden de la model card del autor y corresponden al modelo base Kataguru-Sceptic-35B-A3B-v3.1 y a la variante islandesa v3.2; no se aportan resultados especificos de la version cuantizada W4A16-AWQ.
 
-No se han publicado en la informacion disponible resultados desglosados por benchmark individual de los 15 que componen la media, ni comparaciones numericas con modelos alternativos.
+| Benchmark | Resultado declarado |
+|---|---|
+| Media de 15 benchmarks | 70,26 % |
+| GPQA Diamond | 70,20 % |
+| LiveCodeBench v6 | 39,43 % |
+| LiveCodeBench v6 (Easy) | 90,70 % |
+| BFCL V4 AST | 83,67 % |
+| Industrial PLC/CNC | 96,67 % |
+
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval ni GSM8K, ni comparaciones numericas con modelos de la competencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 25,3 GB para esta version W4A16-AWQ; unos 72 GB para el BF16 completo; unos 24,3 GB para NVFP4; unos 13,6 GiB para GGUF APEX-Medium.
-- GPU recomendadas: 2x RTX 5090 de 32 GB con tensor parallelism (TP=2) o una unica GPU de 32 GB para la version AWQ; 2x 48-80 GB para BF16.
-- Cabe en GPU de consumo: si, en GPUs de 32 GB (RTX 5090) o en una GPU de 16 GB con GGUF APEX-Medium.
-- Opciones de despliegue: vLLM (objetivo principal de esta version AWQ, `compressed-tensors`), llama.cpp/Ollama con los GGUF APEX, y transformers con safetensors.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 19,3-19,5 GiB con W4A16-AWQ, segun el autor; la variante NVFP4 ocupa unos 20,9 GiB y los pesos BF16 maestros unos 67,5 GB.
+- GPU recomendadas: una sola GPU de 24 GB es suficiente para la variante AWQ (RTX 4090, A10G, L4 de 24 GB, RTX A6000 con margen amplio). Para mayor throughput o contexto largo, A100 40/80 GB o H100.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) y en tarjetas de 24 GB en general; no cabe en GPUs de 16 GB en esta variante (para ello el autor publica la variante GGUF APEX-Trio con mmproj).
+- Opciones de despliegue: vLLM es el destino principal (kernels Marlin, compressed-tensors); tambien transformers. Para CPU o GPUs pequenas, la variante GGUF permite llama.cpp u Ollama.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Al ser un MoE con 3B parametros activos, el coste por token es sustancialmente menor que el de un modelo denso de 35B, pero no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos de rendimiento de modelos comparables de la misma categoria (MoE multimodal especializado en islandes). Como referencia estructural, el propio suite del autor ofrece variantes del mismo modelo:
-
-| Version | Parametros | Contexto | Cuantizacion | Licencia | Tamano |
+| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| Kataguru-Sceptic-35B-A3B-Icelandic-v3.2 (BF16) | 35,95B (3B activos) | 262.144 | BF16 | Apache 2.0 | ~67,5 GB |
-| Kataguru-Sceptic-35B-A3B-Icelandic-v3.2-NVFP4 | 35,95B (3B activos) | 262.144 | NVFP4 | Apache 2.0 | ~24,3 GB |
-| Kataguru-Sceptic-35B-A3B-Icelandic-v3.2-W4A16-AWQ (este) | 35,95B (3B activos) | 262.144 | W4A16-AWQ INT4 | Apache 2.0 | ~25,3 GB |
-| Kataguru-Sceptic-35B-A3B-Icelandic-v3.2-GGUF | 35,95B (3B activos) | 262.144 | GGUF (APEX) | Apache 2.0 | ~13,6 GiB (Medium) |
+| Kataguru-Sceptic-35B-A3B-Icelandic-v3.2-W4A16-AWQ | 35,95B | 3B | no disponible | Apache 2.0 | Especializado en PLC/CNC, sistemas y islandes; vision y tool calling AST; INT4 para 24 GB |
+| Kataguru-Sceptic-35B-A3B-v3.1 (modelo base) | 35B | 3B | no disponible | no disponible | Nucleo congelado sin expertos islandeses; mismas capacidades tecnicas generales |
+| Qwen3.5-MoE (familia en la que se basa la arquitectura) | no disponible | no disponible | no disponible | no disponible | Arquitectura de referencia; no se dispone de cifras comparativas en la informacion |
 
-Comparativa con modelos de otros autores: no disponible.
+No se dispone en la informacion proporcionada de datos suficientes para comparar con alternativas de otros fabricantes en la misma categoria (modelos MoE de ~35B con especializacion industrial o lenguas nordicas).
 
 ## Limitaciones y advertencias
 
-- En ficcion creativa con temperatura alta puede degradarse la precision morfologica y de correccion en islandes; el autor recomienda `temperature=0.2-0.3` con `presence_penalty=0.3` para tareas estrictas.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado tasas de alucinacion especificas.
-- El soporte linguistico declarado se limita a ingles, islandes y finlandes; el rendimiento en otros idiomas no esta documentado.
-- El modelo es una cuantizacion INT4: puede presentar una ligera perdida de calidad frente al BF16 original, aunque el autor no publica una comparacion numerica de degradacion por cuantizacion.
-- Aunque la licencia es Apache 2.0, el modelo deriva de un modelo base del mismo autor; conviene revisar las condiciones del modelo base v3.1 antes de un uso comercial.
-- El banco de entrenamiento islandes es relativamente pequeno (4.833 muestras), lo que puede limitar la cobertura en dominios muy especializados no representados.
-- La cabeza especulativa MTP y el encoder de vision se heredan del modelo base; no se detalla su comportamiento especifico tras la cuantizacion AWQ.
-- No se han publicado resultados de latencia ni throughput en produccion.
+- Sesgos conocidos: no documentados en la informacion disponible; al estar entrenado con foco en ingles, islandes y fines, el rendimiento en castellano u otras lenguas no esta garantizado.
+- Riesgo de alucinacion: como cualquier LLM, puede generar APIs de PLC, instrucciones G-code o referencias normativas plausibles pero incorrectas; en codigo industrial y seguridad funcional es imprescindible la validacion por un ingeniero cualificado.
+- Limitaciones de contexto e idioma: la longitud de contexto no se especifica; el soporte multilingue declarado se limita a en, is y fi.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo se distribuye "tal cual", sin garantias; el autor no ofrece indemnizacion por danos derivados de codigo generado para maquinaria.
+- La etiqueta "uncensored" implica que el modelo puede no rechazar peticiones que otros modelos filtrarian; en despliegues de produccion conviene anadir capas de moderacion propias.
+- Los benchmarks citados son declaraciones del autor y no se han verificado de forma independiente; ademas, no se aportan resultados especificos de la version cuantizada, que puede degradarse respecto a BF16.
+- El ecosistema del modelo es muy reciente y con pocas descargas (170 en el momento de la consulta), por lo que la comunidad y el soporte son limitados.
+- La cuantizacion W4A16 puede afectar a tareas sensibles a la precision numerica, como calculos de seguridad funcional o verificacion de trayectorias CNC.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Icelandic-v3.2-W4A16-AWQ
-- Pesos maestros BF16: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Icelandic-v3.2
-- Version NVFP4: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Icelandic-v3.2-NVFP4
-- Version GGUF APEX: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Icelandic-v3.2-GGUF
-- Modelo base v3.1: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-v3.1
-- Paper, blog o repositorio adicional: no disponible en la informacion proporcionada.
+- Modelo base: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-v3.1
+- Pesos maestros BF16 v3.2: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Icelandic-v3.2
+- Variante NVFP4: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Icelandic-v3.2-NVFP4
+- Variante GGUF APEX-Trio: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Icelandic-v3.2-GGUF
+- Ejemplos de uso: https://huggingface.co/spaces/kataguru/Kataguru-Sceptic-35B-Usage-Examples
+- Guia de IA soberana: https://huggingface.co/spaces/kataguru/Kataguru-Sovereign-AI-Guide

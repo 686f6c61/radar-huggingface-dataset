@@ -2,102 +2,102 @@
 
 ## Resumen
 
-Chakkhu-OCR-Khmer-ONNX es la exportación a ONNX del modelo Chakkhu-OCR-Khmer, un sistema de reconocimiento óptico de caracteres (OCR) especializado en líneas de texto en jemer (khmer) e inglés. Lo desarrolla Ing Muyleang y su propósito es ejecutar OCR de alta precisión sin depender de PyTorch, usando únicamente ONNX Runtime, lo que permite desplegarlo en CPU, aplicaciones de escritorio, dispositivos móviles y navegador mediante onnxruntime-web.
+Chakkhu-OCR-Khmer-ONNX es la exportación a formato ONNX del modelo Chakkhu-OCR-Khmer, un sistema de reconocimiento óptico de caracteres (OCR) especializado en líneas de texto en jemer (khmer) e inglés. Lo desarrolla Ing Muyleang y está pensado para ejecutarse exclusivamente con ONNX Runtime, sin dependencia de PyTorch, lo que permite desplegarlo en CPU, aplicaciones de escritorio, dispositivos móviles y navegador mediante onnxruntime-web.
 
-El modelo resuelve un problema concreto: el OCR de jemer es difícil por la complejidad de sus clústeres consonánticos y diacríticos, y la mayoría de soluciones comerciales lo tratan mal o no lo cubren. Chakkhu aborda esto con un tokenizador de 3.402 tokens basado en clústeres jemer, un encoder CNN + Transformer de 6 capas con cabeza CTC y un decodificador autorregresivo de 3 capas. El conjunto suma 18,6 millones de parámetros, un tamaño muy reducido que lo hace viable en hardware modesto.
+El modelo resuelve la transcripción de una imagen de línea de texto a una secuencia de caracteres, con un vocabulario de 3.402 tokens que cubre clústeres jemer, caracteres latinos, dígitos y puntuación. Internamente combina un encoder CNN + Transformer de 6 capas con una cabeza CTC y un decoder de 3 capas basado en clústeres, sumando 18,6 millones de parámetros. Es relevante porque ofrece una alternativa ligera (26 MB en int8 para el encoder, 13 MB para el decoder) que replica prácticamente el rendimiento del modelo PyTorch original en un entorno de inferencia mínimo.
 
-La relevancia de esta versión ONNX es práctica: ofrece pesos int8 (26 MB el encoder, 13 MB el decodificador) con ejes dinámicos (anchura de línea de 16 a 4.096 px, batch y longitud de texto variables), mantiene resultados prácticamente idénticos a PyTorch (CER de 4,73 % frente a 4,76 % en la muestra de 300 líneas) y permite inferencia en CPU a 176-205 ms por línea. Está publicada bajo licencia Apache-2.0.
+La versión ONNX mantiene ejes dinámicos en batch, anchura de línea (16 a 4.096 px con altura fija de 64 px) y longitud de texto, lo que la hace adecuada para pipelines de digitalización de documentos jemer donde el coste computacional y la portabilidad son factores críticos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN + Transformer encoder (6 capas) + cabeza CTC + decodificador de clústeres (3 capas) |
+| Arquitectura | CNN + Transformer encoder (6 capas) + cabeza CTC + decoder de clústeres (3 capas) |
 | Parametros totales | 18,6 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica; anchura de línea dinámica de 16 a 4.096 px a altura 64 px, longitud de texto dinámica |
-| Tipos de cuantizacion | int8 (pesos dinámicos de 8 bits en todos los productos matriciales; la CNN pequeña permanece en fp32) y fp32 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (OCR de línea; anchura de imagen 16–4.096 px, altura 64 px, longitud de texto dinámica) |
+| Tipos de cuantizacion | int8 (pesos dinámicos de 8 bits en productos matriciales; CNN pequeña en fp32) y fp32 |
 | Idiomas soportados | jemer (km), inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (opset 18): `encoder.int8.onnx`, `decoder.int8.onnx`, `encoder.onnx`, `decoder.onnx` |
-| Tamano del repositorio | 0,1 GB |
-| Tokenizador | 3.402 tokens (clústeres jemer, latino, dígitos, puntuación) |
-| Tokens especiales | `<pad>` 0, `<s>` 1, `</s>` 2, `<unk>` 3, `<blank>` 4 (CTC) |
+| Formato de pesos | ONNX (opset 18); encoder.int8.onnx, decoder.int8.onnx, encoder.onnx, decoder.onnx |
+| Vocabulario | 3.402 tokens (clústeres jemer, latino, dígitos, puntuación) |
+| Tamano del repositorio | 0,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo comparte pesos con Chakkhu-OCR-Khmer. La arquitectura consta de un encoder CNN seguido de un Transformer de 6 capas que produce una secuencia de memoria de dimensión 320, una cabeza CTC que emite log-probabilidades por columna (B, W/8, 3402) y un decodificador autorregresivo de 3 capas que genera un clúster jemer por paso. El total es de 18,6 M de parámetros. La entrada es una imagen en escala de grises de altura fija 64 px y anchura variable, normalizada dividiendo entre 255 y rellenada con 1.0 (blanco) por la derecha en lotes.
+El modelo reutiliza exactamente los mismos pesos que Chakkhu-OCR-Khmer. La arquitectura consta de un encoder convolucional seguido de un Transformer de 6 capas que produce una secuencia de memoria de dimensión 320, una cabeza CTC que emite log-probabilidades por columna y un decoder autorregresivo de 3 capas que genera un clúster jemer por paso. La decodificación puede hacerse en modo CTC codicioso (beam=0) o mediante búsqueda por haz (beam=4) combinada con un borrador CTC, puntuando cada hipótesis como 0,5·log P_CTC + 0,5·log P_decoder.
 
-La exportación se realizó con `torch.onnx` en opset 18. La cuantización int8 aplica pesos dinámicos de 8 bits a todos los productos matriciales, manteniendo la CNN pequeña en fp32. Todos los ejes son dinámicos: batch, anchura de línea (16-4.096 px) y longitud de texto. La decodificación combina búsqueda por haces (beam 4) sobre el decodificador con un borrador CTC, puntuando cada hipótesis como `0.5 · log P_CTC + 0.5 · log P_decoder`. Los detalles de datos de entrenamiento, número de tokens y si hubo RLHF/DPO no están disponibles en la información proporcionada; la model card remite a la del modelo base para esos datos.
+La exportación se realizó con torch.onnx en opset 18. La cuantización int8 aplica pesos dinámicos de 8 bits a todos los productos matriciales, dejando la CNN pequeña en fp32. Los datos de entrenamiento provienen del dataset Chakkhu-OCR-Khmer-Data; la model card no detalla el número de tokens ni la composición exacta del corpus en esta ficha, remitiendo a la model card del modelo base. No se menciona RLHF ni DPO; el entrenamiento es supervisado con CTC y decoder.
 
 ## Capacidades
 
-- Reconocimiento de texto en líneas de imagen para jemer e inglés, incluyendo clústeres consonánticos jemer, dígitos y puntuación.
-- Salida de texto con puntuación de confianza opcional (`confidence=True`), útil para filtrar resultados de baja calidad.
-- Decodificación en dos modos: búsqueda por haces con borrador CTC (máxima calidad) o solo CTC con `beam=0` (modo rápido, 22 ms por línea).
-- Inferencia sin PyTorch, únicamente con ONNX Runtime y NumPy, lo que facilita el despliegue en entornos ligeros.
-- Ejecución en CPU, en aplicaciones de escritorio, en dispositivos móviles y en navegador mediante onnxruntime-web.
-- Procesamiento por lotes con anchuras variables reales declaradas mediante el tensor `widths`.
-- Normalización de texto jemer incluida en el script `khnormal.py`.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente de image-to-text.
+- Reconocimiento de líneas de texto en jemer e inglés a partir de imágenes en escala de grises.
+- Salida con puntuación de confianza por línea (parámetro `confidence=True`).
+- Decodificación CTC rápida (beam=0) para aplicaciones de baja latencia.
+- Decodificación con búsqueda por haz (beam=4) más borrador CTC para máxima calidad.
+- Ejes dinámicos: procesa lotes de tamaño variable y anchuras de línea de 16 a 4.096 px.
+- Ejecución sin PyTorch, solo con ONNX Runtime y numpy.
+- Compatible con onnxruntime-web para despliegue en navegador.
+- Normalización de texto jemer incluida mediante `khnormal.py`.
+- No soporta tool calling, agentes, visión general ni audio; es un modelo específico de OCR de línea.
 
 ## Casos de uso
 
-- Digitalización de documentos jemer: el modelo lee líneas de texto de imágenes escaneadas y las convierte en texto editable; su CER de 4,51 % sobre las 4.018 líneas de KHOB lo hace adecuado para archivos y documentos administrativos en jemer.
-- OCR en aplicaciones móviles sin conexión: al pesar 39 MB en int8 y ejecutarse solo con ONNX Runtime, puede integrarse en apps Android o iOS que procesen texto jemer localmente sin enviar imágenes a un servidor.
-- OCR en el navegador: mediante onnxruntime-web, permite construir herramientas web de extracción de texto jemer que funcionan en el cliente, reduciendo costes de servidor y preservando la privacidad del usuario.
-- Procesamiento por lotes en servidores CPU: con 176-205 ms por línea en CPU de portátil y ejes dinámicos para batch, es viable procesar grandes volúmenes de líneas en infraestructura sin GPU.
-- Extracción de texto bilingüe jemer-inglés: útil en documentos oficiales de Camboya que mezclan ambos idiomas, ya que el tokenizador cubre clústeres jemer y caracteres latinos.
-- Preprocesamiento para pipelines de NLP: la salida del OCR puede alimentar sistemas de traducción, búsqueda o análisis de documentos en jemer, con la puntuación de confianza para descartar líneas mal reconocidas.
-- Digitalización de patrimonio cultural: lectura de manuscritos o inscripciones impresas en jemer para su catalogación, siempre que se anteponga un detector de líneas (el demo incluye uno).
+- Digitalización de documentos administrativos jemer: el modelo transcribe líneas de formularios y registros escaneados, integrándose en pipelines de OCR con un detector de líneas previo (el demo oficial incluye uno).
+- Lectura de carteles y señalética en la vía pública: su tolerancia a líneas "de calle" (el conjunto de evaluación incluye líneas más difíciles que la media de KHOB) lo hace útil para aplicaciones de traducción o accesibilidad en movilidad.
+- Aplicaciones móviles offline: al pesar 26 MB + 13 MB en int8 y ejecutarse solo con ONNX Runtime, cabe en apps Android/iOS sin backend y sin conexión.
+- Procesamiento en navegador: mediante onnxruntime-web se puede ofrecer OCR de jemer en una web sin enviar imágenes a un servidor, útil por privacidad.
+- Extracción de texto en archivos históricos o prensa: con contexto de línea amplio (hasta 4.096 px de anchura) procesa líneas largas y densas.
+- Automatización de entrada de datos en entornos con CPU: el modo CTC (beam=0) a ~23 ms por línea permite procesar grandes volúmenes en servidores sin GPU.
+- Preprocesado para motores de búsqueda o indexación: transcripción masiva de corpus jemer para alimentar índices full-text.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre líneas de KHOB (conjunto no usado en entrenamiento), en CPU de portátil, con beam 4 + comprobación CTC:
+Resultados publicados en la model card sobre 300 líneas de KHOB (50 por tarea, no vistas en entrenamiento), en CPU de portátil, con beam 4 + comprobación CTC (versión full6, 2026-11-19):
 
-| Lector | CER ↓ | Texto idéntico a PyTorch | ms / línea |
+| Lector | CER ↓ | Mismo texto que PyTorch | ms / línea |
 |---|---|---|---|
-| PyTorch (Chakkhu-OCR-Khmer) | 4,76 % | 100 % | 127 |
-| ONNX fp32 | 4,76 % | 100 % | 200 |
-| ONNX int8 | 4,73 % | 98,3 % | 205 |
-| ONNX int8, solo CTC (`beam=0`) | 5,16 % | 78 % | 22 |
+| PyTorch (Chakkhu-OCR-Khmer, full6, solo lector) | 4,25% | 100% | 185 |
+| ONNX fp32 | 4,25% | 100% | ~200 |
+| ONNX int8 | 4,18% | 97,3% | ~200 |
+| ONNX int8, solo CTC (beam=0) | 4,40% | 79% | ~23 |
 
-Muestra de 300 líneas. Las cifras brutas difieren de PyTorch como máximo en 0,00004. Sobre las 4.018 líneas completas de KHOB, ONNX int8 obtiene 4,51 % CER y 58,8 % de líneas totalmente correctas (PyTorch: 4,50 % y 58,8 %), a 176 ms por línea en CPU de portátil. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que no aplican a un modelo OCR.
+Sobre las 4.018 líneas completas, el lector PyTorch comete 3,89% de errores; la versión ONNX anterior igualaba a PyTorch en las 4.018 líneas (fp32 3,90%, int8 3,91%). El comprobador de palabras jemer (3,60% con PyTorch) reside en el modelo base y requiere por ahora el lector PyTorch.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo está diseñado para ejecución en CPU. En int8 ocupa 39 MB en disco (26 MB encoder + 13 MB decoder); en fp32, 76 MB (51 + 25 MB).
-- GPU recomendadas: no disponibles ni necesarias; cualquier GPU compatible con ONNX Runtime (CUDA o DirectML) podría acelerar la inferencia, pero no se han publicado cifras.
-- Cabe en cualquier equipo: portátil, móvil y navegador. No requiere GPU de consumo.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, Java), onnxruntime-web para navegador, onnxruntime-mobile para Android/iOS. No es compatible con vLLM, llama.cpp, Ollama ni TGI, que no soportan esta arquitectura OCR.
-- Latencia: 176-205 ms por línea en CPU de portátil con beam 4; 22 ms por línea con solo CTC (`beam=0`).
-- Dependencias: `onnxruntime`, `numpy`, `pillow`, `huggingface_hub`.
+- VRAM: no requiere GPU; el modelo está diseñado para CPU. En GPU la huella es mínima (menos de 1 GB en fp32).
+- GPU recomendadas: cualquiera con soporte ONNX Runtime (no es requisito); no se especifican modelos concretos.
+- Cabe en cualquier CPU consumer y en GPU consumer (RTX 4090, etc.) sin problema por tamaño.
+- Despliegue: ONNX Runtime (Python), onnxruntime-web (navegador), integrable en apps móviles; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia: ~200 ms por línea con beam 4 + CTC en CPU de portátil; ~23 ms por línea en modo CTC (beam=0).
+- Throughput: no se publica una cifra agregada; se puede estimar a partir de la latencia por línea.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Formato | Licencia | CER (jemer) |
+| Modelo | Parámetros | Idiomas | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Chakkhu-OCR-Khmer-ONNX (int8) | 18,6 M | km, en | ONNX | Apache-2.0 | 4,51 % (KHOB) |
-| Chakkhu-OCR-Khmer (PyTorch) | 18,6 M | km, en | PyTorch | Apache-2.0 | 4,50 % (KHOB) |
-| Tesseract (khmer) | no disponible | km | no disponible | Apache-2.0 | no disponible |
-| Surya OCR | no disponible | multilingüe | PyTorch | GPL-3.0 / comercial | no disponible |
+| Chakkhu-OCR-Khmer-ONNX | 18,6 M | km, en | ONNX (int8/fp32) | Apache-2.0 | Solo ONNX Runtime, CPU, navegador |
+| Chakkhu-OCR-Khmer (base) | 18,6 M | km, en | PyTorch | Apache-2.0 | Incluye comprobador de palabras jemer |
+| Tesseract (jemer) | no disponible | multilingüe | motor propio | Apache-2.0 | OCR generalista; no comparable en precisión específica sin datos |
+| Otros OCR especializados en jemer | no disponible | km | variable | variable | No se dispone de datos comparativos en la información proporcionada |
 
-No se dispone de resultados comparativos publicados frente a Tesseract, Surya u otros sistemas OCR en la información proporcionada; las filas correspondientes se incluyen solo como referencia de categoría y sus métricas figuran como no disponibles.
+No se han publicado comparativas directas con otros modelos de OCR jemer en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo reconoce líneas de texto, no páginas completas: requiere un detector de líneas previo para procesar documentos enteros.
-- Solo cubre jemer e inglés; no reconoce otros idiomas ni escrituras.
-- El 41,2 % de las líneas de KHOB no se reconocen de forma totalmente correcta (58,8 % de líneas perfectas), por lo que en producción conviene usar la puntuación de confianza y revisión humana en casos críticos.
-- El modo rápido (`beam=0`) degrada la calidad: CER de 5,16 % y solo 78 % de coincidencia con PyTorch; no es adecuado para tareas que exijan máxima fidelidad.
-- Riesgo de alucinación en decodificación autorregresiva: el decodificador puede generar clústeres plausibles pero incorrectos en imágenes de baja calidad o ruidosas.
-- No se han publicado análisis de sesgos en la información disponible; al ser un modelo OCR, el riesgo principal es de precisión diferencial según la calidad de escaneo y la tipografía.
-- Licencia Apache-2.0 permite uso comercial, pero el autor solicita atribución: "Chakkhu by Ing Muyleang".
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción ni validación externa.
+- Solo procesa líneas de texto; para páginas completas requiere un detector de líneas previo (el demo oficial incluye uno).
+- Idiomas limitados a jemer e inglés; no cubre otras escrituras.
+- El comprobador de palabras jemer no está incluido en esta versión ONNX y necesita el lector PyTorch.
+- La cuantización int8 altera algunas líneas (97,3% de coincidencia con PyTorch), aunque el CER global no empeora.
+- Riesgo de alucinación en líneas de baja calidad o con ruido; se recomienda usar la puntuación de confianza.
+- No se documentan sesgos específicos; al ser un OCR, los sesgos provienen de la distribución del corpus de entrenamiento (no detallada aquí).
+- Licencia Apache-2.0 permite uso comercial, pero se solicita atribución "Chakkhu by Ing Muyleang".
+- No apto para tool calling, agentes ni tareas generativas generales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/muyleanging/Chakkhu-OCR-Khmer-ONNX
-- Modelo base (PyTorch): https://huggingface.co/muyleanging/Chakkhu-OCR-Khmer
+- Hugging Face: https://huggingface.co/muyleanging/Chakkhu-OCR-Khmer-ONNX
+- Modelo base: https://huggingface.co/muyleanging/Chakkhu-OCR-Khmer
+- Dataset de entrenamiento: https://huggingface.co/datasets/muyleanging/Chakkhu-OCR-Khmer-Data
 - Demo (con detector de líneas y API gratuita): https://huggingface.co/spaces/muyleanging/Chakkhu-OCR-Demo
-- Cita (BibTeX): incluida en la model card, referencia a "Chakkhu: A Small Khmer and English Text-Line OCR Model with Line Confidence" (2026)

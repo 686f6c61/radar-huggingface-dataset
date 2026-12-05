@@ -2,103 +2,108 @@
 
 ## Resumen
 
-Bina 0.4 Koochik es un modelo de reconocimiento óptico de caracteres (OCR) de tipo image-to-text especializado en documentos en persa/farsi, desarrollado por Reza2kn. Se trata de un fine-tuning del modelo NVIDIA Nemotron-3.5-Parse, sobre el que se ha construido un pipeline de transcripción de documentos con capacidad para texto plano, Markdown, matemáticas y tablas. El modelo combina un backbone visual C-RADIOv4-SO400M con un decodificador de texto autorregresivo, sumando 630.800.504 parámetros.
+Bina 0.4 Koochik es un modelo de reconocimiento óptico de caracteres (OCR) de imagen a texto especializado en documentos en persa/farsi, desarrollado por el usuario independiente Reza2kn. Se trata de un fine-tuning de NVIDIA Nemotron-3.5-Parse que combina un backbone visual C-RADIOv4-SO400M con un decodificador de texto autorregresivo, sumando 630.800.504 parámetros. Su propósito es transcribir documentos persas con soporte adicional para rutas en inglés, matemáticas/Markdown y tablas, activadas mediante prompts de tarea.
 
-La relevancia de este modelo radica en su enfoque específico hacia el persa, un idioma con escasa representación en modelos OCR de propósito general, y en su despliegue práctico: incluye un runtime WebGPU INT4 que permite inferencia en el navegador del usuario sin subir imágenes a servidores externos. El checkpoint publicado (18.404) corresponde a una instantánea fija de un entrenamiento en curso, con pesos FP32 sin comprimir, y no se sustituye silenciosamente por checkpoints posteriores.
+El modelo se publica como una instantánea fija del checkpoint 18.404 de una ejecución de entrenamiento en curso, con los pesos originales sin comprimir en FP32. La relevancia actual radica en su posicionamiento competitivo en el benchmark de OCR persa de 193 recortes: según la model card, los tres modelos de la familia Bina 0.4 superan a los mejores modelos de Alibaba (Qwen 3.8 Flash, 22,53 de CER), Anthropic (Claude Opus 5 Fast, 22,62) y OpenAI (GPT-5.6 Sol, 31,75), quedando solo por detrás de modelos de Google.
 
-El repositorio incluye un runner de inferencia probado, scripts de configuración para el pipeline de tablas y un benchmark concreto sobre un conjunto congelado de 193 imágenes. La licencia OpenMDW 1.1 y el soporte de idiomas persa e inglés lo sitúan como una opción a evaluar para digitalización de documentos en contextos persófonos.
+El modelo está pensado para ejecutarse tanto en servidor (CUDA con BF16) como en el navegador mediante un runtime WebGPU INT4 de aproximadamente 770 MB, lo que lo convierte en una opción práctica para transcripción de documentos persas en entornos sin infraestructura de GPU dedicada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone visual C-RADIOv4-SO400M + decodificador de texto autorregresivo (modelo custom de Transformers) |
-| Parámetros totales | 630.800.504 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (límite de 2.048 tokens por intento de generación en el runner) |
-| Tipos de cuantización | FP32 (pesos publicados); INT4 en el runtime WebGPU del Space |
-| Idiomas soportados | Persa (fa), inglés (en) |
-| Licencia | OpenMDW 1.1 |
-| Formato de pesos | Safetensors |
+| Arquitectura | Transformer multimodal: backbone visual C-RADIOv4-SO400M + decodificador de texto autorregresivo |
+| Parametros totales | 630.800.504 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (límite de 2.048 tokens por intento de decodificación en el runner de referencia) |
+| Tipos de cuantizacion | FP32 (pesos publicados); INT4 en el runtime WebGPU del Space |
+| Idiomas soportados | Persa/farsi (fa), inglés (en) |
+| Licencia | openmdw-1.1 |
+| Formato de pesos | safetensors (FP32 sin comprimir) |
+| Modelo base | nvidia/Nemotron-3.5-Parse |
+| Tamano del repositorio | 2,5 GB |
+| Libreria | transformers (modelo custom, requiere trust_remote_code=True) |
 | Pipeline | image-to-text |
-| Modelo base | nvidia/Nemotron-3.5-Parse (finetune) |
-| Tamaño del repositorio | 2,5 GB |
-| Descargas | 375 |
-| Likes | 4 |
 
 ## Arquitectura y entrenamiento
 
-Bina 0.4 Koochik es un modelo multimodal de imagen a texto que empareja un backbone de visión C-RADIOv4-SO400M con un decodificador de texto autorregresivo. El modelo se deriva por fine-tuning de NVIDIA Nemotron-3.5-Parse y se distribuye como modelo custom de Transformers, lo que exige `AutoModel`/`AutoProcessor` con `trust_remote_code=True` en lugar de un pipeline genérico. El checkpoint publicado (18.404) son los pesos FP32 originales sin comprimir, guardados durante un entrenamiento en curso; la configuración de entrenamiento, optimizador, sampler y estado no se modificaron para esta release, y no se incluyen estados de optimizador, RNG ni imágenes de evaluación.
+Bina 0.4 Koochik es un modelo de imagen a texto compuesto por un backbone visual C-RADIOv4-SO400M que extrae representaciones de la imagen de entrada y un decodificador de texto autorregresivo que genera la transcripción. Deriva de NVIDIA Nemotron-3.5-Parse mediante fine-tuning, orientado específicamente a la transcripción de documentos persas, con rutas adicionales para inglés, matemáticas/Markdown y tablas seleccionables mediante prompts de tarea.
 
-El modelo se acompaña de un pipeline de inferencia con dos rutas principales. La política `layout-v2` aplica una segmentación puramente a nivel de píxel (partición de barras laterales sombreadas y división de filas en blanco grandes), con decodificación greedy, penalización de repetición de 1,1, límite de 2.048 tokens por intento y reintento de resolución de política de origen como máximo una vez. La política `table-v3` (actualización pública del 24 de noviembre de 2026) añade un modelo de layout Surya fijado en CPU y un modelo de tablas separado que propone celdas; una tabla solo se acepta si tiene al menos dos filas y dos columnas y una cobertura de primer plano visible de al menos el 98%, en cuyo caso Koochik lee cada celda aceptada con la misma política de decodificación. No se reentrenaron ni sustituyeron pesos en esa actualización: es una mejora de pipeline, no de pesos.
+La versión publicada corresponde al checkpoint 18.404 de una ejecución de entrenamiento en curso, guardada como instantánea fija (pinned release snapshot) sin sustitución silenciosa por checkpoints posteriores. La model card indica que la configuración principal de entrenamiento, optimizador, sampler y configuración no se modificó para preparar esta release, y que no se incluyen estados de optimizador, RNG ni sampler, ni imágenes de evaluación. No se detalla en la información disponible el volumen de tokens de entrenamiento ni la composición exacta del dataset, ni si se emplearon técnicas de RLHF o DPO.
+
+El runner de referencia incorpora una política de layout por regiones (layout-v2) que particiona páginas mediante barras laterales sombreadas y divisiones por filas en blanco, incluyendo cada píxel original exactamente una vez, con decodificación greedy, penalización de repetición de 1,1 y un límite de 2.048 tokens por intento. Desde el 24 de noviembre de 2026, la política por defecto para OCR plano es table-v3, que usa un modelo de layout Surya en CPU y un modelo de tablas separado para proponer celdas, aceptando una tabla solo si tiene al menos dos filas y dos columnas y una cobertura de primer plano visible de al menos el 98%.
 
 ## Capacidades
 
-- Transcripción OCR de documentos en persa/farsi como caso principal.
-- Rutas de tarea para inglés, matemáticas/Markdown y tablas mediante prompts específicos (`--task markup`).
-- Detección y lectura de tablas con reconstrucción en Markdown, con orden de columnas físico de izquierda a derecha por defecto y opción `--table-column-order rtl`.
-- Inferencia en el navegador mediante runtime WebGPU INT4 (Space público y app standalone), sin subir imágenes ni texto a servidores.
-- Entrada de imágenes de página o región en PNG, JPG y WebP; los PDF deben rasterizarse antes de pasarlos al runner.
-- Salida JSON con todos los intentos y tokens de región crudos retenidos.
-- Ejecución en CUDA con BF16 si está disponible y en CPU con FP32 en caso contrario; `--device cpu` fuerza CPU.
-- No se menciona soporte de tool calling, function calling, agentes ni razonamiento multi-paso en la información disponible.
+- Transcripción OCR de documentos en persa/farsi, con rutas específicas para inglés, matemáticas/Markdown y tablas mediante prompts de tarea.
+- Detección y reconstrucción de tablas con salida en Markdown, con orden de columnas físico de izquierda a derecha por defecto y opción de orden RTL.
+- Procesamiento de regiones de página o de página completa, con política de layout por regiones o inferencia de página completa para diagnóstico.
+- Generación de texto autorregresiva con decodificación greedy, penalización de repetición y reintento de resolución de política de origen.
+- Ejecución en navegador mediante runtime WebGPU INT4, con inferencia local sin subida de imágenes ni texto.
+- Soporte de entrada en PNG, JPG y WebP (PDF no soportado directamente; requiere rasterización previa).
+- No se ha documentado soporte de tool calling, function calling ni razonamiento multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Digitalización de documentos administrativos persas: el modelo transcribe páginas completas o regiones con el runner incluido, adecuado para archivos y formularios en farsi donde los OCR genéricos tienen baja cobertura.
-- Extracción de tablas de informes y facturas: la política `table-v3` detecta regiones tabulares, propone celdas y las lee celda a celda, generando Markdown con columnas físicas de izquierda a derecha o RTL según se configure.
-- Conversión de documentos técnicos con matemáticas a Markdown: la ruta `--task markup` permite obtener Markdown con fórmulas a partir de imágenes de página.
-- OCR en el navegador con privacidad de datos: el Space y la app standalone ejecutan inferencia INT4 WebGPU en el dispositivo del visitante, útil para documentos sensibles que no deben salir del equipo; requiere Chrome/Edge de escritorio con WebGPU y una descarga inicial de unos 770 MB.
-- Procesamiento por lotes en servidor: el runner con CUDA/BF16 y `benchmark_submitted10.py` permiten evaluar y ejecutar sobre lotes de imágenes en infraestructura propia, con salida JSON auditable.
-- Diagnóstico y depuración de OCR de página completa: la política `--policy original` conserva la inferencia de página entera para analizar casos complejos donde la segmentación por regiones falla.
-- Integración en pipelines documentales con validación de cobertura: el criterio del 98% de cobertura de primer plano en tablas permite aceptar o rechazar automáticamente la ruta de tabla y recurrir a `layout-v2` cuando no se cumple.
+- Digitalización de archivos administrativos persas: el modelo transcribe formularios y documentos con layout estructurado, aprovechando la partición por regiones para separar barras laterales y filas en blanco y preservar cada píxel una sola vez.
+- Extracción de tablas de informes financieros o técnicos: la política table-v3 identifica regiones tabulares, propone celdas y genera Markdown con columnas físicas, adecuada para pipelines de conversión de documentos a datos estructurados.
+- Procesamiento de prensa y publicaciones periódicas: la categoría de periódico del benchmark (81–92% de precisión según la model card) indica idoneidad para transcribir columnas de texto denso en publicaciones persas.
+- Reconocimiento de contenido matemático y Markdown: la ruta de markup permite transcribir expresiones matemáticas y formato enriquecido en apuntes o material académico persa.
+- Despliegue en el navegador para privacidad de datos: el Space público ejecuta inferencia en el dispositivo del visitante con un runtime WebGPU INT4 de unos 770 MB, útil para transcribir documentos sensibles sin enviarlos a servidores externos.
+- Integración en pipelines de digitalización por lotes: el runner de referencia con CUDA y BF16 permite procesar imágenes de página o región y volcar los intentos y tokens en JSON, facilitando la auditoría y el postprocesado.
+- Evaluación comparativa de OCR persa: el modelo sirve como referencia en el benchmark de 193 recortes para medir CER sin espacios tras normalización fair_text frente a modelos comerciales.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados sobre el conjunto congelado "original193" (193 imágenes), comparando las políticas de pipeline. El propio autor advierte que el benchmark se usó durante el desarrollo y no es un conjunto de test intacto.
+La model card reporta resultados en el benchmark de OCR persa de 193 recortes (dataset Reza2kn/persian-ocr-bench-submitted10-bbox-crops), con 34 entradas a 29 de noviembre de 2026. La métrica es CER sin espacios tras normalización fair_text de Bina; en el radar, la precisión equivale a 100 − CER.
 
-| Pipeline (original193) | Similitud | CER | WER |
-|---|---:|---:|---:|
-| layout-v2 (anterior) | 86,11% | 27,41% | 36,56% |
-| table-v3 (nuevo) | 86,38% | 25,14% | 34,58% |
+| Modelo | Laboratorio | CER (menor es mejor) |
+|---|---|---|
+| Mejores modelos de Google (Gemini 4 Argon, Neon, Carbon, Hydrogen, Gemini 3.7 Flash, Gemma 4 31B) | Google | Inferior a la familia Bina 0.4 (valor exacto no disponible) |
+| Bina 0.4 Koochik | Reza2kn | No disponible (mejor que 22,53) |
+| Qwen 3.8 Flash | Alibaba | 22,53 |
+| Claude Opus 5 Fast | Anthropic | 22,62 |
+| GPT-5.6 Sol | OpenAI | 31,75 |
 
-Todas las 193/193 llamadas tuvieron éxito, sin salidas vacías ni truncadas por límite. Solo dos recortes de tabla detectados por el modelo cambiaron; las otras 191 predicciones fueron idénticas byte a byte a la ejecución anterior. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Rangos de precisión por categoría de los tres modelos Bina 0.4 (no específicos de Koochik): formularios 91–94%, pantallas 92–97%, prosa 62–69%, matemáticas 84–88%, periódico 81–92%, tablas 40–61%. Los resultados publicados están acotados al conjunto congelado de 64 elementos y no constituyen una garantía por entrada individual. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 630,8 M de parámetros, los pesos FP32 ocupan aproximadamente 2,5 GB, y en BF16 alrededor de 1,3 GB, a lo que hay que sumar el backbone visual y las activaciones.
-- GPU recomendadas: no se especifican modelos concretos; el runner usa CUDA con BF16 cuando está disponible.
-- Consumer GPU: por tamaño de pesos, es plausible en GPUs de consumo con suficiente VRAM para FP32/BF16, aunque el dato no se confirma en la información disponible.
-- Despliegue: runner propio de Python 3.11 con `requirements.txt`, `run_ocr.py` y `setup_table_runtime.py`; CUDA/BF16 o CPU/FP32; runtime WebGPU INT4 en navegador. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Los helpers del pipeline de tablas requieren Python 3.10-3.12 por su dependencia fijada de NumPy, y se ejecutan como procesos CPU separados (Surya 0.17/Transformers 4 para tablas y Surya 0.22/Transformers 5 para layout).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: los pesos FP32 ocupan aproximadamente 2,5 GB; con BF16 se reduce a unos 1,3 GB, más overhead de activaciones y del backbone visual.
+- GPU recomendadas: cualquier GPU con soporte CUDA y BF16 (por ejemplo A100, H100, RTX 4090) para el runner de referencia; el modelo es lo bastante pequeño para GPUs de consumo.
+- Cabe en GPU de consumo: sí, por tamaño de pesos; el Space usa un runtime WebGPU INT4 de aproximadamente 770 MB que se descarga en la primera ejecución y mantiene cuatro sesiones residentes.
+- Opciones de despliegue: runner propio incluido en el repositorio (PyTorch 2.11.0 / torchvision 0.26.0 / Transformers 5.14.1, build CUDA cu130 medido), con CUDA+BF16 o CPU+FP32; runtime WebGPU INT4 en el navegador (Chrome/Edge de escritorio con WebGPU). No se garantiza compatibilidad con pipelines genéricos ni proveedores de inferencia alojados, dado que es un modelo custom que requiere trust_remote_code=True.
+- Latencia y throughput estimados: no disponibles. La model card solo indica que el runner CPU FP32 transcribió ambas líneas de la imagen de demostración exactamente y alcanzó EOS sin límite ni repetición, como prueba de instalación y no como resultado de precisión.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | CER en benchmark persa | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Bina 0.4 Koochik | 630,8 M | No disponible (2.048 tokens por intento) | fa, en | OpenMDW 1.1 | OCR de documentos persa con tablas |
-| nvidia/Nemotron-3.5-Parse (base) | No disponible | No disponible | No disponible | No disponible | Modelo de parsing del que deriva |
-| OCR genéricos multilingües | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparativos en la información proporcionada |
+| Bina 0.4 Koochik | 630.800.504 | No disponible | Mejor que 22,53 (valor exacto no disponible) | openmdw-1.1 | Hugging Face + Space WebGPU |
+| Qwen 3.8 Flash | No disponible | No disponible | 22,53 | No disponible | No disponible |
+| Claude Opus 5 Fast | No disponible | No disponible | 22,62 | Propietaria | API de Anthropic |
+| GPT-5.6 Sol | No disponible | No disponible | 31,75 | Propietaria | API de OpenAI |
 
-No se dispone de datos de benchmarks ni de especificaciones de alternativas comparables en la información proporcionada; la comparativa cuantitativa con otros modelos OCR de la misma categoría queda como no disponible.
+Los tres modelos Bina 0.4 (Microscopy, Rizeh y Koochik) superan a los mejores modelos de Alibaba, Anthropic y OpenAI en este benchmark, según la model card. Los únicos modelos con mejor puntuación son de Google. No se dispone de datos de parámetros ni contexto de los modelos comparados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El checkpoint 18.404 es una instantánea de un entrenamiento en curso; puede no representar el estado final ni el mejor rendimiento del proyecto.
-- El benchmark original193 se usó durante el desarrollo y no es un conjunto de test intacto; las puntuaciones de cualificación están acotadas al conjunto congelado de 64/193 y no garantizan el rendimiento por entrada.
-- El pipeline `layout-v2` no incluye guarda de parada por pasaje repetido, restricción de no repetición ni eliminación de texto duplicado; el modelo base puede "repetir" texto en páginas complejas completas.
-- La ruta `table-v3` puede realizar múltiples llamadas de generación por celda e imagen, cada una con el límite de 2.048 tokens, lo que incrementa el coste computacional del pipeline.
-- El navegador solo soporta PNG, JPG y WebP; no procesa PDF directamente. Requiere Chrome/Edge de escritorio con WebGPU y una descarga inicial de unos 770 MB.
-- Los helpers del pipeline de tablas exigen Python 3.10-3.12 y ejecutan modelos Surya con sus propias licencias originales; los pesos de Bina mantienen OpenMDW 1.1.
-- Riesgo de alucinación y sesgos específicos: no se documentan en la información disponible.
-- Cobertura de idiomas limitada a persa e inglés; no se documenta soporte de otros idiomas.
-- Para uso comercial, deben revisarse los términos de OpenMDW 1.1 y las licencias de los componentes auxiliares (Surya, modelos de layout y tablas).
+- Es un checkpoint intermedio (18.404) de un entrenamiento en curso; no representa necesariamente el estado final del modelo.
+- Los resultados del benchmark están acotados al conjunto congelado de 64 elementos y no garantizan precisión por entrada individual.
+- La categoría de tablas muestra la precisión más baja (40–61% en la familia Bina 0.4), por lo que la extracción tabular requiere validación adicional.
+- La prosa también presenta precisión moderada (62–69%), inferior a formularios y pantallas.
+- El modelo está orientado principalmente al persa; el soporte de inglés, matemáticas y tablas depende de prompts de tarea específicos.
+- No se soporta PDF directamente: es necesario rasterizar las páginas antes de pasarlas al runner.
+- No hay guarda de parada por pasaje repetido, restricción de no repetición ni eliminación de texto duplicado en la política layout-v2; la model card advierte que el modelo base puede repetir texto en páginas complejas.
+- Es un modelo custom de Transformers: requiere trust_remote_code=True y no se garantiza su funcionamiento con pipelines genéricos o proveedores de inferencia alojados.
+- No se detallan sesgos conocidos, riesgo de alucinación específico ni restricciones comerciales concretas de la licencia openmdw-1.1 en la información disponible; conviene revisar los términos de dicha licencia antes de un uso comercial.
+- El Space en navegador requiere Chrome/Edge de escritorio con WebGPU y descarga unos 770 MB en la primera ejecución.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Reza2kn/Bina-0.4-Koochik
-- Space de demostración: https://huggingface.co/spaces/Reza2kn/Bina-0.4-Koochik
-- App standalone: https://reza2kn-bina-0-4-koochik.static.hf.space/index.html
 - Modelo base: https://huggingface.co/nvidia/Nemotron-3.5-Parse
-- Interfaz persa de referencia: https://persianvlm.com/ocr
+- Dataset del benchmark: https://huggingface.co/datasets/Reza2kn/persian-ocr-bench-submitted10-bbox-crops
+- Space de demostración: https://huggingface.co/spaces/Reza2kn/Bina-0.4-Koochik
+- Aplicación independiente: https://reza2kn-bina-0-4-koochik.static.hf.space/index.html
+- Interfaz de referencia persa: https://persianvlm.com/ocr

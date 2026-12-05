@@ -2,95 +2,105 @@
 
 ## Resumen
 
-Llama-FQSelect-v2-Qwen2.5-1.5B-Q8_0-GGUF es un artefacto de investigación distribuido en formato GGUF cuantizado a 8 bits (Q8_0). Se trata del estudiante del método FQ-Select v2, presentado en el artículo *Selecting Reasoning Traces by Familiarity and Quality for Small Language Model Distillation* (Vu, Nguyen, Nguyen Le; Universidad Ton Duc Thang). El modelo parte de Qwen2.5-1.5B (versión base, no instruct) y se afina con LoRA sobre 5.685 soluciones matemáticas paso a paso seleccionadas por FQ-Select v2 entre las generadas por tres profesores: DeepSeek-V3, Qwen2.5-VL-72B-Instruct y Llama-3.3-70B-Instruct.
+Llama-FQSelect-v2-Qwen2.5-1.5B-Q8_0-GGUF es un artefacto de investigación publicado por VietNguyenHoang: la versión cuantizada a 8 bits (Q8_0) en formato GGUF del estudiante FQ-Select v2, descrito en el artículo *Selecting Reasoning Traces by Familiarity and Quality for Small Language Model Distillation* (Vu, Nguyen, Nguyen-Le, Le; Universidad Ton Duc Thang). Se trata de Qwen2.5-1.5B afinado con LoRA sobre 5.685 soluciones matemáticas paso a paso seleccionadas por la regla FQ-Select v2 a partir de trazas escritas por tres profesores (DeepSeek-V3, Qwen2.5-VL-72B-Instruct y Llama-3.3-70B-Instruct).
 
-El prefijo "Llama" del nombre no refleja la arquitectura: es una exigencia de la Llama 3.3 Community License para modelos distribuidos entrenados con salidas de Llama 3.3. La arquitectura y los pesos subyacentes son de Qwen2.5-1.5B, con 1.543.714.304 parámetros totales y un repositorio de 1,6 GB.
+El modelo resuelve problemas de matemáticas escolares y de competición razonando paso a paso y entregando la respuesta final dentro de `\boxed{}`. No es un asistente general: no fue entrenado para chat, seguridad ni tareas fuera del dominio matemático, y en MATH-500 falla aproximadamente la mitad de los intentos. Su interés es doble: por un lado demuestra que un estudiante destilado de 1.500 millones de parámetros puede ejecutarse en un portátil convencional; por otro, documenta con rigor la pérdida de rendimiento que introduce la conversión a GGUF y la cuantización Q8_0 respecto al adaptador LoRA original.
 
-Su relevancia es acotada y explícita: es una prueba de concepto que demuestra que un estudiante destilado para este artículo se ejecuta en un portátil convencional, resolviendo problemas de matemáticas escolares y de competición con la respuesta final en `\boxed{}`. No es un asistente general: no fue entrenado para chat, seguridad ni tareas fuera del dominio matemático, y falla aproximadamente la mitad de los intentos en MATH-500.
+El prefijo "Llama" del nombre no refleja la arquitectura: la model card explica que se debe a que la Llama 3.3 Community License exige esa denominación para modelos distribuidos entrenados con salidas de Llama 3.3. La arquitectura y los pesos provienen íntegramente de Qwen2.5-1.5B.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-1.5B base, fine-tuning LoRA) |
-| Parametros totales | 1.543.714.304 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible (heredada de Qwen2.5-1.5B; no se especifica en la model card) |
-| Tipos de cuantizacion | Q8_0 (8 bits); el LoRA se fusiona en float32 antes de convertir |
-| Idiomas soportados | Ingles (en) |
-| Licencia | llama3.3-and-qwen-terms (Other); sujeto ademas a Apache 2.0 del modelo base |
+| Arquitectura | Transformer decoder-only (Qwen2.5-1.5B), ajuste LoRA fusionado en float32 |
+| Parámetros totales | 1.543.714.304 (1,54 B) |
+| Parámetros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 4.096 tokens o más recomendados en la model card; contexto nativo de Qwen2.5-1.5B: no disponible en la información proporcionada |
+| Tipos de cuantización | Q8_0 (único publicado en este repo) |
+| Idiomas soportados | inglés (en) |
+| Licencia | llama3.3-and-qwen-terms (Other); base Qwen2.5-1.5B bajo Apache 2.0; uso sujeto además a Llama 3.3 Community License y Qwen License Agreement |
 | Formato de pesos | GGUF (archivo `Llama-FQSelect-v2-Qwen2.5-1.5B-Q8_0.gguf`, 1,65 GB) |
+| Tamaño del repositorio | 1,6 GB |
+| Biblioteca | gguf (llama.cpp / Ollama / LM Studio) |
+| Plantilla de prompt | Qwen ChatML |
+| Descargas | 317 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only denso de 1.500 millones de parametros, heredado de Qwen2.5-1.5B en su variante base. Sobre esa base se aplica un fine-tuning LoRA de rango 16 y alpha 32 sobre todas las proyecciones de atencion y feed-forward, con tasa de aprendizaje 1e-4 y decaimiento coseno, 3 epocas, tamano de lote 16, entrenamiento en 16 bits y semilla 42. El adaptador se fusiona en float32 y posteriormente se convierte con llama.cpp y se cuantiza a Q8_0.
+El modelo parte de Qwen2.5-1.5B en su variante *base* (no instruct), un transformer decoder-only denso de 1,54 mil millones de parámetros bajo Apache 2.0. Sobre él se aplicó un ajuste LoRA de rango 16 y alpha 32 sobre todas las proyecciones de atención y feed-forward, con tasa de aprendizaje 1e-4 y decaimiento coseno, 3 épocas, tamaño de lote 16, entrenamiento en 16 bits y semilla 42. El adaptador se fusionó posteriormente en float32 y se convirtió con llama.cpp a GGUF Q8_0.
 
-Los datos de entrenamiento consisten en 1.895 preguntas de GSM8K y del split de entrenamiento de MATH (excluyendo MATH-500), con tres soluciones correctas por pregunta seleccionadas por FQ-Select v2 de entre las escritas por DeepSeek-V3, Qwen2.5-VL-72B-Instruct y Llama-3.3-70B-Instruct, totalizando 5.685 soluciones paso a paso. La innovacion tecnica destacable es el propio criterio de seleccion FQ-Select v2, que combina familiaridad y calidad de las trazas de razonamiento para la destilacion; el articulo reporta que FQ-Select v2 no supera a GRAPE, la regla de seleccion que extiende (54,15 frente a 55,10 en MATH-500, semilla 42). No se menciona RLHF ni DPO.
+Los datos de entrenamiento son 1.895 preguntas de matemáticas procedentes de GSM8K y del conjunto de entrenamiento de MATH (excluyendo MATH-500), con tres soluciones correctas por pregunta seleccionadas mediante FQ-Select v2 de entre las escritas por DeepSeek-V3, Qwen2.5-VL-72B-Instruct y Llama-3.3-70B-Instruct, lo que suma 5.685 trazas. La innovación metodológica del trabajo es precisamente la regla de selección FQ-Select v2, que combina familiaridad y calidad para escoger trazas de razonamiento destinadas a la destilación en modelos pequeños. No se menciona RLHF ni DPO en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto orientada a razonamiento matematico paso a paso (chain-of-thought).
-- Resolucion de problemas de matematicas escolares y de competicion, con la respuesta final delimitada en `\boxed{}`.
-- Formato conversacional basado en Qwen ChatML, con plantilla de prompt y system prompt definidos en el `Modelfile`.
-- Ejecucion local en hardware de consumo mediante llama.cpp, Ollama y LM Studio.
+- Generación de texto con razonamiento matemático paso a paso (chain-of-thought).
+- Resolución de problemas escolares y de competición, con respuesta final delimitada en `\boxed{}`.
+- Formato conversacional mediante plantilla Qwen ChatML, con system prompt específico de entrenamiento.
+- Ejecución local en CPU/GPU de consumo a través de llama.cpp, Ollama y LM Studio.
 - No dispone de soporte documentado de tool calling ni function calling.
-- No dispone de soporte documentado de agentes ni de razonamiento multi-paso mas alla de la cadena de pensamiento matematica.
-- Capacidad multilingue limitada al ingles.
-- Sin capacidades de vision ni audio, pese a que uno de los profesores del dataset sea un modelo vision-language.
+- No dispone de capacidades de agente ni de razonamiento multi-paso más allá de la cadena de pensamiento matemática.
+- Multilingüe: no; únicamente inglés.
+- Sin capacidades de visión, audio ni modo de pensamiento explícito con etiquetas think.
+- No entrenado para chat general, seguridad ni tareas fuera del dominio matemático.
 
 ## Casos de uso
 
-- Investigacion sobre destilacion de razonamiento: reproducir el pipeline del articulo ejecutando el `Modelfile` en Ollama y comparando las trazas generadas con las del adaptador LoRA original en Transformers, para aislar el efecto de la cuantizacion y del motor de inferencia.
-- Evaluacion de seleccion de datos: usar el modelo como estudiante de referencia al comparar reglas de seleccion de trazas (FQ-Select v2 frente a GRAPE) sobre el mismo conjunto de preguntas de GSM8K y MATH.
-- Docencia y demostracion en el aula: mostrar en un portatil con Apple M4 Pro como un modelo de 1,5B resuelve problemas de aritmetica y algebra paso a paso, con unos 110 tokens por segundo y 1,7 GB de memoria.
-- Pruebas de banco de razonamiento matematico: ejecutar MATH-500 con 4 muestras por pregunta y las temperaturas del `Modelfile` (0,6; top-p 0,95; hasta 3.072 tokens nuevos) para obtener Acc@4 y Pass@4 reproducibles.
-- Generacion de soluciones candidatas para anotacion: producir cadenas de razonamiento que un anotador humano revise antes de incorporarlas a un dataset de entrenamiento, dado que el modelo acierta en torno al 51,5 % de las muestras.
-- Validacion de despliegue en entornos sin GPU: verificar que el GGUF Q8_0 carga y genera correctamente en llama.cpp y LM Studio con el mismo system prompt y parametros de muestreo, como paso previo a integrarlo en un pipeline de evaluacion automatizada.
+- Investigación sobre destilación de razonamiento: reproducción del estudiante FQ-Select v2 para comparar la regla de selección propuesta con alternativas como GRAPE, usando el dataset y los scripts publicados en el repositorio del proyecto.
+- Evaluación de pérdida por cuantización: el par (adaptador LoRA en Transformers, Q8_0 en Ollama) permite medir de forma controlada el impacto de la conversión y el motor de inferencia sobre la precisión en MATH-500.
+- Tutoría matemática offline en portátil: con 1,7 GB de memoria y unos 110 tokens por segundo en un Apple M4 Pro, puede desplegarse sin conexión para practicar problemas de aritmética y álgebra con retroalimentación paso a paso.
+- Docencia y demostraciones de IA local: útil en aulas o talleres para mostrar un pipeline completo de destilación, cuantización y despliegue con Ollama en hardware asequible.
+- Generación de trazas sintéticas de matemáticas: puede emplearse como generador de soluciones candidatas para experimentos de selección de datos, siempre con verificación posterior de la respuesta.
+- Pruebas de integración de llama.cpp/Ollama: modelo pequeño y ligero para validar plantillas ChatML, parámetros de muestreo y cadenas de parada en pipelines de despliegue.
+- Referencia en estudios de licencias: caso práctico de modelo derivado con obligaciones combinadas de Llama 3.3, Qwen y Apache 2.0 para análisis de cumplimiento.
 
 ## Benchmarks y rendimiento
 
-| Version | Motor | Acc@4 | Pass@4 |
+Evaluación sobre MATH-500 con 4 muestras por pregunta y los ajustes indicados en la model card (temperatura 0,6, top-p 0,95, top-k desactivado, min-p 0, sin penalización por repetición, hasta 3.072 tokens nuevos).
+
+| Versión | Motor | Acc@4 | Pass@4 |
 |---|---|---|---|
-| Adaptador LoRA, semilla 42 (articulo) | Transformers en RTX 3060 | 54,1 | No disponible |
+| Adaptador LoRA, semilla 42 (artículo) | Transformers en RTX 3060 | 54,1 | no disponible |
 | Este archivo (Q8_0) | Ollama en Apple M4 Pro | 51,5 | 69,2 |
 
-Evaluacion sobre MATH-500 con 4 muestras por pregunta y los parametros del `Modelfile`. La diferencia pareada sobre las 500 preguntas es de -2,6 puntos, con intervalo del 95 % de -4,9 a -0,4, por lo que este archivo es mediblemente mas debil que la evaluacion reportada en el articulo; la perdida procede de la conversion, la cuantizacion a 8 bits y el motor de inferencia en conjunto, sin que el autor los haya separado.
+La diferencia pareada sobre las 500 preguntas es de −2,6 puntos (intervalo del 95 %: −4,9 a −0,4), por lo que el archivo GGUF es mediblemente más débil que la evaluación del artículo. La pérdida se atribuye conjuntamente a la conversión, la cuantización a 8 bits y el motor de inferencia, sin que el autor los haya separado. En el artículo, FQ-Select v2 no supera a GRAPE (54,15 frente a 55,10 en MATH-500, semilla 42).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,7 GB de memoria con la cuantizacion Q8_0 (1,65 GB de pesos).
-- GPU recomendadas: no se especifican; el autor reporta ejecucion en una RTX 3060 (evaluacion del adaptador LoRA en Transformers) y en un Apple M4 Pro (este archivo GGUF).
-- Cabe en GPU de consumo: si, con 1,7 GB de memoria es viable en practicamente cualquier GPU consumer con 4 GB o mas, y tambien en CPU.
-- Opciones de despliegue: Ollama (con el `Modelfile` incluido), llama.cpp y LM Studio. No se mencionan vLLM ni TGI.
-- Latencia y throughput: aproximadamente 110 tokens por segundo en Apple M4 Pro con 1,7 GB de memoria. No se reportan latencias para otras plataformas.
+- VRAM/memoria estimada: 1,7 GB en Q8_0 (dato medido en Apple M4 Pro); el archivo pesa 1,65 GB.
+- GPU recomendadas: cualquier GPU con al menos 2-3 GB de VRAM libre; funciona también en CPU. No requiere A100 ni H100.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier RTX (incluso series antiguas), Apple Silicon y muchas iGPU con memoria suficiente.
+- Opciones de despliegue: Ollama (con el `Modelfile` incluido), llama.cpp (`llama-cli`, `llama-server`), LM Studio (sin conversión).
+- Latencia y throughput: aproximadamente 110 tokens por segundo en un Apple M4 Pro con 1,7 GB de memoria. Sin datos para otras plataformas.
+- Contexto de ejecución: configurar 4.096 tokens o más; límite de respuesta de 3.072 tokens.
+- Ajustes obligatorios para replicar la precisión: system prompt `Please reason step by step, and put your final answer within \boxed{}`, temperatura 0,6, top-p 0,95, top-k 0, min-p 0, repeat penalty 1 y cadenas de parada `<|endoftext|>` y `<|im_end|>`. Los valores por defecto de Ollama (top-k 40, repeat penalty 1,1) reducen la precisión.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MATH-500 | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | MATH-500 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Llama-FQSelect-v2-Qwen2.5-1.5B-Q8_0 | 1,54B | No disponible | Acc@4 51,5 (Pass@4 69,2) | llama3.3-and-qwen-terms | GGUF en Hugging Face |
-| Qwen2.5-1.5B (base) | 1,54B | No disponible en la informacion | No disponible | Apache 2.0 | Hugging Face |
-| Estudiante con seleccion GRAPE (articulo) | No disponible | No disponible | 55,10 (semilla 42) | No disponible | No disponible |
+| Llama-FQSelect-v2-Qwen2.5-1.5B Q8_0 | 1,54 B | 4.096+ (recomendado) | Acc@4 51,5 / Pass@4 69,2 | llama3.3-and-qwen-terms | GGUF en Hugging Face |
+| Qwen2.5-1.5B (base) | 1,54 B | contexto nativo no disponible en la información | no disponible | Apache 2.0 | pesos originales en Hugging Face |
+| Estudiante GRAPE (referencia del artículo) | no disponible | no disponible | 55,10 (semilla 42, artículo) | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de Qwen2.5-1.5B base en la informacion proporcionada, por lo que la comparacion directa de rendimiento con el modelo de partida no puede cuantificarse. La unica comparacion numerica disponible es interna al articulo: FQ-Select v2 (54,15) frente a GRAPE (55,10) sobre MATH-500 con semilla 42.
+No se dispone de datos de benchmarks de otras alternativas en la información proporcionada; la comparación con GRAPE procede del propio artículo y se refiere al adaptador LoRA, no a este archivo GGUF.
 
 ## Limitaciones y advertencias
 
-- No es un asistente general: no fue entrenado para chat, seguridad ni tareas fuera del dominio matematico.
-- Falla aproximadamente la mitad de los intentos en MATH-500 (Acc@4 de 51,5), por lo que su uso en produccion sin revision humana es desaconsejable.
-- Unicamente soporta ingles; no se documentan capacidades en castellano ni en otros idiomas.
-- Riesgo de alucinacion en la cadena de razonamiento y en la respuesta final, especialmente fuera de los dominios de GSM8K y MATH.
-- Los parametros de muestreo importan: los valores por defecto de Ollama (top-k 40, repeat penalty 1,1) difieren de los del `Modelfile` y reducen la precision.
-- La licencia es compuesta y restrictiva: el modelo esta sujeto a la Llama 3.3 Community License y a su Acceptable Use Policy (por las trazas generadas por Llama-3.3-70B-Instruct), a la Qwen License Agreement (por Qwen2.5-VL-72B-Instruct) y a la Apache 2.0 del modelo base Qwen2.5-1.5B. El usuario es responsable de cumplir cada conjunto de terminos.
-- El prefijo "Llama" en el nombre puede inducir a confusion sobre la arquitectura real, que es Qwen2.5.
-- El articulo esta en revision y no se han publicado aun los datos de citacion.
-- No se documentan sesgos especificos ni evaluaciones de seguridad.
+- Dominio restringido: solo matemáticas; no es un asistente general ni fue entrenado para chat o seguridad.
+- Precisión limitada: falla aproximadamente la mitad de los intentos en MATH-500 (Acc@4 de 51,5).
+- Pérdida por cuantización: este archivo es 2,6 puntos peor que el adaptador LoRA del artículo; la degradación combina conversión, Q8_0 y motor de inferencia.
+- Idioma: únicamente inglés; no hay soporte multilingüe documentado.
+- Sensibilidad a la configuración: usar los valores por defecto de Ollama o LM Studio reduce la precisión; es imprescindible fijar el system prompt y los parámetros de muestreo.
+- Riesgo de alucinación: no evaluado de forma específica en la información disponible, pero esperable en un modelo de 1,5 B entrenado solo con trazas correctas de matemáticas.
+- Sesgos: no documentados en la información proporcionada.
+- Licencia compleja: el uso debe cumplir simultáneamente la Llama 3.3 Community License (incluida su política de uso aceptable), la Qwen License Agreement y la Apache 2.0 del modelo base; conviene revisar las obligaciones de atribución antes de cualquier uso comercial.
+- Artefacto de investigación: el propio autor lo describe como tal y advierte de que no es el estudiante más fuerte de su estudio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/VietNguyenHoang/Llama-FQSelect-v2-Qwen2.5-1.5B-Q8_0-GGUF
-- Dataset de destilacion y evaluacion: https://huggingface.co/datasets/VietNguyenHoang/fq-select-math-distillation
-- Repositorio de codigo: https://github.com/JasonNguyen31/QD-RSR-Project
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B
-- Licencia Llama 3.3 Community License: https://github.com/meta-llama/llama-models/blob/main/models/llama3_3/LICENSE
-- Politica de uso aceptable de Llama 3.3: https://github.com/meta-llama/llama-models/blob/main/models/llama3_3/USE_POLICY.md
+- Dataset de destilación y evaluaciones: https://huggingface.co/datasets/VietNguyenHoang/fq-select-math-distillation
+- Código del proyecto: https://github.com/JasonNguyen31/QD-RSR-Project
+- Modelo base Qwen2.5-1.5B: https://huggingface.co/Qwen/Qwen2.5-1.5B
+- Licencia Llama 3.3: https://github.com/meta-llama/llama-models/blob/main/models/llama3_3/LICENSE
+- Política de uso aceptable de Llama 3.3: https://github.com/meta-llama/llama-models/blob/main/models/llama3_3/USE_POLICY.md

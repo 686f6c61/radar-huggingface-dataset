@@ -2,91 +2,86 @@
 
 ## Resumen
 
-`agiws/gemma4-llama-cpp` no es un modelo de pesos, sino una instantánea del código fuente de un fork privado de llama.cpp utilizado por los workers de inferencia de AGIWS. El repositorio contiene el árbol de fuentes completo (sin `.git` ni artefactos de compilación) más un conjunto de librerías CUDA precompiladas y el binario `llama-server` para GPU NVIDIA T4 (arquitectura `sm_75`). Su función es habilitar la inferencia de los modelos de texto `gemma4` y `gemma4-assistant`, así como de los codificadores de audio integrados en el subsistema multimodal `mtmd`.
+`agiws/gemma4-llama-cpp` es un repositorio de Hugging Face publicado por el usuario agiws que no contiene pesos de un modelo en el sentido habitual, sino una instantánea del código fuente de un fork privado de llama.cpp empleado por los workers de inferencia de AGIWS. El repositorio empaqueta el árbol de fuentes completo (sin `.git` ni artefactos de compilación), bibliotecas CUDA precompiladas y el binario `llama-server` para GPU NVIDIA T4 (sm_75), junto con un fichero `BUILD_INFO.txt` que documenta compilador, versión de CUDA y hashes SHA-256 de cada artefacto.
 
-El fork incorpora soporte específico para audio en la familia Gemma 4: los grafos `clip_graph_gemma4a` y `clip_graph_gemma4ua` en `tools/mtmd/clip.cpp`, los preprocesadores `gemma4a`/`gemma4ua` con filtros mel y streaming en `tools/mtmd/mtmd-audio.cpp`, y extensiones en `mtmd.h` (`mtmd_support_audio`, `mtmd_bitmap_init_from_audio`). El servidor incluido expone una API compatible con OpenAI que acepta partes de contenido `input_audio`. También se incluye un conversor GGUF (`conversion/gemma.py`) para `Gemma4ForConditionalGeneration`.
+El fork añade soporte para los modelos de texto `gemma4` y `gemma4-assistant`, así como para codificadores de audio mediante los grafos `clip_graph_gemma4a` / `clip_graph_gemma4ua` y los preprocesadores `gemma4a` / `gemma4ua` en la herramienta mtmd (multimodal). El servidor incluido es compatible con la API de OpenAI y acepta partes de contenido `input_audio`, lo que permite transcripción y comprensión de audio de extremo a extremo dentro del ecosistema llama.cpp.
 
-El interés del repositorio es fundamentalmente de ingeniería: permite reproducir el entorno de ejecución de AGIWS en una T4 de Colab, auditar el código del fork y desplegar un endpoint compatible con OpenAI con capacidades de audio. No contiene pesos del modelo; para ejecutarlo es necesario obtener por separado los GGUF (`gemma-4-12b-it-Q4_K_M.gguf` y `mmproj-F16.gguf`, según los flags de ejemplo de la model card).
+El dato de parámetros totales declarado en safetensors (11 907 350 576, aproximadamente 11,9 mil millones) corresponde al modelo Gemma 4 de 12B referenciado en las instrucciones de ejecución (`gemma-4-12b-it-Q4_K_M.gguf`), no a un modelo entrenado por agiws. El repositorio ocupa 7,4 GB y acumula 293 descargas, sin likes, en el momento de la consulta. Es relevante porque expone públicamente una implementación funcional de inferencia multimodal (texto y audio) para la familia Gemma 4 sobre llama.cpp, algo que las versiones upstream no cubren todavía.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el repo contiene código de inferencia, no pesos; se infiere una familia transformer multimodal con codificador de audio, pero no se documenta) |
-| Parámetros totales | No disponible (la model card menciona un fichero `gemma-4-12b-it-Q4_K_M.gguf`, lo que sugiere ~12B en el modelo de ejemplo, sin confirmación oficial) |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible como spec del modelo; el ejemplo de ejecución usa `-c 4096` |
-| Tipos de cuantización | No disponible como listado; el ejemplo usa Q4_K_M para el modelo y F16 para el proyector multimodal (`mmproj-F16.gguf`) |
+| Arquitectura | No disponible (el modelo referenciado es Gemma 4 12B IT; el repo contiene el fork de llama.cpp, no la arquitectura del modelo) |
+| Parametros totales | 11 907 350 576 (dato de safetensors, correspondiente al modelo Gemma 4 12B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4096 tokens en el ejemplo de ejecución (`-c 4096`); el máximo real del modelo no se especifica |
+| Tipos de cuantizacion | GGUF; en el ejemplo se usa Q4_K_M y mmproj en F16 |
 | Idiomas soportados | No disponible |
 | Licencia | No disponible |
-| Formato de pesos | GGUF (conversor `Gemma4Model` en `conversion/gemma.py`); el repo distribuye código fuente en `.tar.gz` y librerías `.so` |
+| Formato de pesos | GGUF (modelo) y `.tar.gz` de fuentes + `.so` precompilados (repositorio) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura del modelo, sino la del runtime. El código corresponde a un fork de llama.cpp que añade dos rutas de inferencia de texto (`gemma4.cpp`, `gemma4-assistant.cpp`) y dos grafos de codificador de audio (`clip_graph_gemma4a`, `clip_graph_gemma4ua`) dentro del subsistema `mtmd` (multimodal). El pipeline de audio incluye preprocesadores con filtros mel y soporte de streaming, lo que indica procesamiento incremental de audio en lugar de segmentación completa previa.
+El repositorio no documenta el entrenamiento del modelo Gemma 4, sino la implementación de inferencia. El código añade a llama.cpp dos rutas de texto (`gemma4.cpp` y `gemma4-assistant.cpp`) y dos grafos de codificador de audio (`clip_graph_gemma4a` y `clip_graph_gemma4ua`) dentro de `tools/mtmd/clip.cpp`, con preprocesadores de audio, filtros mel y soporte de streaming en `tools/mtmd/mtmd-audio.cpp`. La API expuesta incluye `mtmd_support_audio` y `mtmd_bitmap_init_from_audio`, que habilitan la entrada de audio como parte multimodal.
 
-No se proporcionan datos de entrenamiento: ni número de tokens, ni composición del dataset, ni si hubo RLHF, DPO o etapas de alineación. Tampoco se detallan innovaciones de decodificación (decodificación especulativa, atención lineal, etc.). El único detalle técnico verificable es la ruta de conversión a GGUF para `Gemma4ForConditionalGeneration` y la compilación con `GGML_CUDA=ON`, `CMAKE_CUDA_ARCHITECTURES=75` y `BUILD_SHARED_LIBS=ON`, orientada a T4.
+El conversor `conversion/gemma.py` define `Gemma4Model` para transformar `Gemma4ForConditionalGeneration` a GGUF. La compilación documentada usa CMake en modo Release con `GGML_CUDA=ON`, `CMAKE_CUDA_ARCHITECTURES=75` (T4), bibliotecas compartidas y sin tests ni ejemplos. No se aportan datos sobre tokens de entrenamiento, composición del dataset ni procesos de RLHF/DPO, por lo que esa información debe considerarse no disponible.
 
 ## Capacidades
 
-- Inferencia de texto con los modelos `gemma4` y `gemma4-assistant` mediante `llama-server`.
-- Entrada de audio: codificadores `gemma4a` y `gemma4ua`, con preprocesado mel y streaming.
-- Servidor compatible con OpenAI que acepta partes de contenido `input_audio` en las peticiones.
-- Conversión de pesos a GGUF mediante `conversion/gemma.py` (`Gemma4Model`).
-- Carga de proyector multimodal separado vía `--mmproj` (`mmproj-F16.gguf`).
-- Ejecución con offload completo a GPU mediante `-ngl 99`.
-- No se documentan capacidades de tool calling, function calling, agentes, visión ni modo de razonamiento explícito.
+- Generación de texto conversacional con los modelos `gemma4` y `gemma4-assistant`.
+- Comprensión de audio: entrada `input_audio` en el servidor compatible con OpenAI, con preprocesado mel y streaming.
+- Servidor HTTP compatible con la API de OpenAI (`tools/server`), lo que facilita la integración con clientes existentes.
+- Soporte multimodal a través de mtmd (texto + audio; visión no se menciona explícitamente en la model card).
+- Conversión de pesos `Gemma4ForConditionalGeneration` a GGUF mediante `conversion/gemma.py`.
+- Inferencia acelerada por CUDA en GPU T4 (sm_75) con `-ngl 99`.
+- No se documentan tool calling, function calling, modo thinking ni capacidades multilingües específicas.
 
 ## Casos de uso
 
-- Reproducción del entorno de inferencia de AGIWS: extraer `src/llama-cpp-src.tar.gz`, compilar con los flags indicados y ejecutar `llama-server` con los GGUF correspondientes, útil para replicar resultados en una T4.
-- Despliegue de un endpoint compatible con OpenAI con entrada de audio: el servidor acepta `input_audio` como parte del contenido, lo que permite integrarlo en clientes que ya usan el esquema de la API de OpenAI sin adaptadores adicionales.
-- Transcripción o comprensión de audio en streaming: los preprocesadores `gemma4a`/`gemma4ua` con filtros mel y soporte de streaming permiten alimentar audio de forma incremental en lugar de esperar a la grabación completa.
-- Auditoría de código de inferencia: al incluir el árbol de fuentes completo sin `.git`, se puede revisar la implementación de los grafos de audio y de los modelos de texto para validar comportamiento antes de desplegar.
-- Verificación de artefactos de build: `lib/BUILD_INFO.txt` incluye compilador, versión de CUDA, hash de la instantánea y sha256 de cada artefacto, lo que facilita la trazabilidad en pipelines de CI/CD.
-- Prototipado en Google Colab con GPU T4: los binarios precompilados para `sm_75` y las instrucciones de compilación permiten levantar el servidor en un entorno gratuito sin compilar manualmente las dependencias CUDA.
-- Integración de audio en asistentes conversacionales: combinando `gemma4-assistant` con el codificador de audio, se puede construir un asistente que reciba voz y devuelva texto a través del endpoint HTTP.
+- Transcripción y comprensión de audio en producción: el servidor acepta `input_audio` y procesa mel spectrogramas con streaming, adecuado para asistentes de voz o análisis de llamadas.
+- Despliegue de Gemma 4 12B en GPUs T4: los binarios precompilados para sm_75 permiten arrancar `llama-server` sin recompilar, útil en entornos cloud con T4 (Colab, instancias G4dn).
+- Integración con clientes OpenAI: al exponer una API compatible, se puede conectar a SDKs y frameworks existentes sin adaptadores.
+- Prototipado de asistentes conversacionales multimodales: combinación de texto y audio en una sola petición para agentes de atención al cliente.
+- Conversión y cuantización de modelos Gemma 4: el conversor incluido permite generar GGUF propios y ajustar la cuantización (Q4_K_M, F16, etc.).
+- Investigación en inferencia multimodal sobre llama.cpp: el código fuente sirve como referencia para implementar codificadores de audio en el ecosistema ggml.
+- Reproducibilidad de builds: `BUILD_INFO.txt` con hashes SHA-256 permite verificar artefactos en pipelines internos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- GPU objetivo de los binarios incluidos: NVIDIA T4 (arquitectura `sm_75`), compilados con `CMAKE_CUDA_ARCHITECTURES=75`.
-- Para otras GPU es necesario recompilar con la arquitectura correspondiente; el binario precompilado no es portable a `sm_80`, `sm_86`, `sm_89` o `sm_90` sin recompilación.
-- VRAM estimada: no disponible. El ejemplo de la model card usa un GGUF Q4_K_M de un modelo etiquetado como 12B más un `mmproj` F16, pero no se publican cifras de consumo.
-- Contexto de ejemplo: 4096 tokens (`-c 4096`), sin datos de throughput ni latencia.
-- Offload: `-ngl 99` (todas las capas a GPU en el ejemplo).
-- Opciones de despliegue: `llama-server` del propio fork; no se documenta compatibilidad con vLLM, TGI, Ollama ni otras herramientas.
-- Artefactos requeridos en tiempo de ejecución: `llama-server`, `libllama.so*`, `libmtmd.so*`, `libggml-base`, `libggml-cpu`, `libggml-cuda` y `libggml`.
-- Configuración de build del ejemplo: `CMAKE_BUILD_TYPE=Release`, `GGML_CUDA=ON`, `GGML_NATIVE=OFF`, `BUILD_SHARED_LIBS=ON`, `LLAMA_CURL=OFF`, tests y ejemplos desactivados.
+- VRAM estimada: el modelo de 12B en Q4_K_M ocupa aproximadamente 7 GB de pesos; con contexto de 4096 y overhead de CUDA, se estiman 9-11 GB de VRAM. El mmproj F16 añade alrededor de 1 GB adicional.
+- GPU recomendadas: NVIDIA T4 (sm_75) es el objetivo de los binarios precompilados; también funcionaría en A100, H100 o RTX 4090 si se recompila con la arquitectura adecuada.
+- En consumer GPU: cabe en RTX 3090/4090 (24 GB) y potencialmente en RTX 4080 (16 GB) con cuantizaciones Q4 o inferiores; en GPUs de 8 GB requeriría cuantizaciones más agresivas y contexto reducido.
+- Opciones de despliegue: `llama-server` del fork (API OpenAI), con `--mmproj` para audio; llama.cpp upstream no soporta estos grafos según la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Proyecto | Tipo | Pesos incluidos | Audio | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `agiws/gemma4-llama-cpp` | Fork de llama.cpp con soporte Gemma 4 + audio | No | Sí (`mtmd-audio`) | No disponible | Público en HF, 0 descargas |
-| llama.cpp upstream (ggerganov/llama.cpp) | Runtime de inferencia GGUF | No | Parcial, según soporte upstream de `mtmd` | MIT (upstream) | Público, ampliamente adoptado |
-| Repositorio oficial de Gemma (Google) | Pesos y model card del modelo base | Sí | Según variante | Términos de Gemma | Público en Kaggle/HF |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| agiws/gemma4-llama-cpp (fork) | 11,9B (modelo referenciado) | 4096 (ejemplo) | No disponible | Hugging Face, 293 descargas |
+| llama.cpp upstream | N/A (runtime) | Configurable | MIT | GitHub, ampliamente adoptado |
+| Gemma 4 12B IT (modelo base) | 11,9B | No disponible | No disponible | Referenciado en la model card |
 
-No se dispone de datos de rendimiento del fork que permitan una comparación cuantitativa con upstream ni con otras implementaciones.
+La comparación con alternativas de la misma categoría (runtimes de inferencia con soporte de audio) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos del modelo; es solo código y binarios. Sin los GGUF (`gemma-4-12b-it-Q4_K_M.gguf`, `mmproj-F16.gguf`) no se puede ejecutar nada.
-- Licencia no declarada: no hay información sobre condiciones de uso comercial, redistribución o modificación del fork. Verificar antes de cualquier uso en producción.
-- Los binarios `.so` y `llama-server` están compilados exclusivamente para T4 (`sm_75`); en otras GPU fallarán o requerirán recompilación.
-- El fork es privado en origen; la instantánea no incluye `.git`, por lo que no hay historial de cambios ni posibilidad de rastrear divergencias con upstream más allá del hash en `BUILD_INFO.txt`.
-- No hay model card del modelo `gemma4` en sí: se desconocen sesgos, tasa de alucinación, cobertura idiomática y limitaciones de contexto.
-- El repositorio tiene 0 descargas y 0 likes, sin validación comunitaria; el soporte de audio en `mtmd` es específico de este fork y puede no ser compatible con otras herramientas del ecosistema.
-- No se documentan garantías de estabilidad de la API del servidor ni del formato de las partes `input_audio`.
-- El tamaño del repo es 0.0 GB según HF, lo que puede indicar que los artefactos pesados no están efectivamente alojados o que la medición no los refleja; conviene verificar la integridad de los ficheros antes de confiar en ellos.
+- El repositorio no contiene pesos del modelo, solo código fuente y binarios; requiere descargar `gemma-4-12b-it-Q4_K_M.gguf` y `mmproj-F16.gguf` por separado.
+- Licencia no especificada: no se puede confirmar el uso comercial ni la redistribución de los binarios o del fork.
+- Los binarios están compilados exclusivamente para T4 (sm_75); en otras GPUs es necesario recompilar desde el `.tar.gz`.
+- El contexto documentado en el ejemplo es de 4096 tokens; no se confirma el máximo real del modelo.
+- No se documentan sesgos, tasas de alucinación ni evaluación de calidad del modelo subyacente.
+- El fork es una instantánea privada sin historial git; la trazabilidad de cambios y la seguridad del código no son verificables más allá de los hashes incluidos.
+- El repositorio tiene 0 likes y 293 descargas, lo que sugiere adopción limitada y poca validación comunitaria.
+- Al ser un fork no upstream, puede quedar desincronizado con mejoras de llama.cpp y carecer de mantenimiento.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/agiws/gemma4-llama-cpp
-- llama.cpp upstream: https://github.com/ggerganov/llama.cpp
-- Documentación de llama.cpp sobre `mtmd` (multimodal): https://github.com/ggerganov/llama.cpp/tree/master/tools/mtmd
-- Especificación de la API de OpenAI (esquema `input_audio`): https://platform.openai.com/docs/api-reference
-- No se han encontrado papers, blogs, demos ni repositorios adicionales en la información proporcionada.
+- llama.cpp (upstream): https://github.com/ggerganov/llama.cpp
+- Documentación de mtmd en llama.cpp: https://github.com/ggerganov/llama.cpp/tree/master/tools/mtmd

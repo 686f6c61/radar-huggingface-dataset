@@ -5,7 +5,7 @@
   "author": "Manprot",
   "url": "https://huggingface.co/Manprot/MP-02-500M-Chat-Preview",
   "created_at": "2026-12-04T12:33:47.000Z",
-  "updated_at": "2026-12-04T12:34:13.000Z",
+  "updated_at": "2026-12-04T13:01:02.000Z",
   "license": "to-be-decided",
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 20,
   "trending_score": 0,
   "parameters": 497875456,
   "parameters_human": "497.9M",

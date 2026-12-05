@@ -2,98 +2,112 @@
 
 ## Resumen
 
-PanOrgan 4 es un modelo fundacional multimodal para imagen médica desarrollado por el usuario theshoaibme y publicado en Hugging Face. Se presenta como un modelo unificado que cubre cinco modalidades de imagen (radiografía de tórax, resonancia magnética, tomografía computarizada, mamografía y ecografía) y once cohortes clínicas, con un total de 20.175 muestras procedentes de 9.381 pacientes y sin fuga de datos a nivel de paciente. El modelo aborda tanto segmentación como clasificación, e incorpora predicción conforme y calibración de umbrales de decisión.
+PanOrgan 4 es un modelo fundacional de imagen médica desarrollado por el autor de Hugging Face `theshoaibme`. Se presenta como un modelo multimodal unificado 2D y 2.5D entrenado sobre cinco modalidades de imagen clínica (radiografía de tórax, tomografía computarizada, resonancia magnética, ecografía y mamografía) y once cohortes clínicas, con un total de 20.175 muestras fragmentadas procedentes de 9.381 pacientes y una separación estricta a nivel de paciente para evitar fugas de datos.
 
-La arquitectura, denominada PanOrganNetV2, combina un stem multimodal (OmniModalityStem), modulación por capas FiLM con información física (PhysicsFiLM), un backbone ConvNeXt-Small, adaptadores LoRA, una capa de mezcla de expertos dispersa Top-2 (Sparse Top-2 MoE) y un módulo SACR. Sobre esa base se montan cabezas espaciales multiescala aisladas por cohorte que producen un vector de 2.688 dimensiones con test-time augmentation por volteo horizontal.
+El modelo combina un backbone compartido denominado PanOrganNetV2 con cabezas espaciales multi-escala aisladas por cohorte. El backbone integra un tallo de modalidad (`OmniModalityStem`), modulación por características físicas (`PhysicsFiLM`), un extractor ConvNeXt-Small, adaptadores LoRA, una capa de mezcla de expertos dispersa con Top-2 (`Sparse Top-2 MoE`) y un mecanismo denominado SACR. La salida de cada cabeza se construye a partir de agrupaciones promedio y máxima a tres escalas espaciales (32×32, 16×16 y 8×8) más un embedding de 384 dimensiones, lo que da un vector de 2.688 dimensiones con aumento de datos por volteo (flip TTA).
 
-El modelo es relevante para quienes trabajan en imagen médica porque propone un único tronco compartido entre modalidades muy distintas, con cabezas específicas por cohorte para evitar interferencia entre tareas, y porque publica métricas desglosadas por cohorte, calibración (ECE) y robustez ante datos faltantes no aleatorios (MNAR). No obstante, el repositorio tiene cero descargas y cero likes en el momento de la consulta, y no se han publicado detalles sobre el dataset de entrenamiento más allá de su enlace.
+Su relevancia radica en que aborda un problema clásico en imagen médica: la fragmentación de modelos por modalidad y por tarea. PanOrgan 4 propone un único modelo que cubre clasificación y segmentación en varias modalidades con un rendimiento reportado de 80,81 % de exactitud ponderada global y un Dice de segmentación de 0,8832 en condiciones limpias, además de una evaluación explícita de robustez frente a oclusión del campo de visión (MNAR). El repositorio ocupa 0,4 GB y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | PanOrganNetV2: OmniModalityStem + PhysicsFiLM + ConvNeXt-Small + LoRA + Sparse Top-2 MoE + SACR, con cabezas espaciales multiescala por cohorte |
-| Parametros totales | no disponible (checkpoint best.pt de 243 MB; best_fp16.pt de 122 MB) |
-| Parametros activos | no disponible (MoE Top-2, número de expertos no especificado) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | fp16 (checkpoint best_fp16.pt); no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponible (modelo de imagen médica, sin interfaz de lenguaje) |
-| Licencia | MIT |
-| Formato de pesos | PyTorch (.pt): best.pt, best_fp16.pt, multiscale_heads.pt |
+| Arquitectura | ConvNeXt-Small con OmniModalityStem, PhysicsFiLM, LoRA, Sparse Top-2 MoE y SACR; cabezas espaciales multi-escala por cohorte |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (arquitectura MoE con Top-2, sin recuento publicado) |
+| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de imagen médica) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible (librería PyTorch; tamaño del repo 0,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-PanOrganNetV2 es un modelo de visión con un tronco compartido entre modalidades. El OmniModalityStem procesa las cinco modalidades de entrada; PhysicsFiLM aplica modulación por capas condicionada por información física; el backbone es ConvNeXt-Small, sobre el que se insertan adaptadores LoRA. La parte de mezcla de expertos es una capa Sparse Top-2 MoE, y se añade un módulo SACR cuyo funcionamiento interno no se detalla en la model card. Sobre el tronco se sitúan cabezas espaciales multiescala aisladas por cohorte que combinan pooling Avg y Max a resoluciones 32×32, 16×16 y 8×8 más un embedding de 384 dimensiones, dando un vector de 2.688 dimensiones con flip TTA.
+El backbone PanOrganNetV2 se apoya en ConvNeXt-Small como extractor visual, precedido por un `OmniModalityStem` que unifica la entrada de las cinco modalidades y por `PhysicsFiLM`, un mecanismo de modulación de características basado en las propiedades físicas de cada modalidad de imagen. Sobre el extractor se aplican adaptadores LoRA y una capa de mezcla de expertos dispersa con activación Top-2, junto con el componente SACR. Las cabezas de clasificación y segmentación son independientes por cohorte y operan sobre representaciones multi-escala: agrupaciones promedio y máxima a 32×32, 16×16 y 8×8, concatenadas con un embedding de 384 dimensiones, resultando en 2.688 dimensiones con flip TTA.
 
-El entrenamiento utiliza Class-Balanced Focal Loss por cohorte, EMA con factor 0,998, Temperature Scaling para calibración y ajuste de umbral de decisión por cabeza. El conjunto de datos cubre 20.175 muestras de 9.381 pacientes en 11 cohortes, con aislamiento a nivel de paciente para evitar fuga de información. No se especifica en la información disponible el número de tokens, la composición detallada del dataset ni si hubo etapas de preentrenamiento adicionales más allá de lo descrito.
+El entrenamiento se realizó sobre 11 cohortes clínicas con 20.175 muestras de 9.381 pacientes, con separación a nivel de paciente para evitar fugas. Se empleó Class-Balanced Focal Loss por cohorte, ajuste de temperatura (Temperature Scaling), ajuste de umbrales de decisión y un ajuste fino final sobre cohortes débiles (`Weak-FT`). La model card no detalla el número de tokens ni la composición exacta del dataset, ni menciona fases de RLHF o DPO, lo cual es esperable en un modelo de imagen médica supervisado.
 
 ## Capacidades
 
-- Clasificación de imagen médica en cinco modalidades: radiografía de tórax (CXR), resonancia magnética (MRI), tomografía computarizada (CT), mamografía (MG) y ecografía (US).
-- Segmentación de estructuras anatómicas, con Dice reportado de 0,8832 en condiciones MNAR del 0 %, 0,8819 al 20 % y 0,8445 al 40 % (IoU de 0,8489).
-- Clasificación multiescala mediante cabezas específicas por cohorte (32×32, 16×16, 8×8 más embedding de 384 dimensiones).
-- Predicción conforme y calibración de probabilidades mediante Temperature Scaling y ajuste de umbral por cabeza.
-- Robustez ante datos faltantes no aleatorios (MNAR), evaluada explícitamente en el modelo.
-- Test-time augmentation por volteo horizontal (flip TTA) para mejorar la estabilidad de las predicciones.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni procesamiento de lenguaje natural.
+- Clasificación de imágenes médicas en cinco modalidades: radiografía de tórax (CXR), tomografía computarizada (CT), resonancia magnética (MRI), ecografía (US) y mamografía (MG).
+- Segmentación de estructuras anatómicas con Dice de 0,8832 en condiciones limpias.
+- Cabezas clínicas específicas por cohorte: `cxr_4class`, `busi_3class`, `cmmd_mg`, `cbis_ddsm`, `kidney_ct_abn`, `tcga_kirc_ct`, `tcga_lgg` y `ultrasound_nerve`.
+- Calibración de probabilidades mediante Temperature Scaling y ajuste de umbrales, con métricas ECE reportadas por cabeza.
+- Robustez frente a oclusión del campo de visión (MNAR), evaluada con pérdidas del 20 % y 40 % del FOV.
+- Procesamiento 2D y 2.5D (multimodal y multi-escala).
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades de texto o audio.
 
 ## Casos de uso
 
-- Triaje de radiografías de tórax: la cabeza `cxr_4class` alcanza un 94,68 % de accuracy y un AUROC de 0,9930 sobre 1.071 muestras, lo que permite clasificar estudios en cuatro categorías con alta fiabilidad y derivar casos dudosos a revisión radiológica.
-- Apoyo al diagnóstico de glioma: la cabeza `tcga_lgg` obtiene un 94,97 % de accuracy y un AUROC de 0,9790 sobre 537 muestras, adecuada para clasificación asistida en estudios de resonancia magnética cerebral.
-- Segmentación anatómica en pipelines de planificación: con un Dice de 0,8832 en ausencia de datos faltantes, el modelo puede generar máscaras de estructuras para planificación quirúrgica o radioterapia, siempre con validación por especialista.
-- Clasificación de nódulos tiroideos en ecografía: la cabeza `ultrasound_nerve` reporta un 71,80 % de accuracy y un AUROC de 0,7740 sobre 266 muestras, útil como segunda lectura en ecografía.
-- Investigación en calibración y robustez: el modelo publica ECE por cabeza y resultados de estrés MNAR, lo que lo hace útil como referencia para estudiar calibración en modelos médicos y comportamiento ante datos faltantes.
-- Clasificación de masas mamográficas: la cabeza `cmmd_mg` obtiene un 60,18 % de accuracy sobre 437 muestras, lo que limita su uso clínico directo pero permite experimentación en investigación con mamografía.
-- Evaluación comparativa de modelos fundacionales multimodales: al compartir tronco entre cinco modalidades, sirve como línea base para estudiar transferencia entre modalidades en imagen médica.
+- Triaje radiológico de tórax: la cabeza `cxr_4class` alcanza 94,68 % de exactitud y AUROC 0,9930 sobre 1.071 muestras, lo que permite priorizar estudios con hallazgos sospechosos en un flujo de lectura asistida.
+- Detección de anomalías renales en CT: la cabeza `kidney_ct_abn` (414 muestras, 63,53 % de exactitud) puede integrarse como segunda lectura en estudios abdominales para señalizar casos que requieran revisión del radiólogo.
+- Segmentación de estructuras en pipelines de posprocesado: con Dice 0,8832 e IoU 0,8489, el modelo sirve para delimitar órganos y alimentar cálculos volumétricos o de dosimetría.
+- Clasificación de ecografía de nervios periféricos: la cabeza `ultrasound_nerve` (266 muestras, 67,67 % de exactitud, AUROC 0,7666) puede apoyar la localización nerviosa en procedimientos guiados por imagen.
+- Investigación en glioma y carcinoma renal a partir de TCGA: las cabezas `tcga_lgg` (94,97 % de exactitud) y `tcga_kirc_ct` permiten clasificar cohortes de investigación, aunque esta última muestra un AUROC de 0,5142 que limita su uso clínico.
+- Análisis de mamografía en estudios poblacionales: la cabeza `cmmd_mg` (437 muestras, 59,27 % de exactitud) puede emplearse para experimentación y generación de hipótesis, no como herramienta diagnóstica autónoma.
+- Evaluación de robustez en condiciones de adquisición degradadas: la curva MNAR (Dice 0,8832 → 0,8819 → 0,8445 con pérdidas de FOV del 0 %, 20 % y 40 %) permite simular escenarios de campo de visión reducido en validación de dispositivos.
 
 ## Benchmarks y rendimiento
 
-Métricas finales sobre n = 3.038: accuracy global del 80,88 %, macro-F1 de 0,8623, macro-precisión de 0,8647 y macro-recall de 0,8600.
+Resultados de test reportados en la model card (n = 3.038 para clasificación, n = 1.804 para segmentación).
 
-| Cabeza / cohorte | Muestras (n) | Accuracy | Macro-F1 | AUROC | ECE | Umbral |
-|---|---:|---:|---:|---:|---:|---:|
-| cxr_4class | 1071 | 94,68 % | 0,9346 | 0,9930 | 0,0204 | 0,50 |
-| busi_3class | 109 | 87,16 % | 0,8585 | 0,9458 | 0,0430 | 0,50 |
-| cmmd_mg | 437 | 60,18 % | 0,5954 | 0,6608 | 0,0585 | 0,51 |
-| cbis_ddsm | 15 | 53,33 % | 0,5249 | 0,5800 | 0,1820 | 0,47 |
-| kidney_ct_abn | 414 | 62,32 % | 0,6008 | 0,6354 | 0,0242 | 0,52 |
-| tcga_kirc_ct | 189 | 62,43 % | 0,4319 | 0,4344 | 0,2470 | 0,45 |
-| tcga_lgg | 537 | 94,97 % | 0,9420 | 0,9790 | 0,0246 | 0,48 |
-| ultrasound_nerve | 266 | 71,80 % | 0,7097 | 0,7740 | 0,0578 | 0,55 |
+| Metrica global | Valor |
+|---|---|
+| Exactitud ponderada global | 80,81 % |
+| Macro-F1 medio por cabeza | 71,87 % |
+| Dice de segmentación (limpio) | 0,8832 |
+| IoU de segmentación (limpio) | 0,8489 |
 
-Segmentación: Dice de 0,8832 (MNAR 0 %), 0,8819 (MNAR 20 %) y 0,8445 (MNAR 40 %); IoU de 0,8489. No se han publicado comparaciones con otros modelos en la información disponible.
+| Cabeza clínica | Muestras | Exactitud | Macro-F1 | AUROC | ECE |
+|---|---:|---:|---:|---:|---:|
+| `cxr_4class` | 1071 | 94,68 % | 93,46 % | 0,9930 | 0,0204 |
+| `busi_3class` | 109 | 87,16 % | 85,85 % | 0,9458 | 0,0430 |
+| `cmmd_mg` | 437 | 59,27 % | 57,82 % | 0,6538 | 0,0847 |
+| `cbis_ddsm` | 15 | 66,67 % | 66,06 % | 0,6000 | 0,1292 |
+| `kidney_ct_abn` | 414 | 63,53 % | 62,92 % | 0,6503 | 0,0462 |
+| `tcga_kirc_ct` | 189 | 65,61 % | 48,93 % | 0,5142 | 0,2510 |
+| `tcga_lgg` | 537 | 94,97 % | 94,20 % | 0,9790 | 0,0246 |
+| `ultrasound_nerve` | 266 | 67,67 % | 65,68 % | 0,7666 | 0,0706 |
+
+| Robustez MNAR (perdida de FOV) | Dice |
+|---|---|
+| 0 % | 0,8832 |
+| 20 % | 0,8819 |
+| 40 % | 0,8445 |
+
+No se han publicado resultados comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint en fp32 ocupa 243 MB y en fp16 122 MB; las cabezas multiescala suman 46 MB. La inferencia en fp16 requiere previsiblemente menos de 1 GB de VRAM, aunque no se publica una cifra oficial.
-- GPU recomendadas: no disponible. Por tamaño del checkpoint, cualquier GPU con al menos 2 GB de VRAM debería poder cargar el modelo en fp16.
-- Cabe en GPU de consumo: sí, por el tamaño de los pesos (122 MB en fp16); no se especifica el modelo concreto de GPU.
-- Opciones de despliegue: al ser un modelo PyTorch con pesos .pt, el despliegue se haría mediante PyTorch nativo o TorchScript; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible en la model card; el tamaño del repositorio (0,4 GB) sugiere un modelo compacto, pero no se especifica el número de parámetros ni la memoria necesaria.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; por el tamaño del repo es plausible en GPUs consumer, pero no hay dato oficial.
+- Opciones de despliegue: no se documentan (vLLM, llama.cpp, Ollama o TGI no están indicados); la librería declarada es PyTorch.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. No se han publicado comparaciones con otros modelos fundacionales de imagen médica en la model card, y no se conocen alternativas evaluadas bajo el mismo protocolo (mismas cohortes y métricas).
+No se dispone de información sobre modelos comparables en la documentación proporcionada. No se han publicado comparaciones con otros modelos fundacionales de imagen médica en la model card.
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PanOrgan 4 | no disponible | no aplica | accuracy global 80,88 %; Dice 0,8832 | MIT | Hugging Face |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| PanOrgan 4 | no disponible | no aplica (imagen) | Apache 2.0 | Hugging Face |
+| Alternativas | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy desigual entre cohortes: `tcga_kirc_ct` (62,43 % accuracy, macro-F1 0,4319, AUROC 0,4344) y `cbis_ddsm` (53,33 % accuracy sobre solo 15 muestras) están cerca del azar, lo que desaconseja su uso clínico en esas tareas.
-- Calibración deficiente en algunas cabezas: ECE de 0,2470 en `tcga_kirc_ct` y 0,1820 en `cbis_ddsm`, muy por encima de las cabezas mejor calibradas (0,0204 en `cxr_4class`).
-- Tamaños de muestra pequeños en varias cohortes (`cbis_ddsm` con n = 15, `busi_3class` con n = 109), lo que limita la significación estadística de sus métricas.
-- El modelo no es un producto sanitario ni se ha validado clínicamente; cualquier uso en diagnóstico requiere supervisión médica y validación regulatoria independiente.
-- No se documentan sesgos demográficos ni la composición del dataset de entrenamiento, por lo que no puede evaluarse su comportamiento en subpoblaciones.
-- Riesgo de alucinación no aplica en el sentido de generación de texto, pero sí existe riesgo de falsos positivos y negativos en clasificación y de segmentaciones incorrectas.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías ni soporte; la responsabilidad del uso clínico recae en el implementador.
-- Repositorio sin descargas ni likes en el momento de la consulta, lo que implica ausencia de validación independiente por la comunidad.
-- No se especifican requisitos de preprocesamiento de imagen (resolución de entrada, normalización) más allá de las cabezas multiescala, lo que puede dificultar la reproducibilidad.
+- Rendimiento muy desigual entre cabezas: `tcga_kirc_ct` presenta AUROC 0,5142 (equivalente a azar) y ECE 0,2510, lo que indica mala calibración y capacidad discriminativa casi nula en esa cohorte.
+- `cbis_ddsm` se evalúa con solo 15 muestras, por lo que sus métricas (66,67 % de exactitud) tienen una fiabilidad estadística muy baja.
+- `cmmd_mg` (59,27 % de exactitud, AUROC 0,6538) y `kidney_ct_abn` (63,53 %, AUROC 0,6503) quedan lejos de un uso clínico fiable.
+- Riesgo de alucinación no aplica en el sentido de texto, pero sí de falsos positivos y negativos en clasificación; la calibración deficiente en varias cabezas agrava este riesgo.
+- No hay información sobre sesgos demográficos, de adquisición o de centro hospitalario en el dataset de entrenamiento.
+- No se documentan idiomas ni capacidades de texto; el modelo es exclusivamente de imagen.
+- Aunque la licencia es Apache 2.0 y permite uso comercial, el modelo no está validado clínicamente y no debe usarse como dispositivo médico sin la certificación correspondiente.
+- La model card no detalla el número de parámetros, los formatos de pesos ni las opciones de cuantización, lo que dificulta planificar el despliegue en producción.
+- El ajuste fino sobre cohortes débiles (`Weak-FT`) puede haber sobreajustado a las cohortes con mejor rendimiento en detrimento de las débiles.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/theshoaibme/PanOrgan-4
 - Dataset: https://huggingface.co/datasets/theshoaibme/PanOrgan-Dataset
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.

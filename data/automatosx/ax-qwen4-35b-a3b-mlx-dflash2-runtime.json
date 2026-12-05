@@ -5,7 +5,7 @@
   "author": "AutomatosX",
   "url": "https://huggingface.co/AutomatosX/AX-Qwen4-35B-A3B-MLX-DFlash2-Runtime",
   "created_at": "2026-12-04T10:10:07.000Z",
-  "updated_at": "2026-12-04T10:10:08.000Z",
+  "updated_at": "2026-12-04T14:16:30.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -17,8 +17,6 @@
     "speculative-decoding",
     "dflash2",
     "runtime-integration",
-    "base_model:AutomatosX/AX-Qwen4-35B-A3B-MLX-AXQ-MXFP4-MTP",
-    "base_model:finetune:AutomatosX/AX-Qwen4-35B-A3B-MLX-AXQ-MXFP4-MTP",
     "license:apache-2.0",
     "region:us"
   ],

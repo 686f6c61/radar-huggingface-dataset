@@ -2,59 +2,61 @@
 
 ## Resumen
 
-El modelo `day4-group4-rc-damage-segmentation` es un modelo de segmentación de instancias basado en YOLO26n-seg, desarrollado por el grupo 4 del curso AI Methods I del máster IAAC MaAI 2026/27. Su propósito es detectar y delimitar cinco tipos de daño en fotografías de hormigón armado: fisuras, desconchones, armadura expuesta, armadura corroída y aplastamiento. Resuelve un problema de triaje en inspección estructural: permite priorizar qué fotografías requieren revisión humana urgente en lugar de que un ingeniero las examine todas de forma lineal.
+El modelo `iaac-maai/day4-group4-rc-damage-segmentation` es un modelo de segmentación de instancias basado en YOLO26n-seg, desarrollado por el grupo 4 del curso AI Methods I del programa MaAI del IAAC (Instituto de Arquitectura Avanzada de Cataluña) durante el curso 2026/27. Su propósito es detectar y delimitar cinco tipos de daño en estructuras de hormigón armado: fisuras, desprendimientos, armaduras expuestas, armaduras corroídas y aplastamiento del hormigón. El modelo no pretende sustituir la inspección de un ingeniero, sino priorizar y ordenar fotografías de inspección para que un profesional revise primero las imágenes con daños más relevantes.
 
-El modelo parte de los pesos preentrenados de YOLO26n-seg en COCO y se afina sobre el dataset *Reinforced concrete structure segmentation dataset 2119* (Wang, 2026), compuesto por 2.119 fotografías y 3.124 polígonos anotados. Con solo 3,1 millones de parámetros, está diseñado para inferencia ligera en entornos de inspección, no para decisiones autónomas de seguridad estructural. Su relevancia radica en que demuestra que un modelo de segmentación extremadamente compacto puede alcanzar un mAP50 de máscara de 0,478 en un dominio especializado, superando ampliamente reglas heurísticas simples (IoU de píxel 0,77 frente a 0,20 para fisuras).
+Se trata de un modelo pequeño (3,1 millones de parámetros) obtenido mediante fine-tuning de `yolo26n-seg.pt`, preentrenado en COCO, sobre el dataset público *Reinforced concrete structure segmentation dataset 2119* (Wang, 2026). La entrada es una imagen RGB redimensionada a 640 píxeles en su lado mayor, y la salida incluye para cada daño detectado una máscara de contorno, una caja delimitadora, la clase y la confianza.
 
-La licencia AGPL-3.0 y el carácter académico del proyecto condicionan su uso: es adecuado para investigación y prototipado, pero requiere revisión legal antes de integrarse en productos comerciales cerrados.
+El modelo es relevante por su carácter práctico y su enfoque en un caso de uso real de inspección de patrimonio construido, con métricas publicadas honestas que distinguen entre clases frecuentes (fisura, corrosión, con AP50 en torno a 0,8) y clases raras (desprendimiento, exposición de armadura, aplastamiento, con AP50 entre 0,22 y 0,28). Su licencia AGPL-3.0 y su reducido tamaño lo hacen desplegable en hardware modesto, aunque con limitaciones claras de precisión en las clases menos representadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO26n-seg (Ultralytics), segmentación de instancias |
+| Arquitectura | YOLO26n-seg (Ultralytics), red de segmentación de instancias |
 | Parametros totales | 3,1 M |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada de imagen RGB redimensionada a 640 px en el lado más largo) |
-| Tipos de cuantizacion | no disponible (no se documentan pesos cuantizados en la información proporcionada) |
-| Idiomas soportados | no disponible (modelo de visión sin capacidades lingüísticas) |
+| Longitud de contexto | no aplica (modelo de visión, entrada de imagen 640 px) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de visión, sin componente lingüístico) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | no disponible (repo de 0,0 GB; librería `ultralytics`, pesos `.pt` presumibles pero no confirmados en la información) |
+| Formato de pesos | no disponible (repo de 0,0 GB; se infiere formato Ultralytics `.pt`, no confirmado) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es YOLO26n-seg de Ultralytics, una variante de segmentación de instancias de la familia YOLO26 en su configuración nano, con 3,1 millones de parámetros. El modelo base `yolo26n-seg.pt` fue preentrenado en COCO y posteriormente afinado sobre el dataset de daño en hormigón armado. La entrada es una imagen RGB redimensionada a 640 px en el lado más largo, y la salida proporciona, por cada instancia de daño detectada, una máscara de contorno, una caja delimitadora, la clase y la confianza.
+La arquitectura es YOLO26n-seg de Ultralytics, una red de segmentación de instancias de tipo one-stage que produce simultáneamente cajas, clases y máscaras por objeto. El modelo parte de los pesos `yolo26n-seg.pt` preentrenados en COCO y se ajusta finamente sobre el dataset de daño en hormigón armado. La entrada se redimensiona a 640 píxeles en el lado mayor. El entorno de entrenamiento fue ultralytics 8.4.210, torch 2.15.0 y Python 3.12.
 
-El entrenamiento se realizó durante 50 épocas con paciencia de 15, batch de 16, tamaño de imagen 640, augmentación por defecto de Ultralytics y semilla 42, sobre la GPU de un portátil Apple M4 en 90 minutos. La mejor época fue la 47. Un experimento con tamaño de imagen 416 resultó 0,024 peor en mAP50 de máscara sobre validación, por lo que se mantuvo 640. El dataset de entrenamiento contiene 2.119 fotografías con 3.124 polígonos (fisura 1.833, desconchón 282, armadura expuesta 89, armadura corroída 832, aplastamiento 88), dividido por grupos de duplicados (hash perceptual + características ResNet18) para evitar fuga de información entre splits: 1.513 imágenes de entrenamiento, 303 de validación y 303 de test. No se documenta uso de RLHF, DPO ni técnicas de decodificación especulativa.
+El entrenamiento se realizó durante 50 épocas (paciencia 15, mejor época 47), con batch de 16, tamaño de imagen 640, optimizador `auto` de Ultralytics, tasa de aprendizaje inicial de 0,01, momento 0,937, weight decay de 0,0005, aumento de datos por defecto de Ultralytics y semilla 42, sobre la GPU de un portátil Apple M4 en 90 minutos. Se probó también un tamaño de imagen de 416, que resultó 0,024 de mask mAP50 peor en validación, por lo que se mantuvo 640. El dataset de entrenamiento contiene 2.119 fotos con 3.124 polígonos (fisura 1.833, desprendimiento 282, exposición de armadura 89, corrosión de armadura 832, aplastamiento 88), dividido por grupos de duplicados (hash perceptual y características ResNet18) en 1.513 de entrenamiento, 303 de validación y 303 de test. El 77 % de las imágenes pertenecen a algún grupo de copias (volteadas, rotadas o recortadas), y se mantuvo cada grupo íntegro en un único split para evitar fuga de datos.
 
 ## Capacidades
 
 - Segmentación de instancias de cinco clases de daño en hormigón armado: `crack`, `spalling`, `rebar_exposure`, `rebar_corrosion` y `crushing`.
-- Salida por instancia: máscara de contorno, caja delimitadora, clase y puntuación de confianza.
-- Procesamiento de imágenes RGB redimensionadas a 640 px en el lado más largo.
-- Triaje y ranking de fotografías de inspección por presencia y severidad aparente de daño.
-- No dispone de tool calling, function calling ni capacidades de agente.
-- No dispone de capacidades multilingües, de texto, de audio ni de modo de razonamiento explícito.
-- No está entrenado para medir anchos de fisura ni áreas dañadas en metros cuadrados (no hay escala en las imágenes).
+- Detección y delimitación simultánea: para cada daño devuelve máscara de contorno, caja delimitadora, clase y confianza.
+- Funciona sobre fotografías RGB de inspección, principalmente primeros planos de estructuras, con diversas cámaras e iluminaciones.
+- Capacidad de priorización: ordena imágenes por presencia y confianza de daño para triaje previo a revisión humana.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües, al ser un modelo puramente visual.
+- No dispone de modo de razonamiento (thinking), visión general, audio ni otras capacidades especiales más allá de la segmentación descrita.
 
 ## Casos de uso
 
-- Triaje de inspecciones de parkings y edificios: el modelo procesa lotes de fotografías tomadas por inspectores y ordena las imágenes por confianza y clase de daño, de modo que el ingeniero revisa primero las que contienen fisuras o corrosión detectadas con mayor puntuación, reduciendo el tiempo de revisión manual.
-- Priorización de inspecciones de puentes: con 44 fotografías nuevas de un puente dañado, el modelo permite generar un ranking de imágenes con daño probable antes de la revisión humana, tal como se documenta en la figura de aplicación del model card.
-- Investigación en visión por computador aplicada a estructuras: sirve como línea base reproducible (semilla 42, split por grupos de duplicados) para comparar arquitecturas de segmentación en el dominio del hormigón armado.
-- Detección de corrosión en armadura: la clase `rebar_corrosion` alcanza AP50 de 0,78 en test, por lo que es útil para cribar fotografías de elementos con armadura oxidada en entornos con alta humedad o exposición ambiental.
-- Detección de fisuras en paramentos: la clase `crack` obtiene AP50 de 0,83 en test, lo que permite filtrar imágenes con fisuras visibles para revisión detallada por parte de un técnico.
-- Docencia y prototipado en cursos de IA aplicada: al ser un modelo de 3,1 M de parámetros entrenado en 90 minutos en un portátil, es adecuado para demostrar flujos completos de anotación, entrenamiento, evaluación y despliegue en asignaturas de métodos de IA.
-- Precribado en flujos de mantenimiento de instalaciones: integrado en un pipeline que recibe fotos de facility managers, el modelo puede marcar automáticamente las imágenes sospechosas y derivarlas a un ingeniero, siempre con revisión humana de cada foto.
+- Triaje de inspecciones de aparcamientos y edificios: el modelo procesa lotes de fotografías y ordena las que contienen daño con mayor confianza para que el ingeniero revise primero las más graves, reduciendo el tiempo de revisión manual.
+- Monitorización de puentes y estructuras viarias: se integra en un pipeline que recibe fotos de campo y marca automáticamente fisuras y corrosión de armadura, que son las clases con mejor AP50 (0,83 y 0,78), para priorizar inspecciones in situ.
+- Investigación en patologías del hormigón: permite etiquetar y cuantificar de forma preliminar la presencia de cada tipo de daño en corpus de imágenes, sirviendo como herramienta de exploración antes de la anotación manual.
+- Mantenimiento preventivo de patrimonio construido: un facility manager puede cargar imágenes periódicas de un mismo elemento y detectar la aparición de fisuras o corrosión, usando el modelo como filtro previo.
+- Generación de informes preliminares asistidos: el modelo produce máscaras y cajas que se superponen a las fotos originales para acompañar el informe del inspector, siempre con revisión humana de cada imagen.
+- Docencia y formación en inspección estructural: sirve como ejemplo práctico de aplicación de segmentación de instancias a un problema real, con métricas publicadas y código disponible en GitHub para reproducir el flujo.
 
 ## Benchmarks y rendimiento
 
-| Test set (303 imágenes) | mask mAP50 | mask mAP50-95 |
+Resultados publicados en la model card sobre el conjunto de test de 303 imágenes:
+
+| Conjunto de test (303 imágenes) | mask mAP50 | mask mAP50-95 |
 |---|---|---|
-| YOLO26n-seg preentrenado sin fine-tuning | 0,00 | 0,00 |
+| YOLO26n-seg preentrenado, sin fine-tuning | 0,00 | 0,00 |
 | Este modelo | 0,478 | 0,301 |
 
-Rendimiento por clase en test:
+Con el umbral recomendado de 0,30: precisión 0,75 y recall 0,69.
+
+Resultados por clase en test:
 
 | Clase (polígonos en test) | mask AP50 | mask AP50-95 |
 |---|---|---|
@@ -64,51 +66,42 @@ Rendimiento por clase en test:
 | rebar_corrosion (98) | 0,78 | 0,52 |
 | crushing (11) | 0,22 | 0,12 |
 
-Con el umbral recomendado de 0,30 (el más bajo con al menos 70 % de precisión en validación), el modelo alcanza precisión 0,75 y recall 0,69 en test. En validación, la matriz de confusión indica que se pierden el 29 % de las fisuras y el 40 % de los desconchones, y que el 57 % de las falsas alarmas corresponden a fisuras (juntas, sombras y bordes confundidos con fisuras). La armadura expuesta no se reconoce en ningún caso: el 58 % se clasifica como corrosión, ya que las clases solo difieren por la presencia de óxido y la corrosión tiene diez veces más ejemplos de entrenamiento.
+En el análisis de resultados con umbral 0,30, las clases raras suelen quedar contorneadas pero mal nombradas (a menudo como corrosión de armadura): contabilizadas con cualquier clase, se encuentran 20 de 34 zonas de desprendimiento, 9 de 12 barras expuestas y 8 de 11 zonas aplastadas. De 400 contornos marcados, 62 no corresponden a ningún daño anotado, 40 de ellos fisuras (juntas, bordes, sombras). No se han publicado comparaciones con otros modelos de segmentación de daño en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Por el tamaño (3,1 M de parámetros) y la entrada de 640 px, es presumible que quepa en GPUs de consumo, pero no se documentan cifras concretas.
-- GPU recomendadas: no disponible. El entrenamiento se realizó en la GPU de un Apple M4, lo que sugiere que la inferencia es viable en hardware de consumo.
-- Cabe en GPU de consumo: presumiblemente sí, dado el tamaño del modelo, aunque no se confirma en la información.
-- Opciones de despliegue: librería `ultralytics` (versión 8.4.210 documentada), con torch 2.15.0 y Python 3.12. No se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo de visión.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: muy reducida por el tamaño del modelo (3,1 M de parámetros); no se dispone de cifra oficial, pero es compatible con GPUs de gama baja y con CPU.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) es sobrada; el modelo se entrenó en la GPU de un Apple M4, lo que indica que la inferencia cabe en hardware de portátil.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer actual e incluso en CPU para lotes pequeños.
+- Opciones de despliegue: librería Ultralytics (Python), exportación a formatos soportados por Ultralytics (ONNX, TensorRT, etc., no confirmados en la información disponible); no se documenta soporte nativo en vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; el entrenamiento de 50 épocas sobre 1.513 imágenes en una GPU Apple M4 requirió 90 minutos, lo que sugiere inferencia rápida por imagen en hardware similar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este modelo (YOLO26n-seg afinado) | 3,1 M | Imagen RGB 640 px | mask mAP50 0,478; mAP50-95 0,301 en test | AGPL-3.0 | Hugging Face |
-| YOLO26n-seg preentrenado en COCO | 3,1 M | Imagen RGB 640 px | mask mAP50 0,00 en este dominio sin fine-tuning | AGPL-3.0 (Ultralytics) | Ultralytics |
-| Reglas heurísticas simples (referencia del model card) | no aplica | Imagen RGB | IoU de píxel 0,20 para fisuras | no disponible | no disponible |
+No se dispone de información sobre modelos comparables de segmentación de daño en hormigón armado en la documentación proporcionada. Como referencia interna, el propio modelo se compara con el YOLO26n-seg preentrenado sin fine-tuning (mask mAP50 de 0,00 frente a 0,478), pero no se aportan comparaciones con otras arquitecturas o modelos especializados.
 
-No se han documentado en la información proporcionada otros modelos comparables de segmentación de daño en hormigón armado con métricas publicadas.
+| Modelo | Parámetros | Contexto | mask mAP50 (test) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este modelo (YOLO26n-seg fine-tuned) | 3,1 M | no aplica | 0,478 | AGPL-3.0 | Hugging Face |
+| YOLO26n-seg preentrenado (sin fine-tuning) | 3,1 M | no aplica | 0,00 | AGPL-3.0 (Ultralytics) | Ultralytics |
+| Otros modelos de segmentación de daño | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy desigual por clase: las clases frecuentes (fisura, corrosión) alcanzan AP50 en torno a 0,8, mientras que las clases raras y más severas (desconchón, armadura expuesta, aplastamiento) se quedan en 0,2-0,3.
-- La armadura expuesta no se reconoce de forma fiable: recall 0 en todos los umbrales y confusión sistemática con corrosión (58 % de los casos).
-- Falsas alarmas por confusión con juntas, sombras y bordes: el 57 % de las detecciones sin anotación real son fisuras mal identificadas.
-- Fisuras fragmentadas: en las peores imágenes de validación, las fisuras se cortan en varios trozos distintos de la anotación original.
-- Sobreajuste incipiente: la pérdida de validación se aplana mientras la de entrenamiento sigue bajando, según las curvas documentadas.
-- Sesgo de dominio: entrenado con fotos mayoritariamente en primer plano de estructuras variadas; no cubre imágenes aéreas, térmicas ni nocturnas.
-- No cubre otros materiales (fábrica de ladrillo, acero, madera, asfalto).
-- No permite medir anchos de fisura ni áreas dañadas en metros cuadrados por ausencia de escala en las imágenes.
-- Uso fuera de alcance: no debe usarse para decisiones de seguridad estructural ni de capacidad portante, ni para declarar un elemento seguro (la ausencia de detección no equivale a ausencia de daño).
-- Requiere revisión humana de cada fotografía: el modelo es una herramienta de cribado, no un sustituto del ingeniero.
-- Licencia AGPL-3.0: impone obligaciones de copyleft que pueden afectar a productos comerciales cerrados; requiere revisión legal antes de su integración.
-- Riesgo de alucinación entendido como falsos positivos y falsas alarmas en clases con pocos ejemplos de entrenamiento.
-- No se documentan sesgos demográficos ni de otro tipo, al no tratar personas ni datos personales; cualquier decisión sobre personas queda explícitamente fuera de alcance.
+- Las clases raras (desprendimiento, exposición de armadura, aplastamiento) tienen AP50 bajo (0,22-0,28) y a menudo se confunden entre sí, especialmente con corrosión de armadura; son además las más graves, por lo que el modelo no es fiable para priorizar esos casos sin revisión humana.
+- El modelo puede marcar como fisura elementos que no lo son (juntas, bordes, sombras): 40 de 62 falsos positivos corresponden a fisuras.
+- No debe usarse para decisiones de seguridad estructural ni de capacidad portante, ni para declarar un elemento seguro: la ausencia de detección no implica ausencia de daño.
+- No mide anchos de fisura ni áreas dañadas en m², al no haber escala en las imágenes.
+- Solo aplica a hormigón armado; no es válido para fábrica, acero, madera, asfalto, ni para imágenes aéreas, térmicas o nocturnas.
+- No debe usarse para tomar decisiones sobre personas.
+- La licencia AGPL-3.0 impone obligaciones de copyleft para uso comercial y distribución de derivados; conviene revisar su compatibilidad con el producto o servicio.
+- El modelo se entrenó con un dataset limitado (2.119 fotos, mayoritariamente primeros planos) y muestra signos de sobreajuste (la pérdida de validación se estanca mientras la de entrenamiento sigue bajando), por lo que su generalización a nuevas estructuras e iluminaciones no está garantizada.
+- No se han publicado datos sobre sesgos demográficos ni geográficos del dataset más allá de su origen en datasets públicos.
+- El repositorio tiene 0,0 GB y no se confirma el formato exacto de los pesos; verificar antes de desplegar en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/iaac-maai/day4-group4-rc-damage-segmentation
-- Repositorio de código del grupo: https://github.com/iaac-maai/Group4-day4-assignment
+- Código del proyecto en GitHub: https://github.com/iaac-maai/Group4-day4-assignment
 - Dataset de entrenamiento (Wang, 2026, Mendeley Data): https://doi.org/10.17632/2vkm6k4cfg.1
-- Imagen de predicciones de test: https://huggingface.co/iaac-maai/day4-group4-rc-damage-segmentation/resolve/main/09_test_predictions.png
-- AP por clase en test: https://huggingface.co/iaac-maai/day4-group4-rc-damage-segmentation/resolve/main/08_test_per_class.png
-- Curvas de entrenamiento: https://huggingface.co/iaac-maai/day4-group4-rc-damage-segmentation/resolve/main/04_training_curves.png
-- Matriz de confusión en validación: https://huggingface.co/iaac-maai/day4-group4-rc-damage-segmentation/resolve/main/05_confusion_matrix_val.png
-- Fallos en validación: https://huggingface.co/iaac-maai/day4-group4-rc-damage-segmentation/resolve/main/06_failures_val.png
-- Barrido de umbral: https://huggingface.co/iaac-maai/day4-group4-rc-damage-segmentation/resolve/main/07_threshold_sweep.png
-- Aplicación de ranking en puente: https://huggingface.co/iaac-maai/day4-group4-rc-damage-segmentation/resolve/main/10_application_bridge.png
+- Ultralytics (librería y modelo base YOLO26n-seg): https://github.com/ultralytics/ultralytics

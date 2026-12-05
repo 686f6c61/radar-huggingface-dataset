@@ -2,50 +2,50 @@
 
 ## Resumen
 
-TahiraAbbas/qwen2.5-0.5b-dpo-beta05 es un ajuste fino del modelo Qwen2.5-0.5B publicado en Hugging Face por el usuario TahiraAbbas. Segun las etiquetas del repositorio (`trl`, `dpo`), se trata de un modelo derivado de Qwen2.5-0.5B sometido a un proceso de optimizacion por preferencias humanas mediante DPO (Direct Preference Optimization) usando la libreria TRL. El nombre del repositorio incluye el sufijo "beta05", que sugiere un valor de beta de 0,5 en la configuracion de DPO, aunque este dato no esta confirmado en la model card.
+TahiraAbbas/qwen2.5-0.5b-dpo-beta05 es un ajuste fino del modelo Qwen2.5-0.5B de Alibaba, realizado mediante DPO (Direct Preference Optimization) con LoRA sobre el conjunto de datos trl-lib/ultrafeedback_binarized. Lo desarrolla TahiraAbbas en el contexto de un laboratorio de la Universidad de Gwadar, con el objetivo de alinear un modelo pequeno hacia respuestas mas conversacionales y preferidas por humanos. El resultado es un checkpoint de aproximadamente 494 millones de parametros publicado bajo licencia Apache 2.0.
 
-El modelo base Qwen2.5-0.5B es un transformer decoder-only de 494 millones de parametros desarrollado por Alibaba Qwen, orientado a generacion de texto y conversacion. Este ajuste concreto busca alinear las respuestas del modelo base con preferencias humanas, presumiblemente mejorando la calidad conversacional, la utilidad de las respuestas y la reduccion de salidas no deseadas. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es un experimento de investigacion personal sin validacion comunitaria.
+El modelo parte de la arquitectura Qwen2 de 0.5B, un transformer decoder-only denso, y aplica un entrenamiento de preferencias con beta = 0.5, LoRA con rango 16 y alpha 32 fusionado en los pesos base. Se entrenó durante una epoca sobre 2.000 pares de preferencias, con learning rate 5e-5, batch efectivo de 16 (batch 2 con acumulacion de gradiente 8) y longitud maxima de 512 tokens.
 
-La relevancia de este modelo radica en su tamano reducido (menos de 500 millones de parametros), que lo hace desplegable en hardware muy modesto, combinado con un proceso de alineacion DPO. Sin embargo, la ausencia total de documentacion tecnica, benchmarks, detalles de entrenamiento y licencia explicita limita seriamente su uso en produccion. La model card es la plantilla automatica de Hugging Face sin rellenar.
+Su relevancia es acotada: se trata de un experimento academico de alineamiento, no de un modelo de produccion. Resulta util como referencia para reproducir pipelines DPO sobre modelos pequenos, para estudiar el efecto de beta en la alineacion y como punto de partida para tareas conversacionales ligeras donde el coste computacional es critico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), segun tags del repo |
+| Arquitectura | Transformer decoder-only (Qwen2) |
 | Parametros totales | 494.032.768 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base Qwen2.5-0.5B soporta 32.768 tokens, pero no se confirma en este ajuste) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion GGUF/AWQ no publicada) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-0.5B soporta 32.768 tokens, pero no se confirma para este ajuste) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; admite cuantizacion estandar a 8 y 4 bits via herramientas externas) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a Qwen2, un transformer decoder-only con atencion causal estandar, normalizacion RMSNorm, activacion SwiGLU y embeddings rotatorios (RoPE), tal como se define en la familia Qwen2.5. El modelo base Qwen2.5-0.5B tiene 24 capas, 14 cabezas de atencion y una dimension oculta de 896, aunque estos detalles corresponden al modelo original y no se verifican en la model card de este ajuste.
+El modelo hereda la arquitectura Qwen2 del checkpoint base Qwen2.5-0.5B: un transformer decoder-only denso con atencion por multi-head, normalizacion RMSNorm y activacion SwiGLU. Sobre esa base se aplico un ajuste DPO con LoRA de rango 16 y alpha 32, cuyos adaptadores se fusionaron posteriormente en los pesos del modelo, de modo que el checkpoint publicado no requiere cargar adaptadores por separado.
 
-El entrenamiento especifico de este checkpoint consiste en un ajuste DPO sobre el modelo base, segun los tags `trl` y `dpo`. No se proporciona informacion sobre el dataset de preferencias utilizado, el numero de pasos, la tasa de aprendizaje, el valor exacto de beta, la composicion del dataset ni si hubo etapas previas de SFT. Tampoco se documenta si se congelaron capas o se entreno el modelo completo. La model card no incluye ninguna innovacion tecnica adicional ni detalles sobre decodificacion especulativa, atencion lineal u otras optimizaciones.
+El entrenamiento de preferencias uso 2.000 pares del dataset trl-lib/ultrafeedback_binarized, con beta = 0.5, una epoca, learning rate 5e-5, batch 2 con acumulacion de gradiente 8 y longitud maxima de 512 tokens. No se documentan datos adicionales de preentrenamiento ni de SFT, ni innovaciones tecnicas mas alla del propio pipeline DPO con LoRA. No hay informacion sobre composicion del dataset mas alla de su origen en UltraFeedback binarizado.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en el estilo del modelo base Qwen2.5-0.5B.
-- Conversacion multi-turno, presumiblemente mejorada por el ajuste DPO, aunque sin evaluacion publicada que lo confirme.
-- Razonamiento basico y respuesta a instrucciones, limitado por el tamano de 0,5B parametros.
-- Generacion de codigo simple y explicaciones tecnicas basicas, heredadas del modelo base.
-- Capacidades multilingues heredadas de Qwen2.5 (que soporta varios idiomas), aunque no se confirma en este ajuste.
-- No se documenta soporte de tool calling, function calling, agentes ni modos de pensamiento explicito.
-- No se documenta soporte de vision ni audio.
+- Generacion de texto conversacional: respuestas multi-turno orientadas a preferencias humanas tras el ajuste DPO.
+- Alineamiento de preferencias: el entrenamiento DPO busca favorecer respuestas mas utiles y menos daninas segun el dataset UltraFeedback.
+- Razonamiento basico y respuesta a instrucciones: capacidades heredadas del Qwen2.5-0.5B base, limitadas por el tamano del modelo.
+- Generacion de codigo y matematicas simples: capacidad limitada, propia de un modelo de 0.5B.
+- Soporte de tool calling: no documentado en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado; el contexto de entrenamiento de 512 tokens limita su uso en tareas largas.
+- Capacidades multilingues: no documentadas para este ajuste; dependen del modelo base.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles.
 
 ## Casos de uso
 
-- Prototipado rapido de asistentes conversacionales: el modelo puede desplegarse en una CPU o GPU integrada para validar flujos de chat antes de migrar a modelos mayores, gracias a sus menos de 500 millones de parametros.
-- Experimentacion academica con DPO: sirve como punto de partida para estudiar el efecto de distintos valores de beta en la alineacion de modelos pequenos, dado que el nombre del repositorio sugiere una configuracion concreta de beta.
-- Generacion de texto en dispositivos con recursos limitados: puede ejecutarse en moviles, Raspberry Pi o portatiles sin GPU dedicada usando cuantizacion a 4 bits, aunque no se publican pesos cuantizados oficiales.
-- Filtrado y clasificacion de texto simple: tareas de etiquetado, resumen corto o reescritura de frases donde no se requiere razonamiento profundo.
-- Educacion y demostraciones: util para ensenar conceptos de alineacion y DPO en cursos, ya que el checkpoint es pequeno y el coste de inferencia es minimo.
-- Base para ajustes posteriores: al ser un modelo de 0,5B ya alineado, puede servir como punto de partida para fine-tuning en dominios especificos con presupuesto de computo reducido.
-- Generacion de respuestas en entornos de bajo consumo energetico: adecuado para aplicaciones edge donde el consumo y la latencia importan mas que la calidad absoluta.
+- Experimentacion academica en alineamiento: sirve para reproducir y comparar el efecto de distintos valores de beta en DPO sobre un modelo pequeno, con un coste de entrenamiento minimo.
+- Prototipado de chatbots ligeros: permite desplegar un asistente conversacional basico en entornos con recursos limitados, como demos o entornos de desarrollo.
+- Evaluacion de pipelines DPO: util como checkpoint de referencia para medir el impacto de LoRA fusionado frente a adaptadores separados.
+- Generacion de texto en dispositivos de borde: con 494 millones de parametros, puede ejecutarse en CPU o GPUs de gama baja para tareas de generacion corta.
+- Filtrado y clasificacion de respuestas: puede emplearse como modelo auxiliar para puntuar o reescribir respuestas en pipelines de datos.
+- Educacion e investigacion: material didactico para cursos sobre ajuste fino y alineamiento de LLM, dado su bajo coste y su documentacion de hiperparametros.
 
 ## Benchmarks y rendimiento
 
@@ -53,43 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 1 GB (494M parametros x 2 bytes), mas overhead de activaciones y cache KV.
-- VRAM estimada en cuantizacion 8 bits: aproximadamente 0,5 GB.
-- VRAM estimada en cuantizacion 4 bits: aproximadamente 0,25-0,3 GB.
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM (GTX 1050 Ti, RTX 3050, RTX 4060, etc.); tambien funciona en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna e incluso en GPUs integradas.
-- Opciones de despliegue: transformers (libreria nativa del repo), text-generation-inference (tag `text-generation-inference`), vLLM (compatible con arquitectura Qwen2), llama.cpp/Ollama si se generan pesos GGUF (no publicados oficialmente).
-- Latencia y throughput estimados: no disponibles; por el tamano, se espera una latencia muy baja en GPU y aceptable en CPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en fp16: aproximadamente 1 GB para los pesos (494 millones de parametros), mas overhead de activaciones y cache KV.
+- VRAM estimada en 8 bits: alrededor de 0,5 GB; en 4 bits, alrededor de 0,3 GB.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es mas que suficiente; tambien funciona en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 2 GB de VRAM, e incluso en CPU.
+- Opciones de despliegue: transformers, text-generation-inference (el modelo incluye el tag endpoints_compatible), llama.cpp y Ollama mediante conversion a GGUF, y vLLM para servir en produccion.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera baja latencia en GPU consumer, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| TahiraAbbas/qwen2.5-0.5b-dpo-beta05 | 494M | no disponible | no disponible | Hugging Face, 0 descargas |
-| Qwen/Qwen2.5-0.5B | 494M | 32.768 tokens | Apache 2.0 | Hugging Face, ampliamente usado |
-| Qwen/Qwen2.5-0.5B-Instruct | 494M | 32.768 tokens | Apache 2.0 | Hugging Face, ampliamente usado |
-| HuggingFaceTB/SmolLM2-360M-Instruct | 360M | 8.192 tokens | Apache 2.0 | Hugging Face, con benchmarks publicados |
+| TahiraAbbas/qwen2.5-0.5b-dpo-beta05 | 494 M | no disponible | Apache 2.0 | Ajuste DPO academico sobre Qwen2.5-0.5B |
+| Qwen/Qwen2.5-0.5B | 494 M | 32.768 tokens (segun model card del base) | Apache 2.0 | Modelo base sin alineamiento DPO |
+| Qwen/Qwen2.5-0.5B-Instruct | 494 M | 32.768 tokens (segun model card del base) | Apache 2.0 | Version oficial ajustada con SFT y preferencias |
+| SmolLM2-360M-Instruct | 360 M | 8.192 tokens (segun model card publica) | Apache 2.0 | Alternativa pequena orientada a instrucciones |
 
-El modelo comparado mas directo es Qwen2.5-0.5B-Instruct, que ofrece alineacion oficial, licencia clara y evaluaciones publicadas. SmolLM2-360M-Instruct es una alternativa ligeramente menor con documentacion completa. Este ajuste DPO carece de benchmarks y licencia, por lo que su comparacion objetiva no es posible.
+La comparativa se limita a datos publicos de los modelos base y alternativas; no hay mediciones de rendimiento especificas de este checkpoint.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: la documentacion es la plantilla automatica sin rellenar, lo que impide conocer el dataset de preferencias, hiperparametros y procedencia de los datos.
-- Licencia no especificada: no se puede confirmar si el uso comercial esta permitido; el modelo base Qwen2.5-0.5B es Apache 2.0, pero el ajuste no declara licencia.
-- Riesgo elevado de alucinacion: con 0,5B parametros, la capacidad de razonamiento y factualidad es limitada, y el ajuste DPO no corrige esta limitacion estructural.
-- Sesgos desconocidos: al no documentarse el dataset de preferencias, no se pueden evaluar sesgos de genero, raza, idioma o ideologia introducidos por el ajuste.
-- Idiomas no confirmados: aunque Qwen2.5 soporta multiples idiomas, no se verifica que el ajuste DPO preserve el multilingueismo.
-- Contexto no confirmado: no se especifica si se mantiene la ventana de 32.768 tokens del modelo base.
-- Sin validacion comunitaria: 0 descargas y 0 likes indican que el checkpoint no ha sido probado por terceros.
-- Fecha de creacion futura (2026-11-25): el timestamp del repositorio es posterior a la fecha actual, lo que sugiere un posible error de metadata o un repositorio de prueba.
-- No apto para produccion sin evaluacion previa: la falta de benchmarks y de informacion sobre el entrenamiento desaconseja su uso en sistemas criticos.
+- Modelo de 0.5B: capacidad de razonamiento, conocimiento factual y coherencia limitadas en comparacion con modelos mayores; propenso a errores en tareas complejas.
+- Riesgo de alucinacion: alto en preguntas factuales, especialmente por el tamano reducido y el ajuste sobre solo 2.000 pares.
+- Sesgos: el dataset UltraFeedback puede introducir sesgos de estilo y contenido; no se documenta ninguna mitigacion adicional.
+- Contexto de entrenamiento de 512 tokens: aunque el modelo base soporta contextos mayores, el ajuste DPO se realizo con secuencias cortas, lo que puede degradar el comportamiento en conversaciones largas.
+- Idiomas: no se documenta que idiomas conserva el ajuste; el comportamiento multilingue puede diferir del modelo base.
+- Uso comercial: la licencia Apache 2.0 lo permite, pero al ser un experimento academico sin evaluacion exhaustiva, no se recomienda para produccion sin validacion previa.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de mejora frente al modelo base.
+- Sin soporte documentado de tool calling ni agentes: no debe asumirse su uso en esos escenarios.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/TahiraAbbas/qwen2.5-0.5b-dpo-beta05
-- Modelo base Qwen2.5-0.5B: https://huggingface.co/Qwen/Qwen2.5-0.5B
-- Modelo base Qwen2.5-0.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Libreria TRL (DPO): https://huggingface.co/docs/trl
-- Paper de DPO: https://arxiv.org/abs/2305.18290
-- Calculadora de impacto ambiental citada en la model card: https://mlco2.github.io/impact
-- Paper de Lacoste et al. (2019) citado en la model card: https://arxiv.org/abs/1910.09700
+- Modelo en Hugging Face: https://huggingface.co/TahiraAbbas/qwen2.5-0.5b-dpo-beta05
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
+- Dataset de entrenamiento: https://huggingface.co/datasets/trl-lib/ultrafeedback_binarized
+- Repositorio TRL (DPO): https://github.com/huggingface/trl
+- Paper DPO: https://arxiv.org/abs/2305.18290

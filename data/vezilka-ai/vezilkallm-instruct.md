@@ -2,87 +2,112 @@
 
 ## Resumen
 
-VezilkaLLM-Instruct es un modelo de lenguaje de tipo instructivo publicado por el usuario vezilka-ai en Hugging Face. El identificador interno de arquitectura (`gemma3_text`) y la librería declarada (`transformers`) indican que se trata de un ajuste o derivado de la familia Gemma 3 de Google, concretamente de su variante de texto. El repositorio cuenta con 3.880.263.168 parámetros reales según los pesos en safetensors, lo que lo sitúa en el rango de los modelos compactos de aproximadamente 4.000 millones de parámetros, adecuado para despliegue en hardware de consumo y en entornos de inferencia con recursos limitados.
+VezilkaLLM-Instruct es un modelo de lenguaje conversacional de 3.880 millones de parametros especializado en macedonio, desarrollado por el proyecto "Utilizing AI and National Large Language Models to Advance Macedonian Language Capabilities", coordinado por la Facultad de Informatica e Ingenieria (FCSE) de la Universidad Ss. Cyril and Methodius de Skopje. El modelo parte de VezilkaLLM, un preentrenamiento continuado de Gemma 3 4B sobre texto macedonio, y se afina por instrucciones para funcionar como asistente conversacional.
 
-La model card publicada es prácticamente vacía: solo contiene el nombre del modelo y metadatos mínimos de plantilla, sin descripción, sin datos de entrenamiento, sin benchmarks y sin información sobre licencia o idiomas. Esto limita seriamente cualquier evaluación rigurosa: no hay forma de verificar qué ajuste se ha realizado sobre la base, qué datos se han usado ni qué calidad cabe esperar. El repositorio tampoco registra descargas ni interacciones en el momento de la consulta, lo que sugiere un modelo recién subido y sin validación comunitaria.
+La relevancia del modelo radica en su condicion de modelo fundacional abierto para una lengua de bajos recursos como el macedonio, con una licencia heredada de Gemma que permite uso comercial bajo los terminos de Google. Con 3.880 millones de parametros almacenados en float32, emplea la arquitectura del decodificador de texto de Gemma 3 (`Gemma3ForCausalLM`) y el formato de chat propio de Gemma 3.
 
-A pesar de la escasez de información, la ficha resulta relevante porque documenta un caso típico de modelo derivado de Gemma 3 con pesos publicados pero sin documentación, y porque permite estimar requisitos de hardware y opciones de despliegue a partir del tamaño real de los pesos y de la arquitectura conocida de la familia base. Cualquier uso en producción debería ir precedido de una evaluación propia, dado que no existe evidencia pública de rendimiento.
+El modelo se publico en agosto de 2025 (version 1.0.0) y esta disenado tanto para prototipado e investigacion como para servir de punto de partida para ajustes finos en tareas en macedonio. Su evaluacion se realizo sobre una suite de benchmarks traducidos automaticamente del serbio, lo que condiciona la interpretacion de los resultados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | transformer decoder-only (familia Gemma 3, tag `gemma3_text`) |
-| Parametros totales | 3.880.263.168 |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Gemma 3 text decoder (`Gemma3ForCausalLM`), transformer causal |
+| Parametros totales | 3.880.263.168 (3,88 mil millones) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en el repositorio; al ser compatible con transformers y safetensors, es convertible a GGUF/AWQ/GPTQ con herramientas estandar |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (repo de 15,6 GB) |
+| Tipos de cuantizacion | no disponible (pesos publicados en float32; compatible con cuantizacion estandar de transformers) |
+| Idiomas soportados | Macedonio (mk) |
+| Licencia | Gemma Terms of Use (heredada del modelo base) |
+| Formato de pesos | safetensors (float32) |
 
 ## Arquitectura y entrenamiento
 
-El tag `gemma3_text` y la librería `transformers` apuntan a una arquitectura transformer decoder-only de la familia Gemma 3, en su variante exclusivamente de texto. El número de parámetros (3.880 millones) coincide con el tamaño de la variante de 4B de dicha familia, aunque no se dispone de confirmación oficial por parte del autor. No hay información publicada sobre el proceso de ajuste instructivo: se desconoce si se usó SFT, DPO, RLHF u otra técnica, así como el volumen y la composición del dataset de ajuste.
+El modelo emplea la arquitectura del decodificador de texto de Gemma 3, un transformer causal con 3,88 mil millones de parametros. No se trata de una arquitectura MoE ni hibrida: es un transformer denso estandar implementado mediante la clase `Gemma3ForCausalLM` de la libreria transformers. El modelo base VezilkaLLM se obtuvo mediante preentrenamiento continuado de Gemma 3 4B sobre el corpus `LVSTCK/macedonian-corpus-cleaned-dedup`, segun se detalla en la model card de dicho modelo base.
 
-Tampoco se documentan innovaciones técnicas propias ni modificaciones sobre la arquitectura base. Dado que la model card no incluye ni siquiera una descripción, cualquier afirmación sobre atención, normalización, tokenizador o estrategias de decodificación sería especulativa. La única información verificable es el tamaño de los pesos y la compatibilidad declarada con `transformers` y `text-generation-inference`.
+El ajuste por instrucciones se realizo sobre traducciones al macedonio de UltraChat, un conjunto de dialogos multiturno generados por ChatGPT y publicados bajo licencia MIT. Los datos de entrenamiento combinan `LVSTCK/ultrachat-sft-mk` (16.150 conversaciones traducidas con la API de Google Translate, equivalentes a 33,8 millones de tokens formateados con la plantilla de chat del modelo) y una traduccion de UltraChat realizada por FCSE que no se ha publicado. No se documenta en la informacion disponible el uso de RLHF, DPO ni otras tecnicas de alineacion adicionales, ni innovaciones como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional: el pipeline declarado es `text-generation` y la etiqueta `conversational`, lo que indica un ajuste orientado a diálogo multi-turno.
-- Razonamiento y generación de texto general: capacidades heredadas de la familia base, no verificadas para este ajuste concreto.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` sugiere que puede servirse mediante la infraestructura de Inference Endpoints de Hugging Face.
-- Soporte de tool calling: no disponible (no documentado).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
-- Capacidades multilingües: no disponible (idiomas no declarados).
-- Capacidades especiales (modo thinking, visión, audio): no disponible; el tag `gemma3_text` descarta en principio la torre de visión de otras variantes de Gemma 3, pero no hay confirmación del autor.
+- Generacion de texto en macedonio: respuestas coherentes y gramaticalmente adecuadas en dicha lengua.
+- Conversacion multiturno: soporta el formato de chat de Gemma 3 mediante `apply_chat_template`.
+- Seguimiento de instrucciones: afinado especificamente para responder a instrucciones en macedonio.
+- Respuesta a preguntas: el ejemplo de la model card consulta el capital de Macedonia.
+- Generacion de texto abierta: redaccion y continuacion de texto en macedonio.
+- Punto de partida para ajuste fino: disenado explicitamente como base para tareas especificas en macedonio.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al macedonio segun la model card; no se documenta soporte de otras lenguas.
+- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional autoalojado: con 3.880 millones de parámetros, el modelo puede servirse en una única GPU de consumo y gestionar diálogos multi-turno; es adecuado para prototipos de chatbot donde la privacidad de los datos exige despliegue local, aunque la ausencia de benchmarks obliga a evaluar la calidad antes de exponerlo a usuarios.
-- Generación de texto en pipelines internos: tareas de resumen, reescritura o clasificación mediante prompts pueden ejecutarse con `transformers` o `text-generation-inference`; el tamaño compacto permite throughput razonable en una sola GPU.
-- Base para fine-tuning específico de dominio: al ser un modelo instructivo de ~4B con pesos en safetensors, sirve como punto de partida para ajustes con LoRA o QLoRA en tareas verticales (legal, sanitario, atención al cliente), con coste de entrenamiento moderado.
-- Experimentación académica: útil como baseline de tamaño medio en estudios comparativos de ajuste instructivo, siempre que se documente que la model card original carece de especificaciones.
-- Despliegue en entornos con recursos limitados: cuantizado a 8 o 4 bits, el modelo puede ejecutarse en GPUs de 8-16 GB o incluso en CPU mediante llama.cpp u Ollama tras la conversión a GGUF, lo que facilita demos y entornos de desarrollo sin infraestructura dedicada.
-- Evaluación de modelos derivados sin documentación: el propio caso sirve para ilustrar la necesidad de auditorías propias (evaluación de sesgos, alucinación y calidad) antes de adoptar pesos publicados sin model card.
+- Asistente conversacional en macedonio para investigacion y prototipado: el modelo puede mantener dialogos multiturno usando el formato de chat de Gemma 3, lo que lo hace adecuado para experimentar con interfaces conversacionales en esta lengua de bajos recursos.
+- Generacion de texto en macedonio: redaccion de borradores, resumenes y parafrasis en macedonio, aprovechando el preentrenamiento continuado sobre corpus macedonio.
+- Punto de partida para ajuste fino en tareas macedonias: el modelo esta pensado explicitamente como base para fine-tuning en tareas especificas (clasificacion, extraccion, generacion especializada) dentro del ecosistema macedonio.
+- Respuesta a preguntas sobre conocimiento general en macedonio: util para construir sistemas de FAQ o bases de conocimiento conversacionales en macedonio, con la advertencia de verificar los hechos generados.
+- Educacion y divulgacion en macedonio: generacion de material didactico o explicaciones en macedonio para plataformas educativas, con revision humana obligatoria.
+- Investigacion linguistica y de PLN en lenguas de bajos recursos: el modelo sirve como referencia abierta para estudiar el comportamiento de modelos fundacionales en macedonio y comparar con Gemma 3 4B.
+- Prototipado de asistentes locales: al ser un modelo de 3,88 mil millones de parametros, puede desplegarse en entornos con recursos moderados para pruebas internas antes de una evaluacion de seguridad completa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluacion zero-shot sobre la suite de evaluacion macedonia `LVSTCK/macedonian-llm-eval`, traducida automaticamente del serbio. Se reporta exactitud con error estandar.
+
+| Benchmark | VezilkaLLM | gemma-3-4b-it | VezilkaLLM-Instruct |
+|---|---|---|---|
+| ARC Easy | **0,5324** ± 0,0102 | 0,4638 ± 0,0102 | 0,5055 ± 0,0103 |
+| ARC Challenge | 0,3072 ± 0,0135 | 0,2867 ± 0,0132 | **0,3183** ± 0,0136 |
+| BoolQ | 0,7333 ± 0,0077 | **0,8070** ± 0,0069 | 0,7333 ± 0,0077 |
+| HellaSwag | 0,4139 ± 0,0049 | 0,3751 ± 0,0048 | **0,4212** ± 0,0049 |
+| OpenBookQA | 0,2660 ± 0,0198 | 0,2600 ± 0,0196 | **0,2980** ± 0,0205 |
+| PIQA | **0,6529** ± 0,0111 | 0,5832 ± 0,0115 | 0,6485 ± 0,0111 |
+| WinoGrande | **0,5975** ± 0,0138 | 0,5596 ± 0,0140 | 0,5777 ± 0,0139 |
+
+Segun la model card, estos benchmarks miden conocimiento y razonamiento a traves de probabilidades de respuesta y no miden la calidad del seguimiento de instrucciones. La suite fue traducida automaticamente, por lo que las puntuaciones incluyen ruido de traduccion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 7,8 GB solo para pesos, más overhead de KV cache y activaciones; en la práctica, 10-12 GB para contextos moderados.
-- VRAM estimada en cuantización INT8: en torno a 4 GB para pesos; 6-8 GB con overhead.
-- VRAM estimada en cuantización INT4 (GGUF Q4): en torno a 2,5-3 GB para pesos; viable en GPUs de 6-8 GB.
-- GPUs recomendadas: A100 o H100 para serving de alta concurrencia en precisión completa; RTX 4090, RTX 3090 o L40S para inferencia FP16 de una sola instancia; RTX 4060 Ti 16 GB o RTX 3060 12 GB para cuantizaciones.
-- Cabe en GPU de consumo: sí, en FP16 en tarjetas de 12 GB o más, y en cuantizaciones INT4/INT8 en tarjetas de 6-8 GB.
-- Opciones de despliegue: `transformers` (referencia), `text-generation-inference` (tag `endpoints_compatible`), vLLM tras verificar compatibilidad con la arquitectura Gemma 3, llama.cpp/Ollama previa conversión a GGUF, y Hugging Face Inference Endpoints.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: los pesos se publican en float32 (aproximadamente 15,5 GB), por lo que la inferencia en precision completa requiere del orden de 16 GB o mas de VRAM. Con cuantizacion a bfloat16 o float16 se reduce a unos 8 GB; con cuantizaciones de 8 bits o 4 bits, a unos 4-2 GB, aunque estos valores son estimaciones y no estan documentados en la informacion proporcionada.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, una GPU con 16 GB o mas (por ejemplo, A100, H100 o RTX 4090) permite inferencia en precision completa; GPUs consumer de 8-12 GB podrian servir con cuantizacion.
+- Cabe en GPU consumer: si, con cuantizacion, en GPUs de 8 GB o mas; en precision float32 requiere GPUs de gama alta con 16 GB o mas.
+- Opciones de despliegue: transformers (documentado en la model card), text-generation-inference (etiqueta `text-generation-inference` en el repo) y endpoints compatibles. Otras opciones como vLLM, llama.cpp u Ollama no estan documentadas en la informacion proporcionada.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Idiomas | Rendimiento (media benchmarks macedonios) |
 |---|---|---|---|---|---|
-| VezilkaLLM-Instruct | 3,88B | no disponible | no disponible | Hugging Face, sin descargas registradas | Model card vacía, sin benchmarks |
-| Gemma 3 4B Instruct (Google) | ~4B | no disponible en esta ficha | licencia Gemma | Hugging Face, ampliamente distribuido | Modelo base de referencia de la misma familia |
-| Qwen2.5 3B Instruct | ~3B | no disponible en esta ficha | Apache 2.0 | Hugging Face | Alternativa de tamaño similar con licencia permisiva |
-| Llama 3.2 3B Instruct | ~3B | no disponible en esta ficha | licencia Llama | Hugging Face | Alternativa de tamaño similar con ecosistema amplio |
+| VezilkaLLM-Instruct | 3,88 mil millones | no disponible | Gemma Terms of Use | Macedonio | Ver tabla de benchmarks |
+| VezilkaLLM (base) | 3,88 mil millones | no disponible | Gemma Terms of Use | Macedonio | Ligeramente superior en ARC Easy, BoolQ, PIQA y WinoGrande; inferior en ARC Challenge, HellaSwag y OpenBookQA |
+| Gemma 3 4B IT | ~4 mil millones | no disponible | Gemma Terms of Use | Multilingue | Inferior en la mayoria de benchmarks macedonios; superior en BoolQ (0,8070) |
 
-La comparación cuantitativa de rendimiento no es posible: no hay benchmarks publicados para VezilkaLLM-Instruct, y los datos de contexto y licencia de las alternativas deben consultarse en sus respectivas fichas oficiales.
+La comparativa se limita a los modelos incluidos en la evaluacion de la model card. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card prácticamente vacía: no hay información sobre datos de entrenamiento, proceso de ajuste ni evaluación, lo que impide verificar la calidad y la procedencia del modelo.
-- Licencia no declarada: no se puede confirmar si el uso comercial está permitido; al derivar presumiblemente de Gemma 3, podrían aplicar los términos de la licencia Gemma, pero esto no está confirmado por el autor.
-- Idiomas no declarados: no se puede garantizar un rendimiento multilingüe ni siquiera en castellano.
-- Longitud de contexto desconocida: no se puede planificar su uso en tareas de contexto largo sin medirla empíricamente.
-- Riesgo de alucinación y sesgos: inherente a los modelos de lenguaje de este tamaño y no evaluado para este ajuste concreto; sin benchmarks ni auditorías publicadas.
-- Sin validación comunitaria: cero descargas y cero interacciones en el momento de la consulta, lo que implica ausencia de retroalimentación de terceros.
-- Repositorio de 15,6 GB para 3,88B de parámetros: el tamaño es coherente con pesos en FP16 más posibles ficheros adicionales, pero conviene revisar el contenido antes de descargar.
-- Para producción: se recomienda realizar una evaluación propia de calidad, sesgos y robustez, y confirmar la licencia con el autor antes de cualquier despliegue comercial.
+- No se ha publicado ninguna evaluacion de seguridad del modelo, que puede producir texto falso, ofensivo o danino.
+- El modelo puede afirmar hechos incorrectos con fluidez; su salida debe verificarse antes de confiar en ella.
+- La suite de evaluacion fue traducida automaticamente, por lo que las puntuaciones incluyen ruido de traduccion y no miden la generacion abierta.
+- Mas del 86 % del corpus de preentrenamiento del modelo base proviene de rastreos web, por lo que puede reproducir estereotipos y sesgos del texto macedonio de la web sobre genero, etnia, religion y politica.
+- Los datos de instrucciones fueron generados por ChatGPT y traducidos en parte por traduccion automatica, por lo que el modelo puede reproducir sesgos del generador y errores o frases poco idiomaticas de la traduccion.
+- El modelo no debe usarse para decisiones que afecten a la salud, situacion legal, finanzas o acceso a servicios de las personas sin revision humana.
+- No debe desplegarse publicamente sin una evaluacion de seguridad para el contexto de uso previsto.
+- Queda fuera de alcance cualquier uso prohibido por la Politica de Usos Prohibidos de Gemma.
+- La licencia Gemma Terms of Use impone restricciones y obligaciones para uso comercial que deben revisarse antes de produccion.
+- El soporte linguistico se limita al macedonio; no se documenta calidad en otras lenguas.
+- La longitud de contexto no esta documentada en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/vezilka-ai/VezilkaLLM-Instruct
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/vezilka-ai/VezilkaLLM-Instruct
+- Modelo base VezilkaLLM: https://huggingface.co/vezilka-ai/VezilkaLLM
+- Gemma 3 4B PT: https://huggingface.co/google/gemma-3-4b-pt
+- Gemma 3 4B IT: https://huggingface.co/google/gemma-3-4b-it
+- Dataset de ajuste: https://huggingface.co/datasets/LVSTCK/ultrachat-sft-mk
+- Dataset de preentrenamiento: https://huggingface.co/datasets/LVSTCK/macedonian-corpus-cleaned-dedup
+- Suite de evaluacion macedonia: https://huggingface.co/datasets/LVSTCK/macedonian-llm-eval
+- UltraChat original: https://huggingface.co/datasets/stingning/ultrachat
+- Terminos de licencia Gemma: https://ai.google.dev/gemma/terms
+- Politica de usos prohibidos de Gemma: https://ai.google.dev/gemma/prohibited_use_policy
+- Contacto: contact@finki.ukim.mk

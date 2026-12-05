@@ -2,121 +2,103 @@
 
 ## Resumen
 
-munku (𒁵𒄩) es un ajuste fino del modelo multimodal google/gemma-4-31B-it, desarrollado por el usuario plantwaterer, orientado especificamente a la toma de decisiones y a preguntas de opcion multiple. Se trata de un modelo de 31.273.088.876 parametros (31,3 mil millones) que hereda la arquitectura de Gemma 4 y anade una cabeza de clasificacion propia sobre la ultima capa, construida a partir de un ajuste anterior del mismo autor (plantwaterer/eshbar-lulilla), que a su vez deriva de plantwaterer/liquamen.
+munku (𒁵𒄩) es un modelo de lenguaje de 31.273.088.876 parámetros desarrollado por el usuario plantwaterer, publicado en Hugging Face bajo licencia Apache-2.0. Se trata de un merge por promedio aritmético (0,50/0,50 en fp32) de dos modelos: por un lado, plantwaterer/eshbar-lulilla; por otro, un fine-tune completo (FS1F) inicializado desde google/gemma-4-31B-it con el vision tower congelado. El modelo está especializado en toma de decisiones y preguntas de opción múltiple, y se distribuye junto con un motor de inferencia propio (`munku:Engine`) que se ejecuta en proceso desde el propio repositorio.
 
-El modelo resuelve el problema de seleccionar respuestas entre opciones discretas (letras de opcion multiple y decisiones binarias si/no) con un motor de inferencia propio denominado `munku:Engine`, empaquetado en el propio repositorio y verificado por hashes MD5 en `PINS.json`. Incorpora ademas un "knowledge store" y una ruta de respuestas ejecutadas (generacion de pequenos programas Python evaluados por un ejecutor de aritmetica exacta), aunque en la configuracion publicada (`--option route=off`) estas rutas estan desactivadas y todas las respuestas provienen de la primera pasada del modelo.
+El modelo resuelve el problema de la evaluación fiable en tareas de decisión (choice entre opciones, preguntas sí/no, razonamiento sobre conocimiento factual) mediante un pipeline específico: atención de documento empaquetada, promedio de la respuesta sobre 4 órdenes de opciones, softmax de logits de letra con temperatura ajustada (T = 1,2786) y una posterior de Laplace integrada para decisiones binarias. Según la model card, alcanza la puntuación completa 71,25 en el Decision Index 0.4.1 (posición 11 de 345 modelos), con 71,10 en el suite público.
 
-Su relevancia actual radica en que reporta una puntuacion de 71,10 en el Decision Index 0.3 (autoevaluada), y en que demuestra un patron de despliegue poco habitual: un motor de inferencia in-process con atencion empaquetada por documento, promedio sobre cuatro ordenes de opciones y calibracion de temperatura (T = 1,2786) para la softmax de los logits de letra. La licencia declarada es Apache-2.0, si bien el modelo arrastra datos de entrenamiento con terminos no comerciales (detallados mas abajo), lo que matiza su uso comercial real.
+Es relevante ahora porque introduce un patrón poco habitual: el modelo no se usa con `transformers` de forma convencional, sino a través de un engine propio con ficheros fijados por MD5 en `PINS.json` y verificados al cargar. Además, incorpora componentes de terceros (un ejecutor derivado de LOOM y una tabla de conocimiento con licencia CC BY-SA 4.0), lo que condiciona su uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base google/gemma-4-31B-it) con cabeza de decision propia sobre la ultima capa |
-| Parametros totales | 31.273.088.876 (31,3 mil millones) |
-| Parametros activos | no disponible (no se declara como MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (la model card solo describe inferencia en bf16) |
+| Arquitectura | Transformer multimodal (image-text-to-text) basado en Gemma 4, con capas de atención completa bidireccional y capas locales causales de 1.024 tokens |
+| Parametros totales | 31.273.088.876 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (capas locales de 1.024 tokens; contexto global no especificado) |
+| Tipos de cuantizacion | no disponible (pesos en bf16; no se documentan GGUF ni otras cuantizaciones) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (con datos de entrenamiento no comerciales, ver limitaciones) |
+| Licencia | Apache-2.0 (pesos y código del repositorio) |
 | Formato de pesos | safetensors |
-| Modelo base | google/gemma-4-31B-it |
-| Precisión de inferencia | bf16 (pesos: 62 GB) |
-| Tamano del repositorio | 62,7 GB |
-| Pipeline declarado | text-generation (tags: image-text-to-text, multiple-choice, decision-making) |
-| Hardware minimo | 1 GPU con al menos 75 GB (cabe en una RTX PRO 6000 de 96 GB) |
 
 ## Arquitectura y entrenamiento
 
-munku parte de google/gemma-4-31B-it, un transformer multimodal (image-text-to-text) de 31,3 mil millones de parametros, y le superpone una cabeza de decision propia entrenada sobre la ultima capa. El ajuste se construye en cadena sobre plantwaterer/eshbar-lulilla, que a su vez continua plantwaterer/liquamen; los datos, licencias y atribuciones de esas dos fichas se heredan. La inferencia usa atencion empaquetada por documento: las capas de atencion completa son bidireccionales dentro de un mismo prompt, mientras que las capas de ventana deslizante permanecen causales. Para peticiones por debajo de un limite de longitud, la respuesta se promedia sobre cuatro ordenes distintos de las opciones, lo que reduce la sensibilidad al orden de presentacion.
+munku es un merge por promedio igual (0,50/0,50, en fp32 sobre todos los tensores) de plantwaterer/eshbar-lulilla y un fine-tune completo denominado FS1F, inicializado desde google/gemma-4-31B-it (revisión `842da3794eaa0b77d5f08bae87a17459d91ff475`) con el vision tower congelado. La arquitectura subyacente es la de Gemma 4 31B: un transformer multimodal con capas de atención completa bidireccional dentro de un prompt y capas de ventana deslizante causales de 1.024 tokens. El entrenamiento de FS1F consistió en 6.011 actualizaciones con batch global 64, equivalentes a una pasada sobre 384.663 preguntas (`pack_tokens = 8.192`, semilla 0), con AdamW fusionado en fp32 (betas 0,9/0,95, weight_decay 0,0, clip 1,0), LR pico 2,5e-6, warmup de 100 pasos y decaimiento coseno hasta 0,1 del pico.
 
-El entrenamiento anadido para este modelo emplea 384.663 preguntas de decision, compuestas por la mezcla de eshbar-lulilla (que incluye las fuentes de liquamen), anadidos y preguntas sinteticas generadas por el autor. Entre las fuentes destacan: matematicas (DeepMind Mathematics Dataset regenerado con su propio generador, AQuA-RAT y MATH en splits de entrenamiento), medicina y logica (MedQA, FOLIO), preguntas de ciencia (SuperGPQA, con claves de respuesta verificadas mediante Qwen3-32B) y herramientas (Toucan-1.5M, esquemas MCP con preguntas y trayectorias). Tambien se incluyen conjuntos de inferencia de lenguaje natural y analisis del discurso (ANLI, AmericasNLI, x-stance, Amazon Multilingual Counterfactual Dataset, DISRPT, MultiRC, NLI4CT, VAST, entre otros). La calibracion de salida es explicita: softmax sobre los logits de letra a una temperatura ajustada T = 1,2786 para opciones ordinarias, y una posterior de Laplace integrada para decisiones binarias si/no.
+La innovación técnica principal no está en el entrenamiento sino en el motor de inferencia: `munku:Engine` se ejecuta en proceso desde el repositorio, con ficheros de engine, head, store y executor fijados por MD5 en `PINS.json` y comprobados al cargar. La inferencia usa bf16, atención de documento empaquetada y, para peticiones bajo un límite de longitud, promedia la respuesta sobre 4 órdenes de opciones. Las elecciones ordinarias usan el softmax de los logits de letra a temperatura T = 1,2786; las decisiones sí/no usan una posterior de Laplace integrada. El knowledge store y la ruta de respuestas ejecutadas (un store de estadísticas por país y un ejecutor de aritmética exacta escrito en Python) están desactivados en este modelo (`--option route=off`), de modo que toda respuesta proviene de la primera pasada. El entrenamiento de FS1F usó soft targets de eshbar-lulilla con peso 0,15 en 281.765 filas, soft targets de XiaomiMiMo/MiMo-V2.6-Pro-RL (MIT) en 5.354 filas (5.000 ítems PubMedQA con etiquetas artificiales y 354 ítems sintéticos de creencia) y claves de respuesta de SuperGPQA verificadas con Qwen/Qwen3-32B (Apache-2.0).
 
 ## Capacidades
 
-- Generacion de texto conversacional y respuesta a preguntas en formato abierto y de opcion multiple.
-- Toma de decisiones discretas: seleccion de la letra correcta entre opciones y decisiones binarias si/no con calibracion probabilistica.
-- Razonamiento matematico basico y de nivel competicion, entrenado con AQuA-RAT, MATH y el DeepMind Mathematics Dataset.
-- Razonamiento logico y de sentido comun (FOLIO) y preguntas de medicina (MedQA).
-- Preguntas de ciencia de nivel avanzado (SuperGPQA).
-- Capacidades multimodales heredadas del modelo base (tag image-text-to-text), aunque la model card no detalla su uso.
-- Soporte de tool calling / function calling a traves de los esquemas MCP de Toucan-1.5M presentes en el entrenamiento.
-- Ruta opcional de respuestas ejecutadas: el modelo puede escribir una funcion Python corta que un ejecutor de aritmetica exacta (derivado de LOOM) evalua; desactivada por defecto en la configuracion publicada.
-- Knowledge store opcional con estadisticas a nivel de pais (tabla `store_table.json`); desactivado en la configuracion publicada.
-- Multilingue parcial por herencia del modelo base y de conjuntos como AmericasNLI, x-stance o el Amazon Multilingual Counterfactual Dataset; el conjunto exacto de idiomas no esta declarado.
+- Generación de texto y razonamiento sobre preguntas de opción múltiple y decisiones binarias (sí/no).
+- Toma de decisiones con calibración específica: softmax de logits a temperatura fija y posterior de Laplace para binarias.
+- Procesamiento de imagen y texto (pipeline image-text-to-text; vision tower congelado durante el fine-tune).
+- Respuesta promediada sobre 4 órdenes de opciones para peticiones cortas, lo que reduce la sensibilidad al orden.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Capacidad especial: knowledge store y ejecutor de aritmética exacta presentes en el engine pero desactivados en este modelo.
 
 ## Casos de uso
 
-- Evaluacion automatizada de opciones multiple en entornos de benchmark: el modelo esta disenado para emitir la letra de la opcion correcta con una softmax calibrada a temperatura fija, lo que permite integrarlo en pipelines de evaluacion tipo Decision Index sin postprocesado adicional.
-- Clasificacion binaria si/no con incertidumbre cuantificada: la posterior de Laplace integrada sobre decisiones binarias permite obtener una probabilidad calibrada, util en sistemas de moderacion de contenido o triaje donde se necesita un umbral de confianza explicito.
-- Asistencia en razonamiento matematico y logico: gracias al entrenamiento con MATH, AQuA-RAT y FOLIO, puede emplearse como componente de verificacion en tutores automaticos o en la generacion de soluciones paso a paso para problemas de nivel escolar y competicion.
-- Preguntas de ciencia y medicina para formacion: el entrenamiento con SuperGPQA y MedQA lo hace adecuado para generar preguntas de practica y respuestas razonadas en plataformas educativas, siempre con supervision humana dada la sensibilidad del dominio medico.
-- Seleccion de herramientas en agentes: los esquemas MCP de Toucan-1.5M permiten usar el modelo para decidir que herramienta invocar ante una peticion, integrandolo como planificador en arquitecturas de agentes con tool calling.
-- Analisis de discurso y argumentacion: la inclusion de x-stance, ANLI, DISRPT y MultiRC lo habilita para tareas de inferencia de lenguaje natural, deteccion de postura y clasificacion de relaciones discursivas en textos multilingues.
-- Despliegue en una unica GPU de 96 GB: con 62 GB de pesos en bf16 y latencias medianas de 192-291 ms por peticion, encaja en escenarios de inferencia interactiva de baja concurrencia sobre una RTX PRO 6000 Blackwell.
-- Ejecucion de calculos verificables (ruta opcional): si se activa la ruta de respuestas ejecutadas, el modelo puede resolver preguntas numericas generando codigo Python evaluado por un ejecutor de aritmetica exacta, lo que reduce errores de calculo en dominios como estadistica o finanzas.
+- Evaluación automática de exámenes tipo test: el modelo está entrenado y calibrado para responder preguntas de opción múltiple (SuperGPQA, PubMedQA), promediando sobre 4 órdenes de opciones, lo que lo hace adecuado para corregir o generar respuestas en bancos de preguntas académicas.
+- Clasificación y triaje de decisiones binarias: la posterior de Laplace integrada permite obtener decisiones sí/no con incertidumbre cuantificada, útil en flujos de aprobación o verificación.
+- Investigación sobre calibración de modelos: el repositorio documenta temperatura, posterior y promedio de órdenes, lo que facilita reproducir y auditar experimentos de calibración en decisiones.
+- Preguntas sobre conocimiento factual estructurado: aunque el store está desactivado, el modelo conserva capacidad de responder preguntas factuales de la primera pasada, útil para tareas de QA sin necesidad de ejecución de código.
+- Análisis de documentos con imagen y texto: al mantener el vision tower de Gemma 4, puede procesar entradas multimodales en tareas de decisión sobre contenido visual.
+- Benchmarking interno de modelos de decisión: sirve como referencia reproducible (con `PINS.json` y engine propio) para comparar contra otros modelos del Decision Index en el mismo pipeline.
+- Prototipado de pipelines de decisión con verificación de integridad: la comprobación MD5 de ficheros al cargar permite desplegar el modelo en entornos donde se exige trazabilidad de artefactos.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| Decision Index 0.3 (public score) | 71,10 | Autoevaluado por el autor; ejecutado con la ruta de respuestas activada |
-| Preguntas enrutadas | 0 de 3.490 produjeron un programa usable | La ruta de respuestas no cambio ninguna respuesta en la ejecucion publica |
+| Benchmark | munku | eshbar-lulilla | Fine-tune FS1F solo |
+|---|---|---|---|
+| Decision Index 0.4.1, Full score | 71,25 (rank 11) | 70,30 | no disponible |
+| Decision Index, same-skill | 67,40 (rank 11) | no disponible | no disponible |
+| Decision Index, new-domain | 60,57 (rank 12) | no disponible | no disponible |
+| Public suite score | 71,10 (rank 24, self-run) | 70,27 | no disponible |
+| Prefijo público fijo (31.198 filas) | 71,34 | 70,39 | 70,50 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Tampoco se ofrece comparacion con modelos de referencia en la model card.
-
-Datos de latencia declarados (una RTX PRO 6000 Blackwell, 1.000 peticiones, una a la vez, con `--option route=off`):
-
-| Metrica | Muestra publica (1.000 filas) | Muestra reservada (1.000 preguntas) |
-|---|---|---|
-| Mediana | 291 ms | 192 ms |
-| Media | 652 ms | 267 ms |
-| p80 | 871 ms | 292 ms |
-| p95 | 1.848 ms | no disponible |
-
-La carga del modelo y el calentamiento (hasta unos tres minutos) no estan incluidos en estas cifras.
+Datos de latencia (una RTX PRO 6000 Blackwell, muestra de 1.000 peticiones, una a la vez, `--option route=off`): mediana 291 ms, media 652 ms, p80 871 ms, p95 1.848 ms. En una segunda muestra de 1.000 preguntas retenidas: mediana 192 ms, media 267 ms, p80 292 ms. No se incluyen carga del modelo ni warm-up (hasta unos tres minutos).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 62 GB para los pesos en bf16; la model card recomienda una GPU con al menos 75 GB.
-- GPU recomendadas: una RTX PRO 6000 (96 GB) es el hardware de referencia declarado; cabe en GPUs profesionales de 80 GB o mas (A100 80 GB, H100 80 GB) siempre que se valide el margen de memoria para el contexto y el ejecutor.
-- No cabe en GPUs de consumo (RTX 4090 de 24 GB, RTX 3090 de 24 GB) en bf16; no se documentan variantes cuantizadas.
-- Opciones de despliegue: motor propio `munku:Engine` in-process, invocado mediante `python -m decision_index run --engine munku:Engine --option model="$REPO" --option route=off --compact --out runs/munku`; requiere descargar el repositorio completo con `huggingface_hub.snapshot_download` y anadir su ruta a `PYTHONPATH`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- El kernel del ejecutor se distribuye precompilado para arquitecturas sm_75 a sm_120.
-- Latencia y throughput: mediana de 192-291 ms por peticion en una RTX PRO 6000 Blackwell, con una peticion a la vez; el throughput concurrente no esta documentado.
+- VRAM estimada para inferencia: al menos 75 GB en bf16 (pesos de 62 GB).
+- GPU recomendadas: una RTX PRO 6000 (96 GB) es suficiente; cabe en una única GPU de 80 GB o superior (A100 80 GB, H100 80 GB) siempre que se cumpla el mínimo de 75 GB.
+- Consumer GPU: no cabe en ninguna GPU de consumo actual (RTX 4090 24 GB, RTX 5090 32 GB) en bf16.
+- Opciones de despliegue: el motor propio `munku:Engine` del repositorio, invocado mediante `python -m decision_index run --engine munku:Engine`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: mediana 291 ms y p95 1.848 ms en la muestra pública de 1.000 peticiones; el ejecutor incluye kernel precompilado para sm_75 a sm_120.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Decision Index Full | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| munku (plantwaterer) | 31,3 mil millones | no disponible | Ajuste de decision sobre Gemma 4, motor propio | Apache-2.0 (con datos no comerciales) | Hugging Face, 0 descargas |
-| google/gemma-4-31B-it | 31,3 mil millones (heredado) | no disponible | Modelo base multimodal instruction-tuned | Terminos de Gemma (no disponibles en la informacion) | Hugging Face |
-| plantwaterer/eshbar-lulilla | no disponible | no disponible | Ajuste predecesor del mismo autor | Apache-2.0 (heredada) | Hugging Face |
-| Qwen3-32B | 32 mil millones | no disponible | LLM denso de uso general | Apache-2.0 | Hugging Face |
+| munku | 31,27 B | no disponible | 71,25 | Apache-2.0 | Hugging Face |
+| plantwaterer/eshbar-lulilla | no disponible | no disponible | 70,30 | no disponible | Hugging Face |
+| google/gemma-4-31B-it | 31 B (aprox.) | no disponible | no disponible (base sin ajuste) | no disponible | Hugging Face |
+| XiaomiMiMo/MiMo-V2.6-Pro-RL | no disponible | no disponible | no disponible | MIT | Hugging Face |
 
-La comparacion con alternativas de la misma categoria (modelos de decision o de opcion multiple de ~30B) no esta disponible en la informacion proporcionada; solo se documenta la relacion con el modelo base y con el predecesor directo del autor.
+No se dispone de datos de benchmarks de MMLU, HumanEval o GSM8K en la información proporcionada para establecer comparaciones adicionales.
 
 ## Limitaciones y advertencias
 
-- La puntuacion de 71,10 en Decision Index 0.3 es autoevaluada por el autor y no ha sido replicada de forma independiente.
-- La ruta de respuestas ejecutadas y el knowledge store estan desactivados en la configuracion publicada; en la ejecucion publica con la ruta activada, 0 de 3.490 preguntas enrutadas generaron un programa usable y el store no respondio ninguna, por lo que su utilidad practica no esta demostrada.
-- La licencia declarada es Apache-2.0, pero los datos de entrenamiento incluyen fuentes con terminos no comerciales (ANLI CC BY-NC 4.0, AmericasNLI CC BY-SA 4.0, x-stance CC BY-NC 4.0, Amazon Multilingual Counterfactual Dataset CC BY-NC 4.0, Potsdam Commentary Corpus CC BY-NC-SA, Russian RST Treebank 1.0 CC BY-NC-SA 4.0, Persian RST corpus CC BY-NC, pasajes de MS MARCO en RAGTruth con uso limitado a investigacion no comercial) y fuentes sin licencia declarada (ACOS, MultiRC, NLI4CT, VAST, SciDTB y varios treebanks de DISRPT). El uso comercial puede requerir revision legal adicional.
-- CSTNews se distribuye solo para fines de investigacion.
-- El modelo hereda los sesgos y riesgos de alucinacion de Gemma 4 y de los conjuntos de entrenamiento; no se documentan evaluaciones de sesgo ni de seguridad.
-- No se documentan longitudes de contexto, idiomas soportados ni opciones de cuantizacion, lo que dificulta planificar despliegues con requisitos especificos.
-- El despliegue esta atado a un motor propietario (`munku:Engine`) con ficheros verificados por MD5; no hay soporte documentado para runtimes estandar como vLLM o llama.cpp.
-- El calentamiento puede tardar hasta unos tres minutos, lo que afecta a despliegues con arranque en frio.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion de la comunidad.
-- La model card esta redactada en ingles y no proporciona informacion sobre sesgos, evaluaciones de seguridad ni limitaciones de idioma.
+- El modelo requiere un motor propio (`munku:Engine`) y no se puede cargar con `transformers` de forma estándar; el flujo de uso está acoplado a `decision_index` y a `PINS.json`.
+- El knowledge store y la ruta de respuestas ejecutadas están desactivados: toda respuesta proviene de la primera pasada, sin verificación aritmética ni consulta a la tabla de estadísticas.
+- El promedio de respuestas sobre 4 órdenes de opciones solo se aplica a peticiones bajo un límite de longitud; no se especifica el límite exacto.
+- El vision tower quedó congelado durante el fine-tune, por lo que las capacidades visuales no se han ajustado específicamente.
+- Riesgo de alucinación: no se documentan evaluaciones de factualidad fuera del suite de decisión; el modelo está optimizado para opción múltiple, no para generación abierta verificada.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Idiomas soportados: no disponible; no se documenta cobertura multilingüe.
+- Restricciones de licencia: los pesos y el código son Apache-2.0, pero `store_table.json` es CC BY-SA 4.0 (con datos de Our World in Data CC BY 4.0 y V-Dem CC BY-SA 4.0) y el ejecutor deriva de LOOM (Apache-2.0, modificado); es necesario conservar atribuciones y avisos.
+- Para producción: se exige una GPU de al menos 75 GB, lo que descarta hardware de consumo; la carga y el warm-up pueden tardar hasta unos tres minutos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/plantwaterer/munku
-- Modelo predecesor: https://huggingface.co/plantwaterer/eshbar-lulilla
-- Modelo antecesor: https://huggingface.co/plantwaterer/liquamen
-- Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Kit de evaluacion Decision Index: https://huggingface.co/apolinario/decision-index
-- Ejecutor LOOM (derivado, Apache-2.0): https://github.com/mkturkcan/Loom
-- Dataset SuperGPQA: https://huggingface.co/datasets/m-a-p/SuperGPQA
-- Dataset Toucan-1.5M: https://huggingface.co/datasets/Agent-Ark/Toucan-1.5M
-- Modelo Qwen3-32B (verificacion de claves de SuperGPQA): https://huggingface.co/Qwen/Qwen3-32B
+- Modelo base eshbar-lulilla: https://huggingface.co/plantwaterer/eshbar-lulilla
+- Modelo base Gemma 4 31B: https://huggingface.co/google/gemma-4-31B-it
+- Modelo base haimation: https://huggingface.co/plantwaterer/haimation
+- Soft targets MiMo-V2.6-Pro-RL: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Pro-RL
+- Verificador Qwen3-32B: https://huggingface.co/Qwen/Qwen3-32B
+- Board Decision Index: https://huggingface.co/spaces/multimodalart/jev-decision-index
+- Kit decision-index: apolinario/decision-index (commit 9eb2dbe2a358004c8782c66e40a83ac07b953fec)
+- Ejecutor LOOM: https://github.com/mkturkcan/Loom

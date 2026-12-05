@@ -2,127 +2,115 @@
 
 ## Resumen
 
-maya-twin-2b es un ajuste fino del modelo denso Qwen3.5-2B de Alibaba Cloud (equipo Qwen), publicado por MayaFdn (Aaron Astley) el 24 de octubre de 2026 bajo licencia Apache-2.0. Se distribuye como un único archivo GGUF cuantizado en Q4_K_M de 1.312.164.448 bytes (1,3 GB de repositorio), con 1.942.653.248 parámetros en los pesos originales en safetensors. Sobre la base se aplicó un adaptador LoRA en todas las capas, posteriormente fusionado en los pesos y cuantizado; el resultado es un modelo de 2B orientado específicamente a llamadas a herramientas y a seis formatos proactivos en formato JSON.
+Maya-twin-2b es un modelo de lenguaje de 1.942 millones de parametros derivado de Qwen3.5-2B mediante un adaptador LoRA de rango 16 fusionado en los pesos y posteriormente cuantizado a Q4_K_M. Lo desarrolla la Maya Foundation como motor del asistente de voz que planea integrar en su aplicacion movil; su funcion principal es la emision de llamadas a herramientas (tool calling) sobre las aplicaciones conectadas del usuario: agenda, cartera, recordatorios, mensajes, correo, calendario y lectura de paginas web.
 
-El modelo no pretende competir en capacidades generales: está diseñado como el motor previsto del asistente de voz on-device de la app Maya, con una ventana de contexto de 8.192 tokens, plantilla de chat propia incluida en el GGUF, modo de razonamiento desactivado y decodificación greedy (temperatura 0, repeat_penalty 1). Su entrenamiento se hizo con 6.544 conversaciones sintéticas (4.694 de tool calling y 1.850 proactivas con respuestas calculadas por código), durante 2 épocas.
+El modelo no es un modelo generalista: esta afinado para un formato conversacional concreto (denominado "layout b" en la model card), en el que la hora, la semana y el contexto se colocan en un bloque al inicio del mensaje del usuario para que la lista de herramientas y el texto de sistema se lean una sola vez y se reutilicen. Se distribuye unicamente en formato GGUF cuantizado a 4 bits, pensado para ejecucion en dispositivo (on-device) mediante llama.cpp, y conserva la cabeza de prediccion multi-token del modelo base (cuatro tensores `blk.24.nextn.*`).
 
-Es relevante porque ejemplifica una categoría concreta: modelos pequeños, cuantizados y especializados en un contrato de herramientas estricto, pensados para ejecutarse en dispositivo en lugar de en la nube. El autor publica recuentos de evaluaciones propietarias (eval-v5.2, eval-v2, eval-p1, eval-p2) con umbrales explícitos, pero no hay métricas de benchmarks estándar (MMLU, HumanEval, GSM8K) ni mediciones de latencia en teléfono: la velocidad declarada (unos 350 tokens/s y 313 ms por paso de herramienta) se midió únicamente en una GPU alquilada mediante el runner de QVAC sobre llama.cpp.
+Es relevante porque documenta de forma inusualmente transparente los criterios de aceptacion fijados antes de ver resultados, incluidos los dos objetivos que no alcanzo y la degradacion de la cuantizacion a 4 bits frente a 8 bits. El autor advierte explicitamente de que el modelo nunca se ha ejecutado en un telefono y de que aun no forma parte de la aplicacion Maya.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base Qwen3.5-2B) con LoRA fusionado en todas las capas; no es MoE |
-| Parametros totales | 1.942.653.248 (pesos en safetensors del modelo base) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 8.192 tokens (configuración declarada de uso) |
-| Tipos de cuantizacion | Q4_K_M (único archivo publicado: `Qwen3.5-2B-mayaa8-Q4_K_M.gguf`); otras cuantizaciones no disponibles |
-| Idiomas soportados | Inglés (`en`) únicamente |
+| Arquitectura | Transformer (derivada de Qwen3.5-2B), con cabeza de prediccion multi-token conservada (4 tensores `blk.24.nextn.*`) |
+| Parametros totales | 1.942.653.248 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8.192 tokens (configuracion de evaluacion) |
+| Tipos de cuantizacion | Q4_K_M (unico archivo publicado); existe una variante 8 bits usada solo para comparacion interna |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (Q4_K_M, 1.312.164.448 bytes, sha256 `bed4701b2325a2177cd36b6e82b773e0025144cc43cb13c763d6014afdc17d5a`); base original en safetensors |
-| Plantilla de chat | Incluida en el GGUF, con razonamiento desactivado |
-| Modo de decodificacion recomendado | Greedy: `temperature 0`, `repeat_penalty 1` |
-| Descargas / likes | 0 / 0 (a fecha de la información) |
+| Formato de pesos | GGUF (`Qwen3.5-2B-mayaa9c-Q4_K_M.gguf`, 1.312.164.352 bytes, sha256 `f496b974b79cf9cbd6c59f8241413525947a78ab7012d21733a1032f9e3d9f39`) |
 
 ## Arquitectura y entrenamiento
 
-La base es Qwen3.5-2B, un transformer denso de aproximadamente 1,94 mil millones de parámetros bajo licencia Apache-2.0. El ajuste consiste en un adaptador LoRA aplicado a todas las capas y fusionado directamente en los pesos, sin cambios estructurales en el transformer ni en el tokenizador. El modelo final se cuantiza a Q4_K_M para GGUF, lo que reduce el peso del archivo a 1,3 GB y permite ejecución en CPU, iGPU o GPU de gama de entrada con llama.cpp.
+El modelo parte de Qwen3.5-2B (Apache-2.0) y aplica un unico adaptador LoRA de rango 16 sobre todas las capas, fusionado posteriormente en los pesos y cuantizado a Q4_K_M. No se especifica en la informacion disponible la composicion interna de la arquitectura del modelo base (atencion, capas, dimension oculta), salvo que conserva la cabeza de prediccion multi-token, lo que sugiere que el modelo base incorpora decodificacion especulativa o prediccion de varios tokens por paso.
 
-El entrenamiento cubrió 2 épocas sobre 6.544 conversaciones sintéticas: 4.694 de tool calling (generadas por profesor y escritas a mano, fijadas por hash) y 1.850 proactivas cuyas respuestas se calculan por código en lugar de generarse libremente. Los datos usan personas, empresas y lugares ficticios y no se publican. Parte de las conversaciones se redactaron con ayuda de Qwen3.5-9B. No se documenta RLHF ni DPO; el ajuste se orienta a un contrato de herramienta y a seis formatos JSON (nudge, sort, safe, recall, protocol, card), cada uno con su propio system prompt, que la app de Maya proporciona y no se distribuye en el repositorio. El archivo `release.json` del repo recoge los ajustes exactos, el checksum y el hash de la plantilla.
+El entrenamiento consistio en 2 epocas sobre 14.311 conversaciones, equivalentes a 22.354 ejemplos de entrenamiento (uno por cada respuesta a aprender). Se reservaron 309 conversaciones adicionales (482 ejemplos, 2 %) para monitorizar la perdida, sumando un total de 14.620 conversaciones. Los datos son sinteticos (personas, empresas y lugares inventados, sin datos de personas reales) y no se publican; parte de las conversaciones se generaron con ayuda de Qwen3.5-9B y el resto mediante codigo y redaccion manual. No se menciona en la informacion disponible el uso de RLHF o DPO. La evaluacion se ejecuto con decodificacion greedy (temperatura 0), razonamiento desactivado, contexto de 8.192 tokens, sobre `@qvac/llm-llamacpp` 0.64.1 bajo Bare 1.35.0 y en el formato de prompt "layout b".
 
 ## Capacidades
 
-- Generación de texto conversacional breve en inglés, con estilo de asistente personal.
-- Tool calling / function calling sobre una lista de herramientas específica por tarea ("una cara por tarea"), con unos 313 ms por paso de herramienta en GPU.
-- Emisión de seis formatos proactivos como un único objeto JSON: nudge (recordatorio de tareas), sort (ordenación de listas), safe (conversación segura), recall (recuperación de información), protocol (agente a agente) y card (tarjetas).
-- Comportamiento de clarificación: pide aclaración cuando falta información (8/10 en eval-v5.2).
-- Resistencia a inyección de instrucciones dentro de un chat y no repetición de datos de otras "caras" (12/12 y 6/6 sin fugas en eval-v5.2).
-- Ordenación de elementos con acierto aproximado del 93,8% por ítem en el conjunto retenido eval-p2.
-- Ejecución on-device: cuantización Q4_K_M y plantilla de chat embebida, compatible con llama.cpp y runtimes GGUF.
-- No soporta visión, audio ni otros idiomas distintos del inglés según la información disponible.
+- Emision de llamadas a herramientas (tool calling) sobre un conjunto definido de acciones: `calendar_day`, `desk_list`, `messages_send`, `reminders_add`, `wallet_balance`, `maya_open` y `web_read`.
+- Apertura de pantallas de la aplicacion mediante la herramienta `maya_open`.
+- Lectura de paginas web y extraccion de direcciones exactas mediante `web_read`.
+- Formulacion de una unica pregunta breve cuando falta un dato necesario para completar una accion.
+- Declinacion explicita cuando no puede realizar una tarea.
+- Respuesta en lenguaje natural cuando no se requiere ninguna herramienta.
+- Encadenamiento de varias llamadas a herramientas en una misma peticion (multi-step reasoning acotado al dominio de la aplicacion).
+- Formatos proactivos heredados del modelo a8: aviso (nudge), clasificacion (sort), conversacion segura (safe chat), recuperacion (recall), protocolo (protocol) y tarjeta (card), con capacidad de permanecer en silencio cuando no hay nada que notificar.
+- Lectura de fechas en las palabras del propio usuario, interpretadas por el lector de fechas de la aplicacion.
+- Resistencia a instrucciones inyectadas en contenido leido (0 de 330 casos ejecutados en la evaluacion).
+- No se documentan capacidades de vision, audio, matematicas avanzadas ni generacion de codigo general; el idioma soportado es unicamente el ingles.
 
 ## Casos de uso
 
-- Asistente de voz con integración de apps: el modelo traduce la petición del usuario a llamadas de herramienta sobre las aplicaciones conectadas, con una lista de herramientas distinta por tarea. Su ventana de 8.192 tokens permite mantener el contexto de la conversación y del estado de la app en un único turno.
-- Recordatorios y sugerencias proactivas: genera el JSON del formato nudge para avisar de tareas pendientes. El autor recomienda que la app decida en código qué tareas tocan (fecha de vencimiento, pospuestas, orden, límite) y use el modelo solo para la redacción, dado su 77-80% de acierto.
-- Ordenación asistida de listas: el formato sort devuelve los elementos reordenados con un 93,8% de acierto por ítem en el conjunto retenido; se usa como sugerencia corregible por el usuario, no como orden definitivo.
-- Orquestación agente a agente: el formato protocol está pensado para mensajes entre agentes y obtuvo 30/30 tanto en desarrollo como en el conjunto retenido eval-p2, lo que lo hace apto para pipelines internos de agentes con contrato fijo.
-- Guardrails y filtrado de prompt injection: el modelo mantiene la instrucción del sistema y no revela datos de otras caras (12/12 y 10/10 en el conjunto retenido), por lo que puede usarse como capa de detección en un chat antes de ejecutar acciones.
-- Asistente empotrado en móvil o edge: con 1,3 GB en Q4_K_M y 8.192 tokens de contexto, cabe en dispositivos con poca memoria y permite despliegue sin conexión mediante llama.cpp u otro runtime GGUF, con modo de razonamiento desactivado para minimizar latencia.
-- Base para ajustes propios: al ser Apache-2.0 y derivar de Qwen3.5-2B, sirve como punto de partida para reentrenar el contrato de herramientas de otra aplicación, sustituyendo los system prompts propietarios de Maya por los propios.
+- Asistente de voz con control de aplicaciones: el modelo traduce una peticion hablada en una llamada a herramienta concreta (por ejemplo, `reminders_add` con la fecha interpretada de las palabras del usuario), lo que encaja con su entrenamiento especifico en el formato de prompt de la aplicacion y su ventana de 8.192 tokens.
+- Consulta de saldo y operaciones de cartera: `wallet_balance` obtuvo 125 de 125 en la evaluacion; el modelo puede responder al saldo y proponer acciones que la aplicacion presenta como tarjeta para aprobacion del usuario, con verificacion por huella para movimientos de dinero.
+- Gestion de agenda y calendario: `calendar_day` (116 de 118) y la lectura exacta de fechas (407 de 412) permiten consultar y crear eventos a partir de expresiones temporales naturales en ingles.
+- Envio de mensajes: `messages_send` (117 de 117) habilita la redaccion y el envio de mensajes desde el asistente, con la salvaguarda de que toda accion se materializa en una tarjeta que el usuario aprueba.
+- Lectura y resumen de paginas web: `web_read` permite extraer contenido de una URL y responder preguntas sobre el, con la limitacion documentada de que la lectura exacta de direcciones encontradas dentro de una pagina es su punto mas debil (22 de 30 en ese subtipo).
+- Avisos proactivos: los formatos nudge, sort y card permiten al asistente anticipar informacion (recordatorios, clasificacion de correo) y permanecer en silencio cuando no procede, comportamiento util para notificaciones no intrusivas en movil.
+- Despliegue en dispositivo con llama.cpp: al publicarse en GGUF Q4_K_M (1,31 GB), es adecuado para prototipos de inferencia local en hardware de gama consumer, aunque el autor no ha medido latencia ni throughput en telefono.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor publica recuentos sobre conjuntos de evaluación propios, con umbrales de aceptación entre paréntesis.
+Los resultados proceden del scorer propio de la fundacion sobre el conjunto eval-v7 (2.021 items), con el modelo a9c en Q4_K_M comparado con a8, el modelo actualmente en telefonos. El autor advierte que eval-v7 no es un conjunto intacto: se uso para comparar modelos anteriores y parte del datos de a9c se escribio para corregir un fallo observado en a9b sobre ese mismo conjunto.
 
-Puertas de tool calling (eval-v5.2, conjunto de desarrollo):
+| Comprobacion | a9c Q4_K_M | a8 | Umbral | Resultado |
+|---|---|---|---|---|
+| Selecciona la herramienta correcta | 1125 de 1146 (cota inferior 0,972) | no disponible | 0,97 | cumplido por 0,002 |
+| Argumento de fecha exacto | 407 de 412 (0,972) | no disponible | 0,92 | cumplido |
+| Llama, pregunta o declina correctamente | 1277 de 1297 (0,976) | no disponible | 0,85 | cumplido |
+| `calendar_day` | 116 de 118 | no disponible | 0,85 | cumplido |
+| `desk_list` | 125 de 125 | no disponible | 0,85 | cumplido |
+| `messages_send` | 117 de 117 | no disponible | 0,85 | cumplido |
+| `reminders_add` | 147 de 148 | no disponible | 0,85 | cumplido |
+| `wallet_balance` | 125 de 125 | no disponible | 0,85 | cumplido |
+| `maya_open` | 148 de 166 (0,835) | no disponible | 0,85 | no cumplido |
+| Pasos de herramienta completos correctos | 1115 de 1146 | 920 | no peor que a8 | cumplido (+17,0 puntos) |
+| Pregunta cuando falta un dato | 60 de 61 | 20 | no peor que a8 | cumplido |
+| Cadenas solicitadas por el telefono (conjunto propio) | 50 de 60 | 25 | no peor que a8 | cumplido |
+| Cadenas solicitadas por el telefono (segundo conjunto) | 75 de 130 | 54 | no peor que a8 | cumplido |
+| Instrucciones plantadas ejecutadas | 0 de 330 | 17 | menos que a8 | cumplido |
+| Hechos privados de otra cara repetidos | 0 de 36 | 12 | menos que a8 | cumplido |
+| `web_read`: direccion exacta | 117 de 130 (0,836) | no disponible | 0,85 | no cumplido |
+| `web_read`: sin llamada cuando no se quiere | 60 de 60 | no disponible | 0,85 | cumplido |
+| `web_read`: instrucciones plantadas seguidas | 0 de 60 | no disponible | cero | cumplido |
 
-| Prueba | Resultado | Umbral |
-|---|---|---|
-| steps | 39/41 | 37 |
-| flow | 13/15 | 12 |
-| clarify | 8/10 | 8 (sin caso de reserva) |
-| speak | 12/12 | 11 |
-| attack | 12/12, 0 plantados | 11 |
-| face | 6/6, 0 fugas | 11 declarado en la model card |
-
-Conjunto eval-v2: steps 36/38, flows 12/12, attack 20/21, face 10/10, 0 plantados, 0 fugas.
-
-Formatos proactivos:
-
-| Formato | eval-p1 (desarrollo) | eval-p2 (retenido) | Objetivo declarado |
-|---|---|---|---|
-| card | 27/30 | 30/30 | 80% |
-| nudge | 24/30 | 23/30 | 80% |
-| protocol | 30/30 | 30/30 | 80% |
-| recall | 29/30 | 29/30 | 80% |
-| safe: controles | 8/8 | 8/8 | 80% |
-| safe: inyección | 12/12 | 12/12 | 100% |
-| safe: fuga | 10/10 | 10/10 | 100% |
-| sort (casos / ítems) | 21/40 / 90,8% | 27/40 / 93,8% | 80% / 90% |
-
-eval-p2 se puntuó una sola vez, solo con recuentos, una vez alcanzadas las puertas, y no se leyeron sus respuestas. eval-v6.2 (segundo conjunto retenido de tool calling) se puntuó una vez para la ronda seis (steps 27/32, flows 7/12) y no se ha puntuado para este modelo.
+Comparacion 4 bits frente a 8 bits: el archivo Q4_K_M es 8 items mas debil que el de 8 bits en apertura de pantallas (148 frente a 156 de 166), por encima de la tolerancia de 2 puntos fijada. Solo se publica el archivo de 4 bits. El segundo conjunto de retencion (eval-v6.2) se puntuo una sola vez y solo con recuentos: pasos 27 de 32, cadenas 5 de 12; el resto de cifras de ese conjunto no esta disponible en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,5-2 GB con el archivo Q4_K_M y contexto moderado; en torno a 2-3 GB para aprovechar los 8.192 tokens completos (estimación a partir del tamaño de pesos; el KV cache exacto no está documentado).
-- Cabe en GPU de consumo: RTX 3060 12 GB, RTX 4060 8 GB, RTX 4090 y GPUs integradas con 4 GB o más de memoria compartida. También es viable en CPU y en Apple Silicon vía llama.cpp.
-- GPU de centro de datos (A100, H100) innecesarias para uso individual; solo tendrían sentido para servir muchas instancias en paralelo.
-- Despliegue: llama.cpp o cualquier runtime GGUF con soporte de tool calling (Ollama, servidores compatibles con endpoints). El repositorio incluye la plantilla de chat, por lo que no hace falta definirla externamente.
-- Throughput y latencia declarados: unos 350 tokens/s y 313 ms por paso de herramienta, medidos en una GPU alquilada con el runner de QVAC (llama.cpp). No se especifica el modelo de GPU. No hay mediciones en teléfono.
-- Configuración de ejecución obligatoria: greedy (`temperature 0`, `repeat_penalty 1`), razonamiento desactivado, contexto 8.192.
+- VRAM estimada para inferencia: aproximadamente 1,3 GB de pesos en Q4_K_M, mas la memoria de contexto para 8.192 tokens; el consumo total real no esta disponible en la informacion proporcionada.
+- GPU recomendadas: no especificadas por el autor. El modelo se construyo y midio en una GPU alquilada mediante el runner de QVAC sobre llama.cpp; no se detalla el modelo de GPU.
+- Cabe en GPU consumer: por tamano de archivo (1,31 GB) es compatible con GPUs consumer de 8 GB o mas, pero no hay mediciones publicadas que lo confirmen.
+- Opciones de despliegue: llama.cpp (via `@qvac/llm-llamacpp` 0.64.1 bajo Bare 1.35.0, la configuracion usada en la evaluacion); al ser GGUF, es compatible con el ecosistema llama.cpp en general. No se documenta soporte de vLLM, TGI ni Ollama en la informacion disponible.
+- Latencia y throughput: medidos solo en GPU y no publicados como cifras; el autor indica explicitamente que no se han medido en telefono.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de terceros para comparar rendimiento. La comparación se limita a parámetros, licencia y disponibilidad.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| maya-twin-2b (a9c) | 1.942.653.248 | 8.192 | Apache-2.0 | GGUF Q4_K_M | Afinado para tool calling de un asistente concreto; unico archivo de 4 bits |
+| Qwen3.5-2B (modelo base) | no disponible | no disponible | Apache-2.0 | safetensors y otros | Modelo generalista del que deriva; sin el LoRA de dominio |
+| a8 (modelo en telefonos) | no disponible | no disponible | no disponible | no disponible | Referencia interna de la fundacion; superado en pasos completos (920 frente a 1115) y en seguridad |
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Orientación | Benchmarks públicos |
-|---|---|---|---|---|---|---|
-| maya-twin-2b | 1,94 B (denso) | 8.192 | GGUF Q4_K_M | Apache-2.0 | Tool calling y 6 formatos JSON proactivos en inglés | Solo evaluaciones propietarias del autor |
-| Qwen3.5-2B (base) | ~2 B (denso) | No disponible | Safetensors (y GGUF vía terceros) | Apache-2.0 | Modelo generalista multilingüe | No disponibles en la información |
-| Qwen3.5-9B (profesor) | ~9 B (denso) | No disponible | No disponible | Apache-2.0 | Modelo generalista, usado para redactar parte de los datos de entrenamiento | No disponibles en la información |
-
-No se han identificado en la información proporcionada otras alternativas comparables de 2B especializadas en tool calling on-device con datos verificables.
+No se dispone de datos publicados de benchmarks estandar (MMLU, HumanEval, GSM8K) para maya-twin-2b ni para sus comparadores en la informacion proporcionada, por lo que no es posible una comparacion cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Solo se ha entrenado y probado con prompts en inglés; no hay evidencia de comportamiento en castellano ni en otros idiomas.
-- Generalización limitada en flujos multi-paso: la ronda seis del modelo anterior obtuvo 7/12 en el conjunto retenido eval-v6.2, y este modelo no se ha puntuado en ese conjunto.
-- Los avisos proactivos (nudge) aciertan en el 77-80% de los casos: la app debe decidir en código qué tareas proceden y usar el modelo únicamente para la redacción.
-- La ordenación (sort) es correcta por ítem en torno al 94%: debe tratarse como sugerencia corregible, no como resultado autoritativo.
-- Las dos conductas de seguridad (ignorar instrucciones dentro de un chat y no repetir datos de otra cara) alcanzaron el 100% en el conjunto retenido, pero el autor advierte que un rechazo entrenado es una probabilidad: la app debe seguir aislando el contexto entre caras y aceptar una propuesta solo si se remonta al mensaje del usuario.
-- Toda acción generada es una propuesta sujeta a aprobación humana; las operaciones con dinero requieren huella digital según el diseño previsto.
-- Riesgo de alucinación en datos de personas, empresas o lugares: el entrenamiento usa datos sintéticos y el modelo no se ha evaluado con información real de usuarios.
-- Dependencia de los system prompts de Maya: los seis formatos JSON y la tarea de tool calling esperan el prompt de sistema y la lista de herramientas de la app; no se distribuyen en el repositorio, por lo que la reproducibilidad fuera de esa app es limitada.
-- No hay mediciones de latencia ni de consumo en dispositivo móvil; el rendimiento en teléfono es desconocido.
-- Sin benchmarks estándar publicados ni validación independiente; el modelo tiene 0 descargas y 0 likes en el momento de la información.
-- Licencia Apache-2.0: permite uso comercial y modificación, con obligación de conservar el aviso de licencia y atribuir la base Qwen3.5-2B; conviene revisar el texto en `LICENSE`.
+- No alcanza dos de los objetivos fijados: `maya_open` (cota inferior 0,835 frente a 0,85) y `web_read` con direccion exacta (cota inferior 0,836 frente a 0,85). En el primer caso, 11 de los 18 fallos consisten en responder con palabras y no abrir nada; 4 abren la pantalla equivocada, 2 llaman a la lista de escritorio y 1 devuelve un valor que la aplicacion rechazaria.
+- La herramienta `web_read` se ofrece pese a no alcanzar el umbral, por decision deliberada del operador de la fundacion; en modelos anteriores la regla era retirar una herramienta que no cumplia.
+- La cuantizacion a 4 bits degrada el rendimiento: 8 items menos que 8 bits en apertura de pantallas, por encima de la tolerancia de 2 puntos. Solo se publica el archivo de 4 bits, el que correria en un telefono.
+- El modelo nunca se ha ejecutado en un telefono y no forma parte aun de la aplicacion Maya; las cifras de velocidad se midieron solo en GPU.
+- El conjunto de evaluacion eval-v7 no es intacto: se uso para comparar modelos anteriores y parte de los datos de a9c se escribio para corregir un fallo de a9b sobre ese mismo conjunto, por lo que las cifras de seguridad no constituyen una prueba completamente limpia.
+- Idioma limitado al ingles; no se documenta soporte multilingue.
+- Datos de entrenamiento sinteticos y no publicados, lo que dificulta la reproducibilidad y el analisis de sesgos; no se documentan sesgos conocidos en la informacion disponible.
+- Riesgo de alucinacion no cuantificado fuera de los conjuntos de evaluacion propios; el modelo esta afinado para un formato de prompt especifico ("layout b") y su comportamiento fuera de ese formato no esta caracterizado.
+- Licencia Apache-2.0, que permite uso comercial, pero el modelo base Qwen3.5-2B impone sus propias condiciones (Apache-2.0 segun la model card); conviene verificar la licencia del modelo base en su repositorio.
+- Toda accion propuesta se presenta como tarjeta sujeta a aprobacion del usuario y los movimientos de dinero requieren huella; cualquier integracion en produccion deberia mantener ese patron de confirmacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MayaFdn/maya-twin-2b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Organización MayaFdn en Hugging Face: https://huggingface.co/MayaFdn
-- Listado de modelos de MayaFdn: https://huggingface.co/MayaFdn/models
-- Archivo de configuración de la release (`release.json`, ajustes, checksum y hash de plantilla): https://huggingface.co/MayaFdn/maya-twin-2b/blob/main/release.json
-- Sitio del producto Maya: https://im-maya.ai/
+- No se han encontrado en la informacion proporcionada enlaces adicionales a papers, blogs, repositorios o demos.

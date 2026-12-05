@@ -2,84 +2,96 @@
 
 ## Resumen
 
-GLM-5.3-Flash-oQ6-mtp es una cuantización de 6 bits del modelo base zai-org/GLM-5.3-Flash, publicada por el usuario rwtd5150 en Hugging Face. El sufijo "oQ6" indica cuantización de 6 bits y "mtp" hace referencia a multi-token prediction, aunque la model card no detalla el método exacto de cuantización ni las herramientas empleadas para generarla. El repositorio se creó el 16 de noviembre de 2026 y, en el momento de la consulta, no registra descargas ni interacciones.
+GLM-5.3-Flash-oQ6-mtp es una cuantizacion de 6 bits del modelo multimodal zai-org/GLM-5.3-Flash, publicada por el usuario rwtd5150. El modelo base lo desarrolla Z.ai (Zhipu AI) y esta orientado a tareas de image-text-to-text, es decir, conversacion multimodal con entrada de texto e imagen. Esta version concreta emplea el formato oQ de oMLX, una cuantizacion afin con tamano de grupo 64 y bits mixtos asignados por tensor, y conserva y cuantiza el bloque MTP (multi-token prediction) para habilitar decodificacion especulativa sin configuracion adicional.
 
-El modelo hereda la arquitectura y capacidades del GLM-5.3-Flash original de Zhipu AI (zai-org), pero la información pública disponible sobre esta variante cuantizada es mínima: la model card solo declara la licencia MIT y el modelo base, sin especificaciones técnicas, datos de entrenamiento ni benchmarks. El tamaño del repositorio aparece como 0.0 GB, lo que sugiere que los pesos podrían no estar completamente subidos o que la información de tamaño no se ha actualizado.
+El interes practico de esta ficha esta en que es una de las pocas distribuciones publicas de un GLM-5.3-Flash cuantizado para Apple Silicon con soporte nativo de MTP. Con 321.323 millones de parametros totales y un contexto declarado de 1.048.576 tokens, el modelo esta pensado para maquinas con memoria unificada muy grande: los pesos ocupan aproximadamente 246 GB, por lo que el minimo realista es un equipo de 256 GB y se recomienda 512 GB para contexto largo con cache KV.
 
-Dada la escasez de datos verificables, esta ficha se limita a documentar lo que consta explícitamente y marca como "no disponible" todo aquello que no puede confirmarse. Para evaluar el modelo en producción, se recomienda consultar la ficha del modelo base zai-org/GLM-5.3-Flash, que contiene la información arquitectónica y de rendimiento relevante.
+La relevancia ahora mismo es doble: por un lado, permite ejecutar un modelo de clase frontera en hardware de escritorio de Apple (Mac Studio M3 Ultra) con throughput medido; por otro, sirve como referencia de como empaquetar decodificacion especulativa MTP en un checkpoint cuantizado sin romper la compatibilidad con clientes OpenAI. La licencia es MIT, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (heredada de zai-org/GLM-5.3-Flash, no detallada en la model card) |
-| Parametros totales | no disponible |
+| Arquitectura | transformer multimodal (image-text-to-text) con cabeza MTP para decodificacion especulativa; familia glm5_next |
+| Parametros totales | 321.323.031.390 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 6 bits (según tag "6-bit"); método concreto no disponible |
+| Longitud de contexto | 1.048.576 tokens (`max_position_embeddings`) |
+| Tipos de cuantizacion | oQ6 (afin, group size 64, bits mixtos por tensor); bloque MTP cuantizado incluido |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (checkpoint oQ para oMLX) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna de esta variante cuantizada. El tag "glm5_next" y el modelo base zai-org/GLM-5.3-Flash indican que deriva de la familia GLM de Zhipu AI, pero la model card no especifica si se trata de un transformer denso, un modelo MoE, ni detalles sobre atención, capas o innovaciones técnicas. El sufijo "mtp" en el nombre sugiere multi-token prediction, una técnica de decodificación especulativa que permite predecir varios tokens por paso, pero no hay confirmación documental en la información proporcionada.
+El checkpoint deriva del modelo base zai-org/GLM-5.3-Flash, un transformer multimodal de la familia glm5_next que acepta texto e imagen como entrada y genera texto. La model card de esta cuantizacion no detalla la composicion del dataset de entrenamiento, el numero de tokens vistos ni si hubo fases de RLHF o DPO; esos datos corresponden al modelo base y no estan reproducidos aqui, por lo que se marcan como no disponibles.
 
-Tampoco constan datos sobre el proceso de entrenamiento del modelo base: número de tokens, composición del dataset, uso de RLHF o DPO, ni técnicas de alineación. La cuantización a 6 bits es una transformación post-entrenamiento que reduce la precisión de los pesos para disminuir los requisitos de memoria, pero el método exacto (GPTQ, AWQ, bitsandbytes u otro) no se indica en la model card.
+La innovacion tecnica de este checkpoint es la conservacion y cuantizacion del bloque MTP (multi-token prediction). Al mantener esa cabeza dentro del checkpoint cuantizado, la decodificacion especulativa funciona directamente con el runtime, sin necesidad de un modelo borrador separado. La cuantizacion oQ aplica cuantizacion afin con tamano de grupo 64 y asigna precision mixta por tensor segun el perfil oQ6 de oMLX, de modo que las capas mas sensibles retienen mas bits. Los componentes de vision se conservan, por lo que la entrada multimodal sigue operativa tras la cuantizacion.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas para esta variante cuantizada en la información disponible.
-- Al derivar de GLM-5.3-Flash, se presume que hereda las capacidades del modelo base (generación de texto, razonamiento, código), pero no hay confirmación en la model card.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking, visión o audio: no disponible.
+- Generacion de texto conversacional multi-turno con contexto de hasta 1.048.576 tokens.
+- Entrada multimodal de imagen y texto (pipeline image-text-to-text); los componentes de vision se mantienen en el checkpoint cuantizado.
+- Decodificacion especulativa mediante la cabeza MTP integrada, activa por defecto en oMLX v0.7 o superior.
+- Servido a traves de API compatible con OpenAI, lo que facilita integrarlo con clientes y SDK existentes.
+- Razonamiento y generacion de codigo: capacidades heredadas del modelo base GLM-5.3-Flash; no se detallan en la model card de la cuantizacion.
+- Soporte de tool calling y agentes: no documentado explicitamente en esta model card; debe verificarse contra el modelo base.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluación de cuantizaciones de 6 bits: el modelo puede emplearse para comparar la pérdida de calidad frente al modelo base GLM-5.3-Flash en tareas de generación de texto, siempre que se validen los pesos descargados.
-- Despliegue en entornos con memoria limitada: la cuantización a 6 bits reduce el espacio de pesos respecto a precisión completa, lo que podría facilitar la inferencia en GPUs con VRAM ajustada, aunque no se dispone de cifras concretas.
-- Pruebas de integración con safetensors: sirve para validar pipelines de carga de pesos cuantizados en frameworks compatibles con safetensors.
-- Investigación sobre técnicas de cuantización: útil para estudiar el impacto de la cuantización de 6 bits en modelos de la familia GLM, comparando salidas con el modelo base.
-- Prototipado rápido de aplicaciones de texto: si los pesos están completos y funcionales, podría usarse para experimentar con generación de texto en fase de desarrollo.
-- Benchmarking interno: como punto de comparación en evaluaciones propias frente a otras cuantizaciones del mismo modelo base.
+- Analisis de documentos largos con imagenes intercaladas: gracias al contexto de 1.048.576 tokens, se pueden procesar informes, contratos o expedientes completos junto con sus figuras y tablas en una sola pasada, sin trocear el material.
+- Asistente local en Mac Studio para equipos de investigacion: el modelo cabe en 512 GB de memoria unificada y se sirve con oMLX mediante API compatible con OpenAI, lo que permite montar un endpoint privado sin depender de la nube.
+- Prototipado de pipelines multimodales: al conservar la vision y el MTP, sirve para validar arquitecturas de decodificacion especulativa y de entrada imagen-texto en Apple Silicon antes de pasar a produccion.
+- Evaluacion comparativa de cuantizaciones: con throughput medido entre 41,4 y 70,6 tok/s en decodificacion segun la longitud de prefill, es util para estudiar el compromiso entre precision, memoria y latencia en formatos oQ.
+- Generacion asistida sobre capturas o diagramas: la entrada image-text-to-text permite describir, resumir o extraer informacion de imagenes tecnicas en flujos de documentacion.
+- Investigacion sobre decodificacion especulativa: el bloque MTP cuantizado y funcional permite medir la ganancia real de la decodificacion especulativa en un modelo de 321.000 millones de parametros sin necesidad de entrenar un draft model.
+- Servicio interno de chat con contexto largo: con TTFT de aproximadamente 259 s a 131.072 tokens de prefill, encaja en escenarios de procesamiento por lotes o sesiones donde la latencia inicial es tolerable a cambio de contexto masivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card no publica resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros). Si incluye mediciones de throughput en Mac Studio M3 Ultra (512 GB de memoria unificada), oMLX v0.7.3, MTP activado, valores por defecto del servidor, 256 tokens generados y media de 3 ejecuciones:
+
+| Prefill (tokens) | Prefill tok/s | Decode tok/s |
+|---|---|---|
+| 1024 | 486,0 | 41,4 |
+| 4096 | 560,1 | 43,2 |
+| 32768 | 521,6 | 50,7 |
+| 131072 | 505,3 | 70,6 |
+
+El prefill se mantiene practicamente plano entre 486 y 505 tok/s (pico de 560 a 4096 tokens), mientras que la decodificacion sube con la longitud de contexto, de 41,4 a 70,6 tok/s. El coste del contexto largo se concentra en el TTFT: unos 259 s con 131.072 tokens de prefill.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, al desconocerse el número de parámetros del modelo base.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el tamaño del modelo.
-- Opciones de despliegue: al usar formato safetensors, podría cargarse con frameworks como Transformers, vLLM o TGI si la arquitectura es compatible, pero no hay confirmación en la model card.
-- Latencia y throughput: no disponible.
+- Memoria: pesos de aproximadamente 246 GB; se requiere un minimo de 256 GB de memoria unificada y se recomienda 512 GB para contexto largo mas cache KV.
+- Hardware medido: Mac Studio M3 Ultra con 512 GB de memoria unificada.
+- GPU dedicadas (A100, H100, RTX 4090): no disponibles para este formato; el checkpoint oQ esta pensado para Apple Silicon y el runtime oMLX.
+- GPU de consumo: no cabe en ninguna GPU consumer convencional por el tamano de los pesos.
+- Despliegue: oMLX v0.7 o posterior, con soporte de checkpoints oQ y MTP; exposicion mediante API compatible con OpenAI. Otros runtimes (vLLM, llama.cpp, Ollama, TGI) no estan documentados para este formato.
+- Latencia y throughput: 486-560 tok/s en prefill y 41,4-70,6 tok/s en decodificacion segun la tabla anterior; TTFT de aproximadamente 259 s a 131.072 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| rwtd5150/GLM-5.3-Flash-oQ6-mtp | no disponible | no disponible | MIT | safetensors | Hugging Face, 0 descargas |
-| zai-org/GLM-5.3-Flash (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Otras cuantizaciones de GLM-5.3-Flash | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa se marca como no disponible. Como referencia cualitativa, el unico punto de comparacion documentado es el propio modelo base zai-org/GLM-5.3-Flash, del que esta cuantizacion hereda arquitectura, contexto y licencia, pero del que no se detallan parametros, contexto ni rendimiento en esta ficha.
 
-No se dispone de información suficiente para establecer una comparativa técnica con alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| GLM-5.3-Flash-oQ6-mtp | 321.323.031.390 | 1.048.576 | MIT | safetensors (oQ) |
+| zai-org/GLM-5.3-Flash (base) | no disponible | no disponible | MIT | no disponible |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, pero al no haber información sobre el entrenamiento del modelo base, no puede descartarse la presencia de sesgos heredados.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no hay evaluaciones publicadas para esta variante.
-- El repositorio muestra un tamaño de 0.0 GB, lo que podría indicar que los pesos no están subidos o que la información está incompleta; verificar antes de su uso.
-- La cuantización a 6 bits puede degradar la calidad respecto al modelo base, especialmente en tareas de razonamiento o código; no hay métricas que cuantifiquen esta pérdida.
-- Licencia MIT declarada, lo que en principio permite uso comercial, pero se recomienda verificar la licencia del modelo base zai-org/GLM-5.3-Flash, ya que la cuantización no puede otorgar derechos más amplios que el original.
-- No hay información sobre idiomas soportados ni limitaciones de contexto.
-- El autor es un usuario individual (rwtd5150), no el desarrollador original; la fiabilidad y el soporte del repositorio no están garantizados.
-- No se especifica el método de cuantización ni las herramientas utilizadas, lo que dificulta la reproducibilidad.
+- La cuantizacion a 6 bits con bits mixtos puede degradar la calidad respecto al modelo base; no se publican evaluaciones que cuantifiquen esa perdida.
+- Riesgo de alucinacion inherente a los modelos generativos; no hay datos especificos de este checkpoint.
+- Sesgos conocidos: no documentados en la model card; deben evaluarse contra el modelo base.
+- Idiomas soportados: no disponibles; no se puede garantizar cobertura multilingue sin verificacion.
+- Requisito de hardware muy restrictivo: 256 GB minimo de memoria unificada y 512 GB recomendados; no es desplegable en GPU consumer ni en la mayoria de servidores convencionales.
+- Dependencia de runtime: requiere oMLX v0.7 o superior con soporte de oQ y MTP; otros motores de inferencia no estan soportados de forma documentada.
+- TTFT elevado en contexto largo (unos 259 s a 131.072 tokens), lo que limita su uso interactivo en esos regimenes.
+- La licencia MIT se hereda del modelo base; conviene revisar el repositorio upstream para los terminos completos y cualquier restriccion adicional de uso comercial.
+- El modelo tiene 228 descargas y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria todavia escasa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/rwtd5150/GLM-5.3-Flash-oQ6-mtp
+- Checkpoint cuantizado: https://huggingface.co/rwtd5150/GLM-5.3-Flash-oQ6-mtp
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

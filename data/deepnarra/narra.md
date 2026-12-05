@@ -2,86 +2,100 @@
 
 ## Resumen
 
-DeepNarra Narra 1.0 es un modelo de generación de texto de muy pequeño tamaño (28,5 millones de parámetros totales) desarrollado por la organización DeepNarra. Se presenta como un modelo de tipo "edge" orientado a inferencia soberana en hardware modesto, con una arquitectura poco convencional que combina atención lineal con compuertas por bloques (Gated Linear Attention, GLA), un mecanismo de estabilización basado en la teoría de Lyapunov y una mezcla de expertos jerárquica (H-MoE) con 92 sub-expertos organizados en 23 macro-ramas y un experto compartido. El modelo declara una ventana de contexto estrictamente fijada en 131.072 tokens (128K).
+DeepNarra Narra 1.0 es un modelo de lenguaje de tipo causal para generación de texto desarrollado por la organización DeepNarra. Con 28.519.602 parámetros totales y aproximadamente 6,2 millones de parámetros activos por token, se presenta como un modelo de escala "edge" orientado a despliegue en hardware modesto, con un peso en safetensors de 108,94 MB y una versión cuantizada ternaria en GGUF de solo 5,85 MB. Su rasgo más distintivo es una arquitectura híbrida denominada H-MoE (Hierarchical Mixture of Experts) que combina atención lineal con compuerta por bloques (Gated Linear Attention, GLA) y un mecanismo de estabilidad de Lyapunov para acotar el estado recurrente.
 
-La propuesta diferencial del modelo es triple: un contexto largo bloqueado y estable, un estado recurrente de memoria constante (O(1)) con serialización declarada de 6 bytes por estado, y una cuantización ternaria nativa BitNet b1.58 en formato TQ1_0 que reduce el peso del GGUF a 5,85 MB. El autor publica una cifra de rendimiento medida de 325,2 tokens por segundo con 49,20 ms de latencia por paso sobre una Tesla T4, así como un recuento exacto de parámetros verificable en safetensors.
+El modelo declara una ventana de contexto estrictamente fijada en 131.072 tokens (128K), sin ampliación dinámica, y un estado recurrente serializable de 6 bytes por paso gracias a un pool de flotantes adaptativo. La arquitectura se organiza en 23 macro-ramas con 92 micro-expertos y un experto compartido de base, emulando la estructura de un árbol. Emplea cuantización nativa BitNet b1.58 en formato TQ1_0 a 1,58 bits por peso.
 
-Es relevante ahora porque explora un nicho poco poblado: modelos de contexto muy largo con coste de memoria constante y huella de despliegue mínima, lo que interesa a quienes investigan razonamiento latente continuo, decodificación especulativa y despliegue en dispositivos con recursos limitados. La licencia Apache-2.0 facilita su uso comercial, aunque la información pública sobre calidad real del modelo es muy escasa y el repositorio es de reciente creación con métricas de adopción prácticamente nulas.
+Su relevancia actual radica en la combinación poco habitual de contexto extremo, atención lineal de memoria constante y cuantización ternaria en un modelo de tamaño mínimo, lo que lo sitúa en la categoría de modelos experimentales para investigación sobre eficiencia arquitectónica más que como alternativa de producción generalista. La model card declara explícitamente una política de "cero puntuaciones falsas" y solo ofrece métricas de ingeniería verificables, sin resultados de benchmarks de calidad.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | DeepNarraNarraHMoEForCausalLM: Gated Linear Attention (GLA) por bloques con estabilidad de Lyapunov y H-MoE de 92 sub-expertos |
-| Parámetros totales | 28.519.602 (28,5M) |
-| Parámetros activos | ~6,2M por token (23 macro-motores × top-2 micro-expertos + experto compartido de base) |
+| Arquitectura | DeepNarraNarraHMoEForCausalLM: GLA (Gated Linear Attention) por bloques con estabilidad de Lyapunov y H-MoE jerárquico (23 macro-ramas, 92 micro-expertos, experto compartido de base) |
+| Parametros totales | 28.519.602 (28,5M) |
+| Parametros activos | ~6,2M por token (top-2 micro-expertos sobre 23 macro-motores más experto compartido) |
 | Longitud de contexto | 131.072 tokens (128K), estrictamente fijada |
-| Tipos de cuantización | Ternaria nativa BitNet b1.58 en formato TQ1_0 (1,58 bits por peso); safetensors en precisión completa |
-| Idiomas soportados | Inglés y multilingüe (según etiquetas del autor; no se detalla la lista de idiomas) |
+| Tipos de cuantizacion | BitNet b1.58 ternaria nativa en GGUF TQ1_0 (1,58 bits/peso); safetensors en precisión completa |
+| Idiomas soportados | Inglés y multilingüe (según etiquetas de la model card; no se detalla la lista de idiomas) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (108,94 MB, 1.330 tensores) y GGUF TQ1_0 (5,85 MB, 1.330 tensores) |
 
 ## Arquitectura y entrenamiento
 
-El modelo abandona el transformer denso convencional en favor de una columna vertebral de atención lineal con compuertas (GLA) procesada por bloques, con actualización de estado recurrente del tipo S_t = α_t ⊙ S_{t-1} + K_t^T V_t y salida O_t = Q_t S_t. Esta formulación permite memoria de inferencia constante, independiente de la longitud de contexto. Sobre esa base se aplica una cota de estabilidad de Lyapunov que limita la norma espectral y la energía del estado recurrente (V(S_t) = Tr(S_t^T P S_t) ≤ 100,0), con el objetivo declarado de evitar desbordamientos y deriva del estado a lo largo de los 128K tokens. El estado recurrente se serializa con un pool de flotantes de taper adaptativo de 6 bytes por estado.
+La arquitectura se basa en atención lineal con compuerta por bloques (GLA), donde el estado recurrente se actualiza mediante S_t = α_t ⊙ S_{t-1} + K_t^T V_t y la salida se calcula como O_t = Q_t S_t, lo que proporciona memoria de inferencia constante O(1) independientemente de la longitud de la secuencia. Sobre este sustrato recurrente se impone una cota de estabilidad de Lyapunov que acota la norma espectral y la energía del estado (V(S_t) = Tr(S_t^T P S_t) ≤ 100,0), con el objetivo declarado de evitar desbordamiento o decaimiento del estado a lo largo de los 128K tokens. La capa de mezcla de expertos es jerárquica: un experto compartido de base actúa como tronco y 92 micro-expertos organizados en 23 macro-ramas se activan de forma dispersa (top-2) por token.
 
-La capa de mezcla de expertos es jerárquica: un experto compartido de base actúa como tronco, 23 macro-ramas organizan la computación y 92 micro-expertos especializados se activan con enrutamiento top-2, lo que da los ~6,2M de parámetros activos por token. El autor no detalla el número exacto de tokens de entrenamiento ni la composición cuantitativa del dataset; sí atribuye el entrenamiento a FineWeb-Edu, Aya Collection y CodeFeedback-Filtered-Instruction, además de una corriente sintética de razonamiento procedimental verificada con SymPy y datos de instrucciones de no_robots. No se documenta si hubo RLHF, DPO u otra fase de alineamiento preferencial.
+En cuanto a datos de entrenamiento, la model card atribuye el uso de FineWeb-Edu (ODC-By-1.0), Aya Collection (Apache-2.0) y CodeFeedback-Filtered-Instruction (Apache-2.0), además de una corriente de razonamiento procedimental generada y verificada formalmente con SymPy (BSD-3-Clause) y No Robots (CC-BY-NC-4.0) para evaluación de seguimiento de instrucciones. No se especifica el número total de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO. La model card no documenta detalles del proceso de alineación.
 
 ## Capacidades
 
-- Generación de texto autoregresiva con pipeline `text-generation` y compatibilidad declarada con la librería `transformers`.
-- Razonamiento latente continuo y retención de documentos largos hasta 131.072 tokens sin degradación por attention sink, según el autor.
-- Procesamiento de contexto largo con memoria de inferencia constante, apto para flujos de lectura extensa sin crecimiento del estado.
-- Capacidades multilingües declaradas, con inglés como idioma principal y cobertura multilingüe no detallada.
-- Razonamiento procedimental matemático derivado de la corriente sintética verificada con SymPy.
-- Instrucciones de código, a partir del dataset CodeFeedback-Filtered-Instruction.
-- Despliegue en formato ternario nativo TQ1_0 con `Modelfile` incluido para Ollama.
-- No se documenta soporte explícito de tool calling, function calling, agentes multi-paso, visión ni audio.
+- Generación de texto causal autoregresiva con ventana de contexto de 131.072 tokens.
+- Razonamiento procedimental y matemático simbólico, respaldado por el uso declarado de una corriente de datos verificada con SymPy.
+- Generación de código, según la inclusión de CodeFeedback-Filtered-Instruction en el corpus de entrenamiento.
+- Capacidad multilingüe declarada mediante el uso de Aya Collection, aunque sin listado explícito de idiomas cubiertos.
+- Seguimiento de instrucciones, con No Robots citado como conjunto de evaluación de instruction-following.
+- Inferencia con memoria recurrente constante O(1), lo que permite procesar secuencias largas sin crecimiento del estado de atención.
+- Serialización compacta del estado recurrente (6 bytes por estado) para reanudación de contexto.
+- No se documenta soporte de tool calling, function calling, razonamiento agéntico multi-paso, visión, audio ni modo de razonamiento explícito con etiquetas think.
 
 ## Casos de uso
 
-- Procesamiento de documentos extensos en el borde: el modelo puede ingerir contratos, informes o expedientes de hasta 128K tokens en un único paso con memoria constante, lo que lo hace adecuado para despliegues en dispositivos con RAM limitada donde un transformer denso de contexto equivalente no cabría.
-- Clasificación y extracción de información en corpus largos: con contexto fijado y estado recurrente estable, se puede usar para resumir o etiquetar actas, transcripciones o registros técnicos sin truncar el documento.
-- Asistente embebido en aplicaciones de escritorio o móviles: el GGUF ternario de 5,85 MB permite distribuirlo dentro de un binario o paquete de aplicación y ejecutarlo en CPU sin GPU dedicada.
-- Investigación en razonamiento latente: sirve como banco de pruebas reproducible para estudiar atención lineal con compuertas, estabilización de Lyapunov y enrutamiento jerárquico de expertos a pequeña escala.
-- Generación de código asistida en entornos con restricciones: su entrenamiento sobre CodeFeedback permite integrarlo en editores o pipelines ligeros de autocompletado y sugerencias, aunque la calidad en tareas complejas no está validada públicamente.
-- Filtrado y moderación de contenido en streaming: la latencia declarada de 49,20 ms por paso y el bajo coste de memoria permiten procesar flujos continuos de texto en tiempo casi real sobre una única GPU de gama media.
-- Prototipado de agentes con contexto persistente: el estado recurrente serializable en 6 bytes facilita guardar y restaurar sesiones largas sin reinyectar todo el historial.
+- Investigación sobre atención lineal y estabilidad recurrente: el modelo sirve como banco de pruebas reproducible para estudiar el comportamiento de GLA con acotación de Lyapunov en secuencias de hasta 128K tokens, gracias a su tamaño reducido y a la serialización de estado de 6 bytes.
+- Procesamiento de documentos largos en dispositivos de borde: con contexto fijado en 131.072 tokens y un GGUF de 5,85 MB, puede desplegarse en entornos con memoria muy limitada para tareas de resumen o extracción sobre documentos extensos, siempre que se acepte su escala de 28,5M de parámetros.
+- Experimentación con cuantización ternaria BitNet b1.58: el formato TQ1_0 nativo permite evaluar pipelines de entrenamiento e inferencia a 1,58 bits por peso y comparar la degradación frente a los pesos en safetensors.
+- Prototipado rápido de asistentes conversacionales: su reducido coste de despliegue en Ollama (con Modelfile incluido) facilita iterar sobre prompts y flujos conversacionales antes de migrar a modelos mayores.
+- Docencia y divulgación sobre arquitecturas MoE jerárquicas: la estructura de 23 macro-ramas y 92 micro-expertos con experto compartido es un ejemplo didáctico de enrutamiento disperso top-2.
+- Evaluación de seguimiento de instrucciones en entornos con restricciones de memoria: útil para medir cómo se comporta un modelo de 28,5M en tareas de instruction-following cuando el presupuesto de VRAM es inferior a 1 GB.
+- Generación de código en entornos embebidos: su tamaño permite integración en herramientas locales de autocompletado o generación de fragmentos, aunque la calidad esperable está limitada por la escala del modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor declara una política de "Zero Fake Scores" y solo publica métricas de ingeniería verificables: 325,2 tokens/s y 49,20 ms de latencia por paso medidos en una Tesla T4, además del recuento exacto de 28.519.602 parámetros y el tamaño de 5,85 MB del GGUF TQ1_0.
+La model card declara una política de "cero puntuaciones falsas" y no publica resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros). El único dato de rendimiento disponible es de ingeniería: 325,2 tokens por segundo con 49,20 ms de latencia por paso, medido en una única GPU Tesla T4.
+
+| Metrica | Valor | Contexto |
+|---|---|---|
+| Throughput | 325,2 tok/s | Tesla T4, medición declarada por el autor |
+| Latencia por paso | 49,20 ms | Tesla T4, medición declarada por el autor |
+| MMLU | no disponible | — |
+| HumanEval | no disponible | — |
+| GSM8K | no disponible | — |
+
+No se han publicado resultados de benchmarks de calidad en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en cualquier cuantización; el GGUF TQ1_0 ocupa 5,85 MB y el safetensors en precisión completa 108,94 MB, por lo que el modelo cabe holgadamente en memoria unificada de CPU.
-- GPU recomendadas: el autor verifica funcionamiento en una Tesla T4; cualquier GPU con al menos 1 GB de memoria libre es suficiente, incluidas GTX 1650, RTX 3050 o superiores.
-- Cabe en GPU de consumo: sí, en todas las GPU de consumo actuales e incluso en iGPU y CPU exclusivamente.
-- Opciones de despliegue: Ollama mediante el `Modelfile` incluido, llama.cpp para el GGUF TQ1_0, y carga directa con `safetensors` y `transformers` para inspección o inferencia en precisión completa.
-- Latencia y throughput: 325,2 tokens/s y 49,20 ms por paso en Tesla T4, según medición del autor.
+- VRAM para inferencia en safetensors: el checkpoint pesa 108,94 MB, por lo que cabe holgadamente en cualquier GPU consumer con más de 1 GB de VRAM; el estado recurrente añade un coste mínimo (6 bytes por estado serializado).
+- VRAM para inferencia en GGUF TQ1_0: 5,85 MB de pesos, desplegable en CPU y en GPUs de gama muy baja.
+- GPU recomendadas: el autor verificó el rendimiento en una Tesla T4; cualquier GPU con soporte para transformers o llama.cpp es suficiente dada la escala. GPU de datacenter (A100, H100) no aportan ventaja significativa por el cuello de botella de escala.
+- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, GTX 1650 o inferiores) e incluso en CPU.
+- Opciones de despliegue: transformers (carga vía safetensors con load_file), Ollama mediante el Modelfile incluido y llama.cpp para el GGUF TQ1_0. No se documenta soporte de vLLM ni TGI.
+- Latencia y throughput: 49,20 ms por paso y 325,2 tok/s en Tesla T4 según la model card; no hay mediciones en otro hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| DeepNarra Narra 1.0 | 28,5M totales / ~6,2M activos | 131.072 | Apache-2.0 | safetensors, GGUF TQ1_0 | GLA con Lyapunov y H-MoE de 92 sub-expertos; sin benchmarks públicos |
-| Qwen2.5-0.5B | 0,5B | 32.768 | Apache-2.0 | safetensors, GGUF | Transformer denso convencional; benchmarks públicos extensos |
-| SmolLM2-135M | 135M | 8.192 | Apache-2.0 | safetensors, GGUF | Transformer denso pequeño orientado a edge; benchmarks publicados |
-| BitNet b1.58 2B4T | 2B | 4.096 | MIT | safetensors ternario | Referencia de cuantización ternaria nativa; benchmarks publicados |
+No se dispone de datos de benchmarks de calidad para Narra 1.0, lo que impide una comparación de rendimiento rigurosa. La comparación se limita a características estructurales frente a otros modelos pequeños de la misma categoría.
 
-La comparativa es aproximada: Narra compite por nicho (contexto largo con memoria constante y huella mínima) más que por calidad absoluta, y a diferencia de las alternativas no ofrece resultados de evaluación pública que permitan situarlo en tareas estándar.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| DeepNarra Narra 1.0 | 28,5M (6,2M activos) | 128K fijo | Apache-2.0 | safetensors, GGUF TQ1_0 | GLA con estabilidad de Lyapunov, H-MoE de 92 expertos, cuantización ternaria nativa |
+| SmolLM2-135M | 135M | 8K | Apache-2.0 | safetensors, GGUF | Transformer denso convencional, sin MoE ni atención lineal |
+| Qwen2.5-0.5B | 494M | 32K | Apache-2.0 | safetensors, GGUF | Transformer denso, mayor escala y contexto menor |
+| BitNet b1.58 2B4T | 2B | 4K | MIT | safetensors, GGUF | Cuantización ternaria nativa, sin atención lineal ni contexto largo |
+
+La comparación de rendimiento entre estos modelos no está disponible por ausencia de benchmarks publicados para Narra 1.0.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks públicos: no hay datos de MMLU, HumanEval, GSM8K ni evaluaciones de contexto largo que permitan validar las capacidades declaradas.
-- Con 28,5M de parámetros totales y ~6,2M activos, la capacidad de razonamiento y conocimiento factual será muy limitada en comparación con modelos de cientos de millones o miles de millones de parámetros; no es apto para tareas que exijan conocimiento amplio o razonamiento complejo.
-- Riesgo elevado de alucinación y de respuestas incoherentes en dominios no cubiertos por los datos de entrenamiento, dado el tamaño reducido y la falta de documentación sobre el volumen de tokens.
-- El contexto está "estrictamente bloqueado" a 131.072 tokens según el autor; no se documenta comportamiento con entradas más cortas ni si el modelo requiere relleno hasta esa longitud, lo que puede afectar al coste y a la calidad en usos conversacionales breves.
-- Idiomas: solo se declara inglés y "multilingüe" sin lista concreta; el rendimiento en castellano no está verificado.
-- La licencia Apache-2.0 permite uso comercial, pero parte de los datos de atribución (no_robots) está bajo CC-BY-NC-4.0, lo que introduce una posible ambigüedad sobre el uso comercial derivado de ese subconjunto.
-- El repositorio tiene 404 descargas, 0 likes y fue creado en octubre de 2026; no hay evidencia de adopción, mantenimiento ni validación por terceros.
-- Las afirmaciones sobre estabilidad de Lyapunov, estado recurrente de 6 bytes y velocidad en T4 provienen únicamente del autor y no han sido replicadas de forma independiente.
-- No se documenta soporte de tool calling, agentes, visión ni audio; no debe asumirse su disponibilidad en producción.
+- Escala muy reducida: con 28,5M de parámetros totales y 6,2M activos, la calidad esperable en razonamiento complejo, conocimiento factual y generación de código es sustancialmente inferior a la de modelos de miles de millones de parámetros.
+- Ausencia de benchmarks de calidad: no hay resultados publicados de MMLU, HumanEval, GSM8K ni evaluaciones de seguridad, lo que impide estimar su rendimiento real frente a alternativas.
+- Riesgo elevado de alucinación: la combinación de escala mínima y conocimiento factual limitado hace probable la generación de información incorrecta con apariencia de verosimilitud.
+- Contexto rígido: la ventana está fijada en 131.072 tokens sin ampliación ni reducción dinámica; secuencias más largas no están soportadas y no se documenta el comportamiento en el límite.
+- Idiomas: solo se declaran inglés y multilingüe sin listado concreto; el soporte real del castellano no está verificado.
+- Datos de evaluación con licencia no comercial: No Robots se cita bajo CC-BY-NC-4.0, lo que puede afectar a la reproducibilidad de las evaluaciones de instruction-following en contextos comerciales.
+- Arquitectura experimental: el uso de GLA con acotación de Lyapunov y H-MoE jerárquico no cuenta con validación independiente publicada; la estabilidad numérica en producción a 128K tokens no está contrastada por terceros.
+- Rendimiento medido en un único dispositivo: los 325,2 tok/s y 49,20 ms se obtuvieron en una Tesla T4 y no se han replicado en otro hardware.
+- Sin soporte documentado de tool calling, agentes o multimodalidad, lo que limita su uso en pipelines modernos de agentes.
+- Licencia Apache-2.0 permisiva para uso comercial, pero la ausencia de garantías de calidad desaconseja su uso en producción sin una evaluación propia exhaustiva.
 
 ## Enlaces
 
@@ -91,4 +105,4 @@ La comparativa es aproximada: Narra compite por nicho (contexto largo con memori
 - Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
 - Dataset Aya Collection: https://huggingface.co/datasets/CohereForAI/aya_collection
 - Dataset CodeFeedback-Filtered-Instruction: https://huggingface.co/datasets/m-a-p/CodeFeedback-Filtered-Instruction
-- Dataset no_robots: https://huggingface.co/datasets/HuggingFaceH4/no_robots
+- Dataset No Robots: https://huggingface.co/datasets/HuggingFaceH4/no_robots

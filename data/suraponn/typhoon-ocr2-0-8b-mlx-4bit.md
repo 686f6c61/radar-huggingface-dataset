@@ -2,107 +2,110 @@
 
 ## Resumen
 
-Typhoon OCR V2 0.8B MLX 4bit es una conversión al formato MLX del modelo Typhoon OCR V2 0.8B, un parser de documentos especializado en tailandés e inglés desarrollado originalmente por Typhoon AI (SCB 10X). El modelo recibe la imagen de una página y devuelve sus elementos de maquetación en orden de lectura, cada uno con categoría, bounding box y texto, con tablas en HTML, fórmulas en LaTeX y texto plano en Markdown. Esta versión concreta, publicada por el usuario Suraponn, aplica cuantización afín de 4 bits con tamaño de grupo 64 y está pensada para ejecutarse con mlx-vlm en hardware Apple Silicon.
+Typhoon OCR V2 0.8B es un modelo de visión-lenguaje especializado en el análisis y la extracción de estructura de documentos, desarrollado por Typhoon AI (SCB 10X) para tailandés e inglés. Dada la imagen de una página, devuelve los elementos de maquetación en orden de lectura, cada uno con su categoría, su caja delimitadora (bounding box) y su contenido textual: las tablas en HTML, las fórmulas en LaTeX y el resto del texto en Markdown. También responde preguntas sobre un documento y extrae información clave en JSON.
 
-La relevancia del modelo radica en su tamaño reducido (852.985.920 parámetros, unos 0,6 GB en este repositorio) y en su enfoque específico: no es un OCR genérico, sino un parser estructurado que preserva la semántica del layout y responde a preguntas sobre el documento o extrae información como JSON. La conversión a MLX permite desplegarlo en Macs sin GPU dedicada, aunque la propia model card advierte de una pérdida notable de precisión en tailandés con 4 bits frente a la versión de 8 bits.
+Esta ficha describe la conversión a MLX en cuantización de 4 bits (afín, tamaño de grupo 64) publicada por el usuario Suraponn, derivada de los pesos originales `typhoon-ai/typhoon-ocr2-0.8b`. El modelo base emplea una arquitectura `qwen3_5` con aproximadamente 853 millones de parámetros, lo que lo sitúa en la gama ultraligera: el repositorio completo ocupa 0,6 GB. La conversión está pensada para ejecución local en Apple Silicon mediante `mlx-vlm`, con servidor compatible con la API de OpenAI.
 
-La licencia declarada es Apache 2.0, pero el uso queda sujeto a los OpenTyphoon Terms and Conditions del autor original. El modelo base pertenece a la familia Qwen3.5 según los tags de Hugging Face, y la arquitectura subyacente es un transformer multimodal image-text-to-text.
+La relevancia de esta variante es la eficiencia de despliegue, pero viene con un compromiso medido: la cuantización a 4 bits degrada notablemente la precisión en tailandés (64,3 frente a 77,6 del 8 bits en MDPBench Thai), por lo que el propio autor recomienda la versión de 8 bits para documentos en ese idioma. La licencia es Apache 2.0, aunque el uso queda sujeto a los términos de OpenTyphoon.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal image-text-to-text (familia Qwen3.5) |
-| Parametros totales | 852.985.920 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit affine, group size 64 (esta version); el modelo base admite bf16 y 8-bit affine group size 64 en variantes MLX oficiales |
-| Idiomas soportados | tailandes (th), ingles (en) |
-| Licencia | Apache 2.0, sujeta a OpenTyphoon Terms and Conditions |
-| Formato de pesos | safetensors (MLX) |
-| Tamano del repositorio | 0,6 GB |
-| Libreria | mlx, mlx-vlm |
+| Arquitectura | Transformer vision-lenguaje, familia `qwen3_5` (detalle interno no disponible) |
+| Parametros totales | 852.985.920 (~0,85 B) |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible (el ejemplo de servidor usa `--max-tokens 16384` para salida) |
+| Tipos de cuantizacion | 4 bits afín, tamaño de grupo 64 (existen variantes MLX bf16 y 8 bits del mismo modelo) |
+| Idiomas soportados | tailandés (th), inglés (en) |
+| Licencia | Apache 2.0, sujeta a los OpenTyphoon Terms and Conditions |
+| Formato de pesos | safetensors (MLX), repositorio de 0,6 GB |
+| Libreria / runtime | `mlx`, `mlx-vlm` |
 | Pipeline | image-text-to-text |
+| Modelo base | typhoon-ai/typhoon-ocr2-0.8b |
+| Resolucion de imagen | hasta 16,7 MP recomendado (`--max-pixels 16777216`); mínimo lado largo 1.600 px |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Typhoon OCR V2 0.8B es un transformer multimodal de tipo image-text-to-text construido sobre la familia Qwen3.5, según los tags del repositorio. Procesa imágenes de página completa junto con un prompt textual y genera una salida estructurada en JSON con los elementos de layout detectados. La model card de esta conversión no detalla la composición del dataset de entrenamiento ni el número de tokens utilizados; esa información se remite a la model card del modelo original.
+El modelo base es un sistema multimodal de tipo imagen-texto construido sobre la arquitectura `qwen3_5`, con unos 853 millones de parámetros. Procesa la imagen de una página y genera una secuencia estructurada en JSON con los elementos de maquetación ordenados según la lectura humana. Está entrenado para una tarea de parsing documental con un conjunto fijo de prompts: categorías de maquetación predefinidas (header, title, text, figure, table, formula, captions, footnotes, footer), tablas en HTML, fórmulas en LaTeX y texto en Markdown, sin traducción ni reescritura del contenido original.
 
-La innovación principal no está en la arquitectura sino en la formulación de la tarea: el modelo fue entrenado con un conjunto fijo de prompts y produce bounding boxes normalizadas en una rejilla de 0 a 1000 relativa al ancho y alto de la página, con categorías de layout predefinidas (header, title, text, figure, table, formula, figure_caption, table_caption, formula_caption, figure_footnote, table_footnote, page_footnote, footer). Las tablas se emiten como HTML, las fórmulas como LaTeX y el resto como Markdown. Esta conversión concreta aplica cuantización afín de 4 bits con group size 64 sobre los pesos del modelo original; no se ha realizado ningún reentrenamiento ni ajuste fino adicional.
+Los detalles concretos de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada; el autor remite a la model card del modelo base y al informe técnico (arXiv:2611.27494) para esos datos. La variante aquí descrita es únicamente una conversión de pesos a MLX con cuantización afín de 4 bits y grupo 64, sin reentrenamiento. El modelo admite un modo de razonamiento (etiquetas think) que, según las indicaciones del autor, debe mantenerse desactivado para esta tarea.
 
 ## Capacidades
 
-- Parsing de documentos página completa con detección de layout y orden de lectura.
-- Clasificación de elementos en 13 categorías (encabezados, títulos, texto, figuras, tablas, fórmulas y sus leyendas y notas).
-- Extracción de tablas en formato HTML.
-- Extracción de fórmulas matemáticas en formato LaTeX.
-- Extracción de texto plano en Markdown.
-- Respuesta a preguntas sobre el contenido de un documento.
-- Extracción de información clave en formato JSON.
-- Soporte bilingüe tailandés e inglés.
-- Procesamiento de imágenes digitales y fotografías de páginas.
-- Entrada multimodal imagen + texto con salida estructurada.
-- Modo thinking disponible en mlx-vlm pero desaconsejado para este modelo (debe permanecer desactivado).
+- Parsing de maquetación de página completa: devuelve cada elemento con categoría, bounding box `[x1, y1, x2, y2]` y texto, ordenado en secuencia de lectura.
+- Extracción de tablas en HTML y de fórmulas en LaTeX; el resto del texto en Markdown.
+- Respuesta a preguntas sobre el contenido de un documento (document QA).
+- Extracción de información clave estructurada en JSON.
+- Procesamiento de documentos digitales y de páginas fotografiadas.
+- Soporte bilingüe tailandés-inglés, con especial atención al tailandés en el modelo base.
+- Entrada de imagen de alta resolución (hasta 16,7 MP) para leer texto pequeño con precisión.
+- Interfaz conversacional mediante plantilla de chat y endpoint compatible con la API de OpenAI en `mlx-vlm`.
+- No consta soporte de tool calling, agentes multi-paso, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Digitalización de archivos administrativos tailandeses: el modelo convierte imágenes de páginas escaneadas en Markdown estructurado con orden de lectura correcto, lo que permite indexar documentos en sistemas de gestión documental sin transcripción manual.
-- Extracción de tablas financieras: al emitir tablas en HTML, se puede integrar en pipelines que parsean balances o informes y alimentan bases de datos relacionales, con la ventaja de que el bounding box permite verificar la posición original de cada celda.
-- Conversión de documentación técnica con fórmulas: las fórmulas se devuelven en LaTeX, lo que facilita su renderizado posterior en entornos como Jupyter, Obsidian o generadores de PDF científicos.
-- Asistente de preguntas sobre documentos: dado que el modelo responde a preguntas sobre la imagen de una página, puede emplearse en interfaces de consulta sobre contratos o manuales, devolviendo respuestas ancladas al contenido visual.
-- Extracción de campos como JSON: útil para procesos de onboarding documental donde se necesita poblar formularios o registros a partir de facturas, certificados o formularios escaneados.
-- Procesamiento local en Mac: gracias a la conversión MLX y al tamaño de 645 MB, se puede ejecutar en un MacBook para tareas de OCR sin enviar documentos sensibles a servicios en la nube.
-- Preprocesado para RAG: la salida Markdown con estructura de layout permite trocear documentos por secciones semánticas (títulos, párrafos, tablas) antes de generar embeddings.
+- Digitalización de archivos administrativos tailandeses: el modelo convierte páginas escaneadas en Markdown estructurado con tablas en HTML, adecuado para oficinas públicas y empresas que gestionan documentación en tailandés e inglés.
+- Extracción de datos de facturas y formularios: mediante el prompt de extracción en JSON, se obtienen campos clave de forma estructurada para alimentar sistemas de contabilidad o ERP.
+- Procesamiento de artículos científicos y técnicos: la conversión de fórmulas a LaTeX y de tablas a HTML facilita la reutilización del contenido en publicaciones o bases de conocimiento.
+- Enriquecimiento de pipelines RAG: el parsing por elementos con bounding boxes permite trocear documentos respetando su estructura (títulos, párrafos, tablas) antes de la indexación.
+- Asistencia documental con preguntas y respuestas: dado que responde preguntas sobre un documento, sirve para interfaces de consulta sobre contratos o informes sin necesidad de extraer todo el texto previamente.
+- Procesamiento local en Mac con Apple Silicon: al ser una conversión MLX de 0,6 GB, permite ejecutar OCR estructurado en un portátil sin GPU dedicada ni conexión a la nube, útil para datos sensibles.
+- Prototipado rápido de aplicaciones de OCR: el servidor compatible con la API de OpenAI permite integrar el modelo en aplicaciones existentes con cambios mínimos de código.
 
 ## Benchmarks y rendimiento
 
-| Pesos | Tamano | MDPBench | MDPBench Thai |
-|---|---|---|---|
-| Pesos originales (bf16, vLLM) | no disponible | 77,4 | 77,2 |
-| typhoon-ai/typhoon-ocr2-0.8b-MLX-bf16 | 1,73 GB | 76,3 | 77,1 |
-| typhoon-ai/typhoon-ocr2-0.8b-MLX-8bit | 1,02 GB | 77,4 | 77,6 |
-| **este repositorio (4-bit)** | 645 MB | 67,6 | 64,3 |
+Resultados en MDPBench (320 páginas tailandesas e inglesas, digitales y fotografiadas), decodificación greedy, thinking desactivado e imágenes de hasta 16,7 MP:
 
-MDPBench consta de 320 páginas en tailandés e inglés, tanto digitales como fotografiadas. Las evaluaciones MLX se ejecutaron con `mlx_vlm.server` (mlx 0.32.4 con mlx-cuda-13, mlx-vlm 0.7.12), decodificación greedy, thinking desactivado e imágenes de hasta 16,7 MP. Los resultados se obtuvieron en la build CUDA de MLX sobre una NVIDIA H100, no en hardware Apple; el autor indica que los pesos son los mismos en un Mac pero no ha verificado las salidas en esa plataforma.
+| Pesos | Tamano | MDPBench ↑ | MDPBench Thai ↑ |
+|---|---|---|---|
+| Pesos originales (bf16, vLLM) | – | 77,4 | 77,2 |
+| MLX bf16 (sin cuantizar) | 1,73 GB | 76,3 | 77,1 |
+| MLX 8 bits (afín, grupo 64) | 1,02 GB | 77,4 | 77,6 |
+| MLX 4 bits (este repositorio) | 645 MB | 67,6 | 64,3 |
+
+Las cifras MLX se obtuvieron con `mlx_vlm.server` (mlx 0.32.4, mlx-vlm 0.7.12) sobre la compilación CUDA de MLX en una NVIDIA H100; los pesos son los mismos en Mac, pero el autor no ha verificado las salidas en hardware Apple. Diferencias de unas décimas entre versiones están dentro de la variación entre ejecuciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 645 MB en disco; en ejecución, con overhead de mlx-vlm y buffers de imagen, se estima un consumo de memoria unificada en torno a 1-2 GB, aunque no se proporciona una cifra oficial.
-- GPU recomendadas: el autor evaluó con una NVIDIA H100 usando la build CUDA de MLX; el destino natural es Apple Silicon (M1, M2, M3, M4) con memoria unificada.
-- Cabe en GPU consumer: sí, en cualquier Mac con Apple Silicon; en el ecosistema CUDA, cualquier GPU con al menos 2-4 GB de VRAM.
-- Opciones de despliegue: `mlx_vlm.server` (endpoint compatible con OpenAI), API Python de mlx-vlm (`load`, `generate`). No se mencionan vLLM, llama.cpp, Ollama ni TGI para esta conversión MLX.
-- Configuración recomendada: `--min-pixels 2048 --max-pixels 16777216 --max-tokens 16384`, temperatura 0.0, thinking desactivado.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el repositorio pesa 645 MB en 4 bits, por lo que el modelo cabe holgadamente en memoria unificada de equipos Apple Silicon y en GPUs consumer con 4 GB o más.
+- GPU recomendadas: Apple Silicon (M1/M2/M3/M4) como plataforma objetivo por el runtime MLX; también puede ejecutarse sobre la compilación CUDA de MLX (el autor usó una H100 para las evaluaciones).
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 4 GB de memoria; en Mac basta con memoria unificada de 8 GB.
+- Opciones de despliegue: `mlx_vlm.server` (endpoint compatible con OpenAI), API Python de `mlx-vlm` (`load`, `generate`); los pesos originales están pensados para vLLM.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Nota de configuración: pasar `--max-pixels 16777216` y `--min-pixels 2048`, con `--max-tokens 16384`; no activar thinking.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MDPBench | MDPBench Thai | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| Este modelo (4-bit MLX) | 852.985.920 | no disponible | 67,6 | 64,3 | Apache 2.0 + OpenTyphoon T&C | safetensors MLX |
-| typhoon-ai/typhoon-ocr2-0.8b-MLX-8bit | 852.985.920 | no disponible | 77,4 | 77,6 | Apache 2.0 + OpenTyphoon T&C | safetensors MLX |
-| typhoon-ai/typhoon-ocr2-0.8b-MLX-bf16 | 852.985.920 | no disponible | 76,3 | 77,1 | Apache 2.0 + OpenTyphoon T&C | safetensors MLX |
-| typhoon-ai/typhoon-ocr2-0.8b (original) | 852.985.920 | no disponible | 77,4 | 77,2 | Apache 2.0 + OpenTyphoon T&C | safetensors bf16 |
+| Modelo | Parametros | Contexto | MDPBench | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| typhoon-ocr2-0.8b-MLX-4bit (esta ficha) | ~0,85 B | no disponible | 67,6 (Thai 64,3) | Apache 2.0 + TyC OpenTyphoon | MLX, 645 MB |
+| typhoon-ocr2-0.8b-MLX-8bit | ~0,85 B | no disponible | 77,4 (Thai 77,6) | Apache 2.0 + TyC OpenTyphoon | MLX, 1,02 GB |
+| typhoon-ocr2-0.8b-MLX-bf16 | ~0,85 B | no disponible | 76,3 (Thai 77,1) | Apache 2.0 + TyC OpenTyphoon | MLX, 1,73 GB |
+| typhoon-ocr2-0.8b (original) | ~0,85 B | no disponible | 77,4 (Thai 77,2) | Apache 2.0 + TyC OpenTyphoon | vLLM, bf16 |
+
+No se dispone de datos de otros modelos OCR comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 4 bits degrada la precisión de forma significativa: MDPBench cae de 77,4 a 67,6 y MDPBench Thai de 77,6 a 64,3 (una pérdida de unos 13 puntos en tailandés respecto a 8 bits). El propio autor recomienda evitar esta versión para documentos en tailandés.
-- El autor recomienda la versión de 8 bits, que iguala al bf16 en MDPBench (77,4 frente a 76,3) con aproximadamente la mitad de tamaño.
-- El modelo solo soporta tailandés e inglés; no se declaran otros idiomas.
-- El prompt de parsing debe usarse exactamente como está escrito, ya que el modelo fue entrenado con un conjunto fijo de prompts; desviarse puede degradar la salida.
-- El modo thinking debe permanecer desactivado; mlx-vlm lo desactiva por defecto salvo que se pase `--enable-thinking`.
-- El processor config del repositorio limita las imágenes a 4 MP; es necesario pasar `--max-pixels 16777216` para leer texto pequeño con precisión.
-- Los resultados de benchmarks se obtuvieron en la build CUDA de MLX sobre H100, no en Apple Silicon; el comportamiento en Mac no está verificado por el autor.
-- La salida puede truncarse si se alcanza el límite de tokens; los helpers de la model card contemplan descartar el último elemento incompleto.
-- Riesgo de alucinación no cuantificado en la información disponible; el prompt exige que el texto sea exactamente el de la imagen, sin traducción ni reescritura, pero no se aportan métricas de fidelidad.
-- La licencia Apache 2.0 está condicionada por los OpenTyphoon Terms and Conditions, que deben revisarse antes de un uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
+- La cuantización a 4 bits degrada la precisión: 67,6 en MDPBench global y 64,3 en tailandés, frente a 77,4 y 77,6 del 8 bits. El autor desaconseja explícitamente esta versión para documentos en tailandés (caída de unos 13 puntos).
+- El modelo lee mal las imágenes pequeñas: es obligatorio ampliar la página para que su lado largo alcance al menos 1.600 px, y el tailandés es el idioma más afectado.
+- El `processor config` del repositorio limita las imágenes a 4 MP; hay que sobrescribir el límite (`--max-pixels 16777216`) para obtener la precisión evaluada.
+- Está entrenado con un conjunto fijo de prompts; para el parsing de página completa debe usarse el prompt exacto documentado, sin variaciones.
+- El modo de razonamiento (etiquetas think) debe permanecer desactivado para esta tarea.
+- Solo soporta tailandés e inglés; otros idiomas no están cubiertos.
+- Riesgo de alucinación en la transcripción de texto: aunque el prompt exige copiar el texto original sin reescribir, no hay garantía de fidelidad absoluta en documentos degradados o con tipografías atípicas.
+- Las métricas MLX se obtuvieron en la compilación CUDA sobre H100; el comportamiento en hardware Apple no ha sido verificado por el autor.
+- Licencia Apache 2.0, pero el uso está sujeto a los OpenTyphoon Terms and Conditions, que conviene revisar antes de un despliegue comercial.
+- No consta soporte de tool calling ni de flujos de agentes; el modelo está especializado exclusivamente en parsing documental y QA sobre documentos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Suraponn/typhoon-ocr2-0.8b-MLX-4bit
+- Repositorio de esta variante: https://huggingface.co/Suraponn/typhoon-ocr2-0.8b-MLX-4bit
 - Modelo base: https://huggingface.co/typhoon-ai/typhoon-ocr2-0.8b
 - Variante MLX bf16: https://huggingface.co/typhoon-ai/typhoon-ocr2-0.8b-MLX-bf16
-- Variante MLX 8-bit: https://huggingface.co/typhoon-ai/typhoon-ocr2-0.8b-MLX-8bit
+- Variante MLX 8 bits: https://huggingface.co/typhoon-ai/typhoon-ocr2-0.8b-MLX-8bit
+- Informe técnico: https://arxiv.org/abs/2611.27494
 - MLX: https://github.com/ml-explore/mlx
 - mlx-vlm: https://github.com/Blaizzy/mlx-vlm
-- OpenTyphoon Terms and Conditions: https://opentyphoon.ai/tac
+- Términos de OpenTyphoon: https://opentyphoon.ai/tac

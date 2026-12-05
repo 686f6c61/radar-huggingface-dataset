@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 176,
+  "downloads_30d": 177,
   "trending_score": 0,
   "parameters": 187931804131,
   "parameters_human": "187.93B",
@@ -58,11 +58,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "New South African Internet speed test website launched",
-      "url": "https://mybroadband.co.za/news/broadband/290988-new-south-african-internet-speed-test-website-launched.html",
-      "snippet": "Sep 1, 2019 · A new South African speed test platform – hosted at Speedtest.co.za – has been launched to give local Internet users …"
-    }
-  ]
+  "sources": []
 }

@@ -2,97 +2,114 @@
 
 ## Resumen
 
-Lapillus-v2 es un modelo de reconocimiento automático del habla (ASR) especializado en armenio oriental, desarrollado por David Ghazaryan (usuario `davitlive5` en Hugging Face). Se trata de un ajuste fino de Lapillus-v1 orientado a audio telefónico y de call center, manteniendo la precisión del modelo original sobre habla limpia. El modelo emplea la arquitectura FastConformer en configuración híbrida RNN-T + CTC, con 115 millones de parámetros, e incorpora un modelo de lenguaje opcional de 6-gramas para decodificación con beam search.
+Lapillus-v2 es un modelo de reconocimiento automático del habla (ASR) especializado en armenio oriental, desarrollado por Davit Ghazaryan (usuario davitlive5 en Hugging Face). Se trata de un ajuste fino de Lapillus-v1 orientado específicamente a audio de telefonía y call-center, manteniendo la precisión del modelo base en habla limpia. El modelo emplea una arquitectura FastConformer híbrida RNN-T + CTC con 115 millones de parámetros y es capaz de generar texto con puntuación y mayúsculas.
 
-La relevancia del modelo radica en su enfoque específico: el armenio es un idioma con recursos limitados en ASR, y el audio telefónico (banda 300–3400 Hz, 8 kHz, códecs G.711, pérdida de paquetes) supone un reto adicional. Lapillus-v2 aborda ambos problemas mediante aumentación de datos en tiempo real que simula condiciones de call center, logrando reducciones relativas de WER de entre el 14% y el 21% respecto a su predecesor.
+La relevancia de este modelo radica en su enfoque en un dominio históricamente desatendido: el armenio en contextos telefónicos, donde las condiciones acústicas degradadas (ruido de fondo, reverberación, códecs de compresión, pérdida de paquetes) complican enormemente la transcripción. El autor aplica un pipeline de aumentación de datos que simula estas condiciones de forma agresiva durante el entrenamiento, lo que se traduce en mejoras relativas de entre el 18 % y el 21 % en WER sobre audio telefónico simulado respecto a Lapillus-v1.
 
-El repositorio incluye los pesos del modelo en formato NeMo (1,8 GB) y un modelo de lenguaje KenLM de 6-gramas a nivel de token entrenado sobre 8 millones de frases en armenio. La licencia es CC-BY-4.0, lo que permite uso comercial con atribución.
+El repositorio incluye además un modelo de lenguaje KenLM de 6-gramas específico para armenio que, combinado con decodificación beam search, mejora adicionalmente la precisión en habla limpia. El modelo se distribuye bajo licencia CC-BY-4.0 y está pensado para su uso con la librería NeMo de NVIDIA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer híbrido RNN-T + CTC |
-| Parametros totales | 115 M |
+| Arquitectura | FastConformer híbrida RNN-T + CTC |
+| Parametros totales | 115 millones |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible (segmentos de audio de hasta ~30 s recomendados) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | armenio (hy), armenio oriental |
+| Idiomas soportados | armenio (hy), únicamente armenio oriental |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | NeMo (.nemo), modelo de lenguaje KenLM (.nemo) |
+| Formato de pesos | NeMo (.nemo); incluye LM KenLM 6-gramas en lm/hy_tok6_lm.nemo |
 
 ## Arquitectura y entrenamiento
 
-Lapillus-v2 es un modelo FastConformer en configuración híbrida, con cabezas de decodificación RNN-T y CTC combinadas mediante una función de pérdida ponderada (0,7 RNN-T + 0,3 CTC). Se inicializa desde Lapillus-v1 y se ajusta finamente sobre aproximadamente 87 horas de habla en armenio oriental de fuentes públicas: OpenSLR SLR160, el conjunto de entrenamiento de FLEURS, audiolibros en armenio y VoxPopuli. La aumentación en tiempo real simula condiciones de telefonía: variación de velocidad (0,9–1,1), respuestas de impulso de sala, ruido y música de MUSAN, babble de 3–6 hablantes, filtrado paso banda telefónico, remuestreo a 8 kHz, códecs G.711 (μ-law y A-law), pérdida de paquetes y clipping.
+Lapillus-v2 es un modelo FastConformer híbrido que combina un encoder Conformer con dos cabezas de decodificación: RNN-T y CTC. Parte de los pesos de Lapillus-v1 y se ajusta finamente sobre aproximadamente 87 horas de habla en armenio oriental procedente de fuentes públicas (OpenSLR SLR160, conjunto de entrenamiento de FLEURS, audiolibros en armenio y VoxPopuli). Durante el ajuste se aplica aumentación en tiempo real que simula condiciones de call-center: variación de velocidad entre 0,9 y 1,1, respuestas de impulso de sala, ruido y música de MUSAN, babble de 3 a 6 hablantes, filtrado band-pass telefónico, remuestreo a 8 kHz, códecs G.711 (μ-law y A-law), pérdida de paquetes y clipping.
 
-El entrenamiento emplea AdamW con learning rate 3e-5 y schedule coseno, EMA de 0,999, 12 000 pasos en bf16, seleccionando el mejor checkpoint EMA en el paso 10 000. Posteriormente se aplica un promedio de pesos 50/50 con Lapillus-v1 para preservar la precisión sobre habla limpia. El modelo de lenguaje es un KenLM de 6-gramas a nivel de token entrenado sobre 8 millones de frases en armenio procedentes de FineWeb-2 y de las transcripciones de entrenamiento. Se eliminaron todas las frases de entrenamiento y del LM que coincidían con frases de test de ArmBench o compartían alguna secuencia de 7 palabras con ellas, y no se usaron clips de test de Common Voice 26.
+El entrenamiento usa una función de pérdida combinada de 0,7 RNN-T + 0,3 CTC, optimizador AdamW con tasa de aprendizaje 3e-5 y schedule coseno, EMA de 0,999, 12 000 pasos en bf16, seleccionando el mejor checkpoint EMA en el paso 10 000. Posteriormente, los pesos ajustados se promedian al 50/50 con Lapillus-v1 para preservar la precisión en habla limpia. El modelo de lenguaje asociado es un KenLM a nivel de token de 6-gramas entrenado sobre 8 millones de frases en armenio de FineWeb-2 más las transcripciones de entrenamiento. Se aplicó un filtrado riguroso para eliminar cualquier frase de entrenamiento o del LM que coincidiera con frases de test de ArmBench o compartiera secuencias de 7 palabras con ellas, y no se usaron clips de test de Common Voice 26.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en armenio oriental con salida de texto que incluye puntuación y mayúsculas.
-- Decodificación híbrida RNN-T y CTC, con soporte de decodificación greedy y beam search.
-- Integración de modelo de lenguaje de 6-gramas para decodificación con beam search (beam 4, alpha 0,3).
-- Robustez ante audio telefónico simulado: ruido de fondo, babble, música, reverberación, banda telefónica, códecs G.711 y pérdida de paquetes.
-- Procesamiento de audio de 16 kHz mono; el audio telefónico de 8 kHz debe remuestrearse a 16 kHz.
-- No soporta tool calling, agentes, visión ni audio multilingüe; es un modelo ASR monolingüe especializado.
+- Transcripción de voz a texto en armenio oriental con puntuación y mayúsculas automáticas.
+- Reconocimiento robusto en audio telefónico: entrenado con simulación de ruido, reverberación, códecs G.711, pérdida de paquetes y filtrado band-pass telefónico.
+- Decodificación dual: greedy (RNN-T o CTC) o beam search con modelo de lenguaje de 6-gramas para máxima precisión.
+- Manejo de audio de 16 kHz mono; el audio telefónico de 8 kHz debe remuestrearse a 16 kHz antes de la transcripción.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es exclusivamente un modelo ASR.
+- No dispone de capacidades de visión, audio generativo ni modos de pensamiento.
+- Soporte multilingüe limitado a armenio oriental; no se declara soporte para armenio occidental ni otros idiomas.
 
 ## Casos de uso
 
-- Transcripción de llamadas en call centers armenios: el modelo está entrenado con aumentación que simula exactamente las condiciones de telefonía (banda 300–3400 Hz, 8 kHz, G.711, pérdida de paquetes), lo que lo hace adecuado para transcribir grabaciones reales de centros de atención con una tasa de error esperada en torno al 12,5% en Common Voice telefónico simulado.
-- Subtitulado y documentación de reuniones en armenio oriental: con habla limpia y segmentos inferiores a 30 segundos, el WER baja al 4,48% en Common Voice 26, lo que permite generar actas y transcripciones de calidad en entornos de oficina.
-- Análisis de calidad y compliance en atención al cliente: la transcripción con puntuación y mayúsculas facilita el análisis posterior de sentimiento, detección de palabras clave y auditoría de conversaciones.
-- Indexación y búsqueda de archivos de audio en armenio: transcripción por lotes de archivos de audio para construir índices de búsqueda textual sobre grabaciones de entrevistas, programas de radio o archivos históricos.
-- Generación de subtítulos para vídeo en armenio: el modelo produce texto con puntuación y capitalización, lo que reduce el postprocesado necesario para publicar subtítulos.
-- Investigación en ASR para lenguas de bajos recursos: sirve como punto de partida para ajustes finos en otras variedades del armenio o para experimentos de aumentación telefónica en idiomas con recursos limitados.
-- Transcripción de audiolibros y contenido de VoxPopuli: dado que estas fuentes forman parte del entrenamiento, el modelo está adaptado al registro de lectura y a voces de narración.
+- Transcripción de llamadas en centros de atención al cliente: el modelo se entrenó específicamente con aumentación que simula condiciones telefónicas (ruido de fondo, códecs G.711, pérdida de paquetes), lo que permite transcribir grabaciones reales de call-center con una tasa de error notablemente inferior a la de un ASR genérico. Se integraría en un pipeline que recibe el audio de la llamada, lo remuestrea a 16 kHz y lo pasa al modelo para generar la transcripción.
+- Generación de actas y resúmenes de reuniones en armenio: gracias a la puntuación y mayúsculas automáticas, las transcripciones son directamente legibles y pueden alimentar un modelo de lenguaje posterior para resumir o extraer acciones.
+- Subtitulado automático de contenido audiovisual en armenio: el modelo puede transcribir entrevistas, podcasts o vídeos corporativos; para contenido con música o efectos (películas) la precisión disminuye, por lo que es más adecuado para habla relativamente limpia.
+- Análisis de calidad y cumplimiento en grabaciones telefónicas: transcripción masiva de llamadas para auditoría, detección de palabras clave o análisis de sentimiento, aprovechando la robustez del modelo en audio de 8 kHz con ruido.
+- Accesibilidad y dictado por voz en armenio: integración en aplicaciones de dictado o asistentes de voz para usuarios armenios, con la ventaja de que el modelo es ligero (115 M de parámetros) y puede ejecutarse en hardware modesto.
+- Digitalización de archivos de audio históricos o entrevistas: transcripción de grabaciones de campo o archivos etnográficos en armenio oriental, siempre que la calidad acústica no sea excesivamente degradada.
+- Investigación lingüística y creación de corpus: generación de transcripciones a gran escala para estudios del armenio hablado, con la posibilidad de usar el LM de 6-gramas para mejorar la coherencia léxica.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (WER normalizado, menor es mejor). Los conjuntos "Phone" son los conjuntos de test oficiales pasados por una simulación fija de call center (ruido de fondo, babble, música, reverberación, banda 300–3400 Hz, 8 kHz, G.711 μ-law/A-law, pérdida de paquetes).
+Resultados oficiales de ArmBench-ASR (evaluación independiente por Metric AI lab; porcentajes, menor es mejor). Los valores normalizados aplican normalización de texto (mayúsculas, puntuación, números).
 
-| Conjunto de test | Lapillus-v1 (greedy) | Lapillus-v2 (beam 4 + LM) | Variación relativa |
+| Dataset | WER | WER (norm) | CER | CER (norm) |
+|---|---|---|---|---|
+| Common Voice 26 | 7,02 | 4,34 | 1,42 | 0,99 |
+| FLEURS | 12,83 | 5,43 | 2,97 | 1,82 |
+| Infocom (mayo 2026) | 19,01 | 5,45 | 4,05 | 1,81 |
+| Poems | 30,36 | 9,20 | 7,98 | 3,46 |
+| Movies | 58,18 | 33,96 | 27,85 | 20,21 |
+| Combinado | 18,21 | 8,31 | 4,95 | 2,94 |
+
+Evaluación propia del autor (WER normalizado, menor es mejor). Los conjuntos "Phone" son los tests oficiales pasados por una simulación fija de call-center (ruido, reverberación, banda 300–3400 Hz, 8 kHz, G.711 μ-law/A-law, pérdida de paquetes).
+
+| Conjunto de test | Lapillus-v1 (greedy) | Lapillus-v2 (beam 4 + LM) | Mejora relativa |
 |---|---|---|---|
-| ArmBench Common Voice 26 test (6892 utts) | 5,19 | 4,48 | −14% |
-| ArmBench FLEURS test (932 utts) | 6,70 | 5,73 | −14% |
-| Phone Common Voice 26 test (2000 utts) | 15,21 | 12,50 | −18% |
-| Phone FLEURS test (932 utts) | 12,42 | 9,86 | −21% |
+| ArmBench Common Voice 26 test (6892 utts) | 5,19 | 4,48 | −14 % |
+| ArmBench FLEURS test (932 utts) | 6,70 | 5,73 | −14 % |
+| Phone Common Voice 26 test (2000 utts) | 15,21 | 12,50 | −18 % |
+| Phone FLEURS test (932 utts) | 12,42 | 9,86 | −21 % |
 
-Con el mismo decodificador beam + LM, Lapillus-v1 obtiene 4,51 / 5,91 / 13,13 / 10,59, de modo que los nuevos pesos mejoran en los cuatro conjuntos y el decodificador aporta la mayor parte de la ganancia en habla limpia. Los resultados del model-index no están verificados de forma independiente (`verified: false`).
+Con el mismo decodificador beam + LM, Lapillus-v1 obtiene 4,51 / 5,91 / 13,13 / 10,59, de modo que los nuevos pesos mejoran en los cuatro conjuntos y el decodificador aporta la mayor parte de la ganancia en habla limpia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 115 M de parámetros, el modelo en precisión completa ocupa del orden de 0,5 GB, por lo que cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: el autor reporta una RTX 5070 para las pruebas de latencia; cualquier GPU con al menos 2–4 GB de VRAM es suficiente. A100 y H100 son válidas pero sobredimensionadas para este modelo.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090, etc.).
-- Opciones de despliegue: NeMo Toolkit (`nemo_toolkit[asr]`) es la vía oficial; no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo ASR NeMo).
-- Latencia y throughput: aproximadamente 0,13 s para una locución de 7 s en una RTX 5070 con beam 4 + LM, similar a la decodificación greedy en GPU. Se recomienda dividir audio de más de 30 segundos en segmentos.
+- VRAM estimada para inferencia: al tratarse de un modelo de 115 M de parámetros, la inferencia en precisión completa (fp32) requiere aproximadamente 0,5 GB de VRAM; en bf16, alrededor de 0,25 GB. El modelo de lenguaje KenLM de 6-gramas añade un consumo de memoria adicional no especificado.
+- GPU recomendadas: cualquier GPU moderna con al menos 2 GB de VRAM es suficiente. El autor reporta unos 0,13 s por utterance de 7 s en una RTX 5070 con beam search + LM, similar a la decodificación greedy.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090, RTX 5070 o incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: NeMo Toolkit (nemo_toolkit[asr]) es la vía oficial. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no son aplicables a un modelo ASR de este tipo.
+- Latencia y throughput: el autor indica ~0,13 s para un utterance de 7 s en RTX 5070 con beam 4 + LM, lo que equivale a un factor de tiempo real de aproximadamente 0,019 (unas 54 veces más rápido que tiempo real). No se proporcionan datos de throughput por lote.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | WER (Common Voice 26) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | WER (CV26 norm) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Lapillus-v2 | 115 M | segmentos ~30 s | 4,48 (beam 4 + LM) | CC-BY-4.0 | Hugging Face |
-| Lapillus-v1 | 115 M | segmentos ~30 s | 5,19 (greedy) / 4,51 (beam 4 + LM) | CC-BY-4.0 | Hugging Face |
-| NVIDIA `stt_hy_fastconformer_hybrid_large_pc` | no disponible | no disponible | no disponible | CC-BY-4.0 | NGC / Hugging Face |
+| Lapillus-v2 | 115 M | ~30 s por segmento | 4,34 | CC-BY-4.0 | Hugging Face (davitlive5/Lapillus-v2) |
+| Lapillus-v1 | 115 M | ~30 s por segmento | 5,19 (greedy) / 4,51 (beam+LM) | CC-BY-4.0 | Hugging Face (davitlive5/Lapillus-v1) |
+| NVIDIA stt_hy_fastconformer_hybrid_large_pc | no disponible | no disponible | no disponible | CC-BY-4.0 | NGC / Hugging Face (NVIDIA) |
 
-Lapillus-v2 se deriva de Lapillus-v1 y, en última instancia, del modelo de NVIDIA `stt_hy_fastconformer_hybrid_large_pc`. No se dispone de datos de benchmarks de este último en la información proporcionada para una comparación cuantitativa directa.
+No se dispone de datos de benchmarks de otros modelos ASR específicos para armenio en la información proporcionada, por lo que la comparativa se limita a los modelos citados por el autor.
 
 ## Limitaciones y advertencias
 
-- Solo armenio oriental; se esperan más errores en armenio occidental.
-- Evaluado sobre audio telefónico simulado; las grabaciones reales de call center pueden diferir y degradar el rendimiento.
-- La precisión cae en diálogo de cine, habla superpuesta intensa, nombres poco frecuentes y terminología especializada.
-- Los números se escriben como palabras, no como dígitos.
-- Los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente.
-- Licencia CC-BY-4.0: permite uso comercial con atribución; es necesario citar al autor y respetar las condiciones de la licencia.
-- Modelo monolingüe: no admite otros idiomas ni tareas distintas del ASR.
-- El audio debe ser mono a 16 kHz; el audio telefónico de 8 kHz requiere remuestreo previo.
-- Se recomienda segmentar audio de más de 30 segundos.
+- Solo armenio oriental: se esperan más errores en armenio occidental.
+- Evaluado sobre audio telefónico simulado; las grabaciones reales de call-center pueden presentar condiciones distintas y degradar la precisión.
+- La precisión cae notablemente en diálogo de películas (WER normalizado del 33,96 %), habla superpuesta intensa, nombres raros y terminología especializada.
+- Los números se escriben como palabras (por ejemplo, "քսանհինգ" en lugar de "25"), lo que infla el WER bruto y requiere normalización para muchas aplicaciones.
+- Riesgo de alucinación: como todo modelo ASR, puede generar texto plausible en segmentos con ruido extremo o silencio; se recomienda validación en producción.
+- Sesgos conocidos: no se documentan sesgos específicos, pero al entrenarse con datos públicos de armenio oriental puede tener un rendimiento desigual entre variedades dialectales y registros.
+- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribución; es necesario citar al autor y conservar la licencia. El modelo deriva de Lapillus-v1 y de NVIDIA stt_hy_fastconformer_hybrid_large_pc, ambos CC-BY-4.0.
+- Segmentar audio de más de ~30 segundos antes de transcribir; el modelo no maneja contextos largos de audio de forma nativa.
+- El audio debe ser mono a 16 kHz; el audio telefónico de 8 kHz debe remuestrearse, lo que puede introducir artefactos adicionales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/davitlive5/Lapillus-v2
 - Modelo base Lapillus-v1: https://huggingface.co/davitlive5/Lapillus-v1
-- Modelo de NVIDIA de origen (`stt_hy_fastconformer_hybrid_large_pc`): no disponible en la información proporcionada
-- Paper, blog o demo: no disponible en la información proporcionada
-- Cita: Ghazaryan, David (2026). *Lapillus-v2: Armenian Speech Recognition for Call Centers*. https://huggingface.co/davitlive5/Lapillus-v2
+- Modelo original de NVIDIA stt_hy_fastconformer_hybrid_large_pc: no se proporciona URL directa en la información disponible; disponible en NGC y Hugging Face de NVIDIA.
+- NeMo Toolkit: https://github.com/NVIDIA/NeMo
+- OpenSLR SLR160: https://www.openslr.org/160/
+- FLEURS: https://huggingface.co/datasets/google/fleurs
+- VoxPopuli: https://github.com/facebookresearch/voxpopuli
+- MUSAN: https://www.openslr.org/17/
+- FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
+- ArmBench-ASR: no se proporciona URL directa en la información disponible.

@@ -2,90 +2,114 @@
 
 ## Resumen
 
-Qwen3-4B-Dory-4Loop-p50c es una variante experimental del modelo Qwen3-4B de Alibaba, publicada por el usuario shakey1910 en Hugging Face. Combina el transformer denso de 36 capas y 4.022 millones de parámetros de Qwen3-4B con el grafo de ejecución latente-recurrente de NVIDIA Nemotron-Labs Dory 1.0, que reorganiza las capas en un patrón `8 -> 20 (x4 loops) -> 8`, es decir, ocho capas de entrada, un bloque central de veinte capas que se ejecuta cuatro veces y ocho capas de salida. Sobre esa base se aplica la edición quirúrgica de pesos `p50c` descrita en el artículo "Sparks of Weight-Space Programming", que escala un factor de 6,0 sobre 64 columnas de `mlp.down_proj` en las capas 22 y 27.
+Qwen3-4B-Dory-4Loop-p50c es una variante experimental del modelo Qwen3-4B de Alibaba Qwen, publicada por el usuario shakey1910 en Hugging Face. No se trata de un modelo entrenado desde cero ni de un fine-tuning convencional, sino de una modificación arquitectónica aplicada en tiempo de inferencia sobre los pesos originales de Qwen3-4B: se introduce un grafo de ejecución recurrente de estilo Dory que repite el bloque de capas 8 a 27 un número configurable de veces (K), sin ningún entrenamiento adicional. La estabilidad numérica se consigue mediante una proyección de norma en doble esfera (Dual-Sphere Norm Projection) con un factor de reinyección alpha de 0,15 y una edición de rango 1 denominada p50c.
 
-El objetivo declarado es explorar el razonamiento latente y la reutilización de cómputo en el espacio de pesos sin aumentar el número de parámetros: el mismo bloque de veinte capas se recorre varias veces, lo que incrementa la profundidad efectiva a coste de latencia, no de memoria de pesos. El modelo conserva la licencia Apache 2.0 del Qwen3-4B original y requiere `trust_remote_code=True` porque incluye código de modelado propio (`modeling_qwen3_dory.py`).
+El modelo conserva los 4.022.468.096 parámetros del Qwen3-4B original y su licencia Apache 2.0, y su interés reside en que demuestra que es posible aplicar recurrencia sobre un transformer denso ya entrenado manteniendo la distribución de salida prácticamente intacta: en K=1 la perplejidad coincide con la del modelo base hasta cuatro decimales, y en K=2 la degradación media en siete benchmarks es de solo -0,42 puntos porcentuales, con mejoras marginales en MBPP-Sanitized (+0,78), HellaSwag (+0,14) y ARC-Challenge (+0,09).
 
-Es relevante como pieza de investigación reproducible: demuestra cómo injertar un grafo recurrente de un modelo en otro y cómo aplicar ediciones de pesos dirigidas para alterar el comportamiento sin reentrenar. No obstante, es un artefacto de experimentación con cero descargas y cero likes en el momento de la consulta, sin benchmarks publicados ni model card con evaluación.
+Es relevante ahora como banco de pruebas para investigadores que exploran arquitecturas recurrentes o looped transformers sin presupuesto de preentrenamiento: el autor concluye explícitamente que la recurrencia sin entrenamiento preserva la estabilidad pero no reproduce las ganancias del 3-8 % de los modelos looped entrenados nativamente, y recomienda como siguiente paso un fine-tuning LoRA sobre las capas 8-27 con K aleatorio en {1, 2, 4}. La implementación requiere `trust_remote_code=True` y un fichero `modeling_qwen3_dory.py` con código personalizado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con grafo latente-recurrente (looped transformer), 36 capas reorganizadas en `8 -> 20 (x4 loops) -> 8` |
-| Parámetros totales | 4.022.468.096 |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible (heredada de Qwen3-4B, no confirmada en la model card) |
-| Tipos de cuantización | No disponible (pesos publicados en BF16/safetensors; compatible con cuantización estándar de transformers, no verificada) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer denso (Qwen3) con grafo de ejecucion recurrente Dory sobre capas 8-27; requiere codigo personalizado (`modeling_qwen3_dory.py`) |
+| Parametros totales | 4.022.468.096 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen3-4B, valor no confirmado en la model card) |
+| Tipos de cuantizacion | No disponible; los pesos se publican en safetensors y la evaluacion se hizo en float16 y se recomienda bfloat16 |
+| Idiomas soportados | No disponible en la model card (heredados de Qwen3-4B, no confirmados) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con código de modelado personalizado, `custom_code`) |
+| Formato de pesos | safetensors (repo de 8,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura parte de Qwen3-4B: 36 capas, `hidden_size=2560` e `intermediate_size=9728`. Sobre esa pila se aplica el grafo de ejecución de Dory 1.0, que divide las capas en tres segmentos: ocho capas de entrada que se ejecutan una vez, veinte capas centrales que se ejecutan cuatro veces (loops) y ocho capas de salida. El resultado es una profundidad efectiva de 8 + 20×4 + 8 = 96 pasadas de capa, con solo 36 capas de parámetros. La model card menciona que el modo `last_loop` mantiene la caché KV a 1,0x, lo que sugiere que la recurrencia no multiplica linealmente el coste de memoria de la caché.
+El modelo parte de los pesos intactos de Qwen/Qwen3-4B, un transformer denso de 4.000 millones de parametros con atencion por causal estandar. La modificacion Dory inserta un driver de bucle en la capa 27 que vuelve a ejecutar el bloque de capas 8 a 27 un numero configurable de veces (`dory_num_loops`, con valores recomendados 1, 2 o 4). Para evitar la divergencia del estado oculto tras pasadas repetidas se aplica Dual-Sphere Norm Projection con `dory_alpha_reinjection=0.15` (0,25 minimiza la NLL en GSM8K), acompanada de una edicion de rango 1 llamada p50c que garantiza que en K=1 la salida sea identica a la del modelo base. La cache KV se gestiona en modo `last_loop`, lo que mantiene un consumo de memoria KV de 1,0x respecto al modelo sin recurrencia.
 
-La segunda intervención es la edición `p50c` del artículo "Sparks of Weight-Space Programming": un `scale_factor = 6.0` aplicado a 64 columnas de `mlp.down_proj` en las capas 22 y 27. Se trata de una modificación quirúrgica de pesos, no de un fine-tuning. No hay información sobre datos de entrenamiento adicionales, tokens vistos, RLHF, DPO ni proceso de alineación; el modelo es esencialmente una recomposición y edición del Qwen3-4B base, no un modelo entrenado desde cero. Tampoco se documenta si el grafo recurrente se entrenó o se injertó en frío.
+No hay entrenamiento ni fine-tuning: el autor lo describe como adaptacion multi-loop con cero entrenamiento. Las 20 capas compartidas nunca fueron entrenadas con recurrencia, de modo que el bucle preserva la estabilidad de la distribucion en lugar de aportar mejoras de razonamiento. La evaluacion se realizo en Kaggle sobre 2x Tesla T4 en float16 con decodificacion greedy y `use_cache=False` para las mediciones de perplejidad. El siguiente paso recomendado por el autor es un fine-tuning LoRA sobre las capas 8-27 con K aleatorio en {1, 2, 4}.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredados de Qwen3-4B.
-- Razonamiento latente mediante reutilización de capas: el bloque central se ejecuta hasta cuatro veces, lo que puede mejorar tareas de razonamiento multi-paso a coste de latencia.
-- Conmutación dinámica del número de loops (`num_loops` a 1, 2 o 4), lo que permite ajustar el equilibrio entre calidad y coste computacional en tiempo de inferencia.
-- Soporte de tool calling y function calling: no confirmado explícitamente en la model card, pero plausible por herencia del Qwen3-4B base; no verificado.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo thinking: no confirmado en la model card; Qwen3-4B lo soporta, pero la edición de pesos podría alterarlo.
-- No se documentan capacidades de visión, audio ni multimodalidad.
+- Generacion de texto y razonamiento general heredados de Qwen3-4B, con rendimiento en K=1 identico al modelo base.
+- Generacion de codigo: 78,66 % pass@1 en HumanEval y 71,98 % pass@1 en MBPP-Sanitized en K=1.
+- Razonamiento matematico: 92,19 % exact match en GSM8K en K=1.
+- Seguimiento de instrucciones: 71,16 % prompt_strict en IFEval en K=1.
+- Razonamiento de sentido comun: 67,65 % acc_norm en HellaSwag y 66,14 % acc en WinoGrande en K=1.
+- Control explicito del numero de pasadas recurrentes (K=1, 2 o 4) mediante configuracion, lo que permite explorar el equilibrio entre coste computacional y calidad.
+- Soporte de tool calling, function calling, modo thinking, vision o audio: no disponible en la informacion proporcionada (la model card no los menciona para esta variante).
+- Capacidades multilingues: no documentadas en la model card de esta variante.
 
 ## Casos de uso
 
-- Investigación sobre looped transformers: el modelo sirve como banco de pruebas para estudiar cómo la recurrencia de capas afecta al razonamiento y a la calidad de generación sin aumentar parámetros.
-- Experimentos de weight-space programming: permite reproducir y extender la edición `p50c` sobre `mlp.down_proj`, comparando el comportamiento con y sin el escalado de 6,0 en las capas 22 y 27.
-- Ajuste de coste-calidad en inferencia: gracias a `num_loops` configurable, se puede usar 1 loop para tareas simples y 4 loops para tareas de razonamiento, midiendo la ganancia real en cada caso.
-- Evaluación de transferencia de grafos entre modelos: útil para investigadores que quieran injertar el esquema Dory en otros modelos de la familia Qwen3 y comparar resultados.
-- Generación de texto en entornos con memoria limitada: al mantener 4.022 millones de parámetros, cabe en GPUs de consumo con cuantización, aunque la latencia con 4 loops es mayor.
-- Docencia y divulgación: ejemplo didáctico de cómo se modifica un modelo open source a nivel de pesos y de grafo de ejecución, con código de modelado propio incluido en el repo.
-- Prototipado de agentes con razonamiento multi-paso: si el modo thinking se conserva, podría usarse en pipelines experimentales de agentes, siempre con validación previa.
+- Investigacion en arquitecturas recurrentes: sirve como linea base controlada para medir el efecto de la recurrencia sin entrenamiento sobre un transformer denso ya entrenado, comparando K=1, 2 y 4 con las metricas de la model card.
+- Experimentos de fine-tuning LoRA sobre capas recurrentes: el propio autor propone entrenar las capas 8-27 con K aleatorio en {1, 2, 4}; este checkpoint actua como inicializacion estable para ese entrenamiento.
+- Generacion de codigo en entornos de investigacion: con 78,66 % pass@1 en HumanEval y 71,98 % en MBPP-Sanitized, es util para prototipos de asistencia a programacion donde se quiera evaluar si la recurrencia ayuda en tareas de codigo.
+- Razonamiento matematico de varios pasos: el 92,19 % en GSM8K en K=1 lo hace adecuado para tutoria o resolucion de problemas aritmeticos en pruebas internas, aunque el autor advierte que K=2 reduce esta metrica a 91,08 %.
+- Evaluacion comparativa de eficiencia: al mantener la cache KV en 1,0x y permitir K configurable, permite estudiar el coste real de pasadas adicionales frente a la ganancia marginal en tareas como MBPP-Sanitized (+0,78) o HellaSwag (+0,14).
+- Analisis de estabilidad numerica: la proyeccion de norma en doble esfera y el modo `last_loop` lo convierten en un caso de estudio para medir divergencia de estados ocultos en transformers con pasadas repetidas.
+- Clasificacion y respuesta a preguntas de opcion multiple: los resultados en ARC-Challenge (54,01 % en K=1) y WinoGrande (66,14 %) permiten usarlo en pipelines de evaluacion de razonamiento cientifico y de sentido comun.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados publicados por el autor, evaluados en 2x Tesla T4 con float16 y decodificacion greedy:
+
+| Benchmark | Split (N) | Metrica | K=1 | K=2 | Delta (1 a 2) |
+|---|---|---|---|---|---|
+| MBPP-Sanitized | sanitized test (257) | pass@1 | 71,98 % | 72,76 % | +0,78 % |
+| HellaSwag | validation (10.042) | acc_norm | 67,65 % | 67,79 % | +0,14 % |
+| ARC-Challenge | test (1.172) | acc_norm | 54,01 % | 54,10 % | +0,09 % |
+| IFEval | train (541) | prompt_strict | 71,16 % | 70,98 % | -0,18 % |
+| WinoGrande | winogrande_xl val (1.267) | acc | 66,14 % | 65,90 % | -0,24 % |
+| GSM8K | main test (1.319 / 1.088 en K=2) | EM | 92,19 % | 91,08 % | -1,11 % |
+| HumanEval | test (164) | pass@1 | 78,66 % | 76,22 % | -2,44 % |
+| Media 7 tareas | — | — | 71,68 % | 71,26 % | -0,42 % |
+
+Perplejidad y NLL en slices held-out de 32 muestras, `use_cache=False`, `max_seq_len=512`, float16:
+
+| Modelo / configuracion | GSM8K NLL | GSM8K PPL | WikiText-2 NLL | WikiText-2 PPL |
+|---|---|---|---|---|
+| Qwen/Qwen3-4B base | 1,5284 | 4,61 | 2,7874 | 16,24 |
+| Dory-p50c K=1, alpha=0,15 | 1,5284 | 4,61 | 2,7874 | 16,24 |
+| Dory-p50c K=2, alpha=0,15 | 1,5257 | 4,60 | 2,7820 | 16,15 |
+| Dory-p50c K=4, alpha=0,15 | 1,5251 | 4,60 | 2,7817 | 16,15 |
+| Dory-p50c K=2, alpha=0,25 | 1,5207 | 4,58 | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 8,1 GB solo para pesos (tamaño del repo), más caché KV y activaciones; en la práctica, entre 10 y 12 GB en BF16 según longitud de contexto.
-- VRAM estimada en cuantización de 8 bits: alrededor de 4,5 a 5,5 GB; en 4 bits, alrededor de 2,5 a 3,5 GB (estimaciones, no verificadas para este modelo concreto).
-- GPU recomendadas: A100 40/80 GB o H100 para experimentación con contexto largo y 4 loops; RTX 4090 (24 GB) para BF16 con contexto moderado; RTX 3090/4080 (16-24 GB) para cuantización 8 bits.
-- Cabe en GPU de consumo: sí, en RTX 4090 en BF16 y en GPUs de 8-12 GB con cuantización, siempre que el código personalizado `modeling_qwen3_dory.py` sea compatible con el backend elegido.
-- Opciones de despliegue: transformers con `trust_remote_code=True` es la vía documentada. vLLM, llama.cpp, Ollama y TGI no están confirmados para este modelo, ya que el grafo recurrente y el código personalizado pueden no ser compatibles con esos motores sin adaptación.
-- Latencia y throughput: no disponibles. Cabe esperar que 4 loops incrementen la latencia respecto a Qwen3-4B estándar en una proporción cercana al cómputo adicional del bloque central, pero no hay mediciones publicadas.
+- VRAM estimada: en float16 los 4.022 millones de parametros ocupan aproximadamente 8 GB de pesos; en bfloat16, lo mismo. La cache KV en modo `last_loop` mantiene un factor de 1,0x respecto al modelo sin recurrencia.
+- GPU recomendadas: el autor evaluo en 2x Tesla T4 (16 GB cada una) en float16; una unica GPU de 16 GB o superior deberia bastar para inferencia. Para bfloat16 se recomienda Ampere o superior (A100, H100, RTX 3090/4090).
+- Cabe en GPU de consumo: si, en RTX 3090, RTX 4090 y modelos con 16 GB o mas, usando float16 o bfloat16. La cuantizacion a 8 o 4 bits no esta documentada en la model card.
+- Opciones de despliegue: la model card solo documenta el uso con `transformers` (`AutoConfig`, `AutoModelForCausalLM`, `AutoTokenizer`) y `trust_remote_code=True`. No se menciona soporte para vLLM, llama.cpp, Ollama o TGI; al requerir codigo personalizado (`modeling_qwen3_dory.py`), la compatibilidad con esos motores no esta garantizada.
+- Latencia y throughput: no disponibles. Cabe esperar un coste computacional proporcional a K, ya que las capas 8-27 se ejecutan K veces, aunque la model card no publica mediciones de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Arquitectura | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-4B-Dory-4Loop-p50c | 4.022 M | No disponible | Transformer con 4 loops latentes | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen3-4B | 4.022 M | No disponible en esta ficha | Transformer denso estándar | Apache 2.0 | Hugging Face, ampliamente usado |
-| nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16 | No disponible | No disponible | Transformer con grafo latente-recurrente | No disponible | Hugging Face |
-| Modelos de ~4B comparables (p. ej. Llama 3.2 3B, Phi-3.5-mini) | 3.000-3.800 M | 128K en algunos casos | Transformer denso | Licencias variables | Hugging Face |
+| Qwen3-4B-Dory-4Loop-p50c | 4,02 B | no disponible | GSM8K 92,19 %, HumanEval 78,66 %, MBPP-S 71,98 % (K=1) | Apache 2.0 | Hugging Face, requiere `trust_remote_code` |
+| Qwen/Qwen3-4B (base) | 4,02 B | no disponible en la informacion | Identico a Dory en K=1 segun la model card | Apache 2.0 | Hugging Face, transformers estandar |
+| Modelos looped entrenados nativamente | no disponible | no disponible | Ganancias de +3 % a +8 % citadas por el autor, sin modelos concretos identificados | no disponible | no disponible |
 
-La comparación directa con Qwen3-4B es la más pertinente: mismo número de parámetros, misma licencia y mismo tokenizador, con la diferencia del grafo recurrente y la edición de pesos. Frente a Dory 1.0, comparte el esquema de loops pero parte de una base distinta. No hay datos de rendimiento que permitan afirmar superioridad o inferioridad frente a ninguno de ellos.
+La comparativa con alternativas concretas de la misma categoria (por ejemplo, otros transformers recurrentes o variantes looped de 4.000 millones de parametros) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental sin benchmarks publicados: no hay evidencia de que la recurrencia o la edición `p50c` mejoren el rendimiento frente a Qwen3-4B base.
-- Cero descargas y cero likes en el momento de la consulta: no hay validación comunitaria ni informes de uso en producción.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código de modelado del autor; conviene auditar `modeling_qwen3_dory.py` antes de usarlo en entornos sensibles.
-- La edición de pesos con `scale_factor = 6.0` sobre 64 columnas de `mlp.down_proj` puede degradar la coherencia o introducir sesgos no documentados; no hay evaluación de alucinación.
-- Idiomas soportados no documentados: no se puede asumir el multilingüismo de Qwen3-4B tras la modificación.
-- Longitud de contexto no confirmada en la model card; no asumir la ventana nativa de Qwen3-4B sin verificación.
-- Compatibilidad limitada con motores de inferencia estándar (vLLM, llama.cpp, TGI) por el código personalizado y el grafo recurrente.
-- Licencia Apache 2.0 permite uso comercial, pero al ser un derivado de Qwen3-4B conviene revisar también las condiciones del modelo base y de Dory 1.0.
-- No apto para producción sin evaluación propia: la latencia con 4 loops y la estabilidad del grafo recurrente no están medidas.
+- La recurrencia no aporta mejoras reales de calidad: la media de siete benchmarks cae -0,42 % en K=2, con perdidas notables en HumanEval (-2,44 %) y GSM8K (-1,11 %). El autor lo atribuye a la ausencia de entrenamiento looped.
+- Requiere `trust_remote_code=True` y ejecuta codigo personalizado del repositorio (`modeling_qwen3_dory.py`); conviene auditar ese fichero antes de desplegarlo en produccion.
+- El parametro `dory_num_loops` debe fijarse en `AutoConfig` antes de llamar a `from_pretrained()`; si se omite, el driver de bucle se inicializa con el valor por defecto y el comportamiento puede no ser el esperado.
+- La evaluacion se realizo en 2x Tesla T4 con float16 y decodificacion greedy; no hay datos de robustez en bfloat16, cuantizacion o decodificacion sampling.
+- No hay informacion sobre sesgos, tasas de alucinacion o comportamiento multilingue especificos de esta variante; solo se puede asumir lo heredado de Qwen3-4B, no verificado en la model card.
+- La licencia Apache 2.0 permite uso comercial, pero el caracter experimental del checkpoint y la falta de benchmarks en produccion desaconsejan su uso directo en sistemas criticos sin evaluacion propia.
+- El repositorio tiene 168 descargas y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
+- El autor recomienda explicitamente el fine-tuning LoRA sobre las capas 8-27 antes de esperar ganancias comparables a las de modelos looped entrenados nativamente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/shakey1910/Qwen3-4B-Dory-4Loop-p50c
-- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
-- NVIDIA Nemotron-Labs Dory 1.0 4B BF16: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16
-- Artículo "Sparks of Weight-Space Programming": https://rikiyat.github.io/blog/weight-space-programming/
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
+- Dataset MBPP: https://huggingface.co/datasets/google-research-datasets/mbpp
+- Dataset HellaSwag: https://huggingface.co/datasets/Rowan/hellaswag
+- Dataset ARC: https://huggingface.co/datasets/allenai/ai2_arc
+- Dataset IFEval: https://huggingface.co/datasets/google/IFEval
+- Dataset WinoGrande: https://huggingface.co/datasets/allenai/winogrande
+- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
+- Dataset HumanEval: https://huggingface.co/datasets/openai/openai_humaneval

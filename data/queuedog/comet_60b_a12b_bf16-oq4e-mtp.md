@@ -2,92 +2,85 @@
 
 ## Resumen
 
-Comet_60B_A12B_BF16-oQ4e-mtp es una cuantización mixta del modelo Comet 60B (arquitectura Nemotron H Omni, según el tag `nemotron_h_omni`), publicada por el usuario queuedog en Hugging Face. Se trata de un checkpoint de aproximadamente 59.729 millones de parámetros totales, con un componente de lenguaje de 59.075B y un componente de visión de 0.654B, lo que indica un modelo multimodal con capacidad de procesamiento de imágenes. El nombre sugiere una arquitectura MoE con 60B totales y 12B activos, aunque este dato no se confirma en la información disponible.
+Comet_60B_A12B_BF16-oQ4e-mtp es una cuantizacion mixta en formato MLX del modelo Comet 60B, una variante de la familia Nemotron H Omni (identificada por el tag `nemotron_h_omni`) con arquitectura mixta y 59.729 millones de parametros totales, de los cuales 12B son activos segun el propio nombre del checkpoint. El autor de la cuantizacion es el usuario queuedog, que la ha generado con la herramienta oQ (oMLX v0.7.3) aplicando precision mixta por capas.
 
-La relevancia de esta ficha radica en su formato de despliegue: es una cuantización de precisión mixta generada con oQ (oMLX v0.7.3), orientada a ejecución en Apple Silicon mediante la librería MLX. El checkpoint combina capas en 4, 5, 6 y 8 bits con un pequeño remanente en BF16, logrando un promedio efectivo de 4.931 bits por peso y un tamaño de repositorio de 36.8 GB, lo que lo hace manejable en equipos con memoria unificada de gama alta.
+El modelo combina un backbone de lenguaje de 59.075B de parametros con un modulo de vision de 0.654B, lo que lo convierte en un modelo multimodal (texto e imagen) orientado a inferencia en hardware Apple Silicon gracias al formato MLX. La cuantizacion reduce el checkpoint a 34,286 GiB con un promedio efectivo de 4,931 bits por peso, manteniendo en BF16 solo el 1,169% de los pesos (0,698B), presumiblemente capas criticas.
 
-No obstante, la información pública es muy limitada: no hay model card original del modelo base, no se especifican licencia, idiomas ni pipeline, y no se han publicado benchmarks. Esta ficha documenta exclusivamente lo que puede verificarse a partir de los metadatos y la model card de la cuantización.
+Es relevante porque permite ejecutar un modelo de ~60B parametros con 12B activos en equipos con memoria unificada de 64 GB o superior, algo imposible con el checkpoint BF16 original. La ficha se basa exclusivamente en la informacion disponible en Hugging Face; la model card no documenta arquitectura detallada, datos de entrenamiento ni benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Nemotron H Omni (según tag `nemotron_h_omni`); presumiblemente MoE, no confirmado |
-| Parametros totales | 59.728.962.566 (59.729B) |
-| Parametros activos | 12B (según el nombre del modelo; no confirmado en la model card) |
+| Arquitectura | Nemotron H Omni (tag del repo); transformer hibrido multimodal con modulo de vision; detalles no disponibles |
+| Parametros totales | 59.728.962.566 (59,729B) |
+| Parametros activos | 12B (segun nombre del checkpoint; no confirmado en model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Mixta: affine 4-bit (85,39%), 5-bit (4,95%), 6-bit (4,63%), 8-bit (3,86%), BF16 (1,17%); grupo 64; promedio 4,931 bits/peso |
+| Tipos de cuantizacion | Mixta oQ: affine 4-bit grupo 64 (85,390%), 5-bit (4,952%), 6-bit (4,633%), 8-bit (3,855%) y BF16 (1,169%); media efectiva 4,931 bits/peso |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (MLX), cuantización oQ con `custom_code` |
-| Tamano del repositorio | 36,8 GB (34,286 GiB) |
-| Componentes | Lenguaje: 59,075B (33,069 GiB); visión: 0,654B (1,217 GiB) |
-| Libreria | mlx |
-| Fecha de publicacion | 2026-11-10 |
+| Formato de pesos | safetensors con cuantizacion MLX (libreria `mlx`), custom_code |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no permite detallar la arquitectura interna del modelo base. El tag `nemotron_h_omni` apunta a la familia Nemotron H de NVIDIA, que combina capas de atención con capas de estado recurrente (arquitectura híbrida), y el sufijo `omni` sugiere multimodalidad. La presencia de un componente de visión de 0,654B parámetros confirma que el checkpoint incluye capacidades de procesamiento visual, aunque no se especifica el codificador utilizado ni la resolución de entrada.
+El tag `nemotron_h_omni` sugiere una variante de la familia Nemotron H de NVIDIA con capacidad omni (multimodal). El checkpoint incluye dos componentes claramente separados: un modelo de lenguaje de 59.075B parametros (33.069 GiB en esta cuantizacion) y un codificador de vision de 0.654B parametros (1.217 GiB). El sufijo A12B indica 12B parametros activos, lo que apunta a una arquitectura de mezcla de expertos (MoE) o a un esquema hibrido con activacion dispersa, aunque la model card no lo confirma explicitamente.
 
-Respecto al entrenamiento, no se dispone de datos sobre número de tokens, composición del dataset, ni si hubo fases de RLHF, DPO o ajuste por preferencias. Lo que sí está documentado es el proceso de cuantización: se aplicó oQ (oMLX v0.7.3), una técnica de cuantización de precisión mixta que asigna distintos anchos de bits por tensor según su sensibilidad, manteniendo en BF16 un 1,17% de los pesos (0,698B) y concentrando el 85,39% en 4 bits. El sufijo `mtp` del nombre podría indicar multi-token prediction, pero no se confirma en la documentación.
+No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el proceso de alineacion (RLHF, DPO) ni innovaciones tecnicas del modelo base. La unica informacion tecnica disponible se refiere al proceso de cuantizacion: oMLX v0.7.3 con oQ aplica distintos niveles de precision por tensor, asignando 4 bits a la mayoria de pesos y elevando a 5, 6, 8 bits o BF16 en capas seleccionadas para preservar calidad. El checkpoint fue re-cuantizado el 2026-11-16, por lo que versiones anteriores deben descartarse.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: el componente de lenguaje de 59B parámetros soporta tareas generativas generales, aunque no hay evaluación publicada.
-- Procesamiento de visión: incluye un módulo visual de 0,654B parámetros, lo que habilita entrada de imágenes (descripción, VQA, OCR), si bien no se detallan las capacidades exactas.
-- Multimodalidad: la combinación de lenguaje y visión sugiere un modelo omni, potencialmente con entrada de imagen y salida de texto.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible.
-- Soporte multilingüe: no disponible; no se especifican idiomas.
-- Modo thinking o razonamiento explícito: no disponible.
-- Capacidades de audio: no disponible.
+- Generacion de texto y razonamiento: el backbone de lenguaje de 59B parametros (12B activos) soporta tareas generativas generales.
+- Procesamiento de vision: el modulo de vision de 0.654B parametros habilita entrada de imagenes, consistente con la designacion "omni".
+- Capacidades multimodales: al combinar lenguaje y vision, puede abordar tareas imagen-texto, aunque la model card no detalla tareas concretas.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles.
+- Modo thinking, audio u otras capacidades especiales: no disponibles.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: el checkpoint está empaquetado en MLX y cuantizado a ~4,93 bits/peso, por lo que puede ejecutarse en Macs con memoria unificada de 64 GB o superior, sin necesidad de GPUs dedicadas.
-- Prototipado de asistentes multimodales: la combinación de un tronco de lenguaje de 59B con un módulo de visión permite construir demos de descripción de imágenes, VQA o extracción de información de documentos en entornos de desarrollo con hardware Apple.
-- Investigación sobre cuantización mixta: el checkpoint sirve como referencia para estudiar el impacto de asignar 4/5/6/8 bits por tensor en la calidad de un modelo de ~60B, comparándolo con el original en BF16.
-- Evaluación de arquitecturas híbridas: útil para experimentar con modelos Nemotron H Omni en tareas de razonamiento de contexto largo, siempre que se valide empíricamente el contexto real soportado.
-- Despliegue en estaciones de trabajo con memoria unificada: para equipos Mac Studio con 64-128 GB, permite servir un modelo de 60B en local para tareas de generación y análisis de imágenes sin conexión a la nube.
-- Base para fine-tuning con LoRA/QLoRA: al estar en formato MLX safetensors, puede adaptarse con herramientas del ecosistema MLX para dominios específicos, aunque la licencia no confirmada obliga a verificar antes el uso comercial.
+- Inferencia local en Apple Silicon: el checkpoint MLX de 34,286 GiB cabe en un Mac con 64 GB de memoria unificada, permitiendo ejecutar un modelo de ~60B en un equipo de sobremesa sin GPU dedicada.
+- Prototipado de aplicaciones multimodales: el modulo de vision permite experimentar con pipelines imagen-texto en local antes de migrar a infraestructura cloud.
+- Procesamiento de documentos con imagenes: extraccion y resumen de informacion de capturas, diagramas o formularios combinando el codificador visual con el generador de texto.
+- Evaluacion de cuantizacion: util como referencia para medir la perdida de calidad de la cuantizacion mixta oQ frente al checkpoint BF16 en tareas de lenguaje y vision.
+- Desarrollo offline y privacidad: al ejecutarse integramente en local, es adecuado para entornos con requisitos de confidencialidad donde no se permite enviar datos a APIs externas.
+- Investigacion en eficiencia de inferencia: permite estudiar el rendimiento de un modelo con 12B parametros activos sobre 59B totales en hardware consumer, midiendo throughput y latencia reales.
+- Fine-tuning ligero o adaptadores: el formato MLX y el tamano reducido facilitan experimentos de ajuste con LoRA en equipos de gama alta de Apple.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el checkpoint ocupa 34,286 GiB en disco; para inferencia en MLX se recomienda al menos 40-48 GB de memoria unificada, y 64 GB para margen de contexto y caché KV.
-- GPU recomendadas: Apple Silicon con memoria unificada (M2 Ultra, M3 Max/Ultra, M4 Max/Ultra). No está pensado para GPUs NVIDIA/AMD por su formato MLX.
-- ¿Cabe en GPU consumer? En GPUs consumer con 24 GB (RTX 4090) no cabe en su formato actual; en Macs con 64 GB o más, sí.
-- Opciones de despliegue: MLX (librería nativa), mlx-lm y herramientas del ecosistema oMLX. No compatible directamente con vLLM, llama.cpp, Ollama o TGI sin conversión.
-- Latencia y throughput: no disponibles; dependen del chip Apple y de la longitud de contexto.
+- VRAM/memoria unificada estimada: 34,286 GiB solo para pesos; con overhead de contexto y cache KV, se recomienda un minimo de 48 GB y preferiblemente 64 GB o mas.
+- GPU recomendadas: no aplica directamente, ya que el formato es MLX y esta pensado para Apple Silicon (M1/M2/M3/M4 Max o Ultra). Para versiones alternativas del modelo base en CUDA se requeririan A100 80GB o H100.
+- Cabe en consumer GPU: no en GPUs NVIDIA consumer por el formato MLX; en Apple Silicon, si en configuraciones con 64 GB o mas de memoria unificada.
+- Opciones de despliegue: mlx-lm y el ecosistema oMLX; no es compatible directamente con vLLM, llama.cpp, Ollama o TGI sin conversion de formato.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Activos | Contexto | Formato | Licencia |
 |---|---|---|---|---|---|
-| Comet_60B_A12B (esta ficha) | 59,7B totales / 12B activos (según nombre) | no disponible | MLX safetensors 4,93 bits/peso | no disponible | Hugging Face, 0 descargas |
-| Modelo base Comet 60B BF16 | 59,7B | no disponible | safetensors BF16 | no disponible | no disponible en la información |
-| Alternativas de ~60B MoE (p. ej. Qwen3-30B-A3B, Mixtral 8x7B) | 30-47B | 32K-128K típicamente | GGUF, safetensors, MLX | Apache 2.0 / Apache 2.0 | amplia |
+| Comet_60B_A12B-oQ4e (este) | 59,729B | 12B | no disponible | MLX safetensors 4,931 bits | no disponible |
+| Modelo base Comet 60B BF16 | 59,729B | 12B | no disponible | safetensors BF16 | no disponible |
+| Nemotron H Omni (familia) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para una comparativa rigurosa de rendimiento con alternativas; la comparación se limita a parámetros, formato y licencia.
+No se dispone de datos de rendimiento ni de especificaciones de contexto que permitan una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no puede asumirse uso comercial; es imprescindible contactar con el autor o localizar la licencia del modelo base antes de cualquier despliegue en producción.
-- Modelo base no documentado: no hay model card del Comet 60B original en la información disponible, lo que impide conocer datos de entrenamiento, sesgos y evaluación.
-- Riesgo de alucinación: sin benchmarks ni evaluaciones publicadas, no puede estimarse la fiabilidad factual del modelo.
-- Cuantización agresiva: el 85,39% de los pesos está en 4 bits, lo que puede degradar tareas sensibles (matemáticas, código, razonamiento profundo) respecto al BF16 original.
-- Dependencia de MLX: el checkpoint solo es utilizable en el ecosistema Apple; no hay conversión a GGUF ni compatibilidad con vLLM/TGI.
-- Idiomas y contexto desconocidos: no se puede garantizar soporte de castellano ni una ventana de contexto concreta.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria.
-- Fecha de creación futura (2026-11-10): metadato anómalo que conviene verificar antes de confiar en el checkpoint.
+- La cuantizacion a 4,931 bits/peso puede degradar la calidad frente al checkpoint BF16, especialmente en tareas de razonamiento complejo y matematicas.
+- La model card no documenta sesgos conocidos, tasas de alucinacion ni evaluaciones de seguridad.
+- No hay informacion sobre la licencia: el uso comercial no puede asumirse sin verificar la licencia del modelo base Comet.
+- El formato MLX limita el despliegue a hardware Apple Silicon; no es portable a CUDA sin conversion.
+- El checkpoint fue re-cuantizado el 2026-11-16; copias anteriores pueden tener distribuciones de bits distintas y peor calidad.
+- Requiere `custom_code` en la carga, lo que implica confiar en el codigo remoto del repositorio.
+- No se especifican idiomas soportados ni longitud de contexto, lo que impide garantizar su comportamiento en produccion multilingue o con contextos largos.
+- El modelo tiene solo 159 descargas y 0 likes: no cuenta con validacion comunitaria significativa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/queuedog/Comet_60B_A12B_BF16-oQ4e-mtp
-- oQ / oMLX (herramienta de cuantización citada): https://github.com/jundot/omlx
-- Modelo base Comet 60B: no disponible
-- Paper o blog del modelo base: no disponible
-- Repositorio o demo oficial: no disponible
+- Repositorio de la herramienta de cuantizacion oQ (oMLX): https://github.com/jundot/omlx

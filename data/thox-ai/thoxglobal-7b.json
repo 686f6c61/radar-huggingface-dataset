@@ -60,11 +60,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ThoxGlobal-7B: Model Details, Context & Pricing | Essa Mamdani",
-      "url": "https://essamamdani.com/ai-models/hf-thox-ai-thoxglobal-7b",
-      "snippet": "Model card indexed from Hugging Face for text-generation. Specs: 7B parameters, sourced from Hugging Face. Compare ThoxGlobal-7B's parameters, context window, p"
-    }
-  ]
+  "sources": []
 }

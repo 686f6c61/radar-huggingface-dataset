@@ -2,101 +2,118 @@
 
 ## Resumen
 
-Ishiki-Deepfake-0.5 es un detector de audio deepfake y anti-spoofing de pesos abiertos desarrollado por Ishiki Labs Inc. Se construye sobre el modelo preentrenado `facebook/wav2vec2-xls-r-300m` y se presenta como un clasificador binario (genuino frente a sintetico) que opera directamente sobre formas de onda de audio a 16 kHz. El modelo final cuenta con 88.375.496 parametros reales en safetensors (86.749.578 segun la model card) y un repositorio de 0,4 GB, lo que lo hace ligero para despliegue en produccion.
+Ishiki-Deepfake-0.5 es un detector de audio deepfake y anti-spoofing de voz desarrollado por Ishiki Labs. Se inicializa a partir del checkpoint Wav2Vec2-XLS-R-300M combinado con la cabeza AASIST (SSL_Anti-spoofing), y se distribuye en dos variantes: un checkpoint compacto de 86,8 millones de parámetros (354 MB) y un checkpoint completo de 318 millones de parámetros (1,27 GB). El modelo resuelve la clasificación binaria entre audio genuino y audio sintético o manipulado, una tarea crítica para la verificación biométrica de voz y la lucha contra el fraude.
 
-La propuesta tecnica del autor combina tres metodos propietarios: Weight-Space Programming (`AudioWSP`), una compresion por descomposicion SVD con preservacion de velocidad basada en transporte optimo (`OT-SVD`) que reduce los parametros un 72,5% (de 315,4M a 86,75M), y una optimizacion de un solo paso hacia delante sin retropropagacion (`FPO-1`/`OFP`). El resultado es un detector que, segun la model card, alcanza tasas de error igual (EER) muy bajas en varios corpus de referencia, con 0,1630% en ASVspoof 2019 LA y 2,1925% en ASVspoof 2021 DF.
+La relevancia del modelo reside en su estrategia de calibración y destilación: entrena sobre un conjunto de pases forward extraído de corpus públicos (ASVspoof 2019/2021/5, In-The-Wild, DECRO, DFADD, TIMIT-TTS) sin exponerse a los conjuntos de evaluación, y aun así alcanza tasas de error competitivas frente a referencias del estado del arte con muchos más parámetros. El checkpoint compacto de 86,8M logra un EER del 0,16 % en ASVspoof 2019 LA y del 0,01 % en TIMIT-TTS, lo que lo hace atractivo para despliegue en producción con requisitos de latencia y memoria moderados.
 
-Su relevancia actual radica en la explosion de voz sintetica de alta calidad y en la necesidad de sistemas de verificacion de locutor (ASV) robustos frente a ataques de suplantacion. El modelo se distribuye con licencia MIT, soporta cinco idiomas declarados (ingles, chino, aleman, frances y espanol) y no depende de checkpoints externos para la inferencia.
+La arquitectura subyacente es un transformer convolucional (Wav2Vec2-XLS-R) con una cabeza de clasificación AASIST, licencia MIT y soporte declarado para inglés, chino, alemán, francés y español. El repositorio incluye además el dataset de calibración `distilled_dataset/` con manifiestos de pases forward y bundles de características.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (wav2vec2 XLS-R) con cabecera de clasificacion binaria; compresion OT-SVD y AudioWSP |
-| Parametros totales | 88.375.496 (safetensors); 86.749.578 segun la model card |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrada de audio de 4 s a 16 kHz, 64.600 muestras) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/INT8) |
+| Arquitectura | Wav2Vec2-XLS-R-300M + cabeza AASIST (SSL_Anti-spoofing) |
+| Parámetros totales | 88.375.496 (checkpoint compacto); 318M (checkpoint completo) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de audio; ventana dependiente de la longitud de la señal de entrada) |
+| Tipos de cuantización | No disponible |
 | Idiomas soportados | en, zh, de, fr, es |
 | Licencia | MIT |
-| Formato de pesos | safetensors (model.safetensors, 353,6 MB) + config.json |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `facebook/wav2vec2-xls-r-300m`, un transformer convolucional-recurrente de representacion de voz multilingue, y anade una cabecera de clasificacion para la tarea de deteccion de deepfake. La innovacion declarada por el autor es el pipeline `AudioWSP` + `OT-SVD`: el segundo comprime el modelo base de 315,4M a 86,75M parametros mediante descomposicion en valores singulares con preservacion de la velocidad, mientras que `AudioWSP` reajusta los pesos en el espacio de pesos para la tarea de anti-spoofing. El entrenamiento se describe como `FPO-1` (One-Forward-Pass Optimization), es decir, un regimen de un paso hacia delante y cero pasos hacia atras, sin que la model card detalle el numero de tokens de audio, la composicion exacta del dataset ni el uso de RLHF o DPO.
+El modelo parte de Wav2Vec2-XLS-R-300M, un extractor de representaciones de voz auto-supervisado multilingüe, y le acopla la cabeza AASIST propuesta en SSL_Anti-spoofing (TakHemlata). La versión completa mantiene los 318M parámetros del checkpoint base; la versión compacta reduce a 86,8M mediante destilación, conservando la estructura de clasificación binaria genuino/spoof. La entrada es waveform de audio y la salida es una puntuación de autenticidad.
 
-La entrada es una forma de onda de 4 segundos a 16 kHz (64.600 muestras) y la salida es una puntuacion continua donde valores mas altos indican mayor probabilidad de audio sintetico o suplantado. El modelo se evalua sobre 25 particiones y 2.078.677 ensayos, lo que sugiere un proceso de validacion amplio en corpus de referencia de la comunidad anti-spoofing (ASVspoof, DECRO, In-The-Wild, TIMIT-TTS, entre otros).
+El entrenamiento se apoya en el `distilled_dataset/`, que contiene 12.400 filas de ajuste principal, 3.200 filas de calibración, 2.400 filas multi-códec y sondas acústicas emparejadas. Los datos provienen de ASVspoof 2019 LA (3.000 train + 600 dev), ASVspoof 5 (5.000 train + 3.440 dev únicos) y DFADD (704 train + 350 dev aliases), complementados con sondas PSTN y de códec emparejadas. No se usaron clips de los conjuntos de evaluación de ASVspoof 2021 LA/DF, In-The-Wild, DECRO ni TIMIT-TTS, lo que convierte la evaluación en una prueba de generalización fuera de dominio.
 
 ## Capacidades
 
-- Deteccion de audio deepfake y spoofing: clasificacion binaria genuino frente a sintetico sobre formas de onda de 16 kHz.
-- Anti-spoofing para sistemas de verificacion de locutor (ASV): puntuaciones de riesgo utilizables como capa de defensa.
-- Procesamiento por lotes: la API `create_predictor` acepta `batch_size` configurable (32 en el ejemplo).
-- Multilingue declarado: ingles, chino, aleman, frances y espanol.
-- Inferencia en GPU (CUDA) sin dependencias de checkpoints externos.
-- No se documentan capacidades de generacion de texto, codigo, vision, tool calling, agentes ni modo de razonamiento; es exclusivamente un clasificador de audio.
+- Detección de audio deepfake: clasificación binaria entre voz genuina y voz sintética o manipulada.
+- Anti-spoofing para sistemas de verificación de hablante (ASV): pensado para integrarse como módulo de defensa en pipelines de autenticación biométrica.
+- Robustez multi-códec: incluye sondas de códec y PSTN para evaluar degradación por compresión telefónica.
+- Multilingüe: cubre inglés, chino, alemán, francés y español según la model card.
+- Clasificación de audio vía pipeline `audio-classification`.
+- Dos variantes de tamaño para equilibrar precisión y coste de despliegue.
+- No soporta tool calling, agentes ni razonamiento multi-paso; es un clasificador de audio, no un modelo generativo.
 
 ## Casos de uso
 
-- Verificacion de identidad por voz: integrar el detector como capa previa al motor ASV para rechazar intentos de suplantacion con voz sintetica; su EER de 0,1630% en ASVspoof 2019 LA lo hace adecuado para este filtrado.
-- Moderacion de contenido en plataformas de audio: puntuar automaticamente subidas de audio (podcasts, mensajes de voz, llamadas) y marcar las que superen un umbral de riesgo de sintesis.
-- Proteccion de centros de atencion telefonica: analizar en tiempo real o en post-proceso las llamadas entrantes para detectar voces clonadas en intentos de fraude.
-- Forense digital y verificacion periodistica: analisis por lotes de grabaciones para aportar una puntuacion objetiva de autenticidad antes de su publicacion.
-- KYC y onboarding remoto: complementar la prueba de vida en procesos de alta de clientes que usan verificacion por voz.
-- Investigacion en anti-spoofing: servir como baseline reproducible (licencia MIT, pesos abiertos) para comparar nuevos ataques y contramedidas sobre ASVspoof 2019/2021/5, DECRO o In-The-Wild.
-- Monitorizacion de pipelines de datos de voz: detectar muestras sinteticas contaminantes en corpus de entrenamiento de modelos ASR o TTS.
+- Verificación biométrica de voz en banca telefónica: el modelo actúa como filtro anti-spoofing antes de la autenticación del hablante, rechazando audio sintético generado por TTS o voice conversion con un EER del 0,16 % en ASVspoof 2019 LA.
+- Moderación de contenido en plataformas de audio: detección de clips manipulados subidos a podcasts o redes sociales, usando la variante compacta para inferencia de bajo coste en streaming.
+- Protección de centros de contacto: integración en pasarelas de telefonía (incluye sondas PSTN) para bloquear intentos de fraude con voz clonada en llamadas entrantes.
+- Forense digital: análisis de evidencias de audio en investigaciones, con la variante de 318M cuando se prioriza precisión sobre latencia.
+- Filtrado previo en datasets de entrenamiento de TTS: descartar muestras sintéticas o contaminadas antes de entrenar modelos generativos de voz.
+- Investigación en anti-spoofing: el `distilled_dataset/` y los dos checkpoints permiten reproducir la calibración y comparar contra referencias SOTA.
+- Despliegue en dispositivos edge: el checkpoint de 86,8M (354 MB) cabe en entornos con memoria limitada para verificación local de audio.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (25 particiones, 2.078.677 ensayos):
+| Dataset (partición) | Base W2V2-AASIST (318M) EER / AUC | Ours 318M EER / AUC | Ours 86.8M EER / AUC |
+|---|---|---|---|
+| ASVspoof 2019 LA (eval, 71,2K) | 0,22 % / 0,9997 | 0,12 % / 0,99999 | 0,16 % / 0,99996 |
+| ASVspoof 2021 LA (eval, 148,2K) | 8,11 % / 0,9779 | 1,42 % / 0,9964 | 1,51 % / 0,9959 |
+| ASVspoof 2021 DF (eval, 533,9K) | 6,63 % / 8,32 % | 1,98 % / 0,9983 | 2,19 % / 0,9980 |
+| In-The-Wild (full, 31,8K) | 11,22 % / 0,9572 | 2,51 % / 0,9958 | 2,72 % / 0,9951 |
+| DECRO EN+ZH (eval, 37,3K) | 9,57 % / 0,9583 | 1,30 % / 0,9986 | 1,41 % / 0,9980 |
+| ASVspoof 5 Track 1 (eval, 680,8K) | 16,25 % / 0,9003 | 5,73 % / 0,9856 | 5,80 % / 0,9857 |
+| DFADD (test, 3,8K) | 11,88 % / 0,9436 | 0,27 % / 0,99995 | 0,53 % / 0,99991 |
+| TIMIT-TTS Clean (full, 20,2K) | 2,09 % / 0,9954 | 0,01 % / 0,999998 | 0,03 % / 0,999997 |
 
-| Benchmark | Particion | Ensayos | EER (%) | ROC-AUC |
-|---|---|---:|---:|---:|
-| ASVspoof 2019 — Logical Access | Evaluacion oficial | 71.237 | 0,1630 | 0,999961 |
-| ASVspoof 2021 — Logical Access | Evaluacion oficial | 148.176 | 1,5133 | 0,995888 |
-| ASVspoof 2021 — Deepfake (DF) | Evaluacion oficial | 533.928 | 2,1925 | 0,997955 |
-| In-The-Wild (ITW) | Evaluacion completa | 31.779 | 2,7158 | 0,995105 |
-| DECRO (ingles + chino) | Evaluacion oficial | 37.314 | 1,4121 | 0,998002 |
-| ASVspoof 5 (Track 1) | Evaluacion oficial | 680.774 | 5,8008 | 0,985688 |
-| DFADD | Test oficial | 3.755 | 0,5316 | 0,999905 |
-| TIMIT-TTS (Clean) | Test completo | 20.210 | 0,0278 | 0,999997 |
-| TIMIT-TTS (Time-Warped DTW) | Test completo | 20.210 | 0,9277 | 0,999689 |
-| TIMIT-TTS (Augmented) | Genuino original | 20.210 | 1,1729 | 0,999413 |
-| MULTISpoof | Test oficial | 43.269 | 3,3215 | 0,995510 |
-| Fake-or-Real (for-norm) | Test oficial | 4.634 | 4,2941 | 0,991230 |
-
-No se han publicado comparaciones directas con otros modelos en la informacion disponible.
+Referencias SOTA publicadas citadas en la model card: LaST-Net (317M) 0,09 % en ASV19 LA; XLS-R Conformer 0,69 % en ASV21 LA; VeriSpoof-Base (2,85B) 0,97 % en ASV21 DF y 0,00 % en DFADD; UTCN-XLSR2B (433M) 0,37 % en In-The-Wild; Spectra-AASIST (316M) 0,17 % en DECRO; Modulate VELMA-2 (316M) 0,38 % en ASV5.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4-1 GB para los pesos en FP32 (353,6 MB de safetensors) mas memoria de activaciones; con `batch_size=32` y entradas de 64.600 muestras, se estima un uso de 2-4 GB en GPU. No se dispone de cifras oficiales.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; se ha validado inferencia en CUDA (por ejemplo, RTX 3060/4060, RTX 4090, A100, H100).
-- Cabe en GPU de consumo: si, practicamente cualquier GPU consumer moderna con 4 GB o mas.
-- Opciones de despliegue: script `inference.py` incluido en el repositorio (via `snapshot_download` + `create_predictor`). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, al no ser un modelo generativo.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: el checkpoint compacto (354 MB en fp32) requiere menos de 1 GB en fp32 y aproximadamente 0,5 GB en fp16; el completo (1,27 GB) requiere unos 2,5 GB en fp32 y 1,3 GB en fp16, más memoria para buffers de audio.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente para ambos checkpoints; A100/H100 solo necesarias para procesamiento por lotes a gran escala.
+- Cabe en GPU consumer: sí, ambos checkpoints caben en GPUs con 4 GB o más de VRAM.
+- Opciones de despliegue: PyTorch nativo, Hugging Face Transformers (pipeline `audio-classification`), vLLM no aplica (no es generativo), TGI no aplica; para CPU puede usarse ONNX Runtime o TorchScript.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | EER ASVspoof 2019 LA | Licencia | Disponibilidad |
+| Modelo | Parámetros | EER ASV19 LA | EER ASV21 DF | EER In-The-Wild | Licencia |
 |---|---|---|---|---|---|
-| Ishiki-Deepfake-0.5 | 88,4M | 4 s @ 16 kHz | 0,1630% | MIT | Hugging Face |
-| AASIST | no disponible | no disponible | no disponible | no disponible | no disponible |
-| RawNet2 | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Wav2Vec2-AASIST | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos verificables de los modelos alternativos en la informacion proporcionada; la comparativa queda limitada al modelo descrito.
+| Ishiki-Deepfake-0.5 (compacto) | 86,8M | 0,16 % | 2,19 % | 2,72 % | MIT |
+| Ishiki-Deepfake-0.5 (completo) | 318M | 0,12 % | 1,98 % | 2,51 % | MIT |
+| W2V2-AASIST (base) | 318M | 0,22 % | 6,63 % | 11,22 % | No disponible |
+| XLSR-Mamba | 319M | No disponible | 1,88 % | 6,71 % | No disponible |
+| VeriSpoof-Base | 2,85B | No disponible | 0,97 % | No disponible | No disponible |
+| UTCN-XLSR2B | 433M | No disponible | No disponible | 0,37 % | No disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al entrenarse sobre corpus mayoritariamente en ingles y chino, el rendimiento en espanol, aleman y frances puede degradarse pese a estar declarados.
-- Riesgo de alucinacion: no aplica en sentido generativo, pero si existe riesgo de falsos positivos y falsos negativos; el EER en ASVspoof 5 (5,8008%) y Fake-or-Real (4,2941%) indica margen de error apreciable en condiciones dificiles.
-- Limitaciones de contexto: la entrada esta fijada a 4 segundos a 16 kHz; audios mas largos requieren troceado y agregacion de puntuaciones, lo que puede introducir artefactos en los bordes.
-- Restricciones de licencia: licencia MIT, permite uso comercial y modificacion con atribucion; conviene revisar las condiciones del modelo base `facebook/wav2vec2-xls-r-300m` (licencia Apache 2.0 en origen) por si impone requisitos adicionales.
-- Caveats para produccion: el modelo es un clasificador de caja negra con metodos propietarios (`AudioWSP`, `OT-SVD`, `FPO-1`) cuya reproducibilidad no se detalla; no se han publicado curvas DET, calibracion ni umbrales recomendados. La fecha de creacion (2026-11-18) y la ausencia de descargas y likes sugieren un modelo muy reciente y sin validacion independiente de la comunidad.
-- No se documentan variantes cuantizadas ni soporte para CPU, lo que limita el despliegue en entornos sin GPU.
+- Riesgo de alucinación no aplica (clasificador), pero sí de falsos positivos y falsos negativos; el EER en ASVspoof 5 (5,73 %) y en ASVspoof 2021 DF (1,98 %) indica margen de error en condiciones de códec y dominio difíciles.
+- El rendimiento cae en dominios no vistos: ASVspoof 5 Track 1 es el benchmark con peor EER, lo que sugiere sensibilidad a condiciones acústicas y ataques no representados en el conjunto de ajuste.
+- Sesgos conocidos: no se documentan análisis de sesgo por género, edad o acento en la información disponible.
+- Cobertura idiomática limitada a en, zh, de, fr, es; otros idiomas no están garantizados.
+- El entrenamiento usa datos de ASVspoof 2019/5 y DFADD; aunque no se usaron clips de evaluación, existe riesgo de solapamiento de hablantes o condiciones entre train y eval que no se detalla.
+- Licencia MIT permite uso comercial, pero el modelo base Wav2Vec2-XLS-R-300M y la cabeza AASIST tienen sus propias licencias que conviene verificar antes de producción.
+- No es un modelo generativo: no admite tool calling, agentes ni razonamiento multi-paso.
+- La fecha de creación del repositorio (2026-11-18) es posterior a la de los papers citados; verificar la vigencia de los enlaces y resultados antes de citarlos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ishiki-labs/ishiki-deepfake-0.5
-- Modelo base: https://huggingface.co/facebook/wav2vec2-xls-r-300m
-- No se han encontrado en la informacion proporcionada enlaces a papers, blogs, repositorios o demos adicionales.
+- Modelo en Hugging Face: https://huggingface.co/ishiki-labs/ishiki-deepfake-0.5
+- Sitio de Ishiki Labs: https://ishikilabs.ai
+- Modelo base Wav2Vec2-XLS-R-300M: https://huggingface.co/facebook/wav2vec2-xls-r-300m
+- Repositorio SSL_Anti-spoofing (AASIST): https://github.com/TakHemlata/SSL_Anti-spoofing
+- Paper W2V2-AASIST: https://arxiv.org/pdf/2202.12233
+- Paper ASVspoof 2019: https://arxiv.org/abs/1911.01601
+- Paper ASVspoof 2021: https://arxiv.org/abs/2109.00537
+- Paper TIMIT-TTS: https://arxiv.org/pdf/2209.08000v1
+- Paper In-The-Wild: https://www.isca-archive.org/interspeech_2022/muller22_interspeech.pdf
+- Dataset ASVspoof 2019 LA: https://datashare.ed.ac.uk/items/31074a11-b6f6-4e92-a4ad-07093f8c0c45
+- Dataset ASVspoof 2021: https://zenodo.org/records/4837263
+- Dataset In-The-Wild: https://deepfake-total.com/in_the_wild
+- Dataset DECRO: https://zenodo.org/records/7603208
+- Dataset ASVspoof 5: https://huggingface.co/datasets/jungjee/asvspoof5
+- Dataset DFADD: https://huggingface.co/datasets/isjwdu/DFADD
+- Dataset TIMIT-TTS: https://zenodo.org/records/6560159
+- Paper Nes2NetX: https://arxiv.org/pdf/2504.05657
+- Paper XLSR-Mamba: https://ieeexplore.ieee.org/document/10909468
+- Paper VeriSpoof: https://arxiv.org/html/2611.04634v1
+- Paper XLS-R Conformer: https://www.isca-archive.org/interspeech_2025/kim25j_interspeech.pdf
+- Paper ASVspoof 5: https://www.isca-archive.org/asvspoof_2024/wang24_asvspoof.pdf
+- Paper DFADD: https://arxiv.org/html/2409.08731
+- Speech DF Arena: https://speech-arena-2025-speech-df-arena.hf.space/

@@ -2,97 +2,99 @@
 
 ## Resumen
 
-MooLLM-1.0-Air es un modelo de lenguaje de tipo base (preentrenado, sin ajuste por instrucciones) desarrollado por moomooai, el primer miembro de la serie MooLLM. Se trata de un modelo extremadamente compacto, con 6.758.568 parámetros totales, construido sobre una arquitectura Mamba2 (modelo de espacio de estados, SSM) en lugar de un transformer clásico. Su propósito declarado es servir como banco de pruebas para experimentos, despliegues en dispositivos embebidos y predicción ultrarrápida del siguiente token.
+MooLLM-1.0-Air es un modelo de lenguaje de tipo base (preentrenado, sin ajuste por instrucciones) desarrollado por moomooai. Es el primer miembro de la serie MooLLM y ocupa el escalafón "Air", el más pequeño de la familia, con aproximadamente 6,76 millones de parametros. Su proposito no es competir con los grandes modelos generativos, sino servir como banco de pruebas para experimentacion, despliegue en dispositivos embebidos y prediccion ultrarrápida del siguiente token.
 
-El modelo se ha entrenado desde cero con una implementación propia de Mamba2 escrita en Rust sobre el framework Burn, empleando una única GPU de consumo (AMD Radeon RX 6600) durante aproximadamente 4 horas. Los datos de entrenamiento provienen de subconjuntos del corpus Common Pile (YouTube, StackExchange filtrado, noticias, Wikimedia filtrado y Project Gutenberg filtrado), exclusivamente en inglés.
+La arquitectura es una implementacion propia de Mamba2, un modelo de espacio de estados (SSM) en lugar del transformer clasico. El entrenamiento se realizo desde cero con el framework Burn y una implementacion personalizada de Mamba2 escrita en Rust, lo que lo convierte en un caso poco habitual dentro del ecosistema Hugging Face, donde dominan las arquitecturas transformer y los pesos derivados de Llama o Mistral.
 
-Su relevancia radica en ser un ejemplo de entrenamiento reproducible de un SSM de muy bajo coste computacional y con licencia MIT, útil para estudiar el comportamiento de arquitecturas de espacio de estados a pequeña escala, validar pipelines de entrenamiento alternativos (Burn/Rust) y experimentar con decodificación especulativa o completado de texto en entornos con recursos mínimos. No está pensado para conversación ni para responder preguntas.
+El modelo solo soporta ingles, se distribuye bajo licencia MIT y esta disponible en formato safetensors y GGUF. Su relevancia actual es doble: por un lado, demuestra que es posible entrenar un SSM funcional en hardware de consumo (una AMD Radeon RX6600) en menos de cuatro horas; por otro, ofrece una base ligera para experimentos de decodificacion especulativa y generacion de texto en entornos con recursos muy limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Mamba2 (modelo de espacio de estados, SSM) |
-| Parametros totales | 6.758.568 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros totales | 6.758.568 (~6,76 M) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF sin cuantizar (original); cuantizaciones adicionales no disponibles |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | GGUF sin cuantizar (model.gguf); otras cuantizaciones no disponibles |
+| Idiomas soportados | ingles (en) |
 | Licencia | MIT |
 | Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-MooLLM-1.0-Air emplea una arquitectura Mamba2, un modelo de espacio de estados selectivo con recurrencia lineal, implementada de forma personalizada en Rust sobre el framework Burn. No se trata, por tanto, de un transformer con atención, sino de un SSM con estado recurrente, lo que en teoría permite un coste de inferencia lineal con la longitud de secuencia, si bien el autor no detalla la longitud de contexto efectiva ni la configuración exacta de las capas.
+MooLLM-1.0-Air emplea Mamba2, una arquitectura de espacio de estados que sustituye la atencion cuadratica del transformer por una recurrencia selectiva con complejidad lineal respecto a la longitud de secuencia. El autor implemento Mamba2 desde cero en Rust sobre el framework Burn, en lugar de partir de una implementacion existente, y el mismo pipeline de entrenamiento genera directamente el fichero GGUF sin cuantizar que se publica en el repositorio.
 
-El entrenamiento se realizó desde cero durante 3 horas, 59 minutos y 21 segundos en una AMD Radeon RX 6600 con un consumo medio de 50 W (limitado a 100 W). Los datos proceden de cinco subconjuntos del corpus Common Pile: YouTube, StackExchange filtrado, noticias, Wikimedia filtrado y Project Gutenberg filtrado. No se menciona el número total de tokens procesados, la composición porcentual del dataset ni la existencia de fases de RLHF o DPO; al ser un modelo base, no se aplicó ajuste por instrucciones. El autor indica que no se incluyeron datasets específicos de código, lo que hace que la métrica CoderPPL sea fuera de distribución.
+El entrenamiento se completo en 3 horas, 59 minutos y 21 segundos sobre una AMD Radeon RX6600 con un consumo medio de 50 W (limitado a 100 W). Las emisiones estimadas ascienden a unos 152 g de CO2 para un sistema completo de 100 W en la red electrica rusa. El corpus combina varios subconjuntos de Common Pile: YouTube, StackExchange filtrado, noticias, Wikimedia filtrado y Project Gutenberg filtrado. No se menciona el numero total de tokens procesados ni si hubo fases de RLHF o DPO; al ser un modelo base, se asume que no las hubo. Tampoco se documentan innovaciones adicionales como decodificacion especulativa en el propio modelo.
 
 ## Capacidades
 
-- Generación de texto y completado del siguiente token: el modelo produce continuaciones de texto a partir de un prompt, con muestreo por temperatura o decodificación greedy.
-- Predicción ultrarrápida del siguiente token: por su tamaño (6,76 M de parámetros) y su arquitectura SSM, está orientado a latencia mínima.
-- Completado de texto simple: adecuado para tareas de continuación de frases o párrafos en inglés.
-- No soporta tool calling ni function calling (no se documenta ninguna capacidad de este tipo).
-- No soporta agentes ni razonamiento multi-paso (es un modelo base sin ajuste por instrucciones).
-- Capacidades multilingües: solo inglés.
-- No dispone de modo thinking, visión, audio ni otras capacidades especiales.
-- No es capaz de mantener conversación ni de responder preguntas, según advierte explícitamente el autor.
+- Generacion de texto autoregresiva y completado de secuencias cortas en ingles.
+- Prediccion del siguiente token con latencia muy baja, adecuada para prototipos de autocompletado.
+- Modelo base sin ajuste por instrucciones: no mantiene conversaciones ni responde preguntas de forma fiable.
+- No dispone de soporte documentado de tool calling ni function calling.
+- No dispone de capacidades de agente ni de razonamiento multi-paso.
+- No soporta vision, audio ni modo de razonamiento explicito (etiquetas think ausentes).
+- Multilingue: solo ingles; el resto de idiomas no estan cubiertos.
+- Capacidad de servir como modelo borrador en esquemas de decodificacion especulativa por su tamano reducido.
 
 ## Casos de uso
 
-- Experimentación con arquitecturas SSM: sirve como modelo de referencia para estudiar el comportamiento de Mamba2 a pequeña escala, comparar con transformers diminutos y validar implementaciones propias en Rust/Burn.
-- Completado de texto en dispositivos embebidos: con 6,76 M de parámetros y pesos en GGUF, puede ejecutarse en microcontroladores o placas de bajos recursos para autocompletar frases cortas en inglés.
-- Modelo borrador para decodificación especulativa: su reducido coste de inferencia lo hace candidato a proponer tokens que un modelo mayor verifique, aunque el autor no aporta mediciones de aceptación.
-- Predicción de siguiente token en sistemas de teclado predictivo o T9 experimental: el tamaño permite integrarlo en aplicaciones de escritura asistida con latencia muy baja.
-- Docencia y divulgación: ejemplo reproducible de entrenamiento desde cero de un modelo de lenguaje con hardware de consumo y código abierto (licencia MIT), útil para cursos sobre SSM y frameworks alternativos.
-- Pruebas de pipelines de despliegue: sirve para validar integraciones con transformers, llama.cpp u Ollama en entornos de CI antes de escalar a modelos mayores de la misma familia.
-- Investigación sobre datos de Common Pile: al haberse entrenado con subconjuntos concretos, permite estudiar sesgos y estilos asociados a esas fuentes (noticias, YouTube, StackExchange, Gutenberg).
+- Experimentacion educativa con arquitecturas SSM: sirve para estudiar el comportamiento de Mamba2 en un modelo pequeno, inspeccionar los pesos y comparar con implementaciones transformer de tamano similar sin necesidad de GPU de gama alta.
+- Prediccion ultrarrápida del siguiente token en dispositivos embebidos: con menos de 7 M de parametros, el modelo cabe en memoria de microcontroladores o SBC y puede ejecutarse en CPU para tareas de completado muy acotadas.
+- Modelo borrador para decodificacion especulativa: su bajo coste de inferencia permite generar candidatos que un modelo mayor verifica, reduciendo la latencia efectiva en pipelines de generacion.
+- Generacion de texto de relleno en pruebas de integracion: util para validar pipelines de transformers, llama.cpp o servidores compatibles con endpoints sin incurrir en costes de modelos grandes.
+- Investigacion sobre calidad de datos: al estar entrenado sobre subconjuntos concretos de Common Pile, permite analizar como influye la composicion del corpus en la perplejidad y en la coherencia de las salidas.
+- Base para ajuste fino ligero: su licencia MIT y su tamano permiten adaptarlo a dominios especificos (por ejemplo, texto tecnico o literario) en hardware de consumo, aunque la calidad final sera limitada por la escala.
+- Prototipado de autocompletado en editores o formularios: integrable via llama.cpp para sugerencias de texto cortas en ingles alli donde no se requiera un modelo conversacional.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Amir: tiny-llm | MooMooAI: MooLLM-1.0-Air |
+| Benchmark | Amir: tiny-llm (13 M) | MooLLM-1.0-Air (6,76 M) |
 |---|---|---|
 | CoderPPL | -43,49689 | -76,8079 |
 | HellaSwag | 27,00 | 24,85 |
 | MMLU | 22,739 | 24,96 |
 | WikiText-2 (-ppl) | -162,4178 | -218,9829 |
 
-El autor señala que CoderPPL está fuera de distribución para MooLLM-1.0-Air porque no se incluyeron datasets de código en el entrenamiento. Con aproximadamente la mitad de parámetros que tiny-llm (6,76 M frente a 13 M), MooLLM-1.0-Air supera a tiny-llm en MMLU y se mantiene competitivo en los benchmarks de modelado del lenguaje, aunque queda por debajo en HellaSwag y en perplejidad de WikiText-2.
+El autor advierte que CoderPPL esta fuera de distribucion para MooLLM-1.0-Air, ya que no se incluyeron conjuntos de datos de codigo durante el entrenamiento. Con aproximadamente la mitad de parametros que tiny-llm, el modelo supera a este en MMLU y se mantiene competitivo en el resto de pruebas de modelado del lenguaje, aunque queda por detras en HellaSwag y WikiText-2.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precisión completa (6,76 M de parámetros, aproximadamente 27 MB en fp32 y 13,5 MB en fp16); el repositorio completo ocupa 0,1 GB.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; el propio autor entrenó en una AMD Radeon RX 6600. También es viable en CPU.
-- Cabe en cualquier GPU de consumo (RTX 4090, RTX 3060, GTX 1650, integradas) e incluso en dispositivos embebidos.
-- Opciones de despliegue: transformers (AutoModelForCausalLM), llama.cpp mediante el archivo `model.gguf` incluido (comando `llama-completion -hf moomooai/moollm-1.0-air`), y potencialmente Ollama u otros runners compatibles con GGUF.
-- Latencia y throughput estimados: no disponibles; el autor solo describe el caso de uso como "predicción ultrarrápida del siguiente token" sin cifras.
+- VRAM estimada para inferencia: inferior a 1 GB en cualquiera de los formatos publicados; el repositorio completo ocupa 0,1 GB.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; el entrenamiento se realizo en una AMD Radeon RX6600, lo que confirma que hardware de consumo es suficiente.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna e incluso en iGPU y CPU.
+- Opciones de despliegue: transformers (AutoModelForCausalLM), llama.cpp mediante el fichero model.gguf incluido, y cualquier runtime compatible con GGUF.
+- Latencia y throughput estimados: no disponibles de forma numerica; el autor describe la inferencia como "ultra fast next-token prediction" sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Arquitectura | Contexto | MMLU | HellaSwag | Licencia |
+| Modelo | Parametros | Contexto | MMLU | HellaSwag | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| MooLLM-1.0-Air | 6,76 M | Mamba2 (SSM) | no disponible | 24,96 | 24,85 | MIT |
-| Amir: tiny-llm | ~13 M | no disponible | no disponible | 22,739 | 27,00 | no disponible |
-| MooLLM-1.0-Tiny (anunciado) | ~15 M | Mamba2 (SSM) | no disponible | no disponible | no disponible | MIT (previsible) |
+| MooLLM-1.0-Air | 6,76 M | no disponible | 24,96 | 24,85 | MIT | Hugging Face (safetensors, GGUF) |
+| Amir: tiny-llm | 13 M | no disponible | 22,739 | 27,00 | no disponible | Hugging Face |
+| MooLLM-1.0-Tiny (anunciado) | ~15 M | no disponible | no disponible | no disponible | MIT (previsto) | no disponible aun |
 
-La comparativa se limita a tiny-llm, el único modelo con el que el autor ofrece datos. No se dispone de información sobre otros SSM pequeños comparables en la documentación proporcionada.
+La comparativa directa se limita al modelo tiny-llm citado por el propio autor, ya que los modelos de menos de 50 M de parametros con benchmarks publicados son escasos. La serie MooLLM anuncia ademas los niveles Tiny (~15 M), Flash (~30 M) y Pro (~50 M), pero solo Air esta disponible en el momento de redactar esta ficha.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base sin ajuste por instrucciones: no puede conversar, responder preguntas ni seguir instrucciones; solo completa texto.
-- Calidad de generación muy baja: los ejemplos de la model card muestran continuaciones incoherentes, con errores gramaticales y saltos temáticos, propio de un modelo de 6,76 M de parámetros.
-- Riesgo elevado de alucinación y de afirmaciones falsas, especialmente en temas de actualidad o políticos, como se observa en las muestras.
-- Sesgos derivados de los datos de Common Pile (YouTube, noticias, StackExchange, Wikimedia, Gutenberg), sin filtrado documentado ni evaluación de sesgos.
-- Solo inglés; no hay soporte multilingüe.
-- Longitud de contexto no documentada, lo que impide planificar su uso en tareas de contexto largo.
-- Sin datos de código en el entrenamiento: rendimiento en tareas de programación muy deficiente (CoderPPL fuera de distribución).
-- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte; al ser un modelo experimental, no es apto para producción sin validación exhaustiva.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación externa de su comportamiento.
+- Es un modelo base sin ajuste por instrucciones: no responde preguntas ni mantiene conversaciones; las salidas muestran incoherencias y saltos tematicos frecuentes.
+- Riesgo elevado de alucinacion y de texto gramaticalmente incorrecto, como evidencian los ejemplos de la model card.
+- Solo soporta ingles; cualquier uso en castellano producira resultados deficientes.
+- La longitud de contexto no esta documentada, lo que dificulta planificar su uso en tareas que requieran ventanas amplias.
+- No se han documentado sesgos especificos, pero el corpus de Common Pile (YouTube, noticias, StackExchange, Wikimedia, Gutenberg) puede introducir sesgos de dominio y de registro que no han sido evaluados.
+- CoderPPL no es representativo de su rendimiento en codigo, ya que no se entreno con datos de ese dominio.
+- Licencia MIT: permite uso comercial y modificacion sin restricciones, pero el modelo no ofrece garantias de calidad para produccion.
+- El consumo y las emisiones reportadas corresponden a una unica configuracion de hardware y red electrica; no deben extrapolarse.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/moomooai/moollm-1.0-air
-- Framework Burn (Rust): no disponible en la información proporcionada
-- Corpus Common Pile: no disponible en la información proporcionada
-- Repositorio llama.cpp: no disponible en la información proporcionada
-- Paper o blog del autor: no disponible en la información proporcionada
+- Dataset Common Pile (YouTube): https://huggingface.co/datasets/common-pile/youtube
+- Dataset Common Pile (StackExchange filtrado): https://huggingface.co/datasets/common-pile/stackexchange_filtered
+- Dataset Common Pile (noticias): https://huggingface.co/datasets/common-pile/news
+- Dataset Common Pile (Wikimedia filtrado): https://huggingface.co/datasets/common-pile/wikimedia_filtered
+- Dataset Common Pile (Project Gutenberg filtrado): https://huggingface.co/datasets/common-pile/project_gutenberg_filtered
+- Framework Burn: https://github.com/tracel-ai/burn
+- llama.cpp: https://github.com/ggml-org/llama.cpp

@@ -2,88 +2,85 @@
 
 ## Resumen
 
-Ornith-1.5-9B-MTPLX-4bit es una version cuantizada a 4 bits del modelo ornith-ai/Ornith-1.5-9B, publicada por el usuario 0xzknw y orientada a Apple Silicon. Se trata de una exportacion realizada con la herramienta MTPLX 2.12.2, que conserva en BF16 tanto la cabeza MTP (multi-token prediction) nativa como la torre de vision del modelo original, mientras que las 250 matrices de pesos del modelo de lenguaje se cuantizan en 4 bits afines con tamano de grupo 64. El repositorio pesa aproximadamente 6,46 GB (6,01 GiB) y esta pensado para su ejecucion local en Macs mediante el runtime MTPLX.
+Ornith-1.5-9B-MTPLX-4bit es una cuantizacion de 4 bits del modelo ornith-ai/Ornith-1.5-9B, realizada por el desarrollador independiente 0xzknw y exportada con la herramienta MTPLX 2.12.2. El modelo base es un transformer de aproximadamente 8.950 millones de parametros orientado a generacion de texto conversacional, y esta version anade un cabezal MTP (multi-token prediction) nativo conservado en BF16 para habilitar decodificacion especulativa, ademas de una torre de vision tambien en BF16.
 
-El modelo cuenta con 8.953.803.264 parametros (unos 8,95 mil millones) y se etiqueta con la arquitectura qwen3_5, lo que sugiere que deriva de la familia Qwen3.5, aunque la model card no detalla la arquitectura interna. La relevancia de esta publicacion radica en que es la primera exportacion local a 4 bits del modelo base y en que integra decodificacion especulativa mediante la cabeza MTP, lo que puede acelerar la generacion en hardware de Apple aprovechando el calculo de varios tokens por paso. La licencia es MIT y el idioma declarado es unicamente el ingles.
+El objetivo de esta publicacion es ofrecer una version ligera y ejecutable en Apple Silicon mediante la libreria MLX, reduciendo el peso del modelo a unos 6,46 GB (6,01 GiB) repartidos en tres ficheros safetensors. La cuantizacion es afin de 4 bits con tamano de grupo 64, aplicada a las 250 matrices de pesos del modelo de lenguaje, mientras que el cabezal MTP y la torre de vision se mantienen sin cuantizar.
 
-Al ser una cuantizacion reciente con cero descargas y cero likes, no cuenta con validacion independiente aguas abajo. La propia model card advierte de que la inferencia de imagen y video no se probo especificamente para esta publicacion y que los resultados de benchmarks del modelo original no se trasladan necesariamente a esta version cuantizada.
+Es relevante porque combina cuantizacion agresiva, preservacion del cabezal de prediccion multi-token y soporte de vision en un unico paquete optimizado para hardware de Apple, con una licencia MIT que facilita su uso comercial. No obstante, el autor no aporta benchmarks propios de precision downstream para esta cuantizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de la familia Qwen3.5 (segun tag qwen3_5); incluye cabeza MTP nativa y torre de vision |
-| Parametros totales | 8.953.803.264 (~8,95 B) |
+| Arquitectura | Transformer (familia qwen3_5) con cabezal MTP nativo y torre de vision |
+| Parametros totales | 8.953.803.264 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit affine, group size 64 (modelo de lenguaje); BF16 sin cuantizar (cabeza MTP y torre de vision) |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | 4 bits afin, group size 64; tensores no cuantizados en BF16; cabezal MTP en BF16; torre de vision en BF16 |
+| Idiomas soportados | en |
 | Licencia | MIT |
-| Formato de pesos | safetensors (MLX); libreria mlx |
+| Formato de pesos | safetensors (MLX), tres ficheros: model.safetensors, mtp.safetensors, model-vision.safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe en detalle el preentrenamiento del modelo base, por lo que no se dispone de datos sobre numero de tokens, composicion del dataset ni si hubo fases de RLHF o DPO. Lo que si se documenta es la estructura de la exportacion cuantizada: el modelo de lenguaje ocupa `model.safetensors` (5,038 GB) en 4 bits afines con group size 64, mientras que los tensores no cuantizados permanecen en BF16. Los 250 matrices de pesos empaquetadas del modelo de lenguaje se verificaron para confirmar que usan 4 bits.
+El modelo base pertenece a la familia de arquitecturas etiquetada como qwen3_5, un transformer denso de unos 8.950 millones de parametros. Esta version cuantizada incorpora un cabezal de prediccion multi-token (MTP) nativo de una capa, conservado en BF16, que permite decodificacion especulativa con profundidades de hasta 3 tokens. Tambien incluye una torre de vision en BF16 (333 tensores) que habilita entrada multimodal, aunque el autor indica que la inferencia de imagen y video no se probo especificamente en esta publicacion.
 
-El elemento diferenciador es la cabeza MTP (multi-token prediction), conservada integramente en BF16 en `mtp.safetensors` (0,487 GB, una capa) segun la receta `mtp_policy: keep_bf16` de Forge. Esta cabeza habilita decodificacion especulativa con profundidades MTP de hasta 3, lo que permite proponer varios tokens por paso de decodificacion. Ademas, la torre de vision se conserva en BF16 (`model-vision.safetensors`, 0,912 GB) e incluye 333 tensores, lo que confirma que el modelo base es multimodal, aunque la inferencia de imagen y video no se probo para esta publicacion. La validacion cubre los 1.275 tensores y rangos de bytes, las 1.260 entradas del indice de pesos y la generacion autorregresiva con profundidades MTP 1, 2 y 3.
+La cuantizacion se aplico con MTPLX 2.12.2 sobre la revision 489cb97981b8654bcfcf30ce1f94ed1b62e07b53 del modelo original, con la receta Forge `mtp_policy: keep_bf16`. Se verificaron 1.275 formas de tensores y rangos de bytes, incluidos 15 tensores MTP y 333 de vision, y las 1.260 entradas del indice principal de pesos coinciden con los ficheros de lenguaje y vision. No se detallan en la informacion disponible los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO).
 
 ## Capacidades
 
-- Generacion de texto autorregresiva en ingles, con plantilla de chat y procesador incluidos.
-- Decodificacion especulativa mediante cabeza MTP nativa, con profundidades configurables de hasta 3.
-- Capacidades multimodales potenciales derivadas de la torre de vision incluida en BF16 (no verificadas en esta publicacion).
-- Conversacion multi-turno (tag `conversational`).
-- Ajuste de muestreo con valores por defecto: temperatura 0,6, top-p 0,95, top-k 20.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo de razonamiento explicito (thinking mode): no disponible.
-- Capacidades de audio: no disponible.
+- Generacion de texto conversacional en ingles.
+- Decodificacion especulativa mediante cabezal MTP nativo, con profundidades de 1, 2 y 3 verificadas localmente.
+- Procesamiento multimodal de imagenes y video segun la arquitectura del modelo base (torre de vision incluida), aunque no probado en esta publicacion.
+- Generacion de codigo (el ejemplo de uso del autor solicita una funcion Python).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues limitadas al ingles segun la etiqueta de idioma declarada.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de texto local en Mac: el modelo puede ejecutarse integramente en un Mac con Apple Silicon a traves de MTPLX, ofreciendo generacion de texto sin depender de la nube y aprovechando la cuantizacion 4 bits para reducir el uso de memoria.
-- Generacion de codigo en el editor: con el comando `mtplx run` se puede solicitar la escritura de funciones (por ejemplo, invertir una cadena en Python), lo que encaja en flujos de autocompletado o generacion de fragmentos en entornos de desarrollo locales.
-- Prototipado rapido en portatiles Apple: al requerir unos 6,5 GB de descarga y caber en memoria unificada, permite experimentar con un modelo de ~9 B sin necesidad de GPU dedicada.
-- Aceleracion de inferencia mediante decodificacion especulativa: la cabeza MTP con profundidad hasta 3 permite a desarrolladores evaluar el impacto de la decodificacion multi-token en velocidad sobre hardware de Apple.
-- Investigacion sobre cuantizacion: el repositorio sirve como referencia para estudiar el efecto de la cuantizacion 4-bit affine (group size 64) manteniendo MTP y vision en BF16.
-- Base para tareas multimodales experimentales: la presencia de la torre de vision permite explorar tareas de imagen, siempre con la advertencia de que no se validaron en esta publicacion.
-- Despliegue conversacional local: gracias al tag `conversational` y a la plantilla de chat incluida, se puede montar un chat multi-turno en local para uso personal o pruebas internas.
+- Inferencia local en Mac con Apple Silicon: el modelo se ejecuta mediante MTPLX y MLX, con un peso total de 6,46 GB que cabe en la memoria unificada de equipos con 16 GB o mas, permitiendo asistentes conversacionales sin conexion.
+- Generacion de codigo en el editor: el ejemplo oficial pide una funcion Python, por lo que encaja en tareas de autocompletado y generacion de fragmentos de codigo en flujos de desarrollo locales.
+- Aceleracion mediante decodificacion especulativa: el cabezal MTP con profundidad 3 permite reducir el numero de pasos autorregresivos en cargas de generacion larga, util en aplicaciones interactivas donde la latencia importa.
+- Prototipado de pipelines multimodales: la torre de vision en BF16 permite experimentar con entrada de imagen en local, siempre que se valide el comportamiento real antes de produccion.
+- Chatbot conversacional de escritorio: con sampler por defecto (temperatura 0.6, top-p 0.95, top-k 20) y perfil `sustained`, sirve para asistentes personales en ingles sobre hardware de consumo.
+- Evaluacion e investigacion de cuantizacion: al publicarse como primer export local de 4 bits con verificacion de formas y rangos de bytes, es util para estudiar el impacto de la cuantizacion afin group size 64 en modelos de ~9B.
+- Integracion en la aplicacion MLXL3: el autor mantiene una app de codigo abierto para ejecutar modelos EXL3 en Apple Silicon y GPUs de Windows, lo que facilita su despliegue como backend de inferencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se reclama ninguna medida de precision aguas abajo para esta cuantizacion y que las puntuaciones de benchmarks del repositorio original describen el modelo sin cuantizar, no esta version.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor senala explicitamente que no reclama ninguna metrica de precision downstream independiente para esta cuantizacion y que las puntuaciones de benchmark upstream describen al modelo original, no a esta version. La verificacion local cubre generacion de texto autorregresiva y profundidades MTP 1, 2 y 3, con el registro detallado en `mtplx_runtime.json`, pero no se aportan cifras de latencia ni throughput.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: alrededor de 6,46 GB (6,01 GiB) solo para los pesos; hay que sumar la cache KV, cuyo tamano depende del contexto y no esta documentado.
-- Plataforma objetivo: Apple Silicon (el runtime MTPLX y la libreria MLX son exclusivos de Apple).
-- GPU CUDA (A100, H100, RTX 4090): no soportadas por MLX ni por MTPLX.
-- Cabe en GPU de consumo: no aplica en el sentido habitual; cabe en Macs con memoria unificada. Con 16 GB o mas de memoria unificada hay margen holgado; con 8 GB el margen es limitado.
-- Opciones de despliegue: MTPLX 2.12.2 (CLI y modo `run` con `--mtp --depth 3`). vLLM, llama.cpp, Ollama y TGI no estan soportados para este formato.
-- Perfil de ejecucion: la model card recomienda el perfil `sustained` y ofrece `mtplx tune --model ... --retune` para medir el rendimiento en cada Mac.
-- Latencia y throughput: no disponible; no se publican cifras concretas.
+- VRAM o memoria unificada estimada: unos 6,46 GB (6,01 GiB) de pesos mas overhead de runtime; en la practica se recomienda un minimo de 16 GB de memoria unificada en Apple Silicon.
+- GPU recomendadas: chips de Apple Silicon (series M1, M2, M3, M4 y superiores) con memoria unificada suficiente; no se documenta soporte para A100, H100 ni RTX 4090 en esta publicacion, que esta orientada a MLX.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon de gama consumer con 16 GB o mas; en GPUs NVIDIA no se indica soporte para este formato MLX concreto.
+- Opciones de despliegue: MTPLX (CLI `mtplx start cli` y `mtplx run`), libreria MLX; no se mencionan vLLM, llama.cpp, Ollama ni TGI para este repositorio.
+- Latencia y throughput: no disponibles; el autor sugiere ejecutar `mtplx tune --model ... --retune` para medir el rendimiento en cada Mac.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Orientacion |
 |---|---|---|---|---|---|
-| Ornith-1.5-9B-MTPLX-4bit | ~8,95 B | no disponible | MLX safetensors 4-bit | MIT | Hugging Face (0 descargas) |
-| ornith-ai/Ornith-1.5-9B (base) | ~8,95 B | no disponible | safetensors (sin cuantizar) | MIT | Hugging Face |
-| Otras alternativas de ~9 B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Ornith-1.5-9B-MTPLX-4bit | 8,95B | no disponible | 4 bits afin + MTP BF16 | MIT | Apple Silicon (MLX) |
+| ornith-ai/Ornith-1.5-9B (base) | 8,95B | no disponible | BF16 original | MIT | Uso general |
+| Alternativas de ~9B en MLX | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La unica comparacion documentada es contra el modelo base del que deriva: misma cantidad de parametros y misma licencia MIT, pero con pesos en 4 bits y cabezas MTP y vision en BF16. No se dispone de datos sobre otros modelos comparables de la misma categoria.
+No se dispone de datos de rendimiento ni de especificaciones de contexto para establecer una comparacion cuantitativa con modelos alternativos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Idioma: solo ingles declarado; no se garantiza un rendimiento correcto en castellano u otros idiomas.
-- Sin validacion aguas abajo: la model card no reclama ninguna metrica de precision para esta cuantizacion, por lo que la degradacion respecto al modelo original es desconocida.
-- Inferencia multimodal no probada: la vision no se valido para esta publicacion, pese a incluir la torre.
-- Dependencia de un runtime nicho: requiere MTPLX, exclusivo de Apple Silicon, lo que limita el despliegue en servidores Linux o Windows.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible.
-- Sesgos conocidos: no documentados.
-- Repositorio sin traccion: 0 descargas y 0 likes, sin reportes de terceros.
-- Restricciones de licencia: MIT permite uso comercial, segun la licencia declarada por la model card del modelo original.
-- Longitud de contexto y rendimiento en produccion: no disponibles.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al ser un modelo entrenado principalmente en ingles, puede reflejar sesgos del corpus original.
+- Riesgo de alucinacion: inherente a los modelos generativos; no se documentan evaluaciones de fidelidad para esta cuantizacion.
+- Limitacion de idioma: solo se declara soporte de ingles, sin garantias para castellano u otros idiomas.
+- Longitud de contexto: no disponible, lo que impide planificar cargas con ventanas largas.
+- Restricciones de licencia: MIT permite uso comercial, pero la atribucion del modelo original corresponde al equipo Ornith y el autor no ofrece garantias.
+- Precision: la cuantizacion de 4 bits puede degradar la calidad respecto al modelo base; no se aportan metricas que cuantifiquen esa perdida.
+- Vision sin validar: la inferencia de imagen y video no se probo en esta publicacion, por lo que no debe asumirse un comportamiento correcto en produccion.
+- Dependencia de herramienta: requiere MTPLX 2.12.2 o compatible y la libreria MLX; no es portable directamente a otros runtimes sin conversion.
+- Validacion limitada: la verificacion cubre formas de tensores y generacion de texto con MTP, pero no incluye evaluaciones downstream independientes.
 
 ## Enlaces
 
@@ -91,3 +88,4 @@ La unica comparacion documentada es contra el modelo base del que deriva: misma 
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-9B
 - Revision del modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-9B/tree/489cb97981b8654bcfcf30ce1f94ed1b62e07b53
 - Herramienta MTPLX: https://github.com/youssofal/MTPLX
+- Aplicacion MLXL3 del autor: https://github.com/0xZKnw/mlxl3

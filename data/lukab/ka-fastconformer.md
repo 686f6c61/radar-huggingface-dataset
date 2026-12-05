@@ -2,123 +2,126 @@
 
 ## Resumen
 
-ka-fastconformer es un modelo de reconocimiento automático del habla (ASR) para georgiano, desarrollado por el usuario lukab a partir del modelo base `nvidia/stt_ka_fastconformer_hybrid_large_pc` de NVIDIA. Se trata de un ajuste fino orientado a habla espontánea y conversacional, con especial énfasis en llamadas telefónicas y audio degradado por códecs VoIP y ruido de fondo, un escenario donde el modelo base (entrenado con habla leída) rinde notablemente peor.
+ka-fastconformer es un modelo de reconocimiento automatico del habla (ASR) para georgiano desarrollado por el usuario lukab. Se trata de un ajuste fino del modelo de NVIDIA stt_ka_fastconformer_hybrid_large_pc, entrenado sobre 501 horas de habla georgiana, en su mayoria habla espontanea extraida de YouTube, ademas de conversaciones telefonicas grabadas en aplicaciones. El modelo esta disenado especificamente para funcionar bien en llamadas telefonicas y audio degradado, y produce transcripciones con puntuacion basica.
 
-El modelo emplea la arquitectura FastConformer híbrida, con un codificador que alimenta dos decodificadores: un Transducer (más preciso, opción por defecto) y un CTC (más rápido). Cuenta con 115 millones de parámetros y un tokenizador SentencePiece de 1.024 tokens que incluye los signos `.`, `,` y `?`, de modo que la salida incorpora puntuación básica. Se entrenó sobre 429 horas de habla georgiana, la mayor parte espontánea extraída de YouTube.
+La arquitectura es un encoder FastConformer de 115 millones de parametros que alimenta dos decoders: un Transducer (el predeterminado, mas preciso) y un CTC (mas rapido). El modelo fue entrenado con lineas telefonicas simuladas, codecs VoIP y ruido de fondo para mejorar su robustez en condiciones reales de telefonia. La salida se limita a letras georgianas, espacios y los signos `.`, `,` y `?`, con los numeros escritos como palabras.
 
-Su relevancia radica en cubrir un idioma de bajos recursos como el georgiano en condiciones reales de producción (teléfono, VoIP, ruido), con una mejora sustancial frente al modelo base: 0,254 WER frente a 0,456 en habla espontánea de YouTube no vista en entrenamiento. La licencia CC BY 4.0 facilita su uso comercial con atribución.
+Su relevancia radica en que el modelo base de NVIDIA fue entrenado sobre habla leida (Common Voice y FLEURS), mientras que este ajuste fino aborda el habla espontanea y las conversaciones telefonicas, reduciendo el WER de 0,456 a 0,246 en habla espontanea de YouTube no vista durante el entrenamiento. Es un modelo especializado, ligero y con licencia CC-BY-4.0 que permite uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer híbrida (codificador Conformer + decodificadores Transducer y CTC) |
-| Parametros totales | 115 M |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | clips de entrenamiento de 1–25 s; ventana de inferencia recomendada de hasta 30 s |
+| Arquitectura | FastConformer hibrido (encoder FastConformer + decoders Transducer y CTC) |
+| Parametros totales | 115M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | clips de 1-25 s en entrenamiento; ventanas de hasta 30 s recomendadas en inferencia |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | georgiano (ka) |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | `.nemo` (repo de 0,9 GB, librería NeMo) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | NeMo (.nemo); tamano del repo 1,4 GB |
+| Frecuencia de muestreo de entrada | 16 kHz mono (remuestrear audio telefonico de 8 kHz) |
+| Vocabulario de salida | letras georgianas, espacios y los signos `.`, `,`, `?`; numeros como palabras; sin digitos ni letras latinas |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un FastConformer híbrido: un codificador Conformer de 115 M de parámetros que alimenta dos cabeceras de decodificación independientes, Transducer y CTC. El tokenizador es el del modelo base: SentencePiece con 1.024 tokens e inclusión explícita de los signos `.`, `,` y `?`. La salida se limita a letras georgianas, espacios y esos tres signos; los números se escriben como palabras y no se emiten dígitos ni letras latinas.
+El modelo sigue la arquitectura FastConformer hibrida de NVIDIA NeMo: un encoder FastConformer que alimenta simultaneamente un decoder Transducer (predeterminado, mas preciso) y un decoder CTC (mas rapido, unos puntos menos preciso). El modelo base es nvidia/stt_ka_fastconformer_hybrid_large_pc, entrenado originalmente sobre habla leida de Common Voice y FLEURS.
 
-El ajuste fino se realizó en dos etapas sobre todos los pesos. La primera etapa usó 356,8 horas de habla transcrita con etiquetas sin puntuación durante 3 épocas, combinando vídeos de YouTube con subtítulos creados por los propios creadores y otros corpus. La segunda etapa, según la model card, continúa el ajuste con puntuación y datos simulados de telefonía (G.711 mu-law a 8 kHz, códecs VoIP y ruido de fondo). En total se emplearon 429 horas de habla georgiana, mayoritariamente espontánea. Los conjuntos de datos citados son `Peacockery/georgian-asr-corpus-v0` y `google/fleurs`. Las configuraciones de ambas etapas están disponibles en `training_config.yaml` del repositorio.
+El ajuste fino se realizo sobre 501 horas de habla georgiana, compuesta principalmente por habla espontanea de canales de YouTube no incluidos en los conjuntos de test, ademas de conversaciones telefonicas grabadas en aplicaciones. Los datasets empleados incluyen Peacockery/georgian-asr-corpus-v0, google/fleurs, espnet/yodas3 y basis-ai/basis-conversations-1500. Durante el entrenamiento se aplicaron simulaciones de lineas telefonicas (G.711 mu-law, 8 kHz, 300-3400 Hz), codecs VoIP (Opus a 8 kbps) y ruido de fondo con multiples voces, con el objetivo de robustecer el modelo frente a condiciones reales de telefonia. El modelo incorpora puntuacion en la salida, entrenada sobre transcripciones con marcas.
 
 ## Capacidades
 
-- Transcripción de voz a texto en georgiano, con salida en letras georgianas y espacios.
-- Puntuación básica integrada: escribe `.`, `,` y `?` (este último de forma muy esporádica).
-- Normalización numérica: los números se emiten como palabras, nunca como dígitos.
-- Robustez ante audio telefónico: entrenado con líneas G.711 mu-law a 8 kHz (300–3400 Hz), Opus a 8 kbps y ruido de fondo con múltiples voces.
-- Dos modos de decodificación seleccionables en tiempo de ejecución: Transducer (más preciso) y CTC (más rápido).
-- Procesamiento por lotes de clips mediante la API de NeMo.
-- No soporta tool calling, agentes, visión ni audio de entrada más allá del propio ASR.
-- Monolingüe: únicamente georgiano.
+- Transcripcion de voz a texto en georgiano, incluyendo habla espontanea y conversacional.
+- Reconocimiento robusto en audio telefonico degradado: lineas G.711 mu-law a 8 kHz, VoIP Opus a 8 kbps y ruido de fondo con multiples voces.
+- Generacion de puntuacion basica: escribe los signos `.`, `,` y `?` (este ultimo con muy baja frecuencia).
+- Normalizacion de numeros: los escribe como palabras, sin digitos.
+- Dos modos de decodificacion: Transducer (mas preciso) y CTC (mas rapido, aproximadamente 4,3 veces mas veloz en GPU A100).
+- Procesamiento por ventanas de hasta 30 s para audio largo.
+- No soporta tool calling, function calling, agentes, vision ni audio mas alla de la transcripcion.
 
 ## Casos de uso
 
-- Transcripción de llamadas de atención al cliente: el modelo está entrenado específicamente con audio degradado por códecs telefónicos y ruido, por lo que mantiene un WER de 0,292 en línea telefónica y 0,458 con seis voces de fondo a 10 dB SNR, frente a los 0,254 en condiciones limpias.
-- Subtitulado de vídeo en georgiano: con decodificación CTC alcanza unas 2.900 veces tiempo real en una A100, lo que permite procesar grandes volúmenes de vídeo de YouTube o archivos audiovisuales de forma económica.
-- Archivado y búsqueda de contenido audiovisual: transcripción por lotes de grabaciones largas cortadas en ventanas de 30 s para indexar y hacer buscable el contenido hablado de canales o repositorios.
-- Análisis de discurso institucional: el modelo rinde especialmente bien en audio de instituciones públicas (0,122 WER en el conjunto de instituciones públicas), útil para transcribir comparecencias, sesiones parlamentarias o comunicados oficiales.
-- Sistemas de voz interactivos (IVR) en georgiano: la ventana de 30 s y la baja latencia del decodificador CTC (unos 40 ms por ventana de 30 s en RTX 6000 Ada) permiten integrarlo en pipelines de respuesta casi en tiempo real.
-- Generación de datos etiquetados: transcripción masiva de audio georgiano para construir corpus de entrenamiento de otros modelos, con puntuación que mejora la legibilidad del texto resultante.
-- Accesibilidad: conversión de audio a texto para personas con discapacidad auditiva en contenido georgiano, incluyendo llamadas y vídeos.
+- Transcripcion de llamadas de atencion al cliente: el modelo esta entrenado con simulaciones de lineas telefonicas y codecs VoIP, por lo que mantiene un WER de 0,284 en linea telefonica limpia (frente a 0,246 en audio limpio) y puede integrarse en sistemas de analitica de llamadas o generacion de actas.
+- Subtitulado de contenido de YouTube en georgiano: con un WER de 0,246 sobre habla espontanea de creadores, es adecuado para generar subtitulos automaticos en canales georgianos, con la ventaja de producir puntuacion basica.
+- Transcripcion de reuniones y conversaciones multipartitas: aunque las llamadas espontaneas multipartitas son mas dificiles (WER 0,630 con referencias automaticas sin corregir), el modelo puede usarse para generar borradores de transcripcion que luego se revisan.
+- Analisis de contenido audiovisual de instituciones publicas: con un WER de 0,116 en videos de instituciones publicas (Banco Nacional de Georgia, ministerios, radiodifusora publica), es util para indexar y buscar en archivos audiovisuales oficiales.
+- Procesamiento por lotes de archivos de audio largos: mediante ventanas de hasta 30 s y el decoder CTC, que alcanza aproximadamente 2.900x tiempo real en una A100, permite transcribir grandes volumenes de audio en pipelines de datos.
+- Sistemas de dictado o notas de voz en georgiano: para audio de habla leida (FLEURS WER 0,115; Common Voice WER 0,045, aunque esta ultima cifra no es una evaluacion justa), el modelo ofrece transcripciones precisas con puntuacion.
+- Investigacion en ASR de bajo recursos: como modelo de 115M parametros con licencia CC-BY-4.0, sirve como base para experimentos de ajuste fino en otras lenguas o dominios con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-Todos los conjuntos de prueba son retenidos: sus canales o hablantes no aparecen en entrenamiento. Las transcripciones se normalizan sin puntuación y con números como palabras antes de puntuar.
+Resultados del decoder Transducer (el predeterminado). WER es la proporcion de palabras erroneas y CER la de letras erroneas; menor es mejor. Todos los conjuntos de test son retenidos: sus canales o hablantes nunca aparecen en entrenamiento. Antes de puntuar, las transcripciones se normalizaron sin puntuacion y con numeros como palabras.
 
-| Conjunto de prueba | Clips | WER / CER, Transducer | WER / CER, CTC |
+| Conjunto de test | Clips | WER / CER |
+|---|---|---|
+| YouTube, 7 canales, subtitulos de creadores | 1.952 (7,8 h) | 0,246 / 0,108 |
+| YouTube conversacional, 10 canales (referencias: subtitulos automaticos de YouTube) | 2.905 (6,4 h) | 0,209 / 0,077 |
+| Instituciones publicas (referencias: subtitulos automaticos de YouTube) | 3.000 (8,0 h) | 0,116 / 0,035 |
+| FLEURS georgiano, test | 774 (2,3 h) | 0,115 / 0,027 |
+| Common Voice georgiano, test (ver nota) | 3.000 (4,9 h) | 0,045 / 0,009 |
+| Conversaciones de llamadas de app, 9 hablantes retenidos (referencias: transcripciones automaticas sin corregir) | 3.000 (3,5 h) | 0,630 / 0,399 |
+
+Notas sobre los conjuntos: las referencias de subtitulos automaticos de YouTube contienen errores propios, por lo que esas filas son aproximadas. En FLEURS se excluyeron las frases con digitos. La puntuacion de Common Voice no es una evaluacion justa porque el modelo base se entreno con Common Voice 17 y los splits cambian entre releases. En las conversaciones de llamadas, las referencias son transcripciones automaticas sin corregir, por lo que el error real es menor. El modelo base sobre los mismos clips obtiene: YouTube 0,456, FLEURS 0,124, Common Voice 0,039.
+
+Llamadas telefonicas simuladas (mismos clips degradados de forma identica, condicion sembrada por id de clip):
+
+| Condicion | YouTube, subtitulos de creadores | YouTube conversacional | FLEURS |
 |---|---|---|---|
-| YouTube, 7 canales, subtítulos de creadores | 1.952 (7,8 h) | 0,254 / 0,111 | 0,295 / 0,115 |
-| YouTube conversacional, 10 canales (referencias: subtítulos automáticos de YouTube) | 2.905 (6,4 h) | 0,217 / 0,080 | 0,261 / 0,085 |
-| Instituciones públicas (referencias: subtítulos automáticos de YouTube) | 3.000 (8,0 h) | 0,122 / 0,037 | 0,155 / 0,042 |
-| FLEURS georgiano, test | 774 (2,3 h) | 0,117 / 0,027 | 0,144 / 0,033 |
-| Common Voice georgiano, test (ver nota) | 3.000 (4,9 h) | 0,044 / 0,009 | 0,058 / 0,012 |
+| Limpio | 0,246 | 0,209 | 0,115 |
+| Linea telefonica: G.711 mu-law, 8 kHz, 300-3400 Hz | 0,284 | 0,237 | 0,141 |
+| VoIP: Opus a 8 kbps | 0,308 | 0,261 | 0,177 |
+| Linea telefonica + 6 voces de fondo a 10 dB SNR | 0,446 | 0,385 | 0,253 |
 
-Comparación con el modelo base en los mismos clips: YouTube 0,456, FLEURS 0,124, Common Voice 0,039.
+Puntuacion (alineacion palabra a palabra; una marca cuenta como correcta si el mismo signo sigue a la misma palabra):
 
-Condiciones telefónicas simuladas (WER del decodificador Transducer):
-
-| Condición | YouTube (subtítulos de creadores) | YouTube conversacional | FLEURS |
-|---|---|---|---|
-| Limpio | 0,254 | 0,217 | 0,117 |
-| Línea telefónica: G.711 mu-law, 8 kHz, 300–3400 Hz | 0,292 | 0,248 | 0,142 |
-| VoIP: Opus a 8 kbps | 0,316 | 0,272 | 0,178 |
-| Línea telefónica + 6 voces de fondo a 10 dB SNR | 0,458 | 0,398 | 0,258 |
-
-Puntuación (F1 por signo y precisión/recall/F1 de cualquier signo en la posición correcta):
-
-| Conjunto de prueba | Clips | `.` F1 | `,` F1 | Precisión / recall / F1 |
+| Conjunto de test | Clips | F1 `.` | F1 `,` | Cualquier marca en el lugar correcto: precision / recall / F1 |
 |---|---|---|---|---|
-| Instituciones públicas | 2.053 | 0,55 | 0,56 | 0,89 / 0,49 / 0,63 |
-| YouTube conversacional | 1.114 | 0,46 | 0,46 | 0,86 / 0,36 / 0,51 |
-| YouTube, subtítulos de creadores | 1.281 | 0,32 | 0,34 | 0,66 / 0,25 / 0,36 |
-| Common Voice (frases leídas) | 2.990 | 0,99 | 0,83 | 0,96 / 0,94 / 0,95 |
+| Instituciones publicas | 2.053 | 0,53 | 0,50 | 0,93 / 0,41 / 0,57 |
+| YouTube conversacional | 1.114 | 0,47 | 0,39 | 0,89 / 0,30 / 0,45 |
+| YouTube, subtitulos de creadores | 1.281 | 0,30 | 0,29 | 0,68 / 0,20 / 0,31 |
+| Common Voice (frases leidas) | 2.990 | 0,99 | 0,83 | 0,96 / 0,94 / 0,95 |
 
-Velocidad: en una NVIDIA A100 PCIe de 40 GB con lotes de 32 clips, el decodificador Transducer alcanza unas 670 veces tiempo real y el CTC unas 2.900 veces. En una RTX 6000 Ada, una ventana de 30 s tarda unos 264 ms con Transducer y unos 40 ms con CTC.
+El modelo es preciso pero escaso: la mayoria de las marcas que escribe son correctas, pero solo escribe entre un quinto y dos quintos de las marcas de las referencias. Apenas escribe `?`.
+
+Velocidad: en una NVIDIA A100 PCIe de 40 GB con lotes de 32 clips, el decoder Transducer alcanza aproximadamente 670x tiempo real y el CTC aproximadamente 2.900x. En una RTX 6000 Ada, una ventana de 30 s tarda unos 264 ms con Transducer y 40 ms con CTC.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada; con 115 M de parámetros el modelo es muy ligero y cabe holgadamente en GPU de consumo, aunque no se especifica una cifra concreta.
-- GPU de referencia en las mediciones: NVIDIA A100 PCIe 40 GB y RTX 6000 Ada.
-- Cabe en GPU de consumo: sí, por tamaño (115 M de parámetros), aunque no se detallan modelos concretos ni cifras de VRAM.
-- Despliegue: NeMo (`nemo_toolkit[asr]`) mediante `ASRModel.from_pretrained`; decodificación por lotes con `batch_size` configurable.
-- Latencia: unos 264 ms por ventana de 30 s con Transducer y unos 40 ms con CTC en RTX 6000 Ada.
-- Throughput: aproximadamente 670x tiempo real (Transducer) y 2.900x (CTC) en A100 PCIe 40 GB con lotes de 32 clips.
-- Entrada: audio mono a 16 kHz; el audio telefónico a 8 kHz debe remuestrearse a 16 kHz antes de la inferencia.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 115M parametros el modelo es muy ligero y cabe holgadamente en GPUs de consumo (el repo pesa 1,4 GB).
+- GPU recomendadas: NVIDIA A100 PCIe 40 GB (medida en la model card), RTX 6000 Ada (medida), y previsiblemente cualquier GPU consumer moderna con suficiente VRAM para el modelo y el lote.
+- Cabe en GPU consumer: si, dado el tamano reducido del modelo; la model card no especifica modelos concretos de consumo.
+- Opciones de despliegue: NeMo (nemo_toolkit[asr]) mediante `ASRModel.from_pretrained`; no se mencionan otras opciones como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: aproximadamente 670x tiempo real (Transducer) y 2.900x (CTC) en A100 PCIe 40 GB con lotes de 32; 264 ms (Transducer) y 40 ms (CTC) por ventana de 30 s en RTX 6000 Ada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | WER (YouTube espontáneo) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | WER YouTube espontaneo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| lukab/ka-fastconformer | 115 M | Georgiano | 0,254 (Transducer) | CC BY 4.0 | Hugging Face |
-| nvidia/stt_ka_fastconformer_hybrid_large_pc (base) | 115 M | Georgiano | 0,456 | no disponible en la información | Hugging Face |
+| lukab/ka-fastconformer | 115M | ventanas de hasta 30 s, 16 kHz | 0,246 | CC-BY-4.0 | Hugging Face |
+| nvidia/stt_ka_fastconformer_hybrid_large_pc (modelo base) | no disponible | ventanas de hasta 30 s, 16 kHz | 0,456 | no disponible en la informacion | Hugging Face |
 
-No se dispone de datos de otros modelos ASR georgianos comparables en la información proporcionada.
+No se dispone en la informacion proporcionada de otros modelos comparables de ASR en georgiano con datos de rendimiento. La comparativa principal es frente al modelo base de NVIDIA, sobre el que se observa una mejora sustancial en habla espontanea (0,456 a 0,246 WER) y una ligera mejora en FLEURS (0,124 a 0,115), mientras que en Common Voice el modelo base obtiene 0,039 frente a 0,045 (aunque esta comparacion no es justa por la posible contaminacion de datos).
 
 ## Limitaciones y advertencias
 
-- Monolingüe: solo transcribe georgiano; no admite otros idiomas.
-- Salida restringida: únicamente letras georgianas, espacios y los signos `.`, `,` y `?`; no emite dígitos ni letras latinas, y los números se escriben como palabras.
-- Puntuación escasa: el modelo es preciso pero parco; escribe solo entre un cuarto y la mitad de los signos presentes en las referencias y casi nunca usa `?`. Parte del bajo recall se debe a la puntuación inconsistente de los subtítulos de referencia.
-- Las referencias basadas en subtítulos automáticos de YouTube contienen errores propios, por lo que las filas correspondientes deben leerse como aproximadas.
-- La puntuación de Common Voice no es una medida justa: el modelo base se entrenó con Common Voice 17 y los conjuntos se rebarajan entre versiones, por lo que muchas grabaciones probablemente estuvieron en entrenamiento.
-- El conjunto FLEURS excluye frases con dígitos porque la copia utilizada tenía los números mal escritos.
-- Degradación notable con ruido: el WER sube de 0,254 a 0,458 en YouTube con seis voces de fondo a 10 dB SNR.
-- Los cortes fijos de audio largo en ventanas de 30 s pueden partir palabras en los bordes; se recomienda cortar en pausas.
-- Riesgo de alucinación y sesgos: no se documentan en la información proporcionada.
-- Licencia CC BY 4.0: permite uso comercial con atribución; conviene verificar los términos de los corpus de entrenamiento (YouTube, FLEURS, Common Voice) para usos concretos.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; el entrenamiento se centra en habla de YouTube y conversaciones de app, lo que puede infrarepresentar otros registros o acentos.
+- Riesgo de alucinacion: no se documenta explicitamente, pero como todo modelo ASR puede producir transcripciones erroneas, especialmente en audio degradado o conversaciones multipartitas (WER 0,630 en llamadas de app con referencias sin corregir).
+- Limitaciones de contexto: el modelo fue entrenado con clips de 1-25 s; para audio largo debe cortarse en ventanas de hasta 30 s. La entrada debe ser 16 kHz mono; el audio telefonico de 8 kHz debe remuestrearse.
+- Limitaciones de idioma: solo soporta georgiano (ka).
+- Limitaciones de salida: solo letras georgianas, espacios y los signos `.`, `,`, `?`; no escribe digitos ni letras latinas; los numeros se escriben como palabras. Apenas escribe `?`.
+- Puntuacion escasa: alta precision pero baja recall (escribe solo un quinto a dos quintos de las marcas de las referencias); parte de la baja recall se debe a la puntuacion inconsistente de los subtitulos.
+- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribucion; debe verificarse el cumplimiento de los terminos de los datasets de entrenamiento.
+- Caveats para produccion: las referencias de algunos conjuntos de test son subtitulos automaticos o transcripciones sin corregir, por lo que las cifras son aproximadas. La puntuacion en Common Voice no es una evaluacion justa por posible contaminacion con el entrenamiento del modelo base. El decoder CTC no fue evaluado en los conjuntos de test y es unos puntos menos preciso.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/lukab/ka-fastconformer
 - Modelo base: https://huggingface.co/nvidia/stt_ka_fastconformer_hybrid_large_pc
-- Paper FastConformer: https://arxiv.org/abs/2305.05084
-- Paper Transducer: https://arxiv.org/abs/1510.08484
-- Dataset Georgian ASR Corpus v0: https://huggingface.co/datasets/Peacockery/georgian-asr-corpus-v0
-- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
+- Paper FastConformer (arXiv:2305.05084): https://arxiv.org/abs/2305.05084
+- Paper Transducer (arXiv:1510.08484): https://arxiv.org/abs/1510.08484
+- Dataset Peacockery/georgian-asr-corpus-v0: https://huggingface.co/datasets/Peacockery/georgian-asr-corpus-v0
+- Dataset google/fleurs: https://huggingface.co/datasets/google/fleurs
+- Dataset espnet/yodas3: https://huggingface.co/datasets/espnet/yodas3
+- Dataset basis-ai/basis-conversations-1500: https://huggingface.co/datasets/basis-ai/basis-conversations-1500
+- NeMo toolkit: https://github.com/NVIDIA/NeMo

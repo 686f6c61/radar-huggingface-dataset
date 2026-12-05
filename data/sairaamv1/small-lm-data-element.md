@@ -2,102 +2,121 @@
 
 ## Resumen
 
-`small-lm-data-element` es un clasificador de texto de 4,4 millones de parámetros desarrollado por el usuario `sairaamv1` y publicado en Hugging Face bajo licencia MIT. Se trata de un encoder BERT de 2 capas y 128 dimensiones ocultas, afinado para una tarea muy concreta de gobernanza de datos: mapear un nombre de columna corto o una abreviatura (por ejemplo, `fst_nm`, `dob` o `sanctionsStatus`) a su etiqueta canónica de *Data Element* (por ejemplo, `First Name`, `Date of Birth` o `AML / Sanctions Status`) entre 258 clases posibles.
+small-lm-data-element es un modelo de clasificación de elementos de datos desarrollado por el usuario sairaamv1, orientado a tareas de gobernanza de datos. Se trata de un encoder BERT de 22,8 millones de parámetros (basado en `nreimers/MiniLM-L6-H384-uncased`) afinado con una arquitectura de dos cabezas: una compuerta binaria que decide si una cadena corta (nombre de columna o abreviatura, como `fst_nm`, `dob` o `created_at`) es dato personal, y una cabeza de 258 clases que asigna la etiqueta canónica de elemento de datos (por ejemplo, `First Name` o `Date of Birth`) solo cuando la compuerta determina que se trata de PII.
 
-El modelo resuelve un problema recurrente en proyectos de catalogación de datos, linaje y cumplimiento normativo: la necesidad de identificar automáticamente qué tipo de dato contiene una columna sin depender de diccionarios manuales. Su tamaño reducido permite inferencia en CPU a 0,30 ms por ejemplo, lo que lo hace apto para ejecutarse dentro de pipelines de ingesta sin infraestructura GPU dedicada.
+El problema que resuelve es concreto: los clasificadores de una sola cabeza sin opción de rechazo fuerzan cualquier entrada a una de las 258 clases, produciendo errores graves. La model card documenta que una versión anterior mapeaba `claims` a "Claim History", `nonce` a "Dietary Preferences" e `is_sso_user` a "SSN (Social Security Number) (US)" con confianzas superiores al 95%. La compuerta binaria permite que entradas no PII (timestamps, claves sustitutas, metadatos de sesión) queden fuera de la clasificación.
 
-Es relevante ahora porque los equipos de datos necesitan clasificar esquemas a gran escala (miles de tablas y APIs) con coste mínimo, y un clasificador de 4,4 M de parámetros es varias órdenes de magnitud más barato que recurrir a un LLM generativo para la misma tarea. Ahora bien, el propio autor advierte que el rendimiento fuera de distribución cae al 57,3 %, por lo que su uso en producción requiere validación previa sobre los esquemas reales del cliente.
+El modelo es relevante para pipelines de catálogo de datos, auditoría de esquemas y detección de PII en columnas. Su latencia de 1,84 ms por ejemplo en CPU (un hilo, batch de 1) lo hace viable en entornos sin GPU. La licencia es MIT y solo soporta inglés.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo BERT (2 capas, 128 dimensiones ocultas) |
-| Parámetros totales | 4.419.202 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | BERT dual-head (encoder MiniLM-L6-H384-uncased + compuerta binaria + cabeza de 258 clases) |
+| Parametros totales | 22.814.086 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 384 tokens (heredada de MiniLM-L6-H384-uncased) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (compatible con `transformers`) |
+| Formato de pesos | safetensors (con código custom en `modeling_dual_head.py`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder BERT reducido a 2 capas y 128 dimensiones ocultas, configurado como `AutoModelForSequenceClassification` con 258 etiquetas de salida. La tarea es de clasificación multiclase de secuencias cortas: el texto de entrada es un nombre de columna o abreviatura, y la salida es la etiqueta canónica del *Data Element* correspondiente.
+El modelo parte del encoder `nreimers/MiniLM-L6-H384-uncased` (6 capas, 384 dimensiones ocultas) y añade dos cabezas sobre la representación del token de clasificación: una compuerta binaria (`pii_logits`) y una cabeza de 258 vías (`type_logits`). La arquitectura es custom, no un `AutoModelForSequenceClassification` estándar, y requiere `trust_remote_code=True` para cargarse. El repositorio incluye el fichero `modeling_dual_head.py` con la implementación.
 
-El entrenamiento se realizó sobre un conjunto de nombres de elementos de datos y sus variantes de abreviatura y capitalización (por ejemplo, `first_name` → `fname`, `f_nm`, `firstName`), ampliado con variantes generadas sintéticamente que reproducen estilos de nomenclatura y patrones de abreviatura. El autor indica que los scripts de generación están en el repositorio `small-lm`. No se documentan el número total de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO (no procede en un clasificador de este tipo). El mejor checkpoint fue la época 29, con una precisión de validación del 94,40 %.
+El entrenamiento se realizó sobre un conjunto de nombres de elementos de datos y sus abreviaturas y variantes de capitalización (`first_name` → `fname`, `f_nm`, `firstName`), expandido con variantes sintéticas de estilo de nomenclatura y patrones de abreviatura. Se añadió un conjunto separado de nombres de columna técnicos y de sistema como negativos de PII, generados de la misma forma, más negativos reales del dataset `trl-lab/contextual-sensitive-data`. La model card indica que los scripts de generación están en el repositorio `fieldmap`. No se especifica el número total de tokens de entrenamiento ni si hubo RLHF o DPO (no aplica en un encoder de clasificación). La mejor época fue la 70, con una precisión end-to-end de validación del 96,87%.
 
 ## Capacidades
 
-- Clasificación de texto multietiqueta con 258 clases de *Data Element*.
-- Mapeo de abreviaturas y variantes de capitalización de nombres de columna a etiquetas canónicas.
-- Inferencia en CPU con latencia muy baja (0,30 ms por ejemplo en un solo hilo, batch size 1).
-- Integración nativa con `transformers` y con `text-embeddings-inference` (el modelo declara compatibilidad con endpoints).
-- Idiomas: únicamente inglés.
-- No soporta *tool calling*, agentes, razonamiento multi-paso, visión, audio ni modo *thinking*: es un clasificador discriminativo, no un modelo generativo.
-- No dispone de capacidades multilingües más allá del inglés.
+- Clasificación binaria de PII: determina si una cadena corta (nombre de columna, abreviatura, campo de API) corresponde a dato personal.
+- Clasificación multietiqueta en 258 clases de elementos de datos canónicos (`First Name`, `Date of Birth`, etc.) cuando la compuerta indica PII.
+- Rechazo explícito de entradas no PII: evita forzar timestamps, claves sustitutas, metadatos de almacenamiento o internals de autenticación a una clase de dato personal.
+- Procesamiento de cadenas cortas: optimizado para nombres de columna y abreviaturas, no para texto libre largo.
+- Inferencia en CPU: 1,84 ms por ejemplo en un solo hilo y batch de 1.
+- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento. Es un encoder de extracción de características, no un modelo generativo.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Catalogación automática de columnas en un *data catalog*: dado un esquema de base de datos, el modelo etiqueta cada columna con su *Data Element* canónico, reduciendo el trabajo manual de los *data stewards* en miles de tablas.
-- Detección de datos sensibles en pipelines de ingesta: clasificar columnas como `AML / Sanctions Status`, `Date of Birth` o `Health & Biometric Data` para activar políticas de enmascaramiento o control de acceso antes de que los datos lleguen al *data lake*.
-- Enriquecimiento de metadatos en APIs y esquemas de terceros: procesar los nombres de campo de integraciones (Salesforce, Stripe, Shopify, FHIR) para alinear su semántica con el modelo de datos corporativo.
-- Linaje y mapeo entre sistemas: emparejar columnas equivalentes entre dos bases de datos que usan convenciones de nomenclatura distintas, usando la etiqueta canónica como clave de unión.
-- Preprocesamiento para cumplimiento normativo (GDPR, AML): generar un inventario clasificado de campos personales y financieros que sirva de base para informes de cumplimiento.
-- Clasificación por lotes en pipelines de CI/CD de datos: ejecutar el modelo sobre los esquemas de cada *pull request* para detectar cambios que introduzcan campos sensibles no declarados.
-- Filtrado previo en sistemas de búsqueda de datos: etiquetar columnas para permitir búsquedas por tipo de dato ("todas las columnas de fecha de nacimiento") sin depender de coincidencias textuales.
+- Auditoría de catálogos de datos: recorrer los nombres de columna de un esquema (por ejemplo, un volcado de information_schema) y clasificar cada campo como PII o no PII, generando un inventario de datos personales para cumplimiento (RGPD, CCPA). La compuerta binaria evita falsos positivos en campos técnicos.
+- Etiquetado automático de elementos de datos: mapear abreviaturas crípticas (`fst_nm`, `dob`, `ssn_last4`) a etiquetas canónicas de un diccionario de datos corporativo, reduciendo el trabajo manual de steward de datos.
+- Detección de PII en pipelines de ingesta: integrar el modelo como paso previo a la carga en un lago de datos para marcar columnas que requieran enmascaramiento o cifrado antes de persistirlas.
+- Validación de contratos de API y esquemas: comprobar nombres de campos en especificaciones OpenAPI, esquemas de Salesforce, Stripe o FHIR contra el conjunto de 258 elementos, detectando campos que expongan datos personales.
+- Enriquecimiento de linaje de datos: anotar automáticamente columnas en herramientas de catálogo (DataHub, Amundsen, OpenMetadata) con su tipo de dato personal, facilitando búsquedas y políticas de acceso.
+- Pre-filtro en revisiones de privacidad: priorizar columnas candidatas a revisión manual en auditorías de privacidad, ya que la latencia de 1,84 ms permite procesar miles de columnas en segundos sin GPU.
+- Clasificación en entornos con recursos limitados: desplegar en contenedores sin GPU o en funciones serverless, dado el tamaño de 22,8 M de parámetros y la inferencia en CPU.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
-|---|---|
-| Precisión en test (in-distribution, 2607 ejemplos) | 95,17 % |
-| Mejor época de validación | 29 (precisión 94,40 %) |
-| Latencia de inferencia en CPU | 0,30 ms/ejemplo (1 hilo, batch size 1) |
-| Precisión OOD combinada (124 ejemplos) | 57,3 % |
-| Precisión OOD sobre `trl-lab/contextual-sensitive-data` (60 filas) | 75,0 % |
-| Precisión OOD sobre vocabularios de API/esquema públicos (64 filas) | 40,6 % |
+Resultados publicados en la model card:
 
-Categorías con menor precisión en test:
-
-| Categoría | Precisión |
+| Metrica | Valor |
 |---|---|
-| Health & Biometric Data | 90,0 % |
-| Social & Relationship Data | 90,4 % |
-| Authentication Data | 90,7 % |
-| Subscription & Membership Data | 90,9 % |
-| Behavioral Data | 91,4 % |
+| Precisión end-to-end (gate correcto y tipo correcto si PII) | 96,47% (9.466 ejemplos held-out) |
+| Precisión de la compuerta PII | 98,87% |
+| Precisión (gate) | 99,19% |
+| Recall (gate) | 99,21% |
+| F1 (gate) | 99,20% |
+| Precisión de tipo dado PII verdadero | 95,89% (6.686 filas PII) |
+| Latencia de inferencia en CPU | 1,84 ms/ejemplo (un hilo, batch 1) |
+| Mejor época | 70 (precisión end-to-end de validación 96,87%) |
+
+Precisión por categoría en el conjunto de test (solo filas PII):
+
+| Categoria | Precision |
+|---|---|
+| Health & Biometric Data | 84,6% |
+| Device & Technology Data | 89,6% |
+| Service & Booking Data | 92,3% |
+| Employment Data | 92,6% |
+| Identity Data | 93,1% |
+
+Benchmark fuera de distribución sobre cuatro fuentes independientes:
+
+| Fuente | Precision |
+|---|---|
+| `trl-lab/contextual-sensitive-data` (mapeado, 128 filas) | 84,4% |
+| Vocabularios públicos de API/esquema (Salesforce, Schema.org, Stripe, Shopify, FHIR/OpenMRS; 64 filas) | 93,8% |
+| Lote fresco de PII (Workday, Okta, Twilio, PayPal, HubSpot, GitHub, DMV; 26 filas) | 92,3% |
+| Lote fresco de no PII (AWS, Kafka, Datadog, Segment; 24 filas) | 95,8% |
+| Combinado | 88,8% |
+
+La model card advierte que las dos primeras fuentes pueden estar contaminadas por memorización (algunas palabras erróneas acabaron en el vocabulario de entrenamiento); las dos fuentes frescas son las cifras honestas de generalización.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 100 MB en fp32 (4,4 M de parámetros), por lo que cabe holgadamente en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no requiere GPU; funciona en CPU con latencia de 0,30 ms por ejemplo. Cualquier GPU (RTX 4090, A100, H100) aceleraría el procesamiento por lotes, pero no es necesaria.
-- Cabe en cualquier GPU consumer, incluida una GTX 1050 o similar, y también en entornos sin GPU.
-- Opciones de despliegue: `transformers` (PyTorch), `text-embeddings-inference` (el modelo declara compatibilidad con endpoints) y, previsiblemente, `Optimum`/ONNX; no se documenta soporte explícito para vLLM, llama.cpp u Ollama (son motores orientados a modelos generativos).
-- Latencia y throughput: 0,30 ms por ejemplo en CPU a un solo hilo y batch size 1; el throughput por lotes no está documentado.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (22,8 M de parámetros, aproximadamente 91 MB de pesos) más el overhead del runtime; cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU. Funciona en CPU con 1,84 ms por ejemplo en un solo hilo. Cualquier GPU consumer (GTX 1060, RTX 3060, RTX 4090) acelera el throughput en batch.
+- Cabe en GPU consumer: sí, en todas, incluidas las integradas.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` (obligatorio por la arquitectura custom); el formato safetensors es compatible con `Text Embeddings Inference` solo si se exporta a un formato estándar, lo que requiere adaptar las cabezas. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, dado que no es un modelo generativo.
+- Latencia y throughput: 1,84 ms por ejemplo en CPU (un hilo, batch 1). El throughput en batch y con GPU no está documentado (no disponible).
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia cualitativa, la categoría de clasificadores de esquemas de datos incluye aproximaciones basadas en embeddings (similitud coseno contra un vocabulario de etiquetas) o en LLMs generativos con *prompting*, pero no se han publicado métricas comparativas en la información disponible.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| small-lm-data-element | 22,8 M | 384 tokens | Clasificación PII + 258 elementos de datos | MIT | Hugging Face |
+| BERT-base-uncased (clasificación estándar) | 110 M | 512 tokens | Clasificación de texto genérica | Apache 2.0 | Hugging Face |
+| MiniLM-L6-H384-uncased (encoder base) | 22,7 M | 384 tokens | Extracción de características | Apache 2.0 | Hugging Face |
+| Modelos de detección de PII generativos (p. ej., basados en LLM) | miles de millones | variable | Detección de PII en texto libre | variable | variable |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `sairaamv1/small-lm-data-element` | 4.419.202 | no disponible | MIT | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+La comparativa directa con detectores de PII especializados en nombres de columna no está disponible en la información proporcionada. El modelo se distingue por la compuerta de rechazo y la taxonomía cerrada de 258 elementos, capacidades que los clasificadores BERT estándar no ofrecen.
 
 ## Limitaciones y advertencias
 
-- El rendimiento fuera de distribución es bajo (57,3 % combinado): el modelo tiende a reconocer los estilos de capitalización y separadores que genera su propio pipeline de aumentación sintética, y falla con nombres jerárquicos con puntos o palabras reales que el generador sintético no produce.
-- El autor advierte explícitamente de que no debe usarse sobre esquemas reales no vistos sin datos de entrenamiento adicionales que cubran esos patrones.
-- Solo admite inglés; los nombres de columna en otros idiomas o con caracteres no ASCII no están cubiertos.
-- Es un clasificador discriminativo: no genera explicaciones, no soporta *tool calling* ni razonamiento, y no puede adaptarse a nuevas etiquetas sin reentrenamiento.
-- Riesgo de sesgo hacia las convenciones de nomenclatura presentes en el dataset de entrenamiento (probablemente anglosajonas y de estilo *snake_case* o *camelCase*).
-- Las categorías de datos sensibles (salud, biometría, autenticación) tienen la precisión más baja (90-91 %), precisamente donde un error tiene mayor impacto en cumplimiento normativo.
-- Licencia MIT: permite uso comercial y modificación, pero no hay garantías del autor sobre idoneidad para producción.
-- El modelo tiene 0 descargas y 1 *like* en el momento de la consulta, lo que sugiere escasa validación por parte de la comunidad.
+- Solo soporta inglés; los nombres de columna en otros idiomas o con convenciones no inglesas no están cubiertos.
+- La model card advierte explícitamente: no confiar en el modelo para esquemas reales no vistos sin datos de entrenamiento más representativos. La precisión fuera de distribución combinada es del 88,8%, con caída al 84,4% en una de las fuentes.
+- Riesgo de memorización: parte de la puntuación en dos de las cuatro fuentes OOD puede deberse a que palabras erróneas acabaron en el vocabulario de entrenamiento.
+- Categorías con precisión más baja: Health & Biometric Data (84,6%) y Device & Technology Data (89,6%), relevantes en dominios sanitarios y de telemetría.
+- La compuerta binaria puede producir falsos negativos (PII clasificada como no PII) con recall del 99,21%, lo que en un contexto de cumplimiento implica que una pequeña fracción de datos personales podría pasar desapercibida.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio del autor; conviene auditar `modeling_dual_head.py` antes de desplegarlo en producción.
+- No es un modelo generativo: no puede explicar sus decisiones ni generar informes; solo devuelve logits de clasificación.
+- Licencia MIT: permite uso comercial, pero sin garantías del autor; la responsabilidad sobre errores de clasificación en cumplimiento normativo recae en el integrador.
+- No se documentan sesgos demográficos ni evaluación de equidad; el entrenamiento con datos sintéticos puede introducir sesgos en la taxonomía de 258 clases.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sairaamv1/small-lm-data-element
-- Dataset de referencia OOD: https://huggingface.co/datasets/trl-lab/contextual-sensitive-data
-- Repositorio `small-lm` (scripts de generación, mencionado en la model card, sin URL directa disponible): no disponible
+- Dataset de negativos reales: https://huggingface.co/datasets/trl-lab/contextual-sensitive-data
+- Encoder base: https://huggingface.co/nreimers/MiniLM-L6-H384-uncased

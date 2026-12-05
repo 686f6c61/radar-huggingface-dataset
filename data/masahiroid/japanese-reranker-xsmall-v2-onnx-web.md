@@ -2,87 +2,101 @@
 
 ## Resumen
 
-`japanese-reranker-xsmall-v2-onnx-web` es una exportación no oficial a ONNX del cross-encoder japonés `hotchpotch/japanese-reranker-xsmall-v2`, preparada por el usuario `masahiroid` para funcionar con transformers.js y ONNX Runtime Web. Su propósito es permitir el reordenamiento (reranking) de resultados de búsqueda o recuperación documental directamente en el navegador, sin enviar datos a un servidor, aprovechando WebGPU o WASM según el dispositivo del usuario.
+`masahiroid/japanese-reranker-xsmall-v2-onnx-web` es una exportación no oficial a ONNX del reranker japonés `hotchpotch/japanese-reranker-xsmall-v2`, empaquetada específicamente para ejecutarse en el navegador mediante transformers.js y ONNX Runtime Web (WebGPU o WASM). Se trata de un cross-encoder de clasificación de texto que recibe un par consulta-documento y devuelve un logit de relevancia (aplicando sigmoid se obtiene una puntuación entre 0 y 1), lo que lo hace útil como segunda fase de un pipeline de recuperación de información en japonés.
 
-El modelo resuelve un problema concreto: los rerankers de tipo cross-encoder suelen requerir infraestructura de servidor con GPU, lo que añade latencia y coste, además de implicaciones de privacidad cuando se procesan consultas sensibles. Esta exportación ofrece tres variantes de pesos (fp32, fp16 e int8) con tamaños de 147 MB, 74 MB y 37 MB respectivamente, lo que permite desplegarlo en entornos web con recursos limitados.
+El modelo resuelve el problema de reordenar candidatos recuperados por un retriever de primera fase (por ejemplo, un bi-encoder de embeddings) en aplicaciones de búsqueda y RAG completamente del lado del cliente, sin enviar datos a un servidor. Al estar basado en ModernBERT y ser de tamaño "xsmall", el peso es reducido: 147 MB en fp32, 74 MB en fp16 y 37 MB en int8 dinámico, lo que permite cargarlo en un navegador de escritorio moderno.
 
-La relevancia actual del modelo radica en la combinación de un reranker especializado en japonés con un formato de despliegue orientado al cliente (transformers.js), algo poco habitual en el ecosistema de modelos japoneses. Está publicado bajo licencia MIT y deriva del modelo base de `hotchpotch`, cuyos detalles de arquitectura y entrenamiento no se especifican en la información disponible.
+Su relevancia actual radica en que democratiza el reranking de calidad para japonés en entornos web y edge, con una validación cuantitativa del impacto de la cuantización sobre el orden de los documentos (nDCG@10 de 0,728 en fp32 frente a 0,730 en int8), un aspecto poco documentado en otras exportaciones. La licencia MIT facilita su integración comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder basado en ModernBERT (según tags del repo; detalles no disponibles) |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer encoder tipo ModernBERT (cross-encoder para clasificación de pares) |
+| Parametros totales | no disponible (el modelo base se denomina "xsmall"; no se especifica el número exacto) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp32, fp16, int8 dinámica |
+| Longitud de contexto | no disponible (longitud de secuencia dinámica; el truncamiento lo controla el tokenizador en tiempo de ejecución) |
+| Tipos de cuantizacion | fp32, fp16 (recomendado para WebGPU), int8 dinámico (para WASM/CPU) |
 | Idiomas soportados | japonés (ja) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`model.onnx`, `model_fp16.onnx`, `model_quantized.onnx`) |
+| Formato de pesos | ONNX (`onnx/model.onnx`, `onnx/model_fp16.onnx`, `onnx/model_quantized.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder de clasificación de texto: recibe un par de secuencias (consulta y documento) y produce un único logit por par, al que se aplica una sigmoid para obtener una puntuación de relevancia entre 0 y 1. Los tags del repositorio indican que la arquitectura subyacente es ModernBERT, aunque no se especifican el número de capas, la dimensión oculta ni el número de parámetros. El modelo base es `hotchpotch/japanese-reranker-xsmall-v2`, del que no se detallan en la información proporcionada los datos de entrenamiento, el volumen de tokens, la composición del corpus ni si se aplicaron técnicas de RLHF o DPO.
+La arquitectura subyacente es ModernBERT, un encoder transformer con atención bidireccional optimizada para eficiencia, empleado aquí como cross-encoder: la consulta y el documento se concatenan y se procesan conjuntamente, y la cabeza de clasificación produce un único logit por par `[batch, 1]`. Las entradas son `input_ids` y `attention_mask` en int64, con batch y longitud de secuencia dinámicos, lo que permite procesar lotes de tamaño variable en el navegador.
 
-La contribución técnica de esta exportación es la conversión a ONNX con soporte de batch y longitud de secuencia dinámicos, entradas `input_ids` y `attention_mask` en int64 y salida `logits` con forma `[batch, 1]`. El autor verificó los pesos contra PyTorch usando ONNX Runtime en CPU con pares de distinta longitud: la variante fp32 presenta una diferencia máxima de logit de 2e-6, la fp16 de hasta 2e-3 y la int8 de hasta aproximadamente 0,4. Esta última diferencia es notablemente mayor, y el propio autor advierte que debe comprobarse la calidad del ranking antes de usar el fichero int8 en producción.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base; esos datos corresponden a `hotchpotch/japanese-reranker-xsmall-v2` y no se detallan en la información disponible. La innovación destacable de esta exportación es la validación rigurosa de la cuantización: fp32 coincide con PyTorch con una diferencia máxima de logit de 2e-6, y fp16 mantiene el orden de documentos con solo un 0,03 % de pares invertidos, mientras que int8 conserva el nDCG@10 agregado pero reordena aproximadamente el 4,6 % de los pares y desplaza las puntuaciones hasta 2,85 logits.
 
 ## Capacidades
 
-- Clasificación de pares texto-texto para reranking: asigna una puntuación de relevancia a cada par consulta-documento.
-- Puntuación de similitud semántica en japonés mediante cross-encoder, más precisa que un bi-encoder para reordenar un conjunto reducido de candidatos.
-- Ejecución en navegador mediante transformers.js con backend WebGPU (recomendado con fp16) o WASM/CPU (recomendado con int8).
-- Procesamiento por lotes con longitud de secuencia dinámica, lo que permite puntuar varios documentos en una sola llamada.
-- No soporta generación de texto, tool calling, razonamiento multi-paso, visión ni audio: es exclusivamente un modelo de clasificación.
-- Capacidad multilingüe limitada al japonés según la etiqueta de idioma del repositorio.
+- Clasificación de relevancia consulta-documento mediante cross-encoding, con salida de un logit convertible a probabilidad vía sigmoid.
+- Reranking de resultados de búsqueda en japonés como segunda fase de un pipeline de recuperación.
+- Ejecución en navegador con WebGPU (fp16) o WASM/CPU (int8), sin backend de servidor.
+- Soporte de batch dinámico y longitud de secuencia variable para adaptarse a cargas de trabajo web.
+- Integración nativa con transformers.js mediante `AutoTokenizer` y `AutoModelForSequenceClassification`.
+- Capacidad multilingüe limitada al japonés; no se documentan otras lenguas.
+- No se documentan capacidades de generación, tool calling, agentes, visión ni audio: es un modelo exclusivamente de clasificación.
 
 ## Casos de uso
 
-- Búsqueda semántica en aplicaciones web en japonés: el modelo reordena los documentos recuperados por un bi-encoder y se ejecuta en el cliente con WebGPU, de modo que la consulta del usuario no abandona el navegador.
-- Asistentes de documentación técnica en japonés: integrado en un pipeline RAG del lado del cliente, filtra y ordena los fragmentos recuperados antes de enviarlos a un modelo generador, mejorando la precisión de las respuestas.
-- Sistemas de preguntas y respuestas sobre bases de conocimiento internas: al ejecutarse localmente, permite procesar consultas sobre documentación confidencial sin exponerla a servicios externos.
-- Filtrado de resultados en motores de búsqueda de sitios corporativos japoneses: puntúa pares consulta-página para priorizar los resultados más relevantes en la primera página.
-- Moderación o duplicados en foros y comunidades: compara pares de mensajes para detectar contenido duplicado o responder si un mensaje es relevante respecto a una consulta dada.
-- Aplicaciones educativas o de estudio de idiomas: evalúa la relevancia de respuestas de alumnos frente a preguntas de referencia en japonés, con retroalimentación inmediata en el navegador.
-- Demostraciones interactivas y prototipos: la demo Ruri Atlas muestra cómo explorar embeddings y visualizar el efecto del reranker en un mapa 3D, útil para evaluar el modelo antes de integrarlo.
+- Búsqueda semántica en aplicaciones web japonesas: el retriever de primera fase devuelve candidatos y este cross-encoder los reordena en el cliente con WebGPU, evitando enviar consultas a un servidor y reduciendo la latencia percibida.
+- RAG del lado del cliente para asistentes en japonés: tras recuperar fragmentos con un bi-encoder, el modelo puntúa cada par pregunta-fragmento para seleccionar el contexto más relevante antes de pasarlo a un LLM.
+- Filtrado de resultados en buscadores de documentación técnica: dado que el modelo es ligero (37-74 MB), puede cargarse bajo demanda y aplicarse a los resultados de una caja de búsqueda sin infraestructura adicional.
+- Sistemas de preguntas frecuentes (FAQ) en portales japoneses: se compara la consulta del usuario con las respuestas candidatas y se ordenan por relevancia, aprovechando que int8 es suficiente cuando solo importa el ranking.
+- Detección de prompt injection en demos de seguridad: el modelo se emplea para puntuar la similitud entre una instrucción maliciosa y documentos legítimos, como se muestra en la demo Ruri Atlas.
+- Herramientas de anotación o curación de datasets en japonés: reordenar pares de frases para priorizar la revisión humana de los candidatos más relevantes.
+- Aplicaciones de escritorio o extensiones de navegador que necesitan reranking offline sin dependencias de red, usando el artefacto int8 sobre WASM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor únicamente documenta las diferencias de logits frente a la implementación en PyTorch: 2e-6 para fp32, hasta 2e-3 para fp16 y hasta aproximadamente 0,4 para int8.
+Los datos disponibles provienen de la evaluación de la exportación frente a fp32, medida sobre 100 consultas aleatorias del split de test de JQaRA, con 100 candidatos cada una (10.000 pares consulta-documento y 495.000 pares de documentos intra-consulta), con ONNX Runtime 1.20 en CPU.
+
+| Metrica | fp16 | int8 |
+|---|---|---|
+| Diferencia maxima de logit (todos los pares) | 0,023 | 2,85 |
+| Diferencia maxima de logit por consulta, mediana / percentil 95 | 0,011 / 0,019 | 1,38 / 2,03 |
+| Diferencia maxima de puntuacion sigmoid | 0,005 | 0,60 |
+| Pares de documentos cuyo orden se invierte | 0,03 % | 4,6 % |
+| Consultas con el mismo top-1 | 100 % | 95 % |
+| Solapamiento top-10 (sobre 10) | 9,99 | 9,27 |
+| nDCG@10 (referencia fp32: 0,728) | 0,728 | 0,730 |
+
+No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque el modelo no es generativo y esas métricas no aplican.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido tradicional, ya que el modelo está pensado para ejecutarse en el navegador. Como referencia de tamaño de pesos: 147 MB (fp32), 74 MB (fp16) y 37 MB (int8).
-- GPU recomendadas: cualquier GPU integrada o dedicada con soporte WebGPU para la variante fp16; para la variante int8 basta con CPU mediante WASM.
-- Cabe en GPU de consumo: sí, al tratarse de un modelo xsmall con pesos de decenas de megabytes; cualquier GPU de consumo reciente con WebGPU puede ejecutarlo.
-- Opciones de despliegue: transformers.js con ONNX Runtime Web (WebGPU o WASM); también es posible usar ONNX Runtime en servidor, aunque el formato está optimizado para el navegador.
-- Latencia y throughput: no disponibles. Dependen del dispositivo, del backend (WebGPU frente a WASM) y del tamaño del lote; el autor no publica mediciones.
+- VRAM estimada: 147 MB en fp32, 74 MB en fp16 y 37 MB en int8 para los pesos; el consumo real depende del tamaño de batch y de la longitud de secuencia.
+- GPU recomendadas: cualquier GPU integrada o dedicada con soporte WebGPU para fp16; el modelo es lo bastante pequeño para ejecutarse en GPUs de portátil y móviles de gama alta con WebGPU.
+- Cabe en GPU de consumo sin problema: incluso una GPU integrada moderna puede cargar la variante int8 en WASM/CPU.
+- Opciones de despliegue: transformers.js con `device: "webgpu"` y `dtype: "fp16"` (recomendado), o `device: "wasm"` con la variante int8; también puede ejecutarse con ONNX Runtime en servidor si se necesita.
+- Latencia y throughput: no disponibles de forma numérica; la model card solo reporta que la evaluación se hizo en CPU con ONNX Runtime 1.20, sin cifras de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Despliegue |
-|---|---|---|---|---|---|---|
-| masahiroid/japanese-reranker-xsmall-v2-onnx-web | no disponible | no disponible | ja | MIT | ONNX (fp32/fp16/int8) | Navegador (transformers.js) |
-| hotchpotch/japanese-reranker-xsmall-v2 | no disponible | no disponible | ja | MIT (según modelo derivado) | safetensors (PyTorch) | Servidor (PyTorch) |
-| Rerankers multilingües tipo bge-reranker | no disponible | no disponible | multilingüe | variable | safetensors, ONNX | Servidor y navegador |
+| Modelo | Parametros | Contexto | Licencia | Formato | Enfoque |
+|---|---|---|---|---|---|
+| masahiroid/japanese-reranker-xsmall-v2-onnx-web | no disponible (xsmall) | no disponible | MIT | ONNX (fp32/fp16/int8) | Cross-encoder japonés para navegador |
+| hotchpotch/japanese-reranker-xsmall-v2 | no disponible (xsmall) | no disponible | MIT | safetensors (PyTorch) | Modelo base original, sin exportación web |
+| Rerankers japoneses de mayor tamano (p. ej. basados en BERT/RoBERTa) | no disponible | no disponible | variable | safetensors, ONNX | Mayor precisión potencial a costa de más peso y sin soporte web nativo |
 
-La comparación cuantitativa con alternativas no está disponible en la información proporcionada. La diferencia principal frente al modelo base es el formato y el entorno de ejecución: esta exportación prioriza el despliegue en navegador, mientras que el original está pensado para PyTorch en servidor.
+La ventaja diferencial de esta exportación frente al modelo base es la ejecución en navegador y la validación de cuantización; frente a rerankers más grandes, sacrifica capacidad potencial a cambio de un tamaño de 37-147 MB y despliegue sin servidor.
 
 ## Limitaciones y advertencias
 
-- Es una exportación no oficial: la autoría del modelo original corresponde a `hotchpotch`, y cualquier problema de calidad debe contrastarse con el modelo base.
-- La variante int8 presenta diferencias de logits de hasta aproximadamente 0,4 frente a PyTorch, muy superiores a las de fp16; el autor recomienda verificar la calidad del ranking antes de usarla.
-- Solo soporta japonés; su uso con otros idiomas no está validado.
-- No se dispone de información sobre sesgos, datos de entrenamiento ni evaluación de robustez del modelo base.
-- Riesgo de alucinación no aplicable en sentido estricto al ser un clasificador, pero sí existe riesgo de puntuaciones de relevancia erróneas en pares ambiguos o dominios no cubiertos por el entrenamiento.
-- Aunque la licencia es MIT, conviene revisar las condiciones del modelo base y de los datos con los que fue entrenado antes de un uso comercial.
-- El rendimiento en navegador depende de la disponibilidad de WebGPU; en dispositivos sin soporte se recurre a WASM con la variante int8, con menor fidelidad numérica.
-- No se especifican la longitud máxima de contexto ni el comportamiento con secuencias largas, lo que puede afectar al truncamiento en documentos extensos.
+- Solo soporta japonés; su uso en otras lenguas no está validado y probablemente degrade la calidad del ranking.
+- Es un modelo de clasificación, no generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- La cuantización int8 conserva el nDCG@10 agregado pero reordena aproximadamente el 4,6 % de los pares y desplaza las puntuaciones hasta 2,85 logits; no deben usarse sus puntuaciones con umbrales fijos.
+- Para orden exacto o puntuaciones fiables debe usarse fp16 o fp32.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí existe riesgo de falsos positivos o negativos en la relevancia según el dominio.
+- No se documentan sesgos específicos; al ser un modelo entrenado en japonés, puede reflejar sesgos presentes en sus datos de entrenamiento, no disponibles.
+- La licencia MIT permite uso comercial, pero al ser una exportación no oficial el autor original no la respalda explícitamente; conviene revisar `SECURITY.md` y el linaje ML-BOM antes de producción.
+- El rendimiento en WebGPU depende del navegador y del dispositivo; no se garantiza en todos los entornos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/masahiroid/japanese-reranker-xsmall-v2-onnx-web
 - Modelo base: https://huggingface.co/hotchpotch/japanese-reranker-xsmall-v2
+- Dataset de evaluación JQaRA: https://huggingface.co/datasets/hotchpotch/JQaRA
 - Demo Ruri Atlas: https://huggingface.co/spaces/masahiroid/ruri-atlas
 - transformers.js: https://github.com/huggingface/transformers.js
 - Herramienta de auditoría model-audit-lite: https://github.com/masahiroid/model-audit-lite

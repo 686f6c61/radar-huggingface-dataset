@@ -28,7 +28,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 239,
+  "downloads_30d": 240,
   "trending_score": 0,
   "parameters": 2031739904,
   "parameters_human": "2.03B",
@@ -48,5 +48,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Arm",
+      "url": "http://go/v1/ASEOPl8xDJYFaxNGpAEBXxrJUtmMVeRRXYQrT1Tyg4oQ17Yu5VuT92jG5QGWv3OCvbZBIjRuI9mnv6y0uC7oPelNuisZre6hrhwCxm496XVzLv3TLlXvoYhp6DWmCrE1ZX8pROUPNmJw9IhP0HVP-1XyDOOvp31g1SGyvw-k3wRtFfdLz9RHV1UPuOrGnG63QrHfYc5rjWFBvhoXrocHQF7B3xb29SuNJ68kvO-FhrUGTzJt7nA4mu9Cgj4Ujoyk_p2oQWWYemwAGaLA4UeOaTAMuLcHES6r2ZvVo8amGeSH8zmjBij2xvHGgpUF",
+      "snippet": "This is a 4-bit weight-quantized version of Qwen/Qwen3-1.7B-Base packaged as a single GGUF file for edge deployment on ARM CPUs using llama.cpp."
+    }
+  ]
 }

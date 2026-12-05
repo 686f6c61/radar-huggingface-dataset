@@ -2,48 +2,54 @@
 
 ## Resumen
 
-matcha-ca-multispeaker_acoustic es un modelo acústico de síntesis de voz (text-to-speech) basado en la arquitectura Matcha-TTS, desarrollado originalmente por Projecte AINA y empaquetado por Phoonnx en formato ONNX para su uso con la librería phoonnx. El modelo convierte fonemas del catalán (obtenidos mediante espeak-ng) en un espectrograma mel, que posteriormente debe ser transformado en audio por un vocoder externo (vocos-multi-alvocat-22khz o wavenext-ca-bsc_lt-22khz).
+matcha-ca-multispeaker_acoustic es un modelo acústico de síntesis de voz (text-to-speech) en catalán, empaquetado en formato ONNX por el proyecto Phoonnx a partir del modelo original `projecte-aina/matxa-tts-cat-multispeaker` desarrollado por Projecte AINA. Su función es convertir fonemas IPA (obtenidos mediante espeak-ng) en un espectrograma mel que posteriormente se transforma en audio mediante un vocoder externo. No genera audio directamente: es la primera etapa de un pipeline de dos fases.
 
-Se trata de un modelo multihablante especializado exclusivamente en catalán (`ca`), diseñado para integrarse en pipelines de TTS de dos etapas. Su relevancia radica en que ofrece una alternativa open source para síntesis de voz en catalán con empaquetado ONNX listo para producción, lo que facilita su despliegue en entornos con requisitos de portabilidad y en el ecosistema OpenVoiceOS (OVOS) mediante el plugin `ovos-tts-plugin-phoonnx`.
+El modelo emplea la arquitectura Matcha-TTS, un modelo de difusión condicional basado en flow matching (conditional flow matching) para la generación de espectrogramas, diseñado para ser ligero y rápido en inferencia. Al estar empaquetado en ONNX y distribuido a través de la librería phoonnx, está pensado para su integración en asistentes de voz y sistemas embebidos, incluyendo el ecosistema OpenVoiceOS (OVOS).
 
-El repositorio es de pequeño tamaño (0,1 GB) y está publicado bajo licencia GPL-3.0, heredada del modelo upstream de Projecte AINA. No se dispone de información pública sobre el número de parámetros, la longitud de contexto ni los datos exactos de entrenamiento en la documentación proporcionada.
+Es relevante para desarrolladores que necesitan TTS en catalán con soporte multihablante, en un formato portable (ONNX) y con una cadena de herramientas abierta. El repositorio ocupa 0,1 GB y acumula 160 descargas, lo que refleja un uso nicho pero activo dentro de la comunidad de asistentes de voz en catalán.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Matcha-TTS (modelo acústico, no autoregresivo basado en flow matching) |
+| Arquitectura | Matcha-TTS (flow matching condicional para espectrogramas) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en ONNX) |
-| Idiomas soportados | Catalán (`ca`) |
+| Longitud de contexto | no disponible (entrada por frase, sin contexto conversacional) |
+| Tipos de cuantizacion | no disponible (pesos ONNX; cuantizacion no especificada) |
+| Idiomas soportados | catalán (`ca`) |
 | Licencia | GPL-3.0 |
 | Formato de pesos | ONNX |
+| Entrada de texto | fonemas espeak (alfabeto IPA) |
+| Vocoder asociado | vocos-multi-alvocat-22khz / wavenext-ca-bsc_lt-22khz |
+| Frecuencia de muestreo | 22 kHz (segun vocoder) |
+| Tamano del repositorio | 0,1 GB |
+| Libreria | phoonnx |
 
 ## Arquitectura y entrenamiento
 
-Matcha-TTS es una arquitectura de síntesis de voz no autoregresiva basada en flow matching, que genera espectrogramas mel a partir de secuencias de fonemas. El modelo aquí empaquetado es únicamente el componente acústico: recibe fonemas en alfabeto IPA generados por espeak-ng y produce un espectrograma que debe ser convertido a audio por un vocoder separado (vocos-multi-alvocat-22khz o wavenext-ca-bsc_lt-22khz, ambos a 22 kHz).
+El modelo sigue la arquitectura Matcha-TTS, un modelo generativo de difusión basado en conditional flow matching que produce espectrogramas mel a partir de fonemas. A diferencia de los modelos autorregresivos, Matcha-TTS genera el espectrograma completo mediante un proceso de integración de flujo, lo que permite una síntesis rápida y de calidad razonable con un número reducido de pasos. El modelo acústico es multihablante, es decir, condiciona la generación sobre una identidad de voz seleccionable.
 
-El modelo original fue entrenado por Projecte AINA para el catalán con soporte multihablante. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o ajuste fino preferencial. El empaquetado por parte de Phoonnx consiste en la exportación a ONNX y la integración con la librería phoonnx, que gestiona la descarga del vocoder correspondiente junto con la voz.
+El entrenamiento original corresponde a Projecte AINA, que publicó el modelo base `matxa-tts-cat-multispeaker`. Los detalles sobre el número de tokens, composición del dataset, horas de audio y si se aplicaron técnicas de RLHF o ajuste fino no están disponibles en la información proporcionada. La innovación destacable del empaquetado es la exportación a ONNX y la integración con un front-end de fonemización basado en espeak-ng (o su port espyak), lo que permite ejecutar el pipeline sin dependencias de frameworks de deep learning pesados.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en catalán a partir de texto de entrada.
-- Soporte multihablante: el modelo puede generar voces de distintos hablantes (según el modelo upstream de Projecte AINA).
-- Conversión de texto a fonemas mediante espeak-ng (alfabeto IPA) y normalización de texto a través de scriptconv.
-- Generación de espectrogramas mel que requieren un vocoder externo para producir audio final.
-- Integración con el ecosistema OpenVoiceOS (OVOS) mediante el plugin `ovos-tts-plugin-phoonnx`.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-step, visión ni audio de entrada.
+- Síntesis de voz en catalán a partir de texto, con conversión previa a fonemas IPA mediante espeak-ng o espyak.
+- Soporte multihablante: permite seleccionar distintas voces dentro del mismo modelo acústico.
+- Generación de espectrogramas mel que se convierten en audio mediante vocoders compatibles (Vocos o WaveNeXt a 22 kHz).
+- Integración con la librería phoonnx y el plugin `ovos-tts-plugin-phoonnx` para asistentes OpenVoiceOS.
+- Normalización de texto y conversión de script mediante la librería scriptconv.
+- No soporta tool calling, agentes, visión ni audio de entrada; es exclusivamente un modelo acústico de TTS.
 
 ## Casos de uso
 
-- **Asistentes de voz en catalán**: el modelo permite generar respuestas habladas en catalán dentro de asistentes domésticos o aplicaciones de voz, integrándose vía OVOS con el plugin `ovos-tts-plugin-phoonnx` y seleccionando la voz en `mycroft.conf`.
-- **Lectura de contenido accesible**: conversión de artículos, noticias o documentos a audio en catalán para usuarios con discapacidad visual o para consumo en formato podcast, usando el pipeline de dos etapas (modelo acústico + vocoder).
-- **Sistemas de atención al cliente automatizada**: generación de respuestas de voz en catalán en IVR o chatbots telefónicos, aprovechando el soporte multihablante para adaptar la voz al contexto.
-- **Locución para aplicaciones móviles y de escritorio**: integración del modelo ONNX en aplicaciones que requieran TTS local en catalán sin depender de servicios en la nube, gracias al tamaño reducido del repositorio (0,1 GB).
-- **Generación de audiolibros y contenido educativo**: síntesis de texto largo en catalán con distintas voces para materiales didácticos o narrativos, combinando el modelo acústico con el vocoder de 22 kHz.
-- **Prototipado e investigación en TTS catalán**: uso del modelo como base para experimentos de síntesis de voz, evaluación de vocoders o comparación de pipelines de dos etapas en el ámbito académico.
+- Asistentes de voz en catalán: integración en OpenVoiceOS mediante el plugin `ovos-tts-plugin-phoonnx`, configurando la voz en `mycroft.conf` para respuestas habladas en catalán.
+- Lectura de textos y notificaciones: síntesis de frases para sistemas de accesibilidad o lectores de pantalla en catalán, con la ventaja de ejecutarse en formato ONNX ligero.
+- Aplicaciones de domótica con voz: generación de respuestas habladas en dispositivos embebidos, aprovechando el bajo peso del repositorio (0,1 GB) y la portabilidad de ONNX.
+- Generación de audiolibros o contenido pregrabado: síntesis por lotes de textos largos divididos en frases, con selección de voz multihablante para dar variedad.
+- Prototipado de interfaces conversacionales: uso en pipelines de investigación de TTS en catalán donde se necesita una etapa acústica intercambiable con distintos vocoders (Vocos o WaveNeXt).
+- Sistemas de anuncios públicos o kioscos: síntesis de mensajes dinámicos en catalán en entornos con recursos limitados, al no requerir GPUs dedicadas para la inferencia ONNX.
+- Evaluación comparativa de vocoders: al ser un modelo acústico puro, permite emparejarlo con distintos vocoders para medir calidad y latencia en investigación.
 
 ## Benchmarks y rendimiento
 
@@ -51,38 +57,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la documentación; por el tamaño del repositorio (0,1 GB) se trata de un modelo ligero que probablemente quepa en GPUs de gama baja, pero no se confirma.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU consumer: no confirmada; el formato ONNX permite ejecución en CPU y en GPUs convencionales, pero no se especifican requisitos.
-- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OpenVoiceOS; ejecución en formato ONNX.
+- VRAM estimada para inferencia: no disponible; al ser un modelo ONNX de 0,1 GB, es probable que quepa en CPU y en GPUs de gama baja, pero no se especifican cifras.
+- GPU recomendadas: no disponibles; el modelo está diseñado para ejecutarse en CPU mediante ONNX Runtime.
+- Cabe en GPU consumer: previsiblemente sí, dado el tamaño reducido del repositorio, aunque no se confirma en la información.
+- Opciones de despliegue: phoonnx (Python), ONNX Runtime, plugin `ovos-tts-plugin-phoonnx` para OpenVoiceOS.
 - Latencia y throughput estimados: no disponibles.
+- Dependencias: espeak-ng (o el extra `phoonnx[espeak]` con espyak), vocoder compatible descargado automáticamente por phoonnx.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idiomas | Arquitectura | Formato | Licencia | Multihablante |
+| Modelo | Idioma | Arquitectura | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| Phoonnx/matcha-ca-multispeaker_acoustic | Catalán | Matcha-TTS | ONNX | GPL-3.0 | Sí |
-| projecte-aina/matxa-tts-cat-multispeaker (upstream) | Catalán | Matcha-TTS | no disponible | GPL-3.0 | Sí |
-| Phoonnx/matcha-ca-multispeaker (otras variantes de la colección) | Catalán | Matcha-TTS | ONNX | GPL-3.0 | Según variante |
+| matcha-ca-multispeaker_acoustic (este) | ca | Matcha-TTS | no disponible | GPL-3.0 | ONNX |
+| projecte-aina/matxa-tts-cat-multispeaker | ca | Matcha-TTS | no disponible | GPL-3.0 | no disponible |
+| Otros TTS multihablante en catalán | ca | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+No se dispone de datos de rendimiento comparativo con alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Licencia GPL-3.0**: el uso comercial implica obligaciones de copyleft; es necesario revisar la compatibilidad con el producto o servicio que integre el modelo.
-- **Dependencia de espeak-ng**: la calidad de la fonemización depende de espeak-ng; el uso del port espyak puede producir errores de pronunciación en algunas palabras, según advierte la propia model card.
-- **Pipeline de dos etapas**: el modelo solo genera espectrogramas; requiere un vocoder externo (vocos o wavenext) para producir audio, lo que añade complejidad y dependencias al despliegue.
-- **Idioma único**: solo soporta catalán; no es adecuado para aplicaciones multilingües sin modelos adicionales.
-- **Riesgo de alucinación y artefactos**: como todo modelo generativo de voz, puede producir pronunciaciones incorrectas o artefactos acústicos en textos con nombres propios, siglas o dominios especializados.
-- **Sesgos**: no se documentan sesgos específicos, pero al ser un modelo multihablante entrenado con un dataset concreto, puede reflejar sesgos de los hablantes y datos de entrenamiento.
-- **Información técnica incompleta**: no se publican detalles sobre parámetros, contexto ni datos de entrenamiento, lo que dificulta la evaluación rigurosa del modelo.
+- El modelo solo genera espectrogramas; requiere un vocoder externo para producir audio, lo que añade una dependencia adicional en el pipeline.
+- La fonemización depende de espeak-ng; con el port espyak algunos fonemas difieren y el modelo puede pronunciar mal ciertas palabras.
+- Solo soporta catalán (`ca`); no es multilingüe.
+- Licencia GPL-3.0: el uso comercial implica obligaciones de copyleft sobre el software que lo integre; conviene revisar la compatibilidad con el producto.
+- No hay información sobre sesgos de voz, cobertura de acentos o variedades dialectales del catalán.
+- Riesgo de alucinación acústica: como todo modelo generativo de TTS, puede producir artefactos o prosodia incorrecta en textos con abreviaturas, números o símbolos no normalizados.
+- No se han publicado benchmarks ni métricas de calidad (MOS) en la información disponible.
+- El modelo está empaquetado por un tercero (Phoonnx) a partir del original de Projecte AINA; la licencia upstream se declara GPL-3.0 y debe respetarse.
 
 ## Enlaces
 
-- [Hugging Face: Phoonnx/matcha-ca-multispeaker_acoustic](https://huggingface.co/Phoonnx/matcha-ca-multispeaker_acoustic)
-- [Modelo upstream: projecte-aina/matxa-tts-cat-multispeaker](https://huggingface.co/projecte-aina/matxa-tts-cat-multispeaker)
-- [Vocoder vocos-multi-alvocat-22khz](https://huggingface.co/Phoonnx/vocos-multi-alvocat-22khz)
-- [Vocoder wavenext-ca-bsc_lt-22khz](https://huggingface.co/Phoonnx/wavenext-ca-bsc_lt-22khz)
-- [Colección Matcha-TTS de Phoonnx](https://huggingface.co/collections/Phoonnx/matcha-tts-6af8ea8f6a5b1af4d985d2ad)
-- [Repositorio phoonnx](https://github.com/TigreGotico/phoonnx)
-- [Repositorio scriptconv](https://github.com/TigreGotico/scriptconv)
+- Hugging Face: https://huggingface.co/Phoonnx/matcha-ca-multispeaker_acoustic
+- Modelo original: https://huggingface.co/projecte-aina/matxa-tts-cat-multispeaker
+- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- Librería scriptconv: https://github.com/TigreGotico/scriptconv
+- Colección Matcha-TTS de Phoonnx: https://huggingface.co/collections/Phoonnx/matcha-tts-6af8ea8f6a5b1af4d985d2ad
+- Vocoder Vocos: https://huggingface.co/Phoonnx/vocos-multi-alvocat-22khz
+- Vocoder WaveNeXt: https://huggingface.co/Phoonnx/wavenext-ca-bsc_lt-22khz

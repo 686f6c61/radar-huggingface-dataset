@@ -5,7 +5,7 @@
   "author": "EIDORA",
   "url": "https://huggingface.co/EIDORA/CLIP_ViTB32_Image",
   "created_at": "2026-10-27T16:12:42.000Z",
-  "updated_at": "2026-11-24T10:18:32.000Z",
+  "updated_at": "2026-12-03T21:50:48.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "feature-extraction",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 31,
+  "downloads_30d": 54,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

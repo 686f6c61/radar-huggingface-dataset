@@ -5,7 +5,7 @@
   "author": "NourAtef2115",
   "url": "https://huggingface.co/NourAtef2115/chicfinder-clip",
   "created_at": "2026-12-04T02:18:37.000Z",
-  "updated_at": "2026-12-04T02:19:42.000Z",
+  "updated_at": "2026-12-04T02:24:48.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-feature-extraction",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 28,
   "trending_score": 0,
   "parameters": 151277312,
   "parameters_human": "151.3M",

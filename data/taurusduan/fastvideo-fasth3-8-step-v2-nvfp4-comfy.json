@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "taurusduan/FastVideo-FastH3-8-Step-V2-NVFP4-Comfy",
+  "slug": "taurusduan-fastvideo-fasth3-8-step-v2-nvfp4-comfy",
+  "author": "taurusduan",
+  "url": "https://huggingface.co/taurusduan/FastVideo-FastH3-8-Step-V2-NVFP4-Comfy",
+  "created_at": "2026-12-04T23:50:45.000Z",
+  "updated_at": "2026-12-04T23:50:46.000Z",
+  "license": "minimax-h3-community-license-agreement",
+  "license_family": "non-commercial",
+  "pipeline_tag": null,
+  "library": "diffusion-single-file",
+  "languages": [],
+  "tags": [
+    "diffusion-single-file",
+    "comfyui",
+    "base_model:FastVideo/FastVideo-FastH3-8-Step-V2",
+    "base_model:finetune:FastVideo/FastVideo-FastH3-8-Step-V2",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 116571371117,
+  "storage_human": "116.6 GB",
+  "context_length": null,
+  "base_model": "MiniMaxAI/MiniMax-H3, FastVideo/FastVideo-FastH3-8-Step-V2",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "FastVideo-FastH3-8-Step-V2-NVFP4-Comfy - Hugging Face",
+      "url": "https://huggingface.co/taurusduan/FastVideo-FastH3-8-Step-V2-NVFP4-Comfy",
+      "snippet": "Instructions to use taurusduan/FastVideo-FastH3-8-Step-V2-NVFP4-Comfy with libraries, inference providers, notebooks, and local …"
+    },
+    {
+      "title": "FastVideo-FastH3-8-Step-V2-NVFP4-Comfy - Hugging Face",
+      "url": "https://huggingface.co/FastVideo/FastVideo-FastH3-8-Step-V2-NVFP4-Comfy",
+      "snippet": "FastH3 V2 with its transformer quantized to NVFP4, for NVIDIA Blackwell GPUs: RTX 50 series, RTX PRO 6000 and DGX Spark. It …"
+    },
+    {
+      "title": "FastVideo-FastH3-8-Step-V2-NVFP4-Comfy - Hugging Peers",
+      "url": "https://huggingpeers.co/models/taurusduan/FastVideo-FastH3-8-Step-V2-NVFP4-Comfy",
+      "snippet": "Oct 20, 2026 · taurusduan/FastVideo-FastH3-8-Step-V2-NVFP4-Comfy — model card, files, and related papers on Hugging Peers."
+    },
+    {
+      "title": "fastvideo_fasth3_8step_v2_pruned_int8_convrot.safetensors",
+      "url": "https://comfy.org/hub/models/local/fastvideo-fasth3-8step-v2-pruned-int8-convrot/",
+      "snippet": "ComfyUI's node-based workflow editor lets you connect Fastvideo Fasth3 8step V2 Pruned INT8 Convrot with other models and …"
+    },
+    {
+      "title": "FastVideo FastH3: ComfyUI Workflow Examples - docs.comfy.org",
+      "url": "https://docs.comfy.org/tutorials/video/minimax/minimax-h3-fastvideo",
+      "snippet": "FastVideo FastH3 generates MiniMax H3 video with synchronized audio in 8 steps in ComfyUI, for text-to-video, first/last-frame and …"
+    }
+  ]
+}

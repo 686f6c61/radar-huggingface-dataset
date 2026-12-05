@@ -2,51 +2,50 @@
 
 ## Resumen
 
-TaoMate-H3-FL2VA es un adaptador LoRA de generacion de audio y video en streaming desarrollado por el equipo Alibaba TaoLive AIGC sobre el modelo base MiniMaxAI/MiniMax-H3. Su funcion concreta es la de modelo first/last-frame-to-audio-video (FL2VA): a partir de un primer fotograma y un ultimo fotograma de referencia, genera el video intermedio junto con su audio sincronizado, en pequenos bloques y de forma continua. Se presenta como el primer modelo FL2VA de streaming en tiempo real hasta la fecha de publicacion (15/10/2026).
+TaoMate-H3-FL2VA (publicado comercialmente como Taomate-F1) es un adaptador LoRA para el modelo generativo audiovisual MiniMax-H3, desarrollado por el equipo Alibaba TaoLive AIGC. Resuelve una tarea concreta: la generacion de transiciones audiovisuales en streaming a partir de un primer fotograma, un fotograma final objetivo, un prompt y una duracion, produciendo video y audio sincronizados de forma causal por bloques.
 
-El adaptador implementa una generacion en tres pasos (three-step) que combina el control de primer/ultimo fotograma con una cache de KV de audio-video persistente y un plazo global de finalizacion por bloque. Cada bloque se resuelve con tres intervalos de denoising de la etapa Stage3, lo que reduce la latencia por fragmento respecto a una peticion completa de MiniMax H3. Esto lo hace relevante para produccion audiovisual que necesita continuidad visual, de voz y de movimiento a lo largo de secuencias largas, en resoluciones de 480p, 768p y 1080p alineado.
+El adaptador no es un modelo autonomo: requiere descargar por separado los pesos base de MiniMaxAI/MiniMax-H3 y aplicar el LoRA sobre la particion FL2VA (first-last-frame-to-audio-video) del modelo base. El repositorio ocupa 5,0 GB y contiene 416 tensores en FP32 con rank 128 y alpha 128.
 
-El modelo se distribuye con el mismo esquema de tres ficheros que la version T2AV del equipo (`config.json`, `adapter_config.json` y `adapter_model.safetensors`), conserva los pesos del generador online en float32 e incluye la configuracion de inferencia. Esta pensado para inferencia en un solo nodo con 4 u 8 GPU NVIDIA Hopper (SM90), con paralelismo de secuencia TP2 y Ulysses.
+Su relevancia actual reside en el enfoque de generacion audiovisual por trayectorias: cada imagen final proporcionada se convierte en un keyframe intermedio controlable, lo que permite encadenar secuencias largas manteniendo coherencia de movimiento y audio. La version mas reciente de los pesos se publico el 1 de diciembre de 2026, sustituyendo a la release inicial del 15 de octubre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre MiniMax H3 (generacion audio-video por bloques con cache de KV de audio-video; arquitectura interna del modelo base no disponible) |
-| Parametros totales | no disponible (adaptador de rango 128 y alpha 128; tamano del repo 2,5 GB) |
-| Longitud de contexto | no disponible (operacion en bloques de 5 segundos con cache de KV para continuidad en formato largo) |
-| Tipos de cuantizacion | no disponible (los pesos del generador online se conservan en float32) |
+| Arquitectura | LoRA (adapter) sobre MiniMax-H3, particion FL2VA; generacion audiovisual causal por bloques |
+| Parametros totales | no disponible (el adaptador contiene 416 tensores FP32, rank 128, alpha 128) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible; duraciones soportadas de 5, 10, 15 y 30 segundos por bloque |
+| Tipos de cuantizacion | no disponible (pesos del adaptador en FP32; el modelo base se distribuye en safetensors) |
 | Idiomas soportados | no disponible |
-| Licencia | minimax-h3-community (license: other) |
-| Formato de pesos | safetensors (`adapter_model.safetensors`, junto con `config.json` y `adapter_config.json`) |
+| Licencia | MiniMax H3 Community License Agreement (license_name: minimax-h3-community) |
+| Formato de pesos | safetensors (adapter_model.safetensors, config.json, adapter_config.json) |
 
 ## Arquitectura y entrenamiento
 
-TaoMate-H3-FL2VA es un adaptador LoRA que se aplica sobre MiniMax H3. La generacion se organiza de forma blockwise: cada bloque emplea tres intervalos de denoising de la etapa Stage3 (de ahi la denominacion "three-step"). El control FL2VA se combina con una cache de KV de audio-video persistente y "limpia", y con un plazo global de finalizacion por bloque, de modo que cada fragmento alcanza su estado latente final antes de que se complete una peticion entera de MiniMax H3. La generacion de audio, habla, sonido y video se produce en una unica linea temporal sincronizada, y la guia de audio integrada preserva la identidad visual, la voz y el movimiento entre distintos limites de prompt.
+El modelo es un adaptador LoRA de rango 128 y alpha 128 que se aplica sobre la particion FL2VA del modelo base MiniMax-H3. La generacion es causal y por bloques: dado un primer fotograma, un fotograma final objetivo, un prompt y una duracion, el sistema produce la transicion audiovisual completa. Para continuar la secuencia se aporta la siguiente imagen objetivo, que actua como keyframe intermedio controlable dentro de un video mas largo.
 
-En cuanto al entrenamiento, la informacion disponible indica que la release T2AV del mismo equipo corresponde al adaptador EMA del generador en el paso 3000, con rango 128 y alpha 128. Para esta release FL2VA no se detallan en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO. El repositorio excluye explicitamente el estado del optimizador, el EMA y los modelos de scoring usados solo en entrenamiento, por lo que solo se distribuye el material necesario para inferencia.
+El pipeline combina generacion de video y de audio: el script de inferencia prepara el audio del modelo base como guia y como banda sonora final. El ejemplo publico utiliza tres pasos de denoising por bloque y ocho GPUs. No se han publicado en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion conjunta de audio y video sincronizados en una misma linea temporal: habla, sonido y video se producen de forma acoplada.
-- Control first/last-frame-to-audio-video (FL2VA): acepta un primer fotograma y un ultimo fotograma de referencia y genera el contenido intermedio con audio.
-- Streaming en tiempo real por bloques, con latencia reducida por fragmento gracias a la generacion en tres pasos.
-- Generacion de formato largo con continuidad: la cache de KV limpia y la guia de audio integrada mantienen identidad visual, voz y movimiento a traves de los limites de prompt.
-- Multiples resoluciones: vertical y horizontal en 480p, 768p y 1080p alineado.
-- Acepta un unico prompt o un prompt por bloque de cinco segundos mediante fichero JSON (con semillas por bloque).
-- Capacidad de funcionar como modulo de generacion de audio-video dentro de un pipeline (runtime TaoMate).
-- Soporte de tool calling, function calling, agentes o vision del modelo base: no disponible en la informacion proporcionada.
+- Generacion de video a partir de primer y ultimo fotograma (first-last-frame-to-video) con control explicito del keyframe final.
+- Generacion de audio sincronizada con el video, integrada en el mismo pipeline.
+- Generacion en streaming causal por bloques, lo que permite encadenar transiciones sucesivas.
+- Control de duracion mediante schedules predefinidos de 5, 10, 15 y 30 segundos.
+- Uso de keyframes intermedios para dirigir la trayectoria del movimiento en secuencias largas.
+- Parametrizacion mediante prompt de texto junto con las imagenes de entrada.
+- Personalizacion mediante ficheros de caso (case.json) para definir entradas propias.
 
 ## Casos de uso
 
-- Interpolacion audiovisual entre fotogramas clave: dado un primer y un ultimo fotograma definidos por el equipo de animacion, el modelo rellena el movimiento intermedio y genera ademas el audio asociado, reduciendo el trabajo manual de animacion.
-- Produccion de anuncios y contenido corto sincronizado: se aportan fotogramas de apertura y cierre de plano y el modelo produce el video completo con pista de audio, util para piezas de marketing en 480p o 768p.
-- Presentador o avatar virtual en directo: aprovechando la generacion en streaming por bloques y las tres etapas de denoising, se puede emitir un plano continuo de locucion con voz y video sincronizados y baja latencia por fragmento.
-- Storyboards animados para previsualizacion: los equipos de guion pueden convertir pares de fotogramas de referencia en secuencias de video con audio para validar ritmo y montaje antes de rodar.
-- Contenido de formato largo con continuidad: la cache de KV persistente permite encadenar bloques de cinco segundos manteniendo identidad visual y de voz, adecuado para capitulos o narraciones extendidas.
-- Doblaje y localizacion de metraje: combinando fotogramas de entrada y salida con la generacion de habla, se pueden producir variantes de audio sincronizadas con el video en 1080p alineado.
-- Demostraciones tecnicas y material docente: generar clips cortos con audio a partir de dos fotogramas es util para ilustrar procesos, montajes o conceptos en entornos educativos.
-- Cinematicas y contenido para videojuegos: a partir de fotogramas clave de una escena se puede generar video con audio para trailers o transiciones internas, controlables por resolucion y semilla.
+- Transiciones entre planos en produccion audiovisual: dado el ultimo fotograma de un plano y el primero del siguiente, el modelo genera la transicion intermedia con video y audio coherentes, reduciendo el trabajo manual de montaje.
+- Creacion de secuencias largas por encadenamiento: cada imagen objetivo se convierte en keyframe intermedio, de modo que un flujo de trabajo puede construir videos de varios minutos bloque a bloque manteniendo continuidad de movimiento.
+- Prototipado rapido de storyboards animados: partiendo de ilustraciones clave, el modelo rellena el movimiento y el sonido entre ellas para validar una idea narrativa antes de producirla.
+- Generacion de contenido para redes sociales: con schedules de 5 y 10 segundos, el sistema produce clips cortos con audio integrado listos para publicacion.
+- Previsualizacion de efectos visuales: los equipos de VFX pueden definir fotogramas de entrada y salida y obtener una referencia animada del movimiento y la atmosfera sonora esperados.
+- Demos interactivas y experiencias en tiempo real: la generacion causal por bloques permite alimentar progresivamente una secuencia con nuevas imagenes objetivo, util para instalaciones o aplicaciones que construyen video a medida que el usuario aporta keyframes.
+- Investigacion en generacion audiovisual conjunta: el adaptador sirve como base para experimentar con control por trayectorias y sincronizacion audio-video sobre MiniMax-H3.
 
 ## Benchmarks y rendimiento
 
@@ -54,47 +53,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Configuracion validada por el autor: 8 x H20 de 96 GB (768 GB de VRAM agregada) sobre GPU NVIDIA Hopper/SM90.
-- Inferencia en un solo nodo con soporte para 4 u 8 GPU, mediante paralelismo de secuencia TP2 y Ulysses.
-- Sistema operativo Linux; Python 3.10 o 3.11; CUDA 12.8 y PyTorch 2.8; Triton 3.4.0 y vLLM 0.11.1.
-- FlashAttention compilado para Hopper (SM90).
-- FFmpeg con soporte H.264 y AAC para el montaje de la salida de video.
-- Compatibilidad con GPUs de consumo (RTX 4090, etc.): no disponible en la informacion proporcionada; los requisitos indican GPUs de centro de datos Hopper.
-- Opciones de despliegue: runtime propio mediante `python -m taomate_h3`, que levanta sus propios workers distribuidos locales y no requiere `torchrun` externo.
-- Latencia y throughput concretos: no disponibles; la documentacion solo indica que cada bloque alcanza su estado latente final antes de completarse una peticion entera de MiniMax H3, con "baja latencia por bloque".
+- El ejemplo oficial de inferencia utiliza ocho GPUs (CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7), por lo que el despliegue de referencia asume un nodo multi-GPU.
+- VRAM estimada para inferencia: no disponible de forma explicita; el adaptador pesa 5,0 GB, pero requiere cargar el modelo base MiniMax-H3 completo, cuyo tamano no se detalla en la informacion disponible.
+- GPU recomendadas: no disponibles; el ejemplo publico emplea ocho GPUs sin especificar modelo (previsiblemente A100 o H100 por el caracter multi-GPU del pipeline).
+- Ajuste en GPU de consumo: no disponible; el requisito de ocho GPUs del ejemplo oficial hace improbable un despliegue en una unica GPU de consumo sin optimizaciones adicionales.
+- Opciones de despliegue: script de inferencia oficial (src/taomate-fl2av/infer.py) del repositorio TaoMate-H3, con descarga de pesos mediante hf download. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles; se conoce que se usan tres pasos de denoising por bloque.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Funcion | Generacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| TaoMate-H3-FL2VA | Adaptador LoRA | First/last-frame-to-audio-video (FL2VA) | 3 pasos, streaming | minimax-h3-community | Publicado (15/10/2026) |
-| TaoMate-H3 (T2AV) | Adaptador LoRA | Text-to-audio-video (T2AV) | 3 pasos, streaming | no disponible | Publicado (08/09/2026) |
-| MiniMax H3 | Modelo base completo | Modelo base sobre el que se aplican los adaptadores | Peticion completa (sin adaptador de 3 pasos) | minimax-h3-community | Publicado |
-| TaoMate-H3 Ref2AV | Adaptador LoRA | Reference-to-audio-video (Ref2AV) | No disponible | No disponible | Anunciado como TBD |
+| Modelo | Tipo | Contexto/duracion | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| TaoMate-H3-FL2VA | LoRA sobre MiniMax-H3 (FL2VA) | bloques de 5, 10, 15 y 30 s | MiniMax H3 Community License | Hugging Face (226 descargas, 29 likes) |
+| MiniMaxAI/MiniMax-H3 (base) | Modelo generativo audiovisual | no disponible | MiniMax H3 Community License | Hugging Face |
+| Alternativas de image-to-video de proposito general | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone en la informacion proporcionada de otros modelos comparables de terceros con caracteristicas equivalentes de FL2VA en streaming; por tanto, esta comparativa se limita a los modelos de la misma familia y al modelo base.
+No se dispone en la informacion proporcionada de datos de rendimiento de modelos comparables que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere MiniMax H3 como modelo base y solo aporta los pesos del adaptador LoRA.
-- La licencia es "other" bajo el nombre minimax-h3-community; las condiciones concretas de uso comercial no se detallan en la informacion proporcionada, por lo que se debe revisar el fichero LICENSE antes de un uso en produccion.
-- Los requisitos hardware son elevados: la configuracion validada es de 8 x H20 de 96 GB, con GPU Hopper/SM90, lo que excluye por defecto GPUs de consumo.
-- No se han publicado benchmarks, metricas de calidad objetiva, ni datos de sesgo en la informacion disponible.
-- Riesgo de alucinacion visual o de artefactos en la generacion: no documentado en la informacion proporcionada.
-- El soporte de idiomas no esta declarado; se desconoce en que lenguas genera habla.
-- La longitud de contexto en tokens no esta especificada; la continuidad se gestiona por bloques de cinco segundos y cache de KV.
-- El modelo Ref2AV del mismo equipo aparece como TBD, lo que indica que el ecosistema TaoMate H3 sigue en desarrollo activo.
-- Repositorio con 0 descargas en el momento de la consulta y 15 likes, por lo que la validacion por parte de la comunidad es todavia muy limitada.
-- La version FL2VA no detalla en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
+- El adaptador no funciona de forma autonoma: exige descargar y cargar el modelo base MiniMax-H3 por separado.
+- La licencia MiniMax H3 Community License Agreement impone condiciones especificas para uso comercial; es necesario revisar el fichero LICENSE antes de desplegar en produccion.
+- El ejemplo oficial requiere ocho GPUs, lo que limita el acceso a equipos con infraestructura multi-GPU.
+- No se han publicado datos sobre sesgos, tasas de alucinacion visual o fidelidad al prompt en la informacion disponible.
+- No se especifican los idiomas soportados ni el comportamiento multilingue del pipeline.
+- Las duraciones estan restringidas a los schedules predefinidos (5, 10, 15 y 30 segundos); no se documentan duraciones arbitrarias.
+- El modelo esta orientado a la particion FL2VA de MiniMax-H3; su comportamiento fuera de esa particion no esta documentado.
+- No se dispone de informacion sobre cuantizaciones oficiales ni sobre el impacto de reducir precision en la calidad audiovisual.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/TaoLiveAIGC/TaoMate-H3-FL2VA
-- Hugging Face de TaoMate-H3 (T2AV): https://huggingface.co/TaoLiveAIGC/TaoMate-H3
-- ModelScope de TaoMate-H3: https://modelscope.ai/models/TaoLiveAIGC/TaoMate-H3
-- Modelo base MiniMax H3 en Hugging Face: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Repositorio GitHub de MiniMax H3: https://github.com/MiniMax-AI/MiniMax-H3
-- Repositorio GitHub de TaoMate: https://github.com/TaoLiveAIGC/TaoMate
-- Repositorio GitHub de TaoMate-H3: https://github.com/TaoLiveAIGC/TaoMate-H3
-- Organizacion Alibaba TaoLive AIGC Team: https://github.com/TaoLiveAIGC
-- Paper referenciado (arXiv:2607.24359): https://arxiv.org/abs/2607.24359
+- Modelo en Hugging Face: https://huggingface.co/TaoLiveAIGC/TaoMate-H3-FL2VA
+- Pesos de la release 2026-12-01: https://huggingface.co/TaoLiveAIGC/TaoMate-H3-FL2VA/tree/5d09413ba21d958e60a8caab6e61bc69883592b4
+- Pesos de la release 2026-10-15: https://huggingface.co/TaoLiveAIGC/TaoMate-H3-FL2VA/tree/e40d1f68dd14bfe32f0d1bec02433aed96c135f1
+- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Pagina de demos: https://gatswei.github.io/Taomate-F1-Demo/
+- Paper: https://arxiv.org/abs/2611.38003
+- PDF del paper: https://arxiv.org/pdf/2611.38003
+- Codigo de inferencia: https://github.com/TaoLiveAIGC/TaoMate-H3/tree/main/src/taomate-fl2av
+- Repositorio principal: https://github.com/TaoLiveAIGC/TaoMate-H3
+- Equipo desarrollador: https://github.com/TaoLiveAIGC

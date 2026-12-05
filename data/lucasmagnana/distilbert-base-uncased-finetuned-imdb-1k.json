@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 170,
+  "downloads_30d": 178,
   "trending_score": 0,
   "parameters": 66985530,
   "parameters_human": "67.0M",
@@ -44,5 +44,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "IMDb: Ratings, Reviews, and Where to Watch the Best Movies & TV …",
+      "url": "https://www.imdb.com/",
+      "snippet": "IMDb is the world's most popular and authoritative source for movie, TV and celebrity content. Find ratings and reviews for the …"
+    },
+    {
+      "title": "IMDbPro Official Site | Start Your Free Trial",
+      "url": "https://pro.imdb.com/account/membership",
+      "snippet": "Start your free 30-day IMDbPro trial. Access entertainment industry contacts, in-development projects, STARmeter rankings, and …"
+    },
+    {
+      "title": "IMDbPro",
+      "url": "https://pro.imdb.com/login/ap",
+      "snippet": "An Amazon company © 1990-2026 IMDb.com, Inc. or its affiliates."
+    },
+    {
+      "title": "Top 100 Movies Bucket List - IMDb",
+      "url": "https://www.imdb.com/list/ls091520106/",
+      "snippet": "How many have you seen? (This list reflects the IMDb Top Rated Movies List as of July 2024.)"
+    },
+    {
+      "title": "xXx (2002) - IMDb",
+      "url": "https://www.imdb.com/title/tt0295701/",
+      "snippet": "Aug 9, 2002 · xXx: Directed by Rob Cohen. With Vin Diesel, Asia Argento, Marton Csokas, Samuel L. Jackson. The US government …"
+    }
+  ]
 }

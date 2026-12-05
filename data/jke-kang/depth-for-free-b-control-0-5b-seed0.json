@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "jke-kang/depth-for-free-B-control-0.5B-seed0",
+  "slug": "jke-kang-depth-for-free-b-control-0-5b-seed0",
+  "author": "jke-kang",
+  "url": "https://huggingface.co/jke-kang/depth-for-free-B-control-0.5B-seed0",
+  "created_at": "2026-12-05T04:15:28.000Z",
+  "updated_at": "2026-12-05T04:15:31.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "code",
+    "python",
+    "research-artifact",
+    "lora",
+    "qwen2",
+    "depth-for-free",
+    "dataset:codeparrot/codeparrot-clean",
+    "base_model:Qwen/Qwen2.5-Coder-0.5B",
+    "base_model:adapter:Qwen/Qwen2.5-Coder-0.5B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 11743400,
+  "storage_human": "12 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-Coder-0.5B",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Wikipedia",
+      "url": "https://www.wikipedia.org/",
+      "snippet": "Wikipedia is a free online encyclopedia, created and edited by volunteers around the world and hosted by the Wikimedia Foundation."
+    },
+    {
+      "title": "Wikipedia, the free encyclopedia",
+      "url": "https://en.wikipedia.org/wiki/Main_Page",
+      "snippet": "Village pump – Forum for discussions about Wikipedia itself, including policies and technical issues. Site news – Sources of news …"
+    }
+  ]
+}

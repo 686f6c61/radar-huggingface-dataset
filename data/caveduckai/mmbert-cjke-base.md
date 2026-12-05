@@ -2,110 +2,122 @@
 
 ## Resumen
 
-mmBERT-CJKE-base es un encoder multilingüe de 312 millones de parámetros desarrollado por Warp Space Inc. (CaveduckAI), orientado a coreano, chino, japonés e inglés. Parte del modelo jhu-clsp/mmBERT-base, construido sobre la arquitectura ModernBERT, y sustituye el tokenizador original de Gemma 2 (256K de vocabulario) por el de Gemma 3 (262K), seguido de un preentrenamiento continuado sobre 30.000 millones de tokens de texto CJK e inglés. El objetivo es corregir el desalineamiento entre los límites de token y los límites de palabra que el tokenizador de Gemma 2 provoca en chino, japonés y coreano, idiomas sin separación por espacios o con convenciones distintas al inglés.
+DuckBERT-base es un codificador (encoder) de 312 millones de parámetros especializado en coreano, chino, japonés e inglés, desarrollado por Warp Space Inc. (CaveduckAI) como backbone para los modelos ligeros de clasificación, moderación y etiquetado de secuencias que operan dentro de la plataforma de personajes de IA Caveduck. Parte de jhu-clsp/mmBERT-base, de arquitectura ModernBERT, y aplica una estrategia de transferencia de conocimiento: sustituye el tokenizador Gemma 2 (256K) por el tokenizador Gemma 3 (262K) y continúa el preentrenamiento en modalidad masked language modeling durante 132 mil millones de tokens.
 
-La motivación técnica es concreta: el tokenizador de Gemma 2 inserta un espacio de prefijo delante de los tokens, lo que desalinea la segmentación en textos CJK y penaliza tareas sensibles a límites como el reconocimiento de entidades nombradas (NER) o el etiquetado gramatical. Con el tokenizador de Gemma 3, el modelo reduce un 27,3 % el número de tokens necesarios para representar texto coreano y un 12,0 % para chino, manteniendo el rendimiento en las tareas de clasificación estándar y mejorando ligeramente en NER coreano.
+El problema que resuelve es concreto: el tokenizador Gemma 2 inserta un espacio de prefijo delante de los tokens, lo que desalinea los límites de token con los límites de palabra en chino y japonés (idiomas sin espacios) y desperdicia contexto en coreano. El cambio de tokenizador reduce un 27,3 % los tokens necesarios para texto coreano y un 12,0 % para texto chino, manteniendo intactos japonés e inglés. El modelo supera a mmBERT-base en 12 de 14 tareas de fine-tuning en coreano, japonés y chino.
 
-El modelo es la columna vertebral de los sistemas ligeros de clasificación, moderación y decisión que operan dentro de la plataforma de personajes de IA Caveduck. Su licencia MIT y su tamaño contenido (0,7 GB en bfloat16) lo hacen adecuado para despliegues con requisitos moderados de hardware, aunque su naturaleza de encoder con objetivo de masked language modeling lo limita a tareas de representación y clasificación, no a generación autoregresiva.
+La relevancia actual radica en que ofrece un encoder multilingüe de tamaño contenido (312M), contexto de 8.192 posiciones y licencia MIT, orientado a producción en tareas de comprensión y etiquetado donde los LLM generativos resultan costosos o lentos. Es un modelo de la familia fill-mask, no un modelo generativo conversacional.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer, masked language modeling) |
-| Parametros totales | 312.511.745 |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | ModernBERT (encoder transformer bidireccional) |
+| Parámetros totales | 312.511.745 (312M) |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | 8.192 posiciones máximas |
-| Tipos de cuantizacion | no disponible (checkpoint en bfloat16; compatible con cuantización estándar de transformers) |
-| Idiomas soportados | coreano (ko), chino (zh), japonés (ja), inglés (en), multilingüe |
+| Tipos de cuantización | no disponible (pesos en safetensors, probablemente bf16/fp32; cuantizaciones GGUF/ONNX no documentadas) |
+| Idiomas soportados | coreano (ko), chino (zh), japonés (ja), inglés (en); multilingüe |
 | Licencia | MIT |
-| Formato de pesos | safetensors (bfloat16, MLM head atada a los embeddings de entrada) |
+| Formato de pesos | safetensors (transformers) |
+| Tokenizador | Gemma 3 (vocabulario de 262K) |
+| Objetivo de entrenamiento | masked language modeling (MLM) |
+| Tamaño del repo | 1,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de la familia ModernBERT, con 312 millones de parámetros y una ventana máxima de 8.192 posiciones. La innovación principal es el reemplazo del tokenizador de Gemma 2 por el de Gemma 3 (262K de vocabulario), con inicialización FOCUS para los nuevos embeddings: las representaciones de tokens nuevos se inicializan a partir de tokens solapados y promedios de sub-tokens. El preentrenamiento continuado se estructuró en dos etapas: una primera de estabilización de embeddings (2.000 millones de tokens, solo embeddings y cabeza MLM entrenables, cuerpo congelado, LR 1e-4 con schedule coseno) y una segunda de adaptación completa (30.000 millones de tokens, todos los parámetros, LR 8e-5 con schedule coseno).
+DuckBERT-base es un encoder transformer de la familia ModernBERT, con 312M de parámetros y 8.192 posiciones máximas de contexto. La innovación principal no está en la arquitectura sino en el tokenizador: se reemplaza el vocabulario Gemma 2 de mmBERT-base por el de Gemma 3 (262K), lo que rompe la tabla de embeddings. Para recuperar el conocimiento del modelo original, los nuevos embeddings se inicializan a partir de tokens solapados y promedios de subtokens, y después se aplica un preentrenamiento en tres fases.
 
-Los datos de entrenamiento se componen de 9.000 millones de tokens de coreano (FineWeb2 `kor_Hang` y Wikipedia), 7.500 millones de chino simplificado (FineWeb2 `cmn_Hani` y Wikipedia), 7.500 millones de japonés (FineWeb2 `jpn_Jpan` y Wikipedia) y 6.000 millones de inglés (FineWeb-edu con puntuación ≥ 2). La mezcla de web y Wikipedia es 85/15 para ko/zh/ja. El objetivo es masked language modeling con longitud de secuencia 512, batch de 64 secuencias por paso (aproximadamente 1 millón de tokens por paso), precisión bf16 y FlashAttention-2. El entrenamiento se ejecutó sobre 4 GPU NVIDIA H200 con DDP en kt cloud AI Nexus; la segunda etapa duró aproximadamente 1,9 días (~4,5 s por paso). La pérdida evolucionó de 3,33 a 2,06 al final de la primera etapa y a 1,65 al final de la segunda. Se realizó un pilotaje previo de 5.000 millones de tokens (R1) para validar el pipeline, y se comparó con un tokenizador CJK alternativo (Trillion) sobre 30.000 millones de tokens, que regresó en todas las tareas, por lo que se mantuvo Gemma 3.
+El entrenamiento se estructura en tres etapas: la etapa 1 estabiliza los embeddings (solo embeddings y cabeza MLM entrenables, 2B tokens, LR 1e-4 coseno, tasa de enmascaramiento del 30 %); la etapa 2 adapta todos los parámetros (30B tokens, LR 8e-5 coseno); y la etapa 3 incorpora dominio (100B tokens, LR 8e-5 con decaimiento en los últimos 20B, tasa de enmascaramiento que baja del 30 % al 15 % en los últimos 20B). El objetivo es MLM con longitud de secuencia 512, aproximadamente 1M tokens por paso, autocast bf16 y FlashAttention-2. El entrenamiento se ejecutó en 4 GPU NVIDIA H200 con DDP en kt cloud AI Nexus, a unos 600k tokens/s. La pérdida MLM en held-out promediada sobre los cuatro idiomas fue de 1,65 tras la etapa 2 y 1,22 tras la etapa 3.
+
+Los datos de las etapas 1-2 (32B tokens) provienen de FineWeb2 (kor_Hang, cmn_Hani, jpn_Jpan), Wikipedia (ko/zh/ja) y FineWeb-edu para inglés. La etapa 3 (100B tokens) añade FineWeb2 y HPLT v2 para web en coreano, chino y japonés, DCLM-baseline para inglés y corpus coreanos de AI Hub (libros, relatos, literatura clásica), construidos mediante proyectos de la Agencia Nacional de la Sociedad de la Información de Corea (NIA).
 
 ## Capacidades
 
-- Masked language modeling (fill-mask) sobre texto en coreano, chino, japonés e inglés.
-- Generación de representaciones contextuales para tareas downstream de clasificación de secuencias y etiquetado de tokens.
-- Clasificación de texto (por ejemplo, clasificación temática o de sentimiento) mediante `AutoModelForSequenceClassification`.
-- Reconocimiento de entidades nombradas y etiquetado gramatical mediante `AutoModelForTokenClassification`, con mejora específica en coreano (KLUE-NER).
-- Segmentación y detección de spans sensible a límites de palabra, gracias al tokenizador alineado con la segmentación CJK.
-- Inferencia multilingüe en una única ventana de 8.192 posiciones con eficiencia mejorada en coreano y chino.
-- No soporta generación autoregresiva, tool calling, razonamiento multi-paso ni capacidades de agente; es un encoder, no un modelo causal.
-- No dispone de capacidades de visión ni audio.
-- Compatible con FlashAttention-2 (con fallback a SDPA) para acelerar la inferencia.
+- Codificación de texto bidireccional para comprensión del lenguaje natural (NLU) en coreano, chino, japonés e inglés.
+- Masked language modeling: relleno de tokens enmascarados (pipeline fill-mask).
+- Clasificación de secuencias: clasificación de temas, inferencia textual (NLI), análisis de sentimiento y similitud semántica.
+- Etiquetado de secuencias (NER y span detection), donde la alineación de límites del tokenizador Gemma 3 aporta ventaja.
+- Extracción de embeddings contextuales para búsqueda semántica, clustering y recuperación.
+- Base para fine-tuning en tareas downstream con cabezas específicas.
+- Capacidades multilingües limitadas a los cuatro idiomas declarados (ko, zh, ja, en); no se documenta soporte para otras lenguas.
+- No soporta tool calling ni function calling de forma nativa (es un encoder, no un modelo generativo).
+- No dispone de modo de razonamiento (thinking), visión ni audio.
 
 ## Casos de uso
 
-- Moderación de contenido en plataformas de personajes de IA: el modelo puede clasificar mensajes de usuarios en coreano, chino, japonés e inglés para detectar contenido tóxico o no permitido, aprovechando su tamaño contenido y su eficiencia en tokens coreanos para reducir latencia en pipelines de moderación en tiempo real.
-- Reconocimiento de entidades nombradas en coreano: con la mejora de 1,04 puntos porcentuales en KLUE-NER respecto al modelo base, es adecuado para extraer nombres de personas, lugares y organizaciones en textos coreanos dentro de sistemas de extracción de información o enriquecimiento de datos.
-- Etiquetado gramatical y análisis morfológico en chino y japonés: el tokenizador alineado con los límites de palabra reduce errores en tareas de POS tagging y segmentación, útil en herramientas de procesamiento lingüístico o en la construcción de datasets anotados.
-- Clasificación temática de documentos multilingües: puede asignar categorías a artículos, reseñas o publicaciones en los cuatro idiomas soportados, con un protocolo de fine-tuning estándar de 20.000 muestras y 3 épocas, adecuado para sistemas de recomendación o filtrado de contenido.
-- Detección de intención en asistentes conversacionales: como encoder, puede alimentar un clasificador de intenciones en un chatbot multilingüe, con una ventana de 8.192 tokens que permite procesar historiales de conversación largos sin truncamiento agresivo.
-- Filtrado y deduplicación de corpus CJK: sus representaciones pueden usarse para similitud semántica y clustering de documentos en coreano, chino y japonés, aprovechando la reducción del 27,3 % en tokens coreanos para procesar más texto por unidad de cómputo.
-- Búsqueda semántica multilingüe: las representaciones del encoder pueden indexarse para recuperación de documentos en los cuatro idiomas, con la ventaja de que el mismo modelo cubre coreano, chino, japonés e inglés sin necesidad de modelos separados por idioma.
+- Moderación de contenido en plataformas de personajes de IA: clasificación de mensajes de usuario en coreano, chino y japonés con un encoder de 312M, mucho más barato y rápido que un LLM generativo para filtrar contenido inapropiado en tiempo real.
+- Reconocimiento de entidades nombradas (NER) en coreano: el modelo mejora la F1 de KLUE-NER de 89,7 a 91,2 respecto a mmBERT-base, lo que lo hace adecuado para extraer nombres, lugares y organizaciones de textos coreanos en pipelines de indexación.
+- Búsqueda semántica y recuperación de documentos: generar embeddings de pasajes en los cuatro idiomas para un motor de búsqueda vectorial, con contexto de 8.192 tokens que permite indexar fragmentos largos sin truncar.
+- Clasificación de temas y etiquetado editorial: asignar categorías a artículos o publicaciones multilingües (por ejemplo, CLUE TNEWS en chino o KLUE-TC en coreano) en un sistema de gestión de contenidos.
+- Análisis de similitud semántica para deduplicación: calcular similitud entre pares de frases en coreano (KLUE-STS, Pearson 92,5) o japonés (JSTS) para detectar contenido duplicado o casi duplicado.
+- Inferencia de lenguaje natural (NLI) para verificación de afirmaciones: comprobar si una premisa implica una hipótesis en coreano (KLUE-NLI, 85,8 de accuracy) o chino (CLUE OCNLI, 74,6), útil en sistemas de fact-checking.
+- Segmentación y etiquetado de secuencias en japonés: la mejora en WikiAnn ja (F1 de 68,8 a 70,2) permite usar el modelo para extraer entidades en textos japoneses dentro de flujos de procesamiento documental.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados por el autor siguen un protocolo de fine-tuning de 20.000 muestras de entrenamiento por tarea, 3 épocas, batch 32, mejor de dos tasas de aprendizaje (3e-5 y 5e-5), evaluado sobre 3.000 muestras reservadas. El mismo protocolo se aplicó a todos los modelos.
+Los resultados provienen de un protocolo reducido propio del autor (fp32, 20k muestras de entrenamiento por tarea, 3 épocas, batch 32, mejor de dos learning rates 3e-5 y 5e-5, truncado a 512 tokens, hasta 3k muestras de evaluación, una sola semilla). El autor advierte que no son comparables con cifras de leaderboards y que diferencias inferiores a 0,5 en una tarea son ruido. Puntuaciones ×100.
 
-| Tarea | Idioma | Métrica | mmBERT-base | R1 (pilot 5B) | mmBERT-CJKE-base (R2, 30B) |
+| Tarea | Idioma | Métrica | mmBERT-base | DuckBERT-base | Δ |
 |---|---|---|---|---|---|
-| KLUE-TC | ko | macro F1 | 0,817 | 0,810 | 0,811 |
-| KLUE-NER | ko | F1 | 0,8921 | – | 0,9025 |
-| CLUE-TNEWS | zh | accuracy | 0,549 | 0,541 | 0,548 |
-| JGLUE-MARC-ja | ja | accuracy | 0,956 | 0,959 | 0,956 |
-| XNLI | multi | accuracy | 0,819 | 0,818 | 0,818 |
+| KLUE-TC | ko | macro F1 | 81,3 | 82,3 | +1,0 |
+| KLUE-NLI | ko | accuracy | 84,4 | 85,8 | +1,4 |
+| KLUE-STS | ko | Pearson | 91,5 | 92,5 | +1,0 |
+| KLUE-NER | ko | F1 | 89,7 | 91,2 | +1,5 |
+| WikiAnn ko | ko | F1 | 88,5 | 87,9 | -0,6 |
+| JGLUE MARC-ja | ja | accuracy | 95,9 | 96,1 | +0,2 |
+| JGLUE JNLI | ja | accuracy | 91,1 | 92,1 | +1,0 |
+| JGLUE JSTS | ja | Pearson | 92,2 | 91,9 | -0,3 |
+| WikiAnn ja | ja | F1 | 68,8 | 70,2 | +1,4 |
+| CLUE TNEWS | zh | accuracy | 54,6 | 55,8 | +1,2 |
+| CLUE OCNLI | zh | accuracy | 74,3 | 74,6 | +0,3 |
+| CLUE CMNLI | zh | accuracy | 78,5 | 79,0 | +0,5 |
+| CLUE AFQMC | zh | accuracy | 74,0 | 75,0 | +1,0 |
+| WikiAnn zh | zh | F1 | 77,2 | 78,2 | +1,0 |
+| XNLI en | en | accuracy | 84,1 | 82,9 | -1,2 |
+| WikiAnn en | en | F1 | 83,1 | 81,8 | -1,3 |
 
-Eficiencia del tokenizador (tokens por texto idéntico, menor es mejor):
-
-| Idioma | Gemma 2 (mmBERT-base) | Gemma 3 (este modelo) | Cambio |
-|---|---|---|---|
-| Coreano | 44 | 32 | −27,3 % |
-| Chino | 25 | 22 | −12,0 % |
-| Japonés | 31 | 31 | 0 % |
-| Inglés | 25 | 25 | 0 % |
+Promedios por idioma: coreano (5 tareas) 87,1 → 87,9 (+0,8); japonés (4 tareas) 87,0 → 87,6 (+0,6); chino (5 tareas) 71,7 → 72,5 (+0,8); conjunto ko+ja+zh (14 tareas) 81,6 → 82,3 (+0,7); inglés (2 tareas) 83,6 → 82,3 (-1,3).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,7 GB en bfloat16 (312M de parámetros); en fp16/bf16 cabe holgadamente en cualquier GPU consumer con 4 GB o más. En cuantización de 8 bits o 4 bits el requisito baja a menos de 0,5 GB, aunque el autor no publica configuraciones de cuantización específicas.
-- GPU recomendadas: NVIDIA H200 para entrenamiento (4 unidades en DDP); para inferencia, cualquier GPU moderna es suficiente, incluidas RTX 4090, RTX 3090, A100, H100, L4 o T4. El modelo cabe en GPU consumer de gama baja.
-- Cabe en GPU consumer: sí, en todas las GPU con al menos 2-4 GB de VRAM, incluidas GTX 1650, RTX 3060, RTX 4060 y superiores.
-- Opciones de despliegue: transformers (con `AutoModelForMaskedLM`, `AutoModelForSequenceClassification` o `AutoModelForTokenClassification`), con soporte de FlashAttention-2 y fallback a SDPA. No se mencionan explícitamente vLLM, llama.cpp, Ollama ni TGI en la información disponible; al ser un encoder ModernBERT, es compatible con los runners de transformers y potencialmente con TGI, pero no se confirma.
-- Latencia y throughput: no se publican cifras concretas de latencia ni throughput en la información disponible. El autor indica que la reducción de tokens en coreano (27,3 %) implica inferencia más rápida en ese idioma, pero sin valores absolutos.
+- VRAM estimada para inferencia: en fp32, los 312M de parámetros ocupan aproximadamente 1,25 GB; en bf16/fp16, unos 0,63 GB; en int8, unos 0,32 GB. A ello hay que sumar memoria para activaciones y el vocabulario de 262K del tokenizador.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM puede ejecutar el modelo en fp16 para tareas de clasificación. Para fine-tuning, se recomienda una A100, H100 o H200; el autor entrenó con 4× H200.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o superiores, incluso en fp32 para inferencia.
+- Opciones de despliegue: transformers (PyTorch) de forma nativa; se puede exportar a ONNX o TorchScript para inferencia optimizada. El soporte de vLLM, llama.cpp, Ollama o TGI no está documentado para este modelo, y al ser un encoder fill-mask no es el caso de uso habitual de esos motores.
+- Latencia y throughput: no se han publicado cifras de latencia ni throughput de inferencia en la información disponible. El entrenamiento reportó unos 600k tokens/s en 4× H200 con DDP.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tokenizador | KLUE-NER F1 | Licencia |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| mmBERT-CJKE-base | 312M | 8.192 | Gemma 3 (262K) | 0,9025 | MIT |
-| mmBERT-base | 307M | 8.192 | Gemma 2 (256K) | 0,8921 | no disponible en la información |
-| Variante con tokenizador Trillion (30B) | no disponible | no disponible | Trillion | regresó en todas las tareas | no disponible |
+| DuckBERT-base (este) | 312M | 8.192 | ko, zh, ja, en | MIT | Tokenizador Gemma 3; mejor en 12/14 tareas CJK que su base |
+| mmBERT-base | 307M | 8.192 | multilingüe | MIT (según modelo base) | Tokenizador Gemma 2; peor en coreano y chino, mejor en inglés |
+| XLM-RoBERTa-base | 278M | 512 | multilingüe (100 idiomas) | MIT | Referencia clásica de encoder multilingüe, contexto mucho menor |
+| mBERT (bert-base-multilingual) | 178M | 512 | multilingüe (104 idiomas) | Apache 2.0 | Encoder más antiguo, sin contexto largo ni optimización CJK |
 
-El autor solo proporciona comparación directa con mmBERT-base y con la variante entrenada con el tokenizador Trillion. No se incluyen comparaciones con otros encoders multilingües como XLM-R, mDeBERTa o RemBERT en la información disponible.
+La comparación con XLM-RoBERTa-base y mBERT es a nivel de categoría (encoder multilingüe de tamaño base); no se dispone de resultados de benchmarks comunes en la información proporcionada para establecer una comparación numérica directa con esos modelos.
 
 ## Limitaciones y advertencias
 
-- El modelo es un encoder de masked language modeling; no genera texto de forma autoregresiva ni soporta tool calling, agentes o razonamiento multi-paso.
-- La cobertura lingüística se limita a coreano, chino, japonés e inglés; otros idiomas no están contemplados en el entrenamiento y su rendimiento no está garantizado.
-- El rendimiento en tareas de clasificación a nivel de frase es prácticamente idéntico al modelo base (diferencias dentro del ruido de semilla, ±0,6 pp); la mejora se concentra en tareas sensibles a límites y en eficiencia de tokens.
-- El modelo puede heredar sesgos presentes en FineWeb2, Wikipedia y FineWeb-edu, fuentes de datos web con posibles sesgos de representación, género, cultura o ideología.
-- Riesgo de alucinación: al ser un modelo MLM, no genera texto libre, pero las predicciones de tokens enmascarados pueden ser incorrectas o reflejar sesgos del corpus; no debe usarse como fuente de verdad factual.
-- La licencia MIT permite uso comercial sin restricciones adicionales conocidas, pero el autor no detalla condiciones específicas más allá de la licencia declarada.
-- El checkpoint está en bfloat16; no se publican versiones cuantizadas oficiales (GGUF, GPTQ, AWQ), por lo que la cuantización requeriría conversión manual.
-- La información sobre latencia, throughput y despliegue en servidores de inferencia (vLLM, TGI) no está disponible; la integración se limita a transformers según la model card.
-- El modelo se distribuye como base para fine-tuning; su uso directo en producción requiere una cabeza de clasificación o tokenización entrenada para la tarea concreta.
+- Es un encoder de masked language modeling, no un modelo generativo: no produce texto libre ni mantiene conversaciones.
+- El soporte lingüístico se limita a coreano, chino, japonés e inglés; el rendimiento en otros idiomas no está documentado y probablemente sea deficiente.
+- El cambio de tokenizador degrada el rendimiento en inglés: -1,2 en XNLI y -1,3 en WikiAnn en comparación con mmBERT-base.
+- Los benchmarks proceden de un protocolo reducido con una sola semilla y no son comparables con cifras de leaderboards; diferencias por debajo de 0,5 deben tratarse como ruido.
+- Riesgo de sesgos heredados de los corpus de preentrenamiento (FineWeb2, Wikipedia, HPLT v2, DCLM, AI Hub), no evaluados ni mitigados de forma explícita en la model card.
+- Riesgo de alucinación: al ser un modelo de relleno de máscaras y clasificación, el riesgo se manifiesta como predicciones erróneas o etiquetas incorrectas, no como texto inventado; conviene validar en producción con datos propios.
+- Aunque la licencia es MIT y permite uso comercial, el modelo base mmBERT-base y los datasets de origen pueden tener condiciones propias que conviene revisar antes de un despliegue comercial.
+- El repositorio cambió de nombre (antes CaveduckAI/mmBERT-cjke-base); el identificador antiguo redirige, pero las integraciones deben actualizarse al nuevo ID.
+- No hay datos publicados sobre cuantización, latencia ni throughput de inferencia, lo que dificulta estimar costes de producción sin pruebas propias.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/CaveduckAI/mmBERT-cjke-base
-- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
-- Paper de mmBERT (referencia arXiv en los tags): https://arxiv.org/abs/2509.06888
-- Sitio del desarrollador (Warp Space Inc. / Caveduck): https://caveduck.io
+- Modelo base mmBERT-base: https://huggingface.co/jhu-clsp/mmBERT-base
+- Sitio del desarrollador (Caveduck): https://caveduck.io
+- Paper de referencia citado en los tags (arXiv:2509.06888): https://arxiv.org/abs/2509.06888
 - Dataset FineWeb2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
-- Dataset FineWeb-edu-score-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu-score-2
 - Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
+- Dataset HPLT 2.0: https://huggingface.co/datasets/HPLT/HPLT2.0_cleaned
+- Dataset DCLM-baseline: https://huggingface.co/datasets/mlfoundations/dclm-baseline-1.0
+- Dataset FineWeb-edu-score-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu-score-2

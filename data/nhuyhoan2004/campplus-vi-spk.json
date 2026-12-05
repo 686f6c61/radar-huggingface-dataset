@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "id": "nhuyhoan2004/campplus-vi-spk",
+  "slug": "nhuyhoan2004-campplus-vi-spk",
+  "author": "nhuyhoan2004",
+  "url": "https://huggingface.co/nhuyhoan2004/campplus-vi-spk",
+  "created_at": "2026-12-05T03:24:39.000Z",
+  "updated_at": "2026-12-05T03:43:40.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [
+    "vi"
+  ],
+  "tags": [
+    "pytorch",
+    "speaker-verification",
+    "speaker-embedding",
+    "speaker-diarization",
+    "campplus",
+    "3d-speaker",
+    "vi",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 28075241,
+  "storage_human": "28 MB",
+  "context_length": null,
+  "base_model": "iic/speech_campplus_sv_zh-cn_16k-common",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Vietnam-Celeb (test split, all-pairs)",
+      "metric": null,
+      "value": 9.66
+    },
+    {
+      "task": null,
+      "dataset": "VIVOS (all 65 speakers)",
+      "metric": null,
+      "value": 1.61
+    }
+  ],
+  "sources": []
+}

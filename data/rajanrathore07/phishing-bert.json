@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google",
-      "url": "https://www.google.cz/index.html",
-      "snippet": "Search the world's information, including webpages, images, videos and more. Google has many special features to help you find …"
-    },
-    {
-      "title": "Obrázky Google",
-      "url": "https://www.google.cz/imghp?hl=cs",
-      "snippet": "Obrázky Google. Nejpropracovanější vyhledávání obrázků na webu."
-    },
-    {
-      "title": "Google Books: Find, Preview, and Read Books Online.",
-      "url": "https://books.google.cz/",
-      "snippet": "Vyhledávejte knihy v úplném znění v nejucelenějším indexu na světě. Vaše knihovna"
-    },
-    {
-      "title": "Překladač Google",
-      "url": "https://translate.google.cz/details",
-      "snippet": "Odeslat zpětnou vazbu Pokud chcete vyhledat podrobnosti, zadejte text"
-    },
-    {
-      "title": "Obrázky Google",
-      "url": "https://images.google.cz/?hl=sk-CZ",
-      "snippet": "Obrázky Google. Najobsiahlejšie vyhľadávanie obrázkov na webe."
-    }
-  ]
+  "sources": []
 }

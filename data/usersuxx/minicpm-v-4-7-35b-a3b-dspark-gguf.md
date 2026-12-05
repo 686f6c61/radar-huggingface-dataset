@@ -2,88 +2,90 @@
 
 ## Resumen
 
-Este repositorio contiene una conversion a GGUF en precision BF16 del modelo borrador DSpark, perteneciente a la familia MiniCPM-V 4.7 de OpenBMB. No se trata de un modelo autonomo: DSpark es un modelo auxiliar disenado especificamente para acelerar la inferencia del modelo objetivo MiniCPM-V 4.7 35B-A3B mediante decodificacion especulativa (speculative decoding). El autor de la conversion es el usuario UserSuxx, que ha publicado unicamente los pesos convertidos, sin aportar modificaciones al modelo original.
+Este repositorio no contiene un modelo independiente, sino una conversión a GGUF del modelo borrador (draft model) DSpark que acompaña a MiniCPM-V 4.7 35B-A3B de OpenBMB. DSpark es una pieza ligera diseñada específicamente para decodificación especulativa: propone tokens candidatos que el modelo objetivo (35B-A3B) verifica en paralelo, acelerando la generación sin alterar la distribución de salida. El autor de esta conversión es el usuario UserSuxx, que la publicó por comodidad propia ante la ausencia de una versión GGUF oficial en el momento de la subida, y remite explícitamente a la versión oficial de OpenBMB.
 
-El artefacto pesa aproximadamente 779 MB segun el README (el repositorio ocupa 1,5 GB, lo que sugiere que puede incluir ficheros adicionales o que la cifra del README corresponde solo al fichero GGUF final). El modelo cuenta con 389.223.169 parametros segun los metadatos de safetensors, lo que lo situa en la categoria de modelos ligeros de borrador, coherente con su funcion de proponer tokens que el modelo grande verifica posteriormente.
+El interés práctico de este repositorio es que permite desplegar decodificación especulativa con DSpark en llama.cpp sin depender de pesos en formato safetensors ni de un stack de inferencia distinto. Se ofrecen tres cuantizaciones (BF16, Q8_0 y Q4_K_M) con tamaños de 789 MB, 425 MB y 237 MB respectivamente, lo que facilita encajar el borrador en GPUs con VRAM limitada junto al modelo objetivo.
 
-La relevancia de este repositorio es practica: permite ejecutar decodificacion especulativa con MiniCPM-V 4.7 sobre llama.cpp, reduciendo la latencia de generacion por token sin cambiar el modelo de destino. Requiere una compilacion reciente de llama.cpp con soporte para DSpark, por lo que su utilidad depende de la disponibilidad de esa funcionalidad en el runtime.
+Conviene subrayar que el dato de parámetros del repositorio (389.223.169) corresponde al borrador, no al modelo objetivo de 35B con arquitectura MoE de 3B activos. Cualquier evaluación de capacidades debe hacerse sobre MiniCPM-V 4.7 35B-A3B; este artefacto solo influye en la velocidad de inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo borrador para decodificacion especulativa) |
-| Parametros totales | 389.223.169 |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (depende del modelo objetivo MiniCPM-V 4.7 35B-A3B) |
-| Tipos de cuantizacion | BF16 (GGUF en precision BF16) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Modelo borrador para decodificación especulativa (DSpark) sobre MiniCPM-V 4.7 35B-A3B; arquitectura interna no detallada en la información disponible |
+| Parametros totales | 389.223.169 (correspondientes al borrador DSpark) |
+| Parametros activos | no disponible (el modelo objetivo MiniCPM-V 4.7 35B-A3B es MoE con 3B activos, pero este repo contiene solo el borrador) |
+| Longitud de contexto | no disponible (depende del modelo objetivo y de la configuración de llama.cpp) |
+| Tipos de cuantizacion | BF16, Q8_0, Q4_K_M |
+| Idiomas soportados | no disponible (heredados del modelo objetivo, no declarados en este repo) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo DSpark en la documentacion proporcionada. La model card unicamente describe su proposito funcional: actuar como modelo borrador (draft) dentro de un esquema de decodificacion especulativa, proponiendo secuencias de tokens candidatos que el modelo objetivo valida en paralelo. El campo `--spec-type draft-dspark` sugiere un modo de decodificacion especulativa especifico implementado en llama.cpp para esta familia de borradores.
+DSpark es un modelo borrador pensado para decodificación especulativa. En este esquema, el borrador genera de forma barata varias propuestas de tokens (hasta 4 según el ejemplo de la model card, con `--spec-draft-n-max 4`) y el modelo objetivo las valida en una sola pasada, aceptando el prefijo correcto y corrigiendo el resto. El resultado es una reducción del número de pasos de decodificación del modelo grande y, por tanto, una mejora del throughput, manteniendo la calidad de salida del modelo objetivo.
 
-Tampoco se detallan los datos de entrenamiento, el numero de tokens procesados, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO. La unica informacion tecnica sobre el proceso es la relativa a la conversion: se empleo `convert_hf_to_gguf.py` de llama.cpp partiendo de los pesos originales de `openbmb/MiniCPM-V-4.7-35B-A3B-DSpark`, con `--target-model-dir` apuntando a la configuracion y el tokenizer del modelo MiniCPM-V 4.7 35B-A3B, y salida en `--outtype bf16`.
+La model card no detalla la arquitectura interna del borrador, el volumen de datos de entrenamiento ni si se aplicaron técnicas de alineación como RLHF o DPO. Sí se indica el procedimiento de conversión: se usó `convert_hf_to_gguf.py` de llama.cpp con `--target-model-dir` apuntando a la configuración y el tokenizer de MiniCPM-V 4.7 35B-A3B, lo que sugiere que el borrador comparte vocabulario y configuración con el modelo objetivo. Las versiones cuantizadas se generaron con `llama-quantize`.
+
+Un detalle técnico relevante es que DSpark mantiene su propia caché KV además de la del modelo objetivo, lo que incrementa el consumo de memoria a medida que crece el contexto. La model card recomienda cuantizar esa caché del borrador (`--cache-type-k-draft q8_0` y `--cache-type-v-draft q8_0`) para mitigarlo.
 
 ## Capacidades
 
-- Generacion de tokens candidatos para decodificacion especulativa: su funcion principal es proponer continuaciones que el modelo objetivo verifica, acelerando la generacion.
-- No es un modelo autonomo: no esta disenado para generar texto de forma independiente ni para tareas de razonamiento, codigo o matematicas por si mismo.
-- Dependencia del modelo objetivo: requiere emparejarse con una GGUF compatible de MiniCPM-V 4.7 35B-A3B.
-- No se documentan capacidades de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingues especificas.
-- No se documenta soporte de vision, audio ni modos de pensamiento (thinking mode) en este artefacto concreto.
+- Aceleración de inferencia mediante decodificación especulativa en llama.cpp, con el tipo `draft-dspark`.
+- Generación de propuestas de tokens para validación por el modelo objetivo; no produce salida final por sí mismo.
+- Compatible con las capacidades del modelo objetivo (MiniCPM-V 4.7 35B-A3B), incluidas las multimodales, aunque este repositorio no las implementa ni las documenta.
+- Integración con `llama-server` y el ecosistema llama.cpp.
+- Soporte de cuantización de la caché KV del borrador para reducir VRAM.
+- No es un modelo autónomo: no soporta tool calling, agentes ni razonamiento multi-paso por sí mismo.
 
 ## Casos de uso
 
-- Aceleracion de inferencia en produccion: desplegar MiniCPM-V 4.7 35B-A3B con DSpark como borrador reduce el numero de pasos secuenciales del modelo grande, lo que disminuye la latencia por token en servicios de generacion.
-- Servidores de chat de baja latencia: en un `llama-server` con `--model-draft` apuntando a este GGUF, se puede servir un asistente conversacional con tiempos de respuesta mas bajos, especialmente util en interacciones multi-turno.
-- Despliegue en hardware limitado: al reducir el coste computacional por token generado, permite mantener tasas de throughput aceptables en GPUs de gama media donde el modelo de 35B por si solo seria lento.
-- Procesamiento por lotes con restriccion de latencia: tareas de resumen o generacion por lotes donde el tiempo total es critico se benefician de un mayor throughput agregado.
-- Evaluacion comparativa de decodificacion especulativa: investigadores que miden el factor de aceleracion (speedup) de DSpark frente a otros borradores pueden usar este GGUF como configuracion de referencia en llama.cpp.
-- Pruebas de pipelines con llama.cpp: permite validar integraciones (`--spec-draft-n-max`, `--spec-draft-ngl`) antes de escalar a un despliegue mayor.
+- Despliegue de MiniCPM-V 4.7 35B-A3B en llama.cpp con latencia reducida: se carga el modelo objetivo junto con el borrador DSpark y se activa `--spec-type draft-dspark`, obteniendo más tokens por segundo en el mismo hardware.
+- Servidores de inferencia con VRAM ajustada: la cuantización Q4_K_M (237 MB) permite añadir el borrador a configuraciones donde el modelo objetivo ya consume casi toda la memoria disponible.
+- Aplicaciones interactivas de chat o asistencia con el modelo objetivo: la decodificación especulativa reduce el tiempo hasta el primer token completado en respuestas largas, mejorando la percepción de fluidez.
+- Procesamiento por lotes de documentos con MiniCPM-V 4.7: el aumento de throughput del borrador reduce el coste por documento en pipelines de extracción o resumen.
+- Evaluación comparativa de técnicas de aceleración: sirve como referencia para medir la ganancia real de DSpark frente a decodificación estándar en un hardware concreto.
+- Entornos de investigación que necesitan reproducir el stack oficial de OpenBMB en formato GGUF sin acceso a safetensors o a frameworks alternativos.
+- Prototipado rápido en estaciones de trabajo con una sola GPU consumer, usando Q8_0 para el borrador y una cuantización del modelo objetivo que quepa en VRAM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de aceptación de tokens, speedup ni latencia; solo indica que el borrador acelera la inferencia y que conviene probar el impacto de `q4_0` en la caché del borrador.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el modelo borrador: aproximadamente 0,8 GB en BF16 (779 MB de pesos), mas el espacio de cache KV asociado a la decodificacion especulativa.
-- VRAM total necesaria: la del modelo objetivo (MiniCPM-V 4.7 35B-A3B) mas la del borrador; el requisito dominante es el del modelo grande, no este GGUF.
-- GPU recomendadas: no disponible. Al ser un modelo auxiliar, la GPU debe elegirse segun el modelo objetivo.
-- Compatibilidad con GPU de consumo: el borrador en si cabe en cualquier GPU con algo menos de 1 GB libre; la viabilidad global depende del modelo de 35B.
-- Opciones de despliegue: llama.cpp / `llama-server` con soporte de decodificacion especulativa DSpark. No se documenta soporte en vLLM, TGI, Ollama ni otros runtimes.
-- Parametros de ejemplo proporcionados: `--spec-type draft-dspark`, `--spec-draft-n-max 4`, `--spec-draft-ngl all`.
-- Latencia y throughput estimados: no disponible. No se documenta el factor de aceleracion alcanzado.
+- VRAM del borrador: 789 MB en BF16, 425 MB en Q8_0 y 237 MB en Q4_K_M, a los que se suma la caché KV propia del borrador (cuantizable a q8_0 o q4_0).
+- VRAM total: la del modelo objetivo MiniCPM-V 4.7 35B-A3B (no especificada en este repositorio) más la del borrador y su caché.
+- GPU recomendadas: no disponibles para el borrador; el modelo objetivo, por su tamaño, requiere GPUs de datacenter (A100, H100) o configuraciones multi-GPU. El borrador en Q4_K_M es lo bastante pequeño para caber en cualquier GPU consumer moderna junto al modelo objetivo si este se cuantiza adecuadamente.
+- Despliegue: llama.cpp con soporte reciente de DSpark (`llama-server` con `--model-draft`, `--spec-type draft-dspark`, `--spec-draft-n-max`, `--spec-draft-ngl`). No se documenta soporte en vLLM, TGI u Ollama.
+- Latencia y throughput: no disponibles; dependen del hardware, de la cuantización del modelo objetivo y de la tasa de aceptación del borrador.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de alternativas comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable con otros modelos borradores (por ejemplo, enfoques tipo EAGLE o Medusa) ni con otras conversiones GGUF de DSpark.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Datos de rendimiento |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| UserSuxx/MiniCPM-V-4.7-35B-A3B-DSpark-GGUF | 389.223.169 | no disponible | Apache 2.0 | GGUF | no disponible |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| DSpark GGUF (este repo) | Borrador especulativo | 389 M | no disponible | Apache 2.0 | GGUF en HF (no oficial) |
+| MiniCPM-V 4.7 35B-A3B DSpark GGUF oficial | Borrador especulativo | no disponible | no disponible | Apache 2.0 | GGUF en HF (OpenBMB) |
+| MiniCPM-V 4.7 35B-A3B | Modelo objetivo multimodal MoE | 35B totales, 3B activos | no disponible | Apache 2.0 | safetensors y GGUF en HF |
+
+La alternativa directa es la conversión oficial de OpenBMB, que el propio autor recomienda. No se dispone de datos de rendimiento para comparar la calidad de esta conversión frente a la oficial.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: ejecutarlo sin el modelo objetivo MiniCPM-V 4.7 35B-A3B no produce resultados utiles.
-- Requiere una compilacion reciente de llama.cpp con soporte especifico para el tipo de decodificacion `draft-dspark`; versiones sin ese soporte no podran cargarlo.
-- La model card indica que se debe usar preferentemente la version BF16 y que el contexto y el offloading a GPU deben ajustarse al hardware disponible.
-- El repositorio registra 0 descargas y 0 "likes", por lo que no hay validacion de la comunidad ni evidencia publica de su correcto funcionamiento.
-- Discrepancia de tamano: el repositorio ocupa 1,5 GB, mientras que el README indica que el GGUF resultante pesa aproximadamente 779 MB; conviene verificar el contenido real del repositorio.
-- La fecha de creacion del repositorio (2026-10-13) y la existencia del modelo base deben verificarse antes de cualquier uso en produccion.
-- Riesgo de alucinacion, sesgos y limitaciones idiomaticas: no documentados en la informacion disponible y, en cualquier caso, atribuibles al modelo objetivo, no al borrador.
-- Licencia Apache 2.0: permite uso comercial, pero el autor de la conversion no aporta garantias sobre el modelo original de OpenBMB; conviene revisar la licencia del modelo base.
+- No es un modelo autónomo: sin el modelo objetivo MiniCPM-V 4.7 35B-A3B no genera respuestas válidas.
+- Conversión no oficial: el autor recomienda usar la versión de OpenBMB; pueden existir diferencias de metadatos o de compatibilidad con versiones futuras de llama.cpp.
+- Requiere una build reciente de llama.cpp con soporte de DSpark; versiones anteriores no reconocerán `--spec-type draft-dspark`.
+- La caché KV del borrador consume memoria adicional a contextos largos; sin cuantizarla, el ahorro de VRAM frente a no usar borrador se reduce.
+- El impacto de cuantizar la caché del borrador a `q4_0` no está medido según la propia model card.
+- Sin datos de benchmarks, no se puede garantizar una ganancia de velocidad concreta en un hardware dado; conviene medirla.
+- Licencia Apache 2.0 permite uso comercial, pero se heredan las limitaciones y sesgos del modelo objetivo, no documentados aquí.
+- Idiomas soportados no declarados en este repositorio; deben consultarse en la model card de MiniCPM-V 4.7 35B-A3B.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/UserSuxx/MiniCPM-V-4.7-35B-A3B-DSpark-GGUF
-- Modelo base (DSpark): https://huggingface.co/openbmb/MiniCPM-V-4.7-35B-A3B-DSpark
-- Modelo objetivo (MiniCPM-V 4.7 35B-A3B): https://huggingface.co/openbmb/MiniCPM-V-4.7-35B-A3B
-- Coleccion MiniCPM-V 4.7 en Hugging Face: https://huggingface.co/collections/openbmb/minicpm-v-47
-- Perfil del autor de la conversion: https://huggingface.co/UserSuxx
-- Repositorio de llama.cpp (runtime requerido): https://github.com/ggml-org/llama.cpp
+- Repositorio Hugging Face: https://huggingface.co/UserSuxx/MiniCPM-V-4.7-35B-A3B-DSpark-GGUF
+- Modelo base (OpenBMB): https://huggingface.co/openbmb/MiniCPM-V-4.7-35B-A3B-DSpark
+- GGUF oficial recomendado: https://huggingface.co/openbmb/MiniCPM-V-4.7-35B-A3B-DSpark-gguf
+- Modelo objetivo: https://huggingface.co/openbmb/MiniCPM-V-4.7-35B-A3B
+- Colección MiniCPM-V 4.7: https://huggingface.co/collections/openbmb/minicpm-v-47
+- llama.cpp: https://github.com/ggml-org/llama.cpp

@@ -2,87 +2,80 @@
 
 ## Resumen
 
-`silvann_tq_D8E4_qwen3.5_122b_a10b` es un empaquetado cuantizado del modelo Qwen/Qwen3.5-122B-A10B, un transformer de tipo mezcla de expertos (MoE) desarrollado por el equipo Qwen. El repositorio, publicado por el usuario eval-apply, no modifica los pesos originales en su esencia: solo cambia como se almacenan, aplicando una politica de cuantizacion mixta (8 bits en capas densas, 4 bits en expertos enrutados) mediante el codec TurboQuant. El resultado comprime 233 GiB de pesos en bruto hasta 62,8 GiB.
+silvann_tq_D8E4_qwen3.5_122b_a10b es una reempaquetación cuantizada del modelo Qwen/Qwen3.5-122B-A10B, publicada por el usuario eval-apply. No se trata de un modelo nuevo ni de un fine-tuning: los pesos son los del modelo original de Qwen, pero almacenados en el formato propietario `silvann-packed-v3` del motor SiLVANN (el intérprete GPU de Eval-Apply y su librería de redes neuronales). El objetivo es hacer viable la inferencia de un modelo de 122.000 millones de parámetros totales en una GPU de consumo de 12 GB.
 
-La relevancia de este empaquetado reside en su objetivo de despliegue: está disenado para ejecutarse en una tarjeta grafica de 12 GB de VRAM. La tarjeta mantiene las matrices de capas (unos 4,3 GiB), la cabeza de salida (0,7 GiB) y la cache de conversacion, mientras que los 54 GiB de expertos se ejecutan en CPU desde RAM o desde disco a traves de la cache propia del motor SiLVANN. Esto permite servir un modelo de 122B parametros totales en hardware de consumo, a costa de depender de un runtime especifico.
+La política de cuantización es mixta y se resume en el sufijo D8E4: las matrices de los expertos enrutados se guardan a 4 bits por peso mediante TurboQuant con escala por fila, mientras que las proyecciones de atención y DeltaNet, el experto compartido, el embedding y la cabeza de salida se guardan a 8 bits, cada una rotada a lo largo de su eje de entrada con una rotación bloqueada de Hadamard y signos. Normas, router y tensores pequeños se conservan sin pérdida. El resultado comprime 233 GiB de pesos crudos en 62,8 GiB.
 
-El formato propietario `silvann-packed-v3` no es compatible con `transformers`; requiere SiLVANN v0.18.0 o superior. El tokenizador, la plantilla de chat y las configuraciones son las del modelo original, y la licencia Apache 2.0 se mantiene.
+La relevancia práctica es la estrategia de reparto: la tarjeta retiene las matrices de capa (unos 4,3 GiB), la cabeza (0,7 GiB) y la caché de la conversación, el embedding se lee desde RAM y los aproximadamente 54 GiB de expertos se ejecutan en CPU, desde RAM o desde disco mediante la caché del propio motor. El repositorio ocupa 132,7 GB y requiere SiLVANN v0.18.0 o superior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con proyecciones de atencion y DeltaNet; capa de prediccion multi-token en la capa 0 |
-| Parametros totales | 122B (heredados del modelo base) |
+| Arquitectura | MoE basada en transformer con proyecciones DeltaNet y capa de predicción multi-token (según model card); detalles completos del modelo base no disponibles |
+| Parametros totales | 122B (heredados del modelo base Qwen3.5-122B-A10B) |
 | Parametros activos | 10B (heredados del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Mixta: 8 bits en capas densas (atencion, DeltaNet, experto compartido, embedding y cabeza), 4 bits en expertos enrutados (TurboQuant con escala por fila); normas, router y tensores pequenos sin perdida |
+| Tipos de cuantizacion | Mixta: expertos enrutados a 4 bits (TurboQuant, escala por fila); atención, DeltaNet, experto compartido, embedding y cabeza a 8 bits; normas, router y tensores pequeños sin pérdida |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `silvann-packed-v3` (pack.json, layers/NNN/, global.pkl); no compatible con safetensors ni GGUF |
+| Formato de pesos | `silvann-packed-v3` (pack.json, layers/NNN/, global.pkl); no compatible con transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de 122B parametros totales con 10B activos por token, que combina capas de atencion con proyecciones DeltaNet (una variante de atencion lineal) y una capa de prediccion multi-token en la capa 0. El repositorio no aporta informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; esos datos corresponden al modelo original de Qwen y no se detallan aqui.
+El modelo base es un MoE de Qwen con 122B parámetros totales y 10B activos por token. La model card del reempaquetado menciona proyecciones de atención y DeltaNet, un experto compartido, expertos enrutados y una capa de predicción multi-token en la capa 0, lo que apunta a una arquitectura híbrida con componentes de atención lineal. No se proporcionan datos sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF/DPO) del modelo original.
 
-La innovacion tecnica de este empaquetado es el codec TurboQuant: cada matriz se rota a lo largo de su eje de entrada con una rotacion bloqueada de Hadamard y signos antes de cuantizarse, y los expertos enrutados se almacenan como registros individuales alineados con las ranuras del motor. Esto permite que un experto leido desde disco sea una sola lectura, lo que segun el autor produjo una mejora del 15% en velocidad de respuesta desde un array NVMe frente a empaquetados anteriores. La politica de anchos es `D8E4`: denso a 8 bits, expertos a 4 bits.
+La innovación de este repositorio es exclusivamente de almacenamiento y ejecución. Cada experto enrutado se guarda como un registro independiente, dispuesto como lo espera el slot del motor, de modo que un experto leído desde disco requiere una sola lectura; según el autor, esa disposición permitió que el modelo de 122B respondiera un 15 % más rápido desde un array NVMe que con los packs anteriores, que apilaban los expertos por tensor y leían cada experto en cuatro piezas. Las rotaciones de Hadamard y signos por bloques se aplican sobre el eje de entrada de cada matriz para facilitar la cuantización. El tokenizador, la plantilla de chat y las configuraciones son los del modelo original.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, heredados del modelo base Qwen3.5-122B-A10B.
-- Capacidades de codigo y matematicas propias del modelo original (no se detallan resultados concretos).
-- Vision: el paquete incluye una torre de vision en `global.pkl`, por lo que el modelo conserva la capacidad multimodal del base.
-- Prediccion multi-token mediante la capa adicional de la capa 0, que puede habilitar decodificacion especulativa.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible para este empaquetado.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Capacidades multilingues: no disponibles.
+- Generación de texto y razonamiento heredados del modelo base Qwen3.5-122B-A10B; la model card no detalla capacidades específicas más allá de la arquitectura.
+- Procesamiento de visión: el paquete `global.pkl` incluye la torre de visión, por lo que el modelo conserva la modalidad visual del original.
+- Predicción multi-token: la capa correspondiente se conserva a 8 bits en la capa 0.
+- Ejecución con expertos en CPU: el motor descarga los expertos enrutados a RAM o disco mientras la GPU mantiene las matrices densas.
+- Soporte de tool calling, agentes, modo thinking o capacidades multilingües: no disponible en la información proporcionada; deben consultarse en la model card del modelo base.
 
 ## Casos de uso
 
-- Inferencia de un modelo de 122B en una estacion de trabajo con GPU de 12 GB: la tarjeta aloja capas densas, cabeza y cache, y los expertos se sirven desde RAM o disco mediante la cache de SiLVANN. Adecuado para prototipado y evaluacion local sin acceso a clusters.
-- Evaluacion comparativa de cuantizacion: util para medir la perdida de calidad de una politica D8E4 frente a alternativas como D4E4 del mismo autor, manteniendo el resto de variables constante.
-- Servicio de chat multi-turno con contexto largo: el diseno mantiene la cache de conversacion en VRAM y delega los expertos a CPU, lo que permite sostener sesiones interactivas en hardware modesto.
-- Procesamiento por lotes en servidores con mucha RAM y NVMe: los 54 GiB de expertos pueden residir en memoria o leerse desde un array de discos, lo que encaja en pipelines de generacion masiva donde la latencia no es critica.
-- Tareas multimodales ligeras: al conservar la torre de vision a 8 bits, puede emplearse para descripcion de imagenes o respuesta a preguntas visuales en entornos con GPU limitada.
-- Investigacion sobre formatos de pesos y motores de inferencia: el formato `silvann-packed-v3` y su politica de anchos por tensor sirven como caso de estudio de empaquetado orientado a memoria heterogenea (VRAM + RAM + disco).
+- Inferencia de un MoE de 122B en estaciones de trabajo con GPU de 12 GB: el reparto entre GPU (matrices densas y caché), RAM (embedding y expertos) y disco (expertos bajo demanda) permite ejecutar el modelo en hardware que de otro modo no podría albergarlo.
+- Despliegue en servidores con NVMe y CPU de muchos núcleos: la lectura de un experto como registro único reduce la latencia de carga desde disco, lo que encaja en entornos donde el almacenamiento rápido sustituye a la VRAM.
+- Experimentación e investigación con modelos de gran escala: permite estudiar el comportamiento de un MoE de 122B/10B activos sin clúster de GPUs de gama alta.
+- Evaluación comparativa de técnicas de cuantización: la política D8E4 con rotaciones de Hadamard sirve para medir la degradación de calidad frente a los pesos originales en tareas de razonamiento y generación.
+- Prototipado de asistentes con capacidad visual: la torre de visión incluida en el paquete permite probar flujos multimodal en hardware modesto.
+- Archivado y distribución comprimida del modelo: los 62,8 GiB empaquetados frente a los 233 GiB crudos facilitan el almacenamiento y la transferencia del modelo en entornos internos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento aportado por el autor es una mejora del 15% en velocidad de respuesta al leer expertos desde un array NVMe con SiLVANN v0.18.0 frente a empaquetados anteriores, sin cifras absolutas de latencia o throughput.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento aportado por el autor es que la disposición por registros de los expertos mejoró un 15 % el tiempo de respuesta del modelo de 122B al leer desde un array NVMe, en comparación con los packs anteriores.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 12 GB para capas densas (4,3 GiB), cabeza (0,7 GiB) y cache de conversacion; el embedding se lee desde RAM.
-- Memoria del sistema: se requieren aproximadamente 54 GiB para los expertos enrutados si se mantienen en RAM, o espacio en disco NVMe con la cache del motor si se leen bajo demanda.
-- GPU recomendadas: el autor indica una tarjeta de 12 GB como objetivo; no se especifican modelos concretos (RTX 3060, RTX 4070, etc.).
-- Cabe en GPU de consumo: si, en tarjetas de 12 GB o mas, siempre que se acepte el reparto CPU/disco de los expertos.
-- Opciones de despliegue: exclusivamente el runtime SiLVANN v0.18.0 o superior; no es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles salvo la mejora relativa del 15% mencionada.
+- VRAM: unos 4,3 GiB para las matrices de capa más 0,7 GiB para la cabeza, además de la caché de conversación; el autor lo dimensiona para una tarjeta de 12 GB.
+- Memoria del sistema: los expertos enrutados suman aproximadamente 54 GiB y se ejecutan en CPU desde RAM o desde disco.
+- Almacenamiento: el repositorio ocupa 132,7 GB; se recomienda NVMe para la lectura de expertos desde disco.
+- GPU: cualquier GPU con al menos 12 GB de VRAM que soporte el motor SiLVANN; no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
+- Despliegue: exclusivamente mediante SiLVANN v0.18.0 o superior; no es compatible con transformers, vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles, salvo la mejora relativa del 15 % en lectura de expertos desde NVMe.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Runtime |
-|---|---|---|---|---|---|
-| silvann_tq_D8E4_qwen3.5_122b_a10b | 122B totales / 10B activos | no disponible | D8E4 (8/4 bits) | Apache 2.0 | SiLVANN |
-| silvann_tq_D4E4_qwen3.5_122b_a10b | 122B totales / 10B activos | no disponible | D4E4 (4 bits en todas las capas) | Apache 2.0 | SiLVANN |
-| Qwen/Qwen3.5-122B-A10B | 122B totales / 10B activos | no disponible | Sin cuantizar (BF16/FP16) | Apache 2.0 | transformers y otros |
-
-El empaquetado D4E4 del mismo autor reduce aun mas el peso al aplicar 4 bits a todas las matrices, incluida la atencion y el experto compartido, a costa de mayor perdida de precision. El modelo base sin cuantizar ofrece la referencia de calidad pero requiere hardware muy superior al objetivo de 12 GB.
+| Modelo | Parametros | Activos | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| silvann_tq_D8E4_qwen3.5_122b_a10b | 122B | 10B | no disponible | silvann-packed-v3 | Apache 2.0 | Requiere SiLVANN; expertos en CPU |
+| Qwen/Qwen3.5-122B-A10B | 122B | 10B | no disponible | safetensors (presumible) | Apache 2.0 | Modelo original; requiere hardware de gama alta |
+| Otras cuantizaciones del mismo base | 122B | 10B | no disponible | no disponible | Apache 2.0 | No se dispone de información sobre alternativas publicadas |
 
 ## Limitaciones y advertencias
 
-- Dependencia total del runtime SiLVANN: el formato `silvann-packed-v3` no se puede cargar con `transformers`, vLLM, llama.cpp ni otras herramientas estandar.
-- Rendimiento condicionado por el almacenamiento: con los expertos en disco, la latencia depende de la velocidad del NVMe y de la cache del motor.
-- Perdida de calidad por cuantizacion: los expertos a 4 bits y las capas densas a 8 bits introducen degradacion frente al modelo original, no cuantificada en la informacion disponible.
-- Riesgo de alucinacion: inherente al modelo base; no se aportan evaluaciones especificas de este empaquetado.
-- Sesgos: no documentados en la informacion disponible; se heredan los del modelo base.
-- Idiomas y contexto: no se especifican en la ficha del repositorio.
-- Licencia Apache 2.0: permite uso comercial, pero el autor recuerda que todo el credito del modelo corresponde al equipo Qwen y que este repositorio solo cambia el almacenamiento de los pesos.
-- Repositorio con muy poca traccion (85 descargas, 0 likes) y sin validacion de la comunidad; conviene verificar la integridad de los pesos antes de usarlo en produccion.
+- Dependencia total del motor SiLVANN: los pesos no se pueden cargar con transformers ni con las herramientas habituales de inferencia.
+- La cuantización a 4 bits de los expertos puede degradar la calidad frente al modelo original; el autor no publica evaluaciones de calidad.
+- El rendimiento depende críticamente del ancho de banda de RAM y disco: con expertos en CPU, la latencia será muy superior a la de una ejecución íntegra en GPU.
+- El repositorio tiene 166 descargas y 0 likes, sin validación comunitaria documentada.
+- Sesgos, riesgo de alucinación y limitaciones idiomáticas: no disponibles en la información proporcionada; deben evaluarse sobre el modelo base.
+- Licencia Apache 2.0 heredada del modelo original, que permite uso comercial; el autor declara que todo el crédito del modelo pertenece al equipo de Qwen.
+- La model card no detalla la longitud de contexto soportada ni los idiomas, lo que impide garantizar su comportamiento en produccion sin pruebas previas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/eval-apply/silvann_tq_D8E4_qwen3.5_122b_a10b
-- Variante D4E4 del mismo autor: https://huggingface.co/eval-apply/Qwen3.5-122B-A10B_silvann_tq_D4E4
-- Repositorio alternativo del empaquetado: https://huggingface.co/eval-apply/Qwen3.5-122B-A10B_silvann_tq_D8E4
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-122B-A10B

@@ -2,89 +2,86 @@
 
 ## Resumen
 
-Hy4-flash-exl3 es una colección de cuantizaciones EXL3 del modelo multimodal Hy4-flash, desarrollado originalmente por Tencent. El autor de la cuantización es turboderp, creador del motor de inferencia ExLlamaV3, y el repositorio se publica como artefacto derivado del modelo base `tencent/Hy4-flash` con relación `quantized`. El pipeline declarado es `image-text-to-text`, lo que indica que el modelo base acepta entradas de imagen y texto y genera texto.
+Hy4-flash-exl3 es una colección de cuantizaciones EXL3 del modelo Hy4-flash de Tencent, publicadas por turboderp (el desarrollador de ExLlamaV2/V3). No se trata de un modelo entrenado desde cero, sino de una redistribución en formato EXL3 que reduce el peso original para hacerlo desplegable en GPUs consumer y en configuraciones de memoria limitada. El modelo base, Hy4-flash, es un modelo multimodal de tipo image-text-to-text, es decir, acepta entradas de imagen y texto y genera texto.
 
-El interés de esta ficha radica en que ofrece versiones de muy baja precisión (desde 2,00 bits por peso) pensadas para ejecutar un modelo multimodal de gran tamaño en hardware con VRAM limitada. Las cuantizaciones EXL3 están diseñadas específicamente para ExLlamaV3, por lo que su uso está restringido a ese motor de inferencia y no son compatibles con llama.cpp, Ollama, vLLM ni TGI.
+El repositorio ofrece cinco niveles de cuantización SC (single-column, presumiblemente) con ratios de 2,00, 2,50, 3,00, 3,50 y 4,00 bits por peso (bpw), lo que permite elegir el compromiso entre calidad y huella de memoria. El tamaño total del repositorio es de 384,4 GB, lo que refleja el peso agregado de todas las variantes incluidas, no el tamaño de una sola. La licencia es la tencent-hy-license, heredada del modelo base, y debe revisarse antes de cualquier uso comercial.
 
-La información pública disponible sobre esta publicación es muy escasa: no se declaran idiomas soportados, no hay datos de benchmarks en la model card y el número de descargas y likes es cero en el momento de la consulta. Los detalles de arquitectura, parámetros y contexto deben atribuirse al modelo base de Tencent, no a esta cuantización, y no están incluidos en la información proporcionada.
+La relevancia de esta ficha radica en que permite evaluar rápidamente si el modelo es desplegable en el hardware disponible, ya que la cuantización EXL3 requiere ExLlamaV3 v1.6.8 o la rama `dev`, y el soporte de Hy4 en llama.cpp no estaba integrado en el momento de la publicación (diciembre de 2026). No se dispone de información sobre arquitectura interna, número de parámetros ni longitud de contexto en la información proporcionada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (definida en `tencent/Hy4-flash`) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | no disponible (modelo base multimodal image-text-to-text) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | EXL3 en 2,00, 2,50, 3,00, 3,50 y 4,00 bits por peso (ramas `sc_*bpw`) |
+| Tipos de cuantizacion | EXL3 SC en 2,00, 2,50, 3,00, 3,50 y 4,00 bits por peso |
 | Idiomas soportados | no disponible |
-| Licencia | tencent-hy-license (heredada del modelo base) |
+| Licencia | tencent-hy-license (other) |
 | Formato de pesos | EXL3 (requiere ExLlamaV3 v1.6.8 o rama `dev`) |
 
 ## Arquitectura y entrenamiento
 
-Esta publicación no entrena ningún modelo: es una cuantización del modelo base `tencent/Hy4-flash`. La técnica aplicada es EXL3, el formato de cuantización propio de ExLlamaV3, que combina cuantización de pesos con corrección de errores y ofrece variantes "SC" (single-column / scale-corrected según la nomenclatura del autor) a distintos niveles de bits por peso. La model card incluye gráficas de calidad (`qb_kld` y `qb_ppl`) que comparan la perplejidad y la divergencia KL frente a la cuantización, pero no se proporcionan los valores numéricos en el texto.
+No se dispone de información sobre la arquitectura interna del modelo base Hy4-flash en los datos proporcionados. Se sabe que el pipeline es image-text-to-text, lo que implica un codificador visual acoplado a un modelo de lenguaje, pero no se detalla si se trata de un transformer denso, un MoE o una arquitectura híbrida. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
 
-No se dispone de información sobre la arquitectura interna del modelo base (tipo de transformer, si es denso o MoE, número de tokens de entrenamiento, composición del dataset, uso de RLHF o DPO, ni innovaciones como decodificación especulativa o atención lineal) en la documentación proporcionada. Cualquier afirmación al respecto requeriría consultar la model card de `tencent/Hy4-flash`.
+La innovación técnica destacable de esta publicación no está en el entrenamiento, sino en la cuantización: el formato EXL3 de ExLlamaV3 permite comprimir los pesos a ratios muy bajos (desde 2,00 bpw) manteniendo, según las gráficas incluidas en la model card, una perplejidad y una divergencia KL razonables frente al modelo sin cuantizar. La model card incluye gráficas de `qb_kld` y `qb_ppl` que comparan la calidad de cada nivel de cuantización, aunque no se aportan los valores numéricos en el texto.
 
 ## Capacidades
 
-- Generación de texto a partir de entradas multimodales (imagen y texto), según el pipeline `image-text-to-text` declarado.
-- Procesamiento de imágenes junto con instrucciones en lenguaje natural, heredado del modelo base.
-- El resto de capacidades (razonamiento multi-paso, tool calling, agentes, modo thinking, audio, multilingüismo) no están documentadas en esta publicación y deben verificarse en la model card del modelo base.
-- La cuantización EXL3 preserva las capacidades del modelo original en la medida en que la pérdida de precisión sea aceptable; las gráficas de perplejidad y KLD sugieren que el autor midió esa degradación, pero no se publican cifras.
+- Generación de texto a partir de entradas multimodales (imagen y texto), según el pipeline image-text-to-text.
+- Procesamiento de imágenes junto con instrucciones en lenguaje natural (capacidad inferida del pipeline, no detallada en la model card).
+- Generación de texto general y conversación multi-turno (capacidad esperada de un modelo de lenguaje, no confirmada explícitamente en la información disponible).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible (los idiomas no están listados).
+- Modo thinking, visión, audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Despliegue de un modelo multimodal en GPU de consumo: las variantes de 2,00 y 2,50 bpw reducen drásticamente la huella de VRAM y permiten probar el modelo en tarjetas de 24 GB o menos, siempre que el tamaño real del modelo base lo permita.
-- Prototipado rápido de aplicaciones imagen-texto: usar la variante de 4,00 bpw para obtener la mayor fidelidad posible dentro de EXL3 antes de decidir si merece la pena servir el modelo en precisión completa.
-- Evaluación comparativa de cuantizaciones: las cinco ramas permiten medir el impacto de la precisión en tareas concretas (descripción de imágenes, VQA, OCR) usando las gráficas de KLD y perplejidad como referencia inicial.
-- Inferencia local en estaciones de trabajo con una sola GPU: ExLlamaV3 está optimizado para GPUs NVIDIA consumer y de gama alta, lo que encaja con entornos de investigación sin clúster.
-- Generación de descripciones y etiquetado de imágenes a pequeña escala: pipelines internos donde el coste por token importa y se prefiere hardware propio a APIs externas.
-- Experimentación académica con modelos multimodales cuantizados: permite reproducir experimentos con requisitos de VRAM reducidos y comparar frente a otras técnicas de cuantización (GPTQ, AWQ, GGUF) en el mismo hardware.
+- Despliegue en GPUs consumer: la cuantización a 2,00-4,00 bpw permite cargar el modelo en tarjetas con VRAM limitada, algo inviable con los pesos originales. Se usaría con ExLlamaV3 para inferencia local de un modelo multimodal.
+- Evaluación comparativa de cuantizaciones: las gráficas de perplejidad y KL permiten a un investigador elegir el nivel de bpw que mejor equilibra calidad y memoria para su caso concreto.
+- Procesamiento de documentos con imágenes: al ser image-text-to-text, podría emplearse para extraer información de capturas, formularios o figuras, siempre que se valide la calidad del modelo base.
+- Prototipado de asistentes multimodales: útil para experimentar con entrada de imagen y texto en entornos de desarrollo antes de pasar a producción con el modelo completo.
+- Investigación sobre compresión de modelos: el repositorio sirve como referencia para estudiar el impacto de la cuantización EXL3 en un modelo multimodal de gran tamaño.
+- Pruebas de integración con ExLlamaV3: permite validar pipelines de inferencia y comparar el rendimiento de EXL3 frente a GGUF (la model card menciona una comparación con AtomicChat/Hy4-flash-GGUF).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo incluye dos gráficas (`qb_kld` y `qb_ppl`) sin valores numéricos accesibles en el texto.
+No se han publicado resultados de benchmarks en la información disponible. La model card incluye únicamente gráficas de perplejidad (`qb_ppl`) y divergencia KL (`qb_kld`) por nivel de cuantización, sin valores numéricos en el texto. El autor advierte que la comparación con GGUF debe tomarse con cautela porque el soporte de Hy4 en llama.cpp no estaba integrado en el momento de la publicación (requería el PR #32517).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con exactitud porque se desconoce el número de parámetros del modelo base. Como referencia, a 2,00 bpw un modelo de 30B ocuparía aproximadamente 7,5 GB solo en pesos, más overhead de contexto y caché KV; a 4,00 bpw, unos 15 GB.
-- GPU recomendadas: no disponibles. ExLlamaV3 funciona en GPUs NVIDIA con soporte CUDA; para modelos multimodales grandes se recomiendan A100/H100 o RTX 4090/5090 según el tamaño.
-- Cabe en GPU de consumo: probable en las variantes de 2,00-3,00 bpw si el modelo base no supera los ~30B parámetros; no confirmado.
-- Opciones de despliegue: exclusivamente ExLlamaV3 v1.6.8 o rama `dev`. No compatible con llama.cpp, Ollama, vLLM ni TGI.
+- VRAM estimada: no disponible de forma exacta, ya que no se conoce el número de parámetros. El repositorio completo ocupa 384,4 GB, pero cada variante individual es menor; a 2,00 bpw la huella sería aproximadamente la mitad que a 4,00 bpw para el mismo número de parámetros.
+- GPU recomendadas: no disponibles. Dependen del tamaño real del modelo base.
+- ¿Cabe en GPU consumer?: probablemente en configuraciones de 24 GB o más para los niveles bajos de bpw, pero no se puede confirmar sin conocer los parámetros totales.
+- Opciones de despliegue: ExLlamaV3 v1.6.8 o rama `dev` (obligatorio para EXL3). Para GGUF se menciona llama.cpp con el PR #32517, aunque el soporte no está mainlined.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Motor |
-|---|---|---|---|---|---|
-| turboderp/Hy4-flash-exl3 | no disponible | no disponible | EXL3 (2,00-4,00 bpw) | tencent-hy-license | ExLlamaV3 |
-| tencent/Hy4-flash | no disponible | no disponible | safetensors (presumible) | tencent-hy-license | Múltiples |
-| Otras cuantizaciones de Hy4-flash | no disponible | no disponible | no disponible | tencent-hy-license | no disponible |
+| Modelo | Formato | Cuantizaciones | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| turboderp/Hy4-flash-exl3 | EXL3 | 2,00-4,00 bpw | tencent-hy-license | Hugging Face |
+| AtomicChat/Hy4-flash-GGUF | GGUF | no disponible | tencent-hy-license | Hugging Face |
+| tencent/Hy4-flash (base) | safetensors (presumiblemente) | sin cuantizar | tencent-hy-license | Hugging Face |
 
-No se dispone de información sobre cuantizaciones alternativas del mismo modelo base ni de modelos comparables de otros autores en la documentación proporcionada.
+No se dispone de datos de rendimiento para comparar objetivamente estas variantes. La comparación se limita al formato, la licencia y la disponibilidad.
 
 ## Limitaciones y advertencias
 
-- La licencia `tencent-hy-license` es distinta de las licencias open source estándar; es imprescindible revisar sus términos antes de cualquier uso comercial, ya que puede imponer restricciones adicionales.
-- Las cuantizaciones a 2,00 y 2,50 bpw introducen degradación medible en perplejidad y KLD; para tareas sensibles a la precisión (OCR fino, razonamiento matemático) conviene usar 3,50 o 4,00 bpw.
-- Dependencia estricta de ExLlamaV3 v1.6.8 o la rama `dev`: no hay compatibilidad con otros motores, lo que limita la portabilidad y el despliegue en producción.
-- No se documentan idiomas soportados; el rendimiento en castellano no está verificado.
-- Riesgo de alucinación inherente a los modelos generativos, no cuantificado en esta publicación.
-- Sesgos del modelo base no documentados en esta model card; deben consultarse en la del modelo original.
-- El repositorio tiene cero descargas y cero likes, por lo que no hay evidencia de uso en producción ni informes de la comunidad.
-- La fecha de creación (2026-11-25) es posterior a la fecha habitual de consulta; verificar que el repositorio sigue disponible.
+- La licencia tencent-hy-license es de tipo "other" y debe revisarse antes de cualquier uso comercial; no se detallan sus restricciones en la información proporcionada.
+- El soporte de Hy4 en llama.cpp no estaba integrado en el momento de la publicación, por lo que la implementación GGUF puede estar incompleta y los resultados comparativos deben tomarse con cautela.
+- Requiere ExLlamaV3 v1.6.8 o la rama `dev`; versiones anteriores no cargarán los pesos EXL3.
+- No se dispone de información sobre sesgos, riesgo de alucinación, idiomas soportados ni limitaciones de contexto del modelo base.
+- Al ser una cuantización, existe una pérdida de calidad respecto al modelo original; el nivel de degradación depende del bpw elegido y debe validarse en la tarea concreta.
+- No se han publicado benchmarks que permitan verificar el rendimiento real en tareas downstream.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/turboderp/Hy4-flash-exl3
 - Modelo base: https://huggingface.co/tencent/Hy4-flash
 - Licencia: https://huggingface.co/tencent/Hy4-flash/blob/main/LICENSE
-- Rama 2,00 bpw: https://huggingface.co/turboderp/Hy4-flash-exl3/tree/sc_2.00bpw
-- Rama 2,50 bpw: https://huggingface.co/turboderp/Hy4-flash-exl3/tree/sc_3.50bpw (etiquetada como 2,50 en el texto de la model card; verificar)
-- Rama 3,00 bpw: https://huggingface.co/turboderp/Hy4-flash-exl3/tree/sc_3.00bpw
-- Rama 3,50 bpw: https://huggingface.co/turboderp/Hy4-flash-exl3/tree/sc_4.50bpw (etiquetada como 3,50 en el texto de la model card; verificar)
-- Rama 4,00 bpw: https://huggingface.co/turboderp/Hy4-flash-exl3/tree/sc_4.00bpw
-- Gráfica KLD: https://cdn-uploads.huggingface.co/production/uploads/6383dc174c48969dcf1b4fce/INtY2bTwAZkUF9mQq7yhi.png
-- Gráfica perplejidad: https://cdn-uploads.huggingface.co/production/uploads/6383dc174c48969dcf1b4fce/mbycGrIYouX0OXqjIjwNx.png
+- Variante GGUF comparada: https://huggingface.co/AtomicChat/Hy4-flash-GGUF
+- Rama de cuantización 2,00 bpw: https://huggingface.co/turboderp/Hy4-flash-exl3/tree/sc_2.00bpw
+- Rama de cuantización 4,00 bpw: https://huggingface.co/turboderp/Hy4-flash-exl3/tree/sc_4.00bpw

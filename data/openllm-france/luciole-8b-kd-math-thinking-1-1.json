@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 235,
+  "downloads_30d": 218,
   "trending_score": 0,
   "parameters": 8360209920,
   "parameters_human": "8.36B",
@@ -47,5 +47,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "OpenLLM France | Contribuez à construire à une IA française …",
+      "url": "https://openllm-france.fr/",
+      "snippet": "OpenLLM France is a research project funded by BPI France for a period of two years. Born from the OpenLLM France community – …Read more"
+    }
+  ]
 }

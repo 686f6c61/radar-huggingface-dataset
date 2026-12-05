@@ -2,92 +2,102 @@
 
 ## Resumen
 
-retogo/qwen3.5-0.8b-rag-sft-open es un ajuste supervisado (SFT) del modelo Qwen/Qwen3.5-0.8B, publicado por el usuario retogo como proyecto final del curso "LLM講座2 2026". El objetivo declarado es el entrenamiento de un modelo para tareas de generación aumentada por recuperación (RAG) sobre Wikipedia en japonés: el modelo recibe fragmentos recuperados y debe responder preguntas apoyándose en ellos. La estructura del modelo es idéntica a la del modelo base, según la propia model card.
+retogo/qwen3.5-0.8b-rag-sft-open es un ajuste fino supervisado (SFT) del modelo base Qwen/Qwen3.5-0.8B, desarrollado por el usuario retogo en el marco del curso "LLM講座2 2026" (asignatura final centrada en RAG sobre Wikipedia). El modelo está especializado en responder preguntas de tipo extractivo y multihop en japonés cuando se le proporciona contexto documental recuperado, es decir, en el patrón típico de un sistema de generación aumentada por recuperación (RAG). Con 873.438.784 parámetros reales según los pesos safetensors, es un modelo de escala muy pequeña, pensado para ejecutarse en hardware modesto.
 
-Se trata de un modelo pequeño, con 873.438.784 parámetros en formato safetensors y un repositorio de 1,8 GB, lo que lo sitúa en la franja de modelos que pueden ejecutarse en hardware de consumo. El ajuste se realizó mediante LoRA integrado (o entrenamiento completo, la model card no lo especifica con certeza) sobre la revisión 2fc06364715b967f1860aea9cf38778875588b17 de Qwen3.5-0.8B.
+La relevancia de esta ficha es doble: por un lado, documenta un caso real de ajuste fino de un modelo Qwen3.5 de 0,8B para una tarea concreta (question answering sobre Wikipedia japonesa); por otro, ilustra el ecosistema de modelos derivados que aparecen alrededor de las familias Qwen y que a menudo carecen de documentación técnica detallada. El modelo se distribuye con licencia Apache-2.0 y pesos en formato safetensors, con un repositorio de 21,0 GB que incluye los checkpoints de entrenamiento además de los pesos finales.
 
-Su relevancia es acotada: no es un modelo de propósito general ni compite en benchmarks abiertos, sino un artefacto didáctico especializado en QA extractiva y comparativa sobre pasajes de Wikipedia japonesa. Resulta útil como referencia para quien quiera reproducir un pipeline de SFT para RAG con datasets japoneses de QA (JSQuAD, JaQuAD, JEMHopQA, entre otros) y para evaluar el comportamiento de modelos de menos de mil millones de parámetros en tareas de grounding.
+La información pública disponible es escasa: no hay pipeline declarado, no se listan idiomas soportados en los metadatos y no se han publicado resultados de benchmarks. La model card está redactada en japonés y describe el proceso de entrenamiento y las fuentes de datos, pero no detalla hiperparámetros, número de tokens de entrenamiento ni configuración de LoRA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen/Qwen3.5-0.8B; la model card indica que la estructura es idéntica al modelo base) |
+| Arquitectura | Transformer decoder-only (hereda la de Qwen/Qwen3.5-0.8B; no se detalla en la model card) |
 | Parametros totales | 873.438.784 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio solo publica safetensors) |
-| Idiomas soportados | no disponibles de forma explícita; el entrenamiento se centra en japonés (datasets JSQuAD, JaQuAD, NIILC QA, JEMHopQA, auto-wiki-qa, TyDi QA) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se listan GGUF ni otras variantes) |
+| Idiomas soportados | no disponible en metadatos; el entrenamiento y los datasets son predominantemente en japones |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
+| Modelo base | Qwen/Qwen3.5-0.8B (revision 629f6d6f2a2c337637dfc74da2faa031cc991cc1) |
+| Tamano del repositorio | 21,0 GB |
+| Descargas | 219 |
+| Fecha de creacion | 2026-11-24 |
+| Ultima actualizacion | 2026-11-29 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base Qwen3.5-0.8B, un transformer decoder-only de 873 millones de parámetros. El autor no documenta cambios estructurales: el ajuste consiste en un LoRA integrado en los pesos (o, alternativamente, un entrenamiento de todos los parámetros; la model card deja ambas posibilidades abiertas) sobre la revisión 2fc06364715b967f1860aea9cf38778875588b17 del modelo base.
+El modelo conserva la estructura del modelo base Qwen/Qwen3.5-0.8B, según indica explícitamente la model card ("構造は元モデルと同一", la estructura es idéntica al modelo original). No se especifica si el ajuste se realizó mediante LoRA integrado o mediante entrenamiento de todos los parámetros; la model card menciona ambas posibilidades sin aclarar cuál se aplicó finalmente. Tampoco se detallan hiperparámetros de entrenamiento, número de épocas, tasa de aprendizaje ni número total de tokens vistos.
 
-El entrenamiento se realizó sobre una mezcla de datasets de question answering en japonés: JSQuAD y JGLUE (CC BY-SA 4.0), JaQuAD (CC BY-SA 3.0), NIILC QA (CC BY-SA 4.0), JEMHopQA (CC BY-SA 4.0), cl-nagoya/auto-wiki-qa (CC BY-SA 4.0) y TyDi QA (Apache-2.0). Además, se generaron preguntas sintéticas con el propio Qwen3.5-0.8B, concretamente preguntas que comparan fechas de nacimiento de personas en artículos de un conjunto de fragmentos distribuido (derivado de Wikipedia japonesa, CC BY-SA 4.0). El preprocesado descrito consiste en combinar cada pregunta con los resultados de búsqueda sobre los fragmentos distribuidos, darles formato de prompt de respuesta y conservar mecánicamente solo aquellas preguntas para las que la recuperación devolvía material que contenía la respuesta correcta. No se documenta el número de tokens de entrenamiento, la composición exacta del dataset ni el uso de RLHF o DPO.
+El entrenamiento se realizó sobre una mezcla de datasets de question answering en japonés: JSQuAD y JGLUE (CC BY-SA 4.0), JaQuAD (CC BY-SA 3.0), NIILC QA (CC BY-SA 4.0), JEMHopQA (CC BY-SA 4.0), cl-nagoya/auto-wiki-qa (CC BY-SA 4.0) y TyDi QA (Apache-2.0). Además, se generaron preguntas sintéticas con el propio Qwen3.5-0.8B, concretamente cuestiones que comparan fechas de nacimiento de personas en los artículos de un conjunto de chunks distribuido (derivado de Wikipedia japonesa, CC BY-SA 4.0). El proceso de curación consistió en combinar cada pregunta con los resultados de búsqueda sobre los chunks y conservar mecánicamente solo aquellas preguntas cuyo material de referencia recuperado contenía la respuesta correcta. Este filtrado convierte el entrenamiento en una tarea de lectura comprensiva condicionada al contexto recuperado, alineada con el uso en producción de un pipeline RAG.
+
+No se documenta el uso de RLHF, DPO ni otras técnicas de alineación posteriores al SFT, ni innovaciones arquitectónicas propias más allá de las heredadas del modelo base.
 
 ## Capacidades
 
-- Generación de texto y respuesta a preguntas en japonés, con especial énfasis en QA extractiva sobre pasajes recuperados (grounding en contexto).
-- Respuesta a preguntas de comparación entre entidades (por ejemplo, comparar fechas de nacimiento de personas presentes en los fragmentos), capacidad reforzada mediante el dataset sintético descrito.
-- Manejo de preguntas multi-salto de tipo JEMHopQA, orientadas a razonamiento sobre varias entidades.
-- Capacidad multilingüe potencial heredada del modelo base y de TyDi QA, aunque no se documenta el alcance real por idioma.
-- No se documenta soporte de tool calling, function calling, agentes, modo thinking, visión ni audio.
-- No se documenta decodificación especulativa ni optimizaciones de inferencia específicas.
+- Generación de texto y respuesta a preguntas extractivas en japonés sobre documentos proporcionados en el contexto.
+- Question answering multihop: el dataset JEMHopQA incluido en el entrenamiento entrena preguntas que requieren combinar información de varias entidades o pasajes.
+- Comparación de atributos entre entidades (por ejemplo, fechas de nacimiento de personas distintas) a partir de los chunks recuperados.
+- Robustez ante contexto recuperado: el filtrado de entrenamiento garantiza que el modelo ha visto ejemplos donde la respuesta está en el material de referencia.
+- Capacidades heredadas del modelo base Qwen3.5-0.8B (generación general, instrucciones), aunque el ajuste fino puede haber estrechado su distribución hacia la tarea RAG.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-step general: no disponible; el multihop está acotado a la tarea de QA sobre documentos.
+- Capacidades multilingües: no documentadas; el entrenamiento es casi exclusivamente en japonés.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Respuesta sobre documentación interna en japonés: el modelo puede recibir fragmentos recuperados de un índice vectorial y generar respuestas ancladas a esos fragmentos, lo que encaja con su entrenamiento en formato RAG y permite desplegarlo en un pipeline de búsqueda más generación con requisitos de hardware modestos.
-- Asistente de consulta sobre Wikipedia japonesa: adecuado para preguntas factuales y comparativas entre personas o entidades, gracias al entrenamiento con JSQuAD, JaQuAD y el conjunto sintético de comparación de fechas de nacimiento.
-- Base para experimentos académicos de SFT: sirve como punto de partida reproducible para cursos y trabajos que quieran comparar estrategias de ajuste (LoRA integrado frente a entrenamiento completo) sobre un modelo de menos de mil millones de parámetros.
-- Evaluación de grounding y fidelidad: útil para medir hasta qué punto un modelo pequeño respeta el contexto recuperado frente a responder de memoria, en un entorno controlado y con datasets japoneses de referencia.
-- Prototipado de QA multi-salto: el entrenamiento con JEMHopQA permite probar pipelines que requieren combinar información de varias entidades en una sola respuesta.
-- Filtrado y anotación asistida de corpus: puede emplearse para generar respuestas candidatas sobre pasajes de Wikipedia que luego se revisan manualmente, como paso previo a la construcción de datasets de mayor calidad.
-- Despliegue en entornos con recursos limitados: con 873 millones de parámetros y pesos en safetensors de 1,8 GB, es viable en una GPU de consumo para inferencia en FP16 o en cuantizaciones de 8 y 4 bits, una vez convertido a GGUF u otro formato.
+- **Sistema RAG sobre Wikipedia japonesa**: el caso de uso central para el que fue entrenado. Se recuperan chunks relevantes con un retriever (por ejemplo, búsqueda BM25 o embeddings) y se pasan al modelo junto con la pregunta; el modelo genera la respuesta extractiva. Es adecuado porque el entrenamiento se hizo exactamente con ese formato de prompt.
+- **Asistente de consulta documental interna**: desplegado sobre una base de documentos corporativos en japonés, el modelo puede responder preguntas concretas citando el pasaje recuperado. Su tamaño reducido permite ejecutarlo en una sola GPU de gama media o incluso en CPU con cuantización.
+- **Verificación de datos biográficos**: las preguntas sintéticas de comparación de fechas de nacimiento lo hacen útil para tareas de extracción y comparación de atributos de personas en enciclopedias o bases de datos estructuradas semiestructuradas.
+- **Prototipado rápido de pipelines RAG**: al ser un modelo de 0,8B con licencia Apache-2.0, sirve como componente de bajo coste para validar arquitecturas de recuperación antes de escalar a modelos mayores.
+- **Evaluación de retrievers**: al estar entrenado para responder solo cuando el contexto contiene la respuesta, puede usarse como señal para medir la calidad de un retriever (si el modelo falla, probablemente el contexto recuperado no era suficiente).
+- **Procesamiento por lotes de QA sobre corpus**: con 873 millones de parámetros, es viable ejecutar millones de preguntas sobre un corpus japonés en clústeres modestos, con throughput alto comparado con modelos de 7B o superiores.
+- **Educación y experimentación**: el modelo y su model card documentan un flujo completo de ajuste fino para una asignatura, lo que lo convierte en un ejemplo didáctico reproducible para cursos de NLP.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,8 GB en FP16 para los pesos, más memoria para el contexto y el estado de la KV cache; en cuantización de 8 bits, en torno a 1 GB, y en 4 bits, alrededor de 0,5 GB, aunque estas cifras son estimaciones a partir del tamaño del repositorio y no están confirmadas por el autor.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para FP16 con contexto moderado; una RTX 3060, RTX 4060 o superior es suficiente. Para mayor throughput, A100 o H100 no son necesarias dado el tamaño del modelo.
-- Cabe en GPU de consumo: sí, en la práctica totalidad de GPU consumer recientes con 6 GB o más de VRAM.
-- Opciones de despliegue: al publicarse solo safetensors, requiere conversión a GGUF para llama.cpp u Ollama; también puede servirse con vLLM o TGI si se dispone de los pesos en formato compatible, o directamente con transformers.
-- Latencia y throughput estimados: no disponibles.
+- **VRAM estimada para inferencia**: con pesos en fp16, aproximadamente 1,75 GB solo para los pesos (873M × 2 bytes); en fp32, unos 3,5 GB. En cuantización de 8 bits, alrededor de 0,9 GB, y en 4 bits, unos 0,45 GB, aunque el modelo no publica variantes GGUF oficiales.
+- **GPU recomendadas**: cualquier GPU con al menos 4 GB de VRAM para fp16 (GTX 1650, RTX 3050, T4). Para mayor throughput, RTX 4090, A10G, L4 o A100.
+- **Cabe en GPU de consumo**: sí, en la práctica totalidad de GPU consumer modernas, incluidas las integradas con suficiente memoria compartida en CPU.
+- **Opciones de despliegue**: transformers con safetensors (formato nativo publicado); vLLM y TGI son compatibles con arquitecturas Qwen, aunque no hay confirmación explícita para esta revisión concreta de Qwen3.5; llama.cpp y Ollama requerirían conversión a GGUF, no publicada en el repositorio.
+- **Latencia y throughput estimados**: no disponibles en la información proporcionada. Por el tamaño, se espera latencia de decodificación muy baja (del orden de decenas de milisegundos por token en GPU moderna), pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| retogo/qwen3.5-0.8b-rag-sft-open | 873.438.784 | no disponible | apache-2.0 | Hugging Face (0 descargas, 0 likes) | SFT para RAG en japonés sobre Qwen3.5-0.8B |
-| Qwen/Qwen3.5-0.8B | no disponible en la información proporcionada | no disponible | no disponible | Hugging Face | Modelo base sin ajuste específico de RAG |
-| Otros ajustes SFT de la familia Qwen de menos de 1B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos verificables |
+| retogo/qwen3.5-0.8b-rag-sft-open | 873M | no disponible | Apache-2.0 | Hugging Face | Ajuste SFT para RAG en japones |
+| Qwen/Qwen3.5-0.8B (base) | ~0,8B | no disponible | Apache-2.0 (presumible, no confirmado) | Hugging Face | Modelo generalista sin ajuste RAG |
+| Modelos QA japoneses de tamano similar | no disponible | no disponible | variable | variable | No se dispone de datos comparativos en la información proporcionada |
 
-No se dispone de información suficiente para comparar rendimiento con alternativas de la misma categoría.
+No se dispone de resultados de benchmarks que permitan una comparación cuantitativa con alternativas. La comparación cualitativa más directa es con el modelo base, del que este es un ajuste fino especializado.
 
 ## Limitaciones y advertencias
 
-- Modelo didáctico: la model card lo presenta como proyecto final de un curso, sin validación externa ni benchmarks publicados; no debe asumirse calidad de producción.
-- Especialización estrecha: el entrenamiento se centra en QA sobre fragmentos de Wikipedia japonesa y en preguntas sintéticas de comparación de fechas de nacimiento; el rendimiento fuera de ese dominio no está documentado.
-- Riesgo de alucinación: como cualquier modelo de menos de mil millones de parámetros, puede generar respuestas plausibles pero incorrectas, especialmente cuando el contexto recuperado no contiene la respuesta.
-- Idiomas: no se declaran idiomas soportados; el entrenamiento es predominantemente en japonés y el comportamiento en castellano u otros idiomas no está evaluado.
-- Contexto: la longitud de contexto no está documentada, lo que impide planificar el tamaño de los fragmentos recuperados con garantías.
-- Licencia: apache-2.0 permite uso comercial, pero los datasets de entrenamiento tienen licencias CC BY-SA (algunos con atribución y compartir igual) y Apache-2.0; conviene revisar las obligaciones de atribución derivadas de los datos, en particular las de JSQuAD, JaQuAD, NIILC QA, JEMHopQA, auto-wiki-qa y el conjunto de fragmentos de Wikipedia.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, sin issues ni discusión pública que permitan contrastar su comportamiento.
-- Formato: solo se publican safetensors; no hay GGUF ni cuantizaciones listas para usar, por lo que el despliegue en llama.cpp u Ollama requiere conversión previa.
+- **Idioma**: el entrenamiento es casi exclusivamente en japonés; el rendimiento en castellano u otros idiomas no está documentado y probablemente sea deficiente para tareas de QA extractivo.
+- **Sesgos**: los datasets de origen (Wikipedia japonesa, JGLUE, JaQuAD, etc.) heredan los sesgos de sus fuentes, incluyendo sesgo de representación de personalidades y temas. No se documenta ningún proceso de mitigación.
+- **Alucinación**: aunque el entrenamiento filtró ejemplos donde la respuesta estaba en el contexto recuperado, el modelo sigue siendo un generador autoregresivo y puede producir respuestas no respaldadas por el contexto, especialmente si la recuperación falla.
+- **Dependencia del retriever**: el rendimiento en producción depende críticamente de la calidad del sistema de recuperación; el modelo no está diseñado para responder sin contexto documental.
+- **Falta de documentación**: no se especifican hiperparámetros, número de tokens de entrenamiento, configuración de LoRA ni evaluación. Esto dificulta la reproducibilidad y la estimación de riesgos.
+- **Licencia y datos**: el modelo se distribuye como Apache-2.0, pero los datasets de entrenamiento tienen licencias CC BY-SA (3.0 y 4.0) y Apache-2.0. El uso comercial del modelo es posible según la licencia del modelo, pero la obligación de atribución de las fuentes de datos subyacentes debe evaluarse con cuidado.
+- **Repositorio de 21 GB**: incluye checkpoints de entrenamiento además de los pesos finales; conviene descargar solo los archivos necesarios para evitar consumo innecesario de almacenamiento.
+- **Madurez**: modelo con 219 descargas y 0 likes, publicado en el contexto de un curso; no hay evidencia de uso en producción ni de mantenimiento continuado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/retogo/qwen3.5-0.8b-rag-sft-open
+- Modelo en Hugging Face: https://huggingface.co/retogo/qwen3.5-0.8b-rag-sft-open
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- JGLUE / JSQuAD: https://github.com/yahoojapan/JGLUE
-- JaQuAD: https://github.com/SkelterLabsInc/JaQuAD
-- NIILC QA: https://github.com/mynlp/niilc-qa
-- JEMHopQA: https://github.com/aiishii/JEMHopQA
-- auto-wiki-qa: https://huggingface.co/datasets/cl-nagoya/auto-wiki-qa
-- TyDi QA: https://huggingface.co/datasets/google-research-datasets/tydiqa
+- Dataset JSQuAD / JGLUE: https://github.com/yahoojapan/JGLUE
+- Dataset JaQuAD: https://github.com/SkelterLabsInc/JaQuAD
+- Dataset NIILC QA: https://github.com/mynlp/niilc-qa
+- Dataset JEMHopQA: https://github.com/aiishii/JEMHopQA
+- Dataset cl-nagoya/auto-wiki-qa: https://huggingface.co/datasets/cl-nagoya/auto-wiki-qa
+- Dataset TyDi QA: https://huggingface.co/datasets/google-research-datasets/tydiqa
 - Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
 - Licencia CC BY-SA 3.0: https://creativecommons.org/licenses/by-sa/3.0/

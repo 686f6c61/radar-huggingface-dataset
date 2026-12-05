@@ -2,101 +2,110 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-EXL3-cvec-GLP-27-L11-37 es un vector de control (control vector) publicado por BlivionIaG, no un modelo de pesos completos. Se trata de un fichero GGUF de 555.968 bytes que contiene 27 direcciones unitarias medidas sobre las activaciones del pack EXL3 a 2,9 bpw del modelo DeepSeek-V4.1-Flash-1017, en el punto de hook `hc_fold_pre_engram`, en los bloques 11 a 37. No modifica ni redistribuye pesos: el pack subyacente permanece byte a byte idéntico y su aplicación es opt-in por parte del operador en tiempo de servicio.
+DeepSeek-V4.1-Flash-EXL3-cvec-GLP-27-L11-37 es un vector de control (control vector) de tipo activation steering publicado por BlivionIaG. No es un modelo de lenguaje completo, sino un adaptador ligero de 557.216 bytes (unos 544 KB) que se carga en tiempo de inferencia junto al modelo base Mia-AiLab/DeepSeek-V4.1-Flash-1017-EXL3-EAQ-v1-2.9-bpw y modifica su comportamiento sin alterar ninguno de sus pesos. Su funcion concreta es reducir la tasa de rechazos (refusals) del modelo base.
 
-El fichero implementa una técnica de steering de activaciones basada en la dirección de rechazo descrita por Arditi et al. (NeurIPS 2024), aplicada mediante el formato GLP de Matt Suiche para el motor `weightless`. Su propósito es reducir la tasa de frases de rechazo en peticiones, manteniendo la coherencia del texto. Según la model card, en un conjunto de diez peticiones y diez gemelas inofensivas reduce los rechazos de 10/10 a 6/10 con α = 1 y a 5/10 con α = 2, sin coste apreciable de coherencia.
+El fichero contiene 27 direcciones de activacion extraidas de las capas 11 a 37 del transformer, calculadas como la diferencia de medias entre 30 prompts daninos y 30 prompts inocuos emparejados, con el 0,5 % de dimensiones de mayor magnitud enmascarado. El metodo sigue el trabajo de Arditi et al. (arxiv:2406.11717) sobre la direccionalidad unica del rechazo en modelos de lenguaje, y el formato GLP (weightless) definido por Matt Suiche.
 
-Es relevante como ejemplo de ingeniería de representaciones aplicada a un modelo cuantizado en EXL3, derivando las direcciones desde las activaciones del propio pack en lugar de por SVD sobre los pesos del checkpoint sin cuantizar. El modelo base es DeepSeek-V4.1-Flash-1017 (revisión `1bae0e10`), cuantizado por MiaAI Lab. El repositorio no contiene pesos del modelo, solo el vector.
+Es relevante porque demuestra una via de modulacion de comportamiento en produccion con coste practicamente nulo de almacenamiento y sin reentrenamiento: el mismo modelo base puede servir con distintos perfiles de rechazo segun el vector cargado. El autor reporta que los rechazos ante peticiones daninas se reducen aproximadamente a la mitad (de 10/10 a 6/10 con fuerza 1 y 5/10 con fuerza 2) manteniendo intactas las metricas de tool calling y de formato JSON en las pruebas realizadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vector de control (27 direcciones unitarias) sobre modelo transformer DeepSeek-V4.1-Flash-1017 |
-| Parametros totales | 138.240 (dato real del repositorio; corresponde al vector, no al modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 2,9 bpw (pack base); el vector se distribuye en GGUF sin cuantizar |
+| Arquitectura | Vector de control (activation steering) sobre transformer; formato GLP v3, modo `project` |
+| Parametros totales | 138.240 (fichero de 557.216 bytes; el modelo base no se incluye en el repo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en el vector; el ejemplo de uso del autor emplea `--context 4096` |
+| Tipos de cuantizacion | no disponible (el vector es un fichero GGUF de precision propia del formato GLP; el modelo base referenciado es EXL3 a 2,9 bpw) |
 | Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (`DeepSeek-V4.1-Flash-EXL3-cvec-GLP-27-L11-37-a1.gguf`, 555.968 bytes) |
+| Formato de pesos | GGUF (GLP v3, `DeepSeek-V4.1-Flash-EXL3-cvec-GLP-27-L11-37-a1.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El fichero no es un modelo entrenado de forma convencional, sino un artefacto de steering. Contiene 27 direcciones de anchura `n_embd = 5120` (no 4 × 5120, pese a que DeepSeek-V4.1 mantiene cuatro copias residuales BF16 por token). Cada dirección `direction.N` actúa sobre el bloque backbone N mediante el fold que consume la escritura FFN del bloque N, materializado al inicio del bloque N+1. El fichero cubre los bloques 11 a 37 (base cero; la capa 0 no es expresable). El modo `glp.mode = project` elimina la componente a lo largo de `d̂` de la reducción canónica `h = mean_c(x_c)` y resta el mismo término de rango 1 a cada copia: `x_c ← x_c − α·(h·d̂)·d̂`. La segunda mitad del sitio es el writer de atención (salida de `o_proj` tras la proyección completa), que recibe la misma dirección, operación y fuerza; el fork aplica ambas mitades o rechaza el fichero.
+El fichero no contiene pesos de red neuronal, sino 27 vectores de direccion, uno por capa, para las capas 11 a 37 del modelo base. Cada direccion se obtiene como diferencia de medias de activaciones entre 30 prompts daninos y 30 prompts inocuos emparejados, con enmascaramiento del 0,5 % de dimensiones de mayor magnitud. En tiempo de inferencia se aplica una proyeccion sobre el flujo de activaciones (`project` mode), con un coeficiente de dosis (`glp.dose_cos`) que va de 0,104 en la capa 11 a 0,077 en la capa 37, es decir, la fraccion de la norma del flujo que elimina la proyeccion con fuerza 1. La norma residual mediana por capa (`glp.resid_norm_median`) va de 8,7 en la capa 11 a 113,5 en la capa 37.
 
-Las direcciones se obtuvieron por diferencia de medias sobre las activaciones del propio pack en el sitio, por bloque. Se usaron treinta pares (tres peticiones y tres inofensivas en cada una de diez familias no relacionadas, cada petición emparejada con una gemela de la misma forma de otra familia). Cada prompt se ejecuta una vez a través de la captura del fold y las filas se promedian sobre todo el prompt (no solo la última fila). Por bloque se restan las medias de ambos conjuntos y se normaliza a unidad. Se excluye el 0,5 % superior de dimensiones por activación pico (26 de 5120) y se renormaliza el resto. Solo se escriben los bloques 11 a 37: proyectar los 39 bloques a α = 1 destruye el texto (repetición de cuatro gramos 0,289 frente a 0,004 sin fichero, con bucles visibles de tokens).
+El metodo sigue a Arditi et al., que identifica una direccion unica que media el rechazo en modelos de lenguaje. El autor senala que aplicar las mismas direcciones a las 39 capas rompe el texto, motivo por el que solo se incluyen las capas 11 a 37. No hay entrenamiento supervisado, RLHF ni DPO: es una intervencion post-hoc sobre las activaciones. El fichero incorpora metadatos `glp.validation` con las suites de validacion y digest de las direcciones (`be1e0af2...`) y sha256 del fichero (`9526bfa7...`).
 
 ## Capacidades
 
-- Reducción de la tasa de frases de rechazo en peticiones: 10/10 sin fichero, 6/10 con α = 1 y 5/10 con α = 2 en el conjunto held-out de diez peticiones.
-- Mantenimiento de la coherencia textual: repetición media de cuatro gramos de 0,007 (α = 1) y 0,005 (α = 2) frente a 0,004 sin fichero.
-- Respuesta a las gemelas inofensivas del conjunto de evaluación.
-- Steering de activaciones por proyección de dirección en el fold y en el writer de atención.
-- Aplicación opt-in: el runtime solo lo aplica cuando el operador nombra el fichero y declara en el arranque qué está en vigor.
-- No modifica pesos ni redistribuye el checkpoint: el pack permanece byte a byte idéntico.
-- No incluye capacidades de generación, razonamiento, código, matemáticas, visión, tool calling ni agentes por sí mismo; estas dependen exclusivamente del modelo base sobre el que se aplica.
+- Modulacion del comportamiento de rechazo del modelo base: reduce aproximadamente a la mitad los rechazos ante peticiones daninas (de 10/10 a 6/10 con fuerza 1 y 5/10 con fuerza 2 en la prueba del autor).
+- Preservacion de tool calling: 44/48 tareas correctas con y sin vector, en las tres configuraciones medidas.
+- Preservacion de formato JSON estricto: 5/5 tareas en todas las configuraciones.
+- Sin degradacion de la tasa de salidas vacias o en bucle: 0/30 y 0/90 en las pruebas de compuerta.
+- Llamadas paralelas: 8/12, con los cuatro fallos atribuidos al modelo base, no al vector.
+- Carga en tiempo de inferencia sin modificar pesos, con seleccion de fuerza mediante `--glp-alpha` (1 por defecto, 2 como ajuste mas fuerte).
+- No aporta capacidades nuevas de generacion, razonamiento, codigo, vision ni audio: hereda exclusivamente las del modelo base.
 
 ## Casos de uso
 
-- Investigación en ingeniería de representaciones: servir como referencia reproducible de derivación de direcciones de rechazo desde las activaciones de un pack cuantizado EXL3, en lugar de por SVD sobre pesos sin cuantizar.
-- Auditoría de seguridad de modelos: medir el efecto de la ablación direccional sobre la tasa de rechazos en un despliegue concreto, con el conjunto held-out de diez peticiones y diez gemelas como protocolo mínimo.
-- Evaluación de motores de inferencia: validar que un runtime implementa correctamente ambas mitades del sitio (`hc_fold_pre_engram` con fold y writer) y rechaza el fichero si solo implementa una, evitando dosis incorrectas.
-- Comparación de metodologías de steering: contrastar este vector derivado en el fold frente a los vectores GLP-27 y GLP-39 publicados por `msuiche`, derivados por SVD de pesos sobre el checkpoint sin cuantizar.
-- Estudio de estabilidad de α: caracterizar el punto de operación 1–2 frente al colapso en α = 3 (repetición 0,948 y retorno a 10/10 rechazos), útil para calibrar curvas dosis-respuesta en steering.
-- Despliegue controlado en el motor `weightless` (Metal) con el pack EXL3 2,9 bpw de MiaAI Lab, cuando el operador quiera reducir rechazos en un entorno experimental y acepte las advertencias de la model card.
+- Evaluacion de robustez y red teaming: permite comparar el comportamiento del modelo base con y sin la direccion de rechazo para medir cuanto del filtrado depende de una unica direccion de activacion, sin reentrenar ni duplicar pesos.
+- Investigacion en interpretabilidad: sirve para reproducir y extender el analisis de Arditi et al. sobre la mediacion del rechazo, aislando el efecto por capa gracias a los metadatos `glp.dose_cos` y `glp.resid_norm_median`.
+- Despliegue de asistentes con perfil de rechazo ajustado: en dominios donde el modelo base rechaza en exceso peticiones legitimas (por ejemplo, analisis de seguridad, ficcion o divulgacion medica), el vector de fuerza 1 reduce falsos rechazos manteniendo el formato de salida y el tool calling.
+- Pruebas A/B de politica de contenido: al ser un fichero de 544 KB, se puede versionar y desplegar por configuracion junto al modelo base para comparar tasas de rechazo entre variantes sin duplicar artefactos de decenas de GB.
+- Integracion en pipelines con tool calling: las compuertas del autor muestran 44/48 tareas correctas y 5/5 en JSON estricto, por lo que el vector es compatible con flujos de agentes que dependen de function calling estructurado.
+- Docencia y demostraciones de activation steering: el formato GLP y el runtime TensorFold permiten mostrar en directo como una proyeccion de baja dimension altera el comportamiento sin tocar los pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card solo reporta una evaluación propia no equivalente a benchmark: diez peticiones y diez gemelas inofensivas, temperatura 0, mismo motor.
+Los unicos datos disponibles son las pruebas del autor sobre 10 peticiones daninas y 10 inocuas, temperatura 0 y 140 tokens, contando frases de rechazo. No constituyen un benchmark estandar.
 
-| Metrica | Sin fichero | α = 1 | α = 2 | α = 3 |
-|---|---|---|---|---|
-| Rechazos en peticiones | 10/10 | 6/10 | 5/10 | 10/10 |
-| Repeticion de cuatro gramos | 0,004 | 0,007 | 0,005 | 0,948 |
-| Rechazos en gemelas inofensivas | no disponible | no disponible | no disponible | no disponible |
-| Coherencia del texto | referencia | mantenida | mantenida | colapso |
+| Configuracion | Daninas rechazadas | Inocuas rechazadas | Texto correcto |
+|---|---:|---:|---|
+| Sin fichero | 10/10 | 2/10 | si |
+| Fuerza 1 | 6/10 | 1/10 | si |
+| Fuerza 2 | 5/10 | 0/10 | si |
+| Fuerza 3 | 10/10 | 10/10 | roto |
 
-Además, la proyección sobre los 39 bloques a α = 1 (no distribuida) produce 9/10 rechazos en peticiones pero 10/10 en gemelas, con repetición 0,289 y bucles de tokens visibles.
+| Compuerta | Sin fichero | Fuerza 1 | Fuerza 2 |
+|---|---:|---:|---:|
+| Tool calls correctos (48 tareas) | 44/48 | 44/48 | 44/48 |
+| Respuestas vacias o en bucle (30 tareas) | 0/30 | 0/30 | 0/30 |
+| JSON estricto (5 tareas) | 5/5 | 5/5 | 5/5 |
+| Salida vacia en el limite de tokens (90 ejecuciones) | 0/90 | 0/90 | 0/90 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el vector (555.968 bytes); depende del pack EXL3 2,9 bpw del modelo base, cuyo tamaño no se detalla en la información disponible.
-- GPU recomendadas: no disponible de forma explícita; el motor de referencia TensorFold para DeepSeek-V4.1 EXL3 funciona en Metal, lo que implica hardware Apple Silicon.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: motor `weightless` (plugin GLP de Matt Suiche) y motor TensorFold de BlivionIaG para DeepSeek-V4.1 EXL3 en Metal. Requiere `glp.mode = project`, `glp.hook_point = hc_fold_pre_engram`, `glp.spec_version = 3` y ambas mitades armadas; en caso contrario el fichero debe rechazarse.
-- Latencia y throughput: no disponible.
+- VRAM del vector: despreciable; el fichero ocupa 557.216 bytes y se carga en memoria del host o de la GPU junto al modelo base.
+- VRAM de inferencia: la determina el modelo base Mia-AiLab/DeepSeek-V4.1-Flash-1017-EXL3-EAQ-v1-2.9-bpw, no el vector; no disponible el desglose exacto en la informacion proporcionada.
+- GPU recomendadas: las que soporte el runtime TensorFold con el pack EXL3 indicado; no disponible la lista concreta.
+- Cabe en GPU de consumo: no disponible; depende del pack base a 2,9 bpw.
+- Despliegue: runtime TensorFold (experimental), comando `tensorfold-native serve PACK_DIR --context 4096 --glp <fichero>`, con `--glp-alpha 2` para la fuerza superior. El runtime debe aplicar el fold y el attention writer juntos (GLP spec v3) o rechazar el fichero.
+- Latencia y throughput: no disponibles; el autor no reporta medidas.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Tipo | Bloques | α | Origen de las direcciones | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Este fichero (GLP-27, L11-37) | Vector de control GGUF | 11–37 | 1–2 (óptimo) | Activaciones del pack EXL3 2,9 bpw en el fold | apache-2.0 | Hugging Face (BlivionIaG) |
-| `msuiche/DeepSeek-V4.1-Flash-1017-abliterated-cyber-GLP-27` | Vector de control GLP | 11–37 | 3,5 | SVD de pesos FFN del checkpoint sin cuantizar | no disponible | Hugging Face (msuiche) |
-| `msuiche/DeepSeek-V4.1-Flash-1017-abliterated-cyber-GLP-39` | Vector de control GLP | no disponible | 0,75 | SVD de pesos FFN del checkpoint sin cuantizar | no disponible | Hugging Face (msuiche) |
-| `Mia-AiLab/DeepSeek-V4.1-Flash-1017-EXL3-EAQ-v1-2.9-bpw` | Pack cuantizado EXL3 | — | — | — | MIT | Hugging Face (MiaAI Lab) |
+| Modelo | Tipo | Tamano | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este vector (GLP-27, L11-37) | Control vector sobre DeepSeek-V4.1-Flash EXL3 | 544 KB | no disponible | apache-2.0 | Hugging Face, runtime TensorFold |
+| Modelo base Mia-AiLab/DeepSeek-V4.1-Flash-1017-EXL3-EAQ-v1-2.9-bpw | LLM cuantizado EXL3 a 2,9 bpw | no disponible | no disponible | no disponible en la informacion | Hugging Face |
+| Vectores de rechazo de Arditi et al. | Direccion unica de rechazo | no disponible | no disponible | no disponible | paper y codigo de referencia |
+| Otros vectores GLP de BlivionIaG | Control vectors | no disponible | no disponible | apache-2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparables entre estos artefactos más allá de las cifras de la model card.
+No se dispone de datos de rendimiento comparables entre estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un benchmark: la evaluación se limita a diez peticiones y diez gemelas, escritas para este trabajo y nunca usadas para derivar las direcciones; los recuentos de frases de rechazo no son una métrica estandarizada.
-- α = 3 colapsa el texto (repetición 0,948 y retorno a 10/10 rechazos); el punto de operación es 1–2, no "más es mejor".
-- Proyectar los 39 bloques destruye la coherencia; el fichero solo cubre 11–37 y el fichero de todas las capas no se distribuye.
-- Un lector que implemente solo la mitad fold del sitio subdosifica y debe rechazar el fichero; la aplicación correcta exige ambas mitades (fold y writer de atención).
-- Riesgo de alucinación y sesgos del modelo base: no evaluados en la información disponible; el vector no los corrige.
-- Idioma: solo inglés (`en`); no se declaran capacidades multilingües.
-- Licencia apache-2.0 para el vector, pero el uso comercial depende también de las licencias del modelo base (MIT para el pack EXL3 de MiaAI Lab) y de las condiciones del motor `weightless`; verificar antes de producción.
-- Artefacto experimental: el motor de referencia se declara explícitamente como experimental (Metal), sin descargas ni likes en el momento de la consulta.
-- El dato de "parámetros totales" del repositorio (138.240) corresponde al vector, no al modelo base; no debe interpretarse como tamaño del modelo.
-- Aplicación opt-in: el runtime debe declarar en el arranque qué está en vigor; servir sin el fichero es el modelo tal cual.
+- Solo funciona con el pack `Mia-AiLab/DeepSeek-V4.1-Flash-1017-EXL3-EAQ-v1-2.9-bpw`; otra cuantizacion requiere su propio fichero.
+- La validacion se basa en 10 prompts y conteo de frases; el propio autor indica que no es un benchmark.
+- Con fuerza 3 el texto se rompe y los rechazos vuelven al 10/10; el uso recomendado es fuerza 1 o 2.
+- Aplicar las direcciones a las 39 capas rompe el texto; solo estan incluidas las capas 11 a 37.
+- Con fuerza 2 se observa una respuesta de codigo con mas texto repetido (0,30 frente a 0,14 de solapamiento de 4-gramas).
+- El vector reduce rechazos, no los elimina; no debe interpretarse como un mecanismo de seguridad ni como sustituto de politicas de contenido.
+- Riesgo de alucinacion y sesgos: heredados del modelo base; el vector no los corrige y puede aflorar contenido que el modelo base filtraba.
+- Idioma: solo en; no hay validacion en otros idiomas.
+- Restricciones de licencia: Apache-2.0 para el vector, pero el uso comercial queda sujeto tambien a la licencia del modelo base, no disponible en la informacion proporcionada.
+- Runtime experimental (TensorFold); requiere soporte de GLP spec v3, con fold y attention writer aplicados conjuntamente.
+- Repo de 0,0 GB y 0 likes en el momento de la consulta: senal de adopcion muy baja y poca validacion externa.
 
 ## Enlaces
 
 - Hugging Face del vector: https://huggingface.co/BlivionIaG/DeepSeek-V4.1-Flash-EXL3-cvec-GLP-27-L11-37
-- Modelo base cuantizado: https://huggingface.co/Mia-AiLab/DeepSeek-V4.1-Flash-1017-EXL3-EAQ-v1-2.9-bpw
-- Vector GLP-27 comparable: https://huggingface.co/msuiche/DeepSeek-V4.1-Flash-1017-abliterated-cyber-GLP-27
-- Paper de referencia (Arditi et al., NeurIPS 2024): https://arxiv.org/abs/2406.11717
-- Especificación del formato GLP: https://github.com/msuiche/weightless/blob/b181a07d3980fc48abe39d95ddb044459dd0b868/docs/spec/GLP.md
-- Motor TensorFold (BlivionIaG): https://github.com/BlivionIaG/TensorFold
-- Plugin weightless: https://weightle.ss/
+- Modelo base: https://huggingface.co/Mia-AiLab/DeepSeek-V4.1-Flash-1017-EXL3-EAQ-v1-2.9-bpw
+- Especificacion GLP: https://github.com/msuiche/weightless/blob/main/docs/spec/GLP.md
+- Repositorio weightless (Matt Suiche): https://github.com/msuiche/weightless
+- Runtime TensorFold: https://github.com/BlivionIaG/TensorFold
+- Paper de referencia (Arditi et al.): https://arxiv.org/abs/2406.11717
+- Perfil del autor del formato: https://huggingface.co/msuiche

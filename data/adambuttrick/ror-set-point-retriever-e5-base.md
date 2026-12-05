@@ -2,93 +2,93 @@
 
 ## Resumen
 
-`ror-set-point-retriever-e5-base` es un modelo de recuperación (retriever) de frases especializado en el dominio de afiliaciones institucionales. Lo desarrolla adambuttrick como primera etapa de un pipeline de *set point matching* contra el Research Organization Registry (ROR), un registro abierto con 143.284 organizaciones de investigación. El problema que resuelve es el de la desambiguación de afiliaciones: dada una cadena como "Dept. of Physics, University of Tokyo, Japan", el modelo debe encontrar los registros ROR candidatos que esa cadena menciona, antes de que un segundo modelo (el *set model*) seleccione los definitivos.
+ror-set-point-retriever-e5-base es un modelo de recuperacion (retriever) de frases basado en intfloat/multilingual-e5-base, afinado por adambuttrick para una tarea muy concreta: encontrar registros candidatos del Research Organization Registry (ROR) a partir de una cadena de afiliacion institucional. Dado un texto como "Dept. of Physics, University of Tokyo, Japan", el modelo genera un vector de consulta que se compara mediante producto escalar contra los vectores de los 143.284 registros ROR precalculados, devolviendo los 32 mejores candidatos.
 
-Técnicamente es un *dual encoder* construido sobre `intfloat/multilingual-e5-base` (arquitectura XLM-RoBERTa), con 278 millones de parámetros, pesos en fp16 y pooling de media. Codifica la cadena de afiliación como vector de consulta (prompt `"query: "`) y el texto de cada registro ROR como vector de pasaje (prompt `"passage: "`), de modo que el producto escalar entre ambos ordena los candidatos. Los vectores de los 143.284 registros se precalculan una sola vez y se reutilizan para todas las consultas.
+El modelo forma parte de un pipeline de dos etapas: este retriever propone candidatos y un segundo modelo de conjunto (ror-set-point-set-model-mmbert-base-mask) decide que registros nombra realmente la cadena. La relevancia practica esta en la desambiguacion de afiliaciones en bases bibliograficas, un problema clasico de calidad de datos en bibliometria y ciencia abierta.
 
-Su relevancia actual radica en el enfoque de destilación: el modelo aprende de los juicios de un modelo de decisión de pesos abiertos (StartLux-Decision v1.1 27B Instant), no de etiquetas humanas directas, combinando datos del profesor, datos etiquetados y datos sintéticos en escrituras no latinas. La licencia MIT y el formato sentence-transformers lo hacen directamente desplegable en pipelines de *entity linking* bibliográfico.
+Tecnicamente es un encoder compartido XLM-RoBERTa-base (278 millones de parametros) con mean pooling y pesos en fp16, entrenado con perdida InfoNCE y negativos duros minados. La licencia MIT y su reducido tamano lo hacen desplegable en infraestructura modesta, aunque su ambito es estrecho: no es un modelo generativo ni de proposito general.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa (dual encoder, transformer), mean pooling |
-| Parámetros totales | 278.043.648 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens en consulta; 128 tokens en pasaje (96 tokens en entrenamiento para cadenas) |
-| Tipos de cuantización | no disponible (pesos publicados en fp16) |
-| Idiomas soportados | no disponible (el modelo base es multilingüe; la model card no detalla la cobertura) |
+| Arquitectura | Transformer encoder (XLM-RoBERTa-base), mean pooling, encoder compartido para consulta y pasaje |
+| Parametros totales | 278.043.648 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens para cadenas de afiliacion; 128 tokens para textos de registro (96 en entrenamiento para cadenas) |
+| Tipos de cuantizacion | Pesos publicados en fp16; no se documentan otras cuantizaciones |
+| Idiomas soportados | No disponible de forma explicita; hereda el multilingue de multilingual-e5-base, con datos sinteticos no latinos en el entrenamiento |
 | Licencia | MIT |
-| Formato de pesos | safetensors (librería sentence-transformers) |
+| Formato de pesos | safetensors (libreria sentence-transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un *dual encoder* simétrico con un único codificador compartido y *mean pooling* sobre la secuencia. La dimensión de salida es 1 según la model card (dato que conviene verificar contra los pesos, dado que e5-base produce habitualmente vectores de 768 dimensiones). Se entrenó con pérdida InfoNCE con temperatura 0,02 sobre todos los registros del lote, con lotes de 128 cadenas, cada una con 1 positivo y 3 negativos duros. Un solo epoch de 2.689 pasos, AdamW con learning rate 2e-5, weight decay 0,01, warm-up lineal del 5 % y decaimiento lineal posterior, precisión bf16 y clipping de gradiente 1,0.
+El modelo es un encoder transformer basado en intfloat/multilingual-e5-base (revision `d128750597153bb5987e10b1c3493a34e5a4502a`), con un unico encoder compartido para consultas y pasajes y mean pooling para producir los embeddings. Los vectores de salida tienen longitud 1 tras normalizacion y los pesos se publican en fp16. El entrenamiento usa perdida InfoNCE con temperatura 0,02 sobre todos los registros del lote, lotes de 128 cadenas (cada una con 1 positivo y 3 negativos duros), AdamW con learning rate 2e-5, weight decay 0,01, warm-up lineal del 5 % y decaimiento lineal, autocast bf16 y recorte de gradiente 1,0, durante 1 epoca (3.092 pasos).
 
-Los datos de entrenamiento suman 344.245 filas y provienen íntegramente del dataset `adambuttrick/ror-set-point-matching-train-validation-test`, en tres bloques: juicios del profesor (158.183 filas de 176.551 cadenas, con negativos duros tomados de registros con p < 0,1), datos etiquetados de instituciones no vistas (49.878 filas, cada enlace usado 3 veces, negativos duros del top 10 léxico) y datos sintéticos no latinos (136.184 filas, con negativos minados mediante un primer retriever entrenado sin sintéticos que conserva el top 64 y filtra etiquetas, registros relacionados y candidatos con puntuación ≥ 0,95 × la del registro fuente). Se excluyeron explícitamente las cadenas que el profesor puntuó con p ≥ 0,5 para un registro de *held-out*, garantizando que ninguna fila de entrenamiento tenga un registro reservado como positivo. El profesor calibró sus probabilidades mediante *Platt scaling* sobre 615.010 pares etiquetados.
+El conjunto de entrenamiento suma 395.786 filas de tres fuentes: juicios del modelo profesor StartLux-Decision v1.1 27B Instant (188.415 filas, calibrados con Platt scaling sobre 615.010 pares etiquetados), datos etiquetados de `affiliations` y `openalex_sample` (67.194 filas, cada enlace usado 3 veces) y cadenas sinteticas no latinas (140.177 filas). Los negativos duros de las cadenas sinteticas se minaron con un primer retriever entrenado sin ellas, descartando etiquetas, registros relacionados (padre, hijo, relacionado, predecesor o sucesor), registros con el mismo nombre que la fuente y registros con puntuacion igual o superior a 0,95 veces la de la fuente. El pipeline elimina toda cadena de entrenamiento que coincida, tras normalizacion, con cadenas de validacion o test.
 
 ## Capacidades
 
-- Generación de embeddings de frases para recuperación densa (*dense retrieval*) mediante similitud de producto escalar.
-- Codificación asimétrica consulta/pasaje con prompts `"query: "` y `"passage: "`.
-- Recuperación de candidatos sobre un corpus de 143.284 registros ROR.
-- Capacidad multilingüe heredada del modelo base `multilingual-e5-base`.
-- Integración con `sentence-transformers` y con Text Embeddings Inference (tag `text-embeddings-inference` y `endpoints_compatible`).
-- Soporte de *hard negatives* en entrenamiento, lo que mejora la discriminación entre organizaciones con nombres similares.
-- No soporta tool calling, agentes, visión, audio ni modos de razonamiento: es exclusivamente un codificador de embeddings.
+- Generacion de embeddings de similitud semantica para cadenas de afiliacion y textos de registros ROR.
+- Recuperacion de candidatos por producto escalar sobre un indice de 143.284 registros ROR.
+- Soporte de prompts asimetricos: `"query: "` para cadenas y `"passage: "` para registros.
+- Manejo de cadenas de afiliacion de hasta 512 tokens y textos de registro de hasta 128 tokens.
+- Capacidad multilingue heredada de multilingual-e5-base, reforzada con datos sinteticos no latinos.
+- Integracion con sentence-transformers y text-embeddings-inference; endpoints compatibles.
+- No soporta tool calling, agentes, vision, audio ni generacion de texto: es exclusivamente un encoder de recuperacion.
 
 ## Casos de uso
 
-- Desambiguación de afiliaciones en bases bibliográficas: dado el campo de afiliación de un artículo (OpenAlex, Crossref, Scopus), el modelo genera el vector de consulta y recupera el top 32 de registros ROR por producto escalar, que luego pasa al *set model* para la selección final.
-- Normalización de metadatos de publicación científica: en pipelines de ingestión, permite mapear cadenas de afiliación heterogéneas a identificadores ROR estables, mejorando la trazabilidad institucional.
-- Enriquecimiento de repositorios institucionales: los vectores de los 143.284 registros se precalculan una vez, de modo que el coste por consulta se reduce a una codificación de 512 tokens y una búsqueda de similitud.
-- Construcción de índices de colaboración institucional: al resolver afiliaciones a ROR de forma consistente, se pueden agregar coautorías y producir grafos de colaboración entre organizaciones.
-- Deduplicación y control de calidad de registros: el mismo mecanismo de recuperación sirve para detectar afiliaciones mal formadas o ambiguas antes de su publicación.
-- Investigación en *entity linking*: el modelo y su variante `-no-synthetic` permiten estudiar el efecto de los datos sintéticos en escrituras no latinas sobre la calidad de la recuperación.
-- Búsqueda de organizaciones por texto libre: cualquier aplicación que necesite resolver un nombre de institución a un identificador ROR puede usar el retriever como primera etapa de un sistema de búsqueda.
+- Desambiguacion de afiliaciones en bases bibliograficas: el modelo convierte cada cadena de afiliacion en un vector y recupera los 32 registros ROR mas probables, que un matcher posterior filtra; es adecuado porque el indice completo cabe en memoria y la busqueda es un producto matricial.
+- Enriquecimiento de metadatos en repositorios institucionales: permite mapear afiliaciones de articulos a identificadores ROR estables para agregaciones por institucion.
+- Analisis bibliometrico y rankings: al normalizar afiliaciones a ROR se evitan duplicados por variantes de nombre (por ejemplo, traducciones o abreviaturas), mejorando el recuento de publicaciones por organizacion.
+- Deduplicacion de registros de autoría en pipelines ETL: integrado como etapa de recuperacion previa a la decision del set model, reduce falsos positivos frente a coincidencia lexica pura.
+- Indexacion de datos de financiacion y proyectos: las cadenas de entidades financiadoras pueden resolverse contra ROR para cruzar convocatorias con instituciones.
+- Construccion de un indice vectorial propio: con 278 millones de parametros y fp16, se puede servir desde una unica GPU consumer para consultas de baja latencia en lotes.
+- Investigacion sobre entity linking: sirve como componente reproducible (MIT, codigo en GitHub) para experimentar con matchers o estrategias de negativos duros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona una sección de evaluación y una comparación con la variante `ror-set-point-retriever-e5-base-openalex-jev-distill`, pero los valores numéricos no están incluidos en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,6 GB en fp16 (278 M de parámetros) para los pesos; hay que sumar el espacio de los vectores de registro, que para 143.284 registros a 768 dimensiones en fp32 ocupa unos 0,44 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; A100, H100, L4, T4 y RTX 4090 funcionan sin problema.
-- Cabe en GPU de consumo: sí, en GTX 1660, RTX 3060, RTX 4060 y superiores.
-- Opciones de despliegue: `sentence-transformers`, Text Embeddings Inference (TGI), y cualquier servidor compatible con endpoints de embeddings; también es viable exportar a ONNX.
-- Latencia y throughput: no disponibles en la información proporcionada. El coste dominante en producción es la codificación de consultas de hasta 512 tokens; la codificación del corpus es un proceso por lotes que se ejecuta una sola vez.
+- VRAM estimada para inferencia: aproximadamente 0,6 GB en fp16 para los pesos (278 millones de parametros), mas memoria para el indice de 143.284 vectores (unos 0,3 GB en fp16) y el estado de activaciones durante el encoding.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; A100, H100 o L4 para encoding por lotes a gran escala.
+- Cabe en GPU consumer: si, incluidas GTX 1660, RTX 3060, RTX 4090 y similares.
+- Opciones de despliegue: sentence-transformers, text-embeddings-inference (el modelo declara compatibilidad con endpoints), y frameworks de embeddings sobre transformers; no se documenta soporte GGUF ni Ollama.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; el encoding de registros se hace con `max_seq_length` 128 y lotes de 256 en el ejemplo del autor, y el de cadenas con 512.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Dominio | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `adambuttrick/ror-set-point-retriever-e5-base` | 278 M | 512 tokens (consulta) / 128 (pasaje) | Afiliaciones ROR | MIT | Hugging Face |
-| `adambuttrick/ror-set-point-retriever-e5-base-no-synthetic` | 278 M | 512 / 128 | Afiliaciones ROR | MIT | Hugging Face |
-| `adambuttrick/ror-set-point-retriever-e5-base-openalex-jev-distill` | 278 M | no disponible | Afiliaciones ROR | MIT | Hugging Face |
-| `intfloat/multilingual-e5-base` | 278 M | 512 tokens | Propósito general multilingüe | MIT | Hugging Face |
+| ror-set-point-retriever-e5-base | 278 M | 512 tokens (consulta) / 128 (pasaje) | Recuperacion de registros ROR | MIT | Hugging Face |
+| intfloat/multilingual-e5-base | 278 M | 512 tokens | Embeddings multilingues de proposito general | MIT | Hugging Face |
+| ror-set-point-retriever-e5-base-openalex-jev-distill | No disponible | No disponible | Recuperacion de registros ROR (variante con juicios de Jev) | No disponible | Hugging Face |
+| ror-set-point-set-model-mmbert-base-mask | No disponible | No disponible | Seleccion final de registros (matcher) | No disponible | Hugging Face |
 
-Las tres variantes comparten arquitectura y tamaño; difieren en los datos de entrenamiento (sin sintéticos, con juicios de Jev, o con juicios de StartLux). El modelo base `multilingual-e5-base` es la alternativa genérica, pero carece del ajuste específico al vocabulario y a las particularidades de las cadenas de afiliación.
+La comparacion con multilingual-e5-base es la mas directa: mismo backbone y tamano, pero el modelo afinado esta especializado en el dominio ROR y no debe usarse como embedder general. Las otras dos filas son componentes del mismo pipeline, no alternativas equivalentes.
 
 ## Limitaciones y advertencias
 
-- Es un retriever, no un clasificador: devuelve candidatos ordenados, no una decisión final. Requiere el *set model* para la selección definitiva.
-- El modelo se entrenó con juicios de un modelo profesor (StartLux-Decision v1.1 27B Instant), por lo que hereda sus sesgos y errores de calibración.
-- La cobertura idiomática no está documentada; aunque el modelo base es multilingüe, el ajuste se hizo sobre datos cuyo reparto por idioma no se especifica.
-- Los datos sintéticos cubren escrituras no latinas, pero se excluyeron las cadenas que nombran registros reservados, lo que puede dejar huecos en la cobertura de ciertas instituciones.
-- Riesgo de alucinación de candidatos: el producto escalar siempre devuelve un top 32, incluso cuando la cadena no corresponde a ninguna organización del registro; es responsabilidad del *set model* descartar los falsos positivos.
-- La licencia MIT permite uso comercial sin restricciones, pero conviene verificar la licencia del corpus ROR subyacente para la redistribución de los vectores precalculados.
-- El límite de 128 tokens para los pasajes y de 96 tokens en entrenamiento para las cadenas implica que afiliaciones muy largas o con abundante texto adicional pueden truncarse y perder señal.
-- El modelo tiene 270 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria todavía escasa.
+- Ambito muy restringido: solo produce embeddings utiles para cadenas de afiliacion y textos de registros ROR; no es un modelo generativo ni un embedder de proposito general.
+- Dependencia del pipeline: el retriever solo propone candidatos; la decision final recae en ror-set-point-set-model-mmbert-base-mask, por lo que su calidad aislada no garantiza el resultado del sistema completo.
+- Riesgo de sesgo heredado del modelo profesor: los juicios de StartLux-Decision v1.1 27B Instant determinan parcialmente las etiquetas, y sus errores pueden propagarse.
+- Riesgo de alucinacion en sentido estricto no aplica (no genera texto), pero si de falsos candidatos: el top 32 puede contener registros incorrectos que el matcher debe descartar.
+- Cobertura limitada a las 143.284 entradas del indice ROR usado; instituciones nuevas o no registradas no se recuperaran.
+- Cadenas de afiliacion de mas de 512 tokens se truncan; textos de registro de mas de 128 tokens tambien.
+- El soporte multilingue no se documenta formalmente y depende del backbone; los datos sinteticos no latinos mitigan pero no garantizan cobertura.
+- Licencia MIT permite uso comercial, pero el autor no ofrece garantias de exactitud; conviene validar en el dominio propio antes de produccion.
+- Descargas y adopcion muy bajas (264 descargas, 0 likes en el momento de la consulta), lo que implica escasa validacion independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/adambuttrick/ror-set-point-retriever-e5-base
-- Variante sin datos sintéticos: https://huggingface.co/adambuttrick/ror-set-point-retriever-e5-base-no-synthetic
-- Variante destilada de Jev: https://huggingface.co/adambuttrick/ror-set-point-retriever-e5-base-openalex-jev-distill
-- Modelo de selección (set model): https://huggingface.co/adambuttrick/ror-set-point-set-model-mmbert-base-mask
-- Dataset de entrenamiento y validación: https://huggingface.co/datasets/adambuttrick/ror-set-point-matching-train-validation-test
-- Colección ROR set point matching: https://huggingface.co/collections/adambuttrick/ror-set-point-matching-6ada8733c9e6fb018f382d0b
-- Código en GitHub: https://github.com/adambuttrick/ror-set-point-matching
 - Modelo base: https://huggingface.co/intfloat/multilingual-e5-base
+- Matcher del pipeline: https://huggingface.co/adambuttrick/ror-set-point-set-model-mmbert-base-mask
+- Variante anterior: https://huggingface.co/adambuttrick/ror-set-point-retriever-e5-base-openalex-jev-distill
+- Coleccion ROR set point matching: https://huggingface.co/collections/adambuttrick/ror-set-point-matching-6ada8733c9e6fb018f382d0b
+- Dataset de entrenamiento: https://huggingface.co/datasets/adambuttrick/ror-set-point-matching-train-validation-test
+- Codigo en GitHub: https://github.com/adambuttrick/ror-set-point-matching
 - Modelo profesor: https://huggingface.co/startlux-models/StartLux-Decision-v1.1-27B-Instant

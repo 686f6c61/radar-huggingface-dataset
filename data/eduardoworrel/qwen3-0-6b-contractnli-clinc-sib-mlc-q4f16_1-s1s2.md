@@ -2,105 +2,109 @@
 
 ## Resumen
 
-Qwen3-0.6B-ContractNLI-CLINC-SIB-MLC-q4f16_1-S1S2 es una compilacion especializada del modelo base Qwen3-0.6B de Alibaba Cloud, publicada por el usuario eduardoworrel. El modelo ha sido afinado con LoRA sobre tres tareas concretas de clasificacion y comprension: ContractNLI (inferencia de lenguaje natural sobre contratos), CLINC150 (clasificacion de intenciones con deteccion de fuera de dominio) y SIB-200 (clasificacion de temas en textos multilingues). Sobre esa base afinada se ha aplicado una cuantizacion q4f16_1 mediante la herramienta de MLC LLM para producir un artefacto compatible con WebLLM y WebGPU, ejecutable directamente en el navegador.
+Qwen3-0.6B-ContractNLI-CLINC-SIB-MLC-q4f16_1-S1S2 es una compilación especializada del modelo base Qwen3-0.6B de Alibaba Cloud, publicada por el desarrollador eduardoworrel. No es un modelo de propósito general, sino un clasificador de decisiones tipadas ("typed decisions") que combina tres tareas de NLP: inferencia de lenguaje natural sobre contratos (ContractNLI), clasificación de intenciones con detección de fuera de dominio (CLINC150) y clasificación temática multilingüe (SIB-200). El modelo incorpora además una separación entre "System 1" y "System 2" (pensamiento rápido y lento), inspirada en la idea de margin gate de CT0 de Alias Robotics.
 
-La relevancia del modelo no reside en su capacidad generativa general, sino en su formato de despliegue: es una build pensada para integrarse en aplicaciones web que ya embarquen WebLLM 0.2.86 y que necesiten resolver decisiones de etiquetado (entailment/contradiction/neutral, intenciones de usuario, topic classification) sin enviar datos a un servidor. El autor advierte explicitamente de que la build de referencia es la variante ONNX GenAI int4, y que esta version WebLLM debe usarse solo cuando la aplicacion ya dependa de WebLLM.
+La build que nos ocupa está empaquetada para WebLLM 0.2.86 sobre MLC LLM, con cuantización q4f16_1 (4 bits simétricos, grupo 32) y ejecución en WebGPU. El autor indica explícitamente que la build de referencia es la versión GenAI int4 (ONNX), y que esta versión WebLLM solo debe usarse si la aplicación ya integra WebLLM 0.2.86. El repositorio ocupa 0,4 GB e incluye los pesos MLC, la configuración de chat, el tokenizer y una librería WASM precompilada.
 
-El modelo base Qwen3-0.6B es un transformer denso de 0,6 mil millones de parametros con ventana de contexto de 4096 tokens en esta configuracion. La licencia del artefacto resultante es CC BY-SA 4.0, derivada de la inclusion de SIB-200 en los datos de entrenamiento, lo que impone obligaciones de compartir igual en obras derivadas.
+La relevancia de esta ficha es doble: por un lado, documenta un caso real de despliegue de un modelo de 0,6B en el navegador mediante WebGPU; por otro, expone de forma transparente las diferencias de comportamiento entre la cuantización de MLC y la de ONNX GenAI sobre las mismas tareas, un dato poco habitual en model cards.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3), compilado con MLC LLM para WebGPU |
-| Parametros totales | 0,6 mil millones (modelo base Qwen3-0.6B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 4096 tokens (prefill chunk de 1024) |
-| Tipos de cuantizacion | q4f16_1 (4 bits simetricos, grupo 32, activaciones fp16) |
-| Idiomas soportados | No disponible en la ficha; SIB-200 incluye evaluacion en ingles y portugues |
+| Arquitectura | Transformer decoder-only (Qwen3) con cabezas de clasificación fusionadas vía LoRA; runtime MLC LLM / WebLLM |
+| Parametros totales | 0,6B (modelo base Qwen3-0.6B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4096 tokens (prompts), prefill chunk de 1024 |
+| Tipos de cuantizacion | q4f16_1 (4 bits simétricos, grupo 32, activaciones fp16) |
+| Idiomas soportados | no disponibles; las tareas cubren inglés (ContractNLI, CLINC150, SIB-200 EN) y portugués (SIB-200 PT) |
 | Licencia | CC BY-SA 4.0 |
-| Formato de pesos | MLC (params_shard_*.bin, tensor-cache.json, mlc-chat-config.json) + model-lib.wasm |
+| Formato de pesos | MLC (`params_shard_*.bin`, `tensor-cache.json`, `mlc-chat-config.json`) + `model-lib.wasm` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-0.6B, un transformer denso decoder-only de Alibaba Cloud. Sobre el se aplico un ajuste fino con LoRA cuyos pesos publicados se fusionaron con la base en bf16. El ajuste cubre tres tareas simultaneas: ContractNLI (clasificacion de hipotesis sobre clausulas contractuales en tres clases: entailment, contradiction y not mentioned), CLINC150 (clasificacion de intenciones con deteccion de out-of-scope) y SIB-200 (clasificacion de temas en 200 idiomas, con evaluacion reportada en ingles y portugues). La receta de entrenamiento y la cabeza de puntero (pointer head) provienen del proyecto Kev, y el concepto de separacion System 1 / System 2 con compuerta de margen se atribuye a CT0 de Alias Robotics.
+El modelo parte de Qwen3-0.6B, un transformer decoder-only de 0,6 mil millones de parámetros. Sobre él se aplicaron adaptadores LoRA para tres tareas de clasificación (ContractNLI, CLINC150 y SIB-200) y posteriormente se fusionaron con los pesos base en bf16. La build final se obtuvo con `mlc_llm convert_weight --quantization q4f16_1` y una `gen_config` con contexto de 4096 tokens y prefill chunk de 1024 para alinearse con la librería WASM precompilada de `mlc-ai/binary-mlc-llm-libs`.
 
-Tras la fusion, los pesos se convirtieron con `mlc_llm convert_weight --quantization q4f16_1` y se genero la configuracion con `gen_config` (contexto 4096, prefill chunk 1024 para coincidir con la libreria precompilada). La build incluye `model-lib.wasm`, la libreria oficial precompilada de WebLLM para esta arquitectura (Apache-2.0, de mlc-ai/binary-mlc-llm-libs). El modelo no expone las cabezas entrenadas en WebLLM; en su lugar, la respuesta se obtiene leyendo los logits del token de la opcion tras la senal de respuesta (" A", " B", ... o " Yes"/" No"), lo que obliga a formular las preguntas a traves del manifest de tarea para mantener fijo el orden de opciones.
+La innovación principal es el esquema "S1S2" (System 1 / System 2) con decisiones tipadas y una compuerta de margen (margin gate) inspirada en CT0 de Alias Robotics. En la práctica, el modelo no genera texto libre: responde eligiendo entre opciones fijas definidas por el manifiesto de la tarea, y la lectura se hace sobre los logits del token de la opción (" A", " B", " Yes", " No"). Los datos de entrenamiento son ContractNLI (CC BY 4.0), CLINC150 (CC BY 3.0) y SIB-200 (CC BY-SA 4.0); no se especifica el número de tokens de entrenamiento ni si hubo RLHF o DPO. La licencia CC BY-SA 4.0 del conjunto resultante deriva del ShareAlike de SIB-200.
 
 ## Capacidades
 
-- Clasificacion de inferencia de lenguaje natural sobre contratos (ContractNLI): determina si una hipotesis se sigue, se contradice o no se menciona en el texto contractual.
-- Clasificacion de intenciones de usuario con deteccion de fuera de dominio (CLINC150), aunque el autor desaconseja este formato para esa tarea por el sesgo de cuantizacion.
-- Clasificacion de temas multilingue (SIB-200), con resultados reportados en ingles y portugues.
-- Lectura de decisiones mediante logits de etiqueta, con salida de opcion, confianza y margen.
-- Ejecucion integra en el navegador mediante WebLLM y WebGPU, sin backend remoto.
-- Soporte de prompts de hasta 4096 tokens.
-- No se documentan capacidades de generacion libre, tool calling, agentes, vision ni audio en esta build; el modelo esta orientado a tareas de decision con opciones fijas.
+- Clasificación de relaciones contractuales (entailment, contradiction, not mentioned) sobre hipótesis en ContractNLI.
+- Clasificación de intenciones con detección de fuera de dominio (out-of-scope) en CLINC150.
+- Clasificación temática multilingüe (SIB-200) con soporte al menos para inglés y portugués.
+- Decisiones tipadas con salida estructurada: `choice`, `confidence` y `margin`.
+- Lectura por logits de etiqueta, compatible con runtimes que solo exponen logits (WebLLM).
+- Separación System 1 / System 2 con compuerta de margen para decidir cuándo escalar la decisión.
+- Ejecución local en navegador mediante WebGPU, sin backend servidor.
+- No soporta generación de texto libre, tool calling, agentes ni razonamiento multi-paso general; su alcance es la clasificación cerrada por manifiesto.
 
 ## Casos de uso
 
-- Revision automatizada de contratos en el navegador: dado un NDA o contrato pegado por el usuario, el modelo evalua hipotesis concretas (por ejemplo, "el contrato prohibe la cesion a terceros") y devuelve entailment, contradiction o not mentioned, manteniendo el texto en el cliente sin enviarlo a un servidor.
-- Clasificacion de intenciones en asistentes web: integrado en un chatbot que ya use WebLLM, permite etiquetar la intencion del usuario y detectar consultas fuera de dominio, aunque el autor advierte del sesgo hacia "out of scope" en esta cuantizacion.
-- Moderacion y triaje de tickets en el cliente: clasificacion de temas de mensajes de soporte antes de enviarlos a un backend, reduciendo coste y latencia de red.
-- Clasificacion tematica multilingue en aplicaciones de lectura: etiquetado de articulos o fragmentos en ingles y portugues con SIB-200, util para filtros y recomendaciones locales.
-- Cumplimiento y privacidad en entornos regulados: al ejecutarse en WebGPU dentro del navegador, encaja en flujos donde el texto contractual no puede salir del dispositivo del usuario.
-- Prototipado rapido de clasificadores especializados: el manifest por tarea (`manifest.cnli.json`, `manifest.clinc.json`, `manifest.sib_en.json`, `manifest.sib_pt.json`) permite cambiar de tarea sin recargar pesos distintos, facilitando demos y pruebas de concepto en web.
-- Evaluacion de paridad entre runtimes: util para equipos que comparan WebLLM, LiteRT y ONNX GenAI sobre el mismo modelo afinado, dado que el autor publica tablas de paridad entre builds.
+- Revisión automatizada de contratos: dado un NDA y una hipótesis, el modelo devuelve entailment, contradiction o not mentioned, útil para triaje previo en herramientas legales que ya corren WebLLM.
+- Enrutado de consultas en asistentes conversacionales: CLINC150 permite clasificar la intención del usuario y detectar consultas fuera de dominio antes de derivarlas a un LLM mayor.
+- Moderación de alcance en chatbots: la detección out-of-scope evita que el sistema responda a peticiones fuera de su ámbito declarado.
+- Clasificación temática de documentos multilingües (inglés y portugués) para etiquetado de corpus o enrutado por idioma y tema.
+- Procesamiento en el navegador con privacidad por diseño: al ejecutarse en WebGPU, los textos no salen del dispositivo, adecuado para contratos o datos personales.
+- Prototipado rápido de clasificadores especializados sin infraestructura GPU: la build WASM se integra en aplicaciones web existentes que ya usan `@mlc-ai/web-llm`.
+- Evaluación comparativa de cuantizaciones: sirve como referencia para medir el impacto de q4f16_1 frente a int4 GenAI en tareas de clasificación cerrada.
 
 ## Benchmarks y rendimiento
 
-Los datos de paridad publicados por el autor corresponden a elementos de desarrollo (no de test), en Chrome con WebGPU sobre Apple M2 Pro. "Sin cuantizar" se refiere al modelo fusionado en PyTorch fp32.
+Los datos publicados por el autor comparan esta build con la versión sin cuantizar (fp32 en PyTorch) y con la build GenAI int4, sobre ítems de desarrollo (no de test). La columna "this build = unquantized" indica coincidencia de respuesta.
 
-| Tarea | Items | Esta build vs sin cuantizar | GenAI int4 vs sin cuantizar | Esta build vs GenAI (logits) | Esta build vs cabeza GenAI | Mediana ms por decision |
+| Tarea | Ítems | Esta build vs. sin cuantizar | GenAI int4 vs. sin cuantizar | Esta build vs. GenAI (logits) | Esta build vs. GenAI (cabeza) | Mediana ms/decisión |
 |---|---|---|---|---|---|---|
 | CLINC150 out-of-scope | 30 | 14/30 | 23/30 | 9/30 | 17/30 | 563 |
 | ContractNLI | 20 | 20/20 | 9/20 | 9/20 | 5/20 | 3609 |
-| SIB-200 ingles | 20 | 18/20 | 19/20 | 19/20 | 18/20 | 111 |
-| SIB-200 portugues | 20 | 20/20 | 19/20 | 19/20 | 18/20 | 131 |
+| SIB-200 inglés | 20 | 18/20 | 19/20 | 19/20 | 18/20 | 111 |
+| SIB-200 portugués | 20 | 20/20 | 19/20 | 19/20 | 18/20 | 131 |
 
-En ContractNLI y SIB-200 esta build coincide con el modelo sin cuantizar en 58 de 60 items. En CLINC150 el sesgo de cuantizacion desplaza el margen Yes/No hacia "Yes" en unos 3 logits en casi todos los items, lo que provoca respuestas "out of scope" casi sistematicas; el autor senala que las builds WebLLM y LiteRT muestran el mismo desplazamiento, y que la build oficial mlc-ai/Qwen3-0.6B-q4f16_1-MLC del modelo base tambien lo presenta (+6) frente a la base sin cuantizar. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El autor advierte que CLINC150 no es recomendable en este formato: con los pesos de 4 bits, la diferencia de logits Yes/No se desplaza hacia "Yes" en unos 3 logits en casi todos los ítems, lo que provoca respuestas "out of scope" casi siempre. El mismo sesgo aparece en las builds WebLLM y LiteRT y en la build oficial `mlc-ai/Qwen3-0.6B-q4f16_1-MLC` del modelo base (+6), lo que apunta a la cuantización simétrica de 4 bits más que al entrenamiento. En ContractNLI y SIB-200, esta build coincide con el modelo sin cuantizar en 58 de 60 ítems. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el artefacto pesa 0,4 GB en el repositorio, lo que da una idea del tamano en disco de los pesos cuantizados a 4 bits.
-- Ejecucion en navegador: requiere WebGPU; el autor reporta pruebas en Chrome sobre Apple M2 Pro.
-- GPU recomendadas: no disponibles; al tratarse de una build WebGPU, depende del soporte WebGPU del navegador y del hardware del cliente, no de GPUs de datacenter.
-- Cabe en GPU consumer: si, al tratarse de un modelo de 0,6 mil millones de parametros en 4 bits; cualquier GPU con WebGPU funcional deberia poder cargarlo, aunque no se publican requisitos minimos.
-- Opciones de despliegue: WebLLM 0.2.86 (`@mlc-ai/web-llm`) con WebGPU, a traves del paquete `@s1s2/web`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en esta build.
-- Latencia: medianas por decision reportadas en M2 Pro: 563 ms (CLINC150), 3609 ms (ContractNLI), 111 ms (SIB-200 ingles), 131 ms (SIB-200 portugues). No se publica throughput agregado.
+- VRAM estimada: el repositorio completo ocupa 0,4 GB; la inferencia q4f16_1 requiere del orden de 0,4-0,6 GB de memoria de GPU, aunque no se publica una cifra oficial.
+- GPU recomendadas: cualquier GPU con soporte WebGPU; el autor valida en Apple M2 Pro con Chrome.
+- Cabe en GPU consumer: sí, por tamaño; el límite real es el soporte WebGPU del navegador (Chrome/Edge en Windows, macOS y ChromeOS; soporte limitado en Linux y Android).
+- Despliegue: WebLLM 0.2.86 (`@mlc-ai/web-llm`) con WebGPU; también es posible usar MLC LLM nativo, aunque no se documenta.
+- Latencia observada (Apple M2 Pro, Chrome): 111-131 ms por decisión en SIB-200, 563 ms en CLINC150 y 3609 ms en ContractNLI (prompts largos de contrato).
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Esta build (Qwen3-0.6B ContractNLI/CLINC/SIB, WebLLM q4f16_1) | 0,6 B | 4096 | MLC / WebGPU | CC BY-SA 4.0 | Clasificacion especializada en navegador |
-| eduardoworrel/Qwen3-0.6B-ContractNLI-CLINC-SIB-ONNX-genai-int4-S1S2 | 0,6 B | No disponible | ONNX GenAI int4 | No disponible en la informacion | Build de referencia del mismo autor, mejor paridad en CLINC150 |
-| Qwen/Qwen3-0.6B | 0,6 B | No disponible en la informacion | safetensors | Apache-2.0 | Modelo base generativo sin especializar |
-| mlc-ai/Qwen3-0.6B-q4f16_1-MLC | 0,6 B | No disponible en la informacion | MLC / WebGPU | Apache-2.0 | Build oficial WebLLM del base, sin ajuste especializado |
+| Este modelo (Qwen3-0.6B specialist, WebLLM q4f16_1) | 0,6B | 4096 | Clasificación cerrada (ContractNLI, CLINC150, SIB-200) | CC BY-SA 4.0 | Hugging Face, WebLLM |
+| eduardoworrel/Qwen3-0.6B-ContractNLI-CLINC-SIB-ONNX-genai-int4-S1S2 | 0,6B | no disponible | Igual, formato ONNX GenAI int4 | CC BY-SA 4.0 | Hugging Face (build de referencia) |
+| mlc-ai/Qwen3-0.6B-q4f16_1-MLC | 0,6B | no disponible | Generación de texto general | Apache-2.0 | Hugging Face, WebLLM |
+| Qwen/Qwen3-0.6B (base) | 0,6B | 32768 (modelo base Qwen3) | Generación de texto general | Apache-2.0 | Hugging Face |
+
+La comparación relevante no es de rendimiento bruto sino de formato y fidelidad: la build GenAI int4 es la referencia del autor y rinde mejor en CLINC150 (23/30) pero peor en ContractNLI (9/20); esta build WebLLM es más fiel al modelo sin cuantizar en ContractNLI y SIB-200. El modelo base oficial en MLC muestra el mismo sesgo Yes/No, lo que confirma que el problema es de cuantización, no del ajuste fino.
 
 ## Limitaciones y advertencias
 
-- CLINC150 no se recomienda en este formato: el sesgo de cuantizacion desplaza la decision hacia "out of scope" en casi todos los items, con solo 14/30 aciertos frente a 23/30 de la build GenAI int4.
-- La build de referencia es la variante ONNX GenAI int4; esta version WebLLM solo debe usarse si la aplicacion ya embarca WebLLM 0.2.86.
-- La lectura por logits de etiqueta y la cabeza entrenada discrepan con frecuencia (por ejemplo, CLINC150 14/30 y ContractNLI 14/20 entre logits GenAI y cabeza GenAI), por lo que no es una copia del comportamiento de la build de referencia.
-- WebLLM expone solo los logits, no las cabezas entrenadas; es obligatorio formular las preguntas a traves del manifest de tarea para mantener el orden de opciones.
-- Las preguntas de eleccion libre leen la letra sin el espacio inicial; deben usarse las tareas del manifest.
-- La licencia CC BY-SA 4.0 impone obligaciones de compartir igual sobre obras derivadas, derivadas de la inclusion de SIB-200 en el entrenamiento.
-- Los resultados de paridad se obtuvieron sobre elementos de desarrollo, no de test, y en un unico entorno (Chrome, WebGPU, Apple M2 Pro); no hay garantia de generalizacion a otros navegadores o hardware.
-- No se documentan sesgos especificos, tasas de alucinacion ni cobertura idiomatica completa mas alla de ingles y portugues en SIB-200.
-- El modelo esta orientado a decisiones con opciones fijas; no debe esperarse generacion libre de calidad a partir de esta build.
+- CLINC150 no es fiable en este formato: el sesgo hacia "Yes" provoca respuestas "out of scope" casi sistemáticas; el autor lo desaconseja explícitamente.
+- La lectura por logits de etiqueta y la cabeza entrenada discrepan con frecuencia (CLINC150 14/30, ContractNLI 14/20 frente a GenAI), por lo que esta build no es una copia de la referencia.
+- En preguntas de elección libre, la lectura de la letra sin espacio inicial puede fallar; debe usarse siempre el manifiesto de la tarea para fijar el orden de opciones.
+- Solo se validan los idiomas de las tareas (inglés y portugués); no hay evaluación multilingüe general.
+- Riesgo de alucinación bajo en el sentido generativo (no genera texto libre), pero riesgo de clasificación errónea por calibración de logits.
+- Licencia CC BY-SA 4.0: obliga a compartir bajo la misma licencia las obras derivadas y a mantener la atribución de SIB-200, ContractNLI, CLINC150 y del modelo base.
+- Dependencia estricta de WebLLM 0.2.86 y de la librería WASM precompilada; cambios de versión pueden romper la compatibilidad.
+- Los benchmarks publicados son de desarrollo (no de test) y con tamaños de muestra pequeños (20-30 ítems), por lo que la incertidumbre es alta.
+- No apta para generación de texto, agentes, tool calling ni razonamiento multi-paso; su uso fuera de las tres tareas del manifiesto no está soportado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/eduardoworrel/Qwen3-0.6B-ContractNLI-CLINC-SIB-MLC-q4f16_1-S1S2
-- Build de referencia ONNX GenAI int4: https://huggingface.co/eduardoworrel/Qwen3-0.6B-ContractNLI-CLINC-SIB-ONNX-genai-int4-S1S2
+- Build de referencia (ONNX GenAI int4): https://huggingface.co/eduardoworrel/Qwen3-0.6B-ContractNLI-CLINC-SIB-ONNX-genai-int4-S1S2
 - Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
-- Repositorio s1s2: https://github.com/eduardoworrel/s1s2
+- Build oficial MLC del base: https://huggingface.co/mlc-ai/Qwen3-0.6B-q4f16_1-MLC
+- Repositorio del runtime S1S2: https://github.com/eduardoworrel/s1s2
 - WebLLM / MLC LLM: https://github.com/mlc-ai/web-llm
-- Librerias precompiladas MLC: https://github.com/mlc-ai/binary-mlc-llm-libs
+- Librerías precompiladas MLC: https://github.com/mlc-ai/binary-mlc-llm-libs
 - ContractNLI: https://stanfordnlp.github.io/contract-nli/
 - CLINC150: https://github.com/clinc/oos-eval
 - SIB-200: https://huggingface.co/datasets/Davlan/sib200
-- Proyecto Kev (cabeza de puntero y receta): https://github.com/jaredpalmer/kev
-- Paper Browser Immune System: https://arxiv.org/abs/2611.15302
+- Pointer head y receta de entrenamiento (Kev): https://github.com/jaredpalmer/kev
 - Precursor alias3-web: https://huggingface.co/aliasrobotics/alias3-web
+- Paper Browser Immune System: https://arxiv.org/abs/2611.15302

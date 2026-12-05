@@ -2,87 +2,88 @@
 
 ## Resumen
 
-Kroko-ASR-XL-EN-Offline es un modelo de reconocimiento automatico del habla (ASR) en ingles desarrollado por Banafo, distribuido en formato ONNX y disenado para ejecutarse de forma totalmente offline mediante el runtime sherpa-onnx. Emplea una arquitectura de tipo transducer con encoder Zipformer, un diseno habitual en modelos ASR eficientes orientados a despliegue en produccion y en dispositivos con recursos limitados.
+Kroko-ASR-XL-EN-Offline es un modelo de reconocimiento automatico del habla (ASR) en ingles desarrollado por Banafo, disenado especificamente para inferencia offline. Se basa en una arquitectura zipformer con cabecera transducer, un diseno habitual en la familia de modelos optimizados para sherpa-onnx y despliegue en dispositivos con recursos limitados. El modelo se distribuye en formatos TensorRT y ONNX, lo que lo orienta a produccion embebida y a ejecucion sin conexion.
 
-El modelo se publica bajo la licencia comunitaria Kroko Community Model License 2.0 y el acceso esta restringido (gated) en Hugging Face: es necesario aceptar las condiciones en la pagina del repositorio antes de descargarlo. El repositorio ocupa aproximadamente 1,5 GB, lo que sugiere pesos en precision completa o FP16 orientados a inferencia local sin GPU dedicada.
+La relevancia de este modelo radica en su enfoque: no compite en tamano bruto con los grandes modelos ASR multimodales, sino que prioriza eficiencia, latencia baja y despliegue local. El repo ocupa 1,5 GB y esta pensado para integrarse en pipelines de transcripcion en tiempo real o por lotes sin dependencia de servicios en la nube. El acceso esta restringido (gated) y requiere aceptar la licencia comunitaria Kroko 2.1 en Hugging Face.
 
-Su relevancia radica en que cubre el nicho de ASR en ingles completamente offline, sin dependencia de APIs en la nube, con un formato (ONNX + sherpa-onnx) que facilita la integracion en aplicaciones de escritorio, moviles y sistemas embebidos. La informacion publica disponible es limitada: no se han publicado detalles sobre el dataset de entrenamiento, el numero exacto de parametros ni resultados de benchmarks en la informacion proporcionada.
+La informacion publica disponible es limitada: no se detallan el numero exacto de parametros, el volumen de datos de entrenamiento ni resultados de benchmarks mas alla de la etiqueta `eval-results` en los tags. Esta ficha recoge lo verificable y marca explicitamente como "no disponible" todo aquello que no consta en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transducer con encoder Zipformer |
+| Arquitectura | Zipformer con cabecera transducer (speech-to-text) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX; tamano de repo 1,5 GB) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Kroko Community Model License 2.0 |
-| Formato de pesos | ONNX (runtime sherpa-onnx) |
+| Longitud de contexto | no disponible (modelo ASR por segmentos de audio) |
+| Tipos de cuantizacion | no disponible (se distribuyen artefactos TensorRT y ONNX) |
+| Idiomas soportados | ingles (en) |
+| Licencia | kroko-community-model-license-2.1 (acceso gated) |
+| Formato de pesos | TensorRT y ONNX (compatible con sherpa-onnx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transducer (RNN-T), que combina un encoder, un predictor y un joint network para alinear secuencias de audio con secuencias de texto sin necesidad de segmentacion previa. El encoder es de tipo Zipformer, una variante de transformer eficiente en computo y memoria que se ha consolidado en la familia de modelos para sherpa-onnx y k2/icefall. Esta combinacion esta optimizada para decodificacion en streaming o por lotes con latencia baja y consumo moderado de recursos.
+El modelo emplea una arquitectura zipformer, un transformer con codificador convolucional apilado y mecanismos de atencion multi-escala que reduce el coste computacional frente a transformers convencionales en tareas de audio. Sobre el codificador se situa una cabecera transducer (RNN-T o similar), que permite decodificacion en streaming y por lotes sin necesidad de un modelo de lenguaje externo acoplado. Esta combinacion es la habitual en la familia Kroko y en el ecosistema sherpa-onnx, orientada a inferencia de baja latencia en CPU y GPU.
 
-No se dispone de informacion publica sobre el volumen de datos de entrenamiento, la composicion del corpus, el uso de tecnicas de aumento de datos ni si se aplicaron etapas de ajuste fino supervisado o preferencias. Tampoco se documentan innovaciones adicionales como decodificacion especulativa o atencion lineal mas alla de las propias del encoder Zipformer. Toda esta informacion debe considerarse no disponible a partir de los datos proporcionados.
+No se dispone de informacion sobre el numero de tokens de audio utilizados en el entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de aumento de datos, destilacion o ajuste fino con RLHF/DPO. Tampoco consta si el modelo incorpora decodificacion especulativa u otras optimizaciones mas alla de la exportacion a TensorRT y ONNX. Todo ello debe considerarse "no disponible".
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en ingles a partir de audio, con salida de transcripcion textual.
-- Ejecucion completamente offline mediante sherpa-onnx, sin llamadas a servicios externos.
-- Arquitectura transducer adecuada para transcripcion por lotes y potencialmente para streaming, segun la configuracion del runtime.
-- Integracion en aplicaciones nativas a traves del formato ONNX, lo que permite desplegarlo en multiples plataformas (escritorio, movil, embebido).
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales mas alla del audio de entrada.
-- Capacidad multilingue limitada al ingles; no se indica soporte de otros idiomas.
+- Transcripcion de voz a texto en ingles, en modo offline y sin dependencia de red.
+- Decodificacion en streaming y por lotes gracias a la cabecera transducer.
+- Integracion con sherpa-onnx para despliegue en dispositivos embebidos, movil y escritorio.
+- Exportacion a TensorRT y ONNX para aceleracion en GPU y CPU respectivamente.
+- No consta soporte de tool calling, function calling ni razonamiento multi-paso (es un modelo puramente ASR).
+- No consta soporte multilingue: solo ingles.
+- No consta soporte de vision, audio generativo ni modo thinking.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y notas de voz en local: el modelo puede procesar audio en ingles sin enviar datos a la nube, lo que resulta adecuado para entornos con requisitos de privacidad o sin conectividad.
-- Subtitulado offline de video: integrado en un pipeline de extraccion de audio y decodificacion con sherpa-onnx, permite generar subtitulos en ingles en tiempo de postproduccion sin dependencias externas.
-- Asistentes de voz en aplicaciones de escritorio: al ejecutarse en local con ONNX, puede incorporarse a herramientas de dictado o comandos por voz con latencia controlada y sin coste por peticion.
-- Sistemas embebidos y dispositivos de borde: el formato ONNX y el runtime sherpa-onnx facilitan el despliegue en hardware con recursos limitados, como Raspberry Pi o dispositivos moviles, para transcripcion en ingles.
-- Analisis de llamadas y atencion al cliente: permite transcribir grabaciones en ingles de forma por lotes para su posterior analisis, manteniendo los datos dentro de la infraestructura propia.
-- Investigacion en ASR: sirve como linea base reproducible en ingles para experimentos con arquitecturas transducer y Zipformer, asi como para comparativas con otros modelos sherpa-onnx.
-- Accesibilidad: generacion de transcripciones en tiempo real o diferido para personas con discapacidad auditiva en entornos sin conexion.
+- Transcripcion de reuniones y notas de voz en local: el modelo puede procesar audio por segmentos y generar transcripciones sin enviar datos a la nube, lo que resulta adecuado para entornos con requisitos de privacidad.
+- Subtitulado en tiempo real de video o streaming: la decodificacion transducer permite emitir texto parcial conforme llega el audio, con latencia baja en GPU mediante TensorRT.
+- Asistentes de voz embebidos: integrado en sherpa-onnx, puede ejecutarse en dispositivos de borde (Raspberry Pi, moviles, sistemas empotrados) para comandos de voz y dictado.
+- Pipelines de post-procesado de audio en lote: transcripcion masiva de archivos en servidores sin GPU dedicada usando los artefactos ONNX.
+- Accesibilidad: generacion de subtitulos para personas con discapacidad auditiva en aplicaciones de escritorio o moviles que funcionan sin conexion.
+- Analitica de llamadas y atencion al cliente: transcripcion de grabaciones para extraccion de informacion y control de calidad en entornos donde no se permite externalizar el audio.
+- Investigacion en ASR: base para experimentos de ajuste fino o comparacion de arquitecturas zipformer/transducer en ingles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye la etiqueta `eval-results`, lo que sugiere que existen metricas internas, pero no se detallan en los datos proporcionados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al ser un modelo ONNX orientado a sherpa-onnx, es probable que pueda ejecutarse en CPU, aunque no se especifican requisitos minimos.
-- GPU recomendadas: no disponible. No se documenta soporte o recomendacion de GPU concretas (A100, H100, RTX 4090, etc.).
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; el diseno offline y el formato ONNX sugieren viabilidad en CPU, pero no se aportan datos.
-- Opciones de despliegue: sherpa-onnx (runtime principal); al estar en ONNX, podria utilizarse con otros runtimes compatibles, aunque no se documenta oficialmente.
+- VRAM estimada: no disponible con precision; el repo de 1,5 GB sugiere que el modelo cabe en GPUs de consumo con varios GB de VRAM, pero no se confirma.
+- GPU recomendadas: no disponible. Por el formato TensorRT, se espera compatibilidad con GPUs NVIDIA (por ejemplo, RTX 4090, A100, H100), pero no consta oficialmente.
+- Cabe en GPU de consumo: probablemente si, dado el tamano del repo, aunque no se confirma.
+- Opciones de despliegue: sherpa-onnx, TensorRT y ONNX Runtime. No consta soporte oficial de vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo ASR).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kroko-ASR-XL-EN-Offline | no disponible | no disponible | Ingles | Kroko Community Model License 2.0 | ONNX |
-| Whisper (variantes) | no disponible en esta ficha | no disponible | Multilingue | MIT (variantes abiertas) | safetensors, GGUF, etc. |
-| Modelos sherpa-onnx Zipformer | no disponible | no disponible | Segun modelo | Variable | ONNX |
+| Kroko-ASR-XL-EN-Offline | no disponible | no disponible | no disponible | Kroko Community 2.1 (gated) | Hugging Face, gated |
+| Whisper (OpenAI) | variable (tiny a large) | 30 s por segmento | ampliamente reportado | MIT | abierto |
+| Wav2Vec 2.0 (Meta) | variable | no disponible | ampliamente reportado | MIT/Apache | abierto |
+| Zipformer (k2-fsa) | variable | no disponible | reportado en papers | Apache 2.0 | abierto |
 
-No se dispone de datos de rendimiento comparables en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas. La comparativa se limita a aspectos de licencia, formato e idioma.
+La comparacion cuantitativa no es posible con la informacion disponible; las alternativas se citan por categoria (ASR en ingles, arquitecturas transformer/transducer). Whisper y Wav2Vec 2.0 son referencias abiertas con licencias permisivas, mientras que Kroko emplea una licencia comunitaria con acceso restringido.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: es necesario aceptar las condiciones de la licencia en Hugging Face antes de descargar el modelo.
-- Licencia Kroko Community Model License 2.0: las condiciones de uso comercial no estan detalladas en la informacion disponible; deben revisarse antes de cualquier despliegue en produccion.
-- Solo soporta ingles; no es adecuado para transcripcion multilingue.
-- No se han publicado datos sobre sesgos, tasas de error, robustez ante ruido o acentos, ni riesgo de alucinacion en la transcripcion.
-- Al ser un modelo ASR, las salidas pueden contener errores en audio con ruido, solapamiento de hablantes o vocabulario tecnico no visto en entrenamiento.
-- No se documentan requisitos minimos de hardware ni latencia, lo que dificulta planificar despliegues en produccion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso o validacion independiente.
-- No se dispone de informacion sobre el proceso de entrenamiento, lo que limita la evaluacion de su calidad y posibles sesgos.
+- Solo soporta ingles; no se debe usar para otros idiomas.
+- Acceso gated: requiere aceptar la licencia Kroko Community 2.1 en Hugging Face antes de descargar.
+- Licencia no permisiva: las condiciones de uso comercial deben revisarse en el texto de la licencia; no consta que permita uso comercial sin restricciones.
+- Riesgo de alucinacion y errores en audio con ruido, acentos marcados o vocabulario tecnico no visto en entrenamiento.
+- No dispone de informacion publica sobre sesgos, composicion del dataset ni evaluacion de robustez.
+- Al ser un modelo ASR puro, no admite tool calling ni razonamiento multi-paso; su uso en agentes requeriria un LLM externo.
+- No se detallan requisitos minimos de hardware ni latencias, lo que dificulta el dimensionado en produccion.
+- El repo tiene pocas descargas y likes (190 y 7), lo que indica adopcion limitada y menor validacion comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Banafo/Kroko-ASR-XL-EN-Offline
-- Runtime sherpa-onnx (referencia del ecosistema): no se proporciona enlace en la informacion disponible.
-- Paper o blog del modelo: no disponible.
-- Repositorio de codigo: no disponible.
-- Demo: no disponible.
+- Licencia Kroko Community 2.1: no disponible como enlace directo en la informacion proporcionada
+- Repositorio sherpa-onnx: no disponible en la informacion proporcionada
+- Paper de zipformer: no disponible en la informacion proporcionada

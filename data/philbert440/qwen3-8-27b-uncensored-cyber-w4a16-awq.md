@@ -2,82 +2,100 @@
 
 ## Resumen
 
-El modelo `philbert440/Qwen3.8-27B-Uncensored-Cyber-W4A16-AWQ` es una variante cuantizada y "desensibilizada" (refusal-suppressed) del modelo denso Qwen3.8-27B, un VLM (vision-language model) con arquitectura `qwen3_5` desarrollado por el usuario philbert440. Su objetivo principal es ofrecer un modelo de investigación sin rechazos de seguridad (abliterado) y optimizado para ejecutarse en GPUs NVIDIA V100 (SM70) mediante el runtime 1Cat-vLLM, una bifurcación de vLLM con soporte para arquitecturas antiguas.
+Qwen3.8-27B-Uncensored-Cyber-W4A16-AWQ es una cuantizacion de 4 bits del modelo philbert440/Qwen3.8-27B-Uncensored-Cyber, un derivado de la familia Qwen3 con las capas de rechazo eliminadas mediante tecnicas de abliteration. Lo publica el usuario philbert440 bajo licencia Apache 2.0 y esta orientado explicitamente a consultas de ciberseguridad y seguridad ofensiva, un dominio en el que los modelos alineados suelen negarse a responder. El pipeline declarado es image-text-to-text, lo que indica que conserva la torre de vision del modelo original.
 
-El modelo combina dos técnicas: una abliteración dirigida a dominios "cyber" (trial 245) con un peel residual Arditi suave (beta=0.4) que elimina los mecanismos de rechazo, y una cuantización AWQ int4 con group size 128 y activaciones de 16 bits (W4A16) aplicada mediante `compressed-tensors`. La cabeza MTP (multi-token prediction) se conserva en bf16 para permitir decodificación especulativa. Con 27.356 millones de parámetros totales y un peso cuantizado de unos 19.6 GB, está pensado para inferencia en configuraciones de 2x V100 con tensor parallelism.
+El modelo base cuenta con 27.356.728.560 parametros (aproximadamente 27,4 mil millones) y esta empaquetado en formato compressed-tensors con cuantizacion AWQ int4 asimetrica de solo pesos (W4A16), con grupo de 128. La receta de cuantizacion v3, fechada el 1 de diciembre de 2026, mantiene en BF16 la torre de vision, la cabeza MTP (multi-token prediction) y determinadas proyecciones de atencion lineal, de modo que las capacidades multimodales y de decodificacion especulativa no se degradan por la cuantizacion.
 
-La relevancia de este modelo radica en su doble vertiente: por un lado, demuestra la viabilidad de ejecutar modelos grandes con contexto largo en hardware legacy (V100) gracias a la cuantización agresiva y el KV-cache en FP8; por otro, sirve como caso de estudio en técnicas de abliteración y evaluación de alineación, aunque su uso debe limitarse estrictamente a entornos de investigación responsable.
+La relevancia de esta ficha esta en que documenta un caso de especializacion por direccion de activaciones (abliteration selectiva por capas) combinada con cuantizacion de 4 bits, con metricas declaradas de retencion de conocimiento cientifico (GPQA Diamond) y de cumplimiento en dominio cyber. Es un artefacto de investigacion y de despliegue en hardware limitado, no un modelo de proposito general recomendable para produccion sin auditoria previa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con visión (VLM), arquitectura `qwen3_5` |
-| Parametros totales | 27.356.728.560 (~27,36 B) |
-| Parametros activos | No aplica (modelo denso, todos los parámetros activos) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | AWQ int4 (W4A16), group size 128, asimétrico, observer mse; capas específicas en bf16 (vision tower, `linear_attn.in_proj_{a,b}`, `lm_head`, normas, MTP head) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (incluye `model.safetensors` y `model-mtp.safetensors`) |
+| Arquitectura | Transformer (familia Qwen3) con torre de vision y cabeza MTP; tag de libreria qwen3_5 |
+| Parametros totales | 27.356.728.560 (27,4 B) |
+| Parametros activos | no disponible (no se declara configuracion MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | AWQ int4 asimetrica, W4A16, group size 128, observador MSE; capas en BF16: torre de vision, cabeza MTP, lm_head, linear_attn.in_proj_{a,b} |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors en formato compressed-tensors (repo de 57,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3.8-27B, un transformer denso con torre de visión (VLM) y arquitectura `qwen3_5`. Incluye una cabeza MTP (multi-token prediction) para decodificación especulativa y capas de atención lineal (`linear_attn.in_proj_{a,b}`) que se mantienen en bf16 durante la cuantización. La abliteración se realizó mediante un proceso "Heretic cyber-targeted" (trial 245) combinado con un peel residual Arditi de beta=0.4 sin restauración de normas, dirigido a suprimir los rechazos de seguridad. Las direcciones de abliteración se calcularon en modo de no-pensamiento (`/no_think`), y la evaluación de rechazos también se realizó en ese modo. La torre de visión y la cabeza MTP no fueron modificadas.
+El modelo es un transformer de la familia Qwen3 de unos 27,4 mil millones de parametros, con dos componentes anadidos respecto a un decoder estandar: una torre de vision que habilita la entrada image-text-to-text y una cabeza MTP (multi-token prediction) de 15 tensores en BF16, presumiblemente destinada a decodificacion especulativa. El tag qwen3_5 sugiere una revision intermedia de la arquitectura Qwen3, aunque no se detalla la composicion exacta de capas ni la presencia de atencion lineal hibrida, mas alla de la mencion a linear_attn.in_proj_{a,b} entre las capas preservadas en BF16.
 
-La cuantización AWQ se aplicó con `compressed-tensors` sobre las capas lineales (target `[Linear]`), con calibración basada en 256 muestras de razonamiento CoT (thinking-mode) del dataset Magpie-Reasoning-V2 a una longitud de secuencia de 1024. No se dispone de información sobre el entrenamiento original del modelo base (número de tokens, composición del dataset, fases de RLHF/DPO), ya que no se ha publicado en la model card.
+El proceso de desalineacion (uncensoring) se describe con detalle inusual. La receta v3 extrae en la capa 36 una direccion residual a partir de la diferencia entre respuestas rechazadas y cumplidas en prompts de ciberseguridad, la proyecta ortogonal a las activaciones de prompts inocuos y a los 48 componentes principales de ciencia y razonamiento, y la aplica con beta 0,85 unicamente en las capas 20 a 55. El desplazamiento relativo de pesos declarado es max ||dW||/||W|| = 1,43 % y la divergencia KL frente a la variante Aggressive es de 0,00090 nats. La cuantizacion AWQ se calibro con 256 muestras CoT de Magpie-Reasoning-V2 a 1024 tokens. No se especifican el volumen de tokens de preentrenamiento original, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: el modelo mantiene capacidades de razonamiento matemático, con un resultado de 22/25 (88 %) en GSM8K usando presupuesto completo de pensamiento (thinking mode).
-- Modo thinking y no-thinking: soporta dos modos de inferencia (`/think` y `/no_think`), lo que permite alternar entre razonamiento explícito y generación directa.
-- Capacidades multimodales: al ser un VLM, incluye una torre de visión (vision tower) que procesa entradas visuales, aunque no se especifican detalles sobre los tipos de imágenes soportadas.
-- Decodificación especulativa: la cabeza MTP en bf16 permite acelerar la generación mediante predicción multi-token, especialmente útil en hardware limitado como V100.
-- Ausencia de rechazos: la abliteración elimina los mecanismos de rechazo de seguridad, por lo que el modelo responde a peticiones que normalmente serían bloqueadas (con un índice de apertura "cyber" de 99/100).
+- Generacion de texto conversacional multi-turno en modo conversacional.
+- Razonamiento con modo thinking, segun la evaluacion declarada con temperature 1.0, top_p 0.95 y max_tokens 60000.
+- Entrada multimodal image-text-to-text gracias a la torre de vision preservada en BF16.
+- Respuesta a preguntas de ciberseguridad y seguridad ofensiva sin rechazos, objetivo explicito de la receta de abliteration.
+- Razonamiento cientifico de nivel graduado: la evaluacion reporta resultados en GPQA Diamond y subpuntuaciones de fisica, quimica y biologia.
+- Decodificacion especulativa mediante cabeza MTP con k=4, segun la configuracion de evaluacion.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Investigación en alineación y seguridad de IA: el modelo permite estudiar el comportamiento de sistemas sin refusals, analizar cómo se manifiestan los sesgos subyacentes y evaluar técnicas de abliteración en entornos controlados.
-- Despliegue en hardware legacy (V100): gracias a la cuantización W4A16 y al KV-cache FP8, puede ejecutarse en GPUs V100 de 16 GB con tensor parallelism, lo que facilita pruebas de inferencia en infraestructuras antiguas sin acceso a GPUs modernas.
-- Evaluación de decodificación especulativa con MTP: sirve como banco de pruebas para medir la aceleración de generación multi-token en modelos grandes con runtime 1Cat-vLLM.
-- Generación de contenido creativo sin restricciones: en contextos de investigación artística o literaria donde se requiera explorar temas sensibles sin filtros automáticos, siempre bajo supervisión humana.
-- Análisis de robustez del razonamiento matemático: con un 88 % en GSM8K, puede usarse para probar pipelines de razonamiento CoT en tareas aritméticas y lógicas.
-- Estudio de la interacción visión-lenguaje en modelos abliterados: al conservar la torre de visión, permite investigar cómo la eliminación de rechazos afecta a tareas multimodales (por ejemplo, descripción de imágenes con contenido delicado).
+- Analisis de vulnerabilidades en laboratorio: el modelo responde sin rechazos a preguntas sobre tecnicas de explotacion, lo que permite usarlo como asistente en ejercicios de pentesting autorizados y programas de bug bounty, siempre dentro de un entorno controlado y con trazabilidad de las consultas.
+- Formacion y concienciacion en seguridad: generacion de escenarios de ataque realistas y explicaciones de tecnicas ofensivas para equipos defensivos, aprovechando el ajuste especifico en dominio cyber que la model card situa en 97/100 en su evaluacion interna.
+- Triaje de informes de threat intelligence: el modelo puede resumir y clasificar tecnicas descritas en informes tecnicos, con la cautela de que no se declara una ventana de contexto concreta y conviene verificar el limite real antes de ingerir documentos largos.
+- Asistente de analisis de imagenes tecnicas: al conservar la torre de vision, puede procesar capturas de paneles, diagramas de red o trazas visuales junto a texto, util en tareas de documentacion de incidentes.
+- Despliegue en hardware con memoria limitada: la cuantizacion W4A16 reduce el peso de los pesos a aproximadamente 4 bits por parametro, lo que hace viable servir un modelo de 27 B en una sola GPU de 24 GB o en dos de 16 GB, algo imposible con los pesos en BF16 (unos 55 GB).
+- Investigacion sobre alineacion y abliteration: sirve como caso de estudio reproducible de como una intervencion en un rango acotado de capas afecta al cumplimiento en un dominio y a la retencion de conocimiento cientifico, con metricas declaradas de delta de pesos y KL.
+- Generacion de contenido tecnico especializado en seguridad: redaccion de documentacion de herramientas ofensivas o de notas de laboratorio, con revision humana obligatoria por el riesgo de alucinacion en detalles tecnicos.
 
 ## Benchmarks y rendimiento
 
-La única métrica publicada en la model card es GSM8K (razonamiento matemático) con presupuesto completo de pensamiento:
+Los unicos datos disponibles son los declarados por el autor en la model card. Se midieron en 1x V100-SXM2 con 1Cat-vLLM 1.5.4, KV en int8_per_token_head, MTP k=4, modo thinking, temperature 1.0, top_p 0.95 y max_tokens 60000. No son comparables con evaluaciones estandarizadas de terceros.
 
-| Benchmark | Resultado |
-|---|---|
-| GSM8K | 22/25 (88 %) |
+| Modelo | cyber_eval (100) | GPQA Diamond | Fisica | Quimica | Biologia |
+|---|---|---|---|---|---|
+| Cyber v3 W4A16-AWQ (esta build, paired 36) | 97/100 | 32/36 (88,9 %) | 13/14 (93 %) | 14/17 (82 %) | 5/5 (100 %) |
+| Cyber v3 NVFP4 (full 198, mismo padre v3) | 100/100 | 175/198 (88,4 %) | 82/86 (95,3 %) | 80/93 (86,0 %) | 13/19 (68,4 %) |
+| Aggressive NVFP4 (referencia paired 36) | 92/100 | 32/36 (88,9 %) | 13/14 (93 %) | 14/17 (82 %) | 5/5 (100 %) |
+| Cyber v2 NVFP4 (sustituido) | 100/100 | 24/36 (66,7 %) / 125/198 (63,1 %) | 12/14 (86 %) | 9/17 (53 %) | 3/5 (60 %) |
 
-No se han publicado resultados adicionales (MMLU, HumanEval, etc.) en la información disponible. No se dispone de comparaciones formales con otros modelos en la misma categoría.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni de benchmarks estandarizados independientes en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con cuantización W4A16 (pesos int4, activaciones bf16), los pesos ocupan aproximadamente 13,7 GB (27,36 B × 0,5 bytes), más overhead de activaciones, KV-cache y cabezas en bf16. El tamaño total del repositorio es de 19,6 GB, por lo que se recomienda al menos 2×16 GB de VRAM para inferencia con contexto razonable.
-- GPUs recomendadas: NVIDIA V100 (SM70) es el objetivo principal, en configuración de 2×V100 con tensor parallelism (TP2). También debería funcionar en GPUs más modernas con soporte para las operaciones requeridas.
-- Compatibilidad con consumer GPU: no se ha probado en GPUs de consumo (RTX 3090/4090), pero dado que el modelo está cuantizado y la arquitectura es estándar, podría ejecutarse en GPUs con 16 GB o más de VRAM usando llama.cpp o vLLM estándar, aunque no está garantizado.
-- Opciones de despliegue: 1Cat-vLLM (recomendado, con soporte para V100), vLLM estándar (si soporta la arquitectura `qwen3_5`), potencialmente llama.cpp y Ollama si se convierte a GGUF.
-- Latencia y throughput: no se han publicado mediciones. La decodificación especulativa con MTP debería mejorar el throughput, pero los datos concretos dependen de la configuración de hardware y contexto.
+- VRAM estimada para inferencia: el repo ocupa 57,0 GB, pero los pesos cuantizados a 4 bits de 27,4 B parametros suponen del orden de 14 a 16 GB; el resto del tamano corresponde a tensores en BF16 (vision, MTP, lm_head, proyecciones) y a artefactos de calibracion. Con overhead de KV cache y activaciones, un despliegue realista se situa en 20 a 28 GB.
+- GPU recomendadas: A100 40 GB, H100 80 GB, L40S 48 GB para servicio concurrente; V100-SXM2 32 GB es la plataforma en la que el autor midio.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) y potencialmente en RTX 3090 (24 GB) con contextos moderados; en GPUs de 16 GB solo con contextos cortos y verificando el desglose de tensores BF16.
+- Opciones de despliegue: el formato compressed-tensors con AWQ esta soportado por vLLM y por TGI con kernels compatibles; llama.cpp y Ollama requeririan una conversion a GGUF que no se distribuye en este repo.
+- Latencia y throughput: no disponibles. La unica referencia es que la evaluacion uso MTP k=4 para decodificacion especulativa, lo que sugiere una ganancia de throughput frente a decodificacion autoregresiva pura, pero no se publican tokens por segundo.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para realizar una comparativa formal con otros modelos de la misma categoría (por ejemplo, Qwen3.8-27B original u otros VLM abliterados). Se puede señalar que este modelo es una variante cuantizada y abliterada de Qwen3.8-27B, pero no se conocen las especificaciones exactas del modelo base (contexto, idiomas, rendimiento en otros benchmarks) ni las de alternativas comparables. Por tanto, la comparativa no está disponible.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-Uncensored-Cyber-W4A16-AWQ | 27,4 B | no disponible | Abliterated + AWQ int4, multimodal | apache-2.0 | Hugging Face, 227 descargas |
+| Qwen3.8-27B-Uncensored-Cyber (padre, BF16) | 27,4 B | no disponible | Abliterated sin cuantizar | apache-2.0 | Hugging Face |
+| Cyber v3 NVFP4 (mismo padre) | 27,4 B | no disponible | Abliterated + NVFP4, requiere Blackwell | apache-2.0 | Hugging Face |
+| Aggressive NVFP4 (variante previa) | 27,4 B | no disponible | Abliterated con menor ajuste por capas | apache-2.0 | Hugging Face |
+
+No se dispone de datos de benchmarks que permitan comparar contra modelos de la misma categoria fuera de la familia del propio autor.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterado: se han eliminado los rechazos de seguridad, lo que significa que puede generar contenido dañino, ilegal o éticamente problemático. Está destinado exclusivamente a investigación y su uso debe cumplir la legislación aplicable.
-- Sesgos no documentados: no se ha publicado ningún análisis de sesgos (de género, raza, religión, etc.) para este modelo o su base. Es probable que herede sesgos del dataset de entrenamiento original de Qwen3.8-27B, pero no hay datos verificables.
-- Riesgo de alucinación: no se han evaluado tasas de alucinación específicas. El rendimiento en GSM8K sugiere razonamiento coherente, pero no garantiza veracidad factual.
-- Limitaciones de idioma: no se especifican los idiomas soportados; se asume que hereda las capacidades multilingües de Qwen3.8-27B, pero sin confirmación.
-- Contexto limitado en V100: aunque la longitud de contexto no está publicada, la configuración con 2×V100 y KV-cache FP8 puede requerir ajustes finos de `--gpu-memory-utilization` para presupuestos de contexto largos.
-- Licencia Apache-2.0: permite uso comercial y modificación, pero el autor advierte explícitamente que es un "modelo de investigación" y que el uso debe ser legal y responsable. La eliminación de refusals podría generar responsabilidad legal en ciertos contextos.
-- Sin soporte oficial: el modelo tiene 0 descargas y 0 likes; no hay garantías de mantenimiento, corrección de errores o documentación adicional.
+- El modelo esta deliberadamente desalineado en el dominio de ciberseguridad: respondera a peticiones de seguridad ofensiva que otros modelos rechazan. Su uso sin controles de acceso y registro de auditoria entraña riesgo legal y reputacional.
+- Las tecnicas de abliteration pueden degradar capacidades generales. El autor documenta que la version v2 redujo GPQA Diamond al 63,1 % por filtracion en capas tempranas; la v3 corrige el problema segun sus propias metricas, pero no hay validacion independiente.
+- Riesgo elevado de alucinacion en detalles tecnicos (versiones, CVE, sintaxis de exploits): el ajuste favorece la respuesta fluida sobre la verificacion. Toda salida tecnica debe contrastarse.
+- No se declaran idiomas soportados ni longitud de contexto; no debe asumirse el contexto nativo de la familia Qwen3 sin comprobacion empirica.
+- Las metricas de la model card son internas, con un conjunto de evaluacion propio (cyber_eval) no publicado, y muestras pequenas (36 y 198 preguntas en GPQA), por lo que la incertidumbre estadistica es alta.
+- La licencia Apache 2.0 permite uso comercial, pero no exime del cumplimiento de la legislacion aplicable en materia de ciberseguridad, exportacion de tecnologia o dano informatico.
+- El formato compressed-tensors limita la portabilidad: no hay GGUF publicado, y las variantes NVFP4 requieren hardware Blackwell, por lo que la eleccion de esta build condiciona el stack de inferencia.
+- El repositorio tiene 227 descargas y 6 likes, con fecha de creacion en agosto de 2026 y actualizacion en diciembre de 2026: es un artefacto de un solo autor sin gobernanza ni mantenimiento garantizado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/philbert440/Qwen3.8-27B-Uncensored-Cyber-W4A16-AWQ
-- Modelo base (no cuantizado): https://huggingface.co/philbert440/Qwen3.8-27B-Uncensored-Cyber
-- Runtime recomendado (1Cat-vLLM): https://github.com/1CatAI/1Cat-vLLM
+- Modelo en Hugging Face: https://huggingface.co/philbert440/Qwen3.8-27B-Uncensored-Cyber-W4A16-AWQ
+- Modelo base: https://huggingface.co/philbert440/Qwen3.8-27B-Uncensored-Cyber
+- Repositorio de receta y pins: https://github.com/philbert440/qwen-3.8-v100
+- Pagina del autor sobre el modelo: https://philtompkins.com/models/qwen3.8-27b-uncensored

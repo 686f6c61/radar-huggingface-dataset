@@ -2,110 +2,107 @@
 
 ## Resumen
 
-rlx-jina-v2-small-sdlc es un modelo de embeddings bi-encoder de 512 dimensiones, resultado del ajuste fino de jinaai/jina-embeddings-v2-small-en (aproximadamente 33 millones de parametros, licencia Apache-2.0) sobre un corpus orientado a memoria de agentes en el ciclo de vida del desarrollo de software (SDLC). Lo desarrolla el usuario niko0xdev como parte del proyecto rlx, y su proposito es servir como motor de recuperacion semantica para memorias de agentes que operan sobre repositorios, incidencias y trazas de ingenieria. Se distribuye como un paquete ONNX con cuantizacion dinamica INT8 de 39,18 MB, pensado para inferencia offline en Rust mediante FastEmbed.
+rlx-jina-v2-small-sdlc es un modelo de embeddings de texto especializado en recuperación de código y memoria de contexto para el ciclo de vida del desarrollo de software (SDLC). Lo desarrolla el usuario independiente niko0xdev y deriva del modelo base jinaai/jina-embeddings-v2-small-en mediante fine-tuning sobre un corpus auditado de aproximadamente 495.000 grupos de consultas SDLC. El resultado se empaqueta como un artefacto ONNX de cuantización dinámica INT8 de solo 39,18 MB, pensado para ejecución totalmente offline en Rust mediante FastEmbed 7.8 dentro de la herramienta rlx.
 
-El modelo resuelve un problema concreto: la recuperacion de fragmentos relevantes en contextos de SDLC (commits, issues, decisiones de arquitectura, trazas de agentes) con calidad suficiente para alimentar sistemas de memoria de agentes. Frente al modelo base, el ajuste fino con MultipleNegativesRankingLoss y negativos duros mejora de forma notable las metricas de recuperacion en un conjunto de prueba privado de 280 consultas repartidas en cuatro familias de repositorios no vistas durante el entrenamiento.
+El modelo resuelve un problema concreto: la recuperación semántica de fragmentos de código, documentación y memoria de proyecto en entornos de desarrollo sin conectividad, con latencia de milisegundos en CPU. Mantiene la arquitectura BERT del backbone original (unos 33 millones de parámetros, 512 dimensiones, mean pooling y normalización L2) y emplea ALiBi con una longitud máxima de contexto de 512 tokens. El fine-tuning se realizó sobre siete conjuntos de datos permisivos de SDLC que cubren 127.088 familias de repositorios únicas.
 
-Es relevante ahora porque combina tres piezas poco habituales en un mismo artefacto: un encoder BERT pequeno con ALiBi y contexto de 512 tokens, una exportacion ONNX INT8 verificada por hash y paridad con la version FP32, y latencias de CPU en el rango de milisegundos (P50 de 5,64 ms en Apple M1 Pro). Esto lo hace adecuado para despliegues locales o embebidos donde no hay GPU disponible.
+Su relevancia actual radica en la combinación de tamaño reducido (39 MB frente a los 131,84 MB del FP32), verificación de integridad SHA-256 al arranque y ausencia total de llamadas de red en tiempo de ejecución, lo que lo hace adecuado para asistentes de código locales, indexación de repositorios y sistemas de memoria en agentes de desarrollo que operan en máquinas sin GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer bi-encoder (BERT con ALiBi), backbone jina-embeddings-v2-small-en |
-| Parametros totales | ~33 millones (backbone base) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (buffer ALiBi recortado a 512) |
-| Tipos de cuantizacion | FP32 ONNX (131,84 MB) y dinamica INT8 ONNX (39,18 MB) |
-| Idiomas soportados | en, vi (segun model card y tags) |
-| Licencia | apache-2.0 |
-| Formato de pesos | ONNX (INT8 y FP32); compatible con sentence-transformers, FastEmbed y text-embeddings-inference |
-| Dimension del embedding | 512 |
-| Objetivo de entrenamiento | MultipleNegativesRankingLoss (MNRL) con negativos duros en repositorio |
-| Dataset de entrenamiento | niko0xdev/rlx-sdlc-memory-pilot |
+| Arquitectura | Transformer tipo BERT (backbone jina-embeddings-v2-small-en) con ALiBi |
+| Parametros totales | ~33 millones |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 512 tokens (ALiBi, extrapolado desde entrenamiento a 128) |
+| Tipos de cuantizacion | INT8 dinámica (QUInt8) sobre ONNX; FP32 disponible en el modelo base |
+| Idiomas soportados | inglés (en), vietnamita (vi); mezcla EN/VI |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (model.onnx, 39,18 MB INT8); pesos originales en safetensors en el modelo base |
+| Dimension de embedding | 512 (mean pooling, normalización L2) |
+| Tamano del repositorio | 1,3 GB |
+| Pipeline | feature-extraction |
+| Libreria | sentence-transformers, FastEmbed 7.8 (Rust) |
+| Dataset de entrenamiento | niko0xdev/rlx-sdlc-memory-500k (494.849 grupos de consultas) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de jina-embeddings-v2-small-en, un encoder BERT de aproximadamente 33 millones de parametros que incorpora atencion con sesgo lineal ALiBi en lugar de embeddings posicionales absolutos. Sobre esa base se aplico un ajuste fino con la funcion de perdida MultipleNegativesRankingLoss, usando negativos duros generados dentro del propio repositorio de datos. El entrenamiento consistio en 2 epocas, batch de 32, tasa de aprendizaje de 2e-5 y se ejecuto en una Tesla T4 en 14,97 segundos, lo que indica un corpus de ajuste muy reducido.
+El modelo conserva la arquitectura del backbone jina-embeddings-v2-small-en: un transformer de tipo BERT de aproximadamente 33 millones de parámetros que produce embeddings de 512 dimensiones mediante mean pooling y normalización L2. La innovación clave del backbone original es el uso de ALiBi (Attention with Linear Biases) en lugar de embeddings posicionales absolutos, lo que permite extrapolar la longitud de contexto. En este caso, el entrenamiento se realizó con max_seq_length=128 y la ventana se extrapola a 512 tokens en evaluación y exportación.
 
-El dataset niko0xdev/rlx-sdlc-memory-pilot es de naturaleza sintetica y aumentada por plantillas, y la model card declara que no hay fuga de datos entre familias de repositorios ni fuga temporal. La exportacion a ONNX recorta el buffer ALiBi a 512 tokens para reducir el tamano del artefacto, y la cuantizacion dinamica INT8 se verifica mediante SHA-256 en un manifest.json. La paridad entre la version Python FP32 y la version Rust FastEmbed INT8 se comprobo con un minimo de coseno de 0,90512 y una diferencia absoluta maxima de 0,07061, coincidiendo con la salida de ONNX Runtime INT8 en Python hasta cinco decimales.
+El fine-tuning se llevó a cabo sobre 494.849 grupos de consultas SDLC auditados, procedentes de siete conjuntos de datos permisivos de código y SDLC que abarcan 127.088 familias de repositorios únicas. El proceso pasó por varias etapas: un piloto inicial (v2) con 19.483 muestras centrado exclusivamente en ingeniería de software, y una etapa final (v3) multi-dominio con el corpus completo de 500K. La exportación final aplica cuantización dinámica QUInt8 sobre el grafo ONNX en FP32 (131,84 MB), recortando los buffers ALiBi a max_length=512 para obtener un artefacto de 39,18 MB. El paquete incluye un manifest.json con verificación SHA-256 al arranque y no depende de hf-hub en tiempo de ejecución.
 
 ## Capacidades
 
-- Generacion de embeddings de texto de 512 dimensiones para busqueda semantica y recuperacion densa.
-- Recuperacion orientada a memoria de agentes en contextos SDLC: commits, issues, decisiones de arquitectura y trazas.
-- Soporte multilingue limitado a ingles y vietnamita, con rendimiento medido en ambas lenguas y en consultas mixtas.
-- Ejecucion offline en Rust mediante FastEmbed, integrable en servidores de inferencia y de memoria del proyecto rlx.
-- Compatibilidad con text-embeddings-inference y con la libreria sentence-transformers.
-- No soporta tool calling, function calling, agentes multi-paso ni modos de razonamiento: es exclusivamente un modelo de extraccion de caracteristicas.
-- No dispone de capacidades de vision ni de audio.
+- Generación de embeddings de texto para recuperación semántica (feature-extraction), no genera texto.
+- Recuperación de código (code-retrieval): localiza fragmentos de código relevantes a partir de consultas en lenguaje natural.
+- Memoria de contexto SDLC: indexa y recupera memoria de proyecto, decisiones de diseño e historial de desarrollo.
+- Soporte multilingüe limitado a inglés y vietnamita, con buen rendimiento en consultas mixtas EN/VI.
+- Ejecución offline completa: sin llamadas de red ni dependencia de hf-hub en tiempo de ejecución.
+- Verificación de integridad SHA-256 al inicio mediante manifest.json.
+- Compatibilidad con text-embeddings-inference y endpoints compatibles.
+- No soporta tool calling, function calling ni razonamiento multi-paso (es un modelo de embeddings, no generativo).
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Memoria de agentes de codigo: el modelo indexa fragmentos de repositorios y trazas de agentes para que un agente recupere decisiones previas y contexto relevante en cada turno; su contexto de 512 tokens obliga a trocear el contenido, pero la latencia de CPU permite consultas frecuentes sin GPU.
-- Busqueda semantica en documentacion interna de ingenieria: permite construir un indice de decisiones de arquitectura (ADR), guias y notas tecnicas y recuperar los pasajes mas cercanos a una consulta en ingles o vietnamita.
-- Triaje de incidencias y tickets: al comparar la descripcion de un ticket nuevo con incidencias historicas, facilita la asignacion automatica y la sugerencia de resoluciones previas.
-- Recuperacion aumentada en asistentes de revision de codigo: alimenta un pipeline RAG que aporta fragmentos de codigo y comentarios de revisiones anteriores al modelo generador que redacta la revision.
-- Despliegue en entornos sin GPU: el paquete INT8 de 39,18 MB y las latencias de P50 5,64 ms y P95 8,60 ms en Apple M1 Pro permiten ejecutarlo en portatiles, contenedores ligeros o dispositivos de borde.
-- Deduplicacion y agrupacion de fragmentos de conocimiento: los embeddings permiten detectar memorias duplicadas o muy similares en un almacen de conocimiento de agentes antes de persistirlas.
-- Servicio de embeddings compatible con text-embeddings-inference: se puede exponer como endpoint HTTP para que otros componentes del sistema rlx consuman representaciones vectoriales de forma centralizada.
+- Asistente de código local sin conexión: el modelo indexa el repositorio y recupera fragmentos relevantes para consultas en lenguaje natural, ejecutándose en CPU con latencias P50 de 5,86 ms en Apple M1 Pro, lo que permite integrarlo en editores sin GPU.
+- Memoria de agentes de desarrollo: almacena y recupera decisiones de diseño, historial de commits y contexto de proyecto en sistemas de memoria de agentes SDLC, aprovechando el fine-tuning sobre 495.000 grupos de consultas del ciclo de vida del software.
+- Búsqueda semántica en documentación técnica: indexa documentación y guías de API para responder consultas de desarrolladores con Recall@5 medido de 0,8509 en INT8 sobre el conjunto de test privado.
+- Sistemas de recomendación de código en pipelines CI/CD: sugiere parches o fragmentos similares a partir de descripciones de errores, con verificación de integridad SHA-256 que garantiza artefactos no manipulados en producción.
+- Indexación de repositorios multilingües EN/VI: equipos con documentación mixta inglés-vietnamita obtienen Recall@5 de 1,0000 en consultas mixtas (según la model card), adecuado para bases de código con desarrolladores en ambos idiomas.
+- Despliegue en entornos air-gapped: al no realizar llamadas de red y pesar 39 MB, se puede empaquetar en binarios Rust o contenedores ligeros para sistemas sin acceso a Internet, como entornos de defensa o banca.
+- Deduplicación y clustering de issues: genera embeddings de tickets y issues para agrupar reportes similares y detectar duplicados en herramientas de gestión de proyectos.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en el conjunto private_test (280 consultas retenidas, cuatro familias de repositorios no vistas):
+Resultados medidos en el conjunto private_test (2.314 consultas no vistas de repositorios reservados), según la model card:
 
-| Variante | Recall@5 | Recall@20 | NDCG@10 | MRR | NDCG@10 EN | NDCG@10 VI | NDCG@10 mixto |
+| Variante | Escala de entrenamiento | Recall@5 | Recall@20 | NDCG@10 | MRR | VI Recall@5 (100q) | Mixto EN/VI Recall@5 (75q) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Baseline jina-embeddings-v2-small-en (FP32) | 0,7750 | 0,9357 | 0,4982 | 0,3726 | 0,4958 | 0,4536 | 0,5634 |
-| Pilot v1 ajustado (FP32) | 1,0000 | 1,0000 | 0,6188 | 0,4940 | 0,6208 | 0,5781 | 0,6686 |
-| Pilot v1 ajustado (ONNX INT8) | 0,9821 | 1,0000 | 0,6169 | 0,4924 | 0,6217 | 0,5959 | 0,6335 |
+| Baseline FP32 (jina-embeddings-v2-small-en) | 0 | 0,7057 | 0,8608 | 0,5767 | 0,5109 | 0,7000 | 0,7733 |
+| Piloto v2 FP32 (SWE puro, 512 tok) | 19.483 | 0,8587 | 0,9520 | 0,7173 | 0,6567 | 0,9000 | 1,0000 |
+| v3 FP32 (multi-dominio 500K) | 494.849 | 0,8271 | 0,9343 | 0,6761 | 0,6114 | 0,9200 | 1,0000 |
+| v3 ONNX INT8 (275 consultas estratificadas) | 494.849 | 0,8509 | 0,9709 | 0,6397 | 0,5425 | 0,7900 | 0,8267 |
 
-Ganancias del modelo ajustado frente al baseline en private_test: +20,71 puntos porcentuales en Recall@5, +11,87 puntos en NDCG@10 y +14,23 puntos en NDCG@10 para vietnamita. La cuantizacion INT8 supone una perdida de 0,19 puntos de NDCG@10 respecto a FP32, dentro del umbral de 1 punto fijado por el autor.
-
-Paridad y latencia verificadas offline en Apple M1 Pro:
-
-| Metrica | Valor |
-|---|---|
-| Similitud coseno minima (Python FP32 vs Rust FastEmbed INT8) | 0,90512 |
-| Diferencia absoluta maxima | 0,07061 |
-| Latencia de consulta unica P50 | 5,64 ms |
-| Latencia de consulta unica P95 | 8,60 ms |
-
-No se han publicado resultados en MTEB, BEIR ni otros benchmarks generales de embeddings en la informacion disponible.
+Latencia en CPU (Apple M1 Pro, Rust FastEmbed 7.8, INT8): P50 de 5,86 ms y P95 de 9,52 ms para consulta única; 37,98 ms para lote de 5. Paridad entre Python ORT INT8 y Rust FastEmbed INT8 verificada con coincidencia a 5 decimales (min_cosine = 0,84144 frente al fixture FP32 dorado; max_abs_diff = 0,08580).
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en FP32 y del orden de 100-200 MB en INT8, incluyendo buffers de activacion para secuencias de 512 tokens.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria; el entrenamiento se realizo en una Tesla T4, y para inferencia son suficientes tarjetas modestas como T4, L4 o RTX 3060.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna; tambien funciona en CPU sin aceleracion dedicada.
-- Opciones de despliegue: FastEmbed en Rust (rlx-inference-server y rlx-memory-server), ONNX Runtime, sentence-transformers y text-embeddings-inference.
-- Latencia y throughput: P50 de 5,64 ms y P95 de 8,60 ms por consulta en CPU Apple M1 Pro con el paquete INT8; no se han publicado cifras de throughput por lote ni de latencia en GPU.
+- VRAM: no requiere GPU; está diseñado para inferencia en CPU. En GPU ocuparía menos de 1 GB en INT8.
+- GPU recomendadas: no aplica; cualquier GPU con soporte ONNX Runtime puede ejecutarlo, pero el diseño apunta a CPU.
+- Cabe en cualquier CPU consumer: el artefacto INT8 pesa 39,18 MB y el modelo base FP32 unos 131,84 MB.
+- Opciones de despliegue: FastEmbed 7.8 (Rust), ONNX Runtime (Python y Rust), text-embeddings-inference, endpoints compatibles.
+- Latencia medida: P50 de 5,86 ms y P95 de 9,52 ms por consulta en Apple M1 Pro; 37,98 ms para lote de 5.
+- Sin dependencia de red en tiempo de ejecución, lo que permite despliegue en entornos air-gapped.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dimension | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| rlx-jina-v2-small-sdlc | ~33 M | 512 | 512 | Apache-2.0 | ONNX INT8/FP32 | Ajustado para SDLC; metricas solo en private_test propio |
-| jinaai/jina-embeddings-v2-small-en | ~33 M | 8192 (segun modelo base; recortado a 512 en este pack) | 512 | Apache-2.0 | safetensors, ONNX | Baseline del ajuste; Recall@5 de 0,7750 en private_test |
-| all-MiniLM-L6-v2 | ~22 M | 256 | 384 | Apache-2.0 | safetensors, ONNX | Alternativa ligera generica; sin datos comparativos en la informacion disponible |
-| bge-small-en-v1.5 | ~33 M | 512 | 384 | MIT | safetensors, ONNX | Alternativa generica en ingles; sin datos comparativos en la informacion disponible |
+| Modelo | Parametros | Contexto | Dimension | Licencia | Formato | Enfoque |
+|---|---|---:|---:|---|---|---|
+| rlx-jina-v2-small-sdlc | ~33M | 512 | 512 | Apache 2.0 | ONNX INT8 | Recuperación SDLC/código, offline |
+| jinaai/jina-embeddings-v2-small-en | ~33M | 8192 (ALiBi) | 512 | Apache 2.0 | safetensors, ONNX | Embeddings generales en inglés |
+| BAAI/bge-small-en-v1.5 | ~33M | 512 | 384 | MIT | safetensors, ONNX | Embeddings generales en inglés |
+| sentence-transformers/all-MiniLM-L6-v2 | ~22M | 256 | 384 | Apache 2.0 | safetensors, ONNX | Embeddings generales ligeros |
 
-La comparacion de rendimiento solo es posible frente al modelo base, porque el autor unicamente publica resultados en su conjunto private_test. No hay datos que permitan comparar con all-MiniLM-L6-v2 ni con bge-small-en-v1.5 en las mismas condiciones.
+Frente al modelo base, rlx-jina-v2-small-sdlc mejora el Recall@5 en el conjunto privado de 0,7057 a 0,8509 (INT8) y añade soporte de vietnamita, a costa de recortar la ventana de contexto de 8192 a 512 tokens. Frente a bge-small-en-v1.5 y all-MiniLM-L6-v2, se especializa en recuperación de código y SDLC en lugar de texto general, y ofrece un artefacto ONNX INT8 verificado para ejecución offline en Rust. No se dispone de comparaciones directas con estos modelos en el mismo conjunto de evaluación.
 
 ## Limitaciones y advertencias
 
-- El ajuste fino se realizo sobre un dataset sintetico y aumentado por plantillas; la propia model card recomienda escalar a entre 20.000 y 500.000 trazas reales auditadas para una version de produccion.
-- No se ha verificado la retencion de rendimiento en dominios generales mediante MTEB o BEIR, por lo que el modelo puede degradarse fuera del dominio SDLC.
-- La longitud maxima de secuencia esta fijada en 512 tokens por el recorte del buffer ALiBi; textos mas largos deben trocearse.
-- El soporte multilingue se limita a ingles y vietnamita; no hay evidencia de comportamiento en castellano ni en otras lenguas.
-- La cuantizacion INT8 introduce una perdida medible de calidad (0,19 puntos de NDCG@10 frente a FP32) y una diferencia absoluta maxima de 0,07061 en los embeddings respecto a la version FP32.
-- El modelo tiene cero descargas y cero likes en el momento de la ficha, y la version es un piloto (Pilot v1); no hay evidencia de uso en produccion por terceros.
-- Al ser un modelo de embeddings, puede heredar sesgos del corpus sintetico de entrenamiento; no se documentan evaluaciones de sesgo ni de robustez adversarial.
-- La licencia Apache-2.0 permite uso comercial, pero la ausencia de validacion fuera del dominio SDLC hace recomendable una evaluacion propia antes de desplegarlo en produccion.
+- Es un modelo de embeddings, no generativo: no produce texto, no razona ni soporta tool calling.
+- Ventana de contexto limitada a 512 tokens, lo que restringe la recuperación de fragmentos de código largos o documentos extensos.
+- Soporte de idiomas limitado a inglés y vietnamita; el rendimiento en castellano u otros idiomas no está documentado.
+- Riesgo de sesgos heredados del backbone y del corpus de entrenamiento, que no ha sido auditado para sesgos sociales o de representación.
+- Los benchmarks provienen de un conjunto de test privado del propio autor (2.314 consultas), no de evaluaciones independientes; la comparación INT8 usa solo 275 consultas estratificadas, lo que reduce la significancia estadística.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el dataset de entrenamiento deben verificarse por separado para cumplir sus respectivas condiciones.
+- En producción conviene validar la paridad de embeddings entre runtimes y monitorizar la deriva si se actualiza el backbone o el corpus.
+- El autor es un desarrollador independiente; no hay garantías de mantenimiento ni soporte a largo plazo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/niko0xdev/rlx-jina-v2-small-sdlc
-- Dataset de entrenamiento: https://huggingface.co/datasets/niko0xdev/rlx-sdlc-memory-pilot
-- Codigo fuente del proyecto rlx: https://github.com/niko0xdev/rlx
+- Dataset de entrenamiento: https://huggingface.co/datasets/niko0xdev/rlx-sdlc-memory-500k
 - Modelo base: https://huggingface.co/jinaai/jina-embeddings-v2-small-en
+- Repositorio de la herramienta rlx: https://github.com/niko0xdev/rlx
+- FastEmbed (Rust): no disponible en la informacion proporcionada
+- Paper del backbone jina-embeddings-v2: no disponible en la informacion proporcionada

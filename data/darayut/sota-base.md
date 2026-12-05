@@ -2,109 +2,121 @@
 
 ## Resumen
 
-sota-base es un modelo de reconocimiento automático del habla (ASR) con cabecera CTC para khmer e inglés, publicado por el usuario Darayut en Hugging Face. No es un modelo entrenado desde cero: se obtiene podando estructuralmente `omniASR_CTC_300M` de Meta (Omnilingual ASR, Apache 2.0) hasta un 80 % de dispersión en el codificador, lo que reduce el total de 325 M a 72,94 M de parámetros. El resultado es la variante Base de una pareja de modelos podados (la otra es `Darayut/sota-large`), nombrada por analogía con los wavLM Base-s80 / Large-s80 de DiariZen.
+Darayut/sota-base es un modelo de reconocimiento automatico del habla (ASR) publicado en Hugging Face bajo el identificador `Darayut/sota-base`. Se trata de un modelo CTC de 71,26 millones de parametros derivado de `facebook/omniASR-CTC-300M`, cuyo encoder ha sido podado estructuralmente hasta una esparsidad aproximada del 80 %. Esta especializado en khmer (km) e ingles (en), y su rasgo mas distintivo es que funciona de forma nativa en streaming: procesa el audio por bloques de 160 ms a 1,28 s (640 ms por defecto) contra una cache acotada, de modo que el coste por bloque se mantiene constante independientemente de la duracion de la sesion.
 
-Su interés practico esta en el compromiso entre coste y precision: baja el computo de 18,3 a 5,8 GMAC por segundo de audio (unas 3,15 veces menos) y, en khemer, supera tanto a su profesor afinado como al modelo original (CER de 2,60 % en DDD-Test frente a 3,68 % y 9,65 %). En ingles, en cambio, pierde buena parte de la precision del profesor, con un WER de aproximadamente 1,5 a 2 veces superior.
+El modelo resuelve el problema de la transcripcion en tiempo real de bajo coste en un idioma con pocos recursos como el khmer, manteniendo a la vez un rendimiento razonable en ingles. Se ejecuta sobre ONNX Runtime mediante el paquete `netra-karna`, sin necesidad de PyTorch, y esta pensado para desplegarse en CPU. Un unico conjunto de pesos sirve tanto para transcripcion offline de ficheros completos como para streaming en vivo.
 
-La relevancia es doble: por un lado, demuestra una receta de poda estructurada con destilacion por capas que mejora al profesor en el idioma objetivo; por otro, ofrece un ASR khemer de 73 M de parametros con licencia Apache 2.0, un idioma con muy poca oferta de modelos abiertos. La contrapartida es que las anchuras por capa son no uniformes, por lo que requiere el codigo propio incluido en el repositorio y no carga en fairseq2 ni en `omnilingual-asr`.
+Es relevante ahora porque combina tres elementos poco habituales en modelos de este tamano: licencia Apache 2.0, ejecucion en CPU sin dependencias de GPU y un modo streaming con latencia de asentamiento de aproximadamente 0,46 s. La contrapartida es que parte de los corpus de entrenamiento tienen terminos de licencia sin resolver, lo que exige cautela antes de un uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador CTC estilo wav2vec2 (Omnilingual ASR) con poda estructurada de cabezas de atencion y unidades FFN por capa |
-| Parametros totales | 72.940.003 (de ellos, 63 M en el codificador) |
-| Parametros activos | no aplica (modelo denso, no es MoE) |
-| Longitud de contexto | no disponible (modelo de ASR; no se especifica ventana maxima de audio) |
-| Tipos de cuantizacion | no disponible (solo se distribuyen pesos en safetensors; no se documentan variantes GGUF, INT8 ni INT4) |
-| Idiomas soportados | khemer (km) e ingles (en) |
+| Arquitectura | Transformer CTC (encoder podado estructuralmente, ~80 % de esparsidad) derivado de facebook/omniASR-CTC-300M |
+| Parametros totales | 71.261.424 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (procesa audio por bloques de 160 ms a 1,28 s; contexto izquierdo de hasta 2,56 s en streaming) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | khmer (km) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors`), mas `config.json` y `vocab.json` |
-| Vocabulario | 9.812 entradas a nivel de caracter (cubre escritura khemer y latina) |
-| Dispersión del codificador | 80 % (poda estructurada) |
-| Coste de inferencia | 5,8 GMAC por segundo de audio |
-| Tamano del repositorio | 0,3 GB |
+| Formato de pesos | safetensors y ONNX |
+| Libreria | ONNX Runtime (`netra-karna`) |
+| Tamano del repo | 1,8 GB |
+| Modelo base | facebook/omniASR-CTC-300M |
+| Metricas declaradas | CER, WER |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un codificador transformer estilo wav2vec2 con salida CTC, usando el vocabulario de 9.812 caracteres de Omnilingual. La poda afecta a cabezas de atencion y a unidades FFN de forma independiente por capa, de manera que cada capa tiene su propia anchura; `config.json` recoge los valores exactos de `num_heads` y `ffn_dims`. El extractor de caracteristicas convolucional y la capa de salida quedan intactos. El codificador podado suma 63 M de parametros. Al ser las anchuras no uniformes, el modelo no se puede cargar con fairseq2 ni con la libreria `omnilingual-asr`; hay que usar el paquete `omniprune` incluido (`model.py`, `hardconcrete.py`, `text.py`).
+El modelo es un sistema CTC (Connectionist Temporal Classification) construido sobre un encoder transformer procedente de `omniASR-CTC-300M`, al que se ha aplicado una poda estructural que deja aproximadamente un 80 % de esparsidad en el encoder, reduciendo el total a 71,26 M de parametros. No emplea decodificador autorregresivo: la salida se obtiene mediante decodificacion greedy CTC sin modelo de lenguaje en la configuracion por defecto, aunque el paquete permite opcionalmente beam search con un modelo de caracteres.
 
-La receta sigue el articulo *Fine-tune Before Structured Pruning* (arXiv 2505.24111) con el metodo de poda de DPHuBERT (arXiv 2305.17651) tal como se aplica en DiariZen. Primero se afina `omniASR_CTC_300M` con CTC sobre la mezcla de entrenamiento, dando el profesor `omniASR-CTC-300M-km-en`. Despues se poda durante 12.000 pasos con compuertas Hard Concrete L0 sobre cabezas y unidades FFN, usando una restriccion de Lagrange aumentada que escala la dispersión objetivo hasta el 80 %, mientras se destila al profesor con una perdida L1 menos coseno sobre los estados ocultos de las capas 6, 12, 18 y 24. A continuacion se eliminan fisicamente las unidades podadas y se hacen 5.000 pasos de destilacion con la mascara congelada. Por ultimo, 16.000 pasos de recuperacion con CTC mas una divergencia KL a nivel de trama frente a la distribucion de salida del profesor (temperatura 1, peso 1).
-
-La mezcla de entrenamiento es 50/50 por idioma. En khemer: entrenamiento de DDD y de FLEURS-km. En ingles: LibriSpeech train-clean-100 y train-360, mas FLEURS-en. FLEURS se fija en el 20 % del audio de cada idioma. No se documenta uso de RLHF ni de DPO, algo esperable en un modelo CTC supervisado.
+El entrenamiento se realizo con dynamic chunk training sobre aproximadamente 2.200 horas de audio en khmer e ingles, con aumentacion de ruido, reverberacion y condiciones telefonicas. Los corpus empleados incluyen Digital-Divide-Data/khmer-speech-dataset, google/fleurs, openslr/librispeech_asr, NTQAI/nxkmer-tts-450, rinabuoy/khm-asr-open, seanghay/khmer_grkpp_speech, sengtha/iany-khmer-voice, seanghay/km-speech-corpus y openslr/openslr. La innovacion tecnica principal es el streaming nativo con cache acotada: cada bloque de audio se codifica una sola vez contra un estado de tamano fijo, de forma que el texto se asienta aproximadamente medio segundo despues de pronunciarse y nunca se reescribe en el modo nativo.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en khemer e ingles con una unica cabecera CTC y un vocabulario de caracteres compartido.
-- Salida a nivel de caracter en el conjunto de caracteres de Omnilingual: texto en minusculas y sin puntuacion khemer.
-- Acepta audio de cualquier frecuencia de muestreo: se convierte a mono y se remuestrea a 16 kHz.
-- Decodificacion codiciosa (greedy) CTC sin modelo de lenguaje; no se documenta decodificacion con beam search ni shallow fusion.
-- Reconocimiento de habla leida y conversacional segun los dominios de entrenamiento (DDD, FLEURS, LibriSpeech).
-- Ejecucion en CPU y GPU mediante el script `inference.py` incluido.
-- No soporta tool calling, function calling, agentes, vision, audio de entrada mas alla de la transcripcion ni modos de razonamiento explicito.
+- Reconocimiento automatico del habla en khmer e ingles con un unico conjunto de pesos.
+- Transcripcion offline de ficheros completos con contexto completo (1,7 % CER en DDD, 10,0 % WER en LibriSpeech test-clean).
+- Streaming nativo por bloques con latencia de asentamiento de ~0,46 s y cero reescrituras de texto.
+- Modo de rescoring por enunciado (`final="rescore"`) que redecodifica cada frase cerrada con contexto completo para mayor precision.
+- Ajuste de tamano de bloque como control de latencia (160, 320, 640 o 1.280 ms).
+- Normalizacion de entrada adaptativa ante cambios de nivel (`norm_tau_s`).
+- Decodificacion greedy CTC y, opcionalmente, beam search con modelo de caracteres.
+- Ejecucion en CPU sobre ONNX Runtime sin PyTorch.
+- Servicio HTTP mediante `karna serve` con endpoint `/v1/stream`.
+- No se documentan capacidades de tool calling, agentes, vision ni audio mas alla del ASR.
 
 ## Casos de uso
 
-- Transcripcion y archivado de audio en khemer: el modelo obtiene un CER del 2,60 % en DDD-Test, mejor que su profesor de 325 M, por lo que es adecuado para digitalizar y hacer buscable contenido hablado en khemer con un coste computacional bajo (5,8 GMAC por segundo de audio).
-- Subtitulado automatico bilingue khemer/ingles: al compartir vocabulario de caracteres y aceptar cualquier frecuencia de muestreo, se puede alimentar directamente con las pistas de audio de un pipeline de video sin preprocesado adicional, teniendo en cuenta que la salida llega sin puntuacion y en minusculas, por lo que hara falta un post-procesado de puntuacion y segmentacion.
-- ASR en el borde o en movil sin conexion: con 72,94 M de parametros (unos 292 MB en fp32 y unos 146 MB en fp16), el modelo cabe holgadamente en memoria de dispositivosmoviles de gama media y puede ejecutarse en CPU, lo que permite dictado o transcripcion offline.
-- Pre-etiquetado de corpus de voz: al ser un modelo rapido y pequeno, sirve para generar transcripciones iniciales sobre grandes volumenes de audio en khemer que luego se revisan o se usan para entrenar otros sistemas.
-- Atencion al cliente y analitica de llamadas: transcripcion de conversaciones en khemer o ingles con un modelo de baja latencia y licencia Apache 2.0, sin coste por licencia para uso comercial; la falta de puntuacion obliga a un modulo posterior para segmentar turnos y frases.
-- Baseline de investigacion en compresion de modelos: la pareja profesor/podado, con las recetas de poda y destilacion documentadas paso a paso, sirve como referencia reproducible para estudiar poda estructurada en ASR y para comparar con otros metodos de sparsification.
-- Indexado y busqueda de archivos audiovisuales: transcripcion masiva en servidor con GPU modesta para alimentar indices de texto sobre archivos de audio y video en khemer.
+- Subtitulado en directo de contenido en khmer: el modo streaming nativo con bloques de 640 ms permite generar subtitulos que se asientan en torno a medio segundo, sin reescrituras, adecuado para retransmisiones y video en vivo.
+- Transcripcion por lotes de archivos de audio en ingles y khmer: el modo offline con contexto completo ofrece el mejor CER/WER y puede ejecutarse en CPU sin GPU dedicada, lo que abarata el procesamiento masivo.
+- Atencion al cliente telefonica en khmer: el modelo esta entrenado con aumentacion telefonica y mantiene un CER de 24,8 % en condiciones de ruido en FLEURS-km, lo que permite transcribir llamadas para analitica o asistencia en tiempo real.
+- Indexacion y busqueda de archivos de voz: la transcripcion offline de grabaciones largas con coste constante por bloque facilita generar transcripciones buscables de archivos de audio de cualquier duracion.
+- Despliegue en dispositivos sin GPU: al ejecutarse sobre ONNX Runtime en CPU con 0,043 s de computo por segundo de audio en streaming nativo, es viable en servidores modestos o entornos edge.
+- Sistemas de accesibilidad para hablantes de khmer: la transcripcion en tiempo real con baja latencia permite generar subtitulos para personas con discapacidad auditiva en reuniones o clases.
+- Prototipado rapido de pipelines ASR: la instalacion via `pip install "netra-karna[cpu]"` y la API `karna.load_model` / `asr.stream` permiten integrar ASR en aplicaciones Python con pocas lineas.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card. Decodificacion CTC codiciosa, sin modelo de lenguaje. CER para khemer y WER para ingles, en porcentaje (menor es mejor).
+Resultados sobre conjuntos de test retenidos, en porcentaje, menor es mejor. Decodificacion greedy CTC sin modelo de lenguaje.
 
-| Modelo | Parametros | GMAC / s de audio | DDD-Test (km) | FLEURS-km | FLEURS-en | LibriSpeech test-clean | LibriSpeech test-other |
-|---|---|---|---|---|---|---|---|
-| `omniASR_CTC_300M` (original) | 325 M | 18,3 | 9,65 | 16,26 | no disponible | 6,53 | 14,45 |
-| `omniASR-CTC-300M-km-en` (profesor afinado) | 325 M | 18,3 | 3,68 | 12,64 | 19,51 | 5,89 | 13,86 |
-| sota-base | 73 M | 5,8 | 2,60 | 16,39 | 30,24 | 11,15 | 27,36 |
+| Conjunto de test | Enunciados | Metrica | Contexto completo | 1.280 ms | 640 ms | 320 ms | 160 ms |
+|---|---:|---|---:|---:|---:|---:|---:|
+| DDD | 1.993 | CER | 1,7 | 1,8 | 2,0 | 2,4 | 3,0 |
+| FLEURS-km | 771 | CER | 10,7 | 12,2 | 13,2 | 14,9 | 17,4 |
+| km-speech-corpus | 581 | CER | 18,3 | 18,9 | 18,4 | 19,3 | 22,4 |
+| iany | 166 | CER | 9,0 | 8,9 | 11,1 | 12,8 | 15,6 |
+| OpenSLR 42 | 224 | CER | 6,6 | 5,9 | 7,1 | 8,8 | 10,5 |
+| khm-asr-open | 753 | CER | 11,2 | 12,8 | 13,9 | 15,3 | 17,8 |
+| grkpp | 40 | CER | 5,7 | 6,2 | 7,5 | 8,1 | 9,4 |
+| nxkmer | 187 | CER | 6,3 | 4,7 | 5,0 | 5,7 | 7,2 |
+| FLEURS-en | 647 | WER | 26,7 | 31,2 | 34,4 | 38,6 | 44,8 |
+| LibriSpeech test-clean | 2.620 | WER | 10,0 | 11,8 | 13,7 | 16,8 | 21,4 |
+| LibriSpeech test-other | 2.939 | WER | 21,6 | 25,4 | 28,3 | 32,8 | 38,8 |
 
-Observaciones del autor: en khemer, sota-base supera en DDD-Test tanto al profesor como al modelo original; en ingles conserva mucha menos precision, con un WER de aproximadamente 1,5 a 2 veces el del profesor. FLEURS-km y FLEURS-en train forman parte de la mezcla de entrenamiento, por lo que sus conjuntos de test son in-domain. El autor indica ademas que los ficheros publicados reproducen exactamente los logits del checkpoint de entrenamiento (diferencia maxima de 0).
+Benchmark de streaming simulado (sesiones de 10 minutos, CPU con 4 hilos, reloj simulado):
+
+| Modo | FLEURS-km limpio CER | ruido | lejano | LibriSpeech test-other limpio WER | lejano | Retardo asentado (limpio) | Reescrituras | Computo CPU por s de audio |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Streaming nativo (640 ms) | 12,8 | 24,8 | 39,9 | 30,2 | 68,2 | 0,46 s | 0 | 0,043 s |
+| Nativo + contexto completo por enunciado | 11,4 | 21,3 | 37,1 | 23,8 | 55,7 | 4,5 s | 0,8 | 0,079 s |
+| + beam search y LM de caracteres | 10,3 | 18,4 | 34,4 | 17,3 | 46,9 | 4,4 s | 0,8 | 0,085 s |
+
+Datos adicionales: karna-large (217 M, solo offline, greedy) alcanza 1,33 % CER en DDD, 10,20 % CER en FLEURS-km y 5,44 % WER en LibriSpeech test-clean.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 292 MB para los pesos en fp32 y unos 146 MB en fp16 (calculo a partir de los 72,94 M de parametros); el repositorio completo ocupa 0,3 GB.
-- Cabe en cualquier GPU de consumo actual e incluso en iGPU y CPU. No requiere A100 ni H100: es un modelo de 73 M de parametros con 5,8 GMAC por segundo de audio.
-- GPU recomendadas: cualquier RTX (por ejemplo 3060, 4060, 4090) para procesar muchos flujos en paralelo; para despliegues de altas horas de audio, una unica GPU de gama media es suficiente.
-- Opciones de despliegue: el codigo incluido en `omniprune/` mas `inference.py` (PyTorch, torchaudio, soundfile, safetensors). No hay soporte documentado para vLLM, TGI, llama.cpp ni Ollama, y no se puede cargar en fairseq2 ni en `omnilingual-asr` por las anchuras no uniformes. Para servir en produccion habria que envolver el modelo en un servicio propio (por ejemplo FastAPI) o exportarlo a otro runtime, algo que la model card no documenta.
-- Latencia y throughput: no se publican mediciones de velocidad en tiempo real. El unico dato de coste es 5,8 GMAC por segundo de audio, frente a 18,3 GMAC del modelo de 325 M.
-- Almacenamiento y ancho de banda: al ser un modelo tan pequeno, la carga en memoria es practicamente instantanea y permite mantener varias instancias por GPU.
+- VRAM estimada: no disponible; el modelo esta disenado para ejecucion en CPU sobre ONNX Runtime, sin requerir GPU.
+- GPU recomendadas: no aplica segun la documentacion; no se documenta despliegue en GPU.
+- Cabe en GPU de consumo: no disponible (el modelo se distribuye para CPU).
+- Opciones de despliegue: paquete `netra-karna` (instalacion via `pip install "netra-karna[cpu]"`, version 1.4.0 o superior), ONNX Runtime, servicio HTTP `karna serve` con endpoint `/v1/stream`, imagen Docker (que segun la model card aun no incluye streaming nativo).
+- Latencia y throughput: en streaming nativo, retardo de asentado de ~0,46 s y 0,043 s de computo CPU por segundo de audio con 4 hilos; en modo rescoring, 0,079 s por segundo de audio y retardo de 4,5 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Coste (GMAC/s audio) | DDD-Test (km, CER) | LibriSpeech clean (en, WER) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| sota-base | 73 M | 5,8 | 2,60 | 11,15 | Apache 2.0 | Hugging Face (`Darayut/sota-base`) |
-| `omniASR-CTC-300M-km-en` (profesor) | 325 M | 18,3 | 3,68 | 5,89 | Apache 2.0 (derivado de Omnilingual) | Hugging Face (`Darayut/omniASR-CTC-300M-km-en`) |
-| `omniASR_CTC_300M` (original de Meta) | 325 M | 18,3 | 9,65 | 6,53 | Apache 2.0 | Hugging Face / `omnilingual-asr` |
-| `Darayut/sota-large` | no disponible | no disponible | no disponible | no disponible | Apache 2.0 (presumiblemente, no confirmado en la informacion disponible) | Hugging Face (`Darayut/sota-large`) |
+| Modelo | Parametros | Idiomas | Contexto/streaming | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Darayut/sota-base (karna-base) | 71,26 M | km, en | Streaming nativo, bloques 160-1.280 ms | Apache 2.0 | Hugging Face |
+| facebook/omniASR-CTC-300M | ~300 M (encoder) | Multilingue (no detallado) | no disponible | no disponible | Hugging Face |
+| karna-large | 217 M | km, en | Solo offline | no disponible | Hugging Face (Netra-Lab/karna-large) |
 
-Frente a su profesor, sota-base gana 1,08 puntos de CER en khemer y reduce el coste de inferencia unas 3,15 veces, pero pierde 5,26 puntos de WER en LibriSpeech test-clean y 13,5 en test-other. Frente al modelo original de Meta, la mejora en khemer es de 7,05 puntos de CER, aunque el original sigue siendo mejor en ingles (6,53 frente a 11,15 en test-clean).
+No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada para establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El rendimiento en ingles es notablemente inferior al del profesor: WER de 11,15 en LibriSpeech test-clean y 27,36 en test-other, aproximadamente 1,5 a 2 veces el error del modelo de 325 M. No es recomendable como ASR ingles de proposito general.
-- Los conjuntos de test de FLEURS estan presentes en la mezcla de entrenamiento (FLEURS-km y FLEURS-en train), por lo que las cifras de FLEURS son in-domain y no comparables con evaluaciones zero-shot.
-- Salida sin puntuacion y en minusculas: el texto khemer carece de puntuacion, lo que exige post-procesado para cualquier uso editorial, de subtitulado o de analitica.
-- Decodificacion codiciosa sin modelo de lenguaje: no se documenta beam search ni shallow fusion, de modo que la correccion de errores lexicos es limitada en comparacion con sistemas con LM externo.
-- Dominios de entrenamiento acotados a habla leida y de FLEURS/DDD/LibriSpeech; no hay datos sobre robustez ante ruido, acentos, habla espontanea o audio telefónico de banda estrecha.
-- Riesgo de alucinacion propio de CTC: en segmentos con silencio, ruido o solapamiento de hablantes puede emitir texto espurio; requiere deteccion de actividad vocal y umbrales de confianza en produccion.
-- Integracion limitada: al no cargar en fairseq2 ni en `omnilingual-asr`, y sin soporte en vLLM, llama.cpp, Ollama ni TGI, el despliegue depende del codigo `omniprune` del autor, con el coste de mantenimiento que implica.
-- Sesgos no evaluados: la model card no publica analisis de sesgos por genero, edad, dialecto o region; la representacion de variedades del khemer y del ingles depende de DDD, FLEURS y LibriSpeech.
-- Licencia Apache 2.0, que permite uso comercial y modificacion con atribucion. Los pesos derivan de `omniASR_CTC_300M` de Meta (Apache 2.0) y `omniprune/hardconcrete.py` se porta de DiariZen (MIT), derivado a su vez de DPHuBERT y FLOP: hay que conservar los avisos de atribucion correspondientes.
-- Modelo con 0 descargas y 0 likes en Hugging Face en el momento de la consulta: no hay validacion independiente de las cifras publicadas, que proceden unicamente del autor.
+- Dos corpus de entrenamiento tienen terminos de licencia sin resolver: khm-asr-open no declara licencia y grkpp es solo para investigacion. Fueron usados bajo responsabilidad de los mantenedores; hay que verificar antes de un uso comercial pese a la licencia Apache 2.0 del modelo.
+- El rendimiento en ingles es notablemente inferior al de khmer: 26,7 % WER en FLEURS-en y 10,0 % / 21,6 % WER en LibriSpeech test-clean/test-other en contexto completo.
+- En condiciones de ruido y campo lejano el error se dispara: en streaming nativo, FLEURS-km pasa de 12,8 % a 24,8 % (ruido) y 39,9 % (lejano); LibriSpeech test-other pasa de 30,2 % a 68,2 % (lejano).
+- El modo streaming nativo no reescribe texto, pero el modo rescoring si puede reescribir lineas al cerrarse un enunciado, con mayor latencia (4,5 s).
+- El tamano de bloque es un compromiso: reducir a 160 ms incrementa el error relativo un 65 % frente a contexto completo en FLEURS-km dev.
+- Algunos conjuntos de test de los corpus khmer anadidos son in-domain (sus splits de entrenamiento estan en la mezcla), por lo que las cifras pueden ser optimistas.
+- La imagen Docker no incluye aun el streaming nativo.
+- No se documentan sesgos especificos ni tasas de alucinacion; como sistema CTC greedy sin LM, los errores tipicos son sustituciones y omisiones a nivel de caracter.
+- Solo cubre khmer e ingles; no hay soporte multilingue general.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Darayut/sota-base
-- Modelo hermano de mayor tamano: https://huggingface.co/Darayut/sota-large
-- Profesor afinado: https://huggingface.co/Darayut/omniASR-CTC-300M-km-en
-- Articulo de la receta de poda: *Fine-tune Before Structured Pruning* — https://arxiv.org/abs/2505.24111
-- Metodo de poda DPHuBERT: https://arxiv.org/abs/2305.17651
-- Omnilingual ASR de Meta (modelo base y libreria `omnilingual-asr`): no se proporciona URL en la informacion disponible
-- Repositorio DiariZen (origen de `hardconcrete.py`): no se proporciona URL en la informacion disponible
-- Demos o espacios: no disponible
+- Hugging Face: https://huggingface.co/Darayut/sota-base
+- Modelo base: https://huggingface.co/facebook/omniASR-CTC-300M
+- GitHub del proyecto: https://github.com/netra-ai-lab/Karna
+- PyPI: https://pypi.org/project/netra-karna/
+- Imagen Docker: https://github.com/netra-ai-lab/Karna/pkgs/container/karna
+- karna-large: https://huggingface.co/Netra-Lab/karna-large

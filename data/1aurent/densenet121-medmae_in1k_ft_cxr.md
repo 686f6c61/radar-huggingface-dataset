@@ -2,50 +2,51 @@
 
 ## Resumen
 
-DenseNet-121 es una red neuronal convolucional publicada originalmente por Huang et al. (2017) dentro de la familia DenseNet, caracterizada por conexiones densas entre capas que concatenan las salidas de todas las capas anteriores. El checkpoint `1aurent/densenet121.medmae_in1k_ft_CXR` es una adaptacion concreta de esa arquitectura, distribuida por el usuario de Hugging Face `1aurent`, que parte del backbone DenseNet-121 preentrenado con la receta `medmae_in1k` (un esquema de preentrenamiento de inspiracion Masked Autoencoder aplicado sobre datos medicos, segun indica el propio nombre del checkpoint) y posteriormente se ajusta de forma supervisada para clasificacion de radiografias de torax (CXR, chest X-ray).
+densenet121.medmae_in1k_ft_CXR es un modelo de clasificación de imágenes basado en la arquitectura DenseNet-121, adaptado al dominio de radiografía de tórax (CXR, chest X-ray) mediante ajuste fino. Lo publica el usuario 1aurent en Hugging Face bajo licencia Apache 2.0 y se distribuye en formato nativo de la librería timm. Con 7.051.854 parámetros, es un modelo compacto pensado para inferencia eficiente en entornos con recursos limitados.
 
-El modelo no es un modelo de lenguaje ni un transformer generativo: es un clasificador de imagenes de ~7,05 millones de parametros (7.051.854 segun los pesos en safetensors), empaquetado en formato `timm` y con licencia Apache 2.0. Su relevancia radica en que ejemplifica el patron de reutilizacion de backbones convolucionales ligeros para tareas medicas de clasificacion, con un coste computacional muy bajo y una integracion directa en pipelines de `timm`/`torchvision`.
+El nombre del checkpoint sugiere una cadena de entrenamiento en dos fases: un preentrenamiento con la técnica MedMAE (masked autoencoder aplicado a imágenes médicas) sobre el conjunto ImageNet-1k, seguido de un ajuste fino específico para clasificación de radiografías de tórax. Esta combinación busca trasladar representaciones aprendidas de forma autosupervisada al dominio radiológico, donde el etiquetado supervisado es escaso y costoso.
 
-La informacion publica disponible es muy escasa: la model card es practicamente un esqueleto (titulo y metadatos), no se documentan clases de salida, dataset de ajuste fino, metricas ni procedimiento de entrenamiento. Cualquier uso en produccion exige, por tanto, validacion y documentacion adicionales por parte del equipo que lo adopte.
+Su relevancia actual radica en que ofrece un punto de partida ligero y de licencia permisiva para tareas de clasificación de imágenes médicas, con un tamaño de repositorio mínimo y compatibilidad directa con el ecosistema timm. No obstante, la información pública disponible es muy escasa: la model card apenas contiene metadatos y no detalla clases, dataset de ajuste fino ni métricas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN DenseNet-121 (conexiones densas, bloque convolucional) |
+| Arquitectura | DenseNet-121 (red convolucional densamente conectada) |
 | Parametros totales | 7.051.854 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de texto) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors en precision de entrenamiento; cuantizacion INT8/FP16 posible via PyTorch, no documentada) |
-| Idiomas soportados | no disponible (no procesa texto; etiquetas de salida no documentadas) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantización estándar de timm/PyTorch) |
+| Idiomas soportados | no disponible (modelo de imagen, sin procesamiento de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compatible con `timm`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es DenseNet-121: un tronco convolucional con cuatro bloques densos en los que cada capa recibe como entrada las concatenaciones de las salidas de todas las capas previas del mismo bloque, con transiciones de reduccion espacial entre bloques, y una cabeza de clasificacion lineal sobre pooling global. Esta topologia favorece la reutilizacion de caracteristicas y reduce el numero de parametros frente a alternativas de profundidad comparable, lo que explica sus ~7 millones de parametros.
+La arquitectura es una DenseNet-121, una red convolucional en la que cada capa recibe como entrada las salidas de todas las capas anteriores dentro de un bloque denso. Esta conectividad reduce el número de parámetros respecto a alternativas de profundidad similar y favorece la reutilización de características, lo que la hace adecuada para imágenes médicas con patrones sutiles. El modelo se integra en timm como clasificador de imágenes estándar.
 
-Segun el identificador del checkpoint, el backbone se preentreno con la receta `medmae_in1k` (preentrenamiento auto-supervisado tipo masked autoencoder sobre datos medicos de entrada de 1k, segun la convencion de nombres) y despues se ajusto de forma supervisada para clasificacion de radiografias de torax (`ft_CXR`). No se dispone de informacion publica sobre el numero de imagenes de ajuste fino, la composicion del dataset, el numero de clases, la resolucion de entrada ni si se aplicaron tecnicas adicionales (aumento de datos, balanceo de clases, calibracion). Tampoco se documenta el proceso de preentrenamiento `medmae_in1k` en la model card.
+Según la nomenclatura del checkpoint, el entrenamiento combina un preentrenamiento MedMAE sobre ImageNet-1k y un ajuste fino posterior sobre un conjunto de radiografías de tórax (CXR). MedMAE es una variante de masked autoencoding orientada a imágenes médicas, que reconstruye parches enmascarados para aprender representaciones. No se dispone de información sobre el número de tokens o imágenes de entrenamiento, la composición exacta del dataset de ajuste fino, el número de clases de salida ni si se aplicaron técnicas de alineación como RLHF (no aplicable aquí) o aumentos de datos específicos. Tampoco se documentan innovaciones adicionales como decodificación especulativa, al no tratarse de un modelo generativo.
 
 ## Capacidades
 
-- Clasificacion de imagenes de radiografia de torax (CXR) mediante una cabeza de clasificacion sobre el backbone DenseNet-121.
-- Extraccion de caracteristicas visuales intermedias (embeddings del tronco convolucional) reutilizables para tareas derivadas: deteccion de hallazgos, segmentacion con cabezas adicionales o clasificacion multi-etiqueta.
-- Inferencia ligera en CPU o GPU de gama baja, adecuada para entornos con recursos limitados.
-- Integracion nativa con `timm` (creacion del modelo, carga de pesos, transformaciones de preprocesado estandar).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, generacion de texto, codigo ni matematicas: es exclusivamente un modelo de vision.
-- Capacidades multilingues: no aplica.
-- No se documentan modos especiales (thinking, vision-lenguaje, audio).
+- Clasificación de imágenes: salida de logits por clase para una imagen de entrada, típicamente radiografías de tórax.
+- Extracción de características: al ser un backbone timm, puede usarse como extractor de embeddings para tareas downstream.
+- Ajuste fino: admite fine-tuning sobre datasets propios de imagen médica.
+- Inferencia por lotes: compatible con pipelines estándar de PyTorch y timm.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingües (no procesa texto).
+- No dispone de modo thinking, visión generativa, audio ni otras capacidades especiales más allá de la clasificación.
 
 ## Casos de uso
 
-- Triaje radiologico de apoyo: usar el clasificador como primer filtro sobre radiografias de torax para priorizar estudios con hallazgos, dado su bajo coste de inferencia y su tamano reducido.
-- Preprocesado en pipelines de investigacion clinica: generar etiquetas o embeddings para agrupar y estratificar cohortes de imagenes antes de analisis estadisticos.
-- Extraccion de caracteristicas para modelos downstream: congelar el tronco DenseNet-121 y entrenar cabezas ligeras para tareas especificas (deteccion de neumotorax, cardiomegalia, etc.), aprovechando el preentrenamiento medico del backbone.
-- Prototipado rapido en entornos con GPU consumer: al tener ~7 millones de parametros, cabe en cualquier GPU moderna e incluso en CPU para lotes pequenos, lo que facilita experimentos iterativos.
-- Educacion y docencia: ejemplo didactico de transferencia de aprendizaje desde un backbone preentrenado en dominio medico a una tarea de clasificacion concreta.
-- Despliegue embebido o en el borde: por su tamano, puede ejecutarse en dispositivos con poca memoria (Raspberry Pi, mini-PC) para preclasificacion local sin enviar imagenes a la nube.
-- Baseline en estudios comparativos: servir como referencia convolucional ligera frente a modelos ViT o híbridos en evaluaciones de clasificacion de CXR.
+- Triaje de radiografías de tórax: el modelo puede clasificar imágenes en categorías de hallazgo para priorizar la revisión radiológica, aprovechando su ajuste fino en dominio CXR y su bajo coste computacional.
+- Precribado en entornos con recursos limitados: con 7 millones de parámetros cabe en CPU o GPU de gama baja, lo que permite desplegarlo en centros sin infraestructura de alto rendimiento.
+- Extracción de embeddings para búsqueda de imágenes similares: usar la penúltima capa como descriptor y construir índices vectoriales de estudios radiológicos.
+- Ajuste fino sobre datasets propios: servir como inicialización para clasificación de patologías específicas cuando se dispone de pocos datos etiquetados.
+- Control de calidad de pipelines de imagen médica: detectar imágenes mal adquiridas o fuera de distribución antes del análisis principal.
+- Docencia y experimentación: modelo ligero para comparar estrategias de preentrenamiento autosupervisado en imagen médica sin grandes costes de cómputo.
+- Integración en aplicaciones de investigación con licencia permisiva: la licencia Apache 2.0 facilita su uso en prototipos comerciales y académicos.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +54,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: por debajo de 1 GB en FP32 para lotes pequenos (7 millones de parametros, ~28 MB de pesos); en FP16, ~14 MB de pesos mas activaciones.
-- GPU recomendadas: cualquier GPU moderna es suficiente; no requiere A100/H100. Una RTX 3060, RTX 4090 o incluso una GPU integrada pueden ejecutar inferencia en tiempo real para lotes moderados.
-- Cabe en GPU consumer: si, en practicamente todas las GPU consumer de los ultimos diez anos, y en CPU para inferencia por lotes pequenos.
-- Opciones de despliegue: `timm` + PyTorch (referencia), exportacion a ONNX Runtime, TorchScript, o conversion a TensorRT para latencia minima. No aplica `vLLM`, `llama.cpp` ni `Ollama` (no es un modelo de lenguaje).
-- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo, se espera latencia de milisegundos por imagen en GPU y decenas de milisegundos en CPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB en precisión FP32 (7 millones de parámetros, aproximadamente 28 MB de pesos); en FP16 alrededor de 14 MB.
+- GPU recomendadas: cualquier GPU moderna; funciona bien en NVIDIA T4, RTX 3060, RTX 4090, A100 y H100, aunque el modelo es lo bastante pequeño para no requerir hardware de gama alta.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer e incluso en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: timm y PyTorch de forma nativa; exportación a ONNX o TorchScript; integración en servicios con FastAPI o Triton; no requiere vLLM ni llama.cpp al no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles en la información proporcionada; por su tamaño, se espera baja latencia en GPU, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `1aurent/densenet121.medmae_in1k_ft_CXR` | 7,05 M | no disponible (imagen) | Clasificacion CXR | Apache 2.0 | Hugging Face (`timm`) |
-| DenseNet-121 ImageNet (torchvision) | ~7,98 M | 224x224 | Clasificacion ImageNet | BSD-3 | torchvision |
-| ResNet-50 (torchvision) | ~25,6 M | 224x224 | Clasificacion ImageNet | BSD-3 | torchvision |
-| ViT-B/16 (timm) | ~86 M | 224x224 | Clasificacion ImageNet | Apache 2.0 | Hugging Face (`timm`) |
+| densenet121.medmae_in1k_ft_CXR | 7,05 M | no aplica | Clasificación CXR | Apache 2.0 | Hugging Face (timm) |
+| DenseNet-121 estándar (ImageNet) | ~8 M | no aplica | Clasificación general | Apache 2.0 / BSD | timm, torchvision |
+| ResNet-50 | ~25,6 M | no aplica | Clasificación general | Apache 2.0 | timm, torchvision |
+| ViT-B/16 | ~86 M | no aplica | Clasificación general | Apache 2.0 | timm, Hugging Face |
 
-La comparativa es aproximada: no hay datos publicados de rendimiento del checkpoint frente a alternativas en tareas CXR, por lo que la eleccion entre estos modelos debe basarse en validacion propia sobre el dataset objetivo.
+La comparativa se limita a arquitecturas de referencia, ya que no se dispone de datos de rendimiento del modelo frente a alternativas específicas de imagen médica. El modelo destaca por su tamaño reducido y su especialización en CXR, pero no hay métricas públicas que permitan comparar su precisión.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no se documentan clases de salida, dataset de ajuste fino, metricas ni procedimiento de entrenamiento; el uso en produccion requiere validacion independiente.
-- Riesgo de sesgo: al no conocerse la composicion del dataset de ajuste fino, no puede evaluarse el sesgo por sexo, edad, etnia, equipo radiologico o institucion; es un riesgo alto en aplicaciones clinicas.
-- Riesgo de alucinacion/clasificacion erronea: como todo clasificador, puede producir falsos positivos y falsos negativos; no debe usarse como unico criterio diagnostico.
-- Limitaciones de idioma: no aplica directamente, pero las etiquetas de salida no estan documentadas y podrian estar en ingles o en un formato no estandar.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el uso medico puede estar sujeto a regulacion adicional (MDR en la UE, FDA en EE. UU.) que exige validacion clinica y marcado CE/FDA; la licencia del modelo no cubre esos requisitos.
-- Caveat de produccion: el checkpoint esta pensado para investigacion; no hay garantias de calibracion, robustez ante distribuciones desplazadas (distintos equipos, resoluciones o protocolos) ni de comportamiento ante clases no vistas.
-- Fecha de actualizacion del repo (2026-11-23) posterior a la de creacion (2023-11-28); no se documenta que cambios se introdujeron.
+- Información insuficiente: la model card no documenta clases de salida, dataset de ajuste fino ni métricas, lo que impide validar su comportamiento real.
+- Riesgo de sesgos: al desconocerse la distribución del dataset de entrenamiento, no se pueden evaluar sesgos demográficos, de equipo radiológico o de institución.
+- Riesgo de alucinación: en clasificación, el equivalente es una predicción errónea con alta confianza; sin métricas publicadas no se puede estimar la calibración.
+- Limitaciones de dominio: el ajuste fino está orientado a radiografía de tórax; su uso en otras modalidades (TC, RM) no está validado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte.
+- Uso clínico: no debe emplearse como herramienta diagnóstica sin validación regulatoria y supervisión médica; no consta certificación como dispositivo médico.
+- Mantenimiento: el repositorio tiene pocas descargas y ningún like, lo que sugiere escasa validación por la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/1aurent/densenet121.medmae_in1k_ft_CXR
-- Paper original de DenseNet: https://arxiv.org/abs/1608.06993
-- Repositorio `timm`: https://github.com/huggingface/pytorch-image-models
-- Repositorio `torchvision` (DenseNet-121): https://github.com/pytorch/vision
-- Perfil del autor en Hugging Face: https://huggingface.co/1aurent
+- Librería timm: https://github.com/huggingface/pytorch-image-models
+- Referencia de DenseNet (paper original): https://arxiv.org/abs/1608.06993
+- Referencia de masked autoencoders (MAE): https://arxiv.org/abs/2111.06377

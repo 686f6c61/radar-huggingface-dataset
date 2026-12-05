@@ -2,105 +2,117 @@
 
 ## Resumen
 
-Aplomb 2 Large es un modelo de decisión desarrollado por EmpirioLabs AI que responde preguntas tipadas sobre un estado: elección entre opciones (`choice`), sí/no (`noul`) y puntuación en una escala (`score`). No genera texto libre: devuelve una probabilidad para cada opción de cada pregunta incluida en una única petición. Está diseñado para tareas de enrutamiento, clasificación, selección de herramientas y verificación donde se requiere una distribución de probabilidad explícita sobre alternativas.
+Aplomb 2 Large es un modelo de decisión desarrollado por EmpirioLabs AI que responde preguntas tipadas sobre un estado en lugar de generar texto libre. Acepta cuatro tipos de pregunta: `choice` (elegir entre opciones dadas), `noul` (sí o no), `score` (un nivel en una escala) y `tool` (qué función invocar y con qué valores en sus argumentos de conjunto cerrado). Devuelve una probabilidad para cada opción de cada pregunta en una sola petición, sin generar texto.
 
-Técnicamente es un ensemble de dos modelos abiertos de decisión que se ejecutan en paralelo en una sola GPU: `MachinePulseAI/karpo-decision-31B` (revisión `b8e6fd74`) y `tattrongvu/Jeffan-27B-1211` (revisión `f0ce7043`). Las probabilidades de ambos miembros se promedian con pesos iguales. Los pesos se cargan en FP8 (proyecciones del decodificador, cuantizadas en el momento de la carga desde los pesos almacenados), y el repositorio ocupa 116,4 GB.
+El modelo es un ensemble de dos modelos de decisión abiertos: karpo-decision-31B (MachinePulse) y Jeffan-27B-1211 (tattrongvu), cuyas probabilidades se promedian para texto y JSON. Las imágenes las resuelve karpo-decision-31B, mientras que el audio, el vídeo y las entradas de texto largas se delegan a los pesos de contexto largo de Aplomb 2 (un modelo separado de EmpirioLabs AI). Soporta entradas de hasta 1.000.000 de tokens leídas íntegramente.
 
-Su relevancia radica en el rendimiento declarado: primer puesto de 217 en S1MB English v1 con un Borda de 90,13, por delante de Superion S1 (89,33) y Darwin-27B-ZTC-v9 (88,87) en la instantánea de la clasificación del 17 de noviembre de 2026. Con una latencia mediana de 137 ms por petición en una RTX PRO 6000, se posiciona como una alternativa de decisión de alta precisión frente a modelos generativos de propósito general.
+Su relevancia actual radica en que lidera el ranking por defecto del leaderboard S1MB en inglés (1.º de 217, Borda 90,13) y en japonés (1.º de 67, Borda 93,86), y obtiene el índice público más alto de la suite Decision Index 0.3 con 75,66 sobre 140.620 peticiones. Está publicado bajo licencia Apache 2.0 y pensado para despliegue en una sola GPU de 96 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble de dos modelos de decisión (karpo-decision-31B y Jeffan-27B-1211), cada uno con su propio motor de inferencia; proyecciones del decodificador en FP8 |
-| Parametros totales | no disponible (el repositorio ocupa 116,4 GB; los miembros son de 31B y 27B según su nomenclatura) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (límite de trabajo de 20.000 tokens proxy por petición en el kit Decision Index) |
-| Tipos de cuantizacion | FP8 (proyecciones del decodificador, cuantizadas en carga); pesos originales de los miembros sin modificar |
-| Idiomas soportados | en |
+| Arquitectura | Ensemble de modelos de decisión (karpo-decision-31B + Jeffan-27B-1211, con pesos de contexto largo de Aplomb 2 para entradas extensas) |
+| Parametros totales | No disponible (el repositorio ocupa 116,4 GB; los miembros son de 31B y 27B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | Hasta 1.000.000 de tokens (los miembros leen 32.768 y 65.536 tokens; por encima se usan los pesos de contexto largo de Aplomb 2) |
+| Tipos de cuantizacion | fp8 (etiqueta del modelo); no se detallan más variantes |
+| Idiomas soportados | Inglés (etiqueta `en`); evaluado también en japonés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Aplomb 2 Large no es un modelo único entrenado desde cero, sino un sistema de ensemble que combina dos modelos de decisión abiertos publicados por terceros. Cada miembro conserva sus pesos originales y se ejecuta con su propio motor: `karpo-decision-31B` mediante el motor `karpo-decision` y `Jeffan-27B-1211` mediante `jeffan_engine` (incluido en `jeffan/inference/`). La agregación es determinista: media aritmética de las probabilidades de opción para preguntas de elección, media de P(verdadero) para preguntas de sí/no y media de las probabilidades de nivel para preguntas de puntuación, con pesos iguales en todas las peticiones.
+Aplomb 2 Large no es un transformer monolítico entrenado de cero, sino un sistema de decisión compuesto. El núcleo para texto y JSON es un ensemble de dos modelos abiertos: karpo-decision-31B, leído con su propio motor `karpo-decision`, y Jeffan-27B-1211, leído con `jeffan_engine` incluido en `jeffan/inference/`. Para cada pregunta de elección, la respuesta es la media de las probabilidades por opción de ambos miembros y la opción más probable; para preguntas de sí/no, la media de P(verdadero). Las imágenes se enrutan a karpo-decision-31B y el audio, el vídeo y el texto que excede los límites de los miembros (32.768 y 65.536 tokens) se enrutan a los pesos de contexto largo de Aplomb 2, que se descarga por separado y se ejecuta en su propio entorno de Python.
 
-El sistema incorpora reglas de enrutamiento por carga: una petición cuyo tamaño (tokens proxy del kit Decision Index multiplicados por el número de preguntas) supera los 20.000 se responde únicamente con `karpo-decision-31B`; si un miembro declara que no puede leer una petición, la responde el otro. Las peticiones con imágenes también se derivan en exclusiva a `karpo-decision-31B`, ya que `Jeffan-27B-1211` solo procesa texto. No se dispone de información sobre los datos de entrenamiento, el número de tokens, la composición del dataset ni si hubo RLHF o DPO en los miembros; la model card no los detalla.
+El modelo está empaquetado en fp8 y etiquetado como multimodal y de contexto largo. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La innovación técnica principal es el enrutado por tipo de entrada y longitud, junto con la agregación de probabilidades entre miembros y la capacidad de devolver evidencia (citas con desplazamientos de caracteres), abstención y selección de herramientas.
 
 ## Capacidades
 
-- Respuesta a preguntas de elección (`choice`): devuelve una probabilidad para cada opción y la opción más probable.
-- Respuesta a preguntas de sí/no (`noul`): devuelve la probabilidad media de que la respuesta sea verdadera.
-- Respuesta a preguntas de puntuación (`score`): devuelve las probabilidades medias por nivel de la escala.
-- Múltiples preguntas por petición: una sola petición puede contener cualquier número de preguntas y ninguna se trunca.
-- Procesamiento de imágenes: disponible únicamente a través de `karpo-decision-31B` (Jeffan-27B-1211 es solo texto).
-- Interfaz HTTP compatible con endpoints (`/v1/systemone`) y kit de evaluación Decision Index.
-- No genera texto libre en ningún caso: siempre elige entre las opciones proporcionadas.
-- No se documentan capacidades de tool calling, agentes multi-paso ni razonamiento encadenado más allá de la decisión tipada.
+- Respuesta a preguntas tipadas: `choice`, `noul` (sí/no), `score` (escala) y `tool` (función y valores de argumentos de conjunto cerrado).
+- Probabilidad para cada opción de cada pregunta en una sola petición, con múltiples preguntas por solicitud.
+- Entradas multimodales: texto, objetos y arrays JSON, imágenes, audio y vídeo.
+- Contexto largo de hasta 1.000.000 de tokens leídos en su totalidad.
+- Evidencia: citas del texto de entrada que respaldan cada respuesta, con desplazamientos de caracteres.
+- Abstención: probabilidad de que el estado no contenga la respuesta (`abstain: true`).
+- Selección de herramientas con valores de argumentos de conjunto cerrado.
+- Multilingüe: inglés como idioma declarado y evaluación en japonés.
+- No genera texto: la salida son probabilidades y decisiones estructuradas.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: dado el texto de una incidencia, el modelo devuelve la probabilidad de cada equipo o cola de destino (por ejemplo, `shipping` frente a `billing`), lo que permite umbrales de confianza y escalado automático cuando la distribución es ambigua.
-- Selección de herramientas en pipelines de agentes: con un conjunto explícito de herramientas candidatas, el modelo asigna una probabilidad a cada una y el orquestador elige la de mayor probabilidad o consulta al humano si la confianza es baja.
-- Verificación de respuestas: preguntas de tipo `noul` sobre si una afirmación es correcta o si una salida cumple un criterio, útil como paso de control de calidad en cadenas de generación.
-- Clasificación multietiqueta con probabilidades calibradas: al devolver una distribución completa por pregunta, permite alimentar sistemas de decisión posteriores que necesitan incertidumbre, no solo una etiqueta.
-- Puntuación de gravedad o prioridad: preguntas de tipo `score` para asignar niveles (por ejemplo, severidad de una incidencia) con probabilidades por nivel, aprovechables en colas de priorización.
-- Evaluación comparativa de sistemas de decisión: el kit Decision Index permite ejecutar el modelo sobre suites públicas y reproducir las métricas declaradas en un entorno Linux con una GPU de 96 GB.
-- Procesamiento de documentos con imágenes: cuando la decisión depende de una captura o un escaneo, la petición se deriva a `karpo-decision-31B`, que sí procesa imágenes.
+- Clasificación documental a gran escala: el modelo puede recibir lotes de documentos y responder preguntas de elección sobre su contenido con una probabilidad por opción, lo que permite umbrales de confianza y revisión humana.
+- Enrutado y triaje de tickets: con preguntas `choice` sobre categoría y `score` sobre urgencia, se obtiene una decisión estructurada por ticket sin generar texto, adecuada para pipelines automatizados.
+- Extracción de campos con evidencia: activando `evidence: true`, devuelve las citas que respaldan cada respuesta con desplazamientos de caracteres, útil para auditoría y verificación en procesos regulados.
+- Selección de herramientas en agentes: las preguntas `tool` permiten decidir qué función invocar y con qué valores en argumentos de conjunto cerrado, integrándose en orquestadores de agentes.
+- Análisis de audio y vídeo: al delegar en los componentes de Aplomb 2, puede responder sobre grabaciones (VocalSound, CREMA-D, ESC-50) y vídeo (TempCompass, NExT-QA, Video-MME), por ejemplo para clasificar llamadas o revisar material audiovisual.
+- Búsqueda de agujas en documentos largos: con contexto de hasta 1.000.000 de tokens, localiza un hecho en textos extensos (probabilidad superior a 0,99999 en 100.000, 200.000, 950.000 y 995.000 tokens) en tiempos de 14 segundos a 5 minutos en una RTX PRO 6000.
+- Moderación y verificación de contenido: preguntas de sí/no con probabilidad media entre miembros para decidir si un texto cumple una política, con abstención cuando el estado no permite responder.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por EmpirioLabs el 20 de noviembre de 2026; los marcados (p) son publicados por terceros.
-
 | Benchmark | Aplomb 2 Large | Referencia |
 |---|---|---|
-| S1MB English v1 (137 benchmarks), Borda | 90,13 (1.º de 217) | Superion S1 89,33 (p); Darwin-27B-ZTC-v9 88,87 (p) |
+| S1MB English v1 (137 benchmarks), Borda | 90,13 (1.º de 217) | Superion S1 89,33 (p), Darwin-27B-ZTC-v9 88,87 (p) |
 | S1MB English v1, Task Avg | 74,58 | Superion S1 75,06 (p) |
-| Atlan Decision Bench (1.071 casos), accuracy | 93,00 % | no disponible |
-| Typed Decisions test (2.000 decisiones), accuracy | 75,35 % | no disponible |
-| JevBench public items (231), accuracy | 92,21 % | no disponible |
+| S1MB Japanese v1 (27 benchmarks), Borda | 93,86 (1.º de 67) | StartLux-Decision-v1.1-27B 84,96 (p), pplx-decider-v1.3 84,60 (p) |
+| S1MB Japanese v1, Task Avg | 66,38 (1.º de 67) | gemini-decision-1 62,93 (p) |
+| Decision Index 0.3 public suite (140.620 peticiones), índice público | 75,66 | Copernicus-57B 75,34 (p), karpo-decision-31B 75,05 (p) |
+| Atlan Decision Bench (1.071 casos), accuracy | 93,00 % | |
+| Typed Decisions test (2.000 decisiones), accuracy | 75,35 % | |
+| JevBench public items (231), accuracy | 92,21 % | |
 
-Latencia en una RTX PRO 6000 (750 peticiones sobre la suite pública del Decision Index, una a una): mediana 137 ms, media 476 ms, percentil 80 de 438 ms.
+Resultados de audio y vídeo (respondidos por los componentes de Aplomb 2):
+
+| Benchmark | Decisiones | Accuracy |
+|---|---:|---:|
+| VocalSound | 3.591 | 91,67 |
+| CREMA-D | 1.117 | 80,21 |
+| ESC-50 | 2.000 | 78,70 |
+| MMAU-mini | 1.000 | 64,80 |
+| MMSU | 1.000 | 63,80 |
+| TempCompass | 4.033 | 80,26 |
+| NExT-QA | 1.000 | 81,40 |
+| Video-MME (short) | 900 | 72,22 |
+
+Latencia en una RTX PRO 6000 (750 peticiones de la suite pública del Decision Index, una a una): mediana 137 ms, media 476 ms, percentil 80 de 438 ms.
 
 ## Requisitos de hardware
 
-- VRAM: se requiere una GPU NVIDIA con 96 GB; el repositorio completo ocupa 116,4 GB en disco y los pesos se cargan en FP8.
-- GPU probada: RTX PRO 6000 Blackwell; no se documentan otras configuraciones.
-- No cabe en GPU de consumo: 96 GB supera la memoria de tarjetas como la RTX 4090 (24 GB) o la RTX 5090 (32 GB).
-- Entorno: Linux, Python 3.12, CUDA 13.
-- Despliegue: servidor propio `aplomb2_large.server` (puerto configurable, por defecto 18700) y kit `decision_index`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: mediana de 137 ms por petición en RTX PRO 6000 con peticiones secuenciales; no se publica throughput agregado ni rendimiento en paralelo.
+- VRAM estimada: el repositorio ocupa 116,4 GB; el despliegue de texto e imágenes cabe en una GPU de 96 GB según el autor. No se detalla la VRAM exacta por componente.
+- GPU recomendadas: RTX PRO 6000 (96 GB) es la referencia medida por el autor; para los miembros por separado, GPU de clase A100/H100 según su tamaño (31B y 27B), aunque no se proporcionan cifras específicas.
+- GPU de consumo: no disponible; el tamaño del ensemble y los pesos fp8 hacen improbable su ejecución en GPU de consumo sin cuantización adicional, dato no confirmado.
+- Opciones de despliegue: los miembros se leen con sus propios motores (`karpo-decision` y `jeffan_engine`); Aplomb 2 se ejecuta en su propio paquete de Python y entorno. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: mediana de 137 ms por petición y media de 476 ms en la suite pública; para contexto largo, de 14 segundos (100.000 tokens) a 5 minutos (995.000 tokens).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto / carga | Rendimiento (S1MB Borda) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Aplomb 2 Large | Ensemble de decisión (31B + 27B) | Límite de 20.000 tokens proxy por petición; 96 GB de VRAM | 90,13 (1.º de 217) | Apache 2.0 | Hugging Face, pesos safetensors |
-| Superion S1 | Modelo de decisión | no disponible | 89,33 (p) | no disponible | publicado por terceros |
-| Darwin-27B-ZTC-v9 | Modelo de decisión | no disponible | 88,87 (p) | no disponible | publicado por terceros |
-
-La comparación se limita a los datos de la model card; no se dispone de especificaciones de parámetros, contexto ni licencia de los modelos de referencia más allá de su puntuación en S1MB.
+| Aplomb 2 Large | Ensemble 31B + 27B | 1.000.000 tokens | Borda 90,13 en S1MB EN; índice 75,66 en Decision Index 0.3 | Apache 2.0 | Hugging Face |
+| Superion S1 | No disponible | No disponible | Borda 89,33 en S1MB EN; Task Avg 75,06 | No disponible | Referenciado como publicado (p) |
+| Copernicus-57B | 57B | No disponible | Índice 75,34 en Decision Index 0.3 | No disponible | Referenciado como publicado (p) |
+| karpo-decision-31B | 31B | 32.768 tokens | Índice 75,05 en Decision Index 0.3 | No disponible | Hugging Face (miembro del ensemble) |
 
 ## Limitaciones y advertencias
 
-- No genera texto: siempre elige entre las opciones dadas; no sirve para tareas generativas.
-- Solo inglés: el único idioma declarado es `en`.
-- Las peticiones con imágenes se responden únicamente con `karpo-decision-31B`, con la pérdida de la señal del ensemble.
-- Las peticiones que superan los 20.000 tokens proxy (tamaño × número de preguntas) se responden solo con `karpo-decision-31B`.
-- Una pregunta que no encaja en los límites de entrada declarados por los miembros se rechaza, nunca se trunca; hay que diseñar las peticiones dentro de esos límites.
-- Requiere hardware especializado (96 GB de VRAM) y un stack concreto (Linux, Python 3.12, CUDA 13), lo que limita el despliegue en infraestructura convencional.
-- El rendimiento declarado procede de mediciones del propio autor; el Task Avg (74,58) es ligeramente inferior al de Superion S1 (75,06), por lo que la ventaja depende de la métrica de ranking Borda.
-- No se documentan sesgos, tasas de alucinación ni comportamiento fuera de distribución; al no generar texto, el riesgo de alucinación se traslada a la calibración de las probabilidades, que no está auditada de forma independiente en la información disponible.
-- Licencia Apache 2.0, que permite uso comercial; deben conservarse los avisos de los miembros en `NOTICE` y en las carpetas de cada uno.
+- El modelo no genera texto: solo devuelve probabilidades y decisiones estructuradas; no sirve para tareas generativas.
+- Idioma declarado únicamente inglés; el rendimiento en otros idiomas (incluido el japonés evaluado) depende de los benchmarks publicados y no está garantizado.
+- Los benchmarks son en su mayoría mediciones del propio autor (20 y 21 de noviembre de 2026); los valores marcados (p) proceden de terceros y no se han verificado de forma independiente.
+- Riesgo de alucinación en las respuestas de elección: aunque devuelve probabilidades, una opción con alta confianza puede ser incorrecta; la abstención solo está disponible si se solicita.
+- Dependencia de componentes externos: el ensemble requiere descargar y ejecutar karpo-decision-31B, Jeffan-27B-1211 y Aplomb 2 por separado, cada uno con su propio motor y entorno, lo que complica el despliegue y la reproducibilidad.
+- El texto que excede los límites de los miembros se delega a los pesos de contexto largo de Aplomb 2; el comportamiento en ese rango no está cubierto por los benchmarks de texto de los miembros.
+- El audio y el vídeo se responden con los componentes de Aplomb 2, no con los miembros del ensemble, por lo que sus resultados no son directamente comparables con los de texto.
+- Licencia Apache 2.0 permite uso comercial, pero las licencias de los modelos base (karpo-decision-31B y Jeffan-27B-1211) deben verificarse por separado antes de producción.
+- No se detallan sesgos conocidos, composición del dataset de entrenamiento ni procesos de alineación (RLHF/DPO).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/empiriolabsai/aplomb-2-large
+- Hugging Face: https://huggingface.co/empiriolabsai/aplomb-2-large
 - Licencia: https://huggingface.co/empiriolabsai/aplomb-2-large/blob/main/LICENSE
-- Avisos de terceros: https://huggingface.co/empiriolabsai/aplomb-2-large/blob/main/NOTICE
-- Requisitos: https://huggingface.co/empiriolabsai/aplomb-2-large/resolve/main/requirements.txt
-- Web de EmpirioLabs: https://empiriolabs.ai
+- Web de EmpirioLabs AI: https://empiriolabs.ai
 - Documentación: https://docs.empiriolabs.ai
 - Organización en Hugging Face: https://huggingface.co/empiriolabsai
-- Miembro karpo-decision-31B: https://huggingface.co/MachinePulseAI/karpo-decision-31B
-- Miembro Jeffan-27B-1211: https://huggingface.co/tattrongvu/Jeffan-27B-1211
+- Modelo Aplomb 2: https://huggingface.co/empiriolabsai/aplomb-2
+- Modelo base karpo-decision-31B: https://huggingface.co/MachinePulseAI/karpo-decision-31B
+- Modelo base Jeffan-27B-1211: https://huggingface.co/tattrongvu/Jeffan-27B-1211

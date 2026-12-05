@@ -40,7 +40,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 185,
+  "downloads_30d": 190,
   "trending_score": 0,
   "parameters": 271002648,
   "parameters_human": "271.0M",
@@ -115,5 +115,11 @@
       "value": 0.7156
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "La contribution de sécurité immobilière (CSI) : Taux et calcul (2026)",
+      "url": "https://etreproprietaire.fr/capacite-achat/frais-notaire/contribution-securite-immobiliere-csi-definition-taux-calcul",
+      "snippet": "May 23, 2026 · Lorsque vous réaliserez votre achat immobilier, vous constaterez dans le décompte des frais de notaire une ligne …Read more"
+    }
+  ]
 }

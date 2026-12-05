@@ -2,100 +2,103 @@
 
 ## Resumen
 
-Forge30XX Qwen3.5-4B es un ajuste fino del modelo base Qwen3.5-4B (Qwen Team, Alibaba Group) orientado exclusivamente a la generacion de tool-calls en formato JSON. Lo desarrolla SebasAstreaYah dentro del proyecto Forge30XX, y su proposito es convertir un modelo conversacional generalista en un emisor fiable de llamadas a funciones (`{"name": "<tool>", "arguments": {...}}`) cuando se ejecuta en hardware modesto. El modelo resultante se distribuye unicamente en formato GGUF para llama.cpp, con la particularidad de que el adaptador LoRA de tool-calling ya esta fusionado en los pesos y se ha cuantizado una sola vez.
+Forge30XX Qwen3.5-4B es una cuantización GGUF de un modelo Qwen3.5-4B al que se le ha fusionado un adaptador LoRA de tool-calling entrenado por el proyecto Forge30XX. Lo publica SebasAstreaYah como parte de un pipeline de ajuste orientado a hardware de consumo, concretamente una RTX 3060 de 12 GB (perfil A del proyecto). El objetivo es obtener un modelo pequeño que emita llamadas a herramientas en formato JSON de forma fiable sin necesidad de gramáticas de decodificación.
 
-La relevancia practica del modelo esta en su perfil de despliegue: esta calibrado para el "perfil A" de Forge30XX, una unica GPU RTX 3060 de 12 GB, y consigue 56,3 tok/s con un contexto de 32 196 tokens consumiendo 3738 MiB de VRAM (con KV cache en formato turbo2 del fork TurboQuant). Con 4 326 350 848 parametros totales, es un modelo denso de ~4,3B que cabe holgadamente en GPUs de consumo.
+El modelo parte de Qwen3.5-4B (Qwen Team, Alibaba Group, Apache-2.0), un transformer denso de 4.326.350.848 parámetros. Sobre esa base se aplicó un LoRA entrenado con Glaive Function Calling v2 y se fusionó en los pesos antes de cuantizar una sola vez a Q4_K_M, evitando la doble cuantización. El resultado se distribuye en GGUF para llama.cpp y Ollama.
 
-Frente a la base sin ajustar, el cambio de comportamiento es notable en la tarea objetivo: en el test RF-08 (30 prompts fuera del dataset) el modelo fusionado Q4_K_M alcanza un 100% de acierto sin gramatica, mientras que la base Q4_K_M se queda en un 57% sin gramatica (aunque sube al 100% con gramatica). La licencia Apache-2.0 facilita su uso comercial, aunque con las limitaciones funcionales que se detallan mas abajo.
+Su relevancia práctica está en el rendimiento medido: en el test RF-08 con 30 prompts fuera del dataset, el modelo fusionado alcanza un 100% de acierto en tool-calling sin gramática, frente al 57% de la base sin adaptador. Además, mantiene 56,3 tok/s y 3738 MiB de VRAM con el contexto lleno a 32K, lo que lo hace viable en GPUs consumer de gama media.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-4B); no se detalla la variante exacta en la informacion disponible |
-| Parametros totales | 4 326 350 848 (~4,3B) |
-| Parametros activos | no disponible (no es MoE segun los datos disponibles) |
-| Longitud de contexto | 32 768 tokens (configuracion de referencia del autor) |
-| Tipos de cuantizacion | Q4_K_M y F16 |
-| Idiomas soportados | Ingles (entrenado con datos en ingles) |
+| Arquitectura | Transformer denso (base Qwen3.5-4B) |
+| Parametros totales | 4.326.350.848 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 32768 tokens (configurado en el perfil de referencia) |
+| Tipos de cuantizacion | Q4_K_M (2.6 GiB), F16 (8.1 GiB) |
+| Idiomas soportados | Ingles (entrenamiento del adaptador) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); el adaptador LoRA separado esta en otro repositorio |
+| Formato de pesos | GGUF (llama.cpp, Ollama) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-4B, un transformer denso de ~4,3B parametros. Sobre esa base se aplico un LoRA de tool-calling (proyecto Forge30XX) entrenado con el dataset Glaive Function Calling v2 (Apache-2.0). El pipeline de publicacion es: base en 16 bits, conversion a GGUF F16, fusion del adaptador con `llama-export-lora` y una unica cuantizacion a Q4_K_M con `llama-quantize`. El adaptador sin fusionar se publica por separado en `SebasAstreaYah/qwen3.5-4b-forge-lora`.
+La base es un transformer denso de Qwen3.5-4B con 4.326 millones de parámetros. Sobre ella se entrenó un adaptador LoRA de tool-calling con el dataset Glaive Function Calling v2 (Apache-2.0), que enseña al modelo a responder exclusivamente con un objeto JSON con las claves `name` y `arguments`. El adaptador se fusionó en los pesos de la base de 16 bits y el conjunto se convirtió a GGUF F16 mediante `llama-export-lora`, para después cuantizar una única vez a Q4_K_M con `llama-quantize`.
 
-El dato tecnico mas relevante es la verificacion de que la fusion no degrada la perplejidad: sobre `eval.jsonl` (450 filas, 20 trozos de 4096), el fusionado Q4_K_M obtiene PPL 1,1796, frente a 1,1825 del adaptador separado y 1,1912 de la base sin adaptador. Es decir, el fusionado queda un 0,25% por debajo del adaptador, dentro del criterio RF-04 del proyecto (±2%). El modelo base incorpora modo *thinking*, que debe desactivarse (`--reasoning off`) para que la salida JSON sea parseable de forma fiable. El autor recomienda el fork TurboQuant de llama.cpp para usar KV cache `turbo2` a 32K (161,5 MiB frente a ~0,5 GiB con `q8_0` en llama.cpp mainline).
+La innovación destacable es el control de la degradación por cuantización: la perplejidad del fusionado Q4_K_M es 1.1796, frente a 1.1825 del adaptador separado y 1.1912 de la base sin adaptador, lo que deja el fusionado un 0,25% por debajo del adaptador y dentro del criterio de tolerancia del ±2% del proyecto. El adaptador separado se publica en `SebasAstreaYah/qwen3.5-4b-forge-lora`. El modelo base incorpora modo *thinking*, que debe desactivarse en inferencia para que la salida JSON sea parseable de forma fiable.
 
 ## Capacidades
 
-- Generacion de tool-calls en JSON con el esquema `{"name": "<tool>", "arguments": {...}}`.
-- Seleccion de herramienta limitada al conjunto declarado en el system prompt: el modelo no elige tools que no esten listadas.
-- Soporte de function calling en el sentido de emision de llamadas estructuradas, no de razonamiento multi-paso autonomo documentado.
-- Capacidades multilingues: solo ingles segun la model card.
-- Capacidades de generacion de prosa: no soportadas como comportamiento entrenado (solo emite tool-calls, no turnos finales en prosa).
-- Modo *thinking* heredado del modelo base, que debe desactivarse para uso en produccion con salida JSON.
-- No se documentan capacidades de vision, audio ni agentes multi-paso.
+- Generación de tool-calls en JSON con el esquema `{"name": "<tool>", "arguments": {...}}`.
+- Selección de herramientas a partir de un system prompt que lista las tools disponibles en JSON; no elige tools que no estén declaradas.
+- Function calling en pipelines de agentes de un solo paso, con salida estructurada y parseable.
+- Razonamiento y generación de texto heredados de la base Qwen3.5-4B (uso no principal en esta variante).
+- Soporte de contexto largo de hasta 32K tokens con KV cache cuantizada.
+- Capacidad multilingüe limitada: el adaptador se entrenó solo con datos en inglés.
 
 ## Casos de uso
 
-- Enrutamiento de funciones en asistentes locales: el modelo emite la llamada JSON correspondiente a la tool declarada en el system prompt, lo que permite construir un despachador de funciones en una RTX 3060 de 12 GB con 3738 MiB de VRAM a 32K.
-- Backend de function calling en pipelines de automatizacion: al ser un modelo de 4,3B en Q4_K_M (2,6 GiB), se puede desplegar con `llama-server` u Ollama en una sola GPU de consumo y servir como capa de traduccion de intencion a llamada de herramienta.
-- Prototipado de agentes con contexto largo: los 32 768 tokens de contexto permiten incluir historiales extensos y definiciones de tools numerosas en el prompt, manteniendo 56,3 tok/s segun la medicion del autor.
-- Evaluacion de esquemas de tool calling en investigacion: el par base/fusionado y el adaptador separado permiten comparar el efecto del ajuste fino y de la cuantizacion sobre la fiabilidad de la salida estructurada (PPL 1,1796 frente a 1,1912 de la base).
-- Despliegue en entornos con restricciones de VRAM: con KV cache `turbo2` a 32K el consumo es de 3738 MiB, lo que deja margen en GPUs de 8-12 GB para otras cargas.
-- Integracion en flujos de CI/CD o herramientas de desarrollo que requieran un parser de intenciones a llamadas de funcion, usando gramatica restringida para garantizar JSON valido (100% de acierto con gramatica en el test RF-08).
-- Uso comercial en productos derivados: la licencia Apache-2.0 permite redistribucion y modificacion, siempre que se respete la atribucion a Qwen3.5-4B y a Glaive Function Calling v2.
+- Enrutamiento de herramientas en agentes: el modelo recibe la lista de tools en el system prompt y devuelve el tool-call JSON correspondiente, lo que permite construir un planificador ligero que decide qué función invocar en cada turno.
+- Automatización de atención al cliente con backend de funciones: se integra como capa de selección de acciones (consultar pedido, abrir ticket, escalar) mientras el texto final lo genera otro componente, aprovechando el 100% de acierto medido sin gramática.
+- Pipelines de CI/CD con function calling: al soportar salida JSON fiable, puede conectarse a herramientas de build, test o despliegue expuestas como funciones y encadenar pasos multi-turno.
+- Asistente local en GPU de consumo: con 2.6 GiB en Q4_K_M y 3738 MiB de VRAM a 32K, cabe en una RTX 3060 de 12 GB y permite desplegar un agente de herramientas en estación de trabajo sin servidor dedicado.
+- Extracción estructurada de parámetros: dado un prompt y un conjunto de funciones, el modelo rellena los argumentos JSON de la llamada, útil para normalizar entradas de formularios o APIs.
+- Prototipado de agentes con llama.cpp u Ollama: el repo incluye comandos listos para `llama-server` y `ollama run`, lo que acelera la evaluación de flujos de tool-calling antes de invertir en modelos mayores.
+- Evaluación comparativa de adaptadores: al publicarse también el LoRA separado y las métricas de perplejidad, sirve como referencia para medir el impacto de la fusión y la cuantización en tareas de function calling.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Base Q4_K_M | Fusionado Q4_K_M |
-|---|---:|---:|
-| RF-08 (30 prompts, sin gramatica) | 57% | 100% |
-| RF-08 (30 prompts, con gramatica) | 100% | 100% |
+Test RF-08 con 30 prompts fuera del dataset, contexto de 32K y KV turbo2:
 
-| Metrica | Fusionado Q4_K_M | Referencia |
+| Modelo | Sin gramática | Con gramática |
 |---|---:|---:|
-| PPL (`eval.jsonl`, 450 filas, 20 trozos de 4096) | 1,1796 | Adaptador separado: 1,1825; base: 1,1912 |
-| Throughput con contexto lleno (HU-03, 32 196 tokens) | 56,3 tok/s | Umbral del proyecto: ≥12 tok/s |
-| VRAM a 32K (KV turbo2) | 3738 MiB | Umbral del proyecto: ≤5837 MiB |
+| Base Q4_K_M | 57% | 100% |
+| Fusionado Q4_K_M | 100% | 100% |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Perplejidad medida sobre `eval.jsonl` (450 filas, 20 trozos de 4096):
+
+| Modelo | PPL |
+|---|---:|
+| Fusionado Q4_K_M | 1.1796 |
+| Adaptador separado | 1.1825 |
+| Base sin adaptador | 1.1912 |
+| Fusionado F16 | 1.1794 |
+
+Rendimiento con contexto lleno (HU-03): 32 196 tokens de prompt, 56,3 tok/s y 3738 MiB de VRAM a 32K, frente a umbrales de ≥12 tok/s y ≤5837 MiB.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 2,6 GiB para los pesos Q4_K_M; 3738 MiB en total con contexto de 32 196 tokens y KV cache `turbo2`. Con llama.cpp mainline y KV `q8_0` a 32K, el KV pasa de 161,5 MiB a ~0,5 GiB.
+- VRAM estimada: 3738 MiB con contexto de 32K y KV turbo2 en Q4_K_M; el KV a 32K pasa de 161,5 MiB a aproximadamente 0,5 GiB con llama.cpp mainline usando `-ctk q8_0 -ctv q8_0`.
 - GPU de referencia: RTX 3060 de 12 GB (perfil A del proyecto Forge30XX).
-- Cabe en GPUs de consumo: el consumo medido de 3738 MiB deja margen en tarjetas de 8 GB o mas; no se documentan pruebas en GPUs de gama inferior.
-- Opciones de despliegue: `llama-server` (llama.cpp o fork TurboQuant) y Ollama (`ollama run hf.co/SebasAstreaYah/qwen3.5-4b-forge-GGUF`). No se documenta soporte para vLLM ni TGI.
-- Parametros de ejecucion de referencia: `-c 32768 -ngl 99 -fa on -np 1 -ctk turbo2 -ctv turbo2 --reasoning off`.
-- Throughput: 56,3 tok/s con contexto lleno (32 196 tokens) segun la medicion HU-03 del autor. No se publican cifras de latencia por peticion ni de throughput con contexto corto.
+- Cabe en GPUs consumer de gama media con al menos 6-8 GB de VRAM para el Q4_K_M; el F16 de 8,1 GiB requiere más margen.
+- Despliegue con llama.cpp (o el fork TurboQuant para `-ctk/-ctv turbo2`), `llama-server` y Ollama (`ollama run hf.co/SebasAstreaYah/qwen3.5-4b-forge-GGUF`).
+- Throughput medido: 56,3 tok/s a contexto lleno de 32K en la configuración de referencia.
+- Recomendado `-ngl 99 -fa on -np 1 --reasoning off` para reproducir las condiciones del test.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
-|---|---:|---|---|---|---|
-| Forge30XX Qwen3.5-4B (este modelo) | ~4,3B | 32 768 | Tool-calling JSON | Apache-2.0 | GGUF (Q4_K_M, F16) |
-| Qwen3.5-4B (base) | ~4,3B | no disponible en la informacion | Conversacional general | Apache-2.0 | safetensors, GGUF (segun el ecosistema Qwen) |
-| Adaptador Forge30XX (LoRA separado) | ~4,3B | no disponible | Tool-calling JSON | Apache-2.0 | adaptador LoRA |
+| Modelo | Parametros | Contexto | Tool-calling sin gramatica | Licencia | Formato |
+|---|---|---:|---:|---|---|
+| Forge30XX Qwen3.5-4B (este) | 4.326 M | 32K | 100% (RF-08) | Apache-2.0 | GGUF |
+| Qwen3.5-4B base Q4_K_M | 4.326 M | 32K | 57% (RF-08) | Apache-2.0 | GGUF |
+| Qwen3.5-4B + LoRA separado | 4.326 M | 32K | No disponible | Apache-2.0 | LoRA + GGUF |
 
-No se dispone de datos de benchmarks comparativos con otras familias de modelos de tamano similar en la informacion proporcionada.
+No se dispone en la información proporcionada de datos de benchmarks frente a otras familias de modelos pequeños con tool-calling (por ejemplo Llama o Mistral en ese rango de tamaño), por lo que la comparativa se limita a las variantes del propio proyecto.
 
 ## Limitaciones y advertencias
 
-- Solo genera tool-calls; no produce turnos finales en prosa, lo que impide usarlo como asistente conversacional completo sin un modelo complementario.
-- Entrenado unicamente con datos en ingles; el rendimiento en castellano u otros idiomas no esta documentado y previsiblemente sera deficiente.
-- Sin alineamiento de seguridad especifico: no se han aplicado tecnicas de RLHF/DPO orientadas a rechazo de peticiones daninas.
+- Solo genera tool-calls; no produce turnos finales en prosa, por lo que necesita un componente adicional para la respuesta al usuario.
+- Entrenado únicamente con datos en inglés; el rendimiento en castellano u otros idiomas no está evaluado y probablemente sea deficiente.
+- Sin alineamiento de seguridad específico: no se aplicaron etapas de RLHF/DPO orientadas a rechazo de peticiones dañinas.
 - El modo *thinking* del modelo base debe desactivarse (`--reasoning off`) para que el JSON sea parseable de forma fiable.
-- El modelo solo elige tools declaradas en el system prompt; no infiere herramientas no listadas.
-- Riesgo de alucinacion en los argumentos de la llamada: no se documentan validaciones ni tasas de error sobre los argumentos, solo sobre la seleccion de tool.
-- La configuracion de referencia depende del fork TurboQuant para el KV cache `turbo2`; en llama.cpp mainline hay que usar `q8_0` y el consumo de VRAM del KV aumenta.
-- El repositorio no registra descargas ni likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion por terceros.
+- El system prompt debe listar las tools disponibles en JSON; el modelo no inventa ni selecciona herramientas no declaradas.
+- Riesgo de alucinación en los argumentos del tool-call si el prompt no acota bien los parámetros esperados.
+- Las métricas de tool-calling provienen de 30 prompts fuera del dataset; es una muestra pequeña y conviene validar en el dominio propio antes de producción.
+- La licencia Apache-2.0 permite uso comercial, pero se debe conservar `LICENSE` y `NOTICE` y atribuir la base a Qwen Team (Alibaba Group) y el dataset a Glaive.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/SebasAstreaYah/qwen3.5-4b-forge-GGUF
+- Modelo en Hugging Face: https://huggingface.co/SebasAstreaYah/qwen3.5-4b-forge-GGUF
 - Adaptador LoRA separado: https://huggingface.co/SebasAstreaYah/qwen3.5-4b-forge-lora
 - Repositorio del proyecto Forge30XX: https://github.com/SebasAstrea/Forge30XX
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Dataset Glaive Function Calling v2: no disponible enlace directo en la informacion proporcionada

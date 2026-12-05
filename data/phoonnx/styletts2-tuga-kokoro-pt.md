@@ -2,50 +2,53 @@
 
 ## Resumen
 
-`Phoonnx/styletts2-tuga-kokoro-pt` es un checkpoint de síntesis de voz (text-to-speech) publicado por el usuario Phoonnx dentro del proyecto `phoonnx`, un motor de inferencia ONNX orientado a TTS. El modelo es una extracción concreta del repositorio agregador `Phoonnx/phoonnx-styletts2`, en la carpeta `tuga-kokoro-pt`, y conserva la estructura de rutas original de dicho repositorio. Está pensado para su uso con la librería `phoonnx` (Apache-2.0), que actúa como runtime de los pesos en formato ONNX.
+styletts2-tuga-kokoro-pt es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura StyleTTS2, empaquetado por Phoonnx en formato ONNX para su uso con la librería de inferencia phoonnx. El modelo deriva del checkpoint original logus2k/kokoro_tts_eu_pt y está especializado en portugués europeo con acento de Lisboa (pt-PT-x-lisbon), utilizando fonemas IPA generados por el fonemizador tugaphone.
 
-La arquitectura subyacente es StyleTTS 2, un sistema de TTS neuronal que combina un generador acústico estilo diffusion/GAN con un modelo de estilo y un decoder de vocoder, orientado a síntesis natural y expresiva. El identificador del checkpoint (`tuga-kokoro-pt`) sugiere una voz en portugués vinculada a la familia Kokoro, aunque la model card no documenta explícitamente el idioma ni los datos de entrenamiento.
+El modelo no es un desarrollo original de pesos, sino una conversión y empaquetado de un modelo upstream para el ecosistema phoonnx, que incluye integración con OVOS (Open Voice OS) mediante el plugin ovos-tts-plugin-phoonnx. Su relevancia radica en ofrecer una vía de despliegue en producción de TTS neuronal en portugués sobre ONNX Runtime, sin dependencias de PyTorch en inferencia, lo que facilita su integración en asistentes de voz y sistemas embebidos.
 
-La relevancia del modelo es acotada: se trata de una publicación reciente (noviembre de 2026) sin descargas ni interacciones registradas, con licencia `other` heredada del repositorio fuente y sin información pública sobre evaluación, idioma o condiciones de uso comercial. Resulta útil como pieza de un pipeline TTS basado en ONNX dentro del ecosistema `phoonnx`, pero no como modelo autónomo documentado.
+El repositorio ocupa 0,3 GB y la licencia declarada es Apache 2.0. La información pública disponible sobre arquitectura interna, número de parámetros y datos de entrenamiento es limitada, ya que la model card se centra en el uso y el front-end de texto más que en los detalles del entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | StyleTTS 2 (TTS neuronal; pesos en ONNX) |
+| Arquitectura | StyleTTS2 (TTS neuronal, empaquetado en ONNX) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no de contexto textual) |
-| Tipos de cuantizacion | no disponible (los pesos se distribuyen en ONNX; el repo pesa 0.3 GB) |
-| Idiomas soportados | no disponible (el identificador sugiere portugues, sin confirmacion en la model card) |
-| Licencia | other (heredada del repositorio fuente `phoonnx-styletts2`) |
+| Longitud de contexto | no disponible (modelo TTS, no autoregresivo de contexto largo) |
+| Tipos de cuantizacion | no disponible (pesos ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | Portugués europeo, variante pt-PT-x-lisbon |
+| Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
+| Entrada de texto | Fonemas IPA (tugaphone) |
+| Tamano del repositorio | 0,3 GB |
+| Libreria de inferencia | phoonnx |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint pertenece a la familia StyleTTS 2, un sistema de síntesis de voz que desacopla el estilo del contenido mediante un encoder de estilo y un generador acústico, con un decoder vocoder que produce la forma de onda final. El modelo se distribuye en formato ONNX para su ejecución con el runtime `phoonnx`, lo que implica que los grafos han sido exportados para inferencia portable en CPU y GPU.
+StyleTTS2 es una arquitectura de síntesis de voz que combina un codificador de estilo y un decodificador basado en difusión para generar audio de alta calidad, con un enfoque en la naturalidad prosódica y la transferencia de estilo. El modelo empaquetado en este repositorio es una conversión a ONNX del checkpoint upstream logus2k/kokoro_tts_eu_pt, orientada a inferencia eficiente sin PyTorch.
 
-No se dispone de información sobre el número de parámetros, el volumen de datos de entrenamiento, la composición del dataset, ni sobre si se aplicaron etapas de ajuste como RLHF o DPO (no aplicables habitualmente a TTS, pero no documentados). La model card únicamente indica que el checkpoint proviene de la carpeta `tuga-kokoro-pt` del repositorio agregador `Phoonnx/phoonnx-styletts2` y que conserva las rutas originales de los ficheros.
+No se dispone de información sobre el número de horas de audio de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o ajuste fino específico para el acento de Lisboa. La model card no documenta innovaciones técnicas adicionales más allá del empaquetado ONNX y la integración con el front-end de texto de scriptconv.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto (pipeline `text-to-speech`).
-- Generación de audio con estilo expresivo, propio de la arquitectura StyleTTS 2.
-- Ejecución mediante el runtime `phoonnx` sobre pesos ONNX.
-- Identificadores de voz expuestos por el autor: `logus2k/tts_eu_pt`, `logus2k/tts_eu_pt-am_adam`, `logus2k/tts_eu_pt-pm_alex` y `logus2k/tts_eu_pt-pm_santa`.
-- Soporte de tool calling / function calling: no disponible (no aplica a un modelo TTS).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no aplica).
-- Capacidades multilingües: no documentadas; el identificador apunta a portugués, sin confirmación.
-- Capacidades especiales (thinking mode, visión, audio de entrada): no disponibles.
+- Síntesis de voz (text-to-speech) en portugués europeo con acento de Lisboa.
+- Conversión de texto a fonemas IPA mediante el fonemizador tugaphone, que cubre variantes lusófonas (pt-PT, pt-BR, pt-AO, pt-MZ, pt-TL).
+- Normalización y conversión de texto de entrada a través de scriptconv.
+- Generación de audio en formato WAV mediante la API de phoonnx.
+- Integración con OVOS como plugin de TTS (ovos-tts-plugin-phoonnx).
+- Selección de voces múltiples dentro del ecosistema phoonnx (logus2k/tts_eu_pt y variantes con voces concretas).
+- No se documentan capacidades de clonación de voz, control de emoción explícito ni multilingüismo más allá del portugués.
 
 ## Casos de uso
 
-- Lectura de artículos y documentación en portugués: el modelo puede convertir texto plano en audio para sistemas de accesibilidad o lectura por voz, siempre que se confirme el idioma efectivo del checkpoint mediante pruebas con el runtime `phoonnx`.
-- Generación de locuciones para vídeos y pódcasts: al ofrecer varias voces (`am_adam`, `pm_alex`, `pm_santa`), permite alternar timbres dentro de un mismo proyecto sin cambiar de motor.
-- Integración en pipelines ONNX existentes: el formato ONNX y el runtime `phoonnx` facilitan el despliegue en entornos donde ya se ejecutan otros modelos ONNX, sin necesidad de añadir dependencias de PyTorch.
-- Prototipado de asistentes de voz: útil para validar interfaces de voz en fases tempranas, dado el reducido tamaño del repositorio (0.3 GB) y la ausencia de requisitos de GPU dedicada documentados.
-- Síntesis por lotes en servidores sin GPU: al ser ONNX, puede ejecutarse en CPU, lo que encaja en tareas de generación masiva de audio fuera de línea.
-- Evaluación comparativa de voces TTS: los cuatro identificadores de voz permiten comparar timbres y estilos sobre el mismo motor antes de fijar una voz de producción.
+- Asistentes de voz en portugués europeo: integración en OVOS mediante el plugin ovos-tts-plugin-phoonnx para respuestas habladas en asistentes domésticos, aprovechando la inferencia ONNX sin dependencia de PyTorch.
+- Lectura de contenido accesible: conversión de artículos, noticias o documentos a audio en pt-PT para lectores de pantalla y aplicaciones de accesibilidad, usando la API synthesize_wav de phoonnx.
+- Sistemas de anuncios y avisos automatizados: generación de mensajes de voz para transporte público, aeropuertos o comercios en portugués de Portugal, con despliegue ligero en dispositivos de borde.
+- Integración en pipelines de atención al cliente: respuestas de voz pregrabadas dinámicamente para IVR en portugués europeo, donde el tamaño reducido del modelo (0,3 GB) facilita el despliegue en contenedores.
+- Prototipado de interfaces conversacionales: uso en entornos de desarrollo con Python para validar flujos de voz antes de pasar a producción, gracias a la instalación sencilla vía pip.
+- Aplicaciones educativas de aprendizaje de portugués: generación de pronunciaciones con acento de Lisboa para herramientas de idiomas, apoyándose en la fonemización IPA de tugaphone.
+- Automatización de contenido multimedia: doblaje o narración de vídeos y pódcast en pt-PT dentro de pipelines de producción con ONNX Runtime.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +56,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El tamaño del repositorio (0.3 GB) sugiere que el conjunto de pesos ONNX es ligero, pero no se documenta el consumo en inferencia.
-- GPU recomendadas: no disponibles. Al ser un modelo ONNX de TTS de tamaño reducido, es plausible su ejecución en CPU y en GPU de gama media, pero el autor no publica requisitos.
-- Compatibilidad con GPU de consumo: no confirmada; por el tamaño del repositorio es probable que quepa en GPU de consumo, sin datos oficiales.
-- Opciones de despliegue: runtime `phoonnx` (https://github.com/TigreGotico/phoonnx); otros runtimes ONNX no están documentados por el autor.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0,3 GB, por lo que el modelo cabe holgadamente en GPUs de consumo y probablemente en CPU.
+- GPU recomendadas: cualquier GPU con soporte ONNX Runtime; no se documentan requisitos mínimos.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con al menos 1-2 GB de memoria libre, aunque no se confirma en la documentación.
+- Opciones de despliegue: phoonnx (Python), ONNX Runtime, plugin ovos-tts-plugin-phoonnx para OVOS.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Idiomas | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Phoonnx/styletts2-tuga-kokoro-pt | StyleTTS 2 (ONNX) | no disponible | no aplica | other | Hugging Face, 0 descargas |
-| Kokoro (hexgrad/Kokoro-82M) | TTS neuronal | 82M | no aplica | Apache-2.0 | Hugging Face, ampliamente usado |
-| StyleTTS 2 (yl4579/StyleTTS2) | StyleTTS 2 | no disponible en la informacion | no aplica | MIT (repo original) | Hugging Face / GitHub |
+| styletts2-tuga-kokoro-pt | StyleTTS2 (ONNX) | pt-PT-x-lisbon | Apache 2.0 | ONNX | Hugging Face |
+| logus2k/kokoro_tts_eu_pt (upstream) | StyleTTS2 | pt (lusófono) | Apache 2.0 | no disponible | Hugging Face |
+| Otros modelos StyleTTS2 de la colección Phoonnx | StyleTTS2 (ONNX) | variables | Apache 2.0 | ONNX | Hugging Face |
 
-La comparación se limita a la arquitectura y la licencia: no hay datos públicos de rendimiento del checkpoint de Phoonnx que permitan contrastar calidad de síntesis, latencia o MOS frente a Kokoro o al StyleTTS 2 original.
+No se dispone de datos de rendimiento comparativo (MOS, WER, latencia) entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia `other`: la model card remite a la licencia del repositorio fuente, que mezcla checkpoints de distintos laboratorios con licencias distintas; no se aclara qué licencia concreta aplica a esta carpeta, lo que impide confirmar el uso comercial.
-- La model card menciona que el checkpoint catalán de BSC es GPL-3.0, lo que ilustra la heterogeneidad de licencias dentro del repositorio agregador y refuerza la necesidad de verificar la licencia de `tuga-kokoro-pt` antes de usarlo en producción.
-- Sin descargas ni interacciones registradas: no hay evidencia pública de validación por parte de la comunidad.
-- Idioma no documentado: el identificador sugiere portugués, pero no se confirma en la model card; conviene validar la pronunciación antes de integrarlo.
-- Sin datos de benchmarks, MOS ni evaluación subjetiva: no es posible comparar su calidad con alternativas.
-- Riesgo de alucinación y sesgos: no documentados por el autor; en TTS, los sesgos se manifiestan en la calidad y naturalidad de las voces y en la cobertura limitada de acentos y registros.
-- Dependencia del runtime `phoonnx`: la portabilidad a otros motores ONNX no está garantizada por el autor.
+- El modelo está especializado únicamente en portugués europeo con acento de Lisboa; no se documenta soporte para otras lenguas ni variantes más allá de la fonemización de tugaphone.
+- No se dispone de información sobre sesgos de género, edad o prosodia en los datos de entrenamiento.
+- Riesgo de alucinación no aplica en el sentido de texto generado, pero sí puede producir pronunciaciones incorrectas en palabras fuera del dominio o nombres propios.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del checkpoint upstream (logus2k/kokoro_tts_eu_pt), ya que la model card indica que la licencia se declara en el repositorio original.
+- El modelo depende del ecosistema phoonnx y scriptconv para el front-end de texto; su uso fuera de ese stack requiere replicar la fonemización IPA.
+- No se documentan límites de longitud de texto de entrada ni comportamiento en textos muy largos.
+- La información sobre parámetros, cuantización y rendimiento es escasa, lo que limita la evaluación rigurosa antes de un despliegue en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/styletts2-tuga-kokoro-pt
-- Repositorio fuente: https://huggingface.co/Phoonnx/phoonnx-styletts2
-- Runtime phoonnx: https://github.com/TigreGotico/phoonnx
+- Modelo upstream: https://huggingface.co/logus2k/kokoro_tts_eu_pt
+- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- Librería scriptconv: https://github.com/TigreGotico/scriptconv
+- Fonemizador tugaphone: https://github.com/TigreGotico/tugaphone
+- Colección StyleTTS2 de Phoonnx: https://huggingface.co/collections/Phoonnx/styletts2-6af8ea97037f3d7eaf4b89c7

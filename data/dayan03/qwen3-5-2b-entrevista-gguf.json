@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "Dayan03/Qwen3.5-2B-entrevista-GGUF",
+  "slug": "dayan03-qwen3-5-2b-entrevista-gguf",
+  "author": "Dayan03",
+  "url": "https://huggingface.co/Dayan03/Qwen3.5-2B-entrevista-GGUF",
+  "created_at": "2026-12-04T23:01:12.000Z",
+  "updated_at": "2026-12-04T23:05:10.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "es"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "es",
+    "base_model:Qwen/Qwen3.5-2B",
+    "base_model:quantized:Qwen/Qwen3.5-2B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1881825088,
+  "parameters_human": "1.88B",
+  "storage_bytes": 2012012320,
+  "storage_human": "2.0 GB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3.5-2B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,112 +2,106 @@
 
 ## Resumen
 
-TAMEV-Nano-TinyBERT es un modelo de clasificacion de texto (encoder) desarrollado por el usuario Tamkimd, disenado como un "System One Decision Model": un motor de decision de baja latencia pensado para sustituir a los LLM generativos en tareas de seleccion categorica, enrutado y puntuacion. Se construye sobre el backbone TinyBERT_General_4L_312D de Huawei Noah's Ark Lab, un transformer encoder de 4 capas y 312 dimensiones ocultas, con 14.390.184 parametros (unos 14,39 M). El modelo no genera texto: emite probabilidades calibradas sobre un conjunto cerrado de opciones.
+TAMEV-Nano-TinyBERT es un modelo de decisión de tipo "System One" desarrollado por Tamkimd. No genera texto: recibe un estado (contexto) y una lista de opciones candidatas, y devuelve probabilidades calibradas sobre esas opciones en una sola pasada hacia delante. Está diseñado como router de LLM, motor de selección de intenciones, control de tool calling y guardarraíl de seguridad. Deriva del backbone TinyBERT de Huawei (huawei-noah/TinyBERT_General_4L_312D) mediante fine-tuning.
 
-El problema que aborda es el coste y la latencia de usar LLM autorregresivos (500-2000 ms por llamada) para decisiones simples de enrutado, ademas de su sensibilidad al orden de las opciones (sesgo de recencia) y su tendencia a fallar la validacion de esquemas JSON. Frente a eso, este modelo ofrece inferencia de 4,54 ms de mediana (174,1 req/s en un hilo), invarianza exacta a la permutacion de opciones (deriva 0,00000000) y probabilidades calibradas con un ECE de 0,0559.
+Con 14.390.185 parámetros publicados y licencia Apache 2.0, el modelo se posiciona como una alternativa ligera a routers basados en LLM: se ejecuta en CPU con una latencia mediana de 14,41 ms por llamada en un único hilo, y es invariante a la permutación de opciones (drift bit-exacto de 0,0). Soporta tres tipos de pregunta tipada sobre la misma llamada: `choice` (elegir una entre K), `noul` (sí/no) y `score` (rúbrica ordinal).
 
-Su relevancia actual radica en el despliegue en el borde (edge AI): con un artefacto INT8 de 13,7 MB y 54,9 MB en FP32, esta pensado para microcontroladores, IoT, Raspberry Pi y CPU estandar, sin coste de API en la nube. La licencia es Apache 2.0 y los pesos se distribuyen en safetensors, con exportaciones a ONNX, CoreML y MLX.
+Su relevancia actual reside en la combinación de calibración muy ajustada (ECE 0,0041, Brier 0,2576) con un coste de inferencia mínimo, lo que permite desplegarlo en entornos de borde, dispositivos Apple Silicon y servidores sin GPU como capa de enrutamiento previa a un modelo generativo mayor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (backbone TinyBERT_General_4L_312D: 4 capas, 312 dimensiones ocultas) |
-| Parametros totales | 14.390.184 (~14,39 M) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP32 (54,9 MB) e INT8 (13,7 MB); exportaciones a ONNX, CoreML y MLX |
-| Idiomas soportados | en, multilingual |
+| Arquitectura | Transformer encoder (TinyBERT, 4 capas, dimensión oculta 312) con cabeza de puntero para selección de opciones |
+| Parametros totales | 14.390.185 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | ONNX INT8, safetensors, MLX, TorchScript |
+| Idiomas soportados | Inglés (en); etiquetado como multilingüe en metadatos, sin detalle de cobertura |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con exportaciones ONNX, CoreML y MLX) |
+| Formato de pesos | safetensors, ONNX, ONNX INT8, MLX, TorchScript |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer basado en TinyBERT, la tecnica de compresion de BERT mediante destilacion desarrollada por Huawei Noah's Ark Lab. Segun la documentacion publica del backbone, TinyBERT es 7,5 veces mas pequeno y 9,4 veces mas rapido en inferencia que BERT-base, aplicando una destilacion de transformer tanto en la fase de preentrenamiento como en la de aprendizaje especifico de tarea (transfiriendo conocimiento a nivel de atencion, estados ocultos y predicciones). La capa propietaria de TAMEV anade una cabeza de puntero bilineal simetrica sobre una codificacion dual desacoplada, de forma que la puntuacion de cada candidato se calcula como (W_q c)^T (W_k o_i) / sqrt(d). Esto garantiza equivarianza exacta a la permutacion y elimina el sesgo de recencia.
+El modelo parte de TinyBERT_General_4L_312D, un transformer encoder de 4 capas y 312 dimensiones ocultas, y le añade una cabeza de puntero que puntúa cada opción candidata de forma independiente del orden en que se presenten. La lista de opciones es un argumento de la llamada, no una lista de clases fija embebida en los pesos, lo que permite usar el mismo modelo con catálogos de opciones arbitrarios. La inferencia se realiza en una sola pasada hacia delante y devuelve una distribución de probabilidad calibrada que suma 1.
 
-El modelo usa una temperatura calibrada de 1.05. La model card declara que se evalua sobre conjuntos de datos de diez dominios distintos (banking77, boolq, ag_news, multi_nli, sst5, yelp_review_full, trec, dbpedia_14, amazon_reviews_multi_en e imdb), aunque no se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO. La puntuacion de candidatos escala de forma lineal O(K), lo que permite evaluar espacios de acciones de cardinalidad alta (K=77 o superior) sin truncamiento de secuencia ni explosion cuadratica de la atencion.
+El entrenamiento se realizó sobre un conjunto de datos propio de decisiones tipadas con particiones de entrenamiento, validación y calibración, y con comprobaciones de fuga por coincidencia exacta a cero frente a esas particiones. El autor cita como datasets de referencia para la construcción del corpus legacy-datasets/banking77, google/boolq, fancyzhx/ag_news, nyu-mll/multi_nli, SetFit/sst5, Yelp/yelp_review_full, CogComp/trec, fancyzhx/dbpedia_14, SetFit/amazon_reviews_multi_en y stanfordnlp/imdb. Se aplicó temperature scaling para la calibración de probabilidades. No se detalla en la información disponible el número de tokens de entrenamiento ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Decision categorica (`choice`): seleccion entre opciones discretas dentro de un espacio de acciones cerrado.
-- Confianza booleana probabilistica (`noul`) y escalado ordinal de rubrica (`score`), integrados en una unica llamada unificada segun el protocolo TypeSafe AI (Jev).
-- Calibracion de probabilidades: las puntuaciones de confianza representan de forma fiable la certeza real del modelo (ECE 0,0559).
-- Invarianza a la permutacion: el resultado no cambia si se reordenan las opciones (deriva numerica 0,00000000, tasa de inversion del 0,00 %).
-- Enrutado de LLM y enrutado de agentes (tags `llm-router`, `agent-routing`).
-- Clasificacion de texto multilingue (idiomas declarados: en y multilingual).
-- Zero-shot mediante el protocolo de decision unificado.
-- Despliegue en el borde: microcontroladores, IoT, Raspberry Pi y CPU estandar.
-- Exportacion a formatos ONNX, CoreML y MLX para inferencia nativa en distintos entornos.
-- Compatibilidad declarada como drop-in con TypeSafe Jev (100 % compatible).
+- Selección tipada de opciones (`choice`): elige una entre K opciones con probabilidades calibradas.
+- Preguntas de sí/no (`noul`): responde a cuestiones binarias con probabilidad calibrada.
+- Puntuación ordinal (`score`): asigna un valor en una rúbrica ordinal (por ejemplo, rutina, elevado, crítico).
+- Enrutamiento de intenciones y selección de cola o servicio en pipelines de atención al cliente.
+- Control de tool calling y function calling: decide si invocar una herramienta y cuál.
+- Enrutamiento de agentes y gating de pasos en razonamiento multi-paso.
+- Guardarraíles de seguridad y clasificación de riesgo.
+- Invariante a la permutación de opciones: el resultado no depende del orden de la lista.
+- Inferencia en CPU, Apple Silicon (MPS/Metal) y dispositivos de borde vía ONNX.
+- No genera texto libre; su salida es una distribución de probabilidad sobre opciones.
 
 ## Casos de uso
 
-- Enrutado de tickets de soporte: dado un texto de incidencia y un conjunto cerrado de colas de servicio (por ejemplo, verificar desbloqueo de viaje, abrir disputa por fraude), el modelo devuelve la cola correcta con una probabilidad calibrada. La invarianza a la permutacion garantiza que reordenar las colas no altera la decision.
-- Pre-filtro de agentes LLM: como "System One" que decide si una consulta requiere invocar un LLM caro ("System Two") o puede resolverse con una accion predefinida, reduciendo el coste por token.
-- Seleccion de herramienta en pipelines de agentes: con 77 opciones o mas, el escalado O(K) permite puntuar todas las herramientas candidatas en una sola pasada, sin truncar la lista.
-- Moderacion y clasificacion de contenido en el borde: el artefacto INT8 de 13,7 MB permite ejecutar la clasificacion en Raspberry Pi o dispositivos IoT sin enviar datos a la nube, con latencia p50 de 4,54 ms.
-- Puntuacion ordinal en formularios y encuestas: el modo `score` asigna puntuaciones calibradas sobre rubricas, util para evaluaciones automaticas donde se necesita una confianza interpretable.
-- Enrutado sensible a la privacidad en entornos offline: al ser 100 % autoalojado y sin coste de API, es adecuado para aplicaciones que no pueden enviar datos a servicios externos.
-- Control de calidad en tiempo real: con un p95 de 16,78 ms y 174,1 req/s por hilo, puede integrarse en servicios con SLA deterministicos que exigen respuestas por debajo de unas decenas de milisegundos.
-- Clasificacion de intenciones en asistentes conversacionales: la cabeza de decision resuelve la intencion sobre un espacio de acciones predefinido en lugar de generar una respuesta abierta.
+- Enrutamiento de tickets de atención al cliente: dado el texto de una incidencia y una lista de colas o playbooks, el modelo devuelve la cola más probable con confianza calibrada, lo que permite derivar automáticamente casos a verificación de viaje, disputa de fraude o cita en sucursal con 14,41 ms de latencia por decisión.
+- Control de tool calling en agentes: antes de invocar una herramienta, el modelo evalúa si la consulta corresponde a una herramienta disponible y con qué probabilidad, evitando llamadas innecesarias o erróneas en pipelines de agentes.
+- Clasificación de intenciones en asistentes conversacionales: con un catálogo de intenciones variable por sesión, el modelo selecciona la intención sin necesidad de reentrenar la cabeza de clasificación.
+- Moderación y guardarraíles: evaluación binaria (`noul`) de si una petición es urgente, peligrosa o requiere escalado, con probabilidades calibradas que permiten fijar umbrales operativos.
+- Puntuación de urgencia y priorización: uso de `score` para asignar niveles ordinales de urgencia a incidencias en colas de soporte, con la ventaja de que la salida es una distribución calibrada sobre los niveles de la rúbrica.
+- Despliegue en borde y dispositivos sin GPU: al ejecutarse en CPU y en Apple Silicon vía ONNX o MLX, permite incorporar decisiones de enrutamiento en aplicaciones móviles o entornos offline.
+- Pre-filtro de un LLM mayor: usar el modelo como primera etapa para decidir si una consulta requiere un LLM generativo, reduciendo coste y latencia en sistemas con alto volumen de peticiones.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (marcados como no verificados). El conjunto de evaluacion es el "TAMEV Multi-Domain Benchmark Suite" propietario.
+Resultados declarados por el autor sobre el conjunto de retención TAMEV (n=19.999 elementos balanceados de decisión tipada, con comprobaciones de fuga por coincidencia exacta a cero):
 
-| Metrica | Resultado | Verificado |
-|---|---|---|
-| Top-1 accuracy | 56,25 % | No |
-| Top-3 accuracy | 86,50 % | No |
-| Brier score | 0,5131 | No |
-| Expected Calibration Error (ECE) | 0,0559 | No |
-| Deriva de permutacion | 0,00000000 | No |
-| Latencia mediana (p50) | 4,54 ms | No |
-| Latencia p95 | 16,78 ms | No |
-| Throughput (un hilo) | 174,1 req/s | No |
+| Metrica | Valor |
+|---|---|
+| Top-1 accuracy | 0,8093 (IC 95%: 0,8040-0,8145) |
+| Top-3 accuracy | 0,9807 |
+| Expected Calibration Error (ECE) | 0,0041 (IC 95%: 0,0034-0,0101) |
+| Brier score | 0,2576 |
+| NLL | 0,4755 |
+| Latencia mediana de inferencia | 14,41 ms (un solo hilo de CPU) |
+| Latencia p95 | 61,93 ms |
+| Throughput | 44 llamadas/s |
+| Deriva por permutación de opciones | 0,0 (bit-exacta, 159.992 pares, 0 cambios) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado en la información disponible resultados comparativos con otros modelos en benchmarks estándar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU estandar: el modelo esta disenado para ejecutarse en CPU commodity; con 14,39 M de parametros, cabe holgadamente en memoria RAM convencional.
-- Dispositivos de borde: microcontroladores, IoT y Raspberry Pi son los objetivos declarados. El artefacto INT8 ocupa 13,7 MB y el FP32 54,9 MB, por lo que cabe en GPUs de consumo muy basicas e incluso en SoC integrados.
-- GPU de consumo: no se especifica compatibilidad con GPUs de gama alta (A100, H100, RTX 4090); el modelo esta pensado para CPU y dispositivos de borde, no para aceleradores de datacenter.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (carga directa desde Hugging Face Hub), y exportaciones a ONNX, CoreML y MLX para runtimes nativos.
-- Latencia y throughput: 4,54 ms de mediana y 16,78 ms en p95, con 174,1 req/s en un solo hilo. No se especifica el hardware exacto sobre el que se midieron estos valores.
-- No se documentan requisitos de VRAM concretos ni consumo energetico.
+- VRAM estimada: no requiere GPU; el modelo cabe en memoria de CPU (aproximadamente 55 MB en FP32 para 14,39 M de parámetros, y menos en ONNX INT8).
+- GPU recomendadas: no necesarias; puede ejecutarse en cualquier GPU moderna si se desea, pero el diseño está orientado a CPU.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo e incluso en dispositivos de borde.
+- Opciones de despliegue: transformers con `trust_remote_code=True`, ONNX Runtime, ONNX INT8, MLX/MPS en Apple Silicon, TorchScript y el paquete `tamev` (instalable desde el repositorio, no disponible en PyPI).
+- Latencia y throughput: 14,41 ms p50 y 61,93 ms p95 en un único hilo de CPU, con 44 llamadas por segundo.
+- Requisitos de software: `torch>=2.4`, `transformers>=4.40`, Python >= 3.10.
 
 ## Comparativa con modelos similares
 
-La model card cita como alternativas de la misma categoria a TypeSafe Jev, Jared Palmer's Kev, Laya y SemIf, y afirma ser compatible al 100 % como drop-in con TypeSafe Jev. Sin embargo, no se proporcionan parametros, contexto, benchmarks ni licencias de esos modelos en la informacion disponible.
+| Modelo | Parametros | Contexto | Top-1 / ECE | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TAMEV-Nano-TinyBERT | 14,39 M | No disponible | 0,8093 / 0,0041 | Apache 2.0 | Hugging Face |
+| TinyBERT_General_4L_312D (base) | ~14,5 M | No disponible | No aplica (modelo base) | Apache 2.0 | Hugging Face |
+| Routers basados en LLM (p. ej. clasificación con un LLM pequeño) | Miles de millones | Variable | No disponible | Variable | Variable |
 
-| Modelo | Parametros | Contexto | Licencia | Datos comparativos |
-|---|---|---|---|---|
-| TAMEV-Nano-TinyBERT | 14,39 M | no disponible | Apache 2.0 | Top-1 56,25 %, Top-3 86,50 %, ECE 0,0559, 4,54 ms p50 |
-| TypeSafe Jev | no disponible | no disponible | no disponible | no disponible |
-| Jared Palmer's Kev | no disponible | no disponible | no disponible | no disponible |
-| Laya | no disponible | no disponible | no disponible | no disponible |
-| SemIf | no disponible | no disponible | no disponible | no disponible |
-
-Comparativa no disponible por ausencia de datos publicos de los modelos alternativos.
+No se dispone en la información proporcionada de resultados de benchmarks de alternativas comparables en la misma tarea de decisión tipada, por lo que la comparación cuantitativa con otros routers no está disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos. Al entrenarse sobre datasets de clasificacion en ingles (banking77, boolq, ag_news, multi_nli, sst5, yelp_review_full, trec, dbpedia_14, amazon_reviews_multi_en, imdb), puede heredar los sesgos de esos corpus.
-- Riesgo de alucinacion: el modelo no genera lenguaje, por lo que no alucina texto; sin embargo, si se usa fuera de su espacio de acciones previsto, puede asignar probabilidades mal calibradas a opciones no vistas.
-- Limitaciones de contexto o idioma: aunque declara soporte multilingue, los datasets de entrenamiento listados son en su mayoria en ingles; no se especifica la longitud de contexto soportada.
-- Precision: la Top-1 accuracy declarada es del 56,25 %, relativamente baja; el modelo esta pensado como filtro de candidatos (Top-3 del 86,50 %) mas que como clasificador de alta precision en una sola pasada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo incorpora codigo personalizado (`custom_code`) y requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor; conviene auditar ese codigo antes de usarlo en produccion.
-- Benchmarks no verificados: todos los resultados de la model card estan marcados como `verified: false` y proceden de un benchmark propietario del autor ("TAMEV Multi-Domain Benchmark Suite"), no de suites estandar reproducibles.
-- Adopcion limitada: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion independiente de la comunidad.
-- Fechas de creacion y actualizacion: 2026-09-25 en ambos casos.
+- El modelo solo está entrenado y evaluado en inglés; el etiquetado como multilingüe en metadatos no está respaldado por resultados publicados.
+- No genera texto libre: no puede usarse para tareas de generación, resumen o diálogo.
+- La accuracy top-1 del 80,93% implica que aproximadamente una de cada cinco decisiones es incorrecta; en producción conviene usar top-3 (98,07%) o umbrales de confianza calibrados.
+- Los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente (`verified: false`).
+- La lista de opciones debe proporcionarse en cada llamada; el rendimiento puede degradarse si las opciones son muy numerosas o muy similares entre sí.
+- Requiere `trust_remote_code=True` para cargar el modelo, lo que implica ejecutar código del autor.
+- El paquete `tamev` no está publicado en PyPI, lo que complica el despliegue en entornos con políticas estrictas de dependencias.
+- Riesgo de sesgo heredado de los datasets de referencia utilizados en la construcción del corpus (resenas, noticias, consultas bancarias), no cuantificado en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero no se detallan garantías ni soporte por parte del autor.
 
 ## Enlaces
 
-- [Modelo en Hugging Face: Tamkimd/tamev-nano-tinybert](https://huggingface.co/Tamkimd/tamev-nano-tinybert)
-- [Backbone: huawei-noah/TinyBERT_General_4L_312D](https://huggingface.co/huawei-noah/TinyBERT_General_4L_312D)
-- [Repositorio GitHub de TAMEV](https://github.com/tamkimd/tamev)
-- [Paper de TinyBERT: Distilling BERT for Natural Language Understanding (arXiv)](https://arxiv.org/abs/1909.10351)
-- [Repositorio TinyBERT de yinmingjun](https://github.com/yinmingjun/TinyBERT)
-- [Repositorio TinyBERT de jaewoongy](https://github.com/jaewoongy/TinyBert)
-- [Documentacion TinyBERT en DeepWiki (huawei-noah/Pretrained-Language-Model)](https://deepwiki.com/huawei-noah/Pretrained-Language-Model/2.3-tinybert)
+- Modelo en Hugging Face: https://huggingface.co/Tamkimd/tamev-nano-tinybert
+- Modelo base TinyBERT: https://huggingface.co/huawei-noah/TinyBERT_General_4L_312D
+- Licencia: https://huggingface.co/Tamkimd/tamev-nano-tinybert/resolve/main/LICENSE
+- Banner: https://huggingface.co/Tamkimd/tamev-nano-tinybert/resolve/main/banner.png

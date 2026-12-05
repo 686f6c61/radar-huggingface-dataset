@@ -58,39 +58,40 @@
   "benchmarks": [
     {
       "task": "Translation (Indonesia -> Gorontalo)",
-      "dataset": "Korpus Terpadu Dwibahasa Kamus Prof. Dr. H. Mansoer Pateda (1987 & 2001)",
-      "metric": "SacreBLEU (ID -> GOR Clean Test)",
-      "value": 24.26
+      "dataset": "Korpus Terpadu v6 Kamus Prof. Dr. H. Mansoer Pateda (1987 & 2001)",
+      "metric": "SacreBLEU (ID -> GOR Clean Test v6)",
+      "value": 32.86
     },
     {
       "task": "Translation (Indonesia -> Gorontalo)",
-      "dataset": "Korpus Terpadu Dwibahasa Kamus Prof. Dr. H. Mansoer Pateda (1987 & 2001)",
-      "metric": "chrF++ (ID -> GOR Clean Test)",
-      "value": 40.21
+      "dataset": "Korpus Terpadu v6 Kamus Prof. Dr. H. Mansoer Pateda (1987 & 2001)",
+      "metric": "chrF++ (ID -> GOR Clean Test v6)",
+      "value": 51.6
     },
     {
       "task": "Translation (Gorontalo -> Indonesia)",
-      "dataset": "Korpus Terpadu Dwibahasa Kamus Prof. Dr. H. Mansoer Pateda (1987 & 2001)",
-      "metric": "SacreBLEU (GOR 1987 -> ID Clean Test)",
-      "value": 17.75
+      "dataset": "Korpus Terpadu v6 Kamus Prof. Dr. H. Mansoer Pateda (1987 & 2001)",
+      "metric": "SacreBLEU (GOR 2001 -> ID Clean Test v6)",
+      "value": 25.27
     },
     {
       "task": "Translation (Gorontalo -> Indonesia)",
-      "dataset": "Korpus Terpadu Dwibahasa Kamus Prof. Dr. H. Mansoer Pateda (1987 & 2001)",
-      "metric": "chrF++ (GOR 1987 -> ID Clean Test)",
-      "value": 44.66
+      "dataset": "Korpus Terpadu v6 Kamus Prof. Dr. H. Mansoer Pateda (1987 & 2001)",
+      "metric": "chrF++ (GOR 2001 -> ID Clean Test v6)",
+      "value": 50.5
+    },
+    {
+      "task": "Translation (Gorontalo 1987 -> Indonesia)",
+      "dataset": "Korpus Terpadu v6 Kamus Prof. Dr. H. Mansoer Pateda (1987 & 2001)",
+      "metric": "SacreBLEU (GOR 1987 -> ID Clean Test v6)",
+      "value": 27.68
+    },
+    {
+      "task": "Translation (Gorontalo 1987 -> Indonesia)",
+      "dataset": "Korpus Terpadu v6 Kamus Prof. Dr. H. Mansoer Pateda (1987 & 2001)",
+      "metric": "chrF++ (GOR 1987 -> ID Clean Test v6)",
+      "value": 52.77
     }
   ],
-  "sources": [
-    {
-      "title": "Deploy, fine-tune, and evaluate Qwen2.5 models - PAI Model Gallery ...",
-      "url": "https://www.alibabacloud.com/help/en/pai/use-cases/deploy-fine-tune-and-evaluate-a-qwen2-5-model",
-      "snippet": "Deploy, fine-tune, and evaluate Qwen2.5 models - PAI Model Gallery,Platform For AI:Qwen2.5 is an open-source LLM series by Alibaba Cloud. Deploy, fine-tune, and evaluate Qwen2.5 models in PAI Model Gallery. These procedures also apply to Qwen2 models."
-    },
-    {
-      "title": "Qwen/Qwen2.5-7B · Hugging Face",
-      "url": "https://huggingface.co/Qwen/Qwen2.5-7B",
-      "snippet": "Text Generation model with 8B parameters. Download, explore files and run it on Hugging Face."
-    }
-  ]
+  "sources": []
 }

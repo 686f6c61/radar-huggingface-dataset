@@ -2,108 +2,102 @@
 
 ## Resumen
 
-WavLate es un modelo de recuperación (retrieval) audio-texto basado en late interaction y representaciones multi-vector, desarrollado por el usuario chungimungi. Se construye sobre el modelo de texto mLateOn de Lighton y un codificador de audio HTS-AT inicializado desde MGA-CLAP, y aplica una puntuación MaxSim entre los vectores de cada token de la leyenda y los vectores de cada fragmento de audio. El modelo codifica audio y texto de forma independiente, lo que permite indexar cada clip una sola vez y consultarlo con cualquier leyenda.
+WavLate es un modelo de recuperación (retrieval) entre audio y texto basado en interacción tardía (late interaction) y representaciones multi-vector, desarrollado por el usuario chungimungi. Se construye sobre el modelo de texto mLateOn de lightonai (un backbone ModernBERT con capas de proyección ColBERT) y sobre una torre de audio HTS-AT inicializada a partir de MGA-CLAP. La innovación principal es que, en lugar de producir un único vector por clip y por frase, genera un vector de 128 dimensiones por cada 0,31 segundos de audio y por cada token de la leyenda, y puntúa el par mediante MaxSim: cada token de la leyenda busca su mejor momento en el clip y la puntuación final es la media de esas coincidencias.
 
-El modelo resuelve el problema de la búsqueda cruzada entre audio y texto sin necesidad de fine-tuning por conjunto de datos. Según la model card, es el primer modelo abierto de late interaction entrenado específicamente para recuperación entre audio y leyendas, y alcanza un R@1 medio de 37,9 en las cuatro tareas de recuperación de AudioCaps y Clotho, por delante de los otros ocho modelos abiertos evaluados en las mismas particiones de test.
+El modelo resuelve el problema de la búsqueda cruzada audio-texto (text-to-audio y audio-to-text) con un único modelo general, sin ajuste fino específico por conjunto de datos. Según la model card, es el primer modelo abierto de interacción tardía entrenado para recuperación audio-leyenda, y alcanza un R@1 medio de 37,9 sobre las cuatro tareas de recuperación de AudioCaps y Clotho, por delante de los otros ocho modelos abiertos de audio y texto evaluados sobre las mismas muestras de test.
 
-Con 342,8 millones de parámetros totales (de los cuales 197 millones corresponden a la tabla de embeddings del torre de texto), el modelo mantiene una huella moderada y se distribuye bajo licencia MIT. Está pensado para tareas de feature extraction y recuperación, no para generación, y su relevancia actual radica en ofrecer una alternativa abierta y reproducible a los modelos CLAP pooled para búsqueda semántica de audio.
+Con 342,8 millones de parámetros totales (de los cuales 197 millones corresponden a la tabla de embeddings de tokens de la torre de texto), licencia MIT e idioma inglés, WavLate es relevante para quienes necesitan indexar grandes colecciones de audio una sola vez y consultarlas después con texto libre, manteniendo la eficiencia de un índice precalculado propia de los modelos bi-encoder, pero con la granularidad de un reranker multi-vector.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Dual encoder: torre de audio HTS-AT (Swin transformer sobre espectrogramas log-mel) + torre de texto ModernBERT con proyecciones ColBERT; puntuación por late interaction (MaxSim) |
-| Parametros totales | 342.773.848 (344M según model card; 197M en la tabla de embeddings del torre de texto) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Audio: ventanas de 10 s con 32 vectores por ventana, hasta 30 s (3 ventanas). Texto: no disponible explícitamente; el backbone es ModernBERT |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | Interacción tardía multi-vector: torre de audio HTS-AT (Swin transformer sobre espectrogramas log-mel) + torre de texto ModernBERT con proyecciones ColBERT; puntuación MaxSim media |
+| Parametros totales | 342.773.848 (344M según model card; 197M en la tabla de embeddings de tokens del texto) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Audio: ventanas de 10 s con 32 vectores por ventana, hasta 30 s por clip; texto: una longitud no especificada explícitamente (backbone ModernBERT) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (librería transformers, custom_code) |
+| Formato de pesos | Safetensors (repo de 1,4 GB, librería transformers, custom_code) |
 
 ## Arquitectura y entrenamiento
 
-WavLate es un modelo de dos torres. La torre de audio es un HTS-AT de 31M de parámetros (Swin transformer sobre espectrogramas log-mel) con la salida locality-aware de MGA-CLAP, inicializada desde MGA-CLAP. Produce 32 vectores por cada ventana de 10 segundos, aplica la proyección de frames de MGA-CLAP (768 a 1024) y una proyección lineal final a 128 dimensiones, con normalización L2. Los clips de más de 10 segundos se dividen en ventanas consecutivas y se conservan todos sus frames hasta un máximo de 30 segundos. La torre de texto es mLateOn: un backbone ModernBERT con capas de proyección ColBERT (768 a 1536 a 768 a 128) que genera un vector L2-normalizado de 128 dimensiones por token; las leyendas se prefijan con el marcador `[Q] `. La puntuación es el MaxSim medio desde los tokens de la leyenda hacia los frames de audio, de modo que cada token encuentra su mejor momento en el clip y se promedian esas coincidencias.
+WavLate combina dos torres independientes. La torre de audio es HTS-AT (un Swin transformer de 31M de parámetros que opera sobre espectrogramas log-mel) con la salida locality-aware de MGA-CLAP, inicializada desde MGA-CLAP; cada ventana de 10 segundos produce 32 vectores de frame, que pasan por la proyección de frames de MGA-CLAP (768 a 1024) y luego por una proyección lineal a 128 dimensiones con normalización L2. La torre de texto es mLateOn, un backbone ModernBERT con capas de proyección ColBERT (768 a 1536 a 768 a 128); genera un vector unitario de 128 dimensiones por token, con las leyendas prefijadas automáticamente con el marcador `[Q]`. La puntuación es la media de MaxSim desde los tokens de la leyenda hacia los frames de audio.
 
-El entrenamiento usó 441.198 clips con 456.546 leyendas procedentes de WavCaps (FreeSound, BBC Sound Effects, SoundBible y AudioSet con etiquetado fuerte), el conjunto de entrenamiento de AudioCaps y el de desarrollo de Clotho, eliminando solapamientos con los conjuntos de test. El objetivo combina un InfoNCE multi-positivo sobre las puntuaciones MaxSim del lote con un término de destilación KL hacia el ranking de similitud de un profesor MGA-CLAP pooled congelado. Se minaron 10 negativos duros por clip con MGA-CLAP pooled, conservados solo cuando un cross-encoder (`cross-encoder/ettin-reranker-32m-v1`) los juzgaba distintos de las leyendas propias del clip; los lotes se construyen para que cada clip se encuentre con sus negativos minados. Se añadieron negativos de texto mediante leyendas con sustitución de una palabra (por ejemplo, "dog" por "cat"). El calendario fue de 5 épocas (la model card se trunca en este punto; el resto de hiperparámetros no está disponible en la información proporcionada).
+El modelo se entrena sobre el conjunto de datos chungimungi/WavLate-training-data (referenciado en la model card) y se publica como un único modelo general, sin ajuste fino por conjunto de datos. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon RLHF o DPO. La innovación técnica destacable es la aplicación de interacción tardía multi-vector al dominio audio-texto: como clips y leyendas se codifican de forma independiente, cada clip puede indexarse una sola vez y consultarse después con cualquier leyenda, combinando la eficiencia de un bi-encoder con la granularidad de un reranker. El modelo está asociado al paper arXiv:2403.10146.
 
 ## Capacidades
 
-- Recuperación texto-a-audio: dada una leyenda, ranking de clips de audio por relevancia semántica.
-- Recuperación audio-a-texto: dado un clip, ranking de leyendas candidatas.
-- Representaciones multi-vector con late interaction (MaxSim), que preservan la alineación fina entre tokens y momentos del audio en lugar de colapsar todo en un único vector.
-- Codificación independiente de audio y texto, lo que permite indexar cada clip una vez y reutilizar el índice con cualquier consulta.
-- Extracción de features: `encode_text` devuelve vectores por token con máscara; `encode_audio` devuelve vectores por frame con máscara.
-- Procesamiento de audio mono a 32 kHz, con remuestreo automático de otras frecuencias si se pasa `sampling_rate` (requiere `torchaudio`); acepta clips de cualquier longitud y divide en ventanas de 10 s hasta 30 s.
-- Soporte de audio mono o estéreo en la entrada (el estéreo se promedia a mono en el ejemplo de uso).
-- No soporta tool calling, function calling, agentes ni generación de texto: es un modelo de feature extraction y recuperación.
-- Capacidad multilingüe limitada al inglés.
+- Recuperación texto-a-audio: dada una leyenda, devuelve los clips de audio más relevantes.
+- Recuperación audio-a-texto: dado un clip, devuelve las leyendas más relevantes.
+- Representaciones multi-vector: un vector de 128 dimensiones por token de leyenda y 32 vectores por ventana de 10 s de audio.
+- Puntuación MaxSim media: cada token de la leyenda se alinea con su mejor momento del clip.
+- Codificación independiente de clips y leyendas, lo que permite indexar el corpus de audio una sola vez.
+- Procesamiento de audio de cualquier duración: resampleo automático a 32 kHz y conversión a mono; clips de más de 10 s se dividen en ventanas consecutivas conservando todos los frames hasta 30 s.
+- Integración con Sentence Transformers (MultiVectorEncoder) y con Transformers (AutoModel con trust_remote_code).
+- Capacidades de generación de texto, razonamiento, código o matemáticas: no disponibles (es un modelo de extracción de características, no generativo).
+- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: solo inglés.
 
 ## Casos de uso
 
-- Búsqueda semántica en archivos de sonido: indexar una fonoteca con `encode_audio` una sola vez y permitir consultas en lenguaje natural ("rain falling on a tin roof") mediante `encode_text`, gracias a la codificación independiente de ambas modalidades.
-- Etiquetado y curaduría de datasets de audio: dado un clip sin metadatos, recuperar las leyendas más probables de un banco de descripciones y usarlas como punto de partida para anotación humana.
-- Sincronización y localización de eventos: al mantener 32 vectores por ventana de 10 s, el MaxSim permite identificar qué momento del clip coincide mejor con cada token de la consulta, útil para localización temporal aproximada de sonidos.
-- Moderación y filtrado de contenido audiovisual: buscar clips que coincidan con descripciones de eventos concretos dentro de un catálogo grande, aprovechando el índice precalculado y la puntuación por similitud.
-- Sistemas de recomendación de audio: construir un espacio de recuperación cruzada para sugerir clips similares a una descripción o a otro clip, usando las puntuaciones MaxSim como señal de ranking.
-- Investigación en recuperación multimodal: servir como baseline abierto y reproducible de late interaction audio-texto para comparar con modelos pooled tipo CLAP en las mismas particiones de AudioCaps y Clotho.
-- Enriquecimiento de bases de datos de efectos de sonido para producción audiovisual: permitir a editores buscar efectos por descripción textual en lugar de por etiquetas rígidas, con un modelo de 344M parámetros desplegable en infraestructura moderada.
+- Búsqueda de efectos de sonido en bibliotecas de audio: se indexan una sola vez los clips de una librería (por ejemplo, ESC-50 o un catálogo propio) y se consultan con descripciones en lenguaje natural; la codificación independiente evita reindexar el audio en cada consulta.
+- Etiquetado y anotación de archivos de audio: dado un clip, el modelo recupera las leyendas más probables de un conjunto de candidatas, lo que sirve como paso previo a la anotación manual en pipelines de curación de datasets.
+- Moderación y filtrado de contenido sonoro: se compara el audio subido por usuarios contra una lista de descripciones de referencia para detectar coincidencias con categorías prohibidas.
+- Organización de archivos de podcast o grabaciones: al segmentar el audio en ventanas de 10 s y codificarlas, se pueden recuperar momentos concretos del archivo mediante consultas textuales.
+- Aumento de datasets de audio-texto: el modelo permite emparejar clips sin leyenda con leyendas existentes en un corpus, generando pares de entrenamiento para otros modelos.
+- Búsqueda multimodal en aplicaciones de accesibilidad: un usuario describe un sonido y el sistema localiza el clip correspondiente en una colección, con el modelo ejecutándose en CPU o GPU modesta gracias a sus 344M de parámetros.
+- Evaluación de sistemas de audio: se puede usar como componente de recuperación para medir la coherencia audio-texto en pipelines de generación de audio.
 
 ## Benchmarks y rendimiento
 
-Resultados de R@1 / R@10 (%) en AudioCaps test (964 clips, 4.820 leyendas) y Clotho evaluation (1.045 clips, 5.225 leyendas). A2T = audio a texto; T2A = texto a audio. Todas las filas de baseline, salvo la última, fueron ejecutadas por el autor con los checkpoints publicados y su propio preprocesamiento.
+Resultados de R@1 / R@10 (%) en AudioCaps test (964 clips, 4.820 leyendas) y Clotho evaluation (1.045 clips, 5.225 leyendas). A2T = audio a texto; T2A = texto a audio. Las negritas marcan el mejor valor de cada columna entre los modelos ejecutados por el autor.
 
 | Modelo | AudioCaps A2T | AudioCaps T2A | Clotho A2T | Clotho T2A | Media |
 |---|---|---|---|---|---|
-| WavLate | 53,6 / 93,5 | 43,6 / 87,9 | 30,0 / 71,0 | 24,3 / 65,0 | 37,9 / 79,4 |
-| M2D-CLAP 2025 | 58,6 / 92,6 | 41,8 / 88,4 | 25,1 / 64,6 | 20,1 / 59,5 | 36,4 / 76,3 |
+| WavLate | 53,6 / **93,5** | **43,6** / 87,9 | **30,0** / **71,0** | **24,3** / **65,0** | **37,9** / **79,4** |
+| M2D-CLAP 2025 | **58,6** / 92,6 | 41,8 / **88,4** | 25,1 / 64,6 | 20,1 / 59,5 | 36,4 / 76,3 |
 | MGA-CLAP | 54,7 / 91,5 | 41,6 / 87,1 | 26,1 / 65,0 | 21,2 / 60,9 | 35,9 / 76,1 |
 | GLAP (librosa resampling) | 53,8 / 91,7 | 38,9 / 82,0 | 21,4 / 62,1 | 19,3 / 57,9 | 33,4 / 73,4 |
 | WavCaps HTSAT-BERT-PT | 51,9 / 89,6 | 38,5 / 85,4 | 23,1 / 62,3 | 19,1 / 57,5 | 33,2 / 73,7 |
 | Cacophony | 42,7 / 86,1 | 33,5 / 82,4 | 26,2 / 64,4 | 18,5 / 55,1 | 30,2 / 72,0 |
-| LAION-CLAP larger_clap_general | 43,6 / 89,5 | 34,3 / 83,8 | 22,0 / 58,5 | 14,2 / 50,1 | 28,5 / 70,5 |
-| LAION-CLAP clap-htsat-fused | 42,1 / 89,4 | 33,8 / 80,7 | 20,1 / 62,0 | 15,0 / 49,8 | 27,8 / 70,5 |
-| MS-CLAP 2023 | 27,8 / 75,0 | 16,9 / 64,8 | 24,0 / 60,9 | 15,8 / 51,4 | 21,1 / 63,0 |
-| MultiScale Matching (según paper) | 52,2 / 91,3 | 40,6 / 86,0 | 23,0 / 61,2 | 19,1 / 56,3 | 33,7 / 73,7 |
-
-La última fila copia las cifras del paper (pesos no publicados; test de AudioCaps de 957 clips). La fila de WavLate se calculó con esta release exacta (`AutoModel`), clip a clip.
+| LAION-CLAP larger | (truncado en la model card) | — | — | — | — |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 342,8M parámetros en safetensors, la inferencia en fp32 ronda los 1,4 GB de pesos, y en fp16/bf16 aproximadamente 0,7 GB, más el coste de activaciones del codificador de audio y del texto.
-- GPU recomendadas: no especificadas en la información proporcionada. Por tamaño, el modelo cabe en GPUs de consumo como RTX 3060, RTX 4060, RTX 4070 o RTX 4090.
-- Cabe en GPU de consumo: sí, por el tamaño del checkpoint (1,4 GB en el repositorio); no se detalla el mínimo exacto de VRAM.
-- Opciones de despliegue: `transformers` con `AutoModel.from_pretrained(..., trust_remote_code=True)`; requiere `torch` 2.11 y `transformers` 5.23 (probados por el autor), y `transformers` 4.48 o superior para la torre de texto (ModernBERT). `torchaudio` es necesario para el remuestreo. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- El modelo tiene 342,8M de parámetros y el repo pesa 1,4 GB en safetensors; en precisión completa (fp32) la inferencia requiere aproximadamente 1,4 GB de memoria para los pesos, más el overhead de activaciones.
+- Cabe con holgura en GPUs de consumo: RTX 3060 (12 GB), RTX 4060 Ti, RTX 4070, RTX 4080 y RTX 4090, así como en GPUs de datacenter A100, H100 y L4.
+- También puede ejecutarse en CPU para cargas moderadas, dado el tamaño reducido del modelo.
+- Opciones de despliegue: transformers (AutoModel con trust_remote_code) y sentence-transformers (MultiVectorEncoder, requiere sentence_transformers[audio] >= 6.0.0). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, previsiblemente porque es un modelo de extracción de características y no generativo.
+- La torre de texto requiere transformers 4.48 o superior (ModernBERT); probado con transformers 5.23 y torch 2.11.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / ventana | Enfoque | Media R@1 (4 tareas) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | R@1 medio (AudioCaps + Clotho) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| WavLate | 344M | Ventanas de 10 s, hasta 30 s | Late interaction multi-vector (MaxSim) | 37,9 | MIT | Pesos abiertos en HF |
-| M2D-CLAP 2025 | no disponible | no disponible | Pooled CLAP | 36,4 | no disponible | Checkpoint publicado |
-| MGA-CLAP | no disponible | no disponible | Pooled CLAP | 35,9 | no disponible | Checkpoint publicado |
-| LAION-CLAP larger_clap_general | no disponible | no disponible | Pooled CLAP | 28,5 | no disponible | Checkpoint publicado |
-
-WavLate destaca por su enfoque de late interaction frente a los modelos pooled CLAP, con una media R@1 superior en las cuatro tareas evaluadas, y por publicar pesos bajo MIT. M2D-CLAP 2025 obtiene mejor R@1 en AudioCaps A2T (58,6 frente a 53,6) y mejor R@10 en AudioCaps T2A (88,4 frente a 87,9), mientras que WavLate lidera en Clotho A2T y T2A y en la media global.
+| WavLate | 344M | Audio hasta 30 s; texto según ModernBERT | Interacción tardía multi-vector (MaxSim) | 37,9 | MIT | Hugging Face (chungimungi/WavLate) |
+| M2D-CLAP 2025 | No disponible | No disponible | Bi-encoder CLAP | 36,4 | No disponible | Checkpoints publicados |
+| MGA-CLAP | No disponible | No disponible | Bi-encoder CLAP con salida locality-aware | 35,9 | No disponible | Checkpoints publicados |
+| WavCaps HTSAT-BERT-PT | No disponible | No disponible | Bi-encoder audio-texto | 33,2 | No disponible | Checkpoints publicados |
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no hay evidencia de capacidades multilingües.
-- Es un modelo de recuperación y extracción de features: no genera texto, no hace tool calling ni razonamiento multi-paso.
-- El audio se procesa en ventanas de 10 s y se trunca a 30 s como máximo, por lo que clips más largos pierden información más allá de ese límite.
-- Requiere audio mono a 32 kHz; el remuestreo de otras frecuencias depende de `torchaudio`.
-- La model card se trunca en la descripción del calendario de entrenamiento (5 épocas), por lo que no se detallan todos los hiperparámetros.
-- No se han publicado análisis de sesgos, tasas de alucinación ni evaluaciones fuera de AudioCaps y Clotho en la información disponible.
-- El modelo usa `trust_remote_code=True`, lo que implica ejecutar código personalizado del repositorio; conviene auditar dicho código antes de usarlo en producción.
-- Licencia MIT: permite uso comercial, pero se recomienda revisar las licencias de los datos de entrenamiento (WavCaps, AudioCaps, Clotho) y del modelo base mLateOn para el despliegue comercial.
-- El rendimiento en dominios distintos de los sonidos ambientales y de eventos de AudioCaps/Clotho no está caracterizado.
+- Solo soporta inglés; las leyendas en otros idiomas no están cubiertas por el entrenamiento declarado.
+- Es un modelo de recuperación, no generativo: no produce texto, código ni respuestas; no dispone de tool calling ni capacidades de agente.
+- El audio se procesa en ventanas de 10 s y se limita a 30 s por clip; los clips más largos pierden los frames posteriores a los 30 s.
+- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de falsos positivos en la recuperación: la puntuación MaxSim puede devolver coincidencias espurias cuando la leyenda es ambigua o el audio contiene sonidos solapados.
+- Los resultados de benchmarks proceden de la model card del autor y de ejecuciones propias del autor sobre las mismas muestras de test; no se han verificado de forma independiente.
+- La model card no detalla la composición del dataset de entrenamiento ni posibles sesgos de dominio (por ejemplo, sobrerrepresentación de ciertas categorías de sonido), por lo que el rendimiento en dominios muy específicos puede degradarse.
+- La licencia MIT permite uso comercial, pero el modelo base mLateOn y la inicialización desde MGA-CLAP pueden tener sus propias condiciones que conviene revisar antes de un despliegue en producción.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código del autor del modelo; conviene auditar el código antes de usarlo en entornos sensibles.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/chungimungi/WavLate
+- Modelo base mLateOn: https://huggingface.co/lightonai/mLateOn
 - Dataset de entrenamiento: https://huggingface.co/datasets/chungimungi/WavLate-training-data
-- Modelo base de texto: https://huggingface.co/lightonai/mLateOn
-- Paper de MultiScale Matching: https://arxiv.org/abs/2403.10146
-- Cross-encoder usado para filtrar negativos: https://huggingface.co/cross-encoder/ettin-reranker-32m-v1
-- Imagen de la model card: https://cdn-uploads.huggingface.co/production/uploads/64dca00a5f21fb7f85989628/8WLQKXua3rSjmVXxEfTzO.png
+- Paper asociado: https://arxiv.org/abs/2403.10146
+- Repositorio ESC-50 (usado en los ejemplos): https://github.com/karolpiczak/ESC-50
+- Documentación de Sentence Transformers: https://sbert.net

@@ -2,92 +2,89 @@
 
 ## Resumen
 
-`nxp/fast-srgan-imx` es un repositorio publicado en Hugging Face por NXP Semiconductors, el fabricante neerlandes de semiconductores con sede en Eindhoven conocido por sus microcontroladores, procesadores de aplicacion i.MX y soluciones para automocion, IoT e industria. El identificador del modelo sugiere una adaptacion de Fast-SRGAN, una variante de red generativa adversarial (GAN) disenada para superresolucion de imagen en tiempo real, orientada a la familia de procesadores i.MX de la propia NXP. Esta interpretacion se deduce unicamente del nombre del repositorio: la model card publicada esta practicamente vacia y solo contiene la declaracion de licencia MIT, sin descripcion, sin arquitectura declarada y sin detalles de entrenamiento.
+Fast-SRGAN es una red generativa adversarial (GAN) ligera especializada en superresolución de imágenes. Desarrollada originalmente por Hasnain Raz, esta variante ha sido cuantizada a int8 y compilada por NXP para su ejecución acelerada en las NPU de los procesadores i.MX 8M Plus, i.MX 93, i.MX 95 e i.MX 952. El modelo toma una imagen RGB de 128x128 píxeles y genera una salida de 512x512, es decir, un factor de escalado x4, manteniendo un coste computacional muy bajo.
 
-La relevancia potencial de un modelo de este tipo radica en el despliegue de superresolucion en el borde (edge), es decir, mejorar la resolucion de imagenes o fotogramas de video directamente en hardware embebido con recursos limitados, sin depender de la nube. Los procesadores i.MX, en particular los integrados con aceleradores de inferencia, son candidatos habituales para este tipo de cargas en camaras industriales, sistemas de vision embarcados y equipos de consumo.
+La relevancia de esta ficha radica en su orientación a despliegue en el borde: con solo 168.000 parámetros y 460 millones de FLOPS, el modelo ocupa 240 KB en formato int8, lo que lo hace apto para sistemas embebidos con recursos muy limitados. No es un modelo de lenguaje ni un transformer: es una CNN generativa con bloques residuales invertidos, pensada exclusivamente para la tarea de image-to-image de superresolución.
 
-No obstante, conviene ser explicito: no se ha publicado informacion tecnica verificable sobre este modelo. No hay datos confirmados de arquitectura, numero de parametros, resoluciones de entrada y salida, dataset de entrenamiento, metricas de calidad (PSNR, SSIM) ni rendimiento medido. Todo lo que figura a continuacion se limita a lo que puede confirmarse desde el repositorio, y el resto se marca como no disponible.
+La variante publicada corresponde a Fast-SRGAN x4 Bicubic, por lo que ofrece sus mejores resultados con imágenes que han sido previamente reducidas mediante interpolación bicúbica. El repositorio incluye tanto el modelo TFLite cuantizado de referencia (ejecutable en host x86) como los artefactos precompilados para cada plataforma NXP, junto con los scripts de conversión y compilación empleados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere una GAN de superresolucion basada en Fast-SRGAN) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no hay indicios de arquitectura MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de imagen) |
+| Arquitectura | GAN con generador basado en bloques residuales invertidos (6 bloques, 32 filtros por capa) |
+| Parametros totales | ~168K |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión, entrada fija de 128x128x3) |
+| Tipos de cuantizacion | int8 (pesos y activaciones); tensores de entrada y salida en float32 |
+| Idiomas soportados | No disponible (modelo de imagen, sin capacidades lingüísticas) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | TFLite (LiteRT), con variantes precompiladas para NPU (Vela para Ethos-U65, eIQ Neutron SDK) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura real del modelo. La model card no incluye ninguna seccion descriptiva: unicamente declara `license: mit`. El nombre del repositorio apunta a Fast-SRGAN, un esquema de superresolucion de imagen unica basado en redes generativas adversariales, en el que un generador reconstruye una imagen de alta resolucion a partir de una de baja resolucion y un discriminador trata de distinguir entre imagenes reales y generadas. La variante "fast" de esta familia suele reducir el coste computacional y el numero de parametros respecto a SRGAN clasico para permitir inferencia en tiempo real.
+El generador de Fast-SRGAN emplea una arquitectura convolucional con seis bloques residuales invertidos y 32 filtros por capa, diseñada para minimizar el coste computacional manteniendo la calidad perceptual. El modelo original fue entrenado como una GAN para superresolución x4, y esta variante concreta corresponde a la versión x4 Bicubic, optimizada para imágenes degradadas mediante submuestreo bicúbico. El resultado es un modelo de ~168K parámetros y ~460M FLOPS, con un tamaño de archivo int8 de 240 KB.
 
-En cuanto a datos de entrenamiento, numero de tokens o imagenes, composicion del dataset, uso de RLHF o DPO, tecnicas de decodificacion o innovaciones como atencion lineal, no hay ninguna informacion publicada en el repositorio ni en los resultados de busqueda disponibles. Cualquier afirmacion al respecto seria especulativa.
+El proceso de adaptación realizado por NXP no incluye reentrenamiento ni recuantización local: el modelo int8 TFLite proviene directamente del zoo de modelos de PINTO. Las modificaciones consisten en la compilación para i.MX 93 (NPU Arm Ethos-U65) mediante Vela, con etiquetas `lf-6.18.20_2.0.0` y `lf-6.18.37_2.1.0`, y la conversión para i.MX 95 e i.MX 952 (NPU eIQ Neutron) usando las versiones 3.1.3, 3.2.1 y 3.2.3 del SDK. El preprocesado (normalización a `[0, 1]`) y el postprocesado (mapeo de `[-1, 1]` a `[0, 255]`) se realizan fuera del grafo, en el script `example.py`.
 
 ## Capacidades
 
-- Superresolucion de imagen: es la funcion que sugiere el nombre del modelo; no confirmada por documentacion del autor.
-- Procesamiento de fotogramas de video: plausible si el modelo mantiene la orientacion a tiempo real de la familia Fast-SRGAN; no confirmado.
-- Integracion en pipelines embebidos sobre hardware i.MX de NXP: inferencia coherente con el sufijo "imx" del identificador, pero no documentada.
-- Tool calling / function calling: no aplica (modelo de vision, no de lenguaje).
-- Soporte de agentes y razonamiento multi-paso: no aplica.
-- Capacidades multilingues: no aplica.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Superresolución de imágenes con factor de escalado x4: entrada RGB de 128x128 y salida RGB de 512x512.
+- Generación de detalle perceptual mediante entrenamiento adversarial, orientada a resultados visualmente plausibles más que a métricas de fidelidad píxel a píxel.
+- Ejecución acelerada en NPU: variantes compiladas para Ethos-U65 (i.MX 93) y eIQ Neutron (i.MX 95, i.MX 952).
+- Inferencia en CPU/host mediante el modelo TFLite de referencia, útil para validación en x86.
+- Entrada redimensionable: aunque el modelo fue entrenado con 128x128, es posible usar otras resoluciones mediante `interpreter.resize_tensor_input()`, con mejor rendimiento en el tamaño nativo.
+- No soporta tool calling, agentes, razonamiento multi-paso, texto, audio ni capacidades multilingües.
 
 ## Casos de uso
 
-Los siguientes escenarios son aplicaciones tipicas de un modelo de superresolucion en el borde. Se incluyen a titulo orientativo, dado que no hay documentacion oficial que confirme el soporte de estos flujos.
-
-- Vision industrial embarcada: mejora de la resolucion de imagenes capturadas por camaras de bajo coste en lineas de inspeccion, de modo que los algoritmos de deteccion de defectos reciban imagenes de mayor detalle sin cambiar el sensor.
-- Vigilancia y videovigilancia en el borde: reescalado de fotogramas de camaras IP de baja resolucion directamente en el dispositivo, reduciendo el ancho de banda necesario para transmitir video a un servidor central.
-- Automocion y sistemas de asistencia a la conduccion: mejora de imagenes de camaras de bajo coste integradas en el vehiculo, siempre que el modelo se ejecute dentro de los margenes de latencia del sistema.
-- Dispositivos de consumo con pantalla limitada: reescalado de contenido multimedia en televisores, monitores o dispositivos de realidad aumentada que incorporan silicio NXP.
-- Teledeteccion y drones: mejora de imagenes aereas tomadas con camaras ligeras, procesadas a bordo para no depender de enlace con estaciones en tierra.
-- Documentos y fotografia movil: restauracion de capturas de baja calidad en aplicaciones de digitalizacion de documentos, con procesamiento local por motivos de privacidad.
-- Investigacion en eficiencia de modelos: uso como referencia para comparar tecnicas de superresolucion ligera frente a alternativas mas pesadas.
+- Restauración de imágenes en cámaras embebidas: el modelo puede integrarse en el pipeline de captura de dispositivos con i.MX 8M Plus o i.MX 93 para aumentar la resolución de capturas de baja calidad antes de enviarlas a un servidor o mostrarlas en pantalla, gracias a su reducido consumo de NPU.
+- Previsualización de imágenes en paneles de visualización industrial: en sistemas con pantallas de mayor resolución que el sensor disponible, el modelo permite generar una imagen ampliada x4 en tiempo real sin necesidad de hardware gráfico dedicado.
+- Procesamiento de miniaturas en dispositivos de vigilancia: las imágenes de baja resolución procedentes de cámaras de bajo coste pueden ampliarse localmente antes de su almacenamiento o transmisión, reduciendo el ancho de banda necesario.
+- Mejora de imágenes en aplicaciones de documentoscopia o inspección visual: para capturas de 128x128 de etiquetas, códigos o texturas, el modelo proporciona una versión ampliada que facilita la inspección humana o el preprocesado posterior.
+- Prototipado y validación en host: el archivo TFLite de referencia permite ejecutar el modelo en un PC x86 con `example.py` para evaluar la calidad de salida antes de desplegarlo en el hardware NXP objetivo.
+- Integración en flujos de conversión de modelos: los scripts incluidos sirven como referencia para compilar y convertir otros modelos LiteRT para las NPU de NXP, facilitando la portabilidad de pipelines de visión.
+- Aplicaciones de realidad aumentada o visualización en dispositivos de bajo consumo: la ampliación x4 de texturas o marcadores de 128x128 puede alimentar overlays gráficos en tiempo real en plataformas embebidas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas de PSNR, SSIM, LPIPS ni comparaciones con otros modelos de superresolucion, y los resultados de busqueda web solo contienen paginas corporativas de NXP sin datos tecnicos sobre este modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al tratarse presumiblemente de un modelo de superresolucion orientado a borde, el consumo de memoria deberia ser moderado, pero no hay cifras publicadas.
-- GPU recomendadas: no disponible. El sufijo "imx" sugiere que el destino previsto es la NPU o el acelerador de inferencia de los procesadores NXP i.MX, no una GPU de centro de datos.
-- Compatibilidad con GPU de consumo: no confirmada. Un modelo de esta categoria suele caber en GPUs de gama media, pero no puede afirmarse sin datos de parametros.
-- Opciones de despliegue: no disponible. Para modelos basados en Fast-SRGAN serian plausibles TensorFlow Lite, ONNX Runtime o el toolchain eIQ de NXP, pero no hay confirmacion en el repositorio.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no aplica en el sentido tradicional; el modelo ocupa 240 KB en int8 y los tensores de entrada/salida son de 128x128x3 y 512x512x3 en float32, con un footprint de memoria muy reducido (del orden de unos pocos MB incluyendo buffers intermedios).
+- GPU recomendadas: no requiere GPU; está diseñado para NPU integradas en los SoC NXP i.MX 8M Plus (NPU integrada), i.MX 93 (Ethos-U65), i.MX 95 e i.MX 952 (eIQ Neutron).
+- Compatibilidad con GPU de consumo: irrelevante para el caso de uso; el modelo puede ejecutarse en CPU x86 mediante el intérprete TFLite de referencia.
+- Opciones de despliegue: LiteRT/TFLite con delegados específicos de NXP; Vela para Ethos-U65; eIQ Neutron SDK para i.MX 95/952; el script `example.py` como referencia de integración.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; dependen de la NPU concreta y de la versión de BSP/SDK.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre este modelo (parametros, contexto, rendimiento) como para establecer una comparacion rigurosa con alternativas como Real-ESRGAN, ESRGAN o SwinIR. La tabla siguiente refleja unicamente los datos confirmados del repositorio.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Escalado | Contexto/entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nxp/fast-srgan-imx | no disponible | no aplica | no disponible | MIT | Hugging Face |
-| Real-ESRGAN | no disponible en esta busqueda | no aplica | no disponible en esta busqueda | no disponible en esta busqueda | no disponible en esta busqueda |
-| ESRGAN | no disponible en esta busqueda | no aplica | no disponible en esta busqueda | no disponible en esta busqueda | no disponible en esta busqueda |
-| SwinIR | no disponible en esta busqueda | no aplica | no disponible en esta busqueda | no disponible en esta busqueda | no disponible en esta busqueda |
+| Fast-SRGAN x4 (este) | ~168K | x4 | 128x128 RGB | MIT | Hugging Face, TFLite int8, variantes NXP |
+| SRGAN original (Ledig et al.) | No disponible | x4 | No disponible | No disponible | Paper y repositorios académicos |
+| ESRGAN | No disponible | x4 | No disponible | No disponible | Repositorios académicos |
+| Real-ESRGAN | No disponible | x4 | No disponible | No disponible | Repositorios académicos |
+
+La comparativa se limita a indicar la categoría; no se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe arquitectura, entrenamiento, datos ni uso previsto, lo que impide evaluar el modelo con criterios tecnicos.
-- Sin metricas de calidad: no hay valores de PSNR, SSIM o LPIPS que permitan juzgar la fidelidad de la superresolucion.
-- Riesgo de artefactos: los modelos GAN de superresolucion tienden a generar texturas plausibles pero no reales, lo que puede introducir detalle inventado en imagenes forenses, medicas o de inspeccion critica.
-- Sesgos de dominio: sin informacion sobre el dataset de entrenamiento, se desconoce su comportamiento en dominios alejados de los datos originales (imagen medica, satelital, infrarroja).
-- Licencia MIT: permite uso comercial y modificacion con atribucion, pero conviene verificar si el modelo deriva de codigo o pesos de terceros con condiciones adicionales, algo que la model card no aclara.
-- Cero adopcion verificable: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion por parte de la comunidad.
-- Ausencia de versionado o mantenimiento: la fecha de creacion y de ultima actualizacion coinciden, sin indicios de soporte posterior.
-- No apto para produccion sin validacion previa: cualquier integracion deberia ir precedida de una evaluacion propia sobre datos representativos del caso de uso.
+- Alcance de tarea restringido: el modelo solo realiza superresolución x4; no es un modelo de propósito general ni admite otras tareas de visión.
+- Especialización en degradación bicúbica: ofrece mejores resultados con imágenes reducidas mediante interpolación bicúbica; con otros tipos de degradación (ruido, compresión JPEG, desenfoque) la calidad puede degradarse.
+- Tamaño de entrada nativo de 128x128: aunque se puede redimensionar la entrada, el rendimiento óptimo se obtiene en ese tamaño; resoluciones muy distintas pueden producir artefactos.
+- Riesgo de alucinación visual: al ser una GAN, puede generar detalles plausibles pero inexistentes, lo que es problemático en aplicaciones forenses, médicas o de inspección donde la fidelidad es crítica.
+- Sesgos: no se documentan sesgos específicos, pero al estar entrenado con un dataset no especificado en la información disponible, puede presentar sesgos hacia ciertos tipos de contenido visual.
+- Licencia MIT: permite uso comercial y modificación, pero se recomienda conservar el aviso de copyright original y verificar la licencia del modelo base Fast-SRGAN.
+- Dependencia de versiones de BSP y SDK: los artefactos precompilados están ligados a versiones concretas de BSP y SDK; usar una versión distinta puede requerir recompilación.
+- Preprocesado y postprocesado fuera del grafo: es necesario implementar la normalización y el mapeo de salida en la aplicación, lo que añade complejidad de integración.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/nxp/fast-srgan-imx
-- Sitio corporativo de NXP Semiconductors: https://www.nxp.com/
-- Catalogo de productos de NXP: https://www.nxp.com/products:PCPRODCAT
-- NXP Semiconductors en Wikipedia: https://en.wikipedia.org/wiki/NXP_Semiconductors
-- NXP Semiconductors en Wikipedia (frances): https://fr.wikipedia.org/wiki/NXP_Semiconductors
-- Portal de empleo de NXP: https://weare.nxp.com/wEEwkDbxyd
+- Modelo en Hugging Face: https://huggingface.co/nxp/fast-srgan-imx
+- Repositorio original Fast-SRGAN: https://github.com/HasnainRaz/Fast-SRGAN
+- Licencia del modelo original: https://github.com/HasnainRaz/Fast-SRGAN/blob/master/LICENSE
+- PINTO model zoo (modelo int8 TFLite): https://github.com/PINTO0309/PINTO_model_zoo/tree/main/171_Fast-SRGAN
+- Manifiesto de release: https://huggingface.co/nxp/fast-srgan-imx/blob/main/release_manifest.json
+- Script de ejemplo: https://huggingface.co/nxp/fast-srgan-imx/blob/main/example.py

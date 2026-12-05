@@ -2,91 +2,90 @@
 
 ## Resumen
 
-`rajanrathore07/phishing-bert` es un modelo publicado en Hugging Face por el usuario rajanrathore07. Por el nombre del repositorio, cabe inferir que se trata de un modelo basado en BERT orientado a la deteccion de phishing, presumiblemente mediante clasificacion de texto (URLs, cuerpos de correo o mensajes). Sin embargo, esta inferencia no esta confirmada por la informacion disponible: la ficha de Hugging Face no declara pipeline, licencia, idiomas ni arquitectura.
+`rajanrathore07/phishing-bert` es un modelo de clasificación de texto basado en la arquitectura BERT, publicado en Hugging Face por el usuario rajanrathore07. Por su nombre y su pipeline (`text-classification`), está orientado a la detección de phishing, presumiblemente clasificando textos (URLs, correos o mensajes) como legítimos o fraudulentos. El repositorio tiene 109.483.778 parámetros totales según los pesos en safetensors, lo que corresponde al tamano estándar de un BERT-base (aproximadamente 110 millones de parámetros).
 
-El repositorio presenta un historial de uso practicamente nulo: 0 descargas y 1 like, con fecha de creacion y ultima actualizacion identicas (2026-09-19T17:27:33.000Z), lo que sugiere que se subio y no se ha mantenido posteriormente. El unico tag presente es `region:us`, que no aporta informacion tecnica.
+La relevancia de este modelo es limitada y fundamentalmente práctica: se trata de un checkpoint de tipo encoder para clasificación binaria o multiclase, no de un modelo generativo. No dispone de model card sustantiva (la existente es la plantilla automática de Hugging Face sin rellenar), no declara licencia, idiomas ni datos de entrenamiento, y acumula 167 descargas y 1 like desde su creación en septiembre de 2026. Es, por tanto, un modelo de nicho, probablemente un fine-tuning personal o experimental, cuya evaluación rigurosa no es posible con la información pública disponible.
 
-Por todo ello, esta ficha debe interpretarse como un analisis de la informacion disponible y no como una validacion del modelo. Cualquier dato de arquitectura, entrenamiento, rendimiento o licencia queda marcado explicitamente como "no disponible" cuando no se ha podido confirmar.
+Su interés para desarrolladores e investigadores radica en que puede servir como punto de partida para tareas de filtrado de spam/phishing, pero cualquier uso en producción exigiría una validación independiente exhaustiva, dado que el autor no documenta procedencia, datos ni métricas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere derivado de BERT, sin confirmar) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no confirmado como MoE) |
-| Longitud de contexto | no disponible |
+| Arquitectura | BERT (encoder transformer, tipo BERT-base) |
+| Parametros totales | 109.483.778 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (los modelos BERT-base suelen limitarse a 512 tokens, pero no se confirma en la informacion) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible |
-| Pipeline declarado | no disponible |
-| Tags | region:us |
-| Descargas | 0 |
-| Likes | 1 |
-| Fecha de creacion | 2026-09-19T17:27:33.000Z |
-| Ultima actualizacion | 2026-09-19T17:27:33.000Z |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura, los datos de entrenamiento, el numero de tokens, la composicion del dataset ni el uso de tecnicas de ajuste como RLHF o DPO. El nombre del modelo sugiere una variante de BERT aplicada a deteccion de phishing, pero no existe confirmacion en la informacion proporcionada.
+La arquitectura es BERT, un transformer encoder bidireccional. El recuento de parámetros (109,48 millones) coincide con el de BERT-base, lo que sugiere una inicialización a partir de un checkpoint BERT-base y un posterior fine-tuning para clasificación de texto. El tag `arxiv:1910.09700` presente en el repositorio corresponde al artículo de Lacoste et al. sobre el impacto ambiental del aprendizaje automático, citado en la plantilla de la model card, y no a un paper del modelo en sí.
 
-Tampoco se dispone de detalles sobre el regimen de entrenamiento (preentrenamiento, fine-tuning supervisado, destilacion), la funcion de perdida ni el procedimiento de tokenizacion. Cualquier afirmacion adicional al respecto seria especulativa y, por tanto, no se incluye.
+No se dispone de información sobre el conjunto de datos de entrenamiento, el número de tokens, la composición del dataset, la existencia de RLHF/DPO (poco habitual en modelos encoder de clasificación) ni los hiperparámetros de entrenamiento. La model card es la plantilla automática de Hugging Face con todos los campos marcados como «More Information Needed». Tampoco se documenta ninguna innovación técnica (atención lineal, decodificación especulativa, etc.), lo cual es coherente con un encoder BERT estándar.
 
 ## Capacidades
 
-- No se han documentado capacidades verificadas en la informacion proporcionada.
-- Por el nombre, es plausible que realice clasificacion binaria o multiclase de textos asociados a phishing, pero no esta confirmado.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento explicito (thinking), vision o audio: no disponible.
+- Clasificación de texto: el pipeline declarado es `text-classification`, orientado presumiblemente a discriminar contenido de phishing frente a contenido legítimo.
+- Clasificación binaria o multiclase de fragmentos de texto (URLs, correos, mensajes), inferida del nombre del modelo y del pipeline, no confirmada por documentación.
+- Extracción de embeddings de texto: al ser un modelo BERT, puede emplearse como encoder para representaciones vectoriales, aunque no se documenta su calidad para esta tarea.
+- No dispone de generación de texto, razonamiento multi-paso, matemáticas ni código.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes.
+- Capacidades multilingües: no disponibles (no se declaran idiomas).
+- No se documentan capacidades especiales (thinking mode, visión, audio).
 
 ## Casos de uso
 
-Los siguientes escenarios son hipoteticos y presuponen que el modelo es un clasificador de phishing funcional. No deben tomarse como capacidades verificadas, dado que no hay documentacion tecnica ni evaluaciones publicadas.
-
-- Filtrado de correo entrante: clasificar el cuerpo y los encabezados de mensajes para marcar posibles intentos de phishing antes de que lleguen a la bandeja de entrada. Requiere validar previamente la tasa de falsos positivos, dato no disponible.
-- Analisis de URLs sospechosas: si el modelo acepta texto de URL como entrada, podria integrarse en un proxy o pasarela web para bloquear enlaces maliciosos. Sin datos de contexto ni de tokenizer, no puede confirmarse.
-- Moderacion de mensajes en plataformas: deteccion de mensajes fraudulentos en foros, chats o redes sociales. Depende de la cobertura idiomatica del modelo, actualmente no declarada.
-- Enriquecimiento de alertas SOC: usar la salida del clasificador como senal adicional en un sistema de correlacion de eventos de seguridad, combinada con otras fuentes como reputacion de dominio.
-- Analisis forense de campanas: procesar por lotes grandes volumenes de textos sospechosos para agrupar patrones linguisticos recurrentes.
-- Formacion y concienciacion: generar ejemplos etiquetados de correos fraudulentos para entrenar a empleados, siempre que la precision del modelo este validada.
-- Filtrado previo en pipelines de datos: descartar contenido fraudulento antes de alimentar otros sistemas, sujeto a la disponibilidad de pesos y licencia.
+- Filtrado de correo electrónico: clasificar mensajes entrantes como sospechosos o legítimos antes de que lleguen a la bandeja de entrada, usando el modelo como clasificador en un pipeline de preprocesamiento. Requiere validación previa con datos propios, dado que no hay métricas publicadas.
+- Detección de URLs maliciosas: analizar el texto de enlaces o páginas para señalar posibles intentos de phishing. Adecuado por su bajo coste computacional (110 M de parámetros), pero sin garantías de precisión documentadas.
+- Moderación de comentarios y mensajes en foros o chats: marcar contenido que imite patrones de ingeniería social, como parte de una capa de filtrado previa a la revisión humana.
+- Enriquecimiento de sistemas antispam existentes: emplear el modelo como señal adicional (ensemble) junto a reglas heurísticas o listas de bloqueo, aprovechando su tamaño reducido para inferencia en CPU.
+- Investigación académica sobre detección de phishing: usar el checkpoint como línea base para comparar con otros clasificadores, siempre que se documente su procedencia y se reentrene o valide con datos públicos.
+- Prototipado rápido de clasificadores de seguridad: servir de punto de partida para fine-tuning adicional sobre un corpus propio de correos o mensajes etiquetados, dado que el formato safetensors es compatible con `transformers`.
+- Extracción de embeddings para clustering de textos sospechosos: agrupar mensajes similares en campañas de phishing para análisis forense, aunque la calidad de los embeddings no está documentada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen datos de MMLU, HumanEval, GSM8K, F1, precision, recall ni AUC para este repositorio. Tampoco se ha publicado una model card con metricas de evaluacion.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros.
-- GPU recomendadas: no disponible. Si el modelo correspondiera realmente a un BERT-base (~110 millones de parametros), la inferencia en FP16 requeriria aproximadamente 1-2 GB de VRAM y seria viable en GPUs de consumo como RTX 3060, RTX 4060 o superiores; esta estimacion es una suposicion no confirmada.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue: no disponibles. Si los pesos estuvieran en formato compatible con Transformers, serian desplegables con librerias estandar (vLLM, TGI, ONNX Runtime) o, si existiera version GGUF, con llama.cpp u Ollama; ninguna de estas condiciones esta verificada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: en fp32, aproximadamente 0,44 GB (109,48 M de parámetros × 4 bytes); en fp16, unos 0,22 GB. Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; no requiere A100 ni H100. Funciona en CPU con latencia aceptable para clasificación de textos cortos.
+- Cabe en GPU consumer: sí, en cualquier modelo (GTX 1050, RTX 3060, RTX 4090, etc.), e incluso en CPU.
+- Opciones de despliegue: `transformers` (pipeline de `text-classification`), `text-embeddings-inference` (tag presente en el repositorio), endpoints compatibles, y potencialmente ONNX o llama.cpp no aplica (no es un modelo generativo).
+- Latencia y throughput estimados: no disponibles. Para un BERT-base en GPU moderna se espera un throughput del orden de cientos a miles de secuencias cortas por segundo, pero no hay mediciones publicadas para este checkpoint concreto.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion verificable para establecer una comparativa rigurosa. En el espacio generico de clasificacion de phishing basada en texto existen alternativas habituales (variantes de BERT, RoBERTa o DistilBERT ajustadas para deteccion de fraude), pero no se han podido confirmar sus especificaciones ni las de este modelo a partir de la informacion proporcionada.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Datos verificados |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| rajanrathore07/phishing-bert | no disponible | no disponible | no disponible | Hugging Face, 0 descargas | no |
-| Alternativas de clasificacion de phishing | no disponible | no disponible | no disponible | no disponible | no |
+| rajanrathore07/phishing-bert | 109,48 M | no disponible | Clasificación de texto (phishing) | no disponible | Hugging Face |
+| bert-base-uncased | ~110 M | 512 tokens | Encoder general, fine-tuneable | Apache 2.0 | Hugging Face |
+| distilbert-base-uncased | ~66 M | 512 tokens | Encoder general, fine-tuneable | Apache 2.0 | Hugging Face |
+| roberta-base | ~125 M | 512 tokens | Encoder general, fine-tuneable | MIT | Hugging Face |
+
+La comparación se limita a la arquitectura y el tamaño, ya que no hay datos de rendimiento del modelo analizado. Frente a los checkpoints oficiales de BERT y RoBERTa, `phishing-bert` no aporta documentación de licencia, datos ni métricas, lo que reduce su atractivo frente a partir de un BERT-base oficial y hacer fine-tuning propio con un corpus documentado.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripcion de arquitectura, datos de entrenamiento, metricas ni limitaciones declaradas por el autor.
-- Licencia no especificada: no puede confirmarse si se permite uso comercial, lo que impide su adopcion en produccion sin aclaracion previa.
-- Riesgo de alucinacion y de falsos positivos: al tratarse presumiblemente de un clasificador, el riesgo se traduce en falsos positivos y falsos negativos, sin tasas publicadas.
-- Sesgos desconocidos: sin informacion sobre la composicion del dataset, no es posible evaluar sesgos por idioma, dialecto, dominio o demografia.
-- Cobertura idiomatica no declarada: no puede asumirse soporte de castellano ni de otros idiomas.
-- Cero adopcion: con 0 descargas, no existe evidencia comunitaria de funcionamiento correcto ni de reproducibilidad.
-- Fecha de creacion atipica (2026-09-19): conviene verificar la autenticidad y estabilidad del repositorio antes de cualquier uso.
-- Ausencia de mantenimiento: la fecha de actualizacion coincide con la de creacion, lo que sugiere que no se han aplicado correcciones posteriores.
+- Model card vacía: no se documentan datos de entrenamiento, procedencia del checkpoint base, hiperparámetros ni evaluación. La reproducibilidad es nula.
+- Licencia no disponible: no puede asumirse uso comercial. Cualquier despliegue en producción requiere aclarar la licencia con el autor.
+- Idiomas no declarados: se desconoce si el modelo está entrenado en inglés, castellano u otros idiomas, lo que impide garantizar su comportamiento en textos en castellano.
+- Riesgo de sesgo y de falsos positivos/negativos: al no haber evaluación, no puede estimarse la tasa de error en detección de phishing, lo que en un contexto de seguridad puede tener consecuencias graves (bloqueo de correos legítimos o paso de fraudulentos).
+- Riesgo de alucinación: no aplica en sentido generativo, pero sí existe riesgo de clasificaciones erróneas sin calibración documentada.
+- Contexto limitado: si sigue la configuración estándar de BERT-base, la ventana sería de 512 tokens, insuficiente para documentos largos; no confirmado.
+- Sin garantías de mantenimiento: 1 like y 167 descargas sugieren un proyecto personal sin soporte comunitario.
+- Fecha de creación futura (2026) en los metadatos: conviene verificar la integridad del repositorio antes de confiar en él.
+- Uso en producción: exigiría reentrenamiento o validación con un conjunto de test propio, además de monitorización continua por deriva de datos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/rajanrathore07/phishing-bert
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la busqueda web realizada.
+- Modelo en Hugging Face: https://huggingface.co/rajanrathore07/phishing-bert
+- Paper citado en los tags (Lacoste et al., 2019, impacto ambiental): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ambiental ML: https://mlco2.github.io/impact#compute
+- Documentación de BERT en transformers: https://huggingface.co/docs/transformers/model_doc/bert

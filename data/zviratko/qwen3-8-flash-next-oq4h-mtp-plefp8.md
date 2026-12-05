@@ -1,93 +1,101 @@
 # zviratko/Qwen3.8-Flash-Next-oQ4h-mtp-plefp8
 
 ## Resumen
-zviratko/Qwen3.8-Flash-Next-oQ4h-mtp-plefp8 es una cuantizacion mixta en formato oQh del modelo Qwen/Qwen3.8-Flash-Next, un checkpoint experimental de la arquitectura que Qwen empleara en su generacion Qwen4. Se trata de un modelo de mezcla de expertos (MoE) multimodal de tipo vision-lenguaje, con 125.744B parametros en el backbone de lenguaje (6B activados por token), un embedding n-gram de 51.200B parametros, un codificador visual de 0.449B y una cabeza de prediccion multi-token (MTP) de 2.607B. El total logico asciende a 180.000B parametros, aunque el checkpoint safetensors reporta 77.108.737.939 parametros almacenados tras la cuantizacion.
 
-La relevancia de esta publicacion es doble. Por un lado, expone una arquitectura novedosa que combina Gated DeltaNet con Qwen Sparse Attention (QSA) y flujos residuales con compuertas (Gated Residual streams), lo que la aleja del transformer denso clasico. Por otro, demuestra el formato oQh de cuantizacion mixta desarrollado en oMLX, que aplica una transformada de Hadamard por bloques con signo sobre las proyecciones de expertos enrutados y almacena codigos enteros con escala y offset compartidos cada 128 pesos, logrando 4.781 bits por peso efectivos en el checkpoint completo.
+Qwen3.8-Flash-Next-oQ4h-mtp-plefp8 es una cuantizacion mixta de precisión del modelo experimental Qwen/Qwen3.8-Flash-Next, publicada por el usuario zviratko. El modelo base es un avance de la arquitectura que Qwen prepara para su próxima generación (Qwen4): un modelo de lenguaje y visión con mezcla de expertos (MoE) de 125B parámetros totales y 6B activados, complementado con una tabla de embeddings de n-gramas de 51B parámetros y un módulo de predicción multi-token (MTP) de 4B. La arquitectura combina Gated DeltaNet con Qwen Sparse Attention (QSA) y flujos residuales con compuertas (Gated Residual).
 
-El autor advierte explicitamente de que se ha trasplantado una tabla n-gram PLE en FP8 y de que, aunque las salidas son coherentes a primera vista, el modelo debe probarse con cautela. Requiere oMLX 0.8.0 o superior con soporte oQh, por lo que no es cargable en versiones anteriores ni en otros runtimes de inferencia.
+Esta variante concreta aplica la cuantizacion oQh de oQ (omlx), un esquema de precisión mixta que almacena las proyecciones de los expertos enrutados como códigos enteros sobre una rotación Hadamard con signo por bloques de 128 pesos. El checkpoint resultante ocupa 100,18 GiB con una media efectiva de 4,781 bits por peso, manteniendo atención, expertos compartidos, embeddings, cabeza de salida y cabeza MTP en grupos afines de mayor precisión.
 
-## Especificaciones tecnicas
+La relevancia de esta ficha radica en que documenta una de las primeras cuantizaciones públicas de la arquitectura Qwen4 experimental y en que incluye un transplante de tabla PLE en FP8 que el propio autor describe como experimental y potencialmente inestable. No es un modelo para producción sin validación previa: el autor advierte explícitamente que "funciona a primera vista y las salidas son coherentes, pero úsalo bajo tu propio riesgo".
+
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE vision-lenguaje con Gated DeltaNet, Qwen Sparse Attention (QSA) y Gated Residual streams; incluye embedding n-gram y cabeza MTP |
-| Parametros totales | 180.000B logicos (125.744B backbone de lenguaje + 51.200B embedding n-gram + 0.449B vision encoder + 2.607B MTP); 77.108.737.939 almacenados en safetensors |
-| Parametros activos | 6B en el backbone de lenguaje (mas modulos auxiliares) |
+| Arquitectura | MoE vision-language con Gated DeltaNet, Qwen Sparse Attention (QSA), Gated Residual, n-gram embedding y módulo MTP |
+| Parametros totales | 180.000B lógicos en el checkpoint (125.744B backbone + 51.200B n-gram + 0.449B visión + 2.607B MTP); 77.108.737.939 según safetensors |
+| Parametros activos | 6B (según model card del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | oQh 4-bit grupo 128, oQh 5-bit grupo 128, affine 4-bit grupo 64, affine 8-bit grupo 128, affine 8-bit grupo 64, BF16, n-gram affine 4-bit grupo 32; media efectiva 4.781 bits/peso (4.654 en el backbone) |
-| Idiomas soportados | no disponible (la model card menciona evaluacion en 7 idiomas via FLORES+ y Aya, sin listarlos) |
-| Licencia | qwen-community-1.0 (Qwen Community License 1.0) |
-| Formato de pesos | safetensors en formato oQh para MLX |
+| Tipos de cuantizacion | oQh 4-bit y 5-bit grupo 128, affine 4-bit grupo 64, affine 8-bit grupos 128 y 64, BF16, n-gram affine 4-bit grupo 32; media 4,781 bits/peso |
+| Idiomas soportados | no disponible (la model card menciona prompts en 7 idiomas para evaluación KL, sin listarlos) |
+| Licencia | Qwen Community License 1.0 (license: other) |
+| Formato de pesos | safetensors en formato MLX (oQh), requiere oMLX 0.8.0 o superior |
 
 ## Arquitectura y entrenamiento
-El modelo base Qwen3.8-Flash-Next es un MoE multimodal con 125B parametros en el backbone de lenguaje y 6B activados, al que se anaden tres componentes diferenciados: un embedding n-gram de 51B parametros, un codificador visual de 0.449B y una cabeza de prediccion multi-token de 2.607B. La arquitectura sustituye la atencion clasica por una combinacion de Gated DeltaNet (estado recurrente con compuertas) y Qwen Sparse Attention, e incorpora Gated Residual streams, lo que sugiere un diseno hibrido orientado a eficiencia en contextos largos. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
 
-La innovacion principal de este checkpoint concreto es el formato oQh de oMLX. Cada proyeccion de experto enrutado se guarda como codigos enteros sobre una entrada rotada mediante una transformada de Hadamard por bloques con signo, con una escala y un offset compartidos por cada 128 pesos rotados. El planificador de cuantizacion reasigna los bytes ahorrados en escalas a bits adicionales en las tensiones mas sensibles, de modo que un fichero oQh ocupa lo mismo que uno oQe del mismo nivel pero con menor divergencia KL respecto al modelo FP8 original. Ademas, el autor ha trasplantado una tabla n-gram PLE en FP8, lo que constituye una modificacion no estandar respecto al modelo base.
+El modelo base Qwen3.8-Flash-Next es un MoE vision-language con 125B parámetros en el backbone y 6B activados por token. La arquitectura sustituye la atención estándar por una combinación de Gated DeltaNet (atención lineal con estado recurrente) y Qwen Sparse Attention, e incorpora flujos residuales con compuertas. Además del backbone incluye un codificador de visión de 0,449B parámetros, una tabla de embeddings de n-gramas de 51,2B parámetros y una cabeza de predicción multi-token (MTP) de 2,607B parámetros que permite decodificación especulativa.
+
+Esta versión concreta no ha sido reentrenada: es una cuantizacion del checkpoint base. El proceso oQh sustituye las proyecciones de los expertos enrutados por códigos enteros sobre una rotación Hadamard con signo, con un grupo de 128 pesos compartiendo escala y offset; el planificador de cuantizacion reinvierte los bytes ahorrados en bits adicionales para los tensores más sensibles. La model card reporta divergencia KL frente al modelo FP8 original: 0,029 en FLORES+, 0,018 en Aya y 0,058 en código Python para el nivel oQ4, con mejoras del 15 %, 3 % y 12 % respectivamente frente al esquema oQe del mismo tamaño. Adicionalmente, el autor ha transplantado una tabla PLE en FP8, modificación que describe como experimental y no validada en profundidad. No se detallan en la información disponible los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO).
 
 ## Capacidades
-- Generacion de texto conversacional multi-turno en modo chat.
-- Procesamiento de imagen y texto conjuntamente (pipeline image-text-to-text), gracias al codificador visual integrado.
-- Razonamiento de multiples pasos y decodificacion especulativa mediante la cabeza MTP.
-- Capacidades multilingues: la model card reporta evaluacion sobre FLORES+ y Aya en 7 idiomas, aunque no especifica cuales.
-- Generacion de codigo: se reportan metricas de divergencia KL sobre codigo Python, lo que indica soporte para este dominio.
-- Uso de contexto largo potencial derivado de la atencion dispersa QSA, si bien la longitud exacta de contexto no esta documentada.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y planificacion autonoma: no disponible en la informacion proporcionada.
-- Modo thinking explicito: no disponible en la informacion proporcionada.
+
+- Generación de texto y razonamiento en lenguaje natural.
+- Procesamiento de imagen y texto combinados (pipeline image-text-to-text) mediante el codificador de visión integrado.
+- Generación de código: la model card reporta 95,1 % en HumanEval completo (156/164).
+- Razonamiento de conocimiento general y profesional: 85,3 % en MMLU y 74,3 % en MMLU-Pro sobre muestras de 300 preguntas.
+- Predicción multi-token (MTP) para decodificación especulativa y aceleración de inferencia.
+- Capacidades multilingües: la evaluación KL usa prompts en 7 idiomas (FLORES+ y Aya), aunque no se listan explícitamente.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo thinking: la model card indica que las evaluaciones se ejecutaron con "Think: No", lo que sugiere que el modelo base soporta un modo de razonamiento, pero no se detalla su comportamiento en esta cuantizacion.
 
 ## Casos de uso
-- Asistentes multimodales de escritorio en Apple Silicon: el checkpoint esta en formato MLX y cuantizado a 4.781 bits/peso efectivos, lo que permite desplegar un modelo de 180B parametros logicos en un Mac Studio con memoria unificada suficiente, gestionando conversaciones que combinan capturas de pantalla y texto.
-- Analisis de documentos con imagenes: el codificador visual de 0.449B permite procesar facturas, graficos o diagramas junto con el texto asociado, integrable en pipelines de extraccion de datos.
-- Generacion de codigo asistida en local: la evaluacion KL sobre codigo Python sugiere un rendimiento aceptable en tareas de programacion, adecuado para entornos de desarrollo con requisitos de privacidad donde no se puede enviar codigo a la nube.
-- Traduccion y procesamiento multilingue: la evaluacion sobre FLORES+ y Aya en 7 idiomas respalda su uso en tareas de traduccion automatica y resumen multilingue, aunque el usuario debe verificar los pares de idiomas concretos.
-- Prototipado e investigacion de arquitecturas Qwen4: al ser un preview experimental de la arquitectura Qwen4, sirve para estudiar el comportamiento de Gated DeltaNet, QSA y Gated Residual streams antes de que se publiquen los modelos definitivos.
-- Experimentacion con decodificacion especulativa: la cabeza MTP de 2.607B permite investigar tecnicas de prediccion multi-token y aceleracion de inferencia en entornos MLX.
-- Evaluacion de tecnicas de cuantizacion mixta: util para investigadores que quieran comparar oQh frente a oQe u otros esquemas midiendo divergencia KL sobre sus propios conjuntos de datos.
+
+- Evaluación de arquitecturas Qwen4 experimentales: investigadores que quieran estudiar el comportamiento de Gated DeltaNet + QSA + MTP en un checkpoint cuantizado de 100 GiB sin necesidad de disponer de los 360 GB en BF16 del modelo original.
+- Generación de código asistida en local sobre Apple Silicon: con 95,1 % en HumanEval y un tamaño de 100 GiB, puede ejecutarse en estaciones Mac Studio con memoria unificada alta para tareas de autocompletado y refactorización.
+- Procesamiento de documentos con imagen y texto: el codificador de visión permite extraer información de capturas, diagramas o formularios combinándolos con instrucciones textuales en un mismo pipeline.
+- Experimentación con decodificación especulativa: la cabeza MTP incluida permite medir aceleraciones de inferencia frente a decodificación autoregresiva clásica en el stack MLX.
+- Investigación sobre cuantizacion de precisión mixta: sirve como referencia práctica del esquema oQh frente a oQe, con métricas KL publicadas por el autor para FLORES+, Aya y código.
+- Pruebas de robustez de transplantes PLE: el propio autor lo plantea como banco de pruebas para validar la coherencia de una tabla PLE FP8 transplantada antes de adoptar la técnica en otros checkpoints.
+- Evaluación comparativa de modelos MoE de gran tamaño en hardware de consumo: permite comparar la calidad de un MoE de 125B/6B activos frente a modelos densos de tamaño similar en el mismo equipo.
 
 ## Benchmarks y rendimiento
-La model card no incluye resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros). Proporciona unicamente divergencia KL respecto al modelo original en FP8 para comparar los formatos oQe y oQh:
 
-| Nivel | Tamano | KL FLORES+ (oQe -> oQh) | KL Aya (oQe -> oQh) | KL codigo (oQe -> oQh) |
-|---|---|---|---|---|
-| oQ2 | 70.8 GiB | 0.27 -> 0.17 (-38%) | 0.36 -> 0.14 (-62%) | 0.32 -> 0.24 (-24%) |
-| oQ3 | 84.9 GiB | 0.082 -> 0.060 (-27%) | 0.055 -> 0.042 (-23%) | 0.14 -> 0.11 (-18%) |
-| oQ4 | 98.8 GiB | 0.034 -> 0.029 (-15%) | 0.018 -> 0.018 (+3%) | 0.065 -> 0.058 (-12%) |
+Resultados reportados por el autor en la model card, ejecutados sin modo thinking:
 
-El autor senala que en oQ4 la diferencia en Aya se concentra en un unico documento de 1.768 tokens; sin el, oQh queda un 20% por debajo de oQe en los 303 documentos restantes. No se han publicado resultados de benchmarks en la informacion disponible.
+| Benchmark | Muestras | Precisión | Correctas/Total | Tiempo (s) | Límite de tokens |
+|---|---|---|---|---|---|
+| MMLU | 300/14042 | 85,3 % | 256/300 | 201,2 | 128 |
+| MMLU-Pro | 300/12032 | 74,3 % | 223/300 | 276,6 | 2048 |
+| HumanEval | 164 (completo) | 95,1 % | 156/164 | 331,7 | 2048 |
+
+En MMLU-Pro, 1 de 300 respuestas alcanzó el límite de tokens; la precisión sobre respuestas finalizadas fue del 74,6 % (n = 299). No se han publicado comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
-- VRAM/memoria unificada estimada: el checkpoint completo ocupa 100.178 GiB (107.565 GB) en disco; en inferencia se necesita al menos esa cantidad de memoria, mas overhead de activaciones y cache KV.
-- GPU recomendadas: no es un checkpoint pensado para GPU CUDA; requiere MLX, por lo que el hardware objetivo son chips Apple Silicon (series M2 Ultra, M3 Ultra, M4 Max y superiores con memoria unificada amplia).
-- Cabe en consumer GPU: no de forma practica. Un modelo de ~100 GiB excede la VRAM de cualquier GPU de consumo (RTX 4090 con 24 GB, RTX 5090 con 32 GB). Solo es viable en configuraciones con memoria unificada de 128 GB o mas, como Mac Studio M3 Ultra o Mac Pro.
-- Opciones de despliegue: exclusivamente oMLX 0.8.0 o superior con soporte oQh. No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que el formato oQh y el runtime MLX son especificos.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Con 6B parametros activos por token, el rendimiento esperado es propio de un MoE disperso, pero no hay mediciones publicadas.
+
+- VRAM/memoria unificada estimada: 100,18 GiB para el checkpoint completo en oQ4h (68,13 GiB backbone + 29,80 GiB n-gram + 0,84 GiB visión + 1,41 GiB MTP), más overhead de activaciones y caché KV.
+- El modelo requiere el runtime oMLX 0.8.0 o superior con soporte oQh; versiones anteriores no pueden cargarlo.
+- Al ser un checkpoint MLX, está pensado para Apple Silicon con memoria unificada. No es directamente compatible con CUDA, vLLM, TGI, llama.cpp ni Ollama en su formato actual.
+- GPU recomendadas: no aplica en el sentido tradicional; se requiere un Mac con memoria unificada superior a 100 GiB (por ejemplo, Mac Studio con M3 Ultra de 192 GB o 512 GB, o Mac Pro equivalente).
+- No cabe en GPUs de consumo tipo RTX 4090 (24 GB) ni en A100 de 80 GB en su formato actual; requeriría conversión y recuantizacion a otros formatos.
+- Latencia y throughput: la model card reporta tiempos de ejecución de benchmarks (201 s para 300 preguntas MMLU con 128 tokens máximos; 331 s para HumanEval completo con 2048 tokens), pero no se especifica el hardware empleado, por lo que no se pueden extrapolar cifras de throughput fiables.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| zviratko/Qwen3.8-Flash-Next-oQ4h-mtp-plefp8 | 180B logicos (6B activos) | no disponible | qwen-community-1.0 | safetensors oQh (MLX) | Hugging Face, requiere oMLX 0.8.0+ |
-| Qwen/Qwen3.8-Flash-Next | 180B logicos (6B activos) | no disponible | qwen-community-1.0 | pesos originales (FP8) | Hugging Face, modelo base |
-| Qwen3.8-Flash-Next en oQ4 (oQe) | 180B logicos (6B activos) | no disponible | qwen-community-1.0 | oQe (MLX) | Referenciado en la model card, sin enlace directo |
-| Otros MoE multimodales de ~100B-200B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen3.8-Flash-Next-oQ4h-mtp-plefp8 (esta ficha) | 180B lógicos (125,7B backbone) | 6B | no disponible | Qwen Community 1.0 | MLX oQh safetensors | Hugging Face, 177 descargas |
+| Qwen/Qwen3.8-Flash-Next (base) | 125B backbone + 51B n-gram + 4B MTP | 6B | no disponible | Qwen Community 1.0 | safetensors BF16/FP8 | Hugging Face |
+| Otras cuantizaciones oQ del mismo base (oQ2, oQ3, oQ4) | mismos | 6B | no disponible | Qwen Community 1.0 | MLX oQe/oQh | referenciadas en la model card |
 
-La comparativa se limita a las variantes del mismo modelo base porque no se dispone de datos de rendimiento de alternativas que permitan una comparacion justa.
+No se dispone en la información proporcionada de comparaciones con modelos de otras familias (Llama, Mistral, DeepSeek) en el mismo rango de tamaño o tarea.
 
 ## Limitaciones y advertencias
-- Modelo experimental: el autor lo describe como un preview de la arquitectura Qwen4 y advierte que, pese a que las salidas son coherentes, debe usarse "bajo su propio riesgo".
-- Trasplante de tabla n-gram PLE en FP8: modificacion no estandar respecto al modelo base que puede introducir comportamientos impredecibles no documentados.
-- Divergencia respecto al original: incluso en oQ4 la KL no es cero (0.029 en FLORES+, 0.058 en codigo), por lo que hay degradacion medible frente al FP8 de referencia.
-- Requisito estricto de runtime: solo carga en oMLX 0.8.0 o superior con soporte oQh; versiones anteriores fallan al cargar el checkpoint.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado; al ser un modelo conversacional y experimental, se debe asumir riesgo estandar y validar salidas en produccion.
-- Limitaciones de contexto e idioma: la longitud de contexto no esta documentada y los 7 idiomas evaluados no se listan, por lo que no se puede garantizar cobertura de un idioma concreto.
-- Restricciones de licencia: Qwen Community License 1.0, que puede imponer condiciones adicionales al uso comercial; es necesario revisar el fichero LICENSE del repositorio antes de desplegar en produccion.
-- Huella de memoria elevada: ~100 GiB en inferencia, lo que descarta GPUs de consumo y limita el despliegue a equipos Apple Silicon con memoria unificada muy amplia.
-- Cero traccion comunitaria: 0 descargas y 0 likes en el momento de la consulta, sin validacion externa conocida.
+
+- Modelo experimental: el autor advierte explícitamente que el transplante PLE en FP8 "funciona a primera vista" y que debe usarse "bajo tu propio riesgo". No hay garantías de estabilidad en producción.
+- La cuantizacion introduce degradación medible: divergencia KL de 0,029 en FLORES+, 0,018 en Aya y 0,058 en código frente al modelo FP8 original en el nivel oQ4.
+- Dependencia estricta de oMLX 0.8.0 o superior con soporte oQh; no es portable a otros runtimes sin conversión.
+- Requiere más de 100 GiB de memoria unificada, lo que excluye prácticamente todo el hardware de consumo basado en GPU discreta.
+- No se han publicado datos sobre sesgos, alucinación, comportamiento multilingüe detallado ni seguridad alineada en la información disponible.
+- La licencia Qwen Community 1.0 puede imponer restricciones adicionales al uso comercial; es necesario revisar el archivo LICENSE del repositorio antes de desplegar.
+- El modelo base es una "preview experimental" de la arquitectura Qwen4; su API, comportamiento y soporte pueden cambiar sin previo aviso.
+- El repositorio tiene 0 likes y 177 descargas, sin validación comunitaria independiente de los resultados reportados.
+- No se especifica la longitud de contexto soportada, lo que impide planificar casos de uso con ventanas largas.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/zviratko/Qwen3.8-Flash-Next-oQ4h-mtp-plefp8
+
+- Repositorio Hugging Face: https://huggingface.co/zviratko/Qwen3.8-Flash-Next-oQ4h-mtp-plefp8
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Repositorio oQ/oMLX: https://github.com/jundot/omlx
+- Repositorio oQ / omlx: https://github.com/jundot/omlx
 - Pull request del formato oQh: https://github.com/jundot/omlx/pull/5317
+- Licencia: archivo LICENSE dentro del repositorio de Hugging Face

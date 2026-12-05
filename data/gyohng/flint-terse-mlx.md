@@ -2,99 +2,99 @@
 
 ## Resumen
 
-Flint Terse (MLX) es un adaptador LoRA de rango 32 en formato MLX que se aplica sobre `RecursiveSI/flint-int4`, la exportación MLX del modelo Flint en cuantización int4 desarrollado por Recursive (RecursiveSI). El adaptador no modifica los pesos base: su función es reescribir el comportamiento del bloque `<think>`, forzando al modelo a razonar de forma breve y en taquigrafía antes de emitir la respuesta final, que se mantiene completa y sin etiquetas filtradas. El repositorio contiene únicamente los pesos del adaptador (171 MB), no el modelo completo.
+Flint Terse (MLX) es un ajuste fino del modelo Flint de Recursive, publicado por el usuario gyohng, orientado a reducir drásticamente el numero de tokens de razonamiento que el modelo genera dentro de las etiquetas think sin degradar la calidad de las respuestas finales. El modelo base es RecursiveSI/flint-int4, una arquitectura MoE cuantizada a int4, y este ajuste incorpora un adaptador LoRA fusionado que reescribe las proyecciones de atencion, el experto compartido, las dos MLP densas y las down-projections de los expertos enrutados de las ultimas 16 capas MoE. El resultado es un modelo completo de 30,6 GB listo para ejecutarse en Apple Silicon mediante MLX y LM Studio.
 
-El problema que aborda es el coste de inferencia asociado al razonamiento extendido: en el base, un saludo simple como "Hi!" consume 123 tokens de pensamiento; con este adaptador se reduce a 15. La variante está orientada a código y, según las mediciones del autor sobre el base int4 sin modificar, recorta el pensamiento un 62% en tareas de código, un 79% en matemáticas y un 85% en prosa y chat, manteniendo la precisión de código del base (102,7 frente a 102,3 en un conjunto de 110 tareas).
+La propuesta de valor es concreta: mantener la precision en codigo dentro del ruido estadistico del modelo base (101,3 frente a 102,3 sobre 110 tareas) mientras se reduce el pensamiento un 72% en codigo, un 84% en matematicas y un 87% en prosa y chat. Esto se traduce en latencia menor, menor consumo de tokens de salida y respuestas mas directas, algo relevante para despliegues interactivos y para entornos con coste por token.
 
-Es relevante para desarrolladores que despliegan Flint en Apple Silicon con `mlx-lm`, ya que ofrece una vía directa para reducir latencia y consumo de tokens de razonamiento sin cambiar de checkpoint base ni reentrenar. La licencia es Apache-2.0, la misma que Flint, sin condiciones adicionales.
+El modelo se distribuye bajo licencia Apache-2.0, la misma que Flint, y esta pensado para usuarios de macOS con chip Apple Silicon que quieran cargarlo directamente en LM Studio o mediante mlx-lm sin dependencias adicionales. Existe una variante GGUF para llama.cpp y una version mas agresiva llamada flint-terse-minimalist.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rango 32, FP32) sobre transformer Flint int4; adaptador MLX |
-| Parámetros totales | no disponible (el adaptador ocupa 171 MB; el base no se especifica) |
-| Parámetros activos | no disponible |
+| Arquitectura | MoE transformer (base Flint), ajuste fino LoRA fusionado |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | int4 (base `RecursiveSI/flint-int4`); el adaptador se entrena sobre los códigos enteros int4 en su forma GGUF. Otras cuantizaciones no están soportadas |
+| Tipos de cuantizacion | int4 (base) con tensores seleccionados en bfloat16; adaptadores LoRA en FP32 durante entrenamiento |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `adapters.safetensors` + `adapter_config.json` (MLX LoRA). Existe versión GGUF del mismo fine-tune en `gyohng/flint-terse` |
+| Formato de pesos | MLX (safetensors empaquetados como palabras uint32, embeddings de 8 bits); variante GGUF disponible por separado |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre la exportación MLX del Flint int4, un transformer con mezcla de expertos (el autor menciona "shared expert" y "dense MLPs" entre los módulos adaptados). El LoRA es de rango 32 en FP32 y se aplica sobre atención, el experto compartido y los MLP densos. El entrenamiento se realizó directamente sobre los coeficientes int4, no sobre una versión en punto flotante, lo que explica la advertencia de que solo funciona con ese checkpoint concreto.
+El modelo parte de RecursiveSI/flint-int4, un transformer con mezcla de expertos (MoE) que incluye un experto compartido, dos MLP densas y expertos enrutados. El ajuste fino se realizo directamente sobre los coeficientes int4 del modelo base mediante LoRA de rango 32 en FP32 aplicado a la atencion, al experto compartido y a las MLP densas, mas LoRA de rango 8 en las down-projections de los expertos enrutados de las ultimas 16 capas MoE. Los tensores modificados se almacenan sin cuantizar en bfloat16, el dtype nativo del modelo, porque recuantizarlos a 4 bits con mlx_lm.fuse eliminaria la mayor parte del ajuste. El resto de tensores conserva el int4 original del base.
 
-El método combina dos fases: primero un aprendizaje por refuerzo en el que una respuesta solo obtiene recompensa si supera sus tests y cabe en un presupuesto de pensamiento que se va reduciendo progresivamente; después, un pase supervisado corto para enseñar el estilo telegráfico en prosa y chat. El autor publica código, datos y un script de reproducción en el repositorio de GitHub. No se especifican el número de tokens de entrenamiento ni la composición del dataset.
+El entrenamiento combino una fase supervisada breve para ensenar pensamiento conciso en prosa y chat, seguida de aprendizaje por refuerzo en el que una respuesta solo obtenia recompensa si superaba sus tests, con penalizacion creciente cuanto mas largo era el razonamiento. En flint-terse la penalizacion solo se aplicaba al superar un cuarto del pensamiento del modelo base en cada tarea, de modo que los problemas dificiles conservan margen para razonar; flint-terse-minimalist, en cambio, se entreno con un presupuesto fijo. Una etapa final sobre chats cortos y conversaciones multi-turno mantiene el pensamiento breve en el uso cotidiano. El template de chat es el de Flint, sin la sustitucion de caracteres nulos que el motor de plantillas de LM Studio no soporta, y omite mensajes de sistema vacios.
 
 ## Capacidades
 
-- Generación de texto con modo de razonamiento explícito en `<think>`, condensado respecto al base.
-- Razonamiento orientado a código: mantiene la precisión de código del base (102,7 frente a 102,3 en 110 tareas) con un 62% menos de tokens de pensamiento.
-- Razonamiento matemático con reducción del 79% en tokens de pensamiento.
-- Conversación y prosa con reducción del 85% en tokens de pensamiento.
-- Respuestas finales completas: el adaptador no trunca la salida, solo el bloque de pensamiento.
-- Sin fuga de etiquetas `<think>` en la respuesta final, según el autor.
-- Servidor compatible con la API de OpenAI mediante `mlx_lm.server`.
-- Tool calling, function calling, capacidades de agente y multilingüismo: no disponibles en la información proporcionada.
+- Generacion de texto y razonamiento con modo de pensamiento explicito dentro de etiquetas think, pero con una verbosidad de razonamiento muy reducida.
+- Generacion de codigo con precision practicamente identica al modelo base (101,3 frente a 102,3 sobre 110 tareas).
+- Razonamiento matematico, con mejora observada en la evaluacion (108,7 frente a 103,3 sobre 120 tareas).
+- Conversacion multi-turno y chat cotidiano con pensamiento breve.
+- Redaccion de prosa y respuestas directas con un 87% menos de tokens de razonamiento.
+- Compatibilidad con servidor OpenAI mediante mlx_lm.server.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de código en local sobre Apple Silicon: con `mlx_lm.generate` y el adaptador cargado, se obtiene un modelo que resuelve tareas de programación con la precisión del base pero con menos de la mitad de tokens de razonamiento, lo que reduce el tiempo hasta el primer token útil.
-- Servidor compatible con OpenAI para prototipos: `mlx_lm.server --model RecursiveSI/flint-int4 --adapter-path flint-terse-mlx` expone un endpoint que cualquier cliente OpenAI puede consumir, útil para integrar el modelo en herramientas de desarrollo sin infraestructura GPU dedicada.
-- Reducción de coste en pipelines de razonamiento por lotes: en tareas de matemáticas y análisis, el recorte del 79% en tokens de pensamiento disminuye directamente el tiempo de cómputo por petición en comparación con el base.
-- Chat interactivo de baja latencia: con un 85% menos de pensamiento en conversación, el modelo responde antes en diálogos multi-turno donde el razonamiento extenso aporta poco.
-- Evaluación comparativa de estrategias de razonamiento: al existir una variante minimalista (`flint-terse-minimalist-mlx`) con mayor recorte pero menor precisión en código, el par permite medir el compromiso entre latencia y exactitud en un mismo base.
-- Reproducción de investigación: el repositorio de GitHub incluye código, datos y un script único para reproducir el entrenamiento, útil para estudiar RL con presupuesto de pensamiento decreciente sobre pesos cuantizados.
+- Asistencia de programacion en local sobre Apple Silicon: el modelo puede cargarse en LM Studio o mlx-lm y resolver tareas de codigo con calidad casi identica al base, pero generando un 72% menos de tokens de pensamiento, lo que reduce la latencia percibida en el editor.
+- Chat interactivo de baja latencia: al recortar el razonamiento un 87% en conversacion, las respuestas llegan antes y consumen menos tokens de salida, adecuado para interfaces de chat en tiempo real.
+- Razonamiento matematico asistido: con una puntuacion de 108,7 sobre 120 tareas y un 84% menos de pensamiento, es util para resolver problemas paso a paso en cuadernos o herramientas de analisis sin largas cadenas de razonamiento.
+- Despliegue en portatiles Mac con memoria unificada: al ser un paquete MLX completo de 30,6 GB, se puede ejecutar sin instalar runtimes adicionales, lo que simplifica prototipos y demos en equipos de desarrollo.
+- Servidor compatible con OpenAI para integracion en aplicaciones: mlx_lm.server expone una API compatible que permite conectar el modelo a frameworks existentes sin adaptadores propios.
+- Generacion de documentacion tecnica y prosa: la reduccion del 87% de pensamiento en prosa y chat permite redactar textos y resumenes con respuestas completas y directas, sin cadenas de razonamiento innecesarias.
+- Evaluacion comparativa de estrategias de pensamiento: al existir variantes terse y minimalist, sirve para medir el compromiso entre precision y coste de razonamiento en pipelines de investigacion.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor sobre el base int4 sin modificar en llama.cpp, media de tres semillas, una muestra por tarea, temperatura 1, top-p 0,95 y top-k 20. La reducción de pensamiento es relativa al base en las mismas tareas.
+Resultados publicados por el autor, medidos sobre el base int4 con el adaptador en llama.cpp, media de tres semillas con una muestra por tarea (temperatura 1, top-p 0,95, top-k 20). La reduccion de pensamiento es relativa al base en las mismas tareas.
 
-| Modelo | Código (110 tareas) | Matemáticas (120 tareas) | Menos pensamiento: código | matemáticas | prosa y chat |
+| Modelo | Codigo (110 tareas) | Matematicas (120 tareas) | Menos pensamiento: codigo | matematicas | prosa y chat |
 |---|---:|---:|---:|---:|---:|
 | Flint int4 (base) | 102,3 | 103,3 | — | — | — |
-| flint-terse | 102,7 | 109,7 | 62% | 79% | 85% |
-| flint-terse-minimalist | 98,0 | 108,0 | 81% | 86% | 85% |
+| flint-terse | 101,3 | 108,7 | 72% | 84% | 87% |
+| flint-terse-minimalist | 92,3 | 107,7 | 83% | 85% | 93% |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Ademas, el autor indica que frente a llama.cpp ejecutando el adaptador GGUF sobre el GGUF int4, el modelo elige el mismo token superior en el 97% de 256 posiciones (media de |Δlogp| de 0,06).
 
 ## Requisitos de hardware
 
-- Diseñado para Apple Silicon mediante `mlx-lm`; no está pensado para GPU NVIDIA ni para CUDA.
-- El adaptador pesa 171 MB y se suma al base int4, cuyo tamaño no se especifica en la información disponible.
-- El base int4 debe descargarse por separado desde `RecursiveSI/flint-int4`; el adaptador no incluye los pesos del modelo.
-- Despliegue mediante `mlx_lm.generate` (CLI) o `mlx_lm.server` (API compatible con OpenAI).
-- Para llama.cpp y LM Studio existe la versión GGUF equivalente en `gyohng/flint-terse`.
-- VRAM unificada necesaria, GPU concretas recomendadas, latencia y throughput: no disponibles.
+- VRAM o memoria unificada estimada: el repositorio ocupa 30,6 GB, por lo que se necesita al menos esa cantidad de memoria disponible para cargar los pesos completos; en Apple Silicon se emplea memoria unificada.
+- GPU recomendadas: chips Apple Silicon (series M1, M2, M3, M4 y superiores) con memoria unificada suficiente; el modelo esta empaquetado para MLX y no para CUDA.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon con 32 GB o mas de memoria unificada; en GPUs NVIDIA no es el formato objetivo, aunque existe la variante GGUF para llama.cpp.
+- Opciones de despliegue: LM Studio (motor MLX), mlx-lm (generate y server compatible con OpenAI), y la variante GGUF mediante llama.cpp.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; la reduccion de tokens de pensamiento (72-87%) implica menor tiempo de generacion, pero no se publican cifras absolutas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Formato | Precisión código | Reducción de pensamiento (código) | Licencia |
-|---|---|---|---:|---:|---|
-| flint-terse-mlx | Flint int4 | LoRA MLX | 102,7 | 62% | Apache-2.0 |
-| flint-terse (GGUF) | Flint int4 | GGUF | 102,7 | 62% | Apache-2.0 |
-| flint-terse-minimalist-mlx | Flint int4 | LoRA MLX | 98,0 | 81% | Apache-2.0 |
-| Flint int4 (base) | — | MLX / GGUF | 102,3 | — | Apache-2.0 |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| flint-terse (este) | no disponible | no disponible | Codigo 101,3/110; matematicas 108,7/120; 72-87% menos pensamiento | Apache-2.0 | MLX y GGUF |
+| Flint int4 (base) | no disponible | no disponible | Codigo 102,3/110; matematicas 103,3/120 | Apache-2.0 | MLX y GGUF |
+| flint-terse-minimalist | no disponible | no disponible | Codigo 92,3/110; matematicas 107,7/120; 83-93% menos pensamiento | Apache-2.0 | MLX y GGUF |
 
-No se dispone de comparación con modelos de otras familias en la información proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo es compatible con el checkpoint `RecursiveSI/flint-int4` en su forma int4 exacta; otras cuantizaciones son checkpoints distintos y no están soportadas.
-- El adaptador está atado a la exportación MLX del base; para llama.cpp debe usarse la variante GGUF, no esta.
-- Las métricas de precisión y reducción de pensamiento provienen del autor, con una muestra por tarea y tres semillas, no de un benchmark estándar independiente.
-- No hay información sobre sesgos, riesgo de alucinación ni cobertura idiomática.
-- No se especifican la longitud de contexto ni los parámetros totales del base.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, por lo que no hay validación de la comunidad.
-- La licencia Apache-2.0 permite uso comercial sin condiciones adicionales, pero se heredan las del base Flint.
+- En conversaciones, aproximadamente el 3% de las respuestas de flint-terse incluyen una etiqueta de cierre de pensamiento suelta, lo que puede requerir post-procesado.
+- El modelo esta empaquetado especificamente para MLX; no es directamente utilizable en GPUs NVIDIA sin recurrir a la variante GGUF.
+- Los pesos modificados se guardan en bfloat16 sin cuantizar; recuantizarlos a 4 bits con mlx_lm.fuse degradaria el ajuste fino.
+- El template de chat omite la sustitucion de caracteres nulos y los mensajes de sistema vacios, lo que puede afectar a integraciones que dependan de ese comportamiento.
+- No se publican datos sobre sesgos, idiomas soportados ni riesgo de alucinacion; se recomienda evaluacion propia antes de uso en produccion.
+- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias adicionales sobre el ajuste fino.
+- La informacion sobre parametros totales, contexto y capacidades de tool calling o agentes no esta disponible, lo que limita la planificacion de despliegues avanzados.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/gyohng/flint-terse-mlx
-- Versión GGUF: https://huggingface.co/gyohng/flint-terse
-- Variante minimalista MLX: https://huggingface.co/gyohng/flint-terse-minimalist-mlx
+- Modelo en Hugging Face: https://huggingface.co/gyohng/flint-terse-mlx
 - Modelo base: https://huggingface.co/RecursiveSI/flint-int4
-- Flint original: https://huggingface.co/RecursiveSI/flint
-- Repositorio de código y reproducción: https://github.com/gyohng/flint-terse
-- Organización Recursive: https://huggingface.co/RecursiveSI
+- Modelo Flint original: https://huggingface.co/RecursiveSI/flint
+- Variante GGUF: https://huggingface.co/gyohng/flint-terse
+- Variante minimalist MLX: https://huggingface.co/gyohng/flint-terse-minimalist-mlx
+- Adaptadores LoRA sin fusionar: https://huggingface.co/gyohng/flint-terse-lora
+- Repositorio de codigo y reproduccion: https://github.com/gyohng/flint-terse

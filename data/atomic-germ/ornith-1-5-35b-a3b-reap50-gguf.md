@@ -2,115 +2,105 @@
 
 ## Resumen
 
-Ornith-1.5-35B-A3B-REAP50-GGUF es una versión cuantizada en formato GGUF del modelo Ornith-1.5-35B-A3B (desarrollado por ornith-ai) tras aplicarle un pruning de expertos del 50 % mediante la técnica REAP. El modelo original es un híbrido Gated-DeltaNet + Mixture-of-Experts con arquitectura `qwen3_5_moe`, 35 000 millones de parámetros totales y aproximadamente 3 000 millones activos por token. Tras el pruning, la capa MoE pasa de 256 a 128 expertos, se elimina la cabeza MTP (multi-token prediction) y se retira la torre de visión (333 tensores), quedando un modelo de unos 19 000 millones de parámetros totales. La conversión a GGUF la firma Ttimms, aunque el repositorio consultado está publicado por Atomic-Germ.
+Ornith-1.5-35B-A3B-REAP50-GGUF es una distribucion en formato GGUF de una version podada del modelo Ornith-1.5-35B-A3B, desarrollado originalmente por ornith-ai. La poda se ha realizado con la tecnica REAP (Router-weighted Expert Activation Pruning), que reduce el numero de expertos del bloque MoE de 256 a 128, es decir, un 50% menos, y elimina la cabeza MTP (multi-token prediction) y la torre de vision. El resultado es un modelo de aproximadamente 19.000 millones de parametros totales con unos 3.000 millones activos por token, lo que lo mantiene en la categoria de MoE eficiente.
 
-La relevancia de esta ficha está en que, según la model card, es probablemente el primer GGUF publicado de un modelo podado al 50 % con REAP. Eso permite ejecutar un modelo de clase 35B-A3B en hardware de consumo: la cuantización Q4_K_M ocupa 11,4 GB y cabe en una GPU de 16 GB dejando margen para contexto, con la ventaja de que al ser MoE con ~3B activos la inferencia en CPU y Apple Silicon es rápida para su tamaño. La licencia MIT y el formato GGUF lo hacen directamente desplegable en llama.cpp, LM Studio, koboldcpp, Jan y text-generation-webui.
+La relevancia de esta ficha radica en que se trata, segun el autor, del primer GGUF publicado de un modelo podado con REAP al 50%, lo que permite ejecutar en hardware de consumo un modelo hibrido Gated-DeltaNet + MoE derivado de la familia Qwen 3.5. El repositorio incluye cuatro cuantizaciones (Q4_K_M, Q5_K_M, Q6_K y Q8_0) pensadas para ajustarse a distintos presupuestos de VRAM, desde 16 GB hasta mas de 20 GB.
 
-Se trata, por tanto, de una pieza orientada a código y agentes: la model card reporta HumanEval+ 84,2 %, MBPP+ 89,2 % y SWE-bench Verified 44,0 % medidos sobre la versión NVFP4A16 previa a la cuantización GGUF, no sobre los ficheros GGUF en sí. El modelo solo declara soporte para inglés.
+La licencia es MIT, heredada del modelo base, y el idioma declarado es unicamente el ingles. Los pesos se distribuyen en formato GGUF para llama.cpp y derivados, aunque el autor tambien publica una version NVFP4A16 para vLLM y una fuente bf16 podada para re-cuantizar o fusionar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida Gated-DeltaNet + MoE (identificador `qwen3_5_moe` / `qwen35moe` en llama.cpp) |
-| Parametros totales | ~19B tras pruning REAP-50 (base: 35B-A3B, 256 expertos). El metadato de safetensors del repo indica 526.251.520, dato no coherente con la model card |
-| Parametros activos | ~3B (MoE) |
+| Arquitectura | Hibrida Gated-DeltaNet + MoE (tag `qwen3_5_moe`), transformer con mezcla de expertos |
+| Parametros totales | 18.543.997.568 (~18,5 B; el autor redondea a ~19 B tras la poda) |
+| Parametros activos | ~3 B por token (segun el autor) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF: Q4_K_M, Q5_K_M, Q6_K, Q8_0. Repositorio hermano: NVFP4A16 (GPTQ, para vLLM) y bf16 podado |
-| Idiomas soportados | en |
-| Licencia | MIT (heredada de ornith-ai/Ornith-1.5-35B-A3B) |
-| Formato de pesos | GGUF (los safetensors bf16 están en el repo fuente) |
+| Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q6_K, Q8_0 (GGUF); NVFP4A16 en el repo hermano para vLLM |
+| Idiomas soportados | en (ingles) |
+| Licencia | MIT |
+| Formato de pesos | GGUF (llama.cpp); bf16 safetensors en el repo fuente podado |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Ornith-1.5-35B-A3B es un transformer híbrido que combina capas Gated-DeltaNet (una familia de atención lineal con estado recurrente) con capas de mezcla de expertos, empaquetado bajo la arquitectura `qwen3_5_moe`. La capa MoE original cuenta con 256 expertos y un presupuesto de cómputo de unos 3 000 millones de parámetros activos por token, además de una cabeza MTP (multi-token prediction) orientada a decodificación especulativa. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO.
+El modelo base es un hibrido que combina capas Gated-DeltaNet (una variante de atencion lineal con estado recurrente) con bloques MoE de 256 expertos y una cabeza MTP para prediccion multi-token. Sobre esa base, el pipeline de poda aplica REAP con renombrado del router (router-renormalization fix) para reducir de 256 a 128 expertos, elimina la cabeza MTP (verificado con recarga) y retira la torre de vision (333 tensores). El resultado se cuantiza a NVFP4A16 con GPTQ en unas 5,5 horas, ocupando 12,47 GiB, y desde la fuente bf16 podada se generan las cuantizaciones GGUF.
 
-Sobre esa base se aplica un pruning de expertos REAP del 50 %, reduciendo de 256 a 128 expertos, con un arreglo de renornalización del router (router-renormalization fix) respecto a la implementación original de CerebrasResearch. A continuación se elimina la cabeza MTP (verificada como recargable, 1 → 0) y se retira la torre de visión (333 tensores), lo que explica que el modelo resultante sea exclusivamente de texto y no pueda usarse para decodificación especulativa con MTP. El pipeline completo se ejecutó en una RTX 5070 Ti (SM120), con una cuantización GPTQ-NVFP4A16 de aproximadamente 5,5 horas que produjo 12,47 GiB. Los ficheros GGUF se obtienen convirtiendo la fuente bf16 podada mediante `convert_hf_to_gguf.py --no-mtp`.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo original. La innovacion tecnica destacable es la propia aplicacion de REAP a un MoE hibrido de esta familia y la publicacion de un GGUF funcional, que exige una version reciente de llama.cpp con soporte para la arquitectura `qwen35moe`.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en inglés.
-- Generación de código: la model card reporta HumanEval+ 84,2 % y MBPP+ 89,2 % sobre la variante NVFP4A16.
-- Resolución de tareas de ingeniería de software sobre repositorios reales: SWE-bench Verified 44,0 %.
-- Modo de pensamiento (thinking) activado por defecto en la plantilla de chat; se puede desactivar con `"chat_template_kwargs": {"enable_thinking": false}` para obtener respuestas más ancladas al contexto.
-- Inferencia local en CPU y Apple Silicon con rendimiento alto para su tamaño, gracias a los ~3B parámetros activos.
-- No soporta visión: la torre de visión fue eliminada durante el pipeline de pruning.
-- No soporta decodificación especulativa basada en MTP: la cabeza MTP fue eliminada.
-- No se documenta soporte de tool calling, function calling ni capacidades de agente multi-paso en la información disponible.
-- Soporte multilingüe limitado al inglés declarado.
+- Generacion de texto y conversacion multi-turno en ingles.
+- Generacion de codigo, con resultados medidos en HumanEval+ y MBPP+.
+- Razonamiento de varios pasos, con modo de pensamiento activado por defecto en la plantilla de chat.
+- Capacidad de desactivar el modo thinking mediante `chat_template_kwargs` con `enable_thinking: false` para obtener salidas mas ancladas al contexto.
+- Inferencia eficiente en CPU y Apple Silicon gracias a los ~3 B de parametros activos.
+- No incluye vision: la torre de vision fue eliminada durante la poda.
+- No se documenta soporte explicito de tool calling ni de function calling en la informacion disponible.
+- Idiomas: unicamente ingles declarado.
 
 ## Casos de uso
 
-- Asistente de programación en local: con HumanEval+ 84,2 % y 11,4 GB en Q4_K_M, puede desplegarse en una estación de trabajo con una GPU de 16 GB y usarse como autocompletado y generación de funciones sin enviar código a servicios externos.
-- Reparación de bugs sobre repositorios reales: el 44,0 % en SWE-bench Verified lo sitúa como candidato para agentes que leen un repositorio, localizan el fallo y proponen un parche, siempre con revisión humana por el margen de error restante.
-- Revisión de código en pipelines de CI/CD: integrado vía `llama-server` con una API compatible con OpenAI, puede ejecutarse como paso de análisis estático semántico sobre los diffs de un pull request.
-- Generación de tests unitarios: dado un módulo, el modelo produce casos de prueba en lenguajes como Python, aprovechando el entrenamiento en código y su ventana de razonamiento en modo thinking.
-- Inferencia en portátil o Apple Silicon: al tener ~3B activos y ofrecer builds GGUF de llama.cpp, permite ejecutar un modelo de clase 19B podado con offload parcial a CPU cuando la VRAM es insuficiente para Q8_0.
-- Despliegue en hardware de gama media para equipos pequeños: Q6_K (15,3 GB) ofrece calidad casi sin pérdida en GPUs de 16 GB ajustando el presupuesto de KV, útil para entornos donde no hay clúster.
-- Experimentación en investigación sobre pruning: sirve como punto de comparación reproducible entre 256 y 128 expertos, y entre las variantes bf16, NVFP4A16 y GGUF del mismo modelo podado.
-- Procesamiento por lotes de documentación técnica en inglés: la estructura MoE permite throughput alto por token generado en comparación con un denso equivalente de 19B.
+- Asistencia de codigo en estaciones de trabajo con 16 GB de VRAM: con Q4_K_M (11,4 GB) cabe en una RTX 4060 Ti, 4070 o 5070 Ti y permite autocompletado y generacion de funciones en local sin depender de la nube.
+- Agentes de refactorizacion en CI/CD: los resultados de SWE-bench Verified (44,0%) y HumanEval+ (84,2%) lo hacen util para tareas de parcheo de codigo acotadas, ejecutadas con llama-server en un runner con GPU.
+- Prototipado rapido en portatiles Apple Silicon: al tener ~3 B de parametros activos, la inferencia en CPU/Metal es fluida para el tamano del modelo, lo que permite iterar sobre prompts y plantillas sin GPU dedicada.
+- Despliegue en entornos air-gapped: al ser MIT y distribuirse en GGUF, se puede empaquetar en una imagen interna con llama.cpp o LM Studio y operar sin conexion.
+- Evaluacion de tecnicas de poda: sirve como referencia practica para comparar el impacto de REAP al 50% frente al modelo base completo en tareas de codigo y razonamiento.
+- Servicio de chat en ingles con presupuesto de memoria ajustado: Q5_K_M (13,3 GB) o Q6_K (15,3 GB) ofrecen mayor calidad con un consumo de VRAM contenido para un unico usuario o pocos concurrentes.
+- Re-cuantizacion y experimentacion: la fuente bf16 podada permite generar variantes propias con `convert_hf_to_gguf.py --no-mtp` para ajustar el equilibrio calidad/tamano.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados corresponden a la variante NVFP4A16 y se midieron antes de la conversión a GGUF, con una única pasada greedy; la propia model card advierte de que existe dispersión entre ejecuciones y remite a la tarjeta NVFP4A16 para más detalle.
+Los datos publicados corresponden a la version NVFP4A16 antes de la cuantizacion GGUF, con decodificacion greedy unica. No se han publicado resultados especificos para los ficheros GGUF.
 
-| Benchmark | Resultado | Condiciones |
-|---|---|---|
-| HumanEval+ | 84,2 % | NVFP4A16, greedy único, previo a cuantización GGUF |
-| MBPP+ | 89,2 % | NVFP4A16, greedy único, previo a cuantización GGUF |
-| SWE-bench Verified | 44,0 % | NVFP4A16, greedy único, previo a cuantización GGUF |
+| Benchmark | Resultado (NVFP4A16, pre-GGUF) |
+|---|---|
+| HumanEval+ | 84,2% |
+| MBPP+ | 89,2% |
+| SWE-bench Verified | 44,0% |
 
-No se han publicado resultados de benchmarks sobre los ficheros GGUF concretos de este repositorio, ni comparaciones numéricas con otros modelos en la información disponible.
+El autor advierte de que son ejecuciones unicas y remite a la model card de NVFP4A16 para consultar la dispersion entre ejecuciones. No hay comparacion directa con el modelo base sin podar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Q4_K_M (11,4 GB): opción recomendada; cabe en GPUs de 16 GB con margen para contexto.
-- Q5_K_M (13,3 GB): mayor calidad, presupuesto de KV más ajustado en 16 GB.
-- Q6_K (15,3 GB): prácticamente sin pérdida; muy poco margen en 16 GB.
-- Q8_0 (19,7 GB): requiere más de 16 GB de VRAM u offload a CPU.
-- NVFP4A16 (12,47 GiB): formato para vLLM, no GGUF.
-- GPU de referencia del pipeline: RTX 5070 Ti (SM120).
-- Cabe en GPU de consumo con 16 GB (RTX 4080/4090/5070 Ti y equivalentes) usando Q4_K_M o Q5_K_M; en GPUs de 24 GB se puede usar Q6_K o Q8_0 con contexto amplio.
-- Al tener ~3B activos, la inferencia en CPU y Apple Silicon es rápida para un modelo de este tamaño total.
-- Opciones de despliegue: llama.cpp (`llama-server -m <fichero>.gguf -ngl 99`), LM Studio, koboldcpp, Jan, text-generation-webui. Ollama queda pendiente de que su llama.cpp embebido incorpore esta arquitectura.
-- Requiere una versión reciente de llama.cpp que soporte la arquitectura híbrida `qwen35moe`; verificado con compilación desde fuente.
-- Latencia y throughput: no disponible.
+- VRAM estimada: Q4_K_M 11,4 GB; Q5_K_M 13,3 GB; Q6_K 15,3 GB; Q8_0 19,7 GB. Hay que sumar el espacio de la cache KV segun contexto.
+- GPU consumer: Q4_K_M cabe en 16 GB con margen para contexto (RTX 4060 Ti 16 GB, 4070 Ti Super, 5070 Ti, 4080, 4090). Q6_K deja poco margen en 16 GB. Q8_0 requiere mas de 16 GB o descarga parcial a CPU.
+- GPU profesional: A100, H100 y L40S sin problema; para maximizar throughput conviene la version NVFP4A16 en vLLM.
+- CPU y Apple Silicon: viables por los ~3 B activos, con velocidad notable para el tamano total.
+- Despliegue: llama.cpp (`llama-server -m <file>.gguf -ngl 99`), LM Studio, koboldcpp, Jan, text-generation-webui. Ollama queda pendiente de que su llama.cpp incluya la arquitectura `qwen35moe`.
+- Requisito critico: version reciente de llama.cpp con soporte para la arquitectura hibrida `qwen35moe`; verificado con compilacion desde fuente.
+- Latencia y throughput: no disponibles de forma medida en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Expertos | Formato | Licencia | Uso |
-|---|---|---|---|---|---|
-| Ornith-1.5-35B-A3B (base) | 35B totales, ~3B activos | 256 | safetensors bf16 (~65 GB) | MIT | Entrenamiento, re-cuantización, referencia de calidad |
-| Ornith-1.5-35B-A3B-REAP-50-bf16 | ~19B totales, ~3B activos | 128 | safetensors bf16 | MIT | Re-cuantización y merging |
-| Ornith-1.5-35B-A3B-REAP-50-NVFP4A16 | ~19B totales | 128 | NVFP4A16 (12,47 GiB) | MIT | vLLM, máxima calidad publicada |
-| Ornith-1.5-35B-A3B-REAP50-GGUF (este) | ~19B totales, ~3B activos | 128 | GGUF (11,4-19,7 GB) | MIT | Inferencia local en llama.cpp y derivados |
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Ornith-1.5-35B-A3B-REAP50 (este) | ~18,5 B | ~3 B | no disponible | MIT | GGUF, NVFP4A16, bf16 | Podado REAP 50%, sin vision ni MTP |
+| Ornith-1.5-35B-A3B (base) | no disponible (256 expertos) | ~3 B | no disponible | MIT | bf16 | Modelo original sin podar, con vision y MTP |
+| Alternativas MoE ~20-30 B | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion |
 
-No se dispone en la información proporcionada de datos comparativos con modelos de otras familias de tamaño similar (por ejemplo, MoE de ~30B con ~3B activos), por lo que no se incluyen cifras de terceros.
+La comparacion cuantitativa con otras familias MoE de tamano similar no esta disponible en la informacion proporcionada; el unico contraste documentado es frente al modelo base sin podar, del que no se publican benchmarks en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Solo declara soporte de inglés; no hay evidencia de capacidades multilingües.
-- No hay datos publicados sobre la longitud de contexto soportada; conviene verificarla empíricamente antes de diseñar flujos con contexto largo.
-- Los benchmarks proceden de la variante NVFP4A16, no de los GGUF; las cuantizaciones Q4_K_M y Q5_K_M pueden degradar el rendimiento respecto a esas cifras.
-- Las métricas se obtuvieron con una única pasada greedy, sin intervalos de confianza; la model card advierte de dispersión entre ejecuciones.
-- SWE-bench Verified 44,0 % implica que más de la mitad de las tareas no se resuelven; no es apto para parcheo autónomo sin revisión.
-- El pruning REAP del 50 % puede degradar capacidades específicas de dominios cubiertos por los expertos eliminados; no se han publicado evaluaciones por área.
-- No hay visión (torre eliminada), ni decodificación especulativa MTP (cabeza eliminada), ni tool calling documentado.
-- La plantilla de chat activa el modo thinking por defecto; en tareas que requieren respuestas ancladas conviene desactivarlo, con el coste de razonamiento que ello implica.
-- Requiere una versión reciente de llama.cpp con soporte de `qwen35moe`; Ollama aún no lo soporta con su llama.cpp embebido.
-- Existe una incoherencia entre el metadato de safetensors del repositorio (526.251.520 parámetros) y el tamaño declarado en la model card (~19B); conviene tratarlo como un artefacto de medición y no como el tamaño real del modelo.
-- El repositorio consultado figura a nombre de Atomic-Germ, mientras que la model card y los enlaces apuntan a Ttimms como autor de la cuantización; verificar la procedencia antes de usarlo en producción.
-- Licencia MIT: permite uso comercial, pero se hereda del modelo base y conviene revisar el fichero LICENSE enlazado en la model card.
+- Solo ingles declarado; el rendimiento en castellano no esta verificado y probablemente sea inferior.
+- La poda al 50% de expertos puede degradar capacidades respecto al modelo base; no se ofrece comparacion cuantitativa con el original.
+- Eliminacion de la torre de vision: no admite entrada de imagenes.
+- Eliminacion de la cabeza MTP: no se puede usar decodificacion especulativa basada en MTP.
+- Modo thinking activado por defecto; en produccion conviene desactivarlo para evitar respuestas menos ancladas.
+- Riesgo de alucinacion inherente a los modelos generativos; los benchmarks de codigo son ejecuciones unicas y con dispersion no cuantificada.
+- Requiere llama.cpp reciente; Ollama y otras herramientas con llama.cpp embebido pueden fallar hasta que actualicen.
+- Licencia MIT permite uso comercial, pero conviene conservar los avisos de copyright y verificar la licencia del modelo base enlazada por el autor.
+- Repositorio con pocas descargas (228) y sin likes: menor validacion comunitaria que modelos establecidos.
 
 ## Enlaces
 
-- Repositorio Hugging Face (este modelo): https://huggingface.co/Atomic-Germ/Ornith-1.5-35B-A3B-REAP50-GGUF
+- Hugging Face (este repo): https://huggingface.co/Atomic-Germ/Ornith-1.5-35B-A3B-REAP50-GGUF
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B
 - Licencia del modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B/blob/main/LICENSE
-- Variante NVFP4A16 (vLLM): https://huggingface.co/Ttimms/Ornith-1.5-35B-A3B-REAP-50-NVFP4A16
+- Version NVFP4A16 para vLLM: https://huggingface.co/Ttimms/Ornith-1.5-35B-A3B-REAP-50-NVFP4A16
 - Fuente bf16 podada: https://huggingface.co/Ttimms/Ornith-1.5-35B-A3B-REAP-50-bf16
 - Pipeline y benchmarks: https://github.com/t-timms/ornith-nvfp4
-- Implementación de REAP: https://github.com/CerebrasResearch/reap
+- Implementacion de REAP: https://github.com/CerebrasResearch/reap
 - llama.cpp: https://github.com/ggml-org/llama.cpp
 - LM Studio: https://lmstudio.ai/
 - koboldcpp: https://github.com/LostRuins/koboldcpp

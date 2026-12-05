@@ -57,5 +57,26 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "issai.org - IFPP",
+      "url": "https://www.issai.org/",
+      "snippet": "#ISSAI compliant #ISSAIs in action INTOSAI principles, standards and guidance inspire and support Supreme Audit Institutions in …"
+    },
+    {
+      "title": "Français | IFPP - issai.org",
+      "url": "https://www.issai.org/frances/",
+      "snippet": "Français Attention! Les normes suivantes n'ont pas été traduites en français: GUID 2900 (nouveau), GUID 5200, GUID 5201 et GUID …"
+    },
+    {
+      "title": "Normes de vérification - INTOSAI",
+      "url": "https://www.intosai.org/fr/priorites/normes-de-verification.html",
+      "snippet": "Les Normes internationales des institutions supérieures de contrôle des finances publiques (ISSAI) Les ISSAI sont les normes …"
+    },
+    {
+      "title": "ISSAI EN AUDIT FINANCIER - Eurosai",
+      "url": "https://www.eurosai.org/handle404?exporturi=%2Fexport%2Fsites%2Feurosai%2F.content%2Fdocuments%2F190429-FA-ISSAI-handbook_V1_FR.pdf",
+      "snippet": "L'ISSAI 200 «Principes fondamentaux de l'audit financier» s'appuie sur l'ISSAI 100 et approfondit les principes à appliquer dans le …"
+    }
+  ]
 }

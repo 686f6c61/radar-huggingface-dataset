@@ -2,100 +2,109 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-Magma-Coder-MLX es una cuantización comunitaria no oficial del modelo Qwen/Qwen3.8-Flash-Next, publicada por el usuario darrellbest en Hugging Face. No está afiliada ni respaldada por Qwen ni por Alibaba, y su licencia declarada es qwen-community-1.0 (etiquetada como "other" en los metadatos del repositorio). El objetivo del proyecto es ofrecer un empaquetado MLX optimizado para mlx-serve en un formato iQ-MLX de 4,7 bits por peso, con expertos enrutados a 4 bits y el resto de componentes a 8 bits.
+Qwen3.8-Flash-Next-Magma-Coder-MLX es una cuantizacion no oficial de tipo Q4-uniform en formato MLX del modelo Qwen/Qwen3.8-Flash-Next, publicada por el usuario darrellbest. No se trata de un fine-tune ni de un modelo podado: todos los pesos proceden del modelo original y se conservan los 512 expertos enrutados de las 48 capas, ademas de la cabeza MTP (multi-token prediction). El objetivo es ofrecer una version de 4 bits calibrada especificamente para programacion y uso agentico, de modo que el modelo pueda ejecutarse en hardware Apple Silicon con memoria unificada dentro de un presupuesto de ~109 GB.
 
-El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con 48 capas y 512 expertos enrutados por capa, según se deduce de la tabla por capas incluida en la model card. La cuantización conserva los 512 expertos y la cabeza MTP (multi-token prediction), y no incluye fine-tuning ni poda. El repositorio se encuentra en estado de trabajo en curso: el tamaño del repo es de 0,0 GB y las descargas y likes son cero, lo que indica que los pesos aún no se han subido o no están disponibles públicamente.
+La innovacion principal de esta publicacion es el proceso de calibracion: en lugar de usar texto web generico, el autor recopilo una importance matrix (imatrix) de aproximadamente 1,5 millones de tokens compuesta por trazas de agentes de codigo, issues de SWE-bench Lite con sus parches, ejemplos de tool calling de Hermes, problemas de MATH-500 y GSM8K, y una pequena porcion de conversacion general. Esa imatrix decide que pesos conservan mas precision cuando los expertos enrutados se reducen a 4 bits, mientras el resto de la red permanece en 8 bits y los parametros de normalizacion, convoluciones y SSM se mantienen en bf16.
 
-La relevancia de esta ficha es doble: por un lado, documenta una técnica de cuantización por experto con precisión mixta que reduce el error de reconstrucción estimado en torno a un 46 % frente a 4 bits uniformes al mismo tamaño; por otro, expone las limitaciones prácticas de dicho enfoque, ya que el formato compacto por experto requiere un loader MLX específico (Magma) que no está disponible en herramientas estándar como llama.cpp, Ollama, LM Studio, vLLM o MLX estándar.
+El modelo tiene 133.195.562.899 parametros totales y un repositorio de 107,3 GB que incluye una tabla n-gram de 29,8 GiB mapeada en memoria y una torre de vision en bf16. Es relevante ahora porque demuestra que es posible llevar un modelo de esta escala a un Mac con 115 GB de limite de working set de Metal manteniendo una divergencia KL baja (0,207 de media) frente a una referencia Q8_0, con velocidades de decodificacion de 37-57 tok/s.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), 48 capas, 512 expertos enrutados por capa, cabeza MTP |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer con mezcla de expertos (MoE) y componentes SSM; incluye cabeza MTP y torre de vision (segun los ficheros del repo) |
+| Parametros totales | 133.195.562.899 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | iQ-MLX 4,7 bpw (expertos enrutados 4 bits, resto 8 bits); build v2 uniforme (~131 GB); build v3 por experto en contenedor Q8_0 (~188 GB); formato compacto por experto de Magma (~122 GB) |
+| Tipos de cuantizacion | Q4-uniform MLX (expertos enrutados 4-bit afines, grupo 64; resto 8-bit; normas, convs y SSM en bf16); tabla n-gram 4-bit grupo 32 |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (etiquetada como "other" en el repo) |
-| Formato de pesos | MLX (v2 y v3); GGUF para v3 en llama.cpp; formato compacto propietario para Magma |
+| Licencia | qwen-community-1.0 (Qwen Community License 1.0) |
+| Formato de pesos | safetensors (layout `qwen4_exp` de mlx-serve), mas `ngram_table.bin` y `model-vision.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-Flash-Next es un transformer MoE con 48 capas y 512 expertos enrutados por capa, según la tabla detallada de la model card. Cada capa contiene 1.024 proyecciones gate+up (512 expertos × 2 proyecciones) y 512 proyecciones down. La cuantización conserva la cabeza MTP (multi-token prediction), lo que sugiere que el modelo base incorpora decodificación especulativa o predicción multi-token como parte de su diseño. No se dispone de información sobre el número total de parámetros, los parámetros activos por token, la longitud de contexto ni la composición del dataset de entrenamiento original.
+El modelo base Qwen3.8-Flash-Next emplea una arquitectura de mezcla de expertos con 512 expertos enrutados por capa a lo largo de 48 capas, combinada con componentes de tipo SSM (state space model) y una cabeza MTP para decodificacion especulativa o prediccion multi-token. La model card de esta cuantizacion confirma la presencia de parametros SSM y convs que se mantienen en bf16, y de una torre de vision separada, lo que indica capacidades multimodales en el modelo original. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en el modelo base.
 
-El proceso de cuantización no incluye fine-tuning ni poda. Se aplica una calibración con imatrix específica para código y agentes, cuyas fuentes son: transcripciones de agentes KannaCode, SWE-bench Lite (issues y parches gold), código fuente de Magma y KannaCode, hermes-function-calling-v1 de NousResearch, MATH-500, GSM8K, chat general (ultrachat_200k) y, solo en la build v2, transcripciones privadas de sesiones de agente del autor (filtradas y no distribuidas). El texto de calibración y la imatrix no se distribuyen.
-
-La innovación técnica principal es la asignación de precisión mixta por experto: se asigna un tipo de cuantización a cada una de las 73.728 proyecciones de experto, dando más bits a los expertos a los que enrutan textos de código, tool-calling y razonamiento, y menos a los que apenas se usan. Las capas tempranas tienden a 3-4 bits; las capas tardías, más estresadas por tráfico de código y herramientas, reciben muchos expertos a 5-6 bits. Solo los expertos que el tráfico de calibración casi nunca enruta reciben 2 bits. El autor reporta una reducción del error de reconstrucción ponderado por enrutamiento e imatrix de aproximadamente el 46 % frente a 4 bits uniformes al mismo tamaño. La verificación KL extremo a extremo está en curso.
+Esta publicacion concreta no entrena nada: es una cuantizacion post-entrenamiento. El autor recopilo una imatrix de calibracion de unos 1,5 millones de tokens, con cada documento renderizado a traves de la plantilla de chat de Qwen3.8 (tool calls en XML, bloques `<tool_response>` y etiquetas think). La composicion fue: 40% agentico (60% trazas privadas de sesiones de agente de codigo del autor, 40% trayectorias del benchmark KannaCode), 25% codigo (issues de SWE-bench Lite con parches gold y ficheros fuente de Magma y KannaCode), 15% tool calling (hermes-function-calling-v1 de NousResearch), 15% razonamiento (MATH-500 y GSM8K) y 5% general (ultrachat_200k). Se reservo un 10% por categoria para evaluacion. La imatrix y el corpus de calibracion no se distribuyen.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: heredadas del modelo base Qwen3.8-Flash-Next, aunque no se detallan en la información disponible.
-- Generación de código: la calibración está orientada explícitamente a código (KannaCode, SWE-bench Lite, código fuente de Magma y KannaCode), lo que sugiere un sesgo de cuantización favorable a tareas de programación.
-- Tool calling / function calling: se incluye hermes-function-calling-v1 en la calibración, lo que indica soporte esperado de llamadas a herramientas.
-- Razonamiento matemático: MATH-500 y GSM8K forman parte del conjunto de calibración.
-- Capacidades de agente: las transcripciones de agentes KannaCode y SWE-bench Lite apuntan a un uso previsto en flujos de agente multi-paso.
-- Predicción multi-token: la cabeza MTP se conserva en la cuantización.
-- Capacidades multilingües: no disponible.
-- Modo thinking, visión o audio: no disponible.
+- Generacion de texto y razonamiento general, con modo de pensamiento (etiquetas think) segun la plantilla de chat del modelo base.
+- Generacion de codigo, incluyendo resolucion de issues y parches, calibrada especificamente sobre SWE-bench Lite y codigo fuente real.
+- Tool calling y function calling en formato XML, con soporte de `<tool_response>`; los smoke tests del autor verifican una llamada estructurada `get_weather` correcta.
+- Uso agentico multi-paso: la calibracion incluye trayectorias de agentes de codigo, lo que orienta los pesos hacia ese tipo de flujos.
+- Razonamiento matematico (calibrado con MATH-500 y GSM8K).
+- Capacidades de vision: el repositorio incluye `model-vision.safetensors` en bf16, lo que sugiere soporte multimodal heredado del modelo base.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Generación de código en producción: el modelo puede integrarse en pipelines de CI/CD para autocompletar, revisar y parchear código, gracias a que la calibración prioriza código y a que conserva los 512 expertos con mayor precisión en las capas tardías que procesan tráfico de programación.
-- Agentes de resolución de incidencias: adecuado para flujos tipo SWE-bench, donde el agente lee un issue, localiza el código relevante y propone un parche, ya que el conjunto de calibración incluye issues y parches gold de SWE-bench Lite.
-- Asistentes con tool calling: puede gestionar llamadas a funciones y APIs en conversaciones multi-turno, respaldado por el conjunto hermes-function-calling-v1 usado en la calibración.
-- Razonamiento matemático asistido: útil para resolver problemas de matemáticas y verificar cálculos, dado que MATH-500 y GSM8K forman parte del material de calibración.
-- Despliegue local en Apple Silicon: la build v2 (uniforme, ~131 GB) funciona en mlx-lm y mlx-serve estándar, lo que permite ejecutar el modelo en equipos Mac con memoria unificada suficiente sin depender de CUDA.
-- Investigación en cuantización: el repositorio sirve como caso de estudio reproducible de asignación de precisión por experto y de su impacto en el error de reconstrucción, con tabla por capas detallada.
-- Servicio de chat general: la inclusión de ultrachat_200k en la calibración sugiere un uso previsto como modelo conversacional, aunque el foco principal es código y agentes.
+- Agente de codigo autonomo en local: el modelo puede ejecutar bucles de edicion, ejecucion de tests y correccion sobre repositorios, apoyandose en su calibracion agentica y en el tool calling XML para invocar herramientas del entorno.
+- Asistente de programacion en un Mac de gama alta: con ~109 GB de memoria cableada y 37-57 tok/s de decodificacion en magma-mlx, es viable como asistente interactivo de codigo sin conexion a la nube.
+- Resolucion de issues estilo SWE-bench: dado un issue y un repositorio, el modelo puede proponer parches, ya que la imatrix se construyo con issues y parches gold de SWE-bench Lite.
+- Automatizacion de tool calling en pipelines internos: la plantilla XML y el soporte de `--jinja` en llama-server permiten integrarlo en orquestadores de agentes que necesiten llamadas estructuradas a funciones.
+- Razonamiento matematico asistido: util para tareas de resolucion de problemas paso a paso con modo de pensamiento, calibrado sobre MATH-500 y GSM8K.
+- Procesamiento de documentos con componente visual: la torre de vision en bf16 permite, en principio, tareas de comprension de imagenes o capturas dentro de flujos de desarrollo (por ejemplo, interpretar errores en pantallazos), aunque la informacion disponible no detalla el alcance exacto.
+- Entornos de investigacion con presupuesto de GPU limitado: la variante W4A16 del mismo autor permite desplegar en vLLM, y la GGUF Q4-uniform en llama.cpp, LM Studio u Ollama, facilitando la experimentacion reproducible con un modelo de 133B en 4 bits.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor menciona una reducción estimada del error de reconstrucción de expertos de ~46 % frente a 4 bits uniformes al mismo tamaño, y una verificación KL extremo a extremo en curso, pero no se aportan cifras de MMLU, HumanEval, GSM8K ni similares.
+El autor publica metricas de divergencia KL frente a una referencia Q8_0 con su propia tabla n-gram Q8_0, sobre texto mixto de codigo, tool calls, razonamiento, agente y chat (2 fragmentos de 4.096 tokens, ~4K posiciones puntuadas):
 
-Datos de rendimiento medidos por el autor:
+| Build | KLD media | KLD mediana | KLD p99 | Top-1 igual | RMS Δp | Ratio PPL |
+|---|---|---|---|---|---|---|
+| Q4-uniform | 0,207 ± 0,011 | 0,0085 | 3,24 | 86,83 ± 0,53% | 12,23% | 0,965 |
+| PerExpert (experimental) | 0,221 ± 0,012 | 0,0089 | 3,49 | 86,37 ± 0,54% | 12,72% | 1,112 |
+| Per-layer mix (no publicado) | 0,262 ± 0,012 | 0,0108 | 3,82 | 85,83 ± 0,55% | 14,37% | 1,082 |
 
-| Escenario | Throughput |
-|---|---|
-| Build v3 en GPU de 96 GB con algunos expertos en CPU | 6-9 tok/s |
-| Build v2 (uniforme, ~131 GB) | ~55 tok/s (referencia comparativa del autor) |
+El autor advierte que dos fragmentos son una muestra pequena y que diferencias de aproximadamente una sigma son ruido. La ruta de referencia es determinista: el Q8_0 puntuado contra si mismo da KLD 0,000000 y 100% de top-1. Ademas, la tabla n-gram Q8_0 por si sola, frente a la tabla BF16 sin perdida, cuesta KLD 0,171 y 13 puntos de top-1, un efecto mayor que cualquier cuantizacion de expertos probada.
+
+Smoke tests en una RTX PRO 6000 con llama-server y `--jinja`:
+- Q4-uniform: `merge_intervals` correcto con asserts de test pasando a 57 tok/s; tool call estructurado `get_weather` correcto a 55 tok/s.
+- PerExpert (contenedor Q8_0, expertos parcialmente en CPU): mismas respuestas correctas a 6-9 tok/s.
+
+En Mac con MLX Q4-uniform y magma-mlx: prefill ~1.300 tok/s, decodificacion 37-57 tok/s, ~109 GB cableados. El mismo Mac con llama.cpp Metal sobre la GGUF: prefill 140 tok/s, decodificacion 11,4 tok/s.
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: build v2 ~131 GB; build v3 ~188 GB; formato compacto Magma ~122 GB. Estas cifras implican que el modelo no cabe en GPUs de consumo convencionales.
-- GPU recomendadas: GPU con 96 GB o más para la build v3 (el autor menciona una GPU de 96 GB con expertos parciales en CPU); para la build compacta de Magma se requiere un runtime compatible con anchos de bits por experto.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en GPUs de 48 GB. En Apple Silicon se requiere memoria unificada del orden de 128 GB o más para v2 y v3.
-- Opciones de despliegue: mlx-lm y mlx-serve estándar para v2; llama.cpp, LM Studio y Ollama para v3 (con contenedor Q8_0); loader MLX de Magma para el formato compacto por experto. vLLM y MLX estándar solo ejecutan la build uniforme v2.
-- Latencia y throughput: 6-9 tok/s en v3 con expertos en CPU sobre GPU de 96 GB; ~55 tok/s de referencia para v2 según el autor.
+- VRAM/memoria: ~109 GB cableados en Mac para la variante MLX Q4-uniform, dentro del limite de 115 GB de working set de Metal.
+- GPU recomendadas: RTX PRO 6000 (probada por el autor para los smoke tests); para la variante W4A16 en vLLM se requiere hardware con suficiente memoria para 133B en 4 bits, no detallado en la informacion.
+- Consumer GPU: no cabe en GPU de consumo convencionales (RTX 4090 de 24 GB, etc.) dado el tamano del modelo; requiere Apple Silicon con memoria unificada muy alta o GPUs profesionales.
+- Despliegue: mlx-lm y mlx-serve (stock) y Magma (magma-mlx) para MLX; llama.cpp, LM Studio y Ollama para la GGUF; vLLM para la W4A16.
+- Latencia y throughput: prefill ~1.300 tok/s y decodificacion 37-57 tok/s en Mac con magma-mlx; 55-57 tok/s en RTX PRO 6000 con llama-server para la Q4-uniform; 6-9 tok/s para la PerExpert con expertos en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-Magma-Coder-MLX (este) | no disponible (MoE, 48 capas, 512 expertos) | no disponible | iQ-MLX 4,7 bpw; v2 ~131 GB; v3 ~188 GB | qwen-community-1.0 | Repo en construcción, 0 descargas |
-| Qwen3.8-Flash-Next (base) | no disponible | no disponible | Pesos originales | qwen-community-1.0 | Disponible en Hugging Face (Qwen/Qwen3.8-Flash-Next) |
-| Qwen3.8-Flash-Next-Magma-Coder-GGUF | no disponible | no disponible | GGUF con misma calibración | qwen-community-1.0 | Disponible en Hugging Face (darrellbest) |
-| Otras cuantizaciones comunitarias de Qwen3.8-Flash-Next | no disponible | no disponible | GGUF, MLX, AWQ, etc. | según autor | no disponible |
+| Qwen3.8-Flash-Next-Magma-Coder-MLX (este) | 133,2B | no disponible | MLX safetensors Q4-uniform | qwen-community-1.0 | Hugging Face, 238 descargas |
+| Qwen/Qwen3.8-Flash-Next (base) | 133,2B (mismo) | no disponible | bf16 original | qwen-community-1.0 | Hugging Face (oficial) |
+| Qwen3.8-Flash-Next-Magma-Coder-GGUF | 133,2B | no disponible | GGUF Q4-uniform | qwen-community-1.0 | Hugging Face (mismo autor) |
+| Qwen3.8-Flash-Next-Magma-Coder-W4A16 | 133,2B | no disponible | compressed-tensors W4A16 | qwen-community-1.0 | Hugging Face (mismo autor) |
+
+La comparativa con modelos de otros desarrolladores no esta disponible en la informacion proporcionada. Las alternativas mas directas son las otras variantes de formato del mismo autor y el modelo base sin cuantizar.
 
 ## Limitaciones y advertencias
 
-- Cuantización no oficial: no está afiliada ni respaldada por Qwen ni por Alibaba; el soporte y la validación corren a cargo del autor comunitario.
-- Estado incompleto: el repositorio tiene 0,0 GB, 0 descargas y 0 likes; los pesos aún se están construyendo y subiendo, por lo que no es apto para producción en este momento.
-- Compatibilidad de runtime limitada: el formato compacto por experto (~122 GB) solo funciona con el loader MLX de Magma, que no está disponible en herramientas estándar. Sin Magma, hay que elegir entre v2 (uniforme, más rápido) o v3 (por experto, más lento en una sola GPU de 96 GB).
-- Requisitos de memoria muy elevados: entre 122 GB y 188 GB, lo que excluye GPUs de consumo y exige hardware de gama alta o Apple Silicon con memoria unificada grande.
-- Verificación pendiente: la verificación KL extremo a extremo está en curso y no se han publicado benchmarks de calidad downstream.
-- Riesgo de alucinación y sesgos: no evaluado en la información disponible; al ser una cuantización agresiva (2-4 bits en muchos expertos), puede amplificar degradaciones en tareas fuera de la distribución de calibración.
-- Restricciones de licencia: la licencia qwen-community-1.0 debe revisarse antes de uso comercial; el repositorio la etiqueta como "other" y enlaza a LICENSE, pero no se detallan sus términos en la información disponible.
-- Idiomas: no se especifican los idiomas soportados; la calibración es mayoritariamente en inglés técnico y código.
-- Calibración no reproducible: el texto de calibración y la imatrix no se distribuyen, y la build v2 incluye transcripciones privadas del autor, lo que dificulta la reproducción exacta de los resultados.
+- Cuantizacion no oficial: no esta afiliada ni respaldada por Qwen ni Alibaba; el soporte y la garantia de calidad recaen en el autor de la cuantizacion.
+- Perdida de calidad medible: KLD media de 0,207 y 86,83% de top-1 frente a la referencia Q8_0; la tabla n-gram Q8_0 introduce por si sola KLD 0,171 y 13 puntos de top-1, un efecto mayor que la cuantizacion de expertos.
+- Muestra de evaluacion pequena: solo 2 fragmentos de 4.096 tokens; el propio autor advierte que diferencias de una sigma son ruido.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; no se han publicado evaluaciones especificas de factualidad para esta cuantizacion.
+- Sesgos: no disponible; no se documentan sesgos conocidos en la informacion proporcionada.
+- Idiomas: no disponible; no se especifica que idiomas estan soportados ni como afecta la calibracion (centrada en ingles tecnico) a otros idiomas.
+- Licencia Qwen Community License 1.0: obliga a mantener avisos de copyright; los productos con mas de 100M de usuarios activos mensuales o 20M USD de ingresos mensuales deben mostrar el nombre del modelo; el uso como Model-as-a-Service o AI Work Assistant (asistentes de codigo u oficina) requiere licencia separada de Qwen antes de cualquier uso comercial, salvo uso puramente interno.
+- Sin garantia: el software y sus salidas se proporcionan "as is".
+- Requisitos de memoria muy elevados (~109 GB) que excluyen GPU de consumo y la mayoria de estaciones de trabajo convencionales.
+- El corpus de calibracion y la imatrix no se distribuyen, lo que dificulta reproducir la cuantizacion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-Magma-Coder-MLX
+- Modelo en Hugging Face: https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-Magma-Coder-MLX
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Cuantización GGUF relacionada: https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-Magma-Coder-GGUF
-- mlx-serve: https://github.com/ddalcu/mlx-serve
-- Repositorio Magma: enlace no público en el momento de redactar la ficha (el autor indica "link when public")
-- Issue de seguimiento GGUF/CUDA de Magma: issue #80 del repositorio Magma (no se proporciona URL directa)
-- Licencia: archivo LICENSE dentro del repositorio de Hugging Face
+- Variante PerExpert MLX: https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-Magma-Coder-MLX-PerExpert
+- Variante GGUF Q4-uniform: https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-Magma-Coder-GGUF
+- Variante GGUF PerExpert: https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-Magma-Coder-GGUF-PerExpert
+- Variante W4A16 para vLLM: https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-Magma-Coder-W4A16
+- Base sin cuantizar (Q8_0 de Unsloth): https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-Base-GGUF

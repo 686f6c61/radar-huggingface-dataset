@@ -57,16 +57,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Supermarchés et Horaires - Lidl.fr",
-      "url": "https://www.lidl.fr/c/supermarches-et-horaires/s10019824",
-      "snippet": "Retrouvez les horaires de nos supermarchés et les différentes équipements à votre disposition en supermarchés. Inscrivez -vous ! …Read more"
-    },
-    {
-      "title": "Supermarchés Lidl en France",
-      "url": "https://www.lidl.fr/s/fr-FR/supermarches/",
-      "snippet": "Trouver les offres et prospectus du supermarché Lidl le plus proche."
-    }
-  ]
+  "sources": []
 }

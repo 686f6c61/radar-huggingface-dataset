@@ -2,80 +2,100 @@
 
 ## Resumen
 
-szl-receiptagent-qwen35-0.8b-v3-candidate es un artefacto de investigación publicado en Hugging Face por SZLHOLDINGS bajo el identificador `SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3-candidate`. El nombre sugiere una base Qwen de 0,8 mil millones de parámetros (posiblemente Qwen3.5) especializada en tareas de agente sobre recibos, pero la model card no confirma ni el modelo base exacto, ni la arquitectura, ni el proceso de entrenamiento. El repositorio se describe a sí mismo como "private registry artifact" del denominado *estate* de SZLHOLDINGS, con etiquetas `research-artifact`, `experimental` y `private-estate`.
+Chimpu qwen35-0.8b-v3-candidate (identificador de repositorio `SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3-candidate`) es un adaptador PEFT entrenado por SZL Holdings sobre el modelo base `unsloth/Qwen3.5-0.8B`. El nombre interno "Chimpu" proviene del quechua (marca o signo de hilo de lana coloreado) y se usa únicamente como nombre de presentación; el identificador del repositorio no ha cambiado. Se trata de un adaptador, no de un modelo completo: los pesos publicados en el repositorio son deltas LoRA que requieren cargar el modelo base para su uso.
 
-La model card actual (reescrita el 14 de noviembre de 2026) retira explícitamente todas las afirmaciones de la versión anterior: elimina la tabla de entrenamiento QLoRA, los resultados de una supuesta *honesty battery* y los badges de *receipts*. El autor declara que, bajo su doctrina de *fail-closed*, no existe evidencia verificable por modelo en la revisión observada y, por tanto, la ficha no reclama ningún resultado de evaluación, benchmark, contrato de entrenamiento ni preparación para producción. Además, se documenta un fallo de carga de adaptadores: la auditoría `adapter_load_audit.json` reporta un *mismatch* con 372 pares de claves LoRA ausentes bajo el *stack* medido.
+El propósito declarado es servir como "ReceiptAgent v3 candidate", es decir, un agente especializado en el procesamiento de recibos y documentos financieros dentro de la línea B de la familia Chimpu. El modelo base Qwen3.5-0.8B es un transformer decoder-only de 0,8 mil millones de parámetros, lo que sitúa al adaptador en la gama de modelos pequeños orientados a despliegue en hardware modesto y a tareas de extracción de información estructurada.
 
-En la práctica, esto significa que el artefacto debe tratarse como un experimento interno sin garantías técnicas publicadas. El tamaño del repositorio (22,0 GB) es llamativamente grande para un modelo de 0,8B, lo que sugiere que incluye pesos en varios formatos, adaptadores, artefactos de *receipts* (SVG, JSON) o material auxiliar no documentado. Cualquier evaluador debe inspeccionar los ficheros del repo directamente antes de asumir nada sobre el contenido.
+La relevancia de esta ficha es limitada pero informativa: el autor publica de forma explícita un marcador "smoke bar NOT-QUALIFIED" en el informe de entrenamiento y no reclama que el adaptador haya superado la prueba de humo. Los resultados medidos disponibles (3/6 en la batería de evaluación) indican un rendimiento parcial en las pruebas internas. El repositorio ocupa 22 GB, un tamaño desproporcionado para un adaptador LoRA típico, lo que sugiere la inclusión de artefactos adicionales (checkpoints, logs o pesos intermedios).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere base Qwen de 0,8B; no confirmado en la model card) |
-| Parámetros totales | no disponible (el identificador indica 0.8b; no verificado) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (según tags del repositorio) |
+| Arquitectura | Adaptador PEFT (LoRA) sobre transformer decoder-only Qwen3.5-0.8B |
+| Parametros totales | 0,8 mil millones (modelo base); parámetros del adaptador no disponibles |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantización depende del modelo base) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-No hay información verificable sobre la arquitectura. El nombre del repositorio incluye "qwen35-0.8b", lo que apunta a una base de la familia Qwen con aproximadamente 0,8 mil millones de parámetros, presumiblemente ajustada mediante LoRA o QLoRA para una tarea de agente de recibos ("receiptagent"). Sin embargo, la model card actual declara explícitamente que no se reclama ningún contrato de entrenamiento, tabla de hiperparámetros ni composición de dataset para este artefacto.
+La arquitectura subyacente es el transformer decoder-only de Qwen3.5-0.8B, sobre el que se aplica un adaptador LoRA (Low-Rank Adaptation) mediante la librería PEFT. El adaptador modifica un subconjunto de las matrices de pesos del modelo base con matrices de bajo rango, lo que permite un ajuste eficiente en memoria y un almacenamiento reducido en comparación con el fine-tuning completo. No se dispone de información sobre el rango del adaptador, las capas objetivo ni los hiperparámetros de entrenamiento.
 
-La única evidencia técnica concreta en la card es negativa: la auditoría de carga de adaptadores (`receipts/adapter_load_audit.json`) reporta un *mismatch* con 372 pares de claves LoRA ausentes bajo el *stack* medido. Esto indica que, al menos en la configuración auditada, los adaptadores no se cargaron correctamente sobre el modelo base, por lo que los pesos efectivos evaluados no corresponden necesariamente a los del adaptador publicado. No se documentan innovaciones técnicas como decodificación especulativa, atención lineal o modos de razonamiento.
+En cuanto a los datos de entrenamiento, la model card menciona un "curriculum" asociado a los conjuntos `SZLHOLDINGS/szl-1-doctrine-sft` y `SZLHOLDINGS/verticals-sft-v1`, pero no se detalla la composición, el número de tokens ni si se emplearon técnicas de RLHF o DPO. El informe de entrenamiento (`training_report.json`) está marcado como `MEASURED_SMOKE_COMPLETED_NOT_QUALIFIED`, lo que indica que el entrenamiento se completó a nivel de prueba de humo pero no alcanzó el umbral de calidad declarado por el autor. No se documentan innovaciones técnicas destacables (decodificación especulativa, atención lineal, etc.) en la información disponible.
 
 ## Capacidades
 
-- No hay capacidades verificadas ni documentadas en la información disponible.
-- Por el nombre del repositorio, se infiere un propósito de agente especializado en recibos (extracción de campos, validación, posiblemente *tool calling*), pero no está confirmado por la model card.
-- Soporte de *tool calling* / *function calling*: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (idiomas no declarados).
-- Capacidades especiales (visión, audio, *thinking mode*): no disponible.
+- Generación de texto y conversación multi-turno, heredadas del modelo base Qwen3.5-0.8B.
+- Procesamiento de recibos y documentos financieros: el rol declarado es "ReceiptAgent", orientado a la extracción y el razonamiento sobre documentos de gastos.
+- Soporte de tool calling / function calling: no confirmado en la información disponible; depende de las capacidades del modelo base.
+- Razonamiento multi-paso y uso como agente: el nombre "ReceiptAgent" sugiere un uso agéntico, pero no se documentan capacidades específicas de planificación.
+- Capacidades multilingües: no disponibles; la model card no declara idiomas soportados.
+- Modo de razonamiento (thinking): no disponible.
+- Visión o audio: no disponible; el pipeline declarado es text-generation.
 
 ## Casos de uso
 
-Dado que la model card no reclama ninguna capacidad verificada, los siguientes casos son hipótesis de uso coherentes con el nombre del artefacto, no aplicaciones validadas:
-
-- Extracción estructurada de campos de recibos: un agente de 0,8B podría mapear texto OCR de tickets a JSON (fecha, comercio, importe, impuestos), pero requiere validación previa porque no hay evidencia de calidad publicada.
-- Clasificación de gastos para contabilidad: integrar el modelo en un *pipeline* que categorice recibos por tipo de gasto; adecuado por su tamaño reducido, pero sin métricas de precisión disponibles.
-- Preprocesado en flujos de *expense management*: usar el modelo como primer filtro antes de un modelo mayor, siempre que se verifique la carga correcta de los adaptadores (el *mismatch* de 372 claves LoRA es un bloqueante).
-- Prototipado de agentes con *tool calling* sobre APIs de gestión de gastos: plausible por la nomenclatura "agent", pero sin confirmación de soporte de *function calling*.
-- Investigación sobre adaptadores LoRA y auditoría de artefactos: el propio repositorio incluye material de auditoría (`adapter_load_audit.json`, visualizaciones SVG) que puede servir como caso de estudio de *fail-closed* y trazabilidad.
-- Evaluación comparativa de modelos pequeños para tareas de extracción: útil como punto de partida experimental, no como componente de producción.
+- Extracción de datos de recibos: el adaptador se usaría para convertir texto OCR de recibos en campos estructurados (fecha, comercio, importe, impuestos). Es adecuado por su especialización declarada, aunque el rendimiento medido (3/6) aconseja validación previa.
+- Clasificación de gastos: asignar categorías contables a partir de la descripción de un recibo, aprovechando el ajuste sobre datos de "verticales" financieras.
+- Asistente de conciliación contable: generar borradores de asientos o resúmenes de gastos a partir de lotes de recibos, con revisión humana obligatoria.
+- Preprocesamiento en pipelines de OCR: como etapa intermedia que normaliza y estructura texto extraído antes de enviarlo a un sistema mayor.
+- Prototipado rápido en local: al ser un adaptador sobre un modelo de 0,8B, permite experimentar en una GPU de consumo con cuantización del modelo base.
+- Investigación sobre fine-tuning eficiente: útil como ejemplo de adaptador LoRA con informes de evaluación publicados, para estudiar prácticas de documentación de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card declara explícitamente que no se reclama ningún resultado de evaluación o *battery* para este artefacto en la revisión observada.
+| Benchmark | Resultado | Estado | Notas |
+|---|---|---|---|
+| eval_battery.json | 3/6 | MEASURED | Batería interna del autor |
+| eval_battery_lane5_final.json | 3/6 | MEASURED | Curriculum `szl-1-doctrine-sft` |
+| eval_battery_steward_root.json | 3/6 | MEASURED | Curriculum `verticals-sft-v1` |
+| estate-battery | 3/6 | MEASURED | Dataset `frontier-54-runs` |
+| mass-battery (lane5_final) | 3/6 | MEASURED | Dataset `frontier-54-runs` |
+| training_report | - | MEASURED_SMOKE_COMPLETED_NOT_QUALIFIED | Prueba de humo no superada |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las puntuaciones de 3/6 corresponden a baterías internas del autor y no son comparables con métricas públicas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma verificada. Para un modelo de ~0,8B en FP16 se necesitarían aproximadamente 1,6 GB de pesos más *overhead* de activaciones y KV cache; en cuantización de 4 bits, del orden de 0,5-0,7 GB. Estas cifras son estimaciones genéricas por tamaño, no medidas sobre este artefacto.
-- GPU recomendadas: no disponible. Por tamaño, cualquier GPU consumer con 8 GB o más (RTX 3060, 4060, 4090) podría alojarlo en teoría, pero la carga de adaptadores está documentada como defectuosa.
-- ¿Cabe en GPU consumer? Probablemente sí por tamaño, pero no verificado; el *mismatch* de adaptadores impide confirmar que el modelo cargado sea el previsto.
-- Opciones de despliegue: no disponible (no se documentan vLLM, llama.cpp, Ollama ni TGI).
-- Latencia y *throughput*: no disponible.
+- VRAM estimada para inferencia: el modelo base de 0,8B en fp16 requiere aproximadamente 1,6 GB de pesos; en cuantización de 4 bits, alrededor de 0,5 GB. El adaptador añade una sobrecarga mínima (parámetros del adaptador no disponibles).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para el modelo base en fp16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes.
+- Cabe en GPU de consumo: sí, en la mayoría de GPU consumer modernas (GTX 1660 en adelante, con cuantización).
+- Opciones de despliegue: llama.cpp, Ollama y vLLM pueden servir el modelo base; el adaptador PEFT requiere cargarlo junto al base mediante la librería `peft` (por ejemplo, con `PeftModel.from_pretrained`). TGI no está confirmado para adaptadores PEFT en esta configuración.
+- Latencia y throughput: no disponibles. Para un modelo de 0,8B se espera una latencia baja en GPU consumer, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparación rigurosa. Cualquier comparación con otras variantes de Qwen 0,8B o con modelos pequeños de extracción de documentos sería especulativa.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| SZL ReceiptAgent qwen35-0.8b-v3 (este) | 0,8B (base) | No disponible | Apache 2.0 | Hugging Face | Adaptador PEFT; 3/6 en batería interna |
+| Qwen3.5-0.8B (base) | 0,8B | No disponible | No disponible | Hugging Face (unsloth) | Modelo base sin ajuste |
+| Otros adaptadores ReceiptAgent de SZL | No disponible | No disponible | Apache 2.0 | Hugging Face (org SZLHOLDINGS) | Variantes de la misma familia |
+
+No se dispone de información suficiente para comparar con alternativas de la misma categoría (modelos especializados en extracción de recibos) en términos de rendimiento o contexto.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evidencia verificada: la model card retira las afirmaciones de la versión anterior y declara que no hay evaluación, benchmark ni contrato de entrenamiento para esta revisión.
-- Fallo de carga de adaptadores documentado: 372 pares de claves LoRA ausentes en la auditoría; los pesos efectivos podrían no corresponder al adaptador publicado.
-- Artefacto experimental y de registro privado: las etiquetas `research-artifact`, `experimental` y `private-estate` indican que no está pensado para uso externo ni producción.
-- Riesgo de alucinación: no evaluado; sin benchmarks no puede acotarse.
-- Idiomas y sesgos: no declarados ni medidos.
-- Licencia: apache-2.0 permite uso comercial según los términos de la licencia, pero la falta de verificación técnica hace desaconsejable su uso en producción sin auditoría propia.
-- Tamaño del repositorio (22,0 GB) desproporcionado para 0,8B: revisar el contenido real antes de descargar o desplegar.
-- Fecha de creación futura (2026-10-26) y autoría con firma en la card: verificar la procedencia y la integridad del artefacto antes de cualquier uso.
+- El informe de entrenamiento está marcado explícitamente como `MEASURED_SMOKE_COMPLETED_NOT_QUALIFIED`: el autor no reclama que el adaptador haya superado la prueba de humo.
+- Rendimiento medido de 3/6 en las baterías internas, lo que indica una calidad parcial; no se recomienda su uso en producción sin una evaluación propia.
+- No se documentan sesgos conocidos, pero al derivar de un modelo base pequeño es probable que herede sesgos de sus datos de preentrenamiento.
+- Riesgo de alucinación: inherente a los modelos generativos de 0,8B, especialmente en tareas de extracción numérica donde la precisión es crítica.
+- Idiomas soportados no declarados; no se garantiza un rendimiento multilingüe.
+- Longitud de contexto no disponible; no se puede planificar su uso con documentos largos.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de garantías de calidad hace necesario un proceso de validación.
+- El tamaño del repositorio (22 GB) es anómalo para un adaptador LoRA; conviene revisar los artefactos incluidos antes de descargarlo.
+- El nombre "Chimpu" es solo de presentación y no implica un cambio en el identificador del repositorio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3-candidate
-- Auditoría de carga de adaptadores (referenciada en la card): `receipts/adapter_load_audit.json` dentro del repositorio
-- Visualizaciones de *receipts* (referenciadas en la card): `receipts/receipt_visual_lane5_final.svg`, `receipts/receipt_visual_steward_root.svg`
+- Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3-candidate
+- Modelo base: https://huggingface.co/unsloth/Qwen3.5-0.8B
+- Organización SZLHOLDINGS: https://huggingface.co/SZLHOLDINGS
+- GitHub de SZL Holdings: https://github.com/szl-holdings
+- Dataset de benchmarks `frontier-54-runs`: https://huggingface.co/datasets/SZLHOLDINGS/frontier-54-runs
+- Informe de evaluación `eval_battery.json`: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3-candidate/blob/main/receipts/eval_battery.json
+- Informe de entrenamiento `training_report.json`: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3-candidate/blob/main/training_report.json
+- Informe `training_report.salad-smoke-NOT-QUALIFIED.json`: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3-candidate/blob/main/training_report.salad-smoke-NOT-QUALIFIED.json

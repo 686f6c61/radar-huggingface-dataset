@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 109,
+  "downloads_30d": 223,
   "trending_score": 0,
   "parameters": 4326350848,
   "parameters_human": "4.33B",
@@ -50,16 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AlexWortega/openjev · Hugging Face",
-      "url": "https://huggingface.co/AlexWortega/openjev",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "GitHub - jaredpalmer/kev: Jev-like family of decision models built on ...",
-      "url": "https://github.com/jaredpalmer/kev",
-      "snippet": "Small Jev-like decision models you can train and run yourself. Kev is a family of small decision models built on Qwen3.5 and Qwen3.8 and based on the architecture described in Jev's Architecture Unmasked. You can use the pretrained weights or train your own. The API matches TypeSafe's System One, so you can point their Python SDK at your local server."
-    }
-  ]
+  "sources": []
 }

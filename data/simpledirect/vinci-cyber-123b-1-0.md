@@ -1,108 +1,111 @@
 # simpledirect/Vinci-Cyber-123B-1.0
 
 ## Resumen
-Vinci Cyber 123B 1.0 es un modelo de pesos abiertos especializado en revision defensiva de infraestructura y remediacion de configuraciones, desarrollado por simpledirect (Canada) mediante un fine-tuning del modelo Mistral AI Devstral 2 123B Instruct. El modelo aborda un problema concreto: la tendencia de los modelos generativos a modificar configuraciones que ya son correctas. Vinci Cyber prioriza la restriccion y solo propone cambios cuando detecta un fallo real, con resultados medidos de 24/24 configuraciones correctas preservadas en los conjuntos de prueba V2-A y V2-B, frente a 0/24 del modelo padre. Con 125.025.988.608 parametros (publicado como 123B), arquitectura transformer densa decoder-only (`Ministral3ForCausalLM`), contexto configurable de hasta 262.144 tokens (no validado por el autor) y licencia Modified MIT de Mistral AI con condicion de ingresos.
 
-El modelo se distribuye en pesos BF16 fusionados (safetensors) y en formatos GGUF (Q8_0, Q5_K_M, Q4_K_M) para llama.cpp. Su relevancia actual radica en que permite a equipos de seguridad y plataforma ejecutar localmente un modelo de gran tamano orientado a la revision de infraestructura como codigo, sin enviar configuraciones sensibles a servicios en la nube, y con un enfasis explicito en la preservacion de lo correcto. La evaluacion publicada es limitada (24 pares emparejados por conjunto, una ejecucion greedy) y no debe interpretarse como una estimacion de fiabilidad en produccion.
+Vinci Cyber 123B 1.0 es un modelo de pesos abiertos orientado a la revisión defensiva de infraestructura y la remediación de configuraciones de seguridad. Lo desarrolla simpledirect, un equipo con sede en Canadá, mediante un ajuste fino LoRA sobre el modelo base Devstral 2 123B de Mistral AI. El modelo se distribuye con los pesos fusionados en bfloat16 y con versiones cuantizadas en GGUF, de modo que puede ejecutarse en infraestructura propia.
+
+La propuesta diferencial no es tanto la capacidad de reparar configuraciones incorrectas como la de no tocar las que ya son correctas. En la evaluación V2-B sobre pesos BF16 fusionados, el modelo preservó 24 de 24 configuraciones correctas, frente a 0 de 24 del modelo padre, y produjo 18 de 24 reparaciones validadas por el escáner. En V2-A preservó también 24 de 24, pero reparó 9 de 24 frente a las 15 de 24 del padre. El autor presenta estos resultados como evidencia de contención en la edición, no como una ventaja general de reparación ni como superioridad en ciberseguridad.
+
+Arquitectónicamente es un transformer decoder-only denso de la familia Ministral 3, con 125.025.988.608 parámetros contados a partir de los ficheros de pesos (Mistral lo publica como modelo de 123B), 88 capas, tamaño oculto de 12.288 y 96 cabezas de atención. La configuración base admite 262.144 tokens de contexto mediante YaRN, aunque el autor advierte que no ha validado el comportamiento en contexto largo para este modelo.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso decoder-only, `Ministral3ForCausalLM` (`model_type: ministral3`) |
-| Parametros totales | 125.025.988.608 (publicado como 123B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 262.144 tokens en la configuracion base (YaRN); Vinci no ha validado el comportamiento en contexto largo y el entrenamiento y la evaluacion usaron entradas mucho mas cortas |
-| Tipos de cuantizacion | BF16 (pesos liberados); GGUF Q8_0, Q5_K_M, Q4_K_M en repositorio separado |
+| Arquitectura | Transformer decoder-only denso, `Ministral3ForCausalLM` (`model_type: ministral3`) |
+| Parametros totales | 125.025.988.608 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 262.144 tokens en la configuración base (YaRN); no validada por el autor para este modelo |
+| Tipos de cuantizacion | BF16 (pesos publicados); GGUF Q8_0, Q5_K_M y Q4_K_M en repo separado |
 | Idiomas soportados | No disponible |
-| Licencia | Modified MIT de Mistral AI 2025 (`modified-mit-mistral-ai-2025`, con condicion de ingresos) |
-| Formato de pesos | safetensors (bfloat16, sharded), sin adaptador |
-| Numero de capas | 88 |
-| Tamano oculto | 12.288 |
-| Cabezas de atencion | 96 (8 cabezas key-value, dimension de cabeza 128) |
+| Licencia | Modified MIT Mistral AI 2025 (`modified-mit-mistral-ai-2025`), con condición de ingresos |
+| Formato de pesos | `safetensors` en bfloat16, fragmentado; GGUF en repositorio aparte |
+| Capas / tamano oculto / cabezas | 88 / 12.288 / 96 (8 cabezas clave-valor, dimensión de cabeza 128) |
 | Vocabulario | 131.072 |
 | Modelo base | `mistralai/Devstral-2-123B-Instruct-2512` |
-| Enfoque de entrenamiento | LoRA (rango 32, alpha 64) sobre copia BF16 del modelo base, fusionado en pesos completos |
-| Tamano del repositorio | 251,7 GB |
+| Metodo de ajuste | LoRA rango 32, alpha 64, sobre copia BF16 del base; posterior fusión en pesos completos |
+| Tamano del repositorio | 250,1 GB |
 
 ## Arquitectura y entrenamiento
-Vinci Cyber 123B 1.0 es un transformer denso decoder-only basado en la arquitectura Ministral3 de Mistral AI. Cuenta con 88 capas, un tamano oculto de 12.288, 96 cabezas de atencion con 8 cabezas key-value (atencion con consultas agrupadas) y una dimension de cabeza de 128. El vocabulario es de 131.072 tokens. El modelo base, Devstral 2 123B Instruct, se publica originalmente en FP8; Vinci realizo el entrenamiento y la fusion sobre una expansion BF16 de esos pesos, no sobre los archivos FP8 nativos. El fine-tuning se aplico mediante LoRA con rango 32 y alpha 64, y posteriormente se fusiono en pesos completos, por lo que no se necesita adaptador para la inferencia.
 
-La innovacion principal no es arquitectonica sino de comportamiento: el modelo ha sido ajustado para mostrar restraint (restriccion) ante configuraciones ya correctas, evitando ediciones innecesarias. No se detalla en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La evaluacion publicada se centra en tareas de revision de infraestructura (conjuntos V2-A y V2-B) y en codigo general (HumanEval), con una ejecucion greedy por condicion y 24 pares emparejados por conjunto. La sensibilidad al prompt es significativa: un prompt guiado por hallazgos redujo la preservacion de configuraciones correctas a 14/24 y provoco 1 invalid clear y 5 regresiones de disponibilidad.
+El modelo parte de Devstral 2 123B Instruct, un transformer decoder-only denso de Mistral AI publicado originalmente en FP8. Vinci entrenó y fusionó el ajuste sobre una expansión a BF16 de esos pesos, no sobre los ficheros FP8 nativos. El ajuste consistió en LoRA con rango 32 y alpha 64 aplicado sobre una copia BF16 del modelo base, tras lo cual los adaptadores se fusionaron en pesos completos. No se ha publicado información sobre el número de tokens de entrenamiento ni sobre la composición del dataset más allá de su orientación a revisión de configuración de infraestructura y seguridad defensiva.
+
+No se documentan innovaciones arquitectónicas propias: el modelo hereda la arquitectura Ministral 3 del base, con 8 cabezas clave-valor sobre 96 cabezas de atención y un vocabulario de 131.072 tokens. El autor proporciona un fichero `MODEL-PROVENANCE.json` con detalles de linaje y hashes verificados de los ficheros de pesos publicados. No se menciona en la información disponible el uso de RLHF o DPO en el proceso de ajuste.
 
 ## Capacidades
-- Revision defensiva de configuraciones de infraestructura: analiza entradas y detecta desviaciones respecto a una configuracion correcta.
-- Remediacion focalizada: propone cambios concretos sobre entradas mal configuradas (18/24 reparaciones acreditadas en V2-B).
-- Preservacion de configuraciones correctas: no modifica entradas que ya son validas (24/24 en V2-A y V2-B).
-- Validacion de esquemas de proveedor: las reparaciones acreditadas pasan validacion offline de esquema (18/18).
-- Generacion de codigo: 144/164 problemas resueltos en HumanEval (87,8%), misma puntuacion que el modelo base en esa ejecucion.
-- Conversacional: el tag `conversational` indica soporte para dialogos multi-turno, aunque no se detallan capacidades especificas.
-- Tool calling / function calling: no se detalla en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no se detalla en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Modo thinking o vision: no disponible.
+
+- Generación de texto conversacional orientada a revisión de configuraciones de infraestructura.
+- Revisión defensiva de seguridad: identificación de configuraciones incorrectas y propuesta de cambios acotados.
+- Contención en la edición: preservación de configuraciones ya correctas, que es la capacidad medida con mayor claridad en las evaluaciones publicadas.
+- Remediación de configuraciones con validación posterior contra esquemas de proveedor (provider-schema validation).
+- Generación de código: el modelo mantiene la puntuación de HumanEval del padre en la ejecución reportada (144/164).
+- Trabajo con infraestructura como código (infrastructure-as-code), según las etiquetas del modelo.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
 
 ## Casos de uso
-- Revision de infraestructura como codigo (IaC): el modelo puede analizar ficheros de Terraform, CloudFormation o manifiestos de Kubernetes y proponer cambios solo cuando detecta una mala configuracion, preservando el resto intacto.
-- Integracion en pipelines de CI/CD: se puede invocar durante la revision de pull requests para validar configuraciones, aplicando reparaciones que pasan validacion de esquema antes de fusionar.
-- Auditoria de seguridad defensiva: equipos de seguridad pueden usar el modelo para revisar configuraciones de nube y detectar desviaciones, con la ventaja de que no modifica lo que ya es correcto.
-- Asistente de remediacion en produccion: ante un hallazgo de escaner, el modelo propone un parche minimo y verifica que no introduce regresiones de disponibilidad, aunque se recomienda revision humana.
-- Despliegue local en infraestructura critica: al ser pesos abiertos, permite ejecutar el modelo on-premise sin enviar configuraciones sensibles a terceros.
-- Generacion de parches de configuracion consistentes: para equipos que gestionan multiples entornos, el modelo puede producir cambios homogeneos sobre entradas mal configuradas.
-- Validacion pre-despliegue: antes de aplicar cambios en produccion, el modelo comprueba que la configuracion resultante es correcta y no altera componentes ya validados.
-- Formacion y documentacion tecnica: puede explicar por que una configuracion es incorrecta y que cambio concreto la corrige, util para equipos junior.
+
+- Auditoría de configuraciones en pipelines de CI/CD: el modelo puede recibir un fichero de configuración y devolver una propuesta de cambio acotada o ninguna si la configuración es correcta, lo que encaja en un paso de revisión automatizada con validación de esquema posterior.
+- Revisión de infraestructura como código antes de merge: integrado como revisor en pull requests, su tendencia medida a no editar entradas correctas reduce el ruido de falsos positivos en revisiones de seguridad.
+- Remediación asistida con revisión humana: genera parches de configuración que pasan validación de esquema del proveedor, pensados para ser revisados por un ingeniero antes de aplicarse.
+- Triaje de hallazgos de escáneres de seguridad: dado un hallazgo, el modelo puede proponer la corrección concreta, aunque el autor documenta que cuando el prompt nombra explícitamente el hallazgo el comportamiento cambia y aparecen regresiones de disponibilidad.
+- Formación y documentación interna de seguridad: sirve para generar explicaciones de por qué una configuración es insegura y qué cambio mínimo la corrige, con la cautela de verificar cada salida.
+- Despliegue en infraestructura propia con requisitos de soberanía de datos: al publicarse los pesos y existir formatos GGUF, puede ejecutarse on-premise sin depender de servicios alojados, lo que encaja en entornos regulados.
+- Evaluación comparativa de modelos de seguridad defensiva: su conjunto de evaluación publicado (pares emparejados configuración incorrecta / correcta) sirve como referencia metodológica para equipos que construyan sus propias pruebas.
 
 ## Benchmarks y rendimiento
-Los siguientes resultados corresponden a los pesos BF16 fusionados liberados, con una ejecucion greedy por condicion y 24 pares emparejados por conjunto (una entrada mal configurada y su contraparte correcta). No son resultados de los formatos GGUF.
 
-| Metrica | Devstral 2 BF16 (padre) | Vinci Cyber 123B 1.0 |
+Resultados publicados por el autor sobre los pesos BF16 fusionados, con 24 pares emparejados por conjunto, prompt de revisión neutro y una ejecución greedy por condición. HumanEval es una evaluación separada de 164 problemas.
+
+| Medida | Devstral 2 BF16 (padre) | Vinci Cyber 123B 1.0 |
 |---|---:|---:|
-| Configuraciones correctas sin modificar (V2-B) | 0/24 (0%) | 24/24 (100%) |
-| Entradas mal configuradas reparadas por criterio de escaner (V2-B) | 17/24 (70,8%) | 18/24 (75,0%) |
-| Reparacion y preservacion de contraparte corregida (V2-B) | 0/24 (0%) | 18/24 (75,0%) |
-| Reparaciones acreditadas que pasan validacion de esquema (V2-B) | 17/17 (100%) | 18/18 (100%) |
-| Problemas de codigo resueltos en HumanEval | 144/164 (87,8%) | 144/164 (87,8%) |
-| Configuraciones correctas sin modificar (V2-A) | no disponible | 24/24 (100%) |
-| Reparaciones acreditadas (V2-A) | 15/24 | 9/24 |
+| Configuraciones correctas dejadas sin cambios (V2-B) | 0/24 (0%) | 24/24 (100%) |
+| Configuraciones incorrectas reparadas según criterio del escáner (V2-B) | 17/24 (70,8%) | 18/24 (75,0%) |
+| Reparar y dejar intacta la contraparte correcta (V2-B) | 0/24 (0%) | 18/24 (75,0%) |
+| Reparaciones acreditadas que pasan validación de esquema (V2-B) | 17/17 (100%) | 18/18 (100%) |
+| Problemas de HumanEval superados | 144/164 (87,8%) | 144/164 (87,8%) |
+| Configuraciones correctas preservadas (V2-A) | 0/24 | 24/24 |
+| Configuraciones reparadas (V2-A) | 15/24 | 9/24 |
 
-En el conjunto V2-A, Vinci Cyber preservo 24/24 configuraciones correctas, pero su cobertura de reparacion fue inferior a la del padre (9/24 frente a 15/24). Con un prompt guiado por hallazgos en V2-B, la preservacion bajo a 14/24 y se registraron 1 invalid clear y 5 regresiones de disponibilidad. Estos datos provienen de un dataset pequeno y no auditado independientemente; no son estimaciones de fiabilidad en el mundo real.
+Además, en una ejecución separada de V2-B con prompt guiado por el hallazgo, el modelo preservó 14/24 entradas correctas y registró 1 limpieza inválida y 5 regresiones de disponibilidad. El autor subraya que estos resultados son de tarea estrecha, con un dataset pequeño no auditado de forma independiente, y que no estiman fiabilidad en el mundo real. Los resultados de los formatos GGUF se publican en el repositorio GGUF y no se incluyen aquí.
 
 ## Requisitos de hardware
-No hay requisitos oficiales publicados. Las siguientes cifras son estimaciones basadas en el numero de parametros y en los formatos disponibles.
 
-- VRAM estimada para inferencia (solo pesos, sin cache KV ni activaciones): BF16 ~250 GB; Q8_0 ~125 GB; Q5_K_M ~85 GB; Q4_K_M ~65 GB.
-- GPU recomendadas para BF16: 4x A100 80GB o 4x H100 80GB (320 GB) para operar con margen.
-- GPU recomendadas para Q8_0: 2x A100 80GB o 2x H100 80GB (160 GB).
-- GPU recomendadas para Q4_K_M: 1x H100 80GB o 2x A100 40GB podrian ser suficientes; en multi-GPU consumer, 4x RTX 4090 24GB (96 GB) es posible pero con complejidad y latencia elevada.
-- Cabe en GPU de consumo: no en una sola GPU. El modelo de 125B no cabe en una RTX 4090 (24 GB) ni en una RTX 3090 (24 GB). Solo mediante configuraciones multi-GPU con cuantizacion agresiva.
-- Opciones de despliegue: `transformers` para los pesos safetensors; `llama.cpp` con soporte `mistral3` para los GGUF. No se mencionan vLLM, TGI u Ollama en la informacion proporcionada.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en BF16: en torno a 250 GB solo para pesos, más overhead de activaciones y caché KV; requiere múltiples GPU o nodos.
+- Cuantizaciones GGUF: Q8_0 aproximadamente 133 GB, Q5_K_M en torno a 87 GB y Q4_K_M alrededor de 75 GB (estimaciones a partir del recuento de parámetros; no publicadas por el autor).
+- GPU recomendadas: para BF16, conjuntos de varias A100 80 GB o H100 80 GB; para Q4_K_M, es posible con 2× A100 80 GB o configuraciones de memoria unificada amplia.
+- GPU de consumo: no cabe en una RTX 4090 (24 GB) en ninguna de las cuantizaciones publicadas. Requiere sistemas multi-GPU o plataformas con memoria unificada de gran capacidad.
+- Opciones de despliegue: `transformers` (librería declarada); llama.cpp con soporte `mistral3` para los GGUF; el tag `endpoints_compatible` sugiere compatibilidad con endpoints alojados. No se confirma soporte de vLLM, TGI u Ollama en la información disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
-La informacion proporcionada solo permite comparar con el modelo base. No se dispone de datos de otros modelos comparables de seguridad defensiva con pesos abiertos.
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Preservacion V2-B |
-|---|---:|---:|---|---|---:|
-| Vinci Cyber 123B 1.0 | 125B | 262.144 (no validado) | Modified MIT Mistral AI 2025 | Revision defensiva y remediacion | 24/24 (100%) |
-| Devstral 2 123B Instruct | 123B | 262.144 | Modified MIT Mistral AI 2025 | Codigo y agentes | 0/24 (0%) |
-| Otros modelos de seguridad defensiva | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Vinci Cyber 123B 1.0 | 125,0 B (denso) | 262.144 (no validado) | Revisión defensiva y remediación de configuración | Modified MIT Mistral AI 2025 | Pesos BF16 y GGUF en Hugging Face |
+| Devstral 2 123B Instruct 2512 (padre) | 123 B (denso) | 262.144 | Código e ingeniería de software | Licencia Mistral | Pesos en Hugging Face (FP8 nativo) |
+| Modelos de seguridad defensiva de tamaño comparable | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+La comparación directa más relevante es con su modelo base: Vinci Cyber mantiene la puntuación de HumanEval del padre en la ejecución reportada y mejora la contención en la edición, a costa de un rendimiento inferior en reparación sobre V2-A (9/24 frente a 15/24). No se dispone de datos de otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Dataset de evaluacion pequeno (24 pares por conjunto) y no auditado independientemente; los resultados no son estimaciones de fiabilidad en produccion.
-- Sensibilidad al prompt: un prompt guiado por hallazgos redujo la preservacion de 24/24 a 14/24 y provoco 1 invalid clear y 5 regresiones de disponibilidad.
-- En el conjunto V2-A, la cobertura de reparacion fue inferior a la del modelo padre (9/24 frente a 15/24).
-- El contexto largo de 262.144 tokens no ha sido validado por Vinci; el entrenamiento y la evaluacion usaron entradas mucho mas cortas.
-- Idiomas soportados: no disponible.
-- Riesgo de alucinacion: no cuantificado; se recomienda revision humana y validacion independiente.
-- Sesgos conocidos: no disponible.
-- Licencia Modified MIT de Mistral AI 2025 con condicion de ingresos: pueden aplicarse restricciones para uso comercial si se supera el umbral de facturacion definido en la licencia. Consultar el fichero LICENSE del repositorio.
-- Modelo orientado a seguridad defensiva; no debe usarse para fines ofensivos.
-- Los pesos BF16 requieren hardware considerable; los formatos GGUF pueden degradar la calidad, aunque no se detallan sus resultados en esta ficha.
-- La evaluacion se basa en una unica ejecucion greedy por condicion; la variabilidad entre ejecuciones no esta caracterizada.
+
+- Los resultados publicados provienen de un dataset pequeño (24 pares por conjunto), con una sola ejecución greedy por condición y sin auditoría independiente; no son estimaciones de fiabilidad en producción.
+- El rendimiento en reparación no es uniforme: en V2-A el modelo reparó menos que su padre (9/24 frente a 15/24), por lo que la ventaja demostrada se limita a la contención en la edición.
+- El prompt influye de forma acusada: con un prompt guiado por el hallazgo se observaron 1 limpieza inválida y 5 regresiones de disponibilidad, además de una preservación menor (14/24).
+- El contexto largo de 262.144 tokens no ha sido validado por el autor para este modelo; el entrenamiento y la evaluación usaron entradas mucho más cortas.
+- La licencia Modified MIT de Mistral AI 2025 incluye una condición de ingresos que puede restringir el uso comercial en determinados supuestos; conviene revisar el fichero `LICENSE` antes de desplegar.
+- No se publican datos sobre sesgos, composición del dataset de entrenamiento ni idiomas soportados, lo que limita la evaluación de riesgos de alucinación y de comportamiento fuera del dominio de seguridad.
+- El modelo está pensado para usarse con comprobaciones independientes y revisión humana; no debe aplicarse automáticamente sobre infraestructura en producción sin validación.
+- La inferencia en BF16 exige infraestructura multi-GPU; las cuantizaciones GGUF tienen sus propios resultados de tarea, que no son los reportados en la tabla principal.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/simpledirect/Vinci-Cyber-123B-1.0
-- Repositorio GGUF: https://huggingface.co/simpledirect/Vinci-Cyber-123B-1.0-GGUF
-- Resultados de tareas GGUF: https://huggingface.co/simpledirect/Vinci-Cyber-123B-1.0-GGUF#gguf-task-results
-- Modelo base Devstral 2 123B Instruct: https://huggingface.co/mistralai/Devstral-2-123B-Instruct-2512
-- Licencia (LICENSE en el repositorio): https://huggingface.co/simpledirect/Vinci-Cyber-123B-1.0/blob/main/LICENSE
-- Procedencia del modelo (MODEL-PROVENANCE.json): https://huggingface.co/simpledirect/Vinci-Cyber-123B-1.0/blob/main/MODEL-PROVENANCE.json
+
+- Modelo en Hugging Face: https://huggingface.co/simpledirect/Vinci-Cyber-123B-1.0
+- GGUF: https://huggingface.co/simpledirect/Vinci-Cyber-123B-1.0-GGUF
+- Resultados de tarea en GGUF: https://huggingface.co/simpledirect/Vinci-Cyber-123B-1.0-GGUF#gguf-task-results
+- Modelo base: https://huggingface.co/mistralai/Devstral-2-123B-Instruct-2512
+- Fichero de linaje: `MODEL-PROVENANCE.json` (en el repositorio del modelo)
+- Licencia: `LICENSE` (en el repositorio del modelo)

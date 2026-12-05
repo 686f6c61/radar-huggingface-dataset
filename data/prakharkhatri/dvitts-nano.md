@@ -2,88 +2,88 @@
 
 ## Resumen
 
-DviTTS-Nano es un sistema de síntesis de voz (text-to-speech) desarrollado por prakharkhatri, diseñado específicamente para ejecutarse en dispositivos de gama baja sin GPU ni PyTorch. Se distribuye como un conjunto de ficheros ONNX que funcionan en Android, iOS, escritorio y servidores a través de ONNX Runtime, con un total de 140,7 millones de parámetros y un tamaño de repositorio de 0,6 GB. Es el hermano pequeño de DviTTS (0,5B), del que se destila una etapa 1 de 110M, una etapa 2 de un solo paso y un decodificador cuantizado.
+DviTTS-Nano es un sistema de síntesis de voz (text-to-speech) diseñado para ejecutarse íntegramente en CPU, sin GPU y sin PyTorch, orientado a dispositivos móviles y portátiles. Lo desarrolla el autor independiente prakharkhatri y se distribuye como un conjunto de ficheros ONNX junto con un runner de referencia en Python. Es la variante reducida de la familia DviTTS: parte del modelo de lenguaje de 0,5B de Fun-CosyVoice3-0.5B-2512 (FunAudioLLM / Alibaba, Apache 2.0), reentrenado para emitir identificadores del códec IndiCodec y hablar seis lenguas indias además del inglés.
 
-El modelo parte de Fun-CosyVoice3-0.5B-2512 (FunAudioLLM / Alibaba, Apache 2.0), reentrenado para emitir identificadores de IndiCodec y hablar seis idiomas indios además del inglés. Resuelve el problema de la síntesis de voz multilingüe en entornos con recursos limitados: teléfonos, portátiles y sistemas embebidos donde no hay acelerador gráfico disponible. Frente al modelo completo, sacrifica la clonación de voz (que requiere DviTTS) y ofrece 18 voces predefinidas con nombre.
+El modelo resuelve el problema del despliegue de TTS neuronal en entornos con recursos limitados: sustituye el stack habitual de PyTorch y GPU por ONNX Runtime, con un total de 140,7 millones de parámetros y un repositorio de 0,7 GB. La arquitectura se compone de una etapa 1 de 110M destilada del modelo de 0,5B, una etapa 2 de flujo de un solo paso y un decodificador de 21M procedente de IndiCodec-Lite.
 
-La relevancia actual reside en su enfoque de despliegue: un único directorio de ficheros ONNX sirve para múltiples plataformas, con una ruta opcional de aceleración mediante llama.cpp en x86 (formato GGUF q8_0, aproximadamente 1,3 veces más rápido). Incorpora marca de agua AudioSeal en todas las salidas, lo que resulta relevante para trazabilidad y uso responsable en producción.
+Su relevancia actual radica en que permite síntesis de voz multilingüe (inglés, hindi, maratí, bengalí, panyabí, guyaratí y oriya) en Android, iOS, escritorio y servidores con el mismo conjunto de ficheros, con 18 voces predefinidas y marca de agua AudioSeal en cada salida. No soporta clonación de voz: esa función requiere el modelo completo de 0,5B.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Etapa 1: modelo de lenguaje transformer (destilado de Fun-CosyVoice3-0.5B); etapa 2: flow de un paso; decodificador IndiCodec cuantizado |
-| Parametros totales | 140.729.472 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | TTS en dos etapas: etapa 1 (modelo de lenguaje de 110M destilado de CosyVoice3-0.5B) + etapa 2 (flujo de un paso) + decodificador IndiCodec-Lite de 21M |
+| Parámetros totales | 140.729.472 |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Decodificador cuantizado; etapa 1 en formato GGUF q8_0 para llama.cpp en x86; grafos ONNX de 8 bits para ARM |
+| Tipos de cuantización | ONNX (fp32/fp16 según ficheros del repo, no detallado) y GGUF q8_0 para la etapa 1 (`s1_q8_0.gguf`) |
 | Idiomas soportados | en, hi, mr, bn, pa, gu, or |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (onnxruntime), GGUF (s1_q8_0.gguf para etapa 1 en x86) |
+| Formato de pesos | ONNX, GGUF (etapa 1) |
 
 ## Arquitectura y entrenamiento
 
-DviTTS-Nano es un sistema de dos etapas. La etapa 1 es un modelo de lenguaje de 110M parámetros destilado del modelo de 0,5B de DviTTS, que a su vez deriva de Fun-CosyVoice3-0.5B-2512 de FunAudioLLM / Alibaba. Esta etapa genera identificadores de IndiCodec a partir del texto de entrada. La etapa 2 es un flow de un solo paso que transforma esos identificadores en representaciones acústicas, y un decodificador IndiCodec cuantizado produce la forma de onda final. El resultado se empaqueta como grafos ONNX ejecutables sin PyTorch.
+DviTTS-Nano es un sistema TTS de dos etapas más decodificador. La etapa 1 es un modelo de lenguaje de 110M parámetros destilado del modelo de 0,5B de DviTTS (a su vez basado en Fun-CosyVoice3-0.5B-2512), que genera identificadores discretos del códec IndiCodec. La etapa 2 es un modelo de flujo de un solo paso que convierte esos identificadores en representaciones acústicas, y el decodificador final es IndiCodec-Lite, de 21M de parámetros, que produce la forma de onda. El modelo base de 0,5B fue reentrenado para emitir tokens de IndiCodec y cubrir seis lenguas indias además del inglés.
 
-El entrenamiento consistió en reentrenar el modelo base para emitir identificadores de IndiCodec y ampliar su cobertura a seis idiomas indios además del inglés. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La innovación técnica destacable es la destilación a 110M con flow de un paso y decodificador cuantizado, que permite inferencia en CPU de teléfono o portátil. En x86, la etapa 1 puede ejecutarse opcionalmente sobre llama.cpp en formato GGUF q8_0, con una mejora de velocidad de aproximadamente 1,3 veces; en ARM se mantiene la ruta ONNX porque los grafos de 8 bits rinden mejor en esa arquitectura. Todas las salidas incorporan la marca de agua AudioSeal.
+El resultado se exporta a ONNX para su ejecución con ONNX Runtime, que es el único runtime obligatorio. En x86 (Windows y Linux) la etapa 1 puede ejecutarse opcionalmente sobre llama.cpp a partir del fichero `s1_q8_0.gguf`, en formato de 8 bits, lo que según el autor supone aproximadamente 1,7 veces más velocidad; el runner detecta esta ruta automáticamente si `llama-cpp-python` está instalado. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en inglés y seis idiomas indios: hindi, marathi, bengalí, panyabí, guyaratí y odia.
-- 18 voces predefinidas con nombre (por ejemplo, emma y james en inglés; ananya y arjun en hindi; sneha en marathi; arnab en bengalí; jasleen en panyabí; kunal en guyaratí; subhashree en odia).
+- Síntesis de voz a partir de texto en inglés y seis lenguas indias (hindi, maratí, bengalí, panyabí, guyaratí y oriya).
+- 18 voces predefinidas con nombre, cada una asociada a un idioma y a una fuente según `voices/index.json`.
 - Ejecución en CPU sin GPU y sin PyTorch, mediante ONNX Runtime.
 - Despliegue multiplataforma con los mismos ficheros: Android, iOS, escritorio y servidores.
-- Aceleración opcional en x86 Windows y Linux mediante llama.cpp con el fichero `s1_q8_0.gguf`.
-- Conversión automática de números a palabras para la síntesis (dependencias `num2words` e `indic-numtowords`).
-- Marca de agua AudioSeal incorporada en cada salida de audio.
-- No soporta clonación de voz: esa función requiere el modelo completo DviTTS.
-- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
+- Conversión de números a palabras para la lectura correcta de cifras (dependencias `num2words` e `indic-numtowords`).
+- Marcado de agua AudioSeal en todas las salidas de audio.
+- Aceleración opcional de la etapa 1 mediante llama.cpp en x86 (formato GGUF q8_0).
+- No soporta clonación de voz desde grabaciones propias; esa capacidad requiere el modelo completo DviTTS.
 
 ## Casos de uso
 
-- Lectura de notificaciones y accesibilidad en Android: el modelo se integra como motor TTS local en la aplicación Android del proyecto, sintetizando texto en inglés o en idiomas indios sin conexión y sin GPU, lo que reduce latencia y preserva la privacidad del usuario.
-- Asistentes de voz sin conexión en dispositivos embebidos: al ejecutarse sobre ONNX Runtime en CPU, puede desplegarse en teléfonos de gama baja y sistemas con recursos limitados donde no hay acelerador gráfico.
-- Audiolibros y contenido educativo multilingüe: las 18 voces predefinidas permiten generar narraciones en siete idiomas con una sola tubería de inferencia, adecuado para materiales dirigidos a hablantes de hindi, marathi, bengalí, panyabí, guyaratí y odia.
-- Sistemas de anuncios públicos y señalización: la síntesis local en CPU permite generar avisos en varios idiomas indios en quioscos o paneles sin dependencia de servicios en la nube.
-- Prototipado rápido de aplicaciones de voz en portátil: el runner de referencia en Python (`dvitts_onnx.py`) permite probar la síntesis con un comando y validar la integración antes de portar a móvil.
-- Generación de audio para pruebas de calidad y regresión: la marca de agua AudioSeal en cada salida facilita la trazabilidad del contenido sintético en pipelines de evaluación y auditoría.
-- Servicios de atención al cliente con locuciones pregrabadas dinámicas: el modelo puede generar mensajes de espera y respuestas habladas en varios idiomas indios en servidores sin GPU, con coste de infraestructura reducido.
+- Lectura de notificaciones y accesibilidad en Android: el modelo se ejecuta en la CPU del teléfono sin GPU, por lo que puede integrarse en servicios de lectura de pantalla y aplicaciones de accesibilidad para usuarios con discapacidad visual, con 18 voces preseleccionables.
+- Asistentes de voz sin conexión: al no requerir red ni acelerador, permite construir interfaces conversacionales locales en dispositivos con recursos limitados, manteniendo la privacidad del texto sintetizado.
+- Atención al cliente automatizada en lenguas indias: cubre hindi, maratí, bengalí, panyabí, guyaratí y oriya con voces nativas, adecuado para mercados regionales de la India donde el despliegue en servidores CPU reduce costes frente a GPU.
+- Sistemas de anuncios públicos y transporte: la síntesis en CPU permite generar avisos pregrabados o dinámicos en varias lenguas desde un servidor modesto, con marca de agua para trazabilidad del audio generado.
+- Aplicaciones educativas de aprendizaje de idiomas: las 18 voces permiten ofrecer pronunciación en inglés y en seis lenguas indias dentro de una app móvil sin dependencias de servicios en la nube.
+- Integración en pipelines de servidor con ONNX Runtime: al ser ficheros ONNX, puede desplegarse junto a otros modelos en el mismo runtime, simplificando la infraestructura y evitando la instalación de PyTorch en producción.
+- Prototipado rápido en portátiles: el runner de Python y la ruta opcional con llama.cpp permiten generar muestras de audio en un portátil x86 sin hardware especializado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente aporta un dato comparativo de velocidad para el modelo completo DviTTS (0,37x tiempo real en una GPU A10G) y una mejora aproximada de 1,3x en la etapa 1 de DviTTS-Nano al usar llama.cpp frente a ONNX Runtime en x86. No se proporcionan cifras de latencia ni throughput absolutas para DviTTS-Nano.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente indica que la ruta con llama.cpp sobre la etapa 1 es aproximadamente 1,7 veces más rápida que ONNX Runtime en x86, y que el modelo completo DviTTS (no esta variante) alcanza 0,37 veces el tiempo real en una GPU A10G. No se proporcionan cifras de latencia ni de throughput para DviTTS-Nano.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: no requiere GPU ni PyTorch; el modelo está pensado para ejecutarse en CPU de teléfono o portátil.
-- VRAM estimada: no aplica en la ruta CPU; no se dispone de cifras de VRAM para una hipotética ruta GPU.
-- GPU recomendadas: no disponible; el modelo no está diseñado para GPU.
-- ¿Cabe en GPU de consumo? No aplica: el objetivo es la ejecución en CPU. El tamaño del repositorio (0,6 GB) y los 140,7M de parámetros indican un consumo de memoria moderado en CPU.
-- Opciones de despliegue: ONNX Runtime (ruta principal, todas las plataformas); llama.cpp mediante `llama-cpp-python` en x86 Windows y Linux con `s1_q8_0.gguf`; aplicación Android del repositorio del proyecto.
-- Dependencias del runner: `onnxruntime==1.32.0`, `tokenizers`, `numpy`, `num2words`, `indic-numtowords`; para la ruta llama.cpp, `typing-extensions`, `diskcache` y `jinja2`, con ruedas precompiladas de `llama-cpp-python` v0.3.36 fijadas por sha256 en `requirements-laptop.txt`.
-- Latencia y throughput: no disponible; solo se conoce la mejora relativa de aproximadamente 1,3x en la etapa 1 con llama.cpp en x86.
+- VRAM estimada: no aplica; el modelo está diseñado para ejecutarse en CPU sin GPU.
+- GPU recomendadas: no requiere GPU. La familia completa DviTTS sí recomienda CUDA (A10G como referencia), pero Nano no.
+- CPU: cualquier CPU moderna de teléfono, portátil o servidor; el runner acepta un parámetro de número de hilos (`threads=4` en el ejemplo). En x86 la etapa 1 puede acelerarse con llama.cpp.
+- Memoria: el repositorio ocupa 0,7 GB; con 140,7M de parámetros en ONNX, la huella en RAM es del orden de cientos de megabytes, aunque no se detalla la cifra exacta.
+- Cabe en GPU de consumo: irrelevante, ya que no usa GPU; en cualquier caso, por tamaño cabría en cualquier GPU de consumo.
+- Opciones de despliegue: ONNX Runtime (obligatorio), llama.cpp / `llama-cpp-python` (opcional, solo etapa 1 en x86), y el runner de referencia en Python. No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles, salvo la mejora relativa de 1,7x con llama.cpp en x86.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Voces | Ejecucion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| DviTTS-Nano | 140,7M | no disponible | 18 predefinidas | CPU (ONNX, llama.cpp opcional) | Apache 2.0 | Hugging Face, app Android, demo |
-| DviTTS | 0,5B etapa 1 + 130M flow + decodificador IndiCodec | no disponible | Clonación desde 3-10 s o 18 predefinidas | GPU CUDA (A10G: 0,37x tiempo real) | Apache 2.0 | Hugging Face, pip |
-| Fun-CosyVoice3-0.5B-2512 | 0,5B | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Ejecución |
+|---|---|---|---|---|---|
+| DviTTS-Nano | 140,7M (110M + flujo 1 paso + 21M decodificador) | no disponible | en, hi, mr, bn, pa, gu, or | Apache 2.0 | CPU, ONNX Runtime, sin PyTorch |
+| DviTTS (modelo completo) | 0,5B etapa 1 + 130M flujo + decodificador IndiCodec | no disponible | en e idiomas indios | Apache 2.0 | GPU CUDA (A10G: 0,37x tiempo real); clonación de voz 3–10 s |
+| Fun-CosyVoice3-0.5B-2512 | 0,5B | no disponible | no disponible | Apache 2.0 | GPU, PyTorch |
 
-La comparativa se limita a los modelos de la propia familia y al modelo base, únicos para los que la información disponible aporta datos. No se dispone de información sobre otros modelos TTS comparables en tamaño o tarea.
+La comparación principal es con el modelo completo de la misma familia: Nano sacrifica la clonación de voz y parte de la calidad potencial del modelo de 0,5B a cambio de ejecutarse en CPU y en dispositivos móviles. Fun-CosyVoice3-0.5B-2512 es el modelo base del que parte toda la familia.
 
 ## Limitaciones y advertencias
 
-- No soporta clonación de voz: para clonar a partir de una grabación de 3-10 segundos es necesario el modelo completo DviTTS.
-- Solo ofrece 18 voces predefinidas con nombre; no se documenta la posibilidad de ajustar el estilo o la emoción.
-- Cobertura lingüística limitada a inglés y seis idiomas indios (hindi, marathi, bengalí, panyabí, guyaratí, odia); no se documentan otros idiomas.
-- No se especifican en la información disponible sesgos conocidos del modelo ni tasas de alucinación o errores de pronunciación.
-- La marca de agua AudioSeal está presente en todas las salidas; debe tenerse en cuenta en flujos de postprocesado que puedan alterar o eliminar la señal.
-- La ruta de aceleración con llama.cpp en x86 requiere instalar ruedas precompiladas de `llama-cpp-python` fijadas por sha256; una instalación estándar desde PyPI necesita compilador de C++.
-- En ARM (Apple Silicon, Windows on ARM, teléfonos) debe mantenerse la ruta ONNX, ya que los grafos de 8 bits son lentos en x86 pero rápidos en ARM.
-- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribución y aviso de licencia; no se documentan restricciones adicionales.
-- El número de descargas (33) y de likes (0) en el momento de la consulta indica una adopción muy temprana; conviene validar la calidad de síntesis en el caso de uso concreto antes de llevarlo a producción.
+- No soporta clonación de voz; solo ofrece las 18 voces predefinidas. Para clonar desde una grabación de 3–10 s hay que usar el modelo completo DviTTS.
+- Calidad potencialmente inferior a la del modelo completo de 0,5B, al tratarse de una destilación a 110M con flujo de un solo paso.
+- Cobertura lingüística limitada a inglés y seis lenguas indias; no se documentan otras lenguas.
+- No se han publicado benchmarks objetivos de calidad (MOS, WER, similitud de hablante) en la información disponible.
+- La ruta acelerada con llama.cpp solo está disponible en x86 (Windows y Linux) y requiere instalar `llama-cpp-python` desde una wheel precompilada del mantenedor con sha256 fijado; un `pip install` normal necesita compilador de C++.
+- Requiere Python 3.11 o superior, porque ONNX Runtime 1.32 no tiene wheels para Python 3.10.
+- Riesgo de alucinación o pronunciación incorrecta en textos con números, siglas o nombres propios; el modelo depende de módulos de conversión de números a palabras para mitigarlo parcialmente.
+- Todas las salidas llevan marca de agua AudioSeal, lo que puede ser relevante para flujos que requieran audio sin marcar.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Fun-CosyVoice3-0.5B-2512 y del códec IndiCodec.
+- Sesgos conocidos: no documentados en la información disponible.
 
 ## Enlaces
 
@@ -91,7 +91,9 @@ La comparativa se limita a los modelos de la propia familia y al modelo base, ú
 - Modelo completo DviTTS: https://huggingface.co/prakharkhatri/dvitts
 - Modelo base Fun-CosyVoice3-0.5B-2512: https://huggingface.co/FunAudioLLM/Fun-CosyVoice3-0.5B-2512
 - Códec IndiCodec: https://huggingface.co/prakharkhatri/IndiCodec
-- Repositorio del proyecto (app Android y código): https://github.com/codeprakhar25/dvitts-nano
+- Decodificador IndiCodec-Lite: https://huggingface.co/prakharkhatri/IndiCodec-Lite
+- Repositorio y app Android: https://github.com/codeprakhar25/dvitts-nano
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/prakharkhatri/DviTTS-demo
+- Página de muestras: https://codeprakhar25.github.io/dvitts/
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Paper referenciado (arXiv:2505.17589): https://arxiv.org/abs/2505.17589
+- Paper (arXiv:2505.17589): https://arxiv.org/abs/2505.17589

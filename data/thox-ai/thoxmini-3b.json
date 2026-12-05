@@ -60,11 +60,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Thox-ai/thoxmini-3b - ollama.com",
-      "url": "https://ollama.com/Thox-ai/thoxmini-3b",
-      "snippet": "Run it: Ollama — Thox-ai/thoxmini-3b · Find your model: THOX Model Factory · Collection: Flagship & Edge Device Models ... ThoxMini-3B is a THOX assistant model for the ThoxMini tier: a LoRA fine-tune (rank 16) on a THOX-authored corpus of 1,565 instruction examples, published as an adapter with a bundled Q4_K_M GGUF for direct use."
-    }
-  ]
+  "sources": []
 }

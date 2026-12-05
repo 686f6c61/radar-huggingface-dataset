@@ -1,91 +1,98 @@
 # abbuibuibui/ChikaFujiwara-Lora
 
 ## Resumen
-ChikaFujiwara-Lora es un adaptador LoRA de personaje para el modelo de difusión waiIllustriousSDXL v17, desarrollado por el usuario abbuibuibui. Reproduce a Chika Fujiwara, personaje de Kaguya-sama: Love is War, y se distribuye como una colección de diez checkpoints únicos resultantes de cuatro rondas de entrenamiento con reanudación. El repositorio ocupa 2.3 GB y contiene pesos en formato safetensors, una guía de uso y una evaluación comparativa pública.
 
-El modelo resuelve la generación consistente de imágenes del personaje en distintos atuendos y escenas. La evaluación recomienda el checkpoint R4E6 (chika_fujiwara_rE6S951-000006.safetensors) con una intensidad de LoRA de 0.8. Es un derivado hecho por fans, no oficial, y se publica bajo licencia CreativeML OpenRAIL-M. Los idiomas declarados son inglés y chino, aunque los prompts de generación suelen escribirse en inglés.
+ChikaFujiwara-Lora es un LoRA de personaje para modelos de difusion SDXL, concretamente entrenado sobre el modelo base waiIllustriousSDXL v17 (familia Illustrious/NoobAI). Lo desarrolla el usuario abbuibuibui y reproduce a Chika Fujiwara, personaje del anime *Kaguya-sama: Love is War*. El repositorio contiene ademas una segunda variante para la familia MOSS-Image, alojada en el subdirectorio `moss/`, que no debe mezclarse con la version principal ni con sus prompts.
 
-## Especificaciones técnicas
-| Parámetro | Valor |
+El objetivo es permitir la generacion fiable de imagenes del personaje con identidad estable (pelo rosa, ojos azules, coleta lateral, lazo negro) y varios conjuntos de ropa controlables mediante tokens especificos. El autor ha realizado un proceso de seleccion entre diez checkpoints unicos de cuatro rondas de entrenamiento, con 120 imagenes de evaluacion en 10 escenas fijas y 4 intensidades, y recomienda el checkpoint R4E6 a fuerza 0.8 como opcion por defecto.
+
+Es relevante ahora porque los LoRA de personaje sobre Illustrious se han convertido en el estandar de facto para generacion de anime de alta calidad en SDXL, y este repositorio documenta de forma poco habitual el proceso de evaluacion comparativa entre epocas, algo que rara vez se publica. El tamano del repositorio es de 3.8 GB e incluye todos los ficheros de epoca unicos, no solo el recomendado.
+
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (Low-Rank Adaptation) para modelo de difusión SDXL (waiIllustriousSDXL v17) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de difusión) |
-| Tipos de cuantización | no disponible (pesos safetensors, típicamente fp16) |
-| Idiomas soportados | en, zh (documentación y etiquetas) |
+| Arquitectura | LoRA sobre SDXL (adaptador de bajo rango para UNet y text encoder de un modelo de difusion) |
+| Parametros totales | no disponible (el LoRA es un adaptador; el modelo base waiIllustriousSDXL v17 tiene ~2.6B en UNet mas text encoders) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen; resolucion de entrenamiento recomendada 832x1216) |
+| Tipos de cuantizacion | no disponible de forma explicita; los pesos se distribuyen en safetensors (fp16/bf16 habitual en LoRA SDXL) |
+| Idiomas soportados | en, zh (etiquetas de la model card; los prompts se escriben en ingles) |
 | Licencia | creativeml-openrail-m |
-| Formato de pesos | safetensors |
-| Modelo base | waiIllustriousSDXL v17 |
-| Tamaño del repositorio | 2.3 GB |
-| Checkpoint recomendado | chika_fujiwara_rE6S951-000006.safetensors (R4E6) |
-| SHA-256 del checkpoint recomendado | 8aba943186521bee0ebb98a41f13ff3ac7bd476bb6c4213c30a95a7422529ad7 |
-| Intensidad de LoRA recomendada | 0.8 |
-| Trigger de identidad | chika_fujiwara |
-| Tokens de atuendo | chika_hoodie, chika_school_uniform, chika_casual, chika_dress |
-| Resolución de ejemplo | 832x1216 |
-| Sampler, pasos y CFG de ejemplo | Euler a, 28 pasos, CFG 4.5, CLIP skip 2 |
+| Formato de pesos | safetensors (ficheros LoRA individuales por epoca) |
 
 ## Arquitectura y entrenamiento
-Se trata de un LoRA, una técnica de adaptación de bajo rango que inyecta matrices entrenables en las capas del modelo base de difusión. El modelo base es waiIllustriousSDXL v17, un fine-tune de SDXL orientado a ilustración de estilo anime. El entrenamiento se realizó sobre el dataset ChikaFujiwara-Dataset, que incluye imágenes y sus correspondientes leyendas. Las leyendas utilizaron `keep_tokens = 2`, lo que implica que los dos primeros tokens (probablemente identidad y atuendo) se mantienen fijos durante el entrenamiento. No se especifican el número de imágenes, los pasos de entrenamiento ni la tasa de aprendizaje.
 
-El proceso de desarrollo constó de cuatro rondas con reanudación, generando diez checkpoints únicos. La evaluación se hizo en dos fases: primero se cribaron los diez checkpoints a intensidad 0.8 sobre un retrato frontal, una toma de cuerpo completo con sudadera y otra con uniforme escolar. Solo R3E5, R4E6 y R4Final avanzaron. Después se generaron 120 imágenes (tres candidatos, diez escenas fijas, cuatro intensidades: 0.4, 0.6, 0.8 y 1.0) para comparar identidad, control de atuendos y comportamiento en escenas nocturnas. No se emplearon técnicas de RLHF ni DPO, propias de modelos de lenguaje; el entrenamiento de difusión usa típicamente pérdida de error cuadrático medio. La innovación destacable es la combinación de un trigger de identidad con tokens de atuendo y una evaluación sistemática de las rondas de reanudación.
+Se trata de un adaptador LoRA de personaje para SDXL, pensado para aplicarse sobre waiIllustriousSDXL v17 o modelos de la familia Illustrious/NoobAI. El entrenamiento se organiza en cuatro rondas con reanudaciones (resume rounds), generando diez checkpoints unicos etiquetados de R1E1 a R4E6 mas sus finales sin numerar. Las captions usaron `keep_tokens = 2`, con un token de identidad (`chika_fujiwara`) y tokens de ropa (`chika_hoodie`, `chika_school_uniform`, `chika_casual`, `chika_dress`). El dataset de imagenes y captions es publico en `abbuibuibui/ChikaFujiwara-Dataset`.
+
+La innovacion destacable no esta en la arquitectura sino en la metodologia de seleccion: el autor descarta elegir por numero de epoca y realiza una criba en dos fases. Primero evalua los diez checkpoints a fuerza 0.8 con receta fija y semillas fijas en retrato frontal, cuerpo completo con sudadera y cuerpo completo con uniforme escolar. Solo R3E5, R4E6 y R4Final pasan a la segunda fase, donde se generan 120 imagenes (10 escenas fijas x 4 intensidades: 0.4, 0.6, 0.8 y 1.0) cubriendo color de pelo y ojos, control sudadera versus uniforme, perfil y sentado, identidad en calle nocturna, ropa por defecto sin token de outfit y aislamiento del trigger. R4E6 gana por consistencia de identidad a 0.8.
 
 ## Capacidades
-- Generación de imágenes de Chika Fujiwara con identidad consistente: pelo rosa, ojos azules, coleta lateral y lazo negro.
-- Control de atuendos mediante tokens específicos: chika_hoodie (sudadera clara), chika_school_uniform (uniforme escolar Shuchiin), chika_casual (ropa casual) y chika_dress (vestido).
-- Soporte de distintas composiciones: retrato, cuerpo completo, sentada, calle nocturna, perfil.
-- Integración en pipelines de difusión SDXL: diffusers, Automatic1111, ComfyUI, entre otros.
-- Compatible con ADetailer para mejora de rostro, siempre que se refuerce el trigger y los rasgos faciales en el prompt facial.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso, al no ser un modelo de lenguaje.
-- Capacidades multilingües limitadas a la documentación (inglés y chino); los prompts de generación deben formularse preferentemente en inglés para el modelo base.
-- No dispone de modo thinking, visión, audio ni otras capacidades propias de modelos multimodales de lenguaje.
+
+- Generacion de retratos del personaje con identidad estable: pelo rosa, ojos azules, coleta lateral y lazo negro.
+- Control de vestuario mediante tokens: sudadera con grafico en el pecho, uniforme marinero de Shuchiin (camisa blanca, falda negra, cinta roja, calcetines hasta la rodilla), looks casuales y un vestido.
+- Composicion de cuerpo completo, planos medios, perfil y poses sentadas.
+- Generacion de escenas nocturnas y exteriores manteniendo la identidad del personaje.
+- Compatibilidad con ADetailer para refinado facial, con la advertencia de repetir los rasgos clave en el prompt facial para evitar deriva.
+- Integracion con la familia Illustrious/NoobAI y con waiIllustriousSDXL v17; existe una variante separada para MOSS-Image en `moss/`.
+- No soporta tool calling, agentes ni razonamiento multi-paso: es un modelo de generacion de imagen, no de texto.
 
 ## Casos de uso
-- Ilustración de fan art: generar imágenes del personaje en poses y escenarios variados usando el trigger de identidad y los tokens de atuendo. Es adecuado porque mantiene la consistencia facial y de vestuario en distintas composiciones.
-- Diseño de personaje para cómics o doujinshi: crear viñetas con apariencia coherente del personaje a lo largo de una narrativa. La posibilidad de fijar la identidad con `chika_fujiwara` y alternar atuendos facilita la continuidad visual.
-- Creación de avatares o iconos personalizados: producir retratos cuadrados o verticales con el personaje para su uso en perfiles. La resolución de ejemplo 832x1216 y el sampler Euler a ofrecen resultados equilibrados en rostro y detalle.
-- Pruebas de pipelines de difusión: evaluar el impacto de un LoRA en la generación SDXL, comparando intensidades y checkpoints. El repositorio incluye diez checkpoints y una evaluación pública que sirve como referencia metodológica.
-- Investigación en entrenamiento de LoRA: estudiar el efecto de las rondas de reanudación y la selección de checkpoints en la calidad final. La documentación detalla el cribado y la comparación cualitativa, lo que aporta un caso práctico.
-- Generación de fondos de pantalla o pósteres: crear imágenes en formato vertical u horizontal con el personaje en escenas nocturnas o interiores. La evaluación del checkpoint R4E6 cubre específicamente la calle nocturna y el retrato.
-- Prototipado rápido de conceptos para proyectos de animación o videojuegos: obtener bocetos visuales del personaje en distintos estados de ánimo o vestuario, siempre respetando los derechos de la obra original.
-- Demostraciones de integración en interfaces gráficas: mostrar el uso del LoRA en ComfyUI o Automatic1111 con los parámetros recomendados (0.8 de intensidad, 28 pasos, CFG 4.5).
+
+- Ilustracion de fan art: aplicar el LoRA a 0.8 sobre waiIllustriousSDXL v17 con Euler a, 28 pasos, CFG 4.5, CLIP skip 2 y 832x1216 para obtener retratos consistentes del personaje sin reentrenar.
+- Generacion de assets para ficcion derivada: producir variaciones de vestuario (sudadera, uniforme, casual, vestido) usando los tokens de outfit, util para webcomics o novelas visuales amateur.
+- Prototipado de personajes en pipelines de difusion: usar el checkpoint R4E6 como referencia de identidad en un flujo ComfyUI o Automatic1111 con control de fuerza entre 0.6 y 0.8.
+- Pruebas de robustez de LoRA: comparar los diez checkpoints publicados con semillas fijas para estudiar como evoluciona la identidad a lo largo de las rondas de reanudacion.
+- Escenas narrativas: generar al personaje en calle nocturna o en entorno escolar para ilustrar escenas concretas de una historia, manteniendo coherencia facial entre tomas.
+- Investigacion sobre evaluacion de LoRA: reutilizar la metodologia documentada (10 escenas x 4 fuerzas) como plantilla para evaluar otros adaptadores de personaje.
+- Refinado con ADetailer en produccion: integrar el LoRA en un pipeline de retoque facial donde el prompt facial repite `chika_fujiwara`, pelo rosa, ojos azules y coleta lateral para evitar la deriva de identidad.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks cuantitativos (FID, CLIP score, etc.) en la información disponible. La evaluación incluida es cualitativa y se basa en 120 imágenes generadas con semillas fijas y parámetros controlados. A continuación se resume el veredicto de la comparación horizontal:
 
-| Candidato | Resultado observado | Decisión |
+No se han publicado resultados de benchmarks cuantitativos (FID, CLIP score, similitud facial) en la informacion disponible. El autor aporta una evaluacion cualitativa comparativa entre checkpoints:
+
+| Candidato | Resultado observado | Decision |
 |---|---|---|
-| R3E5 | Retrato más vivo; gráfico de sudadera y estampado nocturno más débiles que R4E6. | Alternativo. |
-| R4E6 | Identidad más consistente en retrato, sudadera, uniforme escolar, sentada y calle nocturna a 0.8. | Recomendado por defecto a 0.8. |
-| R4Final | Casi idéntico a R4E6, con más floración (bloom) a 1.0. | Alternativo archivado. |
+| R3E5 | Retrato mas vivo; grafico de sudadera y estampado nocturno mas debiles que R4E6 | Alternativa |
+| R4E6 | Identidad mas consistente en retrato, sudadera, uniforme, sentado y noche a 0.8 | Recomendado por defecto a 0.8 |
+| R4Final | Casi identico a R4E6, con mas bloom a 1.0 | Alternativa archivada |
 
-No se proporcionan métricas objetivas como precisión, recall o puntuaciones de similitud; la evaluación se apoya en inspección visual y criterios subjetivos documentados.
+Segun la model card, a fuerza 0.4 la sudadera y el jersey escolar quedan subexpuestos en color, a 0.6 ya se identifica al personaje y a 1.0 apenas anade nitidez facial a costa de mas calcetines o pelo oscuro extra.
 
 ## Requisitos de hardware
-- No se especifican requisitos de hardware en la model card. Los siguientes valores son orientativos para modelos SDXL con LoRA y no están confirmados por el autor.
-- VRAM estimada para inferencia: en fp16, SDXL suele requerir entre 8 y 10 GB de VRAM para generar a 832x1216. Con optimizaciones como xformers o medvram, puede funcionar en GPUs con 6-8 GB.
-- GPU recomendadas: NVIDIA RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090, A100, H100. Cualquier GPU con al menos 8 GB de VRAM es adecuada para un uso básico.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más de VRAM, como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4070.
-- Opciones de despliegue: diffusers (Python), Automatic1111, ComfyUI, InvokeAI, entre otras interfaces compatibles con SDXL y LoRA.
-- Latencia y throughput estimados: no disponible. Dependen de la GPU, la resolución, el número de pasos y las optimizaciones aplicadas.
+
+- VRAM estimada para inferencia: el LoRA en si ocupa pocos cientos de MB, pero requiere cargar el modelo base SDXL completo; en fp16 son aproximadamente 6.5-7 GB solo para los pesos del UNet y text encoders, mas activaciones.
+- GPU recomendadas: RTX 3090, RTX 4090, A100 o H100 para generacion a 832x1216 con margen; RTX 3060 de 12 GB o superior para uso basico.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas usando fp16 y atencion eficiente; con 6 GB puede requerir precision reducida u offloading.
+- Opciones de despliegue: Automatic1111 WebUI, ComfyUI, Forge, diffusers (libreria declarada en el repo), InvokeAI.
+- Latencia y throughput: no disponibles en la informacion proporcionada; dependen del modelo base y del hardware.
 
 ## Comparativa con modelos similares
-No se proporcionan comparativas con otros modelos en la información disponible. Como referencia, se puede contrastar con el modelo base waiIllustriousSDXL v17 sin el LoRA, que no reproduce la identidad del personaje, o con otros LoRA de personaje entrenados sobre la misma familia de modelos, pero no hay datos objetivos publicados en esta ficha. La licencia y disponibilidad del modelo base no se detallan en la información proporcionada.
+
+| Modelo | Tipo | Modelo base | Contexto/resolucion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ChikaFujiwara-Lora (este) | LoRA de personaje | waiIllustriousSDXL v17 | 832x1216 recomendado | creativeml-openrail-m | Hugging Face, 220 descargas |
+| Variante MOSS-Image del mismo repo | LoRA de personaje | MOSS-Image | no disponible | creativeml-openrail-m | Incluida en `moss/` |
+| Otros LoRA de personaje Illustrious | LoRA de personaje | Illustrious/NoobAI | variable | variable | no disponible |
+
+No se dispone de datos de benchmarks ni de otros LoRA comparables concretos en la informacion proporcionada, por lo que la comparativa cuantitativa queda como no disponible.
 
 ## Limitaciones y advertencias
-- Es un derivado hecho por fans, no un producto oficial. Los derechos del personaje y de la obra original pertenecen a sus respectivos titulares.
-- La licencia CreativeML OpenRAIL-M permite el uso comercial, pero con restricciones de uso (prohibición de usos dañinos, necesidad de incluir la licencia, etc.). No exime de posibles infracciones de derechos de autor sobre el personaje.
-- Sesgos conocidos: al entrenarse con un dataset específico, puede reproducir sesgos de representación en proporciones corporales, estilo de dibujo o paleta de colores.
-- Riesgo de alucinación visual: puede generar anatomías incorrectas, dedos extra, artefactos en el rostro o floración excesiva, especialmente a intensidades superiores a 0.8 o sin un prompt negativo adecuado.
-- Limitaciones de contexto: no aplica un contexto de texto, pero el LoRA puede perder consistencia si se usa con modelos base distintos a la familia Illustrious o NoobAI.
-- Idioma: los prompts deben formularse en inglés para obtener los mejores resultados; la documentación está en inglés y chino, pero el modelo no procesa lenguaje natural.
-- Caveats para producción: requiere ajustar la intensidad (0.8 recomendada), el sampler y los pasos. El uso de ADetailer en el rostro puede derivar la identidad si no se refuerza el trigger `chika_fujiwara` junto con los rasgos faciales.
-- No se especifican el número de parámetros del LoRA ni el consumo exacto de VRAM, lo que dificulta el dimensionamiento preciso de infraestructura.
+
+- Es un derivado hecho por fans: los derechos del personaje y de la obra original pertenecen a sus titulares; no es un producto oficial.
+- La licencia CreativeML OpenRAIL-M impone restricciones de uso (prohibicion de usos daninos y ciertas aplicaciones comerciales segun sus terminos); conviene revisarla antes de un uso comercial.
+- Riesgo de deriva de identidad si se usa ADetailer sin repetir los rasgos clave en el prompt facial.
+- A fuerza 1.0 aparecen artefactos como pelo oscuro extra o calcetines adicionales; el autor recomienda 0.8.
+- A fuerza 0.4 el color de la sudadera y del jersey escolar queda subexpuesto.
+- El repositorio mezcla dos familias de modelos (Illustrious y MOSS-Image); mezclar bases o prompts entre ellas produce resultados incorrectos.
+- Los prompts y captions estan en ingles; el soporte declarado de chino se refiere a la documentacion, no a la generacion.
+- No apto para tareas de texto, razonamiento, codigo ni agentes.
+- No se han publicado metricas objetivas de calidad ni de sesgo.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/abbuibuibui/ChikaFujiwara-Lora
 - Dataset de entrenamiento: https://huggingface.co/datasets/abbuibuibui/ChikaFujiwara-Dataset
 - README en chino: https://huggingface.co/abbuibuibui/ChikaFujiwara-Lora/blob/main/README_zh.md
-- Evaluación horizontal completa (en chino): https://huggingface.co/abbuibuibui/ChikaFujiwara-Lora/blob/main/evaluation/横向测评记录.md
-- No se han encontrado papers, blogs o demos adicionales en la información proporcionada.
+- Registro de evaluacion (chino): https://huggingface.co/abbuibuibui/ChikaFujiwara-Lora/blob/main/evaluation/横向测评记录.md
+- Modelo base waiIllustriousSDXL v17: no disponible como enlace directo en la informacion proporcionada

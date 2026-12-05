@@ -2,74 +2,87 @@
 
 ## Resumen
 
-pastamouse es un reloj de envejecimiento transcriptómico (aging clock) desarrollado por el equipo de pyaging, que predice la edad biológica de ratones (*Mus musculus*) a partir de datos de expresión génica. Se trata de una adaptación del modelo humano "Pasta" (Salignon et al., 2025) mediante transferencia de ortólogos uno a uno, transformación de rangos e imputación mediana de los genes faltantes. El modelo es una regresión logística con regularización ridge, una técnica estadística clásica que, a diferencia de los grandes modelos de lenguaje o redes profundas, ofrece interpretabilidad y bajo coste computacional.
+pastamouse es un reloj transcriptómico de envejecimiento para ratón (Mus musculus) publicado en el ecosistema pyaging. No es un modelo de lenguaje ni un transformer generativo: es un modelo estadístico de regresión logística ridge entrenado sobre datos de expresión génica, transferido desde el reloj humano Pasta mediante mapeo uno a uno de ortólogos, transformación de rangos e imputación por mediana de los genes ausentes. Su salida es una diferencia de edad relativa escalada en años humanos, no la edad cronológica del ratón.
 
-Su relevancia radica en que permite trasladar a modelos murinos los hallazgos sobre determinantes químicos y genéticos del envejecimiento obtenidos en humanos, facilitando la investigación preclínica. Al ser multi-tejido, puede aplicarse a muestras de distintos órganos, lo que amplía su utilidad en estudios de intervenciones antienvejecimiento. El modelo está disponible bajo licencia BSD-3-Clause y se integra en la librería pyaging, que ofrece un catálogo de relojes de envejecimiento para análisis transcriptómicos.
+El modelo lo desarrolla el equipo de pyaging (autor de la ficha en Hugging Face: pyaging), con base en el trabajo de Salignon et al. (2026) publicado en Advanced Science, donde se presenta Pasta como un reloj transcriptómico versátil que mapea los determinantes químicos y genéticos del envejecimiento y el rejuvenecimiento. pastamouse es, por tanto, la aplicación en ratón de ese reloj humano, y su interés radica en permitir evaluar intervenciones de envejecimiento en modelos murinos con una métrica calibrada contra el espacio de edad humano.
 
-## Especificaciones tecnicas
+La relevancia actual es metodológica: los relojes transcriptómicos permiten cuantificar el efecto de fármacos, dietas o manipulaciones genéticas sobre la edad biológica a partir de perfiles de expresión (RNA-seq o microarray), y la transferencia por ortólogos facilita reutilizar un reloj humano validado en un organismo modelo sin reentrenar desde cero. El repositorio es de tamaño mínimo (0.0 GB) y se distribuye con licencia MIT para el software, aunque los pesos conservan los términos de los autores originales.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Regresión logística ridge (orthologue-transferred) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada tabular de expresión génica) |
-| Tipos de cuantizacion | no aplica (modelo estadístico, no red neuronal) |
-| Idiomas soportados | no aplica (datos biológicos) |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | no disponible (probablemente serializado por pyaging) |
+| Arquitectura | Regresión logística ridge con transferencia por ortólogos (no es una red neuronal) |
+| Parámetros totales | no disponible (coeficientes por gen; el número depende del conjunto de genes del reloj) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada: vector de expresión génica, no secuencia de texto) |
+| Tipos de cuantización | no disponible (no aplica cuantización de pesos en el sentido de LLM) |
+| Idiomas soportados | no aplica (modelo biológico, sin procesamiento de lenguaje) |
+| Licencia | MIT para el software pyaging; los pesos conservan los términos de los autores originales |
+| Formato de pesos | no disponible (empaquetado como recurso de pyaging; tamaño del repo 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-pastamouse es una regresión logística con regularización ridge (L2), entrenada originalmente en datos transcriptómicos humanos (modelo Pasta) y posteriormente transferida a ratón mediante el mapeo de ortólogos uno a uno entre ambas especies. El proceso incluye una transformación de rangos de los valores de expresión y la imputación de la mediana para los genes que no están presentes en el conjunto de datos de entrada. No se trata de un modelo de aprendizaje profundo ni de un transformer; es un modelo lineal regularizado que pondera la contribución de cada gen a la predicción de la edad.
+El modelo es una regresión logística ridge aplicada sobre datos de transcriptómica. El procedimiento descrito en la model card es una transferencia de dominio: se parte del reloj humano Pasta, se mapean los genes humanos a sus ortólogos uno a uno en ratón, se aplica una transformación de rangos a la expresión y se imputan por mediana los genes que no tienen ortólogo o no están presentes en los datos de destino. Sobre esa representación transformada, el modelo ridge produce una predicción de edad transcriptómica.
 
-El entrenamiento original del modelo Pasta se describe en el preprint de Salignon et al. (2025), donde se utilizó una amplia colección de muestras transcriptómicas humanas para mapear los determinantes químicos y genéticos del envejecimiento. La transferencia a ratón se basa en la conservación evolutiva de los genes implicados, asumiendo que los ortólogos tienen funciones similares. No se dispone de detalles sobre el número de genes utilizados ni el tamaño del dataset de entrenamiento en la información proporcionada.
+No se especifican en la información disponible el número de tokens, la composición del dataset de entrenamiento, el número de muestras murinas utilizadas para el ajuste ni si hubo etapas de validación cruzada o calibración adicional. Tampoco se detalla la innovación técnica más allá de la propia transferencia por ortólogos y la transformación de rangos, que son los elementos que hacen posible reutilizar el reloj humano en ratón. La escala de salida es explícitamente una diferencia de edad relativa en años humanos, lo que implica que el modelo no predice la edad cronológica del animal.
 
 ## Capacidades
 
-- Predicción de edad transcriptómica en ratones (*Mus musculus*) a partir de datos de expresión génica (microarrays o RNA-seq).
-- Funciona en múltiples tejidos (multi-tissue), lo que permite evaluar la edad biológica en distintos órganos.
-- Integración con la librería pyaging mediante la función `pya.pred.predict_age(adata, ["pastamouse"])`, que acepta objetos AnnData.
-- Capacidad de transferencia desde el modelo humano Pasta, lo que permite comparar relojes de envejecimiento entre especies.
-- No incluye capacidades de generación de texto, razonamiento, código, visión ni tool calling, ya que es un modelo puramente estadístico para datos tabulares.
+- Predicción de edad transcriptómica en ratón a partir de perfiles de expresión génica multi-tejido.
+- Transferencia de un reloj humano validado al espacio murino mediante mapeo de ortólogos uno a uno.
+- Manejo de genes ausentes mediante imputación por mediana, lo que permite aplicar el modelo a datasets con cobertura génica incompleta.
+- Robustez a diferencias de escala entre plataformas gracias a la transformación de rangos previa a la predicción.
+- Integración directa en el ecosistema pyaging mediante una única llamada (`pya.pred.predict_age`).
+- Salida interpretable como diferencia de edad relativa escalada en años humanos, útil para comparar condiciones experimentales.
+- No soporta tool calling, agentes, razonamiento multi-step, visión, audio ni capacidades multilingües; no es un modelo generativo.
 
 ## Casos de uso
 
-- Investigación en biología del envejecimiento: permite cuantificar la edad biológica de ratones en estudios longitudinales, correlacionándola con intervenciones dietéticas, farmacológicas o genéticas.
-- Evaluación de intervenciones antienvejecimiento: al ser multi-tejido, se puede medir el efecto de compuestos como la metformina o la rapamicina en la edad transcriptómica de distintos órganos.
-- Estudios de rejuvenecimiento: el modelo puede detectar cambios en la edad biológica tras terapias de reprogramación celular o trasplantes de factores sanguíneos.
-- Validación de modelos murinos de enfermedades relacionadas con la edad: permite comparar la edad transcriptómica de ratones knockout o transgénicos con la de controles sanos.
-- Análisis de heterogeneidad tisular: se puede aplicar a datos de expresión de diferentes tejidos para identificar cuáles envejecen más rápido o más lento bajo condiciones específicas.
-- Integración en pipelines de análisis bioinformático: al ser parte de pyaging, puede combinarse con otros relojes de envejecimiento para obtener una visión consensuada de la edad biológica en experimentos de alto rendimiento.
+- Evaluación de intervenciones farmacológicas en ratón: aplicar pastamouse a perfiles de expresión de animales tratados y controles para estimar si el compuesto rejuvenece o envejece el transcriptoma, usando la diferencia de edad relativa como métrica de efecto.
+- Estudios de restricción calórica y dietas: comparar la edad transcriptómica predicha entre cohortes con distintas dietas para cuantificar el efecto sobre el envejecimiento biológico en tejidos como hígado o músculo.
+- Modelos genéticos de envejecimiento acelerado: analizar ratones knockout o mutantes y determinar si su transcriptoma se desvía hacia una edad relativa mayor que la de los controles de la misma edad cronológica.
+- Reprogramación celular y rejuvenecimiento: medir el efecto de factores de Yamanaka o tratamientos epigenéticos sobre la edad transcriptómica de tejidos murinos, aprovechando la calibración contra el espacio de edad humano.
+- Integración en pipelines de pyaging: incorporar pastamouse junto a otros relojes del catálogo para análisis multi-reloj sobre el mismo objeto AnnData, facilitando comparaciones entre tejidos y especies.
+- Farmacología traslacional: usar la escala en años humanos de la salida para comparar el efecto observado en ratón con el esperado en humanos, como paso previo al diseño de ensayos clínicos.
+- Control de calidad en biobancos de expresión: detectar muestras murinas con edades transcriptómicas atípicas respecto a su edad cronológica, como indicador de artefactos técnicos o de envejecimiento acelerado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El modelo se describe en el preprint de Salignon et al. (2025), pero no se incluyen métricas de rendimiento (como correlación con edad cronológica, error absoluto medio, etc.) en la model card de Hugging Face.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Al ser una regresión logística con regularización ridge, el modelo es extremadamente ligero en comparación con redes neuronales. La inferencia se realiza en milisegundos en una CPU estándar.
-- No requiere GPU. Cualquier ordenador moderno puede ejecutar la predicción sin problemas.
-- La memoria RAM necesaria es mínima (menos de 100 MB para cargar los coeficientes del modelo).
-- El despliegue puede hacerse directamente en Python con la librería pyaging, sin necesidad de servidores de inferencia como vLLM o TGI.
-- Para datos de transcriptómica de gran tamaño (miles de muestras), el cuello de botella suele estar en el preprocesamiento de los datos de expresión, no en el modelo en sí.
+- Inferencia en CPU: el modelo es una regresión ridge sobre un vector de expresión, por lo que la predicción es prácticamente instantánea y no requiere GPU.
+- VRAM estimada: no aplica en el sentido de modelos generativos; el consumo depende del tamaño del objeto AnnData de entrada (matriz de expresión), no de los pesos del modelo.
+- GPU recomendadas: no necesarias; cualquier GPU disponible puede acelerar el preprocesado de matrices grandes, pero no el modelo en sí.
+- Cabe en cualquier equipo consumer: el repositorio ocupa 0.0 GB y los coeficientes de una regresión ridge son de tamaño despreciable.
+- Opciones de despliegue: el paquete pyaging (`pya.pred.predict_age(adata, ["pastamouse"])`); no aplican vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles de forma explícita; dominados por el preprocesado de la matriz de expresión (transformación de rangos e imputación) más que por la evaluación del modelo.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para comparar pastamouse con otros relojes de envejecimiento para ratón (como Horvath mouse clock, o los relojes de DNA metilación). La información proporcionada no incluye métricas de rendimiento ni detalles sobre el número de genes o tejidos cubiertos. Por tanto, no se puede establecer una comparativa cuantitativa fiable.
+| Modelo | Especie | Tipo | Salida | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| pastamouse | Mus musculus | Regresión logística ridge con transferencia por ortólogos | Diferencia de edad relativa en años humanos | MIT (software); pesos con términos de los autores | Hugging Face / pyaging |
+| Pasta (modelo humano original) | Homo sapiens | Reloj transcriptómico | Edad transcriptómica humana | Según autores originales | Referenciado en Salignon et al. (2026) |
+| Otros relojes del catálogo pyaging | Varias | Relojes de edad (transcriptómicos, epigenéticos) | Edad o diferencia de edad | Variable por reloj | Catálogo pyaging |
+
+No se dispone de datos de rendimiento comparativo entre pastamouse y otras alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo se basa en la transferencia de ortólogos desde humanos, por lo que su precisión depende de la conservación evolutiva de los genes implicados. Genes sin ortólogos claros o con funciones divergentes pueden afectar negativamente a la predicción.
-- La imputación de la mediana para genes faltantes introduce un sesgo potencial: si un gen relevante no se mide en el experimento, se sustituye por un valor promedio que puede no reflejar la expresión real.
-- La transformación de rangos asume una distribución uniforme de la expresión, lo que puede no ser adecuado para todos los tejidos o plataformas de medición.
-- No se especifican los tejidos concretos para los que el modelo ha sido validado; la etiqueta "multi-tissue" sugiere aplicabilidad amplia, pero sin datos de validación no se puede garantizar su fiabilidad en tejidos poco representados.
-- La licencia BSD-3-Clause permite uso comercial, pero se debe citar el trabajo original (Salignon et al., 2025) en publicaciones.
-- El modelo está pensado exclusivamente para datos de transcriptómica; no es aplicable a otros tipos de datos ómicos sin adaptación.
-- No se han publicado benchmarks ni métricas de error, por lo que se desconoce su precisión absoluta. Se recomienda validar el modelo en cada nuevo conjunto de datos antes de usarlo en contextos críticos.
+- La salida no es la edad cronológica del ratón: es una diferencia de edad relativa escalada en años humanos, y debe interpretarse como tal.
+- El modelo depende de la calidad del mapeo de ortólogos uno a uno; los genes sin ortólogo se imputan por mediana, lo que puede introducir sesgo en datasets con baja cobertura.
+- La transferencia desde un reloj humano implica que las diferencias fisiológicas entre especies no están modeladas explícitamente; la calibración en ratón puede ser imperfecta.
+- No se han publicado métricas de rendimiento (correlación con edad cronológica, error absoluto medio) en la información disponible, por lo que la fiabilidad cuantitativa no puede verificarse.
+- La licencia MIT cubre el software pyaging, pero los pesos conservan los términos de los autores originales; es necesario revisar esas condiciones antes de un uso comercial.
+- No es un modelo de lenguaje: no procesa texto, no soporta tool calling ni agentes, y no tiene capacidades multilingües.
+- Como todo reloj transcriptómico, es sensible al tejido, a la plataforma de medida y al protocolo de preprocesado; los resultados no son directamente comparables entre estudios sin controlar estos factores.
+- Riesgo de alucinación no aplica en el sentido habitual, pero sí existe riesgo de predicciones espurias si la entrada no sigue el preprocesado esperado (transformación de rangos e imputación por mediana).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/pyaging/pastamouse
-- Paper original (Pasta): Salignon, J. et al. Pasta, a versatile transcriptomic clock, maps the chemical and genetic determinants of aging and rejuvenation. bioRxiv 2025.06.04.657785 (2025). https://doi.org/10.1101/2025.06.04.657785
-- Documentación de pyaging: https://pyaging.readthedocs.io
+- Modelo en Hugging Face: https://huggingface.co/pyaging/pastamouse
+- Catálogo de relojes pyaging: https://pyaging.readthedocs.io
+- Publicación de referencia: Salignon, J., et al. (2026). Pasta, a versatile transcriptomic clock, maps the chemical and genetic determinants of aging and rejuvenation. Advanced Science, e76740. https://doi.org/10.1002/advs.76740

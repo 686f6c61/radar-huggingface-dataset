@@ -2,49 +2,54 @@
 
 ## Resumen
 
-`vits-bg_bg-cv` es un modelo de síntesis de voz (text-to-speech) en búlgaro, basado en la arquitectura VITS de Coqui, empaquetado en formato ONNX para su uso con la librería phoonnx. El modelo original procede del release v0.8.0 de Coqui TTS (`tts_models--bg--cv--vits.zip`) y ha sido convertido y republicado por Phoonnx para su integración en pipelines de TTS ligeros basados en ONNX Runtime.
+Phoonnx/vits-bg_bg-cv es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Coqui y empaquetado por Phoonnx para su libreria de inferencia ONNX. El modelo convierte texto en búlgaro (bg-BG) a audio, empleando una entrada basada en grafemas (caracteres del texto) en lugar de fonemas, lo que simplifica el front-end de procesamiento. El repositorio ocupa aproximadamente 0,1 GB y esta disponible bajo licencia BSD-3-Clause.
 
-El modelo está entrenado sobre el corpus Common Voice en búlgaro (`bg-BG`) y utiliza una entrada de texto a nivel de caracteres (graphemes), sin fonemización compleja: phoonnx entrega el texto a la librería `scriptconv`, que lo normaliza y lo convierte mediante un `GraphemePhonemizer`. Su relevancia actual radica en que cubre un idioma con poca oferta de TTS open source de calidad (el búlgaro) y lo hace con una licencia permisiva BSD-3-Clause, lo que facilita su uso comercial sin las restricciones habituales de otros modelos TTS.
+La relevancia de este modelo radica en su naturaleza ligera y su formato ONNX, que facilita el despliegue en entornos de produccion y en dispositivos con recursos limitados, ademas de su integracion con el ecosistema OVOS (Open Voice OS) mediante el plugin `ovos-tts-plugin-phoonnx`. Al estar empaquetado especificamente para la libreria phoonnx, el modelo puede ejecutarse tanto en Python como en asistentes de voz basados en OVOS.
 
-El repositorio es pequeño (0,1 GB) y contiene pesos ONNX, lo que lo hace desplegable incluso en entornos con recursos limitados. No es un modelo de gran escala ni un sistema neuronal moderno tipo diffusion o LLM-based TTS: es un VITS clásico, eficiente y determinista, adecuado para síntesis offline y para asistentes de voz embebidos.
+No se dispone de informacion publica sobre el numero de parametros, la longitud de contexto ni los detalles del dataset de entrenamiento mas alla de que proviene de Common Voice para el búlgaro. La model card se limita a documentar el uso y el front-end de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (Coqui TTS) |
+| Arquitectura | VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | búlgaro (`bg`, `bg-BG`) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (formato ONNX, cuantizacion no especificada) |
+| Idiomas soportados | búlgaro (bg-BG) |
 | Licencia | BSD-3-Clause |
 | Formato de pesos | ONNX |
+| Tamano del repositorio | 0,1 GB |
+| Entrada de texto | grafemas (caracteres del texto) |
+| Autor original | Coqui |
+| Empaquetador | Phoonnx |
 
 ## Arquitectura y entrenamiento
 
-VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) es una arquitectura end-to-end que combina un encoder de texto, un prior/acoplamiento variacional, un decoder generativo basado en normalizing flows y un discriminador adversarial entrenado con pérdidas GAN, además de una pérdida de reconstrucción sobre el espectrograma. El resultado es un modelo que genera formas de onda directamente a partir de texto, sin vocoder externo, con inferencia rápida y determinista.
+VITS es una arquitectura de sintesis de voz end-to-end que combina un encoder de texto, un prior variacional, un decoder generativo basado en flujos normalizadores y un discriminador adversarial para el entrenamiento. Este enfoque permite generar audio de forma directa a partir del texto sin necesidad de un vocoder externo, produciendo waveforms de forma condicional. La variante empaquetada aqui utiliza una entrada basada en grafemas, gestionada por `GraphemePhonemizer` de la libreria scriptconv, lo que evita la necesidad de un diccionario fonetico especifico para el búlgaro.
 
-Los detalles concretos de entrenamiento de este checkpoint (número de tokens, composición exacta del dataset, número de pasos, hiperparámetros, si hubo fine-tuning adicional) no están documentados en la model card. Lo único confirmado es que el modelo upstream proviene de Coqui y que el corpus asociado es Common Voice en búlgaro, según la tabla de licencias del propio autor. La conversión a ONNX y el empaquetado para phoonnx son el trabajo de Phoonnx; no se documentan cambios en los pesos ni reentrenamiento.
+El modelo original fue entrenado por Coqui y distribuido en la release v0.8.0 de su toolkit TTS. Segun la model card, los datos provienen de Common Voice para búlgaro (bg-BG), aunque no se especifica el numero de horas de audio, el numero de tokens ni si se aplicaron tecnicas de RLHF o DPO (no aplicables en TTS clasico). No se documentan innovaciones adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en búlgaro a partir de texto plano.
-- Entrada a nivel de caracteres (graphemes) mediante `GraphemePhonemizer` de `scriptconv`.
-- Generación directa de forma de onda (WAV) sin vocoder separado.
-- Integración con OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
-- Ejecución en Python vía `phoonnx.model_manager` y `voice.synthesize_wav`.
-- No se documentan capacidades de clonación de voz, control de estilo, multilingüismo, tool calling, agentes ni razonamiento; es un modelo TTS puro.
+- Sintesis de voz (text-to-speech) a partir de texto en búlgaro.
+- Generacion de audio en formato WAV mediante la API de phoonnx (`synthesize_wav`).
+- Procesamiento de texto basado en grafemas, sin necesidad de fonemizacion previa especifica.
+- Integracion con el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Ejecucion en formato ONNX, compatible con entornos Python y potencialmente con otros runtimes ONNX.
+- No soporta tool calling, function calling, agentes, vision, audio de entrada ni modo thinking (es un modelo TTS puro).
+- Capacidad multilingue limitada exclusivamente al búlgaro.
 
 ## Casos de uso
 
-- Asistentes de voz embebidos en OVOS: el modelo se selecciona en `mycroft.conf` mediante el plugin `ovos-tts-plugin-phoonnx` y sintetiza respuestas en búlgaro en local, sin depender de servicios cloud.
-- Síntesis offline en aplicaciones de escritorio: al distribuirse como ONNX de 0,1 GB, puede empaquetarse junto con la aplicación y ejecutarse en CPU sin conexión.
-- Lectura de textos en búlgaro para accesibilidad: conversión de documentos, artículos o notificaciones a audio para usuarios con discapacidad visual, con latencia baja por la naturaleza determinista de VITS.
-- Generación de audiolibros o locuciones automatizadas: producción por lotes de narraciones en búlgaro a partir de guiones de texto, usando `synthesize_wav` sobre ficheros WAV.
-- Prototipado de interfaces conversacionales en búlgaro: evaluación rápida de UX de voz antes de invertir en modelos TTS comerciales, gracias a la licencia BSD-3-Clause.
-- Integración en pipelines de CI/CD para pruebas de regresión de audio: al ser determinista y ligero, permite generar muestras de referencia y comparar salidas entre versiones.
-- Sistemas de anuncios públicos o kioscos en búlgaro: síntesis local de mensajes dinámicos en entornos con hardware modesto y sin conectividad garantizada.
+- Asistentes de voz en búlgaro sobre OVOS: el modelo se integra mediante el plugin `ovos-tts-plugin-phoonnx` y permite dotar de voz a asistentes locales configurando la voz `coqui/bg-cv-vits` en `mycroft.conf`.
+- Lectura de textos y articulos en búlgaro: sintesis de contenido textual a audio para aplicaciones de accesibilidad o consumo de contenido.
+- Sistemas de anuncios automatizados: generacion de mensajes de voz dinamicos en búlgaro para aplicaciones de domotica, transporte o comercio.
+- Prototipado rapido de interfaces de voz: al ser un modelo ligero (0,1 GB) en ONNX, permite iterar rapidamente en el desarrollo de productos de voz sin infraestructura pesada.
+- Generacion de audiolibros o podcasts automatizados en búlgaro: sintesis por lotes de texto largo mediante la API de phoonnx.
+- Integracion en pipelines de CI/CD para pruebas de voz: el formato ONNX y el reducido tamano facilitan su inclusion en entornos de integracion continua para validar funcionalidades de TTS.
+- Educacion y aprendizaje de idiomas: generacion de pronunciaciones en búlgaro para aplicaciones de aprendizaje.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +57,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; por el tamaño del repo (0,1 GB) y la arquitectura VITS, la huella de memoria es del orden de cientos de MB y cabe holgadamente en CPU.
-- GPU recomendadas: no se documentan; VITS es lo bastante ligero para ejecutarse en CPU y en GPUs consumer modestas, aunque no hay cifras oficiales de latencia o throughput.
-- Compatibilidad con consumer GPU: previsiblemente sí en cualquier GPU con unos pocos GB de VRAM, pero este dato no está confirmado en la información proporcionada.
-- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, y ONNX Runtime como backend subyacente. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a TTS).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible; el tamano del repositorio es de 0,1 GB, por lo que la huella de memoria es reducida.
+- GPU recomendadas: no disponible; al ser un modelo pequeno en ONNX, probablemente funciona en CPU y en GPUs consumer, pero no se especifica.
+- Cabe en GPU consumer: muy probablemente si, dado el reducido tamano, aunque no se confirma en la documentacion.
+- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, runtime ONNX.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idiomas | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| vits-bg_bg-cv (este) | VITS (Coqui) | búlgaro | BSD-3-Clause | ONNX | Hugging Face (Phoonnx) |
-| Coqui TTS `tts_models--bg--cv--vits` (upstream) | VITS (Coqui) | búlgaro | BSD-3-Clause | checkpoint PyTorch | GitHub releases de Coqui |
-| Otros VITS de la colección Phoonnx | VITS (Coqui) | varios idiomas | según checkpoint | ONNX | Hugging Face (Phoonnx) |
+| Modelo | Arquitectura | Idiomas | Contexto | Licencia | Formato | Tamano |
+|---|---|---|---|---|---|---|
+| Phoonnx/vits-bg_bg-cv | VITS | bg-BG | no disponible | BSD-3-Clause | ONNX | 0,1 GB |
+| Coqui TTS vits-bg-cv (upstream) | VITS | bg-BG | no disponible | BSD-3-Clause | PyTorch | no disponible |
+| Otros modelos VITS de Phoonnx | VITS | varios | no disponible | BSD-3-Clause | ONNX | variable |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos de rendimiento comparativo (MOS, latencia) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo monolingüe: solo búlgaro; no soporta otros idiomas ni code-switching.
-- Entrada a nivel de caracteres: la calidad puede degradarse con texto no normalizado, abreviaturas, números o símbolos no cubiertos por el `GraphemePhonemizer`.
-- Sin control de prosodia, emoción, estilo ni velocidad documentado.
-- Riesgo de artefactos y pronunciaciones incorrectas en palabras poco frecuentes o nombres propios, inherente a los modelos VITS entrenados sobre Common Voice.
-- Sesgos potenciales derivados del corpus Common Voice (dominio de voces y acentos presentes en el dataset); no se documenta análisis de sesgo.
-- Licencia BSD-3-Clause permisiva para uso comercial, pero conviene verificar las condiciones del corpus Common Voice subyacente y las notas de licencia del upstream antes de un despliegue en producción.
-- No se documentan garantías de calidad ni procesos de evaluación formales; uso en producción bajo responsabilidad del integrador.
-- El modelo está empaquetado para phoonnx; usarlo fuera de ese ecosistema requiere gestionar manualmente la entrada ONNX y el front-end de texto.
+- El modelo solo soporta búlgaro (bg-BG); no es multilingue.
+- Al ser un modelo TTS, no realiza razonamiento, codigo ni tool calling.
+- No se documentan sesgos especificos, pero al entrenarse con Common Voice puede heredar sesgos de representacion del corpus (genero, edad, acento).
+- Riesgo de alucinacion en el sentido de pronunciacion incorrecta o unnatural para palabras fuera del vocabulario o nombres propios.
+- La licencia BSD-3-Clause permite uso comercial, pero se recomienda verificar los terminos del dataset Common Voice subyacente.
+- No se especifican limitaciones de longitud de texto de entrada; la sintesis se realiza por frases.
+- El modelo depende de la libreria phoonnx (en estado pre-release, `pip install --pre phoonnx`), lo que puede implicar inestabilidad en produccion.
+- No hay informacion sobre calidad subjetiva (MOS) ni sobre robustez ante ruido o texto mal formateado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-bg_bg-cv
+- Hugging Face: https://huggingface.co/Phoonnx/vits-bg_bg-cv
 - Upstream (Coqui TTS v0.8.0): https://github.com/coqui-ai/TTS/releases/download/v0.8.0_models/tts_models--bg--cv--vits.zip
-- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
-- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
-- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

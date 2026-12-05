@@ -2,99 +2,96 @@
 
 ## Resumen
 
-chronos-bolt-small-coreai es una conversión del checkpoint amazon/chronos-bolt-small al formato propietario `.aimodel` de Apple Core AI, publicada por el usuario masahiroid. No se trata de un modelo nuevo ni de un fine-tuning: es un artefacto de conversión de pesos que preserva la semántica numérica del modelo original de Amazon para permitir su ejecución sobre el runtime Core AI en macOS. El modelo base es un transformer T5 de 48 millones de parámetros especializado en pronóstico de series temporales zero-shot, no en generación de texto.
+chronos-bolt-small-coreai es un checkpoint convertido del modelo de previsión de series temporales amazon/chronos-bolt-small, publicado por el usuario masahiroid. No se trata de un modelo de lenguaje: es un modelo de forecasting que genera 9 cuantiles (0,1 a 0,9) para un horizonte de 64 pasos futuros, con una ventana de contexto de hasta 2048 observaciones y sin tokenizador de texto. La conversión empaqueta los pesos originales en el formato `.aimodel` de Apple Core AI, permitiendo su ejecución en GPU bajo macOS.
 
-La relevancia del artefacto es de infraestructura: permite desplegar un modelo de forecasting sobre el stack de inferencia de Apple (Core AI, sucesor de Core ML) con paridad numérica verificada frente a la implementación de referencia en PyTorch. No incorpora entrenamiento adicional, certificación de seguridad ni licencia comercial nueva. El repo ocupa 0,2 GB y el checkpoint se distribuye en precisión F32 con forma de entrada fija `[1, 2048]`.
+El interés de esta ficha es acotado: es un artefacto de conversión reproducible, no un modelo nuevo. El autor mantiene explícitamente el baseline F32 (no es una cuantización de 4 bits), conserva la licencia apache-2.0 del modelo original y documenta un proceso de validación numérica frente a la implementación de referencia en PyTorch. El repositorio ocupa 0,2 GB y acumula 239 descargas.
 
-Conviene subrayar que este modelo no procesa lenguaje: no tiene tokenizador de texto y su salida son cuantiles de pronóstico, no tokens. Cualquier evaluación de capacidades lingüísticas, razonamiento o código es inaplicable.
+Su relevancia práctica reside en la integración con el stack de Apple: permite desplegar un modelo de series temporales en macOS mediante el runtime `coreai` sin depender de PyTorch en producción. Para cualquier otra plataforma existen las variantes MLX, Core ML y GGUF publicadas por el mismo autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer basado en T5 (familia Chronos-Bolt) |
-| Parametros totales | 48 M (según TSFM.ai para chronos-bolt-small) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | hasta 2048 observaciones (forma fija `[1, 2048]` en el export) |
-| Tipos de cuantizacion | F32 únicamente en este repo; no es una cuantización de 4 bits |
-| Idiomas soportados | no disponible (modelo sin tokenizador de texto; no aplica) |
-| Licencia | apache-2.0 (pesos); MIT para conversor y runtime |
-| Formato de pesos | `.aimodel` (Apple Core AI); existen variantes mlx, coreml y gguf en repos hermanos |
-| Horizonte de pronostico | 64 pasos futuros |
-| Cuantiles de salida | 9 (0,1 a 0,9) |
-| Tamano del repo | 0,2 GB |
+| Arquitectura | T5 (encoder-decoder), segun tag del repositorio; modelo de previsión de series temporales |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | hasta 2048 observaciones (forma de entrada fija `[1, 2048]` en el export Core AI) |
+| Tipos de cuantizacion | F32 (baseline, no es cuantizacion de 4 bits); otras variantes en MLX, Core ML y GGUF |
+| Idiomas soportados | no aplica (no tiene tokenizador de texto) |
+| Licencia | apache-2.0 (pesos); MIT para el codigo de conversion/runtime |
+| Formato de pesos | `.aimodel` (Apple Core AI); no es `.mlpackage` de Core ML |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Chronos-Bolt es un transformer de arquitectura T5 adaptado al pronóstico de series temporales. A diferencia de la primera generación Chronos, que tokenizaba los valores numéricos y generaba la predicción de forma autorregresiva, Chronos-Bolt produce directamente los cuantiles del horizonte futuro en un único paso, lo que reduce la latencia de inferencia de forma sustancial. La familia se entrena sobre grandes corpus de series temporales heterogéneas y se usa en modo zero-shot, sin ajuste específico por dominio.
+El modelo subyacente, amazon/chronos-bolt-small, es un transformer de tipo T5 adaptado a la previsión de series temporales. En lugar de generar texto, produce directamente una distribución predictiva: 9 cuantiles (0,1 a 0,9) para cada uno de los 64 pasos del horizonte. La entrada es una secuencia de observaciones numéricas de hasta 2048 posiciones, sin tokenización textual. La arquitectura "Bolt" de la familia Chronos se caracteriza por un enfoque de decodificación directa de cuantiles, más eficiente que la generación autorregresiva token a token de las primeras versiones de Chronos.
 
-Este repositorio concreto no aporta entrenamiento nuevo. Es una conversión del checkpoint de Amazon en la revisión `772f3d25d38aec6d914c8949dab4462e2d46f5d8`, con scripts de conversión incluidos y trazabilidad documentada en `provenance.json`. La validación numérica se realizó contra la implementación original en PyTorch sobre tres casos deterministas, con una diferencia absoluta máxima de 3,8146973e-06 y similitud coseno mínima de 1. Se trata de comprobaciones de paridad de conversión, no de benchmarks de calidad de tarea ni de latencia. El entorno de referencia emplea PyTorch 2.14.1, Transformers 4.57.3, coreai-torch 0.4.3 y coreai-core 1.0.0b3 sobre macOS 27.2.
+Este repositorio concreto no entrena nada: es una conversión del checkpoint original en la revisión `772f3d25d38aec6d914c8949dab4462e2d46f5d8`. El autor declara que no hay fine-tuning ni reemplazo de pesos, y que los derechos de autoría y licencia permanecen en los autores originales. La conversión se realizó con un entorno fijado (PyTorch 2.14.1, Transformers 4.57.3, coreai-torch 0.4.3) y se incluyen los scripts para reproducirla.
 
 ## Capacidades
 
-- Pronóstico de series temporales univariadas en modo zero-shot, sin entrenamiento específico por serie.
-- Salida probabilística mediante 9 cuantiles (0,1 a 0,9) sobre un horizonte de 64 pasos.
-- Manejo de contextos de hasta 2048 observaciones; las entradas cortas pueden rellenarse por la izquierda con NaN en los exports fijos de Apple.
-- Tolerancia a observaciones faltantes en la serie de entrada, según los casos de validación documentados.
-- Ejecución en GPU sobre macOS mediante el runtime Core AI, con especialización por unidad de cómputo.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto.
-- No dispone de capacidades multimodales, visión, audio ni modo de razonamiento extendido.
+- Previsión de series temporales univariadas con salida probabilística de 9 cuantiles (0,1 a 0,9).
+- Horizonte de predicción fijo de 64 pasos futuros.
+- Contexto de hasta 2048 observaciones históricas.
+- Manejo de series con observaciones faltantes (los tests de validación incluyen un caso con huecos, rellenables con NaN en el padding izquierdo).
+- Ejecución en GPU bajo macOS mediante el runtime `coreai` (probado con `coreai-core==1.0.0b3` en macOS 27.2).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
+- No soporta visión ni audio.
 
 ## Casos de uso
 
-- Pronóstico de demanda energética: el modelo puede generar curvas de carga horaria a 64 pasos con intervalos de incertidumbre a partir de las 2048 observaciones previas, útil para planificación de capacidad en mercados eléctricos.
-- Predicción de precios en mercados mayoristas: con los cuantiles 0,1 y 0,9 se obtienen bandas de riesgo directamente consumibles por sistemas de decisión, sin necesidad de calibración específica por mercado.
-- Monitorización de métricas de infraestructura: forecasting de latencia, throughput o uso de CPU en pipelines de observabilidad, aprovechando el contexto largo para capturar estacionalidades diarias y semanales.
-- Planificación de inventario y demanda minorista: pronóstico de ventas por referencia a horizonte corto, con cuantiles que permiten fijar stocks de seguridad diferenciados por nivel de servicio.
-- Detección de anomalías por residuo: comparar la observación real con la banda de cuantiles predicha para señalar desviaciones significativas en telemetría industrial o financiera.
-- Aplicaciones locales en macOS: al ejecutarse sobre Core AI en GPU de Apple Silicon, encaja en herramientas de escritorio que requieren inferencia sin conexión y sin enviar datos de series a servicios externos.
-- Prototipado rápido de baselines: su tamaño de 48 M y su naturaleza zero-shot lo hacen adecuado como referencia inicial antes de invertir en modelos específicos por dominio.
+- Previsión de demanda en macOS: integrar el modelo en una aplicación nativa para estimar ventas o consumo de las próximas 64 unidades temporales a partir de hasta 2048 observaciones históricas, aprovechando la ejecución en GPU local.
+- Monitorización de métricas de infraestructura: predecir la evolución de latencia, CPU o tráfico con bandas de incertidumbre derivadas de los cuantiles 0,1 y 0,9, útil para alertas tempranas.
+- Planificación financiera a corto plazo: generar intervalos de predicción para series de precios o volúmenes, donde la salida cuantílica permite cuantificar el riesgo mejor que una predicción puntual.
+- Predicción de series industriales con datos incompletos: el soporte de NaN en la entrada permite alimentar sensores con lecturas faltantes sin imputación manual previa.
+- Prototipado rápido en el ecosistema Apple: validar un pipeline de forecasting en un Mac con GPU antes de escalar a infraestructura mayor, gracias a la paridad numérica documentada frente a PyTorch.
+- Investigación reproducible: usar los scripts de conversión incluidos para estudiar el proceso de exportación de modelos T5 a Core AI o para comparar la variante F32 con las versiones MLX, Core ML y GGUF del mismo autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas de paridad numérica de la conversión (diferencia absoluta máxima de 3,8146973e-06 y similitud coseno mínima de 1 sobre tres casos deterministas), que no constituyen una evaluación de calidad de pronóstico ni de latencia.
+No se han publicado resultados de benchmarks de calidad de tarea en la informacion disponible. El autor solo documenta una validación de paridad numérica frente a la implementación original en PyTorch sobre 3 casos deterministas (tendencia más sinusoide, serie constante y serie con observaciones faltantes):
+
+| Metrica | Valor |
+|---|---|
+| Diferencia absoluta maxima de salida | 3,8146973e-06 |
+| Similitud coseno minima | 1 |
+| Casos evaluados | 3 |
+
+El propio autor advierte que estas son comprobaciones de paridad de conversión, no un benchmark de calidad ni de latencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; con 48 M de parámetros en F32 el peso de los pesos ronda los 0,2 GB, por lo que el consumo adicional corresponde a activaciones y al contexto fijo de 2048 posiciones.
-- GPU recomendadas: el artefacto está validado para ejecución en GPU sobre macOS 27.2 mediante Core AI; no se documentan GPU NVIDIA ni AMD para este formato.
-- Cabe en Apple Silicon consumer: sí, por tamaño; el repo no detalla modelos de chip concretos ni mínimos de memoria unificada.
-- Despliegue: exclusivamente mediante el runtime Core AI (`coreai-core==1.0.0b3` probado). No es un `.mlpackage` de Core ML y no se carga con vLLM, llama.cpp, Ollama ni TGI.
-- Formatos alternativos del mismo autor: MLX, Core ML y GGUF, publicados en repos separados, para quienes necesiten otros runtimes.
-- Latencia y throughput: no disponibles; la model card indica explícitamente que la validación realizada no es un benchmark de latencia.
+- VRAM estimada: no disponible; el repositorio pesa 0,2 GB en F32, por lo que la huella de memoria es reducida.
+- Plataforma probada: GPU bajo macOS 27.2 con el runtime `coreai-core==1.0.0b3`. No hay datos de ejecución en GPU NVIDIA, AMD ni en hardware móvil.
+- No se especifican modelos de GPU concretos (A100, H100, RTX 4090, etc.) en la información disponible.
+- Despliegue: exclusivamente mediante el runtime de Apple Core AI (`AIModel.load` con `SpecializationOptions` y `ComputeUnitKind.gpu()`). Para otras plataformas existen las variantes MLX, Core ML y GGUF del mismo autor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Horizonte | Formato | Licencia | Notas |
-|---|---|---|---|---|---|---|
-| chronos-bolt-small-coreai (este) | 48 M | 2048 obs. | 64 pasos, 9 cuantiles | `.aimodel` (Core AI) | apache-2.0 | Conversión F32 para macOS; sin entrenamiento nuevo |
-| amazon/chronos-bolt-small | 48 M | 2048 obs. | 64 pasos, 9 cuantiles | safetensors (PyTorch) | apache-2.0 | Checkpoint de referencia de Amazon |
-| chronos-bolt-small-mlx / -coreml / -gguf | 48 M | 2048 obs. | 64 pasos, 9 cuantiles | MLX, Core ML, GGUF | apache-2.0 | Mismas conversiones del mismo autor para otros runtimes |
-| Chronos original (T5) | no disponible | no disponible | autorregresivo | safetensors | apache-2.0 | Generación autorregresiva, mayor latencia que Bolt según la documentación de la familia |
+| Modelo | Parametros | Contexto | Horizonte | Formato | Licencia |
+|---|---|---|---|---|---|
+| chronos-bolt-small-coreai (este) | no disponible | 2048 observaciones | 64 pasos, 9 cuantiles | `.aimodel` (Core AI) | apache-2.0 |
+| masahiroid/chronos-bolt-small-mlx | no disponible | contexto original maximo | 64 pasos, 9 cuantiles | MLX | apache-2.0 |
+| masahiroid/chronos-bolt-small-coreml | no disponible | 2048 observaciones | 64 pasos, 9 cuantiles | `.mlpackage` (Core ML) | apache-2.0 |
+| masahiroid/chronos-bolt-small-gguf | no disponible | contexto original maximo | 64 pasos, 9 cuantiles | GGUF | apache-2.0 |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+Las cuatro variantes comparten pesos de origen y difieren únicamente en el formato de exportación y el runtime de destino. No se dispone de datos de rendimiento comparativo entre ellas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: carece de tokenizador de texto y no puede usarse para generación, razonamiento, código ni diálogo.
-- El export fija la forma de entrada en `[1, 2048]`; las series más cortas requieren relleno por la izquierda con NaN y las más largas deben truncarse.
-- El horizonte está fijado en 64 pasos; no es configurable en este artefacto.
-- Solo se distribuye en F32; no debe interpretarse como una cuantización de 4 bits pese a las etiquetas de conversión.
-- La validación se limita a tres casos deterministas de paridad numérica; no hay evidencia publicada de calidad de pronóstico ni de latencia en este repo.
-- Compatibilidad de versiones no garantizada fuera del entorno probado (coreai-core 1.0.0b3, macOS 27.2, Python 3.14 para la validación).
-- Riesgo de alucinación no aplicable en el sentido lingüístico, pero sí de pronósticos poco fiables fuera de la distribución de las series de entrenamiento del modelo base.
-- Sesgos: no documentados en la información disponible; el modelo base puede reflejar los sesgos de su corpus de series temporales.
-- Licencia apache-2.0 para los pesos, con términos upstream en `LICENSE`; el conversor y el runtime son MIT. No se implica certificación de seguridad ni licencia comercial adicional.
-- El autor original del modelo base conserva la atribución y los derechos de licencia; este repo es una conversión de terceros con 0 descargas y 0 likes en el momento de la consulta.
+- No es un modelo de lenguaje: no genera texto, no responde preguntas y no admite instrucciones en lenguaje natural.
+- El export Core AI tiene forma de entrada fija `[1, 2048]` y batch 1; las series más cortas deben rellenarse por la izquierda con NaN.
+- El horizonte queda fijado en 64 pasos; no es configurable en esta variante.
+- La validación cubre solo 3 casos sintéticos; no hay evidencia publicada sobre calidad en dominios reales (finanzas, energía, retail).
+- Versionado estricto: el autor no garantiza compatibilidad fuera del entorno probado (macOS 27.2, `coreai-core==1.0.0b3`, Python 3.14 para la validación).
+- Licencia apache-2.0 en los pesos, con los términos upstream en `LICENSE`; el código de conversión es MIT. No se implica certificación de seguridad ni licencia comercial adicional.
+- El repositorio no incluye fine-tuning ni entrenamiento nuevo; cualquier mejora de calidad debe buscarse en el modelo original de Amazon.
+- Riesgo de alucinación en el sentido de predicciones mal calibradas fuera de la distribución de entrenamiento del modelo original; no hay métricas publicadas que lo cuantifiquen.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/masahiroid/chronos-bolt-small-coreai
-- Modelo base en Hugging Face: https://huggingface.co/amazon/chronos-bolt-small
+- Hugging Face: https://huggingface.co/masahiroid/chronos-bolt-small-coreai
+- Modelo base: https://huggingface.co/amazon/chronos-bolt-small/tree/772f3d25d38aec6d914c8949dab4462e2d46f5d8
 - Variante MLX: https://huggingface.co/masahiroid/chronos-bolt-small-mlx
 - Variante Core ML: https://huggingface.co/masahiroid/chronos-bolt-small-coreml
 - Variante GGUF: https://huggingface.co/masahiroid/chronos-bolt-small-gguf
-- Ficha de Chronos-Bolt Small en TSFM.ai: https://tsfm.ai/models/amazon/chronos-bolt-small
-- Ficha en The Applied: https://theapplied.co/models/amazon-chronos-bolt-small
-- Sitio de la familia Chronos: https://chronos-ts.ai/
-- Resumen técnico de Chronos-Bolt en Emergent Mind: https://www.emergentmind.com/topics/chronos-bolt

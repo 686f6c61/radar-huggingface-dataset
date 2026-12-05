@@ -2,96 +2,90 @@
 
 ## Resumen
 
-GLM-5.3-Flash-Uncensored-MLX es una versión "abliterated" (sin las capas de rechazo alineadas) del modelo zai-org/GLM-5.3-Flash, convertida a formato MLX de 4 bits por el usuario orcarouter para su ejecución en Apple Silicon. Se trata de un modelo de lenguaje y visión con arquitectura Mixture-of-Experts (tag `moe`), orientado a conversación, razonamiento, function calling y red-teaming. El repositorio ocupa 780,7 GB y declara 341.119.860.542 parámetros totales en los pesos safetensors.
+GLM-5.3-Flash-Uncensored-MLX es una versión "abliterated" (sin censura) y cuantizada a 4 bits para Apple Silicon del modelo zai-org/GLM-5.3-Flash, publicada por el usuario orcarouter. Se distribuye en formato MLX, la librería de Apple para ejecutar modelos de aprendizaje automático de forma nativa en chips M-series, lo que la orienta a inferencia local en Mac. El modelo base es un transformer de tipo mezcla de expertos (MoE) con capacidades de visión y lenguaje, function calling y razonamiento, según las etiquetas del repositorio.
 
-El modelo base pertenece a la familia GLM-5 de Zhipu AI (zai-org) y su nombre interno en los tags es `glm5_next`, con soporte declarado de Multi-Token Prediction (MTP) y modalidad image-text-to-text. La variante publicada aquí elimina los mecanismos de rechazo mediante técnicas de abliteration, lo que la hace atractiva para investigación en seguridad, pruebas de robustez y generación de contenido sin filtros, pero también la convierte en una opción inadecuada para despliegues de producción orientados al público general.
+La relevancia de esta ficha es doble: por un lado, documenta un modelo de gran escala (341.119.860.542 parámetros totales según los safetensors) adaptado a hardware de consumo de Apple; por otro, su carácter "uncensored" y su orientación declarada a red teaming lo convierten en una herramienta de investigación en seguridad y evaluación de riesgos, no en un modelo para despliegues de producción convencionales. El repositorio está restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga.
 
-La relevancia de esta ficha radica en que combina tres elementos poco habituales: un modelo frontera de gran escala (341B parámetros totales), una cuantización agresiva a 4 bits para hardware Apple, y una licencia MIT sobre una obra derivada de un modelo restringido. El acceso está limitado (gated) en Hugging Face y requiere aceptar condiciones, lo que condiciona su distribución y uso comercial.
+La información pública disponible es limitada: no se han publicado detalles sobre la composición del dataset de entrenamiento, el proceso de abliteración ni resultados de benchmarks. Los datos de arquitectura, contexto y cuantización que se recogen a continuación proceden de las etiquetas y metadatos del repositorio, y se indica explícitamente "no disponible" cuando no hay información verificable.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), transformer con capacidades de visión y Multi-Token Prediction (MTP) |
-| Parámetros totales | 341.119.860.542 (341,1 B) |
-| Parámetros activos | no disponible |
+| Arquitectura | Transformer con mezcla de expertos (MoE), vision-language, con multi-token prediction (etiqueta "mtp") |
+| Parametros totales | 341.119.860.542 (según safetensors) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | 4 bits (MLX), safetensors cuantizados |
+| Tipos de cuantizacion | 4 bits (MLX); no se documentan otras variantes |
 | Idiomas soportados | inglés (en), chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (MLX, 4 bits) |
-| Modalidad | image-text-to-text (visión-lenguaje) |
-| Modelo base | zai-org/GLM-5.3-Flash |
-| Acceso | restringido (gated) |
-| Tamaño del repositorio | 780,7 GB |
-| Descargas / likes | 233 / 58 |
-| Fecha de creación | 2026-08-31 |
-| Última actualización | 2026-10-27 |
+| Formato de pesos | safetensors en formato MLX (librería mlx); no se distribuye GGUF |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la configuración interna de la arquitectura más allá de las etiquetas del repositorio. Se sabe que se trata de un modelo Mixture-of-Experts (`moe`) con 341,1 mil millones de parámetros totales, capacidades de visión-lenguaje (`vision-language`, pipeline `image-text-to-text`) y soporte de Multi-Token Prediction (`mtp`), técnica que permite predecir varios tokens por paso de decodificación y que suele emplearse para acelerar la inferencia o como objetivo auxiliar de entrenamiento. El tag `glm5_next` sugiere que el modelo base pertenece a una generación posterior de la familia GLM-5.
+El modelo base GLM-5.3-Flash es un transformer de mezcla de expertos (MoE) con capacidad de procesamiento de imagen y texto (pipeline image-text-to-text), según los metadatos del repositorio. Las etiquetas indican también soporte de "mtp" (multi-token prediction), una técnica de decodificación que predice varios tokens por paso para aumentar el throughput, y de function calling y razonamiento. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base empleó RLHF, DPO u otras etapas de alineación.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron fases de RLHF, DPO u otras técnicas de alineación en el modelo base. La variante publicada aquí ha sido sometida a un proceso de abliteration que elimina o neutraliza las direcciones de activación asociadas al rechazo, y posteriormente cuantizada a 4 bits en formato MLX para su ejecución en Apple Silicon. No se especifican los detalles del proceso de cuantización (grupo de escala, calibración, etc.).
+Sobre la variante publicada por orcarouter: se trata de una versión "abliterated" (ablación de las direcciones de rechazo en el espacio de activaciones, técnica habitual para eliminar la censura de un modelo alineado) y cuantizada a 4 bits con la librería MLX de Apple. No se documenta el procedimiento exacto de abliteración, el número de capas afectadas ni el impacto medido sobre las capacidades del modelo base. El tamaño del repositorio (780,7 GB) es coherente con pesos de gran escala en precisión mixta, aunque la etiqueta indica cuantización de 4 bits; no se especifica la distribución exacta de bits por tensor.
 
 ## Capacidades
 
 - Generación de texto conversacional multi-turno en inglés y chino.
-- Razonamiento (tag `reasoning`) y resolución de problemas de varios pasos.
-- Comprensión de imágenes y texto combinados (image-text-to-text), con capacidad de responder preguntas sobre contenido visual.
-- Function calling / tool calling (tag `function-calling`), lo que permite integrarlo en pipelines de agentes.
-- Multi-Token Prediction (MTP) como mecanismo de aceleración de decodificación.
-- Comportamiento sin filtros de rechazo (abliterated/uncensored), orientado a red-teaming y pruebas de seguridad (tags `ai-red-team`, `red-teaming`).
-- Ejecución nativa en Apple Silicon mediante la librería MLX.
-- Capacidades multilingües limitadas a inglés y chino según los metadatos; no se declaran otros idiomas.
+- Procesamiento de imagen y texto (image-text-to-text): entrada de imágenes junto con instrucciones textuales.
+- Razonamiento y resolución de problemas de varios pasos (etiqueta "reasoning").
+- Function calling / tool calling para integración en pipelines con herramientas externas.
+- Capacidades de agente y razonamiento multi-paso, según las etiquetas del repositorio.
+- Decodificación con multi-token prediction (MTP) para mejorar el throughput.
+- Modo sin censura ("uncensored"): el modelo no aplica los rechazos típicos del modelo base, lo que lo hace adecuado para investigación en seguridad y red teaming.
+- Ejecución local en Apple Silicon mediante MLX.
 
 ## Casos de uso
 
-- Red-teaming y evaluación de seguridad: el modelo, al carecer de capas de rechazo, permite generar respuestas que un modelo alineado bloquearía, lo que resulta útil para construir conjuntos de pruebas adversarias y medir la robustez de clasificadores o filtros de contenido.
-- Investigación en abliteration: sirve como caso de estudio para analizar qué capacidades se degradan y cuáles se preservan tras eliminar las direcciones de rechazo en un MoE de gran escala.
-- Asistencia conversacional local en Mac: con cuantización 4 bits y MLX, puede desplegarse en equipos Apple Silicon de gama alta para prototipos de chat privados sin conexión a servicios en la nube.
-- Análisis de documentos con imágenes: al aceptar entrada image-text-to-text, permite extraer información de capturas, diagramas o documentos escaneados y responder preguntas sobre ellos en inglés o chino.
-- Automatización de tareas con function calling: integrable en agentes que invocan APIs externas, con la salvedad de que el comportamiento sin filtros exige validación adicional de las salidas antes de ejecutar acciones.
-- Generación de contenido creativo sin restricciones temáticas: útil en entornos controlados de escritura, guionización o prototipado donde se necesita explorar ideas que los modelos alineados rechazan por defecto.
-- Evaluación comparativa de cuantizaciones: al existir en formato MLX 4 bits, permite medir la pérdida de calidad frente al modelo base en tareas de razonamiento y visión.
+- Red teaming y evaluación de seguridad: el modelo, al carecer de los filtros de rechazo del base, permite generar respuestas que un modelo alineado bloquearía, lo que resulta útil para construir conjuntos de pruebas adversarias y medir la robustez de clasificadores y guardarraíles.
+- Investigación sobre alineación y abliteración: comparar las respuestas del modelo base y de esta variante sobre el mismo conjunto de prompts permite estudiar qué capacidades se degradan o se preservan tras la ablación.
+- Prototipado local en Mac: desarrolladores con Apple Silicon pueden probar un modelo de gran escala cuantizado a 4 bits sin depender de la nube, útil para experimentos de razonamiento y visión en local.
+- Análisis de documentos con imágenes: al aceptar entrada image-text-to-text, puede emplearse para extraer información de capturas, diagramas o documentos escaneados en flujos de investigación internos.
+- Generación de código y automatización con herramientas: el soporte de function calling permite integrarlo en prototipos de agentes que invocan APIs o scripts, siempre en entornos controlados.
+- Generación de datos sintéticos para entrenamiento: en investigación, puede producir corpus en inglés y chino para tareas de destilación o aumento de datos, con revisión humana posterior.
+- Experimentos de throughput con MTP: evaluar en hardware Apple la ganancia de la predicción multi-token frente a la decodificación autoregresiva estándar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio completo ocupa 780,7 GB, aunque la cuantización 4 bits reduce el peso efectivo de los pesos; el tamaño exacto de los archivos cuantizados no se detalla en la información proporcionada.
-- VRAM/unified memory estimada: no disponible con precisión; un modelo MoE de 341B parámetros en 4 bits requiere del orden de cientos de gigabytes de memoria unificada, lo que en la práctica limita su ejecución a equipos Apple Silicon con memoria muy alta (Mac Studio con 192 GB o superior, o configuraciones con memoria ampliada), sin que se confirme que quepa íntegramente en dichas configuraciones.
-- GPU recomendadas: el formato MLX está diseñado para Apple Silicon (series M1/M2/M3/M4 y variantes Pro, Max y Ultra); no es compatible de forma nativa con CUDA.
-- No cabe en GPU de consumo convencionales (RTX 4090 con 24 GB) ni en la mayoría de equipos Apple Silicon de gama de entrada.
-- Opciones de despliegue: MLX (librería `mlx`), con posibles adaptaciones a `mlx-lm` para texto; no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM/unified memory estimada: con 341.119.860.542 parámetros y cuantización de 4 bits, el peso teórico ronda los 170 GB, a los que hay que sumar caché KV y overhead de ejecución; el repositorio ocupa 780,7 GB, por lo que se recomienda verificar el tamaño real de los shards antes de descargar.
+- Hardware objetivo: Apple Silicon con memoria unificada. Un Mac Studio con 192 GB o superior es el escenario realista; los equipos con 64-128 GB probablemente no puedan cargar el modelo completo.
+- GPU NVIDIA: no es el objetivo de esta variante (formato MLX); para CUDA habría que recurrir a otras cuantizaciones del modelo base, no disponibles en este repositorio.
+- Cabe en GPU de consumo: no con la información disponible; el tamaño excede la memoria de una RTX 4090 (24 GB) por un amplio margen.
+- Opciones de despliegue: MLX (librería mlx) y mlx-lm para inferencia local en macOS; no se distribuyen pesos GGUF para llama.cpp u Ollama, ni se documenta compatibilidad con vLLM o TGI.
+- Latencia y throughput: no disponibles; dependerán del chip M-series concreto y del ancho de banda de memoria unificado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
+| Modelo | Parámetros totales | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| GLM-5.3-Flash-Uncensored-MLX (este) | 341,1 B (MoE) | no disponible | texto + visión | MIT (derivada, acceso gated) | Hugging Face, gated |
-| zai-org/GLM-5.3-Flash (base) | no disponible | no disponible | texto + visión | no disponible en la información | Hugging Face |
-| Alternativas de la familia GLM-5 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| GLM-5.3-Flash-Uncensored-MLX (esta ficha) | 341,1 B | no disponible | MIT | MLX safetensors 4 bits | Gated en Hugging Face |
+| zai-org/GLM-5.3-Flash (base) | no disponible en la información | no disponible | no disponible | no disponible | Hugging Face |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para comparar parámetros, contexto o rendimiento con alternativas concretas de la misma categoría. La comparación más directa es con el modelo base zai-org/GLM-5.3-Flash, del que esta versión deriva mediante abliteration y cuantización 4 bits MLX.
+No se dispone de datos verificables sobre modelos comparables de la misma categoría (MoE vision-language de gran escala en formato MLX) en la información proporcionada, por lo que la comparativa cuantitativa queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: la eliminación de las capas de rechazo implica que puede generar contenido dañino, ilegal o éticamente problemático sin advertencia; no es apto para aplicaciones de cara al público sin moderación externa.
-- Sesgos: al no disponer de información sobre el dataset de entrenamiento, no es posible caracterizar los sesgos; se heredan los del modelo base, que no se documentan aquí.
-- Riesgo de alucinación: no cuantificado en la información disponible; la cuantización a 4 bits puede incrementar la degradación en tareas de razonamiento y matemáticas.
-- Idiomas: solo se declaran inglés y chino; el rendimiento en castellano no está garantizado y probablemente sea inferior.
-- Licencia: aunque el repositorio declara MIT, se trata de una obra derivada de un modelo base cuyo acceso está restringido y cuyas condiciones de uso deben respetarse; la licencia MIT del derivado no exime de las obligaciones del modelo original.
-- Acceso gated: requiere aceptar condiciones en Hugging Face, lo que puede limitar la redistribución y el uso automatizado.
-- Compatibilidad: formato MLX exclusivo para Apple Silicon; no ejecutable en CUDA sin reconversión.
-- Longitud de contexto y parámetros activos no disponibles, lo que impide estimar costes de inferencia y planificar despliegues con precisión.
-- El tamaño del repositorio (780,7 GB) y la ausencia de benchmarks publicados dificultan la validación previa a su adopción en producción.
+- Modelo sin censura: la abliteración elimina los rechazos del modelo base, por lo que puede generar contenido dañino, ilegal o inexacto sin filtros; no debe exponerse a usuarios finales sin guardarraíles externos.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; como todo modelo generativo de gran escala, puede inventar hechos, citas o código.
+- Idiomas: solo se declaran inglés y chino; el rendimiento en castellano no está documentado y probablemente sea inferior.
+- Licencia MIT: permite uso comercial, pero el modelo base y los datos de entrenamiento pueden estar sujetos a condiciones adicionales no reflejadas en la etiqueta; conviene revisar la licencia del modelo base antes de un despliegue comercial.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face; la descarga de 780,7 GB exige almacenamiento y ancho de banda considerables.
+- Formato específico: los pesos MLX no son portables a CUDA ni a otras herramientas de inferencia sin conversión, y no se documenta el proceso de conversión.
+- Sin benchmarks: no hay datos publicados que permitan estimar la degradación de capacidades causada por la cuantización a 4 bits ni por la abliteración.
+- Uso previsto: las etiquetas lo orientan a red teaming e investigación en seguridad; no está validado para producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/orcarouter/GLM-5.3-Flash-Uncensored-MLX
+- Modelo en Hugging Face: https://huggingface.co/orcarouter/GLM-5.3-Flash-Uncensored-MLX
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.
+- OrcaRouter (sitio principal): https://www.orcarouter.ai/
+- Documentación de OrcaRouter: https://docs.orcarouter.ai/introduction
+- Playground de OrcaRouter: https://www.orcarouter.ai/playground

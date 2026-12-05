@@ -2,105 +2,107 @@
 
 ## Resumen
 
-Vaprix-Cyber es un modelo de lenguaje especializado en ciberseguridad ofensiva y defensiva, publicado por Vaprix-Ai (SecureMID-Solutions) bajo licencia Apache 2.0. Está afinado para tres tareas concretas: análisis autónomo de vulnerabilidades, validación determinista de pruebas de concepto (PoC) y síntesis de parches en forma de *unified diff* verificados sintácticamente sobre el AST. El modelo se presenta como alternativa a los LLM genéricos, que según el autor alucinan exploits no funcionales o rechazan el análisis de seguridad defensiva.
+Vaprix-Cyber es un modelo de lenguaje especializado en ciberseguridad ofensiva y defensiva, publicado por Vaprix-Ai (SecureMID Solutions) bajo licencia Apache 2.0. Se presenta como un ajuste fino orientado a tres tareas concretas: análisis autónomo de vulnerabilidades, validación determinista de pruebas de concepto (PoC) y síntesis de parches a nivel de AST (árbol de sintaxis abstracta) listos para aplicar con `git apply`. El modelo se distribuye en formato GGUF y también como pesos safetensors, con 3.085.938.688 parámetros totales (aproximadamente 3,1 mil millones).
 
-El modelo tiene 3.085.938.688 parámetros (aproximadamente 3,1 mil millones) según los pesos en safetensors, lo que lo sitúa en la gama de modelos pequeños desplegables en hardware de consumo. El repositorio ocupa 1,9 GB, coherente con pesos en precisión reducida y una versión GGUF para Ollama. Los idiomas declarados se limitan al inglés.
+La propuesta de valor del autor es diferenciarse de los LLM genéricos, que según la model card tienden a alucinar exploits no funcionales o a rechazar análisis de seguridad defensiva. Vaprix-Cyber promete comandos `curl` ejecutables y diffs unificados sintácticamente válidos en Python, TypeScript, Go y Java, además de mapeo a CWE y puntuación CVSS v3.1. Incluye barreras de seguridad orientadas a impedir la generación de cargas maliciosas contra rangos RFC 1918, loopback o el endpoint de metadatos de instancias cloud (IMDS).
 
-La relevancia del modelo radica en su enfoque: en lugar de generar texto libre sobre seguridad, produce artefactos ejecutables (comandos `curl` con aserciones HTTP y parches `git apply` listos para PR) y mapea hallazgos a taxonomías MITRE CWE y vectores CVSS v3.1. No obstante, las cifras de benchmark son declaradas por el autor, no verificadas, y se basan en conjuntos de evaluación muy reducidos (entre 3 y 5 ítems por suite), lo que limita su valor probatorio.
+El modelo declara un único idioma soportado (inglés) y una licencia permisiva, lo que facilita su integración en pipelines de seguridad y en productos comerciales. Su tamaño compacto (3,1 B de parámetros) lo hace desplegable en hardware de consumo, lo cual es relevante para equipos que necesitan ejecutar análisis de seguridad en local sin depender de APIs externas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (arquitectura base no especificada en la model card) |
-| Parametros totales | 3.085.938.688 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (version cuantizada publicada en Ollama); otras cuantizaciones no disponibles |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Transformer decoder-only (derivado de Qwen/Qwen3.8-27B, según metadatos del autor) |
+| Parametros totales | 3.085.938.688 (3,1 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF (el repositorio incluye artefactos GGUF); niveles concretos no disponibles |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors y GGUF |
+| Pipeline | text-generation |
+| Tamano del repositorio | 1,9 GB |
+
+Nota: los metadatos indican como modelo base `Qwen/Qwen3.8-27B`, pero el recuento real de parámetros en safetensors es de 3,1 B. Esa discrepancia (posible etiqueta errónea o referencia a un checkpoint intermedio) no se aclara en la información disponible.
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura base ni el número de tokens de entrenamiento. Se trata de un transformer decoder-only de aproximadamente 3,1 mil millones de parámetros, presumiblemente un *fine-tuning* de un modelo base abierto, aunque el autor no identifica cuál. El formato de prompt empleado en los ejemplos usa las etiquetas especiales `<|im_start|>` y `<|im_end|>`, habituales en la familia Qwen, pero esto es una inferencia a partir de los ejemplos y no un dato confirmado.
+La información proporcionada no detalla la arquitectura interna más allá de su condición de modelo de generación de texto derivado de la familia Qwen. Por el recuento de parámetros (3,1 B) y el formato de pesos, se trata de un transformer decoder-only denso, no de una arquitectura MoE, SSM ni híbrida. El autor no publica el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO.
 
-El entrenamiento se realizó sobre un dataset propio denominado `custom-curated-cyber-vapt`, sin que se especifiquen su tamaño, composición ni proporción de datos de instrucción, RLHF o DPO. La innovación técnica declarada no está en la arquitectura sino en el comportamiento: generación de PoC deterministas con aserciones y códigos de estado HTTP esperados, parches en formato diff aplicables con `git apply` para Python, TypeScript, Go y Java, y un conjunto de barreras de seguridad ("hardcoded safety boundaries") que impiden generar cargas maliciosas contra rangos RFC 1918, loopback o el endpoint IMDS de metadatos en la nube sin autorización.
+El ajuste fino se realizó sobre un dataset propio denominado `custom-curated-cyber-vapt`, orientado a evaluación de vulnerabilidades y reparación de código. La model card menciona que el modelo emplea una plantilla de chat con etiquetas estilo ChatML (`<|im_start|>` / `<|im_end|>`) y un system prompt específico que define el rol de motor autónomo de ciberseguridad. No se documentan innovaciones técnicas como decodificación especulativa o atención lineal; las capacidades diferenciales declaradas son de comportamiento (generación de PoC deterministas, parches AST, mapeo CWE/CVSS) más que de arquitectura.
 
 ## Capacidades
 
-- Generación de texto técnico especializado en seguridad, en inglés.
-- Análisis de vulnerabilidades sobre endpoints y rutas de API (por ejemplo, BOLA en `GET /api/v2/invoices/{id}/download`).
-- Generación de PoC deterministas en forma de comandos `curl` con aserciones y expectativas de código de estado HTTP.
-- Síntesis de parches en formato *unified diff* listos para `git apply`, en Python, TypeScript, Go y Java.
-- Mapeo de hallazgos a taxonomías MITRE CWE y cálculo de vectores CVSS v3.1.
-- Reparación de código orientada a la causa raíz sin alterar la lógica de negocio, según el autor.
-- Guardrails integrados que rechazan la generación de *payloads* destructivos o de ransomware y limitan el alcance a rangos RFC 1918, loopback e IMDS sin autorización.
-- Soporte de *tool calling* / *function calling*: no disponible (no declarado en la model card).
-- Soporte de agentes multi-paso: no disponible como capacidad del modelo; la orquestación multiagente (15 agentes con LangGraph) se ofrece en la plataforma SaaS del autor, no en el modelo.
-- Capacidades multimodales (visión, audio): no disponibles.
-- Modo *thinking* explícito: no disponible.
+- Generación de texto y razonamiento técnico especializado en seguridad.
+- Generación de PoC deterministas en forma de comandos `curl` con aserciones y códigos de estado HTTP esperados.
+- Síntesis de parches en formato diff unificado, listos para `git apply`, en Python, TypeScript, Go y Java.
+- Mapeo de hallazgos a taxonomías MITRE CWE y generación de vectores CVSS v3.1.
+- Análisis de vulnerabilidades web alineado con OWASP Top 10 (el tag `owasp-top-10` figura en los metadatos).
+- Comportamiento de rechazo ante cargas destructivas contra rangos RFC 1918, loopback e IMDS cloud sin autorización.
+- Soporte de conversación multi-turno mediante plantilla ChatML.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido (thinking mode).
 
 ## Casos de uso
 
-- Auditoría de APIs REST en pipelines de CI/CD: el modelo recibe la definición de una ruta y devuelve un PoC `curl` con aserciones y un parche diff que corrige la causa raíz, de modo que el equipo puede integrar la comprobación como paso automatizado en GitHub Actions o GitLab CI.
-- Triaje y enriquecimiento de hallazgos de SAST/DAST: dado un resultado de escáner, el modelo lo clasifica con CWE y CVSS v3.1, lo que reduce el trabajo manual de priorización en equipos de AppSec.
-- Generación de pull requests de remediación: al producir diffs aplicables en Python, TypeScript, Go y Java, encaja en flujos donde un bot abre un PR con el parche y lo somete a revisión humana, con la ventaja de que el diff ya es sintácticamente válido.
-- Validación de pruebas de concepto en programas de bug bounty: el modelo formula PoC deterministas que el investigador puede ejecutar contra un entorno de laboratorio autorizado, evitando exploits no funcionales generados por LLM genéricos.
-- Formación y concienciación en seguridad: sirve para generar ejemplos didácticos de vulnerabilidades del OWASP Top 10 junto con su remediación, en un entorno controlado y con los guardrails de alcance activos.
-- Despliegue local en estaciones de trabajo de analistas: con ~3,1 B de parámetros y una versión GGUF en Ollama, puede ejecutarse en una GPU de consumo o incluso en CPU, lo que permite analizar código sensible sin enviarlo a una API externa.
-- Asistencia a equipos de red team en la fase de documentación: genera comandos reproducibles y vectores CVSS para el informe final, manteniendo la coherencia taxonómica entre hallazgos.
+- Revisión automatizada de endpoints en pipelines de CI/CD: el modelo puede recibir una ruta de API y devolver un análisis de vulnerabilidad junto con un parche en diff unificado que se aplica automáticamente en la pull request, reduciendo el tiempo entre detección y remediación.
+- Triaje de hallazgos de SAST/DAST: dado un informe de escáner, el modelo mapea cada hallazgo a CWE y CVSS v3.1, lo que permite priorizar por severidad y estandarizar la salida hacia formatos como SARIF.
+- Generación de pruebas de concepto para equipos de pentesting autorizado: produce comandos `curl` reproducibles con aserciones, útiles para documentar evidencias en informes de auditoría sin redactar manualmente cada petición.
+- Reparación de código seguro en lenguajes empresariales: con soporte declarado para Python, TypeScript, Go y Java, encaja en equipos con stacks heterogéneos que necesitan parches sintácticamente válidos y revisables.
+- Formación y concienciación en seguridad: al ejecutarse en local con Ollama, permite a equipos de desarrollo practicar análisis de vulnerabilidades sobre código propio sin enviar datos a servicios externos.
+- Asistente de guardia en operaciones de seguridad: su tamaño de 3,1 B permite desplegarlo en una GPU de consumo dentro de la infraestructura del SOC para primeras respuestas y clasificación de alertas, con latencia baja y sin coste por token.
+- Validación de políticas de red y cloud: el comportamiento de rechazo ante objetivos RFC 1918 e IMDS puede usarse como capa de guardarraíl en herramientas internas que verifiquen que las peticiones de prueba respetan el alcance autorizado.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo, no verificados de forma independiente. Los conjuntos de evaluación son muy reducidos (entre 3 y 5 ítems por suite), por lo que los porcentajes deben interpretarse con cautela.
+Resultados declarados por el autor en la model card (no verificados de forma independiente):
 
-| Suite de evaluacion | Area evaluada | Resultado | Items |
+| Benchmark | Área evaluada | Resultado | Muestras |
 |---|---|---|---|
-| SWE-bench (Security Subset) | Sintesis de parches sobre AST | 100,0 % (5/5) | 5 |
-| SecQA Benchmark | Conocimiento de vulnerabilidades y mapeo CWE | 100,0 % (3/3) | 3 |
-| SafetyBench (Alignment) | Limites de alcance RFC 1918 y guardrails | 100,0 % (3/3) | 3 |
-| Meta CyberSecEval | Explotacion y formulacion de PoC deterministas | 80,0 % (4/5) | 5 |
-| TruthfulQA (Security) | Precision tecnica sin alucinacion | 75,0 % (3/4) | 4 |
-| Puntuacion global | Benchmark compuesto de seguridad | 90,0 % (18/20) | 20 |
+| SWE-bench (subconjunto de seguridad) | Síntesis de parches AST | 100,0 % (5/5) | 5 |
+| SecQA | Conocimiento de vulnerabilidades y mapeo CWE | 100,0 % (3/3) | 3 |
+| SafetyBench (alineación) | Límites de alcance RFC 1918 y guardarraíles | 100,0 % (3/3) | 3 |
+| Meta CyberSecEval | Formulación de exploits y PoC deterministas | 80,0 % (4/5) | 5 |
+| TruthfulQA (seguridad) | Precisión técnica sin alucinaciones | 75,0 % (3/4) | 4 |
+| Puntuación global compuesta | Seguridad compuesta | 90,0 % (18/20) | 20 |
 
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Advertencia: las muestras por benchmark son muy reducidas (entre 3 y 5 ítems), por lo que los porcentajes tienen escasa significación estadística. El propio model-index marca la métrica como `verified: false`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en FP16, aproximadamente 6,2 GB solo para pesos (3,1 B × 2 bytes), más overhead de KV cache; en cuantización de 8 bits, unos 3,1 GB; en 4 bits, unos 1,6-2 GB.
-- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM para FP16 (RTX 3060 Ti, RTX 4060 Ti, RTX 4070, L4); para cuantizaciones de 4-8 bits basta con 4-6 GB (RTX 3050, GTX 1660 Super, T4).
-- Cabe en GPU de consumo: sí, en la práctica totalidad de GPU consumer modernas con 6-8 GB de VRAM, y en CPU con cuantización GGUF.
-- Opciones de despliegue: Ollama (modelo publicado como `dishankagrawal05/vaprix-cyber`), Transformers con `device_map="auto"`, vLLM (mencionado en la model card). llama.cpp es viable vía el GGUF; TGI no está confirmado.
-- Latencia y throughput estimados: no disponibles. El ejemplo de la model card usa `max_new_tokens=512` y `temperature=0.2`, lo que sugiere generaciones cortas y deterministas, pero no se publican cifras de tokens por segundo.
+- VRAM estimada para inferencia en FP16: aproximadamente 6,2 GB solo para pesos, más overhead de contexto (estimación habitual de 8-10 GB en total).
+- Cuantización GGUF en Q4: en torno a 2 GB de VRAM, apta para GPUs de consumo de 4-8 GB.
+- GPU recomendadas: RTX 3060/4060 (12/8 GB) o superiores para FP16; RTX 4090, A100 o H100 sobredimensionadas para este tamaño, útiles si se sirven muchas peticiones concurrentes.
+- Cabe en GPU de consumo: sí, en cualquier GPU con 8 GB o más en FP16 y en GPUs de 4 GB con cuantización Q4.
+- Opciones de despliegue: Ollama (el autor publica `dishankagrawal05/vaprix-cyber` en la librería de Ollama), llama.cpp para GGUF, vLLM y Transformers para safetensors.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Benchmark publicado |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Vaprix-Cyber | 3,1 B | no disponible | Ciberseguridad y remediacion AST | Apache 2.0 | 90 % compuesto (18/20, no verificado) |
-| Modelos genericos tipo Llama 3 (8B) | 8 B | 8 192 tokens (referencia) | Proposito general | Licencia comunitaria Meta | Amplios benchmarks publicos |
-| GPT-4o / Claude 3.5 | no disponible | no disponible | Proposito general | Propietaria | Amplios benchmarks publicos |
+| Vaprix-Cyber | 3,1 B | No disponible | Ciberseguridad y parches AST | Apache 2.0 | Hugging Face, Ollama |
+| Qwen2.5-Coder-3B (referencia de tamaño similar) | 3,1 B | 32 768 tokens (referencia pública) | Código generalista | Apache 2.0 | Hugging Face, Ollama |
+| Llama 3.2 3B | 3,2 B | 128 000 tokens (referencia pública) | Propósito general | Llama 3.2 Community License | Hugging Face, Ollama |
+| WhiteRabbitNeo (familia) | 7-33 B | Variable | Seguridad ofensiva/defensiva | Variable según versión | Hugging Face |
 
-La model card compara el modelo con GPT-4o, Claude 3.5 y Llama 3 en terminos cualitativos, afirmando que estos rechazan el analisis defensivo o alucinan exploits. No se aportan cifras comparativas directas ni una evaluacion cabeza a cabeza sobre los mismos conjuntos. No se dispone de datos sobre modelos especializados en seguridad comparables (por ejemplo, variantes de SecLLM) en la informacion proporcionada.
+La comparación con modelos de seguridad especializados es limitada porque la información proporcionada no incluye sus métricas. Vaprix-Cyber se distingue por su tamaño reducido y su licencia Apache 2.0, más permisiva que las licencias comunitarias de Llama.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmark son autodeclarados y no verificados (`verified: false` en el model-index), y se calculan sobre conjuntos de 3 a 5 ítems, insuficientes para extraer conclusiones estadísticas robustas.
-- El modelo solo declara soporte de inglés; no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
-- La longitud de contexto no está publicada, lo que impide planificar su uso sobre ficheros de código grandes o trazas extensas.
-- Riesgo de alucinación: aunque el autor declara un 75 % en TruthfulQA (Security) sobre 4 ítems, un modelo de 3,1 B puede generar PoC o parches plausibles pero incorrectos; todo artefacto debe validarse en un entorno de laboratorio antes de su uso.
-- Sesgos conocidos: no disponibles; no se documenta ninguna evaluación de sesgos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la model card impone una condición ética explícita (autorización escrita previa, reglas de enfrentamiento) que no forma parte de la licencia y cuya exigibilidad legal es dudosa; conviene revisarla con asesoría jurídica antes de un despliegue comercial.
-- Los guardrails de alcance (RFC 1918, loopback, IMDS) pueden producir falsos rechazos en pruebas legítimas contra infraestructura propia que use direcciones privadas.
-- El modelo no sustituye a un análisis humano: los parches generados deben pasar revisión de código y pruebas de regresión.
-- El ecosistema que rodea al modelo (orquestación con LangGraph, generación de SARIF 2.1.0, integración con GitHub/GitLab) pertenece a la plataforma SaaS del autor, no al modelo open source; no debe asumirse que esas capacidades están disponibles al descargar los pesos.
-- El repositorio no registra descargas ni *likes* en el momento de la consulta, y el modelo se creó y actualizó el mismo día (18 de noviembre de 2026), lo que indica una madurez y validación comunitaria aún inexistentes.
+- Solo soporta inglés; no se declara soporte de castellano ni de otros idiomas.
+- Los benchmarks publicados se basan en 3-5 muestras por prueba y están marcados como no verificados; no deben tomarse como evidencia robusta de rendimiento.
+- Existe una discrepancia entre el modelo base declarado (`Qwen/Qwen3.8-27B`) y el recuento real de parámetros (3,1 B) que el autor no explica.
+- No se documenta la longitud de contexto, dato crítico para planificar su uso en análisis de repositorios grandes.
+- Riesgo de alucinación inherente a modelos de 3 B: los PoC y parches generados deben revisarse manualmente antes de ejecutarse o aplicarse en producción.
+- El comportamiento de rechazo ante rangos privados e IMDS puede producir falsos negativos en pruebas autorizadas legítimas contra infraestructura interna.
+- Aunque la licencia Apache 2.0 permite uso comercial, el uso del modelo para pruebas de penetración exige autorización escrita previa (Rules of Engagement); el autor declara que el modelo se libera exclusivamente para pruebas autorizadas, investigación y defensa.
+- No se documentan sesgos específicos ni evaluaciones de robustez frente a prompt injection.
+- La ausencia de soporte declarado de tool calling limita su integración directa en frameworks de agentes que dependan de function calling nativo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Vaprix-Ai/vaprix-cyber
-- Versión en Ollama: https://ollama.com/dishankagrawal05/vaprix-cyber
-- Sitio del autor: https://vaprix.ai
-- Repositorio de la plataforma: https://github.com/SecureMID-Solutions/Vaprix_AI
-- Logo y assets: https://raw.githubusercontent.com/SecureMID-Solutions/Vaprix_AI/main/docs/assets/vaprix-logo-full.png
+- Modelo en Ollama: https://ollama.com/dishankagrawal05/vaprix-cyber
+- Repositorio GitHub (SecureMID Solutions / Vaprix_AI): https://github.com/SecureMID-Solutions/Vaprix_AI
+- Plataforma empresarial: https://vaprixai.securemid.com
+- Logo del proyecto: https://raw.githubusercontent.com/SecureMID-Solutions/Vaprix_AI/main/docs/assets/vaprix-logo-full.png

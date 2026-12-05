@@ -2,111 +2,110 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-oQ4eL es una cuantización experimental de Qwen3.8-Flash-Next, un modelo MoE de aproximadamente 83.500 millones de parámetros desarrollado originalmente por el equipo Qwen de Alibaba. La versión aquí descrita la publica el usuario independiente bearzi bajo el identificador `bearzi/Qwen3.8-Flash-Next-oQ4eL`, y aplica el cuantizador propio de oMLX (oQ) en modo oQe, nivel 4, sobre los expertos enrutados del modelo base. No es un modelo nuevo: es un checkpoint cuantizado de 134,3 GB pensado para ejecutarse en Apple Silicon mediante MLX.
+Qwen3.8-Flash-Next-oQ4eL es una cuantización experimental del modelo Qwen/Qwen3.8-Flash-Next, publicada por el usuario bearzi. Se trata de un checkpoint de 83.504.899.859 parámetros (unos 83,5 mil millones) empaquetado en 134,3 GB, orientado específicamente a ejecución local en Apple Silicon mediante MLX. No es un modelo nuevo: es una compilación cuantizada a 4 bits de los expertos enrutados de una arquitectura MoE, combinada con capas afines a 8 bits para el resto de la red.
 
-La relevancia de esta ficha es doble. Por un lado, demuestra una técnica de cuantización mixta: los expertos enrutados (matrices gate, up y down de las capas MoE y de la capa MTP) se almacenan en 4 bits con una tabla de 16 niveles ajustada al propio modelo, mientras que el resto de pesos permanece en MLX affine de 8 bits y la tabla PLE en FP8. Por otro, es una prueba de concepto de una interfaz de plugins de formato de cuantización para oMLX, lo que implica que no funciona con oMLX estándar, mlx-lm ni mlx-vlm.
+La relevancia de esta ficha es doble. Por un lado, documenta el estado de una técnica de cuantización propietaria (oQe/oQeL) desarrollada por el autor dentro de un fork no oficial de oMLX, lo que la convierte en material de interés para investigación en compresión de modelos más que en un artefacto listo para producción. Por otro lado, sirve como ejemplo de cómo se publican checkpoints experimentales que dependen de runtimes modificados y plugins externos, con el riesgo de reproducibilidad que ello implica.
 
-El estado es explícitamente experimental: requiere un fork de oMLX (tag `oqel-poc-r3`) y el plugin `omlx-oqel` 0.2.0, y el autor advierte de que el formato oQeL y los kernels del plugin pueden cambiar, hasta el punto de que una versión posterior del plugin podría rechazar este checkpoint. Con 202 descargas y 0 likes en el momento de la consulta, es un artefacto de investigación, no una opción de producción consolidada.
+El modelo base, Qwen3.8-Flash-Next, pertenece a la familia Qwen y se distribuye bajo licencia qwen-community-1.0. Esta ficha describe únicamente la versión cuantizada; los datos de arquitectura, entrenamiento y capacidades del modelo original no están disponibles en la información proporcionada y se indican como tales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (modelo base Qwen3.8-Flash-Next); capa MTP incluida; cuantización oQeL en expertos enrutados y MLX affine 8-bit en el resto |
-| Parámetros totales | 83.504.899.859 (dato real de safetensors) |
-| Parámetros activos | no disponible |
+| Arquitectura | Transformer con mezcla de expertos (MoE), según el modelo base; detalles completos no disponibles |
+| Parametros totales | 83.504.899.859 (83,5 mil millones) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | 4-bit oQeL en expertos enrutados (grupos de 16 pesos, escala E2M5 por grupo y bfloat16 por fila); affine 8-bit en el resto; tabla PLE en FP8 |
+| Tipos de cuantizacion | 4-bit en expertos enrutados (oQeL, tablas de 16 niveles, grupos de 16 pesos con escala E2M5 y escala bfloat16 por fila); 8-bit afín MLX en el resto de capas; tabla PLE en FP8 |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (etiquetada como `other` en el repo) |
-| Formato de pesos | safetensors, librería mlx (no compatible con stock oMLX, mlx-lm ni mlx-vlm) |
+| Licencia | qwen-community-1.0 (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | safetensors (librería mlx) |
+| Tamano del repositorio | 134,3 GB |
+| Libreria de carga | mlx (requiere fork omlx, tag oqel-poc-r4, y plugin omlx-oqel 0.3.0) |
+| Modelo base | Qwen/Qwen3.8-Flash-Next |
+| Fecha de creacion | 2026-11-20 |
+| Ultima actualizacion | 2026-11-27 |
+| Descargas | 284 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos (MoE) que incluye una cabeza MTP (multi-token prediction) usada para decodificación especulativa. Esta versión cuantizada no entrena nada nuevo: parte de Qwen3.8-Flash-Next y aplica el cuantizador oQ de oMLX en modo oQe, nivel 4. Los expertos enrutados (gate, up y down de las capas MoE y de la capa MTP) se codifican en 4 bits sobre una tabla de 16 niveles ajustada a los propios expertos del modelo, con grupos de 16 pesos, un byte de escala E2M5 por grupo y una escala bfloat16 por fila. El `group_size: 64` de `config.json` es la receta nominal de oQ y el layout oQeL no lo lee. El resto de pesos usa affine 8-bit de MLX, igual que la build oQ4e, y la tabla PLE se toma en FP8 de la tabla oficial de Qwen.
+El checkpoint hereda la arquitectura del modelo base Qwen3.8-Flash-Next, que según la model card del cuantizador incluye capas MoE con expertos enrutados, una capa MTP (multi-token prediction) y una tabla PLE (probablemente positional/language embedding, no especificado). La descripción del proceso de cuantización menciona explícitamente matrices gate, up y down de las capas MoE y de la capa MTP, lo que confirma una topología de mezcla de expertos con proyecciones separadas por experto.
 
-La release 3 introduce un esqueleto denso unificado (los formatos stock y plugin comparten un único esqueleto elegido al cargar, sin rutas de fallback), tablas de ajuste por chip (geometría de tiles y ruta a unidades tensoriales: steel en M3 Ultra, NAX en M5 Max, elegidas por un autotuner offline), carga de la cabeza MTP bajo formatos plugin y un refinamiento Hessiano en Metal para el escritor de oQe. Además, sustituye la exigencia de bit-exactitud por un contrato numérico con barras de referencia FP32 y KL, con determinismo run-to-run en el mismo chip, orden de reducción fijo y no linealidades en FP32, dejando libres el orden de acumulación, el tiling y el split-K dentro de esas barras. No se dispone de información sobre el dataset de entrenamiento del modelo base, el número de tokens ni las etapas de RLHF/DPO.
+El entrenamiento original del modelo base no está documentado en la información disponible. Lo que sí se detalla es el proceso de cuantización: los expertos enrutados se comprimen a 4 bits mediante el cuantizador oQ en modo oQe, con una tabla de 16 niveles ajustada específicamente a los pesos de este modelo, grupos de 16 pesos con un byte de escala E2M5 y una escala bfloat16 por fila. El resto de capas se mantiene en 8 bits afín MLX, y la tabla PLE se toma de la tabla FP8 oficial de Qwen. La release 4 introduce mejoras de runtime (verificación por lotes VFAST, recurrencia de commit parcial GDN, atención causal de 3 filas, transformada de Hadamard integrada oQh) que no alteran el checkpoint en sí sino el motor de inferencia.
 
 ## Capacidades
 
 - Generación de texto y razonamiento: heredadas del modelo base Qwen3.8-Flash-Next; no se detallan capacidades específicas en la información disponible.
-- Decodificación especulativa con MTP: la cabeza MTP se carga como capa de formato y ejecuta draft y verify, con una media de 1,586 borradores aceptados por ciclo de verificación en M3 Ultra y 1,581 en M5 Max.
-- Servicio multistream: soporta 1, 2 y 4 streams concurrentes con rendimiento medido (ver sección de benchmarks).
-- Servido compatible con OpenAI mediante `omlx serve` en el puerto 8000.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Visión o audio: no disponible en la información proporcionada (el autor menciona mlx-vlm solo para indicar que no puede cargar el checkpoint).
+- Decodificación especulativa mediante MTP (multi-token prediction): el checkpoint incluye la capa MTP cuantizada y el runtime admite modo adaptativo, con 1,599 borradores aceptados por ciclo de verificación en M3 Ultra.
+- Ejecución local en Apple Silicon: soporte nativo para MLX, con decodificación multi-stream (1, 2 y 4 flujos).
+- Servicio compatible con OpenAI: el servidor oMLX expone API en el puerto 8000.
+- Capacidades multilingües, tool calling, agentes, visión o audio: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Evaluación de formatos de cuantización en Apple Silicon: el checkpoint sirve para medir el impacto de oQeL frente a oQ4e en KL respecto a BF16 (0,01576 en código y 0,02905 en prosa para oQ4eL) sobre el mismo modelo y la misma calibración, un escenario típico de laboratorio de cuantización.
-- Desarrollo de plugins de formato para oMLX: al ser una prueba de concepto de la interfaz de plugins, es útil para validar kernels, contratos numéricos y rutas de carga antes de upstream.
-- Inferencia local en Macs de gama alta: con 134,3 GB de checkpoint y decodificación de 75,90 tok/s en M3 Ultra (MTP off, 1 stream), encaja en flujos de trabajo individuales sobre hardware Apple Silicon con memoria suficiente.
-- Servicio multiusuario ligero: con 2 streams sostenidos a 60,18 tok/s y 4 streams a 43,27 tok/s en M3 Ultra, puede atender un pequeño grupo de usuarios mediante el endpoint compatible con OpenAI.
-- Prototipado de asistentes conversacionales de código: la KL más baja en código (0,01576) y la coincidencia top-1 de 1,0 en decodificación sugieren uso en generación asistida de código, siempre con validación humana.
-- Pruebas de decodificación especulativa: la cabeza MTP permite comparar estrategias de draft/verify y medir borradores aceptados por ciclo en distintos chips (M3 Ultra frente a M5 Max).
-- Investigación sobre offload a SSD: la opción `qwen4_ple_ssd_offload` permite estudiar el equilibrio entre memoria unificada y latencia en Macs de 128 GB.
+- Investigación en cuantización de modelos MoE: el checkpoint sirve como banco de pruebas para evaluar el impacto de la cuantización 4-bit selectiva en expertos frente a la cuantización uniforme, comparando la divergencia KL frente a BF16 (0,01576 en código y 0,02905 en prosa, según la model card).
+- Experimentación con decodificación especulativa en Apple Silicon: permite medir la tasa de aceptación de borradores MTP (1,599 por ciclo en M3 Ultra) y el rendimiento en tokens por segundo con y sin MTP adaptativo (93,92 frente a 75,76 tok/s en un flujo sobre M3 Ultra).
+- Desarrollo de plugins de formato de cuantización para oMLX: el checkpoint es la referencia de la interfaz de plugin oQeL 0.3.0, útil para quienes implementen nuevos formatos o kernels.
+- Evaluación comparativa de runtimes en hardware Apple: los datos publicados permiten contrastar M3 Ultra y M5 Max en prefill (1.301 frente a 2.147 tok/s a 2k) y en tiempo hasta el primer token (1,79 frente a 1,13 s en frío).
+- Pruebas de despliegue local con offload a SSD: en Macs de 128 GB, la configuración recomendada mantiene la tabla PLE en disco, un escenario útil para validar estrategias de gestión de memoria en inferencia local.
+- Docencia y formación técnica: como ejemplo documentado de un checkpoint experimental con dependencias de runtime no estándar, sirve para ilustrar los riesgos de reproducibilidad en publicaciones de modelos cuantizados.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor, comparando oQ4eL con oQ4e (misma fuente, calibración, plan de bits y tabla PLE FP8):
+Los únicos datos publicados son mediciones internas del autor comparando esta build (oQ4eL) con la build oQ4e (mismo origen, calibración, plan de bits y tabla PLE FP8). No hay resultados de benchmarks estándar como MMLU, HumanEval o GSM8K.
 
-| Métrica | oQ4eL | oQ4e |
+| Metrica | oQ4eL | oQ4e |
 |---|---|---|
-| KL a BF16, código / prosa | 0,01576 / 0,02905 | 0,01832 / 0,03358 |
-| KL de decodificación, código / prosa | 0,00000 / 0,00000 | 0,00000 / 0,00000 |
-| Coincidencia top-1 en decodificación, código / prosa | 1,00000 / 1,00000 | 1,00000 / 1,00000 |
-| Cambio en KL a BF16, código / prosa | 0 / 0 | 0 / 0 |
-| Borradores MTP aceptados por ciclo (32 prompts; IC 95 %), M3 Ultra | 1,586 [1,432; 1,746] | 1,604 [1,459; 1,747] |
-| Borradores MTP aceptados por ciclo (32 prompts; IC 95 %), M5 Max | 1,581 [1,418; 1,743] | 1,547 [1,389; 1,704] |
-| Decodificación tok/s, 1 / 2 / 4 streams, MTP off, M3 Ultra | 75,90 / 60,18 / 43,27 | 76,26 / 60,46 / 43,85 |
-| Decodificación tok/s, 1 / 2 / 4 streams, MTP off, M5 Max | 71,32 / 56,80 / 40,64 | 72,62 / 57,87 / 41,10 |
-| Decodificación tok/s, 1 / 2 / 4 streams, MTP adaptive, M3 Ultra | 94,73 / 63,46 / 39,18 | 93,22 / 62,59 / 39,62 |
-| Decodificación tok/s, 1 / 2 / 4 streams, MTP adaptive, M5 Max | 88,36 / 60,70 / 37,24 | 90,37 / 60,06 / 37,44 |
-| Prefill tok/s 2k / 8k, M3 Ultra | 1.307 / 1.427 | 1.319 / 1.441 |
-| Prefill tok/s 2k / 8k, M5 Max | 2.169 / 2.768 | 2.185 / 2.795 |
-| Time to first token, frío / caliente, M3 Ultra | 1,80 / 1,57 s | 1,80 / 1,56 s |
-| Time to first token, frío / caliente, M5 Max | 1,13 / 0,95 s | 1,12 / 0,94 s |
+| KL a BF16, código / prosa (M5 Max) | 0,01576 / 0,02905 | 0,01832 / 0,03358 |
+| Borradores MTP aceptados por ciclo (32 prompts, M3 Ultra) | 1,599 | 1,627 |
+| Borradores MTP aceptados por ciclo (32 prompts, M5 Max) | 1,581 | 1,638 |
+| Decode tok/s, 1/2/4 flujos, MTP off, M3 Ultra | 75,76 / 60,31 / 43,32 | 76,14 / 60,68 / 43,77 |
+| Decode tok/s, 1/2/4 flujos, MTP off, M5 Max | 71,51 / 57,11 / 40,92 | 72,62 / 58,23 / 41,28 |
+| Decode tok/s, 1/2/4 flujos, MTP adaptive, M3 Ultra | 93,92 / 71,57 / 41,06 | 91,49 / 71,59 / 41,60 |
+| Decode tok/s, 1/2/4 flujos, MTP adaptive, M5 Max | 90,17 / 67,98 / 37,61 | 91,27 / 68,03 / 37,58 |
+| Prefill tok/s 2k / 8k, M3 Ultra | 1.301 / 1.428 | 1.313 / 1.440 |
+| Prefill tok/s 2k / 8k, M5 Max | 2.147 / 2.739 | 2.165 / 2.769 |
+| Time to first token, frío / caliente, M3 Ultra | 1,79 / 1,58 s | 1,78 / 1,57 s |
+| Time to first token, frío / caliente, M5 Max | 1,13 / 0,96 s | 1,12 / 0,95 s |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: el checkpoint ocupa 134,3 GB en disco; se necesita un Mac Apple Silicon con memoria unificada suficiente para cargarlo, y el autor recomienda mantener la tabla PLE en SSD en máquinas de 128 GB mediante `qwen4_ple_ssd_offload: true`.
-- GPU: solo Apple Silicon. Los datos medidos corresponden a M3 Ultra y M5 Max; no hay soporte para A100, H100 ni RTX 4090 con este formato.
-- Consumer GPU: no aplica; el formato oQeL está atado a MLX y a los kernels del plugin.
-- Despliegue: fork de oMLX en la rama `oqel-poc-r3` más el plugin `omlx-oqel` 0.2.0; servido con `omlx serve --model-dir ./models` en el puerto 8000 con API compatible con OpenAI. Stock oMLX, mlx-lm y mlx-vlm no pueden cargarlo.
-- Entorno: macOS con Python 3.11 a 3.13, git y conexión de red para descargar el checkpoint.
-- Latencia y throughput: TTFT de 1,80 s en frío y 1,57 s en caliente en M3 Ultra; 1,13 s y 0,95 s en M5 Max. Decodificación de hasta 94,73 tok/s con MTP adaptive y 1 stream en M3 Ultra; prefill de hasta 2.768 tok/s a 8k en M5 Max.
+- El checkpoint ocupa 134,3 GB en disco; se necesita espacio libre suficiente para la descarga y el almacenamiento.
+- Requiere Apple Silicon (Mac) con Python 3.11 a 3.13, git y conexión de red para la instalación inicial.
+- En un Mac con 128 GB de memoria, el autor recomienda mantener la tabla PLE en SSD mediante la opción `qwen4_ple_ssd_offload: true`.
+- GPU recomendadas: no disponibles; el runtime está diseñado para Apple Silicon (mediciones sobre M3 Ultra y M5 Max).
+- Compatibilidad con GPU NVIDIA (A100, H100, RTX 4090) o consumer GPU no disponible: el checkpoint no carga en mlx-lm ni mlx-vlm estándar.
+- Opciones de despliegue: únicamente el fork omlx (tag `oqel-poc-r4`) con el plugin omlx-oqel 0.3.0, servido con `omlx serve --model-dir ./models` en el puerto 8000 con API compatible con OpenAI.
+- Latencia y throughput: ver tabla de benchmarks (93,92 tok/s en un flujo con MTP adaptativo sobre M3 Ultra; 2.147 tok/s de prefill a 2k sobre M5 Max).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bearzi/Qwen3.8-Flash-Next-oQ4eL | 83,5 B | no disponible | 4-bit oQeL + affine 8-bit + PLE FP8 | qwen-community-1.0 | Hugging Face, requiere fork de oMLX y plugin |
-| bearzi/Qwen3.8-Flash-Next-oQ4e | 83,5 B (mismo base) | no disponible | affine 8-bit + PLE FP8 | qwen-community-1.0 | Hugging Face, oMLX stock |
-| Qwen/Qwen3.8-Flash-Next (BF16) | 83,5 B | no disponible | BF16 | qwen-community-1.0 | Hugging Face |
+| Qwen3.8-Flash-Next-oQ4eL (este) | 83,5 mil millones | no disponible | 4-bit oQeL + 8-bit MLX | qwen-community-1.0 | Hugging Face, runtime fork |
+| Qwen3.8-Flash-Next-oQ4e (misma familia, build previa) | 83,5 mil millones | no disponible | 4-bit oQe + 8-bit MLX | qwen-community-1.0 | Hugging Face, runtime fork |
+| Qwen/Qwen3.8-Flash-Next (modelo base) | no disponible | no disponible | BF16 / FP8 | qwen-community-1.0 | Hugging Face |
 
-La comparación con modelos de otros fabricantes no está disponible en la información proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Estado experimental: requiere un fork no upstream de oMLX y un plugin concreto; stock oMLX, mlx-lm y mlx-vlm no pueden cargarlo.
-- Fragilidad de formato: el layout oQeL y los kernels del plugin pueden cambiar, y una versión posterior del plugin podría rechazar este checkpoint.
-- Plataforma: solo Apple Silicon; no hay soporte para GPUs NVIDIA ni para despliegue en servidores x86 convencionales.
-- Memoria: 134,3 GB de checkpoint exigen máquinas de gama muy alta; en Macs de 128 GB es necesario el offload de la tabla PLE a SSD.
-- Idiomas, contexto y parámetros activos no documentados: no se puede planificar su uso multilingüe ni de contexto largo sin verificación previa.
-- Licencia: qwen-community-1.0, etiquetada como `other`; deben revisarse los términos del modelo base antes de cualquier uso comercial.
-- Sesgos y alucinación: no hay información específica publicada para esta cuantización; se heredan los del modelo base, no documentados aquí.
-- Sin benchmarks estándar: las métricas publicadas son de fidelidad de cuantización y rendimiento, no de calidad de tarea (MMLU, HumanEval, GSM8K).
-- Sin señales de adopción: 0 likes y 202 descargas en el momento de la consulta; no hay evidencia de uso en producción.
+- Checkpoint marcado como experimental por el propio autor; el layout oQeL y los kernels del plugin pueden cambiar, y una versión posterior del plugin podría rechazar este checkpoint.
+- No carga con oMLX estándar, mlx-lm ni mlx-vlm: requiere un fork no upstream (yohann-bearzi/omlx, tag `oqel-poc-r4`) y el plugin omlx-oqel 0.3.0.
+- La licencia qwen-community-1.0 puede imponer restricciones al uso comercial; debe revisarse el texto completo antes de cualquier despliegue en producción.
+- Sesgos conocidos, riesgo de alucinación y limitaciones idiomáticas del modelo base no están documentados en la información disponible.
+- Longitud de contexto no disponible; no debe asumirse un valor concreto sin consultar la model card del modelo base.
+- El rendimiento medido corresponde exclusivamente a hardware Apple Silicon (M3 Ultra y M5 Max); no hay datos para otras plataformas.
+- El autor advierte de divergencia de texto greedy bajo el contrato numérico en la release 4 (291/482 frente a 359/553 en el panel C7 de 4 prompts), lo que puede afectar a la reproducibilidad de resultados.
+- El número de descargas (284) y la ausencia de likes sugieren una adopción muy limitada; no hay validación independiente de los resultados publicados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/bearzi/Qwen3.8-Flash-Next-oQ4eL
+- Checkpoint en Hugging Face: https://huggingface.co/bearzi/Qwen3.8-Flash-Next-oQ4eL
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
-- Build oQ4e de referencia: https://huggingface.co/bearzi/Qwen3.8-Flash-Next-oQ4e
-- Fork de oMLX (rama `oqel-poc-r3`): https://github.com/yohann-bearzi/omlx
-- Plugin omlx-oqel (v0.2.0): https://github.com/yohann-bearzi/omlx-oqel
+- Build previa oQ4e: https://huggingface.co/bearzi/Qwen3.8-Flash-Next-oQ4e
+- Fork de oMLX: https://github.com/yohann-bearzi/omlx (tag `oqel-poc-r4`)
+- Plugin omlx-oqel: https://github.com/yohann-bearzi/omlx-oqel (tag `v0.3.0`)
+- Licencia: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE

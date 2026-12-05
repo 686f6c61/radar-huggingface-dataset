@@ -49,11 +49,5 @@
   "renamed_to": "hletrd/Qwen3.8-27B-Uncensored-MLX-4bit",
   "renamed_at": "2026-11-28T06:42:05.852Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Don't waste your time by downloading Inkling-2-Mini-Q4 now - Reddit",
-      "url": "https://www.reddit.com/r/LocalLLaMA/comments/1y1uqn7/dont_waste_your_time_by_downloading/",
-      "snippet": "vor 5 Tagen ... That said, I'm not sure comparing with Qwen3.8-Flash-Next, Qwen3.8-27B, orHy4-Flash is fair. Hy4-Flash and Qwen3.8-Flash-Next are much ..."
-    }
-  ]
+  "sources": []
 }

@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 318,
+  "downloads_30d": 326,
   "trending_score": 0,
   "parameters": 2516756480,
   "parameters_human": "2.52B",
@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Praat Vandaag Over Morgen",
-      "url": "https://praatvandaagovermorgen.nl/",
-      "snippet": "Praat vandaag over morgen is een initiatief van ActiZ. We worden met elkaar steeds ouder maar praten hier steeds minder over. …"
-    },
-    {
-      "title": "Vernieuwde campagne 'Praat vandaag over morgen' | VNG",
-      "url": "https://vng.nl/nieuws/vernieuwde-campagne-praat-vandaag-over-morgen",
-      "snippet": "Aug 17, 2026 · Praat vandaag over morgen is te zien op tv, social media, wachtkamerschermen, online, in branded content en in …"
-    },
-    {
-      "title": "Vernieuwde campagne ‘Praat vandaag over morgen’ van start",
-      "url": "https://www.rijksoverheid.nl/actueel/nieuws/2026/09/14/vernieuwde-campagne-praat-vandaag-over-morgen-van-start",
-      "snippet": "3 days ago · Over de campagne De campagne ‘Praat vandaag over morgen’ wordt gevoerd door het ministerie van VWS in …"
-    },
-    {
-      "title": "Verhalen - Praat Vandaag Over Morgen",
-      "url": "https://praatvandaagovermorgen.nl/verhalen/",
-      "snippet": "Praat, zie, lees en luister over morgen Laat je inspireren door goede gesprekken, inspirerende initiatieven en verrassende verhalen …"
-    },
-    {
-      "title": "Praat vandaag over morgen: de landelijke campagne",
-      "url": "https://www.vvtwerktaanmorgen.nl/actueel/praat-vandaag-over-morgen-de-landelijke-campagne",
-      "snippet": "May 14, 2024 · Dat is een tekst uit de landelijke campagne 'Praat vandaag over morgen'. In het voorjaar van 2024 startte het …"
-    }
-  ]
+  "sources": []
 }

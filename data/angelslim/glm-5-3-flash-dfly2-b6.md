@@ -2,88 +2,89 @@
 
 ## Resumen
 
-GLM-5.3-Flash-DFly2-B6 es un *drafter* de decodificación especulativa (modelo borrador) diseñado para acelerar la inferencia del modelo objetivo zai-org/GLM-5.3-Flash. Lo publica el usuario AngelSlim dentro del ecosistema AngelSpec de Tencent, un marco de entrenamiento unificado para predicción multi-token (MTP) y decodificación especulativa de bloques paralelos. No es un modelo de lenguaje autónomo: debe desplegarse siempre junto al modelo objetivo y no genera respuestas por sí mismo.
+GLM-5.3-Flash-DFly2-B6 es un *drafter* (modelo borrador) de decodificación especulativa para el modelo objetivo GLM-5.3-Flash, desarrollado por AngelSlim y entrenado con el framework AngelSpec de Tencent. No es un modelo generativo autónomo: su función es proponer bloques de tokens candidatos que el modelo objetivo verifica en paralelo, acelerando la inferencia sin alterar la distribución de salida. Debe desplegarse siempre junto a GLM-5.3-Flash.
 
-La innovación principal es la arquitectura DFly2, pensada para objetivos con atención dispersa nativa. Cada una de sus tres capas de borrador se empareja con una capa de DeepSeek Sparse Attention (DSA) del modelo objetivo y reutiliza la KV ya cacheada por esa capa (KV sharing) en las posiciones que su indexador ya ha seleccionado (index sharing). El resultado es un borrador que no mantiene caché KV propia ni ejecuta indexador, con lecturas de tamaño fijo (top-2048) independientes de la longitud del contexto.
+Técnicamente implementa DFly2, un borrador de bloques paralelos diseñado para modelos objetivo con atención dispersa nativa. Cada una de sus tres capas MoE se empareja con una capa de DeepSeek Sparse Attention (DSA) del objetivo y lee la KV cache que esa capa ya tiene memorizada (KV sharing) y las posiciones que su indexador ya ha seleccionado (index sharing). El borrador no mantiene KV cache propia ni ejecuta indexador alguno.
 
-El modelo tiene 10.339.281.506 parámetros en BF16 (20,7 GB de repositorio), usa bloques de tamaño 6 (un token ancla más 5 tokens borrador) y se distribuye con licencia Apache 2.0. Es relevante ahora porque ataca el cuello de botella de memoria del *speculative decoding* en objetivos MoE con atención dispersa: según la model card, permite alojar 1,19 veces más peticiones a 32K tokens en la misma reserva de KV del objetivo.
+El modelo pesa 10.339 millones de parámetros en BF16 (20,7 GB de repositorio) y opera con un tamaño de bloque de 6 (un token ancla más 5 tokens borrador). Su relevancia actual reside en que reduce el coste de memoria de la decodificación especulativa a cero en KV propio, permitiendo mantener un 19 % más de peticiones en el mismo pool a 32K tokens.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | DFly2: 3 capas MoE de borrador (128 expertos enrutados cada una) con KV sharing e index sharing sobre capas DSA del objetivo |
-| Parametros totales | 10.339.281.506 |
-| Parametros activos | no disponible (no se especifica el número de expertos activos por token) |
-| Longitud de contexto | entrenado con muestras de hasta 32.768 tokens; generaliza más allá de esa longitud de entrenamiento |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
+| Arquitectura | DFly2: borrador de decodificación especulativa de bloques paralelos, 3 capas MoE con 128 expertos enrutados cada una |
+| Parámetros totales | 10.339.281.506 |
+| Parámetros activos | no disponible |
+| Longitud de contexto | entrenado con muestras de hasta 32.768 tokens; generaliza más allá de 32K según el autor |
+| Tipos de cuantización | no disponible (pesos publicados en BF16) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (BF16) |
 
 ## Arquitectura y entrenamiento
 
-El objetivo GLM-5.3-Flash intercala 11 capas DSA con 34 capas de atención lineal. DFly2 se empareja con tres de esas capas DSA (las 35, 39 y 43). Cada paso de borrador lee la selección top-2048 que el indexador disperso del objetivo hizo para el token anterior al bloque, sobre grupos de posiciones adyacentes; ese conjunto puede estar en cualquier punto del contexto y su cardinalidad no crece con la longitud. La inicialización copia la atención de la capa objetivo emparejada y toma al azar 128 de sus expertos enrutados, con sus filas de router y sesgos. Además, el estado oculto de la última capa del objetivo se fusiona con el embedding del ancla y se inyecta con compuerta en la ranura del ancla; el bloque incorpora corrección oculta intrabloque, atención de contexto y atención de prefijo con compuerta, ranura a ranura. El embedding y la LM head se comparten con el objetivo y no se almacenan en este repositorio.
+DFly2 es un borrador de tres capas MoE emparejado con tres capas DSA del objetivo (las capas 35, 39 y 43 de GLM-5.3-Flash, que intercala 11 capas DSA con 34 capas de atención lineal). Cada paso de borrado lee la selección top-2048 del indexador del objetivo en la fila anterior al ancla, sobre grupos de posiciones adyacentes; el número de posiciones leídas es fijo y no crece con el contexto. La inicialización copia la atención de la capa objetivo emparejada y muestrea 128 de sus expertos enrutados con sus filas de router y sesgos. Incorpora inyección del estado oculto de la última capa del objetivo, fusionado con el embedding del ancla y con compuerta en la ranura del ancla, además de corrección intra-bloque mediante corrección oculta, atención de contexto y atención de prefijo con compuerta, ranura a ranura. Embedding y LM head se comparten con el objetivo y no se almacenan en este repositorio.
 
-El entrenamiento usa DFly-SFT, un corpus de instrucciones de propósito general con 989.861 conversaciones y 7.42B tokens, todo de conjuntos públicos. La mezcla está sesgada hacia formato largo y razonamiento: matemáticas avanzadas (19,2% de muestras, 2,90B tokens, 98,6% con traza de razonamiento), código competitivo (11,1%, 1,96B tokens), código de ingeniería (9,6%), conocimiento y STEM (15,2%), seguimiento de instrucciones (7,1%), código a nivel de función (11,1%), escritura (10,1%), transformación de texto (6,1%), razonamiento lógico (2,5%) y problemas matemáticos de enunciado (8,1%). El 61,6% de las muestras incluye traza de razonamiento explícita y el 34,9% supera los 8K tokens. El corpus está deduplicado globalmente y descontaminado frente a los doce conjuntos de evaluación de DeepSpec mediante una prueba de solapamiento de n-gramas.
+El entrenamiento usa DFly-SFT, un corpus de instrucciones de propósito general con 989.861 conversaciones y 7,42 mil millones de tokens, todo de datasets públicos, etiquetado en diez dominios de capacidad. La mezcla está sesgada hacia formato largo y razonamiento: el 61,6 % de las muestras lleva traza de razonamiento explícita y el 34,9 % supera los 8K tokens; matemáticas avanzadas aporta el 19,2 % de las muestras y 2,90B tokens, código competitivo el 11,1 % y 1,96B tokens. El corpus está deduplicado globalmente y descontaminado frente a doce conjuntos de evaluación DeepSpec mediante prueba de solapamiento de n-gramas.
 
 ## Capacidades
 
-- Decodificación especulativa de bloques paralelos: propone hasta 5 tokens borrador por paso sobre un token ancla, que el modelo objetivo verifica.
-- Reutilización de la caché KV del objetivo: no mantiene caché propia, de modo que cualquier acierto de *prefix caching* del objetivo lo es también del borrador.
-- Lecturas conscientes de la consulta y de tamaño fijo: cada paso lee el top-2048 seleccionado por el indexador del objetivo, sin ejecutar indexador propio.
-- Mayor aceptación que DFlash y DSpark en todos los benchmarks reportados, a temperaturas 0 y 1.
-- Generalización más allá de los 32K tokens de entrenamiento: en conjuntos agénticos mantiene una longitud aceptada media de 4,03 / 3,68 frente a 3,96 / 3,69 en uso general (T = 0 / 1).
-- Integración prevista con decodificación especulativa de vLLM (soporte en curso según la model card).
-- No soporta de forma autónoma generación de texto, tool calling, agentes, visión ni audio: esas capacidades residen en el modelo objetivo.
+- Decodificación especulativa de bloques: propone un ancla más 5 tokens borrador por paso, verificados por el objetivo.
+- Compartición de KV e índice con el objetivo: no mantiene caché propia ni ejecuta indexador.
+- Lectura de contexto de tamaño fijo y consciente de la consulta, en cualquier posición del contexto.
+- Mayor tasa de aceptación que DFlash y DSpark con la misma receta y datos, en todos los benchmarks reportados, con thinking activado y desactivado y a dos temperaturas.
+- Generalización más allá de la longitud de entrenamiento de 32K en conjuntos agénticos (longitud media aceptada de 4,03 / 3,68 frente a 3,96 / 3,69 del promedio general a T = 0 / 1 con thinking desactivado).
+- No genera texto de forma autónoma ni responde peticiones por sí solo: requiere el modelo objetivo.
 
 ## Casos de uso
 
-- Aceleración de inferencia en producción de GLM-5.3-Flash: el borrador propone bloques de 6 tokens que el objetivo verifica en paralelo, reduciendo el número de pasos de decodificación en despliegues con vLLM.
-- Servicio de chat multi-turno con contexto largo: al no añadir caché KV propia, la misma reserva de memoria del objetivo aloja 1,19 veces más peticiones a 32K tokens, lo que abarata el coste por sesión concurrente.
-- Despliegues con separación prefill/decode: el borrador no necesita ocupar instancias de prefill y cada acierto de prefix cache del objetivo se reutiliza directamente.
-- Razonamiento y matemáticas en producción: la mezcla de entrenamiento (98,6% de trazas en matemáticas avanzadas) busca maximizar la aceptación en cargas con cadenas de razonamiento largas, donde el borrador generaliza mejor que alternativas como DSpark.
-- Generación de código asistida: el 31,8% de las muestras de entrenamiento son de código (competitivo, ingeniería y nivel de función), orientado a pipelines de autocompletado y revisión donde la latencia de decodificación es crítica.
-- Car gas de trabajo agénticas con prompts largos: la model card reporta que la longitud aceptada media se mantiene cerca de la de uso general en conjuntos agénticos, lo que lo hace adecuado para agentes con contexto extenso.
-- Evaluación e investigación en decodificación especulativa: sirve como referencia reproducible del método DFly2 con el marco AngelSpec y los papers asociados.
+- Aceleración de inferencia en producción de GLM-5.3-Flash: se despliega junto al objetivo en vLLM con decodificación especulativa para reducir la latencia por token en generación autorregresiva.
+- Servicio de chat de alto volumen con contexto largo: al no añadir KV cache propia, el mismo pool de KV aloja un 19 % más de peticiones a 32K tokens, lo que abarata el coste por petición en despliegues con muchas sesiones concurrentes.
+- Despliegue con prefill-decode disaggregation: el borrador no necesita ocupar instancias de prefill y cualquier acierto de prefix cache del objetivo lo es también del borrador, simplificando el enrutado entre nodos.
+- Razonamiento con traza larga: el corpus de entrenamiento es mayoritariamente de formato largo y razonamiento (61,6 % con traza explícita), lo que sostiene la aceptación en generaciones con thinking activado.
+- Cargas agénticas con prompts largos: mantiene la longitud media aceptada cerca de su promedio general en conjuntos agénticos, donde otros borradores caen.
+- Generación de código y matemáticas en pipelines: los dominios de código (competitivo, de ingeniería y a nivel de función) y matemáticas suman más del 50 % de la mezcla de entrenamiento, lo que respalda la aceptación en estas tareas.
+- Evaluación comparativa de técnicas de decodificación especulativa: sirve como referencia reproducible para medir aceptación frente a DFlash y DSpark bajo la misma receta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas internas de aceptación (longitud aceptada media de 4,03 / 3,68 en conjuntos agénticos frente a 3,96 / 3,69 en uso general, a T = 0 / 1) y la comparación cualitativa de que DFly2 acepta más tokens por paso que DFlash y DSpark en todos los benchmarks, sin cifras por conjunto.
+No se han publicado resultados de benchmarks en la información disponible. La model card reporta comparaciones cualitativas de longitud media aceptada (por ejemplo, 4,03 / 3,68 frente a 3,96 / 3,69 en conjuntos agénticos y generales con thinking desactivado) pero no incluye la tabla numérica completa de benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en BF16 ocupan aproximadamente 20,7 GB; se suma la memoria del modelo objetivo GLM-5.3-Flash y su caché KV (11,7 KiB por token según la model card).
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño de pesos, el borrador en BF16 requiere GPUs de centro de datos con al menos 24-40 GB libres solo para él, además del objetivo.
-- Cabe en GPU de consumo: no disponible; con cuantización a 8 bits o 4 bits podría reducirse a unos 10 GB o 5 GB, pero no se han publicado pesos cuantizados.
-- Opciones de despliegue: decodificación especulativa de vLLM (soporte en curso); no se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible; la model card solo indica la ganancia de capacidad de 1,19 veces más peticiones a 32K tokens en la misma reserva de KV.
+- VRAM estimada: los pesos en BF16 ocupan unos 20,7 GB; debe sumarse la memoria del modelo objetivo GLM-5.3-Flash, que no se cuantifica en la información disponible.
+- GPU recomendadas: no disponible de forma explícita; por tamaño, el borrador en BF16 requiere GPU de centro de datos con al menos 24-32 GB solo para sus pesos.
+- Cabe en GPU de consumo: no disponible; en BF16 no cabe en GPUs de 16 GB, y no se documentan cuantizaciones.
+- Opciones de despliegue: backend de decodificación especulativa de vLLM (soporte en curso según el autor); no se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible; el autor reporta una ganancia de 1,19× en peticiones concurrentes a 32K tokens en el mismo pool de KV.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Aceptacion media (T=0 / T=1) | Licencia |
+| Modelo | Tipo | Contexto de entrenamiento | KV propia | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GLM-5.3-Flash-DFly2-B6 | Borrador DFly2, bloque 6 | 10,34B | entrenado a 32K, generaliza más | 3,96 / 3,69 (general); 4,03 / 3,68 (agéntico) | Apache 2.0 |
-| DFlash (misma receta y datos) | Borrador alternativo | no disponible | no disponible | inferior a DFly2 en todos los benchmarks (sin cifras) | no disponible |
-| DSpark (misma receta y datos) | Borrador alternativo | no disponible | no disponible | 3,68 / 3,35 (general); 3,10 / 2,99 (agéntico) | no disponible |
+| GLM-5.3-Flash-DFly2-B6 | Borrador DFly2, bloque 6, 3 capas MoE | 32.768 tokens | No | Apache 2.0 | Hugging Face |
+| DFlash (misma receta) | Borrador especulativo | no disponible | no disponible | no disponible | no disponible |
+| DSpark (misma receta) | Borrador especulativo | no disponible | no disponible | no disponible | no disponible |
+
+DFly2 reporta mayor aceptación que DFlash y DSpark en todos los benchmarks, con thinking activado y desactivado y a dos temperaturas, y mejor generalización en conjuntos agénticos. No se dispone de parámetros, contexto ni licencia de DFlash y DSpark en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: solo funciona acoplado a zai-org/GLM-5.3-Flash y no puede responder peticiones por sí mismo.
-- El soporte en vLLM está en curso según la model card; la integración en producción puede requerir parches o versiones específicas.
-- La ventana de entrenamiento es de 32.768 tokens; el comportamiento más allá de esa longitud depende de la generalización del index sharing y no está cuantificado con benchmarks públicos.
-- No se publican resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) ni datos de sesgo o alucinación del sistema completo.
-- No se especifican idiomas soportados; la cobertura multilingüe depende del modelo objetivo y del corpus DFly-SFT.
-- El repositorio no incluye embedding ni LM head (se comparten con el objetivo), por lo que no puede cargarse de forma aislada.
-- La licencia Apache 2.0 del borrador no exime de verificar la licencia y condiciones del modelo objetivo GLM-5.3-Flash para uso comercial.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta: es una publicación reciente y poco validada por la comunidad.
+- No es un modelo autónomo: sin GLM-5.3-Flash no produce salidas útiles.
+- El soporte en vLLM está en curso; la integración en producción puede requerir parches o versiones específicas.
+- Entrenado con muestras de hasta 32.768 tokens; el comportamiento más allá de esa longitud se apoya en la compartición de índice del objetivo y no está garantizado.
+- Idiomas soportados no documentados; la cobertura multilingüe depende del modelo objetivo y del corpus DFly-SFT.
+- No se documentan sesgos específicos del borrador; al heredar la distribución del objetivo, los sesgos del objetivo se mantienen.
+- Riesgo de alucinación: no aplica de forma directa porque el objetivo verifica cada token, pero una baja aceptación degrada la aceleración sin afectar a la calidad.
+- Licencia Apache 2.0 permite uso comercial, sujeta a las condiciones del modelo objetivo GLM-5.3-Flash.
+- No se publican cuantizaciones ni requisitos de hardware detallados, lo que complica la planificación de capacidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AngelSlim/GLM-5.3-Flash-DFly2-B6
-- Modelo objetivo: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Informe técnico AngelSpec: https://arxiv.org/abs/2607.25852
-- Paper de DFly2: https://arxiv.org/abs/2611.34776
-- Documentación: https://angelspec.readthedocs.io
-- Repositorio GitHub: https://github.com/Tencent/AngelSpec
-- Colección en Hugging Face: https://huggingface.co/collections/AngelSlim/angelspec
+- [Hugging Face: AngelSlim/GLM-5.3-Flash-DFly2-B6](https://huggingface.co/AngelSlim/GLM-5.3-Flash-DFly2-B6)
+- [Modelo objetivo: zai-org/GLM-5.3-Flash](https://huggingface.co/zai-org/GLM-5.3-Flash)
+- [Informe técnico AngelSpec (arXiv:2607.25852)](https://arxiv.org/abs/2607.25852)
+- [Paper de DFly2 (arXiv:2611.34776)](https://arxiv.org/abs/2611.34776)
+- [Documentación de AngelSpec](https://angelspec.readthedocs.io)
+- [Repositorio GitHub de AngelSpec](https://github.com/Tencent/AngelSpec)
+- [Colección AngelSpec en Hugging Face](https://huggingface.co/collections/AngelSlim/angelspec)

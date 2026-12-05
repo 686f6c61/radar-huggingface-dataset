@@ -2,100 +2,112 @@
 
 ## Resumen
 
-Kataguru-Sceptic-35B-A3B-Finnish-v3.2 es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) especializado en finés (suomi) y en traducción bidireccional inglés-finés, desarrollado por el usuario kataguru dentro de su línea de "ediciones soberanas" de idiomas. Se construye sobre la base multipropósito Kataguru-Sceptic-35B-A3B-v3.1, un modelo de 35B parámetros totales y 3B parámetros activos por token, con capacidades declaradas de razonamiento científico, código, tool calling y visión. La innovación central es que en lugar de un ajuste fino convencional (CPT) que sobrescribe todos los parámetros, congela los 254 expertos originales e incorpora dos expertos nuevos dedicados al finés en cada una de las 40 capas MoE, pasando de 254 a 256 expertos por capa.
+Kataguru-Sceptic-35B-A3B-Finnish-v3.2 es un modelo de lenguaje multimodal de tipo mezcla de expertos (MoE) desarrollado por Datasein Oy (Finlandia), con Jari Katajisto como arquitecto jefe. Se construye sobre el modelo base Kataguru-Sceptic-35B-A3B-v3.1 y anade dos expertos nativos de finlandes a los 254 expertos congelados del nucleo original, alcanzando 256 expertos por capa en 40 capas. El objetivo declarado es ofrecer un modelo "soberano" para finlandes orientado a automatizacion industrial y programacion de sistemas.
 
-El modelo se presenta como una ranura de prepublicación: en la fecha de creación del repositorio (8 de noviembre de 2026) los pesos aún no estaban subidos y la model card indica una ETA de publicación inferior a siete días, con formatos de cuantización NVFP4-W4ATTN-AWQ, AWQ W4A16 y GGUF APEX-Trio previstos. La arquitectura declarada mantiene la ventana de contexto de 262K tokens, el codificador de visión de 27 capas y la cabeza de decodificación especulativa MTP (multi-token prediction) de la base.
+El modelo se presenta como un coder industrial de proposito general: cubre PLC (IEC 61131-3, TwinCAT 3, Siemens SCL), CNC (G-code Fanuc, Sinumerik, Heidenhain), protocolos industriales (OPC UA, Modbus, EtherCAT, PROFINET), seguridad funcional (ISO 13849-1, IEC 62061) y programacion de sistemas (Rust, C++20, C, Python, C#). Ademas incorpora vision multimodal mediante un codificador ViT de 27 capas y un motor de tool calling basado en AST.
 
-Es relevante porque propone una estrategia de especialización lingüística que preserva las capacidades del modelo base (el autor afirma 0,00 % de olvido catastrófico en los expertos congelados) y porque apunta a un nicho poco cubierto: el finés técnico y literario con morfología compleja (15 casos gramaticales, alternancia consonántica, armonía vocálica y clases de declinación Kotus 1-51).
+Con 35.951.822.704 parametros totales y 3B activos por token, el modelo se distribuye en BF16 (unos 67,5 GB) con licencia Apache 2.0. Su relevancia actual radica en la combinacion poco habitual de capacidades industriales especializadas, multimodalidad y agenticidad en un unico checkpoint con pesos abiertos, aunque su adopcion es todavia muy limitada (195 descargas, 0 likes en el momento de la ficha).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), 40 capas MoE, encoder de visión de 27 capas, cabeza MTP de decodificación especulativa en la capa 40 |
-| Parametros totales | 35B (aproximado, según nomenclatura del modelo) |
-| Parametros activos | 3B por token |
-| Longitud de contexto | 262K tokens |
-| Tipos de cuantizacion | NVFP4-W4ATTN-AWQ Hybrid (20,3 GB), AWQ W4A16, GGUF APEX-Trio (APEX-Small, APEX-Medium, APEX-Good) con mmproj-f16 y mtp |
-| Idiomas soportados | Finés (fi) e inglés (en) |
+| Arquitectura | Transformer MoE (qwen3_5_moe), 40 capas, 256 expertos por capa |
+| Parametros totales | 35.951.822.704 |
+| Parametros activos | 3B (Top-8 por token) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16, NVFP4, W4A16-AWQ, GGUF (APEX-Small, APEX-Medium, APEX-Good) |
+| Idiomas soportados | Ingles (en), finlandes (fi) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (previsto), AWQ, GGUF (previsto); pesos aún no publicados |
+| Formato de pesos | safetensors (BF16), GGUF, NVFP4, AWQ |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Kataguru-Sceptic-35B-A3B-v3.1, un MoE con 254 expertos por capa y 3B parámetros activos por token. La modificación de esta edición finlandesa consiste en expandir cada una de las 40 capas MoE de 254 a 256 expertos: los expertos #0 a #253 permanecen congelados al 100 %, y se añaden dos expertos especialistas. El experto #254 se orienta a gramática finlandesa y terminología técnica (15 casos gramaticales, astevaihtelu o alternancia consonántica, armonía vocálica, clases de declinación Kotus 1-51, ingeniería, PLC/CNC, medicina clínica y patentes). El experto #255 se dedica a prosa literaria, no ficción, diálogo natural y traducción fiel EN <-> FI.
+El modelo emplea una arquitectura MoE con 40 capas y 256 expertos por capa. De ellos, 254 son expertos congelados heredados del modelo base Kataguru-Sceptic-35B-A3B-v3.1 y 2 son expertos nativos de finlandes anadidos en esta version. En cada paso de token se activan los 8 expertos mas relevantes (Top-8), lo que resulta en aproximadamente 3B parametros activos sobre un total de 35,95B. Segun la model card, los 254 expertos congelados coactivan junto a los dos expertos finlandeses, de modo que el modelo conserva las capacidades del nucleo original sin olvido catastrofico declarado.
 
-El entrenamiento incorpora una calibración contrastiva del router para limitar la fuga de enrutamiento hacia el idioma no objetivo a menos de 0,50 %. La model card no detalla el número de tokens de entrenamiento ni la composición exacta del dataset, limitándose a mencionar una "certificación de spot-check del dataset completo" pendiente. Se conservan sin cambios el encoder de visión de 27 capas (333 tensores) y la cabeza MTP de decodificación especulativa (785 tensores). No se especifica si hubo RLHF o DPO en esta edición; la base se describe como orientada a "honestidad epistémica".
+El modelo integra un codificador de vision ViT de 27 capas para entrada image-text-to-text, y un motor de tool calling basado en AST (arbol de sintaxis abstracta) que, segun el autor, produce cero errores de sintaxis en las llamadas. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. Tampoco se especifica la longitud de contexto soportada. La informacion sobre el proceso de entrenamiento de los dos expertos finlandeses es igualmente escasa.
 
 ## Capacidades
 
-- Generación de texto en finés e inglés con etiquetas de control de idioma (`/fi` o `chat_template_kwargs={"response_language": "fi"}`).
-- Traducción bidireccional inglés-finés en modo dedicado (`/translate`), con preservación de párrafos y sin charla adicional.
-- Razonamiento científico de nivel doctorado (GPQA Diamond declarado en 69,70 % en la base).
-- Tool calling nativo con generación de AST `<tool_call>` y detección de irrelevancia (BFCL V4 AST 83,61 % en la base).
-- Razonamiento multi-paso con control de profundidad: `{REASON:spoon}` (auditoría científica de 7 pasos), `{REASON:einstein}` (síntesis de 10 ángulos), `{REASON:low}` y `{REASON:none}`.
-- Capacidades de visión heredadas del encoder de 27 capas del modelo base.
-- Generación de código y programación competitiva (LiveCodeBench v6 Pass@1 de 37,71 % en la base).
-- Seguimiento estricto de instrucciones y formato (IFEval Strict 70,24 % prompt / 77,70 % instrucción en la base).
-- Decodificación especulativa mediante cabeza MTP para acelerar la inferencia.
+- Generacion de texto y razonamiento cientifico, con resultados declarados de 70,20 % en GPQA Diamond.
+- Programacion competitiva y de sistemas (LiveCodeBench v6: 39,43 %; subcategoria Easy: 90,70 %).
+- Programacion de PLC en IEC 61131-3: TwinCAT 3 Structured Text (maquinas de estado, control de movimiento, EtherCAT, ADS) y Siemens SCL/S7-1500 (FB/FC, DB, PID_Compact, PROFINET).
+- Generacion y auditoria de G-code CNC para Fanuc, Sinumerik 840D y Heidenhain, incluyendo compensacion de radio de herramienta, offsets de trabajo y ciclos fijos.
+- Diagnostico de protocolos industriales: OPC UA, Modbus TCP/RTU, EtherCAT, PROFINET, CANopen.
+- Seguridad funcional: ISO 13849-1 (PLa-PLe), IEC 62061/IEC 61508 (SIL 1-3), STO e interlocks de parada de emergencia.
+- Programacion de sistemas en C++20, Rust, C embebido/RTOS, Python 3.12, C#/.NET, SQL y Bash.
+- Tool calling y function calling con salida AST estructurada (BFCL V4 AST: 83,67 %).
+- Razonamiento agentico multi-paso.
+- Vision multimodal: lectura de diagramas P&ID, esquemas electricos, pantallas HMI y graficos de ingenieria.
+- Capacidades multilingues limitadas a ingles y finlandes.
+- Modo "uncensored" declarado en las etiquetas del repositorio.
 
 ## Casos de uso
 
-- Traducción literaria de página completa EN <-> FI: el modo `/translate` y el experto #255 están diseñados para preservar estructura de párrafos y registro en prosa literaria y no ficción, un nicho donde los modelos multilingües genéricos suelen perder matices morfológicos.
-- Documentación técnica y patentes en finés: el experto #254 cubre terminología de ingeniería, PLC/CNC, medicina clínica y patentes, lo que permite traducir y redactar documentación regulatoria con vocabulario especializado.
-- Atención al cliente en finés: la ventana de 262K tokens permite conversaciones multi-turno con historial extenso y documentos adjuntos, con respuestas nativas mediante la etiqueta `/fi`.
-- Agentes con tool calling: el soporte nativo de `<tool_call>` y el rendimiento BFCL V4 de la base (83,61 % AST) lo hacen apto para pipelines de agentes que consulten APIs o bases de datos en entornos finlandeses.
-- Análisis de documentos con visión: el encoder de 27 capas permite procesar capturas, formularios escaneados o diagramas técnicos junto con texto en finés.
-- Razonamiento científico y auditoría de afirmaciones: los modos `{REASON:spoon}` y `{REASON:einstein}` permiten generar respuestas con trazabilidad de pasos para revisión técnica o científica.
-- Generación de código en producción: la base conserva LiveCodeBench v6 de 37,71 % y puede integrarse en pipelines de CI/CD para tareas de síntesis y revisión de código, aunque el foco de esta edición es el finés.
+- Generacion de logica de control PLC en TwinCAT 3 o Siemens SCL: el modelo puede producir bloques de funcion, maquinas de estado CASE y lazos PID a partir de una descripcion textual del proceso, reduciendo el tiempo de desarrollo en proyectos de automatizacion.
+- Auditoria de G-code CNC: dado un programa de mecanizado, el modelo puede revisar compensaciones de radio, offsets y ciclos fijos para detectar colisiones o trayectorias inseguras antes de enviar el programa a maquina.
+- Asistencia en integracion de fieldbuses: interpretacion de trazas y configuraciones de OPC UA, EtherCAT o PROFINET para diagnosticar problemas de comunicacion en planta.
+- Revision de cumplimiento de seguridad funcional: comprobacion de que una logica de seguridad cumple con los requisitos de ISO 13849-1 o IEC 62061, incluyendo categorias de parada y redundancia.
+- Analisis de esquemas electricos y P&ID: gracias al codificador ViT, el modelo puede extraer informacion de diagramas de ingenieria y vincularla con el codigo de control correspondiente.
+- Agente de soporte tecnico en finlandes: atencion a operarios o ingenieros finlandeses sobre configuracion de equipos, con capacidad de invocar herramientas de consulta a bases de datos o sistemas SCADA.
+- Generacion de codigo de sistemas en Rust o C++20 para componentes embebidos o de tiempo real, con enfasis en concurrencia y seguridad de memoria.
+- Traduccion tecnica ingles-finlandes de documentacion de automatizacion industrial.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles corresponden al modelo base Kataguru-Sceptic-35B-A3B, medidos según el autor en 2x RTX 5090 con TP=2 y CUDAGraphs habilitados. No se han publicado resultados específicos de la edición finlandesa; la suite de evaluación en finés (FIN-bench, IFEval-FI, Kotus Morphology-51, traducción literaria y técnica) está pendiente.
+Los datos disponibles provienen exclusivamente de la model card del autor y no se han verificado de forma independiente.
 
-| Benchmark | Resultado (base Sceptic 35B-A3B) |
+| Benchmark | Resultado declarado |
 |---|---|
-| Media de 15 benchmarks | 70,05 % |
-| GPQA Diamond | 69,70 % (138/198) |
-| BFCL V4 Single-Turn AST | 83,61 % (Live AST 79,13 %) |
-| LiveCodeBench v6 Pass@1 | 37,71 % (66/175) |
-| IFEval Strict (prompt / instrucción) | 70,24 % / 77,70 % |
-| Suite finlandesa | Pendiente de ejecución final |
+| Media de 15 benchmarks (modelo base v3.1) | 70,26 % |
+| GPQA Diamond | 70,20 % |
+| LiveCodeBench v6 | 39,43 % |
+| LiveCodeBench v6 (Easy) | 90,70 % |
+| BFCL V4 AST | 83,67 % |
+| Benchmark PLC/CNC industrial | 96,67 % |
+
+No se han publicado resultados de benchmarks independientes ni comparaciones con modelos de referencia en la informacion disponible.
 
 ## Requisitos de hardware
 
-- GGUF APEX-Medium: cabe en una GPU o Mac con 16 GB de memoria, según la model card.
-- NVFP4-W4ATTN-AWQ Hybrid (20,3 GB): pensado para GPUs Blackwell, con soporte nativo en RTX 5090.
-- AWQ W4A16 y NVFP4: requieren 1 GPU de 24-32 GB o 2x RTX 5090 con tensor parallelism (TP=2).
-- Los benchmarks del autor se midieron en 2x RTX 5090 con TP=2.
-- Opciones de despliegue previstas: vLLM (AWQ, NVFP4), llama.cpp/Ollama (GGUF APEX-Trio con mmproj-f16 y mtp).
-- Latencia y throughput estimados: no disponibles.
+- Pesos BF16 completos: aproximadamente 67,5 GB, requieren al menos 80 GB de VRAM para inferencia comoda (A100 80GB, H100 80GB) o configuraciones multi-GPU.
+- NVFP4 (Blackwell nativo): aproximadamente 20,9 GiB, cabe en una GPU de 24 GB (RTX 4090, L4, A10G).
+- W4A16-AWQ para vLLM: aproximadamente 19,5 GiB, tambien cabe en GPU de 24 GB.
+- GGUF APEX-Trio con mmproj: disenado para GPU de 16 GB, desplegable con llama.cpp u Ollama.
+- Al ser MoE con 3B activos, el throughput por token es comparativamente alto respecto a un modelo denso del mismo tamano total, aunque no se publican cifras de latencia ni tokens por segundo.
+- Opciones de despliegue: transformers, vLLM (variante AWQ), llama.cpp/Ollama (variantes GGUF), y presumiblemente TensorRT-LLM para NVFP4.
+- La inferencia multimodal requiere cargar ademas el codificador ViT, incrementando el uso de memoria respecto a la variante solo texto.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de la misma categoría (MoE especializado en finés) en la documentación proporcionada. Como referencia de la línea del mismo autor:
+| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| Kataguru-Sceptic-35B-A3B-Finnish-v3.2 | 35,95B | 3B | no disponible | Apache 2.0 | MoE multimodal, foco industrial y finlandes |
+| Qwen3-30B-A3B | ~30B | ~3B | 128K (segun version) | Apache 2.0 | MoE generalista, sin especializacion industrial declarada |
+| Mixtral 8x7B | 46,7B | ~12,9B | 32K | Apache 2.0 | MoE generalista, sin vision ni tool calling nativo |
+| DeepSeek-Coder-V2-Lite | 16B | 2,4B | 128K | DeepSeek License | MoE orientado a codigo, sin foco industrial PLC/CNC |
 
-| Modelo | Parámetros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| Kataguru-Sceptic-35B-A3B-Finnish-v3.2 | 35B totales / 3B activos | 262K | Apache 2.0 | Prepublicación, pesos no subidos |
-| Kataguru-Sceptic-35B-A3B-v3.1 | 35B totales / 3B activos | 262K | Apache 2.0 | Base; variante GGUF disponible |
-| Kataguru-Sceptic-35B-A3B-v2.6 | 35B totales / 3B activos | No disponible | Apache 2.0 | GGUF disponible |
+La comparacion es orientativa: no se dispone de evaluaciones cruzadas entre estos modelos y el Kataguru en los mismos benchmarks. La principal diferencia del Kataguru es su especializacion declarada en automatizacion industrial y su soporte nativo de finlandes, capacidades que los modelos generalistas no cubren de forma explicita.
 
 ## Limitaciones y advertencias
 
-- Repositorio en prepublicación: los pesos no están subidos y la fecha de publicación es una estimación del autor (menos de siete días o menos de un mes según el apartado).
-- Los benchmarks citados corresponden al modelo base, no a la edición finlandesa; el rendimiento real en finés está pendiente de verificación.
-- La evaluación en finés (FIN-bench, IFEval-FI, morfología Kotus, traducción) no se ha ejecutado aún en el momento de la ficha.
-- Riesgo de alucinación inherente a los modelos generativos; no se documentan tasas específicas.
-- Sesgos conocidos: no documentados en la información disponible.
-- Idiomas limitados a inglés y finés; el rendimiento en otros idiomas no está garantizado.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, la model card no detalla restricciones adicionales sobre los datos de entrenamiento ni sobre el uso de las salidas en dominios regulados.
-- La ventana de 262K tokens puede degradar la calidad en los extremos si no se gestiona adecuadamente; no se aportan datos de rendimiento por longitud.
-- El autor declara fuga de enrutamiento hacia el idioma no objetivo inferior al 0,50 %, pero no se ofrece una medición independiente.
+- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente; deben tomarse con cautela.
+- El modelo solo soporta ingles y finlandes de forma declarada; el rendimiento en castellano u otros idiomas no esta documentado.
+- La longitud de contexto no se especifica en la informacion disponible, lo que dificulta planificar casos de uso con documentos largos.
+- Riesgo de alucinacion en codigo industrial: la generacion de logica PLC o G-code incorrecta puede tener consecuencias fisicas graves; se requiere validacion humana y pruebas en entorno seguro antes de desplegar en produccion.
+- La etiqueta "uncensored" sugiere que el modelo puede no rechazar solicitudes potencialmente daninas, lo que exige controles adicionales en despliegues publicos.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los datos de entrenamiento pueden tener condiciones adicionales no detalladas.
+- El numero de descargas (195) y la ausencia de likes indican una adopcion muy limitada; no hay evidencia de uso en produccion ni comunidad de soporte.
+- La model card contiene afirmaciones de marketing ("soberano", "zero catastrophic forgetting") sin evidencia empirica publicada.
+- El proceso de entrenamiento de los expertos finlandeses y la composicion del dataset no se detallan, lo que limita la reproducibilidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Finnish-v3.2
+- Modelo en Hugging Face: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Finnish-v3.2
 - Modelo base: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-v3.1
-- Variante GGUF de la base: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-v3.1-GGUF
-- Variante GGUF v2.6: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-v2.6-GGUF/tree/main
+- Variante NVFP4: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Finnish-v3.2-NVFP4
+- Variante W4A16-AWQ: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Finnish-v3.2-W4A16-AWQ
+- Variante GGUF: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Finnish-v3.2-GGUF
+- Ejemplos de uso: https://huggingface.co/spaces/kataguru/Kataguru-Sceptic-35B-Usage-Examples
+- Guia del autor: https://huggingface.co/spaces/kataguru/Kataguru-Sovereign-AI-Guide
+- Perfil del autor: https://huggingface.co/kataguru

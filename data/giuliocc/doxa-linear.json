@@ -5,7 +5,7 @@
   "author": "Giuliocc",
   "url": "https://huggingface.co/Giuliocc/doxa-linear",
   "created_at": "2026-11-27T17:12:35.000Z",
-  "updated_at": "2026-11-28T17:34:03.000Z",
+  "updated_at": "2026-12-05T02:37:52.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -19,6 +19,7 @@
     "evaluation",
     "responsible-ai",
     "en",
+    "dataset:Giuliocc/doxa-pilot",
     "license:apache-2.0",
     "region:us"
   ],

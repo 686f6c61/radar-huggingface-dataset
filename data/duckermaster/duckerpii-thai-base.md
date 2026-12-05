@@ -2,104 +2,120 @@
 
 ## Resumen
 
-DuckerPII-Thai-Base es un modelo de clasificación de tokens (token classification / NER) desarrollado por DuckerMaster, especializado en la detección y enmascaramiento de información personal identificable (PII) en texto tailandés no estructurado. Se presenta como una pasarela de privacidad ligera que se sitúa antes del envío de prompts a modelos de lenguaje grandes y APIs en la nube, con el objetivo de facilitar el cumplimiento de la Ley de Protección de Datos Personales de Tailandia (PDPA) y las directrices regulatorias de la PDPC.
+DuckerPII-Thai-Base es un modelo de reconocimiento de entidades nombradas (NER) especializado en la deteccion y enmascaramiento de informacion personal identificable (PII) en texto tailandes. Lo desarrolla DuckerMaster y esta disenado como una pasarela de privacidad previa al envio de prompts a modelos de lenguaje y APIs en la nube, con el objetivo de facilitar el cumplimiento de la Ley de Proteccion de Datos Personales de Tailandia (PDPA).
 
-El modelo se construye sobre una arquitectura RoBERTa (concretamente un ajuste fino de WangchanBERTa-base) y cuenta con aproximadamente 104,7 millones de parámetros según los pesos en safetensors. Está entrenado sobre el corpus sintético Thai-PII-Synthetic v6.0.0, de 20.000 muestras, y reconoce siete clases de entidades: NAME, ID_CARD, PHONE, EMAIL, BANK_ACC, BANK y ADDRESS.
+El modelo parte de una arquitectura RoBERTa (WangchanBERTa-base) afinada para clasificacion de tokens, con aproximadamente 110 millones de parametros y una longitud de contexto de 416 tokens. Detecta siete clases de entidades: nombre, documento de identidad, telefono, correo electronico, cuenta bancaria, banco y direccion.
 
-Su relevancia radica en que aborda un problema real de despliegue: la fuga de datos personales hacia servicios externos de IA. Al ser un modelo de ~110M de parámetros, puede ejecutarse en CPU de un solo núcleo con una latencia declarada de aproximadamente 42 ms por muestra, lo que lo hace apto para filtrar texto en tiempo real antes de llamar a un LLM.
+Su relevancia radica en que se entrena exclusivamente con datos sinteticos (20.000 muestras del corpus Thai-PII-Synthetic v6.0.0), sin PII real, y en que incorpora validaciones estructurales (checksum Mod11 para documentos de identidad, prefijos telefonicos tailandeses validos, cumplimiento RFC para correos) que reducen los falsos positivos frente a enfoques basados en expresiones regulares.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RoBERTa (encoder contextual de subpalabras, ajuste fino de WangchanBERTa-base) |
+| Arquitectura | RoBERTa (WangchanBERTa-base afinado) para clasificacion de tokens |
 | Parametros totales | 104.665.359 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 416 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | tailandés (th) |
+| Tipos de cuantizacion | ONNX INT8 (incluido en el repo); FP32 en PyTorch |
+| Idiomas soportados | Tailandes (th) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors, ONNX (model_int8.onnx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder de tipo RoBERTa adaptado a la clasificación de tokens, derivado de WangchanBERTa-base. La tarea es NER sobre texto tailandés, con una cabeza de clasificación sobre siete etiquetas de entidad. La longitud de contexto declarada es de 416 tokens, coherente con un encoder de este tamaño orientado a frases y párrafos cortos.
+El modelo es un encoder contextual de subpalabras basado en RoBERTa, concretamente un afinamiento de WangchanBERTa-base, con cabeza de clasificacion de tokens para etiquetado BIO de siete clases de entidades. El contexto maximo es de 416 tokens, suficiente para parrafos y mensajes de chat tipicos.
 
-El entrenamiento se realizó sobre el corpus 100% sintético Thai-PII-Synthetic v6.0.0 (20.000 muestras, sin PII del mundo real). La model card indica que se combatió el memorizado de atajos superficiales mediante un 50% de dropout de palabras disparadoras (trigger-word dropout), negativos duros numéricos y estructuras de dirección fragmentadas. No se detalla en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO; al tratarse de una tarea de clasificación, lo habitual sería un ajuste supervisado con función de pérdida de entropía cruzada por token, pero este extremo no se confirma en la documentación.
+El entrenamiento se realizo sobre el corpus sintetico Thai-PII-Synthetic v6.0.0 (20.000 muestras, 100% sinteticas, sin PII del mundo real). Para evitar que el modelo memorice atajos superficiales, se aplicaron tecnicas de aumento y regularizacion: dropout del 50% en palabras disparadoras, negativos duros numericos y estructuras de direccion fragmentadas. Ademas, se incorporan invariantes estructurales en el etiquetado: validacion matematica del checksum Mod11 para documentos de identidad, verificacion de prefijos telefonicos tailandeses validos (08, 09, 06, 02), cumplimiento RFC completo para correos y diferenciacion de cuentas bancarias frente a identificadores de pedido, seguimiento o codigos de barras. No se menciona en la informacion disponible el uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Detección y extracción de entidades PII en texto tailandés con siete clases: NAME, ID_CARD, PHONE, EMAIL, BANK_ACC, BANK y ADDRESS.
-- Clasificación a nivel de token (token classification), apta para enmascaramiento o anonimización posterior.
-- Validación de identificadores: la model card menciona validación matemática de checksum Mod11 para ID_CARD y validación de prefijos telefónicos tailandeses (08, 09, 06, 02).
-- Diferenciación de cuentas bancarias frente a identificadores de pedido, seguimiento o códigos de barras.
-- Reconocimiento de direcciones fragmentadas con jerarquías de subdistrito y distrito.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento; es un modelo discriminativo de NER, no generativo.
+- Deteccion y extraccion de PII en texto tailandes no estructurado mediante clasificacion de tokens.
+- Siete clases de entidades: NAME, ID_CARD, PHONE, EMAIL, BANK_ACC, BANK y ADDRESS.
+- Enmascaramiento de entidades para anonimizacion previa al envio a LLMs y APIs en la nube.
+- Reconocimiento de apodos informales y nombres transliterados al ingles.
+- Validacion estructural de documentos de identidad (checksum Mod11) y telefonos (prefijos de operadora).
+- Diferenciacion de cuentas bancarias frente a identificadores de pedido, seguimiento y codigos de barras.
+- Manejo de direcciones fragmentadas con jerarquias de subdistrito y distrito.
+- Inferencia en CPU de un solo nucleo con latencia aproximada de 42 ms por muestra.
+- Despliegue ligero mediante ONNX INT8 sin necesidad de torch ni transformers.
+- No soporta tool calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Pasarela de privacidad antes de LLM: el modelo se coloca entre el usuario y una API de modelo generativo, detecta y enmascara PII en tailandés antes de enviar el prompt, reduciendo el riesgo de fuga de datos personales a servicios externos.
-- Cumplimiento de PDPA en atención al cliente: en un chat de soporte se procesan mensajes multi-turno y se anonimizan nombres, teléfonos y direcciones antes de almacenarlos o analizarlos, facilitando la trazabilidad regulatoria.
-- Anonimización de registros financieros: detección de números de cuenta bancaria y nombres de banco en comunicaciones, diferenciando cuentas de identificadores de pedido o códigos de barras, para su uso en analítica interna.
-- Limpieza de datasets y corpus: preprocesado de textos tailandeses antes de construir datasets de entrenamiento o de publicar corpus, eliminando PII de forma automatizada.
-- Enmascaramiento en pipelines de logging: filtrado en tiempo real de logs de aplicaciones y conversaciones antes de su almacenamiento, con latencia declarada de ~42 ms por muestra en CPU de un solo núcleo.
-- Moderación y revisión de contenido: extracción de entidades para revisión humana o para etiquetado de documentos en flujos de compliance.
-- Procesamiento en el borde (edge): al ser un modelo de ~110M de parámetros, puede ejecutarse en entornos con CPU y sin GPU, integrándose en servicios ligeros o en el propio dispositivo.
+- Pasarela de privacidad previa a LLMs: el modelo se situa entre la aplicacion y la API del modelo de lenguaje para detectar y enmascarar PII antes de enviar el prompt, reduciendo el riesgo de filtracion de datos personales en entornos sujetos a la PDPA.
+- Cumplimiento normativo en atencion al cliente: procesamiento de transcripciones y mensajes de chat para localizar y anonimizar datos personales antes de almacenarlos o analizarlos, con validacion de documentos de identidad y telefonos que reduce falsos positivos.
+- Anonimizacion de registros financieros: deteccion de cuentas bancarias, nombres de banco y datos de contacto en extractos y comunicaciones, diferenciando cuentas de identificadores de pedido o codigos de barras.
+- Preprocesamiento de datasets para entrenamiento: limpieza de corpus tailandeses antes de usarlos en el ajuste de modelos, eliminando PII con un modelo ligero que puede ejecutarse en CPU a gran escala.
+- Enmascaramiento en pipelines de correo y mensajeria: integracion como paso previo al envio o archivado de correos, detectando direcciones, telefonos y nombres con una latencia de decenas de milisegundos por muestra.
+- Redaccion de documentos legales y medicos: localizacion de datos identificativos en informes antes de compartirlos con terceros, apoyandose en la deteccion de direcciones fragmentadas y jerarquias administrativas tailandesas.
+- Despliegue en entornos con recursos limitados: uso del modelo ONNX INT8 (100,68 MB) en servidores sin GPU ni torch, con latencia P95 en CPU de aproximadamente 252 ms por muestra.
 
 ## Benchmarks y rendimiento
 
-La model card reporta resultados sobre un split de test retenido (2.000 frases / 6.052 entidades, con 0% de solapamiento de plantillas y léxico) y un benchmark OOD de chat ruidoso adversarial, comparados con una línea base basada en expresiones regulares.
+Resultados publicados por el autor sobre el conjunto de test reservado (2.000 frases, 6.052 entidades, sin solapamiento de plantillas ni lexico) y un benchmark OOD de chat ruidoso:
 
 | Metrica | Baseline regex | DuckerPII-Thai-Base | Ganancia |
 |---|---|---|---|
-| Macro precision in-domain | 0.7142 | 0.9989 | +28,47% |
-| Macro recall in-domain | 0.6079 | 0.9989 | +39,10% |
-| Macro F1 in-domain | 0.6432 | 0.9989 | +35,57% |
-| Micro F1 in-domain | 0.5981 | 0.9989 | +40,08% |
-| Recall OOD chat ruidoso | 0.4210 | 98,33% | +56,23% |
-| Tasa de fuga de span OOD | 57,90% | 1,67% | -56,23% |
-| Latencia CPU un nucleo | < 1 ms | ~42 ms/muestra | tiempo real |
+| Precision macro in-domain | 0,7142 | 0,9989 | +28,47% |
+| Recall macro in-domain | 0,6079 | 0,9989 | +39,10% |
+| F1 macro in-domain | 0,6432 | 0,9989 | +35,57% |
+| F1 micro in-domain | 0,5981 | 0,9989 | +40,08% |
+| Recall OOD en chat ruidoso | 0,4210 | 98,33% | +56,23% |
+| Tasa de fuga de spans OOD | 57,90% | 1,67% | -56,23% |
+| Latencia CPU un nucleo | < 1 ms | ~42 ms/muestra | Tiempo real |
 
 Desglose de F1 por clase:
 
 | Entidad | Precision | Recall | F1 |
 |---|---|---|---|
-| NAME | 0.9989 | 0.9984 | 0.9986 |
-| ID_CARD | 1.0000 | 1.0000 | 1.0000 |
-| PHONE | 0.9991 | 0.9991 | 0.9991 |
-| EMAIL | 1.0000 | 1.0000 | 1.0000 |
-| BANK_ACC | 0.9980 | 1.0000 | 0.9990 |
-| BANK | 1.0000 | 0.9976 | 0.9988 |
-| ADDRESS | 0.9964 | 0.9978 | 0.9971 |
+| NAME | 0,9989 | 0,9984 | 0,9986 |
+| ID_CARD | 1,0000 | 1,0000 | 1,0000 |
+| PHONE | 0,9991 | 0,9991 | 0,9991 |
+| EMAIL | 1,0000 | 1,0000 | 1,0000 |
+| BANK_ACC | 0,9980 | 1,0000 | 0,9990 |
+| BANK | 1,0000 | 0,9976 | 0,9988 |
+| ADDRESS | 0,9964 | 0,9978 | 0,9971 |
 
-Estos resultados proceden de la propia model card y se obtuvieron sobre datos sintéticos; no se han publicado resultados en la información disponible sobre benchmarks estándar como MMLU, HumanEval o GSM8K, que no aplican a esta tarea.
+Comparativa de backends de inferencia (2.000 muestras de test):
+
+| Backend | Span F1 | Tamano (MB) | Latencia P95 CPU |
+|---|---|---|---|
+| PyTorch FP32 | 0,9969 | 399,57 | 169,28 ms |
+| ONNX INT8 + tokenizers puro | 0,9954 | 100,68 | 252,47 ms |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de ~104,7M de parámetros, los pesos en precisión completa ocupan aproximadamente 0,4 GB; en fp16, alrededor de 0,2 GB. Cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. Cualquier GPU moderna (RTX 3060 o superior, A100, H100) acelera la inferencia, pero no es necesaria.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1 GB de memoria libre, e incluso en CPU de un solo núcleo.
-- Opciones de despliegue: transformers (pipeline de token-classification), y en general los servidores compatibles con modelos de la librería transformers; la información disponible no detalla soporte específico para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: la model card declara ~42 ms por muestra en CPU de un solo núcleo, lo que permite procesamiento en tiempo real de frases cortas; no se detalla throughput en GPU.
+- VRAM estimada: el modelo tiene ~105M de parametros; en FP32 ocupa aproximadamente 400 MB y en ONNX INT8 unos 100 MB. Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU consumer (por ejemplo, RTX 3060 o superior) acelera la inferencia, aunque el modelo esta optimizado para CPU.
+- Cabe en GPU consumer: si, en todas las GPU consumer actuales e incluso en CPU de un solo nucleo.
+- Opciones de despliegue: transformers con PyTorch, ONNX Runtime (onnxruntime 1.22.1) con tokenizers 0.20.3, y pipeline de Hugging Face. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~42 ms por muestra en CPU de un solo nucleo; P95 de 169,28 ms en PyTorch FP32 y 252,47 ms en ONNX INT8 con dos hilos (intra_op_num_threads=2) sobre 2.000 muestras.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos sobre modelos alternativos comparables de NER de PII en tailandés (parámetros, contexto, rendimiento, licencia y disponibilidad). La única comparación documentada es contra una línea base de expresiones regulares, cuyos resultados se recogen en la sección de benchmarks. Por tanto, la comparativa con otros modelos de la misma categoría se indica como no disponible.
+No se dispone en la informacion proporcionada de resultados de modelos comparables de NER de PII en tailandes. La unica comparacion publicada es contra un baseline de expresiones regulares, incluido en la tabla de benchmarks. Como referencia de categoria, el modelo se basa en WangchanBERTa-base, pero no se aportan metricas de ese modelo base para esta tarea.
+
+| Modelo | Parametros | Contexto | F1 macro in-domain | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DuckerPII-Thai-Base | ~105M | 416 tokens | 0,9989 | Apache-2.0 | Hugging Face |
+| Baseline regex (autor) | no aplica | no aplica | 0,6432 | no aplica | no aplica |
+| Otros modelos NER de PII en tailandes | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con datos sintéticos (Thai-PII-Synthetic v6.0.0), lo que puede no cubrir toda la variabilidad de PII del mundo real.
-- El rendimiento reportado (F1 ~0,9989) procede de la propia model card y de un test sintético; conviene validarlo con datos propios antes de usarlo en producción.
-- Solo soporta tailandés; no está entrenado para otros idiomas.
-- Contexto limitado a 416 tokens, insuficiente para documentos largos sin fragmentación previa.
-- Es un modelo discriminativo de clasificación de tokens: no genera texto, no razona y no soporta tool calling ni agentes.
-- Riesgo de falsos negativos que provoquen fuga de PII; la propia model card reporta una tasa de fuga de span del 1,67% en el benchmark OOD.
-- Posibles sesgos derivados de la distribución sintética del corpus de entrenamiento (nombres, direcciones y formatos generados).
-- Licencia Apache-2.0, permisiva para uso comercial; no obstante, el cumplimiento normativo (PDPA) es responsabilidad del desplegador.
-- No se documentan tipos de cuantización ni formatos alternativos de pesos; solo se ofrecen pesos safetensors.
+- Entrenado exclusivamente con datos sinteticos: el rendimiento en texto real puede diferir del reportado, y el propio autor reconoce el riesgo de memorizacion de atajos, mitigado pero no eliminado.
+- Solo soporta tailandes; no cubre otros idiomas ni texto mixto tailandes-ingles de forma explicita.
+- Contexto limitado a 416 tokens: textos mas largos deben dividirse en fragmentos, con riesgo de perder entidades en los bordes.
+- Solo siete clases de entidades; no cubre otras categorias de PII (pasaportes, direcciones IP, datos de salud, etc.).
+- Riesgo de alucinacion y de falsos positivos/negativos inherente a la clasificacion de tokens, especialmente en texto ruidoso o con formatos atipicos.
+- Sesgos no documentados en la informacion disponible; el uso de datos sinteticos puede no representar la distribucion real de nombres, direcciones y formatos.
+- Licencia Apache-2.0 permisiva para uso comercial, pero la responsabilidad del cumplimiento normativo (PDPA) recae en el integrador.
+- El modelo no sustituye una revision humana en flujos de cumplimiento estrictos; se recomienda como primera capa de filtrado.
+- No se han publicado resultados de benchmarks independientes fuera de los del propio autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DuckerMaster/DuckerPII-Thai-Base
-- Dataset: https://huggingface.co/datasets/DuckerMaster/Thai-PII-Synthetic
+- Dataset Thai-PII-Synthetic: https://huggingface.co/datasets/DuckerMaster/Thai-PII-Synthetic
+- Pesos ONNX INT8: https://huggingface.co/DuckerMaster/DuckerPII-Thai-Base/blob/fccf4757e95b7b08fa874c29d30f7ce482a2a8ba/onnx/model_int8.onnx
 - Licencia Apache-2.0: https://opensource.org/licenses/Apache-2.0

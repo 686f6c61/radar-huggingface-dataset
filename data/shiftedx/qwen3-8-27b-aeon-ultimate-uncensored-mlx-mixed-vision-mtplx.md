@@ -2,86 +2,116 @@
 
 ## Resumen
 
-El modelo `Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-MLX-MIXED-VISION-MTPLX` es una conversión comunitaria a MLX del modelo base `AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-BF16`, creada por el usuario Shiftedx. Se trata de un modelo de 27.000 millones de parámetros (27B) con arquitectura híbrida densa que combina atención clásica y capas recurrentes Gated DeltaNet, además de un módulo de visión y una cabeza de predicción multi-token (MTP) para decodificación especulativa. El modelo base fue sometido a un proceso de abliteración para eliminar la capa de rechazo y ofrecer respuestas sin censura, manteniendo la coherencia general. Esta conversión está pensada específicamente para Apple Silicon, empaquetando el modelo en formato MLX con cuantización mixta (affine 4-bit, affine 8-bit y BF16) y un peso total de descarga de 23,84 GB. No se dispone de la longitud de contexto en la información proporcionada.
+Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-MLX-MIXED-VISION-MTPLX es una conversion a formato MLX del modelo AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-BF16, publicada por el usuario Shiftedx. Se trata de una variante cuantizada en precision mixta (4 y 8 bits afines) disenada especificamente para ejecutarse en Apple Silicon mediante la libreria MLX y el runtime MTPLX, que anade decodificacion especulativa basada en prediccion multi-token (MTP). El modelo conserva capacidades multimodales (image-text-to-text), tool calling y razonamiento, y se distribuye como una version "uncensored" del linaje Qwen3.8.
 
-## Especificaciones técnicas
+El modelo cuenta con 27.356.728.560 parametros totales (aproximadamente 27,36 mil millones) y un repositorio de 23,8 GB. La receta de cuantizacion mantiene en BF16 los 96 tensores de proyeccion de entrada recurrentes, los 333 tensores de vision y los 15 tensores MTP nativos, mientras que el resto del backbone del modelo de lenguaje se reparte entre 168 modulos de 4 bits y 234 modulos de 8 bits. Esta mezcla busca preservar la calidad en las partes mas sensibles (recurrencia, vision y draft MTP) reduciendo el peso total para caber en memoria unificada de equipos Apple.
+
+La relevancia actual del modelo radica en su enfoque de optimizacion para hardware de consumo Apple: segun la model card, alcanza 60,97 tok/s en decodificacion con profundidad MTP 3 sobre un M4 Max de 64 GiB, lo que supone 3,19x respecto a la decodificacion autorregresiva (19,10 tok/s). Es una publicacion de acceso temprano (early-access) con licencia Apache-2.0 heredada, orientada a desarrolladores que quieran probar inferencia multimodal y especulativa en Mac.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido denso con atención clásica y capas recurrentes Gated DeltaNet (hybrid-attention / Gated DeltaNet) |
-| Parametros totales | 27.356.728.560 (27B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX affine 4-bit (group size 32), MLX affine 8-bit (group size 64), BF16 sin cuantizar (mixto) |
-| Idiomas soportados | inglés, chino, multilingüe |
-| Licencia | Apache-2.0 |
-| Formato de pesos | MLX safetensors (affine 4-bit + affine 8-bit + BF16) |
-
-Nota: No es un modelo MoE, por lo que no se indica parámetros activos.
+| Arquitectura | Transformer con componentes recurrentes (proyecciones de entrada recurrentes), vision encoder y cabezas MTP nativas; formato MLX |
+| Parametros totales | 27.356.728.560 (aprox. 27,36 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 131.072 tokens verificados con retrieval exacto y KV sin cuantizar; un intento de 260.096 tokens excedio la memoria disponible |
+| Tipos de cuantizacion | Precision mixta: 168 modulos afines de 4 bits, 234 modulos afines de 8 bits; 96 proyecciones de entrada recurrentes, 333 tensores de vision y 15 tensores MTP en BF16 |
+| Idiomas soportados | en, zh, multilingual |
+| Licencia | Apache-2.0 (heredada del linaje fuente; sujeto a los requisitos de atribucion del modelo fuente) |
+| Formato de pesos | safetensors en formato MLX (13 archivos de pesos); libreria mlx |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo es un transformer denso híbrido de 27B parámetros que alterna capas de atención convencional con capas recurrentes de tipo Gated DeltaNet. Estas capas recurrentes mantienen un estado interno que se propaga a lo largo de la secuencia, y son especialmente sensibles a la cuantización; por ello, en esta conversión se han dejado todas las proyecciones recurrentes (`linear_attn.in_proj_a` e `in_proj_b`, 96 en total) en BF16 sin cuantizar para evitar que el error de cuantización se acumule. La torre de visión también se conserva intacta en BF16 (333 tensores), así como la cabeza nativa de predicción multi-token (MTP) de 15 tensores, que permite decodificación especulativa a profundidad 3. El modelo base, publicado por AEON-7, fue sometido a un proceso de abliteración para eliminar la capa de rechazo, manteniendo la coherencia. No se han proporcionado detalles sobre el dataset de entrenamiento ni sobre procesos de RLHF/DPO. La cuantización mixta es una conversión personalizada con MLX affine, no MXFP4, GGUF, AWQ ni GPTQ.
+La model card no detalla el proceso de entrenamiento original (numero de tokens, composicion del dataset, uso de RLHF o DPO), por lo que esos datos no estan disponibles. Lo que si se describe es la arquitectura de despliegue: un transformer con proyecciones de entrada recurrentes (96 tensores mantenidos en BF16), un encoder de vision (333 tensores en BF16) y 15 tensores nativos de prediccion multi-token (MTP) que habilitan la decodificacion especulativa. El modelo base es la release BF16 de AEON-7, a su vez derivada del linaje Qwen3.8.
+
+La innovacion tecnica principal es la combinacion de cuantizacion de precision mixta con decodificacion especulativa MTP. El runtime MTPLX utiliza un modelo draft (en la prueba separada, AEON DFlash2 con backbone cuantizado a 4 bits y cap de draft 7) para proponer tokens que el modelo objetivo verifica. La model card reporta tasas de aceptacion del draft del 96,97% (D1), 98,46/96,15% (D2) y 96,67/93,33/84,44% (D3). Ademas, se actualiza la configuracion del tokenizer respecto a la release anterior Attention8.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento configurable (`--reasoning on`, `--reasoning-effort medium`).
-- Comprensión de imágenes (pipeline `image-text-to-text`) mediante una torre de visión BF16 intacta.
-- Tool calling y function calling: MTPLX acepta herramientas OpenAI y partes de imagen estándar, con un modo nativo de plantilla de herramientas (`--tool-prompt-mode native`).
-- Soporte para agentes y razonamiento multi-paso gracias a la combinación de tool calling y razonamiento.
-- Capacidades multilingües: inglés, chino y otros idiomas, aunque la documentación destaca principalmente estos dos.
-- Modelo sin censura: la capa de rechazo ha sido eliminada, por lo que puede responder preguntas difíciles o controvertidas sin negarse.
-- Predicción multi-token (MTP) nativa para acelerar la decodificación especulativa (profundidad 3, perfil turbo).
-- Disponible como CLI interactiva o endpoint compatible con OpenAI mediante `mtplx serve`.
+- Generacion de texto y razonamiento, con modo de razonamiento configurable (`--reasoning on`, `--reasoning-effort medium`).
+- Procesamiento de imagen y texto (pipeline image-text-to-text), gracias a los 333 tensores de vision conservados en BF16.
+- Tool calling / function calling nativo (`--tool-prompt-mode native`), con verificaciones de esquema de herramientas superadas 6/6 en la release anterior.
+- Generacion de codigo, con 6/6 comprobaciones repetidas de codigo superadas en la release Attention8.
+- Razonamiento multi-paso y soporte de agentes mediante tool calling y modo de razonamiento.
+- Capacidades multilingues (en, zh y multilingue).
+- Decodificacion especulativa multi-token (MTP) con profundidades D1, D2 y D3.
+- Modo "uncensored": el autor indica que se eliminan restricciones de contenido, lo que afecta al comportamiento del modelo.
 
 ## Casos de uso
 
-- Asistente local en Apple Silicon para razonamiento general: el modelo se ejecuta en Mac con 64 GB o más de memoria unificada, permitiendo un asistente de 27B sin depender de la nube y con modo de pensamiento activado.
-- Análisis de imágenes y preguntas visuales: gracias a la torre de visión BF16, puede recibir imágenes y responder preguntas sobre su contenido, integrándose en aplicaciones de documentación o soporte visual.
-- Agentes con tool calling en entornos de desarrollo: el soporte de herramientas OpenAI permite construir agentes que llaman a funciones externas, consultan APIs o ejecutan código, con decodificación especulativa para reducir latencia.
-- Investigación y análisis sin filtros de censura: al carecer de capa de rechazo, es útil para explorar temas donde otros modelos se niegan a responder, siempre con supervisión humana y respetando la legalidad.
-- Generación de código y asistencia en programación: su capacidad de razonamiento y tool calling permite integrarlo en pipelines de CI/CD o en IDEs como asistente de código, aprovechando el endpoint OpenAI-compatible.
-- Procesamiento multilingüe chino-inglés: el modelo está optimizado para inglés y chino, lo que lo hace adecuado para traducción, análisis de documentos bilingües o aplicaciones con usuarios de ambos idiomas.
-- Prototipado rápido de aplicaciones de IA en Mac: con `mtplx serve` se puede levantar un servidor local compatible con OpenAI en cuestión de minutos, ideal para desarrollo y pruebas sin GPU dedicada.
+- Asistencia de codigo en local sobre Mac: el modelo supera comprobaciones de codigo y alcanza 52,5 tok/s en prompts de codigo con el draft DFlash2, lo que lo hace viable para autocompletado y generacion de funciones en un portatil o estacion Apple Silicon sin GPU dedicada.
+- Generacion y validacion de JSON estructurado: la prueba separada reporta 50,5 tok/s en prompts JSON y verificaciones de esquema superadas, adecuado para pipelines que necesiten salidas estructuradas verificables.
+- Agentes con tool calling: el soporte nativo de tool prompts y las verificaciones 6/6 de esquema permiten integrarlo en flujos de agente que invoquen APIs o funciones externas de forma iterativa.
+- Procesamiento de documentos con imagenes: al conservar el encoder de vision en BF16, puede realizar tareas image-text-to-text como descripcion de capturas, extraccion de informacion de graficos o respuesta a preguntas sobre imagenes.
+- Recuperacion sobre contexto largo: con 131.072 tokens verificados para retrieval exacto, es adecuado para resumir o consultar documentacion extensa, codigo de repositorios o expedientes largos en una sola pasada.
+- Prototipado de investigacion en decodificacion especulativa: el paquete incluye receta de precision, manifiesto de pesos y contrato de runtime, lo que facilita reproducir barridos de profundidad MTP y medir tasas de aceptacion en hardware Apple.
+- Inferencia privada en local: al ejecutarse en Apple Silicon con MLX, permite desplegar un modelo de 27B multimodal sin enviar datos a servicios externos, util para entornos con requisitos de confidencialidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+La model card proporciona mediciones de velocidad de decodificacion, no de calidad en benchmarks academicos (MMLU, HumanEval, GSM8K no se reportan).
+
+Rendimiento en M4 Max (64 GiB), MTPLX 2.11.2, perfil turbo, barrido de profundidad nativo:
+
+| Modo | Decodificacion (tok/s) | vs AR | Aceptacion del draft |
+|---|---:|---:|---|
+| AR | 19,10 | 1,00x | — |
+| D1 | 43,05 | 2,25x | 96,97% |
+| D2 | 50,87 | 2,66x | 98,46 / 96,15% |
+| D3 (publicado) | 60,97 | 3,19x | 96,67 / 93,33 / 84,44% |
+
+Prueba separada con draft AEON DFlash2 (backbone 4 bits, cap 7), mediana de dos ejecuciones por prompt:
+
+| Modo | Codigo | JSON | Tool call | Prosa |
+|---|---:|---:|---:|---:|
+| Solo objetivo | 18,1 | 17,5 | 15,8 | 17,6 |
+| AEON DFlash2 | 52,5 | 50,5 | 51,5 | 24,4 |
+
+Calidad reportada en la release Attention8 (mismos 13 archivos de pesos): 8/10 casos dificiles, 6/6 comprobaciones de codigo repetidas, 6/6 comprobaciones de esquema de herramientas y retrieval exacto hasta 131.072 tokens con KV sin cuantizar. No se han publicado resultados de benchmarks academicos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria unificada recomendada: 64 GB o más en Apple Silicon (referencia: Apple M4 Max con 64 GiB).
-- Tamaño de descarga: 23,84 GB (22,20 GiB).
-- GPU: no aplica a GPUs NVIDIA; está diseñado exclusivamente para Apple Silicon.
-- No cabe en GPU de consumo típicas (RTX 4090, etc.) por ser una conversión MLX y requerir memoria unificada.
-- Opciones de despliegue: MTPLX 2.11.2 o superior, con perfil turbo. Comandos disponibles: `mtplx pull`, `mtplx inspect`, `mtplx start cli`, `mtplx serve`.
-- Parámetros recomendados: profundidad MTP 3, razonamiento activado con esfuerzo medio, temperatura 1.0, top-p 0.95, top-k 20, y `--paged-kv-quantization off`.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria unificada estimada: el repositorio ocupa 23,8 GB; la model card reporta 22,20 GiB para la conversion MLX. Se recomienda al menos 32 GiB de memoria unificada para margen de contexto, y 64 GiB para contexto largo (la prueba de 260.096 tokens excedio la memoria de un M4 Max de 64 GiB).
+- GPU recomendadas: Apple Silicon con memoria unificada (M4 Max de 64 GiB es la referencia medida). No se documenta soporte en GPUs NVIDIA (A100, H100, RTX 4090); el formato MLX esta orientado a Apple.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon con memoria unificada suficiente; no esta pensado para GPUs de consumo NVIDIA en este formato.
+- Opciones de despliegue: runtime MTPLX (`mtplx pull`, `mtplx inspect`, `mtplx start cli`) sobre MLX y MLX-LM. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 60,97 tok/s en decodificacion D3 frente a 19,10 tok/s autorregresivo en M4 Max (64 GiB), con perfil turbo y profundidad 3.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamaño | Precisión | Hardware objetivo | Licencia |
-|---|---|---|---|---|
-| AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-BF16 | ~54 GB | BF16 completo | H200 / multi-GPU / RTX PRO 6000 | Apache-2.0 |
-| AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED | ~23 GB | NVFP4 + FP8 + BF16 | DGX Spark, RTX 5090, RTX PRO 6000 | Apache-2.0 |
-| Shiftedx/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-MLX-MIXED-VISION-MTPLX | 23,84 GB | MLX affine 4/8 + BF16 | Apple Silicon 64 GB+ | Apache-2.0 |
+| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este modelo (Shiftedx MLX mixed) | 27,36 mil millones | 131.072 tokens verificados | MLX, Apple Silicon | Apache-2.0 | 307 descargas, 1 like |
+| AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-BF16 | 27 mil millones (no confirmado en detalle) | no disponible | BF16, safetensors | Apache-2.0 (heredada) | Modelo base |
+| Shiftedx/qwen3.8-27b-aeon-ultimate-uncensored-attention8-bf16recurrence-vision-mtplx | mismos 13 archivos de pesos | 131.072 tokens verificados | MLX | Apache-2.0 | Release anterior |
+| AEON-7/AEON-DFlash2-Qwen3.8-27B | no disponible | no disponible | draft para decodificacion especulativa | no disponible | Modelo draft |
 
-Los tres comparten la misma arquitectura y capacidades, pero se diferencian en el formato de cuantización y el hardware de destino. Esta conversión MLX es la única orientada a Apple Silicon y mantiene la torre de visión y la cabeza MTP en BF16.
+No se dispone de datos de benchmarks academicos para comparar calidad con alternativas de la misma categoria; la comparacion se limita a parametros, contexto, formato y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Es un Early Access Draft (borrador de acceso anticipado), no una versión GA. La cuantización no promueve el borrador a producción.
-- En generaciones muy largas, pueden aparecer bucles, repeticiones o fallos de razonamiento debido a pequeños huecos en los pesos abliteados. El propio autor advierte que esto es inherente al borrador, no a la cuantización.
-- Al ser un modelo sin censura, puede generar contenido inapropiado, ilegal o dañino sin filtros. Debe usarse con supervisión humana y en contextos que cumplan la legislación vigente.
-- Es una conversión comunitaria independiente, no un lanzamiento oficial de AEON-7, Qwen, Apple, MLX ni MTPLX.
-- La cuantización es un formato MLX affine personalizado; no es compatible con MXFP4, GGUF, AWQ ni GPTQ, por lo que requiere MTPLX y no puede cargarse con otras librerías estándar.
-- La longitud de contexto no está documentada en la información disponible, por lo que no se puede garantizar un comportamiento óptimo en secuencias muy largas.
-- El soporte multilingüe se centra en inglés y chino; la calidad en otros idiomas puede ser inferior.
-- Requiere Apple Silicon con al menos 64 GB de memoria unificada, lo que limita su despliegue a equipos Mac de gama alta.
+- El modelo base es de acceso temprano (early-access) y, segun la model card, puede entrar en bucles en generaciones largas.
+- La variante "uncensored" elimina restricciones de contenido, lo que implica riesgo de generar material inapropiado, ofensivo o danoso; no es adecuada para aplicaciones orientadas al publico sin filtros adicionales.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se reportan evaluaciones de veracidad.
+- El contexto verificado es de 131.072 tokens; intentos de 260.096 tokens excedieron la memoria disponible en el hardware de prueba.
+- La licencia Apache-2.0 se hereda del linaje fuente, pero el autor exige seguir los requisitos de licencia y atribucion del modelo fuente al redistribuir o desplegar el derivado.
+- El formato MLX limita el despliegue a Apple Silicon; no hay soporte documentado para CUDA, ROCm ni otras plataformas.
+- El rendimiento medido corresponde a un unico hardware (M4 Max, 64 GiB) y a una version concreta del runtime (MTPLX 2.11.2); no se garantiza en otros equipos.
+- No se han publicado benchmarks academicos de calidad, por lo que la evaluacion comparativa con otros modelos queda limitada a metricas de velocidad.
+- La model card advierte de que la prueba de velocidad con DFlash2 midio solo generacion de texto y la prosa se cronometro unicamente, sin verificacion de calidad.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/Shiftedx/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-MLX-MIXED-VISION-MTPLX
+- Hugging Face: https://huggingface.co/Shiftedx/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-MLX-MIXED-VISION-MTPLX
 - Modelo base BF16: https://huggingface.co/AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-BF16
-- Variante NVFP4 de despliegue: https://huggingface.co/AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED
-- Librería MTPLX: https://pypi.org/project/mtplx/
-- Repo relacionado (variante MXFP8): https://huggingface.co/Shiftedx/qwen3.8-27b-aeon-ultimate-uncensored-mxfp8-vision-mtplx
+- Release anterior Attention8: https://huggingface.co/Shiftedx/qwen3.8-27b-aeon-ultimate-uncensored-attention8-bf16recurrence-vision-mtplx
+- Draft AEON DFlash2: https://huggingface.co/AEON-7/AEON-DFlash2-Qwen3.8-27B
+- Receta de precision: BUILD_RECIPE.json (en el repositorio del modelo)
+- Contrato de runtime: mtplx_runtime.json (en el repositorio del modelo)
+- Manifiesto de pesos: RELEASE_MANIFEST.json (en el repositorio del modelo)
+- Qwen: https://huggingface.co/Qwen
+- AEON-7: https://huggingface.co/AEON-7
+- MLX: https://github.com/ml-explore/mlx
+- MLX-LM: https://github.com/ml-explore/mlx-lm
+- MTPLX: https://github.com/youssofal/MTPLX

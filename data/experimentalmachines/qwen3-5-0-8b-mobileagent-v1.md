@@ -2,103 +2,105 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-MobileAgent-v1 es un ajuste fino (LoRA SFT fusionado) del modelo base Qwen/Qwen3.5-0.8B, desarrollado por el usuario experimentalmachines. Está especializado en actuar como agente de interfaz gráfica (GUI agent) sobre Android: recibe una captura de pantalla y un objetivo en lenguaje natural, y emite una única acción siguiente en formato JSON (clic, scroll, entrada de texto, apertura de app, etc.). El modelo resuelve el problema del control de dispositivos móviles mediante instrucciones en lenguaje natural, un área donde los modelos pequeños multimodales son escasos.
+Qwen3.5-0.8B-MobileAgent-v1 es un modelo de visión-lenguaje de 853 millones de parámetros desarrollado por experimentalmachines, obtenido mediante ajuste fino supervisado (LoRA SFT) del modelo base Qwen/Qwen3.5-0.8B sobre el conjunto de datos AndroidControl. Su propósito es actuar como agente de control de interfaz gráfica en dispositivos Android: recibe una captura de pantalla y un objetivo en lenguaje natural, y emite la siguiente acción concreta (clic, desplazamiento, entrada de texto, apertura de aplicación, etc.) en formato JSON.
 
-Se trata de un modelo de comparación dentro de un proyecto mayor cuyo modelo principal es LFM3-VL-2B-MobileAgent-v4. El autor lo entrenó con la misma receta y los mismos datos para aislar el efecto del modelo base. Con 852.985.920 parámetros (aproximadamente 0,85 mil millones) y una ventana de contexto no especificada en la información disponible, es un modelo deliberadamente compacto, pensado para inferencia en hardware modesto, incluido un Apple M5.
+El modelo se entrenó con 48.000 filas de AndroidControl más 12.000 filas de repetición imagen-texto de propósito general para preservar conocimiento general, durante una época (1.875 pasos con lotes de 32 filas). El adaptador LoRA (rango 16, alpha 32, learning rate 1e-4) se fusionó en los pesos finales y también se distribuye por separado en el directorio `lora_adapter/`.
 
-Su relevancia radica en que demuestra que un modelo por debajo de los mil millones de parámetros puede ejecutar tareas de agente móvil con precisión razonable (0,694 de precisión de paso de alto nivel en AndroidControl), lo que abre la puerta a agentes on-device. La licencia Apache-2.0 heredada del modelo base facilita su uso comercial, aunque el autor lo etiqueta explícitamente como modelo de investigación.
+Es relevante porque demuestra que un modelo de menos de mil millones de parámetros puede ejecutar tareas de agente móvil con precisión de paso baja del 69,4% y alta del 94,2% en AndroidControl, lo que abre la puerta a despliegue en hardware modesto. No obstante, el propio autor lo etiqueta como modelo de desarrollo, conservado únicamente para reproducibilidad, y recomienda el uso de LFM3-VL-2B-MobileAgent como modelo principal del proyecto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text); detalles internos de la arquitectura Qwen3.5 no disponibles |
+| Arquitectura | Transformer multimodal (image-text-to-text), basada en Qwen3.5-0.8B |
 | Parametros totales | 852.985.920 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF de 4 bits disponible en repositorio aparte; safetensors en el repo principal |
-| Idiomas soportados | Inglés (en) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (historial de texto limitado a 8 pasos previos) |
+| Tipos de cuantizacion | 4-bit GGUF (variante publicada aparte); safetensors en precisión original |
+| Idiomas soportados | inglés |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (modelo fusionado) y adaptador LoRA en `lora_adapter/`; GGUF 4-bit en repo separado |
+| Formato de pesos | safetensors (principal), GGUF 4-bit (repositorio separado), adaptador LoRA en `lora_adapter/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-0.8B, un transformer multimodal de tipo image-text-to-text. Sobre él se aplicó un ajuste fino supervisado (SFT) con LoRA de rango 16 y alpha 32, tasa de aprendizaje 1e-4 y una sola época. El entrenamiento consistió en 1.875 pasos con lotes de 32 filas, sobre un total de 48.000 filas de AndroidControl más 12.000 filas de repetición general de imagen-texto destinadas a preservar el conocimiento general del modelo base. El adaptador resultante se fusionó en los pesos finales y también se conserva por separado en `lora_adapter/`.
+El modelo parte de Qwen/Qwen3.5-0.8B, un transformer multimodal de aproximadamente 853 millones de parámetros que procesa una captura de pantalla por paso, redimensionada a un máximo de 880 × 880 píxeles de área (unos 720 tokens de imagen). Sobre esa base se aplicó un ajuste fino supervisado con LoRA de rango 16 y alpha 32, learning rate 1e-4, durante una época (1.875 pasos × 32 filas). El adaptador se fusionó posteriormente en los pesos, aunque también se conserva en el repositorio.
 
-Los datos provienen del dataset MobileAgent-SFT-v1 (AndroidControl). El modelo nunca interactuó con un teléfono real durante el entrenamiento: aprendió únicamente de demostraciones grabadas. La entrada es una captura de pantalla por paso, redimensionada a un máximo de 880 × 880 píxeles de área (unos 720 tokens de imagen), junto con el objetivo y los últimos 8 pasos en texto. La salida es un bloque `<think>` con la intención seguida de una única acción JSON compacta, con coordenadas enteras en una rejilla de 0 a 1000. La decodificación recomendada es con thinking activado y temperatura 0.
+Los datos de entrenamiento combinan 48.000 filas del conjunto AndroidControl (demostraciones grabadas de interacción con pantallas Android) con 12.000 filas de repetición imagen-texto de propósito general, incluidas para mitigar el olvido catastrófico del conocimiento general. La entrada de usuario sigue una plantilla fija con el objetivo (`Goal: …`), los últimos 8 pasos previos y la pregunta `What is the next action?`. La salida esperada es un bloque de intención breve seguido de una única acción JSON con coordenadas enteras normalizadas en una rejilla de 0 a 1000. La decodificación se realiza con modo de razonamiento activado y temperatura 0.
 
 ## Capacidades
 
-- Control de interfaz Android: emite acciones de clic, pulsación larga, entrada de texto, scroll direccional, apertura de app, navegación atrás/inicio, tecla enter, espera, respuesta a preguntas sobre la pantalla y marcado de estado (completo o infactible).
-- Comprensión de capturas de pantalla: interpreta la imagen del dispositivo para localizar elementos y planificar la acción siguiente.
-- Razonamiento de un paso con modo thinking: genera una intención breve en `<think>` antes de la acción JSON.
-- Memoria de corto plazo textual: incorpora los últimos 8 pasos como historial en el prompt.
+- Generación de acciones de control de interfaz Android: clic, pulsación larga, entrada de texto, desplazamiento, apertura de aplicación, navegación atrás/inicio, tecla intro, espera, respuesta a preguntas sobre la pantalla y marcado de estado (completado o inviable).
+- Comprensión de capturas de pantalla y localización de elementos mediante coordenadas normalizadas en rejilla 0-1000.
+- Razonamiento de intención breve mediante etiquetas think antes de emitir cada acción.
+- Seguimiento de historial textual de hasta 8 pasos previos como memoria de contexto.
 - Respuesta a preguntas sobre el contenido de la pantalla mediante la acción `answer`.
-- Detección de tareas infactibles mediante la acción `status` con `goal_status: infeasible`.
-- Capacidades generales de imagen-texto y conocimiento general preservadas parcialmente gracias a las filas de repetición (MMStar 48,9 %, MMLU 45,2 %).
-- No soporta tool calling genérico ni function calling fuera del esquema de acciones propio; no hay soporte de audio ni de agentes multi-paso autónomos más allá del bucle de 8 pasos.
+- Detección de tareas inviables mediante la acción `status` con valor `infeasible`.
+- Capacidades generales de visión-lenguaje parcialmente preservadas gracias a las filas de repetición (MMLU 45,2%, MMStar 48,9%).
+- Soporte limitado al inglés; no se documenta soporte multilingüe.
+- No se documenta soporte de tool calling genérico ni de function calling fuera del esquema de acciones predefinido.
 
 ## Casos de uso
 
-- Automatización de pruebas de interfaz en Android: el modelo puede generar secuencias de acciones a partir de objetivos en lenguaje natural para validar flujos de UI en pipelines de CI, usando la captura de pantalla como entrada y el JSON como salida verificable.
-- Agentes on-device de bajo consumo: con 0,85 mil millones de parámetros y una versión GGUF de 4 bits, puede ejecutarse en hardware móvil o en un Apple M5 (2,00 s por paso de mediana) para asistentes locales que no envían capturas a la nube.
-- Investigación en agentes GUI: sirve como línea base reproducible para comparar recetas de entrenamiento y modelos base, dado que comparte datos y receta con LFM3-VL-2B-MobileAgent-v4.
-- Generación de datos sintéticos de interacción: las acciones JSON emitidas pueden usarse para anotar o aumentar datasets de control de dispositivos.
-- Asistencia a usuarios con dificultades de accesibilidad: interpretar la pantalla y proponer la siguiente acción (con supervisión humana) para guiar a personas con problemas de visión o motricidad.
-- Evaluación de robustez multimodal: al ser un modelo pequeño con contexto de 8 pasos, es útil para estudiar degradación de rendimiento en tareas largas y en pantallas densas.
-- Prototipado rápido de flujos de automatización: permite validar un guion de acciones sobre emuladores antes de invertir en un modelo mayor.
+- Automatización de pruebas de interfaz en Android: el modelo puede generar secuencias de acciones sobre capturas reales para validar flujos de usuario en pipelines de QA, ya que su precisión de paso alto alcanza 0,942 en AndroidControl.
+- Asistencia a usuarios con discapacidad visual o motriz: dado un objetivo en inglés y una captura, el modelo propone la siguiente acción concreta, sirviendo como capa de sugerencia supervisada por el usuario.
+- Investigación en agentes GUI: al ser un modelo de comparación con receta reproducible, permite estudiar el efecto del tamaño y del modelo base en tareas de control móvil frente a alternativas de 2B parámetros.
+- Prototipado en hardware de consumo: con 853 millones de parámetros y una variante GGUF de 4 bits, puede ejecutarse en portátiles o equipos con GPU integrada para experimentar con agentes móviles sin infraestructura dedicada.
+- Generación de datos sintéticos de interacción: el modelo puede producir trayectorias de acciones etiquetadas sobre capturas para aumentar conjuntos de entrenamiento de agentes, siempre con revisión humana.
+- Evaluación comparativa de modelos base: al compartir datos y receta con LFM3-VL-2B AndroidControlOnly, permite aislar el impacto del modelo base en el rendimiento de agente móvil.
+- Docencia y demostraciones: su tamaño reducido y licencia Apache-2.0 facilitan su uso en cursos sobre agentes multimodales y control de interfaces.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Qwen3.5-0.8B-MobileAgent-v1 |
+| Benchmark | Qwen3.5-0.8B AndroidControlOnly |
 |---|---|
 | AndroidWorld seed 30 (116 tareas, desarrollo) | 12 |
 | AndroidControl test, precisión de paso alto nivel | 0,694 |
 | AndroidControl test, precisión de paso bajo nivel | 0,942 |
-| Terminal, precisión `complete` | 0,745 |
-| MMStar | 48,9 % |
-| MMLU | 45,2 % |
-| Apple M5 GPU, mediana de segundos por paso | 2,00 |
+| Precisión de terminal `complete` | 0,745 |
+| MMStar | 48,9% |
+| MMLU | 45,2% |
+| Apple M5 GPU, segundos medianos por paso | 2,00 |
 
-No se han publicado en la información disponible resultados comparativos con otros modelos en estos mismos benchmarks.
+No se han publicado en la información disponible resultados comparativos directos con LFM3-VL-2B-MobileAgent ni con otros modelos de la misma categoría.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; con 852.985.920 parámetros, en FP16 requiere aproximadamente 1,7 GB de pesos, y en GGUF de 4 bits alrededor de 0,5 GB, más el overhead de activaciones y del codificador visual (no cuantificado en la información disponible).
-- GPU recomendadas: no especificadas por el autor; por tamaño, cabe en GPUs de consumo como RTX 3060, RTX 4060 o superiores, y en GPUs de datacenter (A100, H100) sin problema.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con 4 GB o más de VRAM en 4 bits; el autor reporta ejecución en Apple M5 GPU con 2,00 s de mediana por paso.
-- Opciones de despliegue: transformers (librería declarada), GGUF de 4 bits para llama.cpp u Ollama; endpoints compatibles según los tags del repositorio. No se confirma soporte de vLLM ni TGI en la información disponible.
-- Latencia y throughput: 2,00 segundos de mediana por paso en Apple M5 GPU; no hay datos de throughput en otras plataformas.
+- VRAM estimada para inferencia: aproximadamente 1,7 GB en precisión de 16 bits (853 millones de parámetros), y en torno a 0,5-0,7 GB con cuantización GGUF de 4 bits.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para FP16; para la variante 4-bit basta con GPU integradas o de gama baja.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y en hardware Apple Silicon; el autor reporta 2,00 segundos medianos por paso en una GPU Apple M5.
+- Opciones de despliegue: transformers (librería nativa), llama.cpp u Ollama mediante la variante GGUF de 4 bits, y servidores compatibles con endpoints (el repositorio está marcado como `endpoints_compatible`).
+- Latencia y throughput: 2,00 segundos medianos por paso en Apple M5; no se dispone de datos de throughput en otras plataformas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento AndroidControl | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-0.8B-MobileAgent-v1 | 852.985.920 | No disponible | Agente GUI Android | Apache-2.0 | Hugging Face (4 descargas) |
-| LFM3-VL-2B-MobileAgent-v4 | No disponible en la información | No disponible | Agente GUI Android (modelo principal del proyecto) | No disponible | Hugging Face |
-| Qwen/Qwen3.5-0.8B (base) | 852.985.920 (aproximado, según el ajuste) | No disponible | Modelo multimodal general | Apache-2.0 | Hugging Face |
+| Qwen3.5-0.8B-MobileAgent-v1 | 853 M | no disponible (historial de 8 pasos) | 0,694 / 0,942 (alto/bajo nivel) | Apache-2.0 | Hugging Face |
+| LFM3-VL-2B-MobileAgent | no disponible (2B aproximados) | no disponible | no disponible en la información | no disponible | Hugging Face |
+| Qwen/Qwen3.5-0.8B (base) | 853 M | no disponible | no aplica (sin ajuste de agente) | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa de rendimiento.
+No se dispone de datos de benchmarks de LFM3-VL-2B-MobileAgent en la información proporcionada, por lo que la comparación de rendimiento queda pendiente.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: el autor advierte explícitamente de que no debe operar de forma desatendida en un teléfono con cuentas, mensajes o pagos reales.
-- Solo acepta objetivos en inglés; no hay soporte multilingüe.
-- Una sola captura de pantalla por paso y memoria limitada a los últimos 8 pasos en texto; no hay memoria visual más allá del paso actual.
-- Entrenado únicamente con demostraciones grabadas; nunca interactuó con un teléfono real, lo que puede provocar un rendimiento deficiente ante estados de UI no vistos.
-- Riesgo de alucinación en la localización de coordenadas y en la elección de acciones, especialmente en pantallas densas o con elementos superpuestos.
-- Rendimiento modesto en tareas largas: 12 sobre 116 en AndroidWorld seed 30.
-- Capacidades generales degradadas respecto al base (MMLU 45,2 %, MMStar 48,9 %), aunque parcialmente preservadas por las filas de repetición.
-- Licencia Apache-2.0 permite uso comercial, pero las advertencias del autor sobre uso desatendido deben respetarse en producción.
-- Solo 4 descargas y 0 likes en el momento de la consulta; ecosistema y validación comunitaria prácticamente inexistentes.
+- Modelo de desarrollo: el autor lo conserva solo para reproducibilidad y recomienda explícitamente no usarlo, indicando LFM3-VL-2B-MobileAgent como alternativa principal.
+- Riesgo de seguridad: no debe operar de forma desatendida en teléfonos con cuentas reales, mensajes o pagos.
+- Solo admite objetivos en inglés; no se documenta soporte de otros idiomas.
+- Memoria limitada a los 8 pasos previos en texto; no hay memoria visual más allá de la captura actual.
+- Entrenado únicamente con demostraciones grabadas; nunca ha interactuado con un teléfono en vivo, lo que puede provocar comportamiento frágil ante estados de pantalla no vistos.
+- Riesgo de alucinación en la localización de coordenadas y en la clasificación de tareas como completadas o inviables.
+- Rendimiento modesto en AndroidWorld (12 sobre 116 tareas), lo que limita su uso en entornos reales complejos.
+- Licencia Apache-2.0 permite uso comercial, pero hereda las condiciones del modelo base Qwen/Qwen3.5-0.8B; conviene revisar dicha licencia antes de desplegar en producción.
+- No se documentan sesgos específicos, pero al derivar de un modelo entrenado principalmente en inglés puede presentar sesgos culturales y lingüísticos propios de esa distribución.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/experimentalmachines/Qwen3.5-0.8B-MobileAgent-v1
-- Versión GGUF 4-bit: https://huggingface.co/experimentalmachines/Qwen3.5-0.8B-MobileAgent-v1-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Modelo principal del proyecto: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent-v4
-- Dataset de entrenamiento: https://huggingface.co/datasets/experimentalmachines/MobileAgent-SFT-v1
-- Repositorio del proyecto: https://github.com/experimentalmachines/lfm3-mobile-agent
-- Documentación de modelos: https://github.com/experimentalmachines/lfm3-mobile-agent/blob/main/docs/models.md
-- Resultados: https://github.com/experimentalmachines/lfm3-mobile-agent/blob/main/docs/results.md
+- Variante GGUF 4-bit: https://huggingface.co/experimentalmachines/Qwen3.5-0.8B-MobileAgent-Dev-AndroidControlOnly-GGUF
+- Modelo recomendado por el autor: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent
+- Dataset de entrenamiento: https://huggingface.co/datasets/experimentalmachines/MobileAgent-SFT-AndroidControl
+- Repositorio del proyecto: https://github.com/ExperimentalMachines/lfm3-mobile-agent
+- Guía de nombres: https://github.com/ExperimentalMachines/lfm3-mobile-agent/blob/main/docs/naming.md
+- Documentación de modelos: https://github.com/ExperimentalMachines/lfm3-mobile-agent/blob/main/docs/models.md
+- Resultados: https://github.com/ExperimentalMachines/lfm3-mobile-agent/blob/main/docs/results.md

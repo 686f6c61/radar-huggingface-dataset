@@ -5,7 +5,7 @@
   "author": "ManniX-ITA",
   "url": "https://huggingface.co/ManniX-ITA/Qwen3.8-27B-OmnimergeLoop-v6-MTP-GGUF",
   "created_at": "2026-12-04T17:37:24.000Z",
-  "updated_at": "2026-12-04T17:38:20.000Z",
+  "updated_at": "2026-12-04T18:52:34.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 1684,
   "trending_score": 0,
   "parameters": 62853632,
   "parameters_human": "62.9M",

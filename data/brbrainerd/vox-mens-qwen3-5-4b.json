@@ -63,6 +63,31 @@
   "removal_pattern": null,
   "renamed_to": "vox-foundation/vox-mens-qwen3.5-4b",
   "renamed_at": "2026-12-02T08:06:57.845Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Vox code generation",
+      "dataset": "Vox held-out bench (52 items)",
+      "metric": "pass@1 (qwen3_non_thinking_codegen_v1)",
+      "value": 0.8077
+    },
+    {
+      "task": "Reasoning regression check (thinking mode)",
+      "dataset": "gsm8k_think (128-item slice)",
+      "metric": "gsm8k_think accuracy",
+      "value": 0.8125
+    },
+    {
+      "task": "Reasoning regression check (thinking mode)",
+      "dataset": "math500_think (128-item slice)",
+      "metric": "math500_think accuracy",
+      "value": 0.5234
+    },
+    {
+      "task": "Reasoning regression check (thinking mode)",
+      "dataset": "vox_think (128-item slice)",
+      "metric": "vox_think accuracy",
+      "value": 0.6719
+    }
+  ],
   "sources": []
 }

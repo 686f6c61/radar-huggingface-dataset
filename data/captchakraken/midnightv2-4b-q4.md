@@ -2,104 +2,140 @@
 
 ## Resumen
 
-MidnightV2-4B-q4 es la versión cuantizada a 4 bits del modelo pointer Midnight V2 de 4B parámetros desarrollado por CaptchaKraken, un proyecto especializado en la resolución automática de captchas. El modelo parte de Qwen/Qwen3.5-4B como base y ha sido afinado para una tarea muy concreta: localizar y señalar elementos sobre imágenes de captcha (clics, rejillas, selección de vídeo), emitiendo coordenadas mediante cabezas pointer dedicadas en lugar de generar texto libre.
+MidnightV2-4B-q4 es la versión cuantizada a 4 bits (GPTQ W4A16) del modelo MidnightV2-4B, un modelo de 4.539 millones de parámetros desarrollado por CaptchaKraken y especializado en la resolución de captchas mediante un mecanismo de *pointer* (selección de coordenadas sobre imágenes y vídeo). No es un modelo de propósito general: está afinado sobre el modelo base Qwen/Qwen3.5-4B para interpretar consignas de captcha y devolver acciones concretas (clic, arrastre, deslizamiento, escritura o pulsación mantenida) que el cliente CaptchaKraken ejecuta en un navegador real.
 
-La relevancia de esta ficha reside en que se trata de un modelo de nicho, con 0 descargas y 0 likes en el momento de la consulta, y cuya model card está orientada a un pipeline propietario (cliente `CaptchaKraken` con un commit concreto y un parche). No es un modelo de propósito general: es un componente de un sistema de resolución de captchas, y su uso fuera de ese ecosistema requiere comprender su arquitectura pointer y su formato de entrada (chat, marcas numeradas y fotogramas de vídeo).
+La relevancia de esta variante concreta es de eficiencia: reduce el peso de 9,1 GB a 3,6 GB manteniendo, según el autor, la precisión dentro de medio punto porcentual. Está pensada para servirse con vLLM sobre GPU, con pesos int4 y activaciones bf16, e incluye la torre de visión, los embeddings, el `lm_head` y las cabezas de pointer en bf16 sin cuantizar.
 
-La cuantización GPTQ W4A16 reduce el peso de 9,1 GB (bf16) a 3,6 GB, manteniendo según el autor la precisión dentro de medio punto porcentual en su conjunto de validación interno. El repositorio ocupa 3,8 GB y contiene pesos en safetensors con formato compressed-tensors, pensados para servirse con vLLM en GPU.
+La arquitectura hereda el diseño híbrido de Qwen3.5 (atención con proyecciones Gated DeltaNet, que también se cuantizan), con una torre de visión multimodal. La licencia es LGPL-3.0, lo que impone obligaciones de copyleft sobre el código que enlace con la biblioteca. El modelo se publica junto a una familia completa (Sunlight 0,8B, Twilight 2B, Midnight 4B y el modelo alojado Abyss) y una batería de evaluación end-to-end sobre 149 tipos de captcha de 18 proveedores.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con cabezas pointer (base Qwen3.5-4B, incluye proyecciones Gated DeltaNet) |
+| Arquitectura | Transformer multimodal híbrido (base Qwen3.5, con proyecciones Gated DeltaNet) |
 | Parámetros totales | 4.539.265.536 |
-| Parámetros activos | no disponible (no es MoE según la información disponible) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | GPTQ W4A16 (int4, grupo 128, simétrico, activaciones bf16); visión, embeddings, lm_head y cabezas pointer en bf16 |
+| Tipos de cuantización | GPTQ W4A16 (int4 pesos, grupo 128, simétrico, activaciones bf16); también existe bf16 y GGUF (Q4_K_M, BF16) en repos separados |
 | Idiomas soportados | no disponible |
 | Licencia | LGPL-3.0 |
-| Formato de pesos | safetensors (compressed-tensors); existe variante GGUF en otro repo de la familia |
+| Formato de pesos | safetensors (compressed-tensors), con `pointer_heads.safetensors` separado |
+| Modelo base | Qwen/Qwen3.5-4B |
+| Tamaño del repo | 3,8 GB |
+| Descargas | 233 |
+| Fecha de creación | 2026-11-04 |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Qwen/Qwen3.5-4B, un transformer del que la model card menciona explícitamente proyecciones Gated DeltaNet entre las capas lineales cuantizadas, lo que sugiere un componente de atención lineal o híbrida en la arquitectura base. Sobre esa base, CaptchaKraken añade cabezas pointer que emiten coordenadas sobre la imagen en lugar de tokens de texto; el `lm_head` se conserva en bf16 porque la cabeza de texto puntúa contra él. El modelo completo (Midnight V2) se distribuye también como LoRA sin fusionar con las cabezas pointer separadas, lo que indica un proceso de ajuste fino sobre la base Qwen3.5-4B.
+El modelo parte de Qwen3.5-4B y añade cabezas de pointer específicas para la tarea de captcha, entrenadas por CaptchaKraken. La cuantización se realizó con `llm-compressor` aplicando GPTQ W4A16 sobre todas las capas `Linear` del modelo de lenguaje, incluidas las proyecciones Gated DeltaNet. El conjunto de calibración son 256 tableros propios de entrenamiento, codificados exactamente como en entrenamiento y servicio (chat, marcas numeradas y fotogramas de vídeo), de modo que las matrices de Hessian que resuelve GPTQ corresponden a las activaciones reales del pointer. Ninguno de esos tableros forma parte del conjunto de evaluación.
 
-La cuantización se realizó con llm-compressor aplicando GPTQ W4A16 sobre todas las capas Linear del modelo de lenguaje, incluidas las proyecciones Gated DeltaNet. El conjunto de calibración son 256 tableros de entrenamiento propios del autor, codificados exactamente como en entrenamiento y servicio (chat, marcas numeradas y fotogramas de vídeo), de modo que las matrices de Hessian reflejan las activaciones reales que ve el pointer. La torre de visión, los embeddings, el `lm_head` y las cabezas pointer se mantienen en bf16. No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+Se mantienen en bf16 la torre de visión, los embeddings, el `lm_head` y las cabezas de pointer (copiadas sin cambios desde el modelo original). El repositorio incluye el `recipe.yaml` de la cuantización y un parche de cliente (`client-fixes.patch`) necesario para cargar el modelo con el cliente CaptchaKraken en el commit `c5c1620`. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Resolución de captchas mediante señales pointer: devuelve coordenadas sobre la imagen para tareas de clic, rejilla y selección en vídeo.
-- Procesamiento multimodal: integra una torre de visión que recibe la imagen del captcha junto con marcas numeradas superpuestas por el detector CNN de elementos.
-- Manejo de fotogramas de vídeo para captchas de tipo vídeo (el conjunto de validación incluye 158 tableros de esta categoría).
-- Modo "marked" y "plain": el modelo puede operar con marcas numeradas sobre los elementos o sin ellas, con rendimiento distinto según el modo.
-- Integración con vLLM mediante un servicio pointer propietario (`PointerService`) que orquesta detector, codificación y decodificación de coordenadas.
-- Soporte de cuantización para despliegue en GPU con menor huella de memoria.
-- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo general.
+- Resolución de captchas visuales: interpreta consignas y selecciona o dibuja la respuesta sobre imágenes estáticas y animadas.
+- Acciones de pointer: clic en coordenadas, arrastre, deslizamiento de slider, escritura de texto y pulsación mantenida.
+- Procesamiento de vídeo: maneja tableros animados mediante fotogramas codificados.
+- Integración con navegador real: el cliente abre la página, localiza el captcha, consulta al modelo y ejecuta la acción simulando comportamiento humano.
+- Soporte de dos clientes: Python y JavaScript.
+- Capacidad multimodal heredada de Qwen3.5-4B (visión y lenguaje), aunque el ajuste está orientado a la tarea de captcha.
+- No se documentan en la información disponible capacidades de tool calling genérico, agentes multi-paso ni modo de razonamiento extendido más allá del bucle propio del cliente.
 
 ## Casos de uso
 
-- Automatización de pruebas de extremo a extremo: el modelo puede resolver captchas de clic y rejilla en pipelines de QA que validan formularios web propios, siempre que el uso esté permitido por los términos del servicio objetivo y la licencia LGPL-3.0.
-- Investigación en visión y grounding: sirve como banco de pruebas para estudiar cómo un modelo pointer con base Qwen3.5-4B localiza elementos numerados sobre imágenes, comparando modos marked y plain.
-- Evaluación de cuantización: al publicar el autor resultados bf16 frente a q4 sobre el mismo conjunto de 1.067 tableros, es un caso útil para medir el impacto de GPTQ W4A16 en tareas de grounding visual.
-- Despliegue en GPU de gama consumer: con 3,6 GB de pesos, cabe en GPUs con 8-12 GB de VRAM y permite servir el servicio pointer en una RTX 5080, como reporta el autor con latencia mediana de 181 ms por respuesta.
-- Integración en sistemas de scraping controlado: para equipos que ya operan el cliente CaptchaKraken y necesitan sustituir el modelo bf16 por la variante q4 reduciendo memoria sin perder precisión apreciable.
-- Estudio de arquitecturas híbridas: la presencia de Gated DeltaNet en la base Qwen3.5-4B permite analizar el comportamiento de atención lineal en tareas de percepción visual de baja latencia.
-- Reentrenamiento y ajuste: la familia incluye un adaptador LoRA sin fusionar con cabezas pointer, de modo que este repo q4 sirve como referencia de despliegue mientras el LoRA se usa para fine-tuning adicional.
+- Automatización de pruebas de accesibilidad: un equipo puede usar el modelo para superar captchas en entornos de staging y verificar que los formularios funcionan con lectores de pantalla y flujos automatizados, sin intervención manual.
+- Monitorización de disponibilidad de portales públicos: bots de comprobación que necesitan atravesar captchas de proveedores como hCaptcha o reCAPTCHA para confirmar que el servicio responde correctamente en distintas regiones.
+- Investigación en seguridad de captchas: evaluación de la robustez de distintos proveedores (hCaptcha, GeeTest, FunCaptcha, Yandex SmartCaptcha) usando el modelo como adversario controlado dentro de un banco de pruebas local.
+- Extracción de datos de portales con protección anti-bot en proyectos de investigación académica, siempre que se respeten los términos de servicio y la legalidad aplicable.
+- Integración en pipelines de QA de aplicaciones web: el cliente puede ejecutarse en CI para validar que los flujos con captcha no se rompen tras un despliegue, aprovechando el soporte de Python y JavaScript.
+- Despliegue en GPU de gama media para pruebas internas: con 3,6 GB de pesos cuantizados, el modelo cabe en una RTX 3060 y permite iterar sobre el cliente sin depender de la API alojada Abyss.
+- Generación de datos sintéticos de interacción: las coordenadas y acciones producidas pueden registrarse para entrenar o evaluar otros componentes del pipeline.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados sobre su conjunto de validación interno "Tier 2" de 1.067 tableros reales etiquetados a mano, servidos con vLLM 0.25.1 en una RTX 5080. Tasa de resolución (solved rate):
+El autor publica una evaluación end-to-end (Tier 3) sobre 149 tipos de captcha de 18 proveedores, con 298 pares tipo × cliente. Un par se considera resuelto si 2 de 3 intentos tienen éxito sobre tableros nuevos. La medición se hizo con vLLM 0.25.1 sobre una RTX 3060; Midnight se sirvió como GPTQ 4 bits.
 
-| Categoría | bf16 marked | q4 marked | bf16 plain | q4 plain |
+| Pares resueltos | Sunlight (0,8B) | Twilight (2B) | Midnight (4B) | Abyss (API alojada) |
 |---|---|---|---|---|
-| Todos | 71,4% | 70,8% | 75,4% | 75,1% |
-| Clic (674) | 73,7 | 73,6 | 78,3 | 77,9 |
-| Rejilla (223) | 65,5 | 63,7 | 78,9 | 78,9 |
-| Tipo (12) | 50,0 | 50,0 | 50,0 | 50,0 |
-| Vídeo (158) | — | — | 59,5 | 59,5 |
+| Todos los tipos | 73% (219/298) | 79% (236/298) | 84% (251/298) | 88% (263/298) |
+| Móvil (Pixel 7) | 54% (15/28) | 86% (24/28) | 79% (22/28) | 86% (24/28) |
+| Gauntlet | 100% (2/2) | 100% (2/2) | 100% (2/2) | 100% (2/2) |
 
-Latencia mediana: 181 ms por respuesta en q4 frente a 172 ms en bf16. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; los únicos datos son los de la tarea específica de captchas.
+Por proveedor (pares):
+
+| Proveedor | Sunlight | Twilight | Midnight | Abyss |
+|---|---|---|---|---|
+| hCaptcha | 81% (158/194) | 86% (166/194) | 92% (178/194) | 93% (180/194) |
+| Dingxiang | 60% (12/20) | 70% (14/20) | 70% (14/20) | 85% (17/20) |
+| GeeTest | 62% (10/16) | 75% (12/16) | 75% (12/16) | 88% (14/16) |
+| FunCaptcha (Arkose) | 14% (2/14) | 14% (2/14) | 14% (2/14) | 36% (5/14) |
+| NetEase Yidun | 29% (4/14) | 57% (8/14) | 64% (9/14) | 79% (11/14) |
+| reCAPTCHA | 50% (4/8) | 75% (6/8) | 75% (6/8) | 75% (6/8) |
+| BotDetect | 100% (6/6) | 100% (6/6) | 100% (6/6) | 100% (6/6) |
+| Tencent | 100% (6/6) | 100% (6/6) | 100% (6/6) | 100% (6/6) |
+| AWS WAF | 100% (2/2) | 100% (2/2) | 100% (2/2) | 100% (2/2) |
+| CaptchaFox | 100% (2/2) | 100% (2/2) | 100% (2/2) | 100% (2/2) |
+| HUMAN Security | 100% (2/2) | 100% (2/2) | 100% (2/2) | 100% (2/2) |
+| KCAPTCHA | 100% (2/2) | 100% (2/2) | 100% (2/2) | 100% (2/2) |
+| Lemin | 100% (2/2) | 100% (2/2) | 100% (2/2) | 100% (2/2) |
+| MTCaptcha | 100% (2/2) | 100% (2/2) | 100% (2/2) | 100% (2/2) |
+| Press-and-hold bars | 100% (2/2) | 0% (0/2) | 100% (2/2) | 100% (2/2) |
+| Prosopo | 50% (1/2) | 100% (2/2) | 100% (2/2) | 100% (2/2) |
+| Proton | 100% (2/2) | 100% (2/2) | 100% (2/2) | 100% (2/2) |
+| Yandex SmartCaptcha | 0% (0/2) | 0% (0/2) | 0% (0/2) | 0% (0/2) |
+
+Por tipo de tarea:
+
+| Tipo | Sunlight | Twilight | Midnight | Abyss |
+|---|---|---|---|---|
+| Clic en tablero estático | 66% (101/154) | 81% (125/154) | 81% (125/154) | 88% (136/154) |
+| Clic en tablero animado | 79% (22/28) | 68% (19/28) | 86% (24/28) | 79% (22/28) |
+| Arrastre | 83% (68/82) | 80% (66/82) | 90% (74/82) | 93% (76/82) |
+| Slider | 75% (12/16) | 75% (12/16) | 75% (12/16) | 81% (13/16) |
+| Escribir texto | 83% (10/12) | 83% (10/12) | 83% (10/12) | 83% (10/12) |
+| Pulsar y mantener | 100% (6/6) | 67% (4/6) | 100% (6/6) | 100% (6/6) |
+
+No se publican resultados de benchmarks estándar de lenguaje (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 3,6 GB solo para pesos en q4; con overhead de vLLM, caché KV y torre de visión en bf16, se recomienda al menos 8 GB de VRAM.
-- GPU recomendadas: RTX 5080 (validada por el autor), RTX 4090, A100, H100; cualquier GPU con soporte de vLLM 0.25.1 y al menos 8 GB.
-- Cabe en GPU consumer: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080 y RTX 5080, entre otras.
-- Opciones de despliegue: vLLM 0.25.1 (con `VLLM_ENABLE_V1_MULTIPROCESSING=0`); para CPU existe la variante GGUF de la familia con llama.cpp (Q4_K_M, BF16, mmproj).
-- Latencia y throughput: mediana de 181 ms por respuesta en q4 sobre RTX 5080; no se publica throughput agregado.
-- Requiere el cliente `CaptchaKraken` en el commit `c5c1620` más el parche `client-fixes.patch` incluido en el repo, y el detector CNN `detector_r18.pt` de CaptchaKrakenV2-CNN-large.
+- VRAM estimada: los pesos cuantizados ocupan 3,6 GB; con activaciones bf16, caché KV y la torre de visión en bf16, se recomienda al menos 8 GB de VRAM para inferencia cómoda.
+- GPU validadas por el autor: RTX 3060 (usada en la evaluación de benchmarks).
+- GPU recomendadas para producción: A100, H100 o L40S para mayor throughput; RTX 4090 para desarrollo.
+- Cabe en GPU de consumo: sí, en RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4070 y superiores.
+- Opciones de despliegue: vLLM 0.25.1 (soporte oficial, lee la cuantización de `config.json`); existe una variante GGUF para llama.cpp/CPU en repo separado.
+- Ajuste necesario en vLLM: definir `VLLM_ENABLE_V1_MULTIPROCESSING=0` en la versión 0.25.1.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tasa de resolución (todos los tipos) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MidnightV2-4B-q4 (este) | 4.539 M | no disponible | Pointer de captchas | LGPL-3.0 | HF, 0 descargas |
-| MidnightV2-4B (bf16) | 4.539 M | no disponible | Pointer de captchas | LGPL-3.0 | HF, misma familia |
-| TwilightV2-2B | ~2.000 M (no confirmado) | no disponible | Pointer de captchas | no disponible en la información | HF, misma familia |
-| SunlightV2-0.8B | ~800 M (no confirmado) | no disponible | Pointer de captchas | no disponible en la información | HF, misma familia |
+| MidnightV2-4B-q4 | 4.539 M | no disponible | 84% (251/298) | LGPL-3.0 | Pesos abiertos en HF |
+| TwilightV2-2B | 2B (aprox.) | no disponible | 79% (236/298) | no disponible | Pesos abiertos en HF |
+| SunlightV2-0.8B | 0,8B (aprox.) | no disponible | 73% (219/298) | no disponible | Pesos abiertos en HF |
+| Abyss (CaptchaKraken v1.2) | no disponible | no disponible | 88% (263/298) | no disponible | Solo API alojada, pesos no públicos |
 
-No se dispone de datos de benchmarks comparables con modelos de propósito general de tamaño similar, ya que la tarea (grounding de coordenadas sobre captchas) no es directamente equiparable a MMLU o HumanEval. La comparación más significativa es interna a la familia Midnight V2, donde la variante q4 mantiene una precisión dentro de medio punto respecto a bf16.
+La comparación se limita a la propia familia CaptchaKraken porque no se dispone de datos de modelos competidores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de nicho: no es un modelo conversacional ni de propósito general; su salida son coordenadas pointer, no texto libre.
-- Dependencia de un cliente propietario: requiere el paquete `CaptchaKraken` en un commit concreto y un parche específico, lo que dificulta su reutilización fuera del ecosistema del autor.
-- Conjunto de validación interno: los resultados de 70,8% en marked y 75,1% en plain proceden de tableros propios del autor, no de un benchmark público independiente, por lo que pueden no generalizar a otros proveedores de captcha.
-- Riesgo de alucinación de coordenadas: como todo modelo pointer, puede señalar elementos inexistentes o erróneos, especialmente en captchas de tipo "Type" (50% de acierto) y de vídeo (59,5%).
-- Idiomas no documentados: la model card no especifica idiomas soportados.
-- Licencia LGPL-3.0: permite uso comercial pero impone obligaciones de copyleft sobre la biblioteca enlazada; conviene revisar la compatibilidad con el producto antes de integrarlo.
-- Consideraciones legales y éticas: el uso de resolvedores de captcha puede vulnerar los términos de servicio de sitios de terceros y la legislación aplicable; el modelo debe emplearse solo en contextos autorizados (pruebas propias, investigación).
-- Sin datos de sesgos: no se documentan sesgos conocidos ni evaluaciones de seguridad.
-- Advertencia de seguridad: la model card incluye instrucciones de carga y un parche de cliente; deben revisarse antes de ejecutarse en producción.
+- Uso dual: el modelo está diseñado para resolver captchas, lo que en muchos contextos vulnera los términos de servicio de los proveedores y puede contravenir legislación sobre acceso no autorizado a sistemas. El uso comercial o masivo requiere asesoramiento legal.
+- Licencia LGPL-3.0: impone obligaciones de copyleft sobre el software que enlace con la biblioteca; no es una licencia permisiva tipo MIT o Apache.
+- Dependencia del cliente: requiere el commit `c5c1620` del cliente CaptchaKraken más `client-fixes.patch`; no funciona como un modelo de chat convencional.
+- Rendimiento desigual por proveedor: 0% en Yandex SmartCaptcha y 14% en FunCaptcha (Arkose), frente a 92% en hCaptcha. No es una solución universal.
+- Sesgos y alucinaciones: no documentados en la información disponible; al ser un modelo de pointer, los errores se manifiestan como coordenadas o acciones incorrectas más que como texto inventado.
+- Idiomas: no se especifican los idiomas soportados; el ajuste se centra en la tarea visual y no en la conversación multilingüe.
+- Contexto: no se publica la longitud de contexto, lo que dificulta planificar despliegues con entradas largas.
+- Evaluación limitada: los benchmarks provienen del propio autor, con 2-3 intentos por tipo y sobre tableros locales reconstruidos, no sobre los sitios reales de los proveedores.
+- Modelo base Qwen3.5-4B: hereda las limitaciones y sesgos del modelo original, aunque el ajuste específico los enmascara en la tarea de captcha.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/CaptchaKraken/MidnightV2-4B-q4
-- Modelo base en bf16: https://huggingface.co/CaptchaKraken/MidnightV2-4B
-- Adaptador LoRA: https://huggingface.co/CaptchaKraken/MidnightV2-4B-LoRA
-- Variante GGUF: https://huggingface.co/CaptchaKraken/MidnightV2-4B-GGUF
-- Familia Sunlight V2 (0.8B): https://huggingface.co/CaptchaKraken/SunlightV2-0.8B
+- Modelo completo en bf16: https://huggingface.co/CaptchaKraken/MidnightV2-4B
+- Adaptador LoRA sin fusionar: https://huggingface.co/CaptchaKraken/MidnightV2-4B-LoRA
+- Versión GGUF para llama.cpp: https://huggingface.co/CaptchaKraken/MidnightV2-4B-GGUF
+- Familia Sunlight V2 (0,8B): https://huggingface.co/CaptchaKraken/SunlightV2-0.8B
 - Familia Twilight V2 (2B): https://huggingface.co/CaptchaKraken/TwilightV2-2B
-- Detector CNN de elementos: https://huggingface.co/CaptchaKraken/CaptchaKrakenV2-CNN-large
-- Modelo base original: https://huggingface.co/Qwen/Qwen3.5-4B
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

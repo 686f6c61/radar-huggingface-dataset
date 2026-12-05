@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/TruMaid-v0.2-7B-GGUF",
+  "slug": "mradermacher-trumaid-v0-2-7b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/TruMaid-v0.2-7B-GGUF",
+  "created_at": "2025-04-07T09:49:50.000Z",
+  "updated_at": "2026-12-05T01:21:23.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "base_model:cousteauche/TruMaid-v0.2-7B",
+    "base_model:quantized:cousteauche/TruMaid-v0.2-7B",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 5,
+  "trending_score": 0,
+  "parameters": 7241732096,
+  "parameters_human": "7.24B",
+  "storage_bytes": 63929819648,
+  "storage_human": "63.9 GB",
+  "context_length": 32768,
+  "base_model": "cousteauche/TruMaid-v0.2-7B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

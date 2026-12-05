@@ -2,88 +2,100 @@
 
 ## Resumen
 
-NEXA-One 2B (Vision) es un ajuste fino privado del modelo multimodal Qwen3-VL-2B-Instruct, publicado en formato GGUF para su uso con llama.cpp. Lo desarrolla el usuario Stevensayer7 y está pensado específicamente como motor de inferencia local para la aplicación NEXA en iPad. El modelo parte de la base de Unsloth (unsloth/Qwen3-VL-2B-Instruct) y aplica un LoRA únicamente sobre el componente de lenguaje, manteniendo congelado el tower de visión, lo que permite reutilizar el proyector multimodal estándar (mmproj-F16.gguf) sin reentrenarlo.
+NEXA-One 2B es un ajuste fino (fine-tune) del modelo multimodal Qwen3-VL-2B-Instruct, publicado por el usuario Stevensayer7 en Hugging Face bajo licencia Apache 2.0. El modelo está empaquetado en formato GGUF para su uso con llama.cpp y la librería libmtmd, y está diseñado específicamente para alimentar la aplicación NEXA para iPad, un cliente conversacional con capacidades de memoria persistente, notas, navegación web simulada y control de privacidad.
 
-Con 1.720.574.976 parámetros totales (aproximadamente 1,7 mil millones), se sitúa en la gama de modelos pequeños capaces de ejecutarse en dispositivos con recursos limitados, incluyendo hardware de consumo. La relevancia actual radica en la creciente demanda de asistentes conversacionales multimodales que funcionen en local, sin depender de la nube, y en la madurez del ecosistema GGUF/llama.cpp para desplegar este tipo de modelos en entornos Apple y edge computing.
+La relevancia de este modelo no reside en su rendimiento bruto, sino en su especialización: el autor entrenó únicamente las capas de lenguaje mediante LoRA de 16 bits, manteniendo congelado el proyector de visión original de Qwen3-VL. Esto permite que el modelo conserve las capacidades visuales del modelo base mientras adopta el formato de comportamiento propietario de la aplicación NEXA, incluyendo etiquetas estructuradas como memory, note, browse_search, browse_url y browse_click, además de etiquetas think para el razonamiento.
 
-La licencia Apache 2.0 del modelo base facilita su uso comercial, aunque el autor advierte que el repositorio es privado a propósito y que el conjunto de entrenamiento contiene ejemplos personales que el modelo podría reproducir, lo que introduce un riesgo de fuga de información que conviene evaluar antes de cualquier despliegue en producción.
+Con 1.720.574.976 parámetros totales (aproximadamente 1,7 mil millones) y un tamaño de repositorio de 3,0 GB, se trata de un modelo pequeño orientado a despliegue en dispositivos con recursos limitados. La versión v2, publicada el 25 de noviembre de 2026, mejora sustancialmente la fiabilidad en la escritura de etiquetas de memoria respecto a la v1 y al modelo base, según las pruebas del propio autor.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen3-VL), vision tower congelado + LoRA en el modelo de lenguaje |
-| Parametros totales | 1.720.574.976 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (única cuantización publicada en el repo) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (NEXA-One-2B-Q4_K_M.gguf, 1.107.410.176 bytes) + proyector mmproj-F16.gguf (819.395.232 bytes) |
+| Arquitectura | Transformer multimodal (Qwen3-VL), con proyector de visión congelado |
+| Parámetros totales | 1.720.574.976 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Q4_K_M (único peso de lenguaje publicado); proyector de visión en F16 |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen3-VL-2B-Instruct, un transformer multimodal que combina un codificador visual con un modelo de lenguaje. El ajuste realizado por el autor consiste en un LoRA aplicado exclusivamente al componente de lenguaje, dejando el vision tower congelado. Esta decisión de diseño permite que el proyector multimodal original (mmproj-F16.gguf, procedente de unsloth/Qwen3-VL-2B-Instruct-GGUF) siga siendo compatible sin necesidad de reentrenamiento ni recalibración.
+El modelo parte de `unsloth/Qwen3-VL-2B-Instruct`, un transformer multimodal de la familia Qwen3-VL con aproximadamente 1,7 mil millones de parámetros. La arquitectura combina capas de lenguaje con un proyector de visión que permite procesar imágenes junto con texto. En este fine-tune, el autor congeló el proyector de visión y entrenó exclusivamente las capas de lenguaje mediante LoRA de 16 bits con rango r=16, usando la librería Unsloth y la opción `train_on_responses_only`, que calcula la pérdida únicamente sobre las respuestas del asistente.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. El autor menciona únicamente que el conjunto de entrenamiento incluye ejemplos personales de compras y que el modelo puede repetirlos, lo que sugiere un dataset reducido y orientado a un caso de uso concreto (asistente personal en la app NEXA). La única prueba de validación publicada es una comprobación de cordura conversacional: el modelo responde recordando que el usuario vive en Ipswich, lo que indica que el ajuste está orientado a memoria de contexto personal más que a capacidades generales.
+El conjunto de entrenamiento de la versión v2 consta de aproximadamente 3.950 filas variadas: alrededor del 70 % corresponden a comportamientos específicos de la aplicación NEXA (etiquetas memory, note con título, browse_search, browse_url, browse_click, rechazos por privacidad y Book Voices) y alrededor del 30 % a conversación general extraída de FineTome-100k. Se reservó un 5 % para validación. Aproximadamente el 80 % de las filas usan un prefill vacío de etiquetas think y el 20 % restante emplea un bloque corto de etiquetas think. El entrenamiento usó una tasa de aprendizaje de 1e-4 con programación coseno, seleccionando el mejor checkpoint por pérdida de evaluación (paso 120, época 1,43, pérdida de evaluación 0,563).
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, orientada a asistencia personal.
-- Procesamiento de imágenes gracias al tower de visión heredado de Qwen3-VL-2B-Instruct (el proyector se mantiene intacto).
-- Memoria de información personal del usuario dentro de la conversación (el ajuste LoRA parece reforzar este comportamiento).
-- Compatibilidad con llama.cpp y, por extensión, con el ecosistema GGUF (Ollama, LM Studio, etc.).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking o razonamiento explícito: no disponible en la información proporcionada.
+- Generación de texto conversacional multi-turno en el contexto de la aplicación NEXA.
+- Procesamiento de imágenes mediante el proyector de visión heredado de Qwen3-VL-2B-Instruct.
+- Escritura de etiquetas de memoria estructurada (memory) para persistir hechos relevantes entre sesiones.
+- Creación de notas con título mediante la etiqueta note.
+- Simulación de navegación web a través de las etiquetas browse_search, browse_url y browse_click.
+- Aplicación de rechazos por privacidad según el comportamiento entrenado.
+- Soporte de etiquetas think para razonamiento, con prefill vacío o bloque corto.
+- Capacidades multilingües: no disponibles de forma explícita en la información proporcionada; hereda las del modelo base, pero no se documentan.
+- No se documenta soporte explícito de tool calling genérico ni de function calling fuera del esquema propietario de NEXA.
 
 ## Casos de uso
 
-- Asistente personal en iPad: el modelo está diseñado explícitamente como motor de la app NEXA, por lo que su uso principal es la conversación local con memoria de preferencias del usuario (ciudad de residencia, hábitos de compra) sin enviar datos a la nube.
-- Búsquedas locales contextualizadas: el ajuste permite recordar datos como la ubicación del usuario para enriquecer consultas locales, tal como demuestra la prueba de cordura del autor.
-- Procesamiento de imágenes en dispositivo: al conservar el tower de visión, puede describir o interpretar capturas y fotos tomadas con la cámara del iPad, útil para accesibilidad o catalogación rápida.
-- Prototipado de asistentes multimodales en edge computing: su tamaño (1,7 B parámetros, ~1,1 GB en Q4_K_M) permite experimentar con pipelines visión-lenguaje en hardware de consumo sin infraestructura cloud.
-- Automatización de listas de compras o recordatorios: el ajuste con ejemplos de compras personales sugiere un rendimiento afinado para tareas de organización doméstica.
-- Evaluación de técnicas de LoRA selectivo: sirve como caso de estudio para desarrolladores que quieran ajustar solo el componente de lenguaje de un modelo multimodal sin tocar el proyector, reduciendo costes de entrenamiento.
-- Integración en apps iOS/macOS vía llama.cpp: el formato GGUF y la licencia Apache 2.0 permiten embeberlo en aplicaciones nativas distribuidas comercialmente.
+- Asistente conversacional en la aplicación NEXA para iPad: el modelo está entrenado específicamente para producir las etiquetas que la app interpreta, por lo que es el candidato natural para el despliegue dentro de esa aplicación mediante llama.cpp y libmtmd.
+- Gestión de memoria persistente en asistentes personales: la mejora de la v2 en la escritura de etiquetas memory (8/10 frente a 5/10 del modelo base en las pruebas del autor) lo hace adecuado para guardar hechos del usuario entre sesiones, aunque con verificación de los datos guardados.
+- Toma de notas estructuradas: la capacidad de generar etiquetas note con título permite integrar el modelo en flujos de captura rápida de información dentro de aplicaciones de productividad.
+- Navegación web asistida simulada: las etiquetas browse_search, browse_url y browse_click permiten construir agentes que decidan qué consultas lanzar y qué enlaces visitar en un entorno controlado.
+- Procesamiento de imágenes en dispositivo: al conservar el proyector de visión F16 del modelo base, puede describir o interpretar imágenes en un iPad sin conexión a servicios en la nube, siempre que el hardware lo permita.
+- Prototipado de agentes con razonamiento ligero: el soporte de etiquetas think permite experimentar con cadenas de razonamiento cortas en un modelo de 2B parámetros que cabe en memoria de dispositivos móviles.
+- Filtrado y rechazo por privacidad: el entrenamiento incluye rechazos explícitos, útil para aplicaciones que necesitan que el asistente decline compartir información sensible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+El autor publica una única prueba propia de etiquetas (20 prompts, llama.cpp, temperatura 0,5, penalización de repetición 1,2):
+
+| Modelo | Etiqueta memory escrita correctamente | Todas las comprobaciones superadas |
+|---|---|---|
+| Qwen3-VL-2B Q4_K_M (base) | 5/10 | 11/20 |
+| NEXA-One v1 | 3/10 | 8/20 |
+| NEXA-One v2 | 8/10 | 17/20 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,5-2 GB en Q4_K_M (1,1 GB de pesos + ~0,8 GB del proyector + overhead de contexto).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; tarjetas como RTX 3050, RTX 4060 o superiores son suficientes. También funciona en Apple Silicon (M1 en adelante) mediante Metal.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU dedicada moderna e incluso en iGPU con memoria unificada.
-- Opciones de despliegue: llama.cpp (referencia directa en los tags), Ollama, LM Studio y cualquier runtime compatible con GGUF y proyectores multimodales.
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+- VRAM estimada para inferencia: el peso Q4_K_M ocupa 1.107.410.176 bytes (aproximadamente 1,03 GiB) y el proyector de visión F16 ocupa 819.395.232 bytes (aproximadamente 0,76 GiB); en total, alrededor de 1,8 GiB de pesos, más overhead de contexto y runtime.
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM para uso solo texto; para uso multimodal se recomienda disponer de 6 GB o más. GPU de datacenter como A100 o H100 no son necesarias para este tamaño.
+- Cabe en GPU consumer: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o incluso en hardware móvil Apple con memoria unificada suficiente, que es el objetivo declarado (iPad).
+- Opciones de despliegue: llama.cpp con libmtmd (soporte multimodal), y por extensión herramientas compatibles con GGUF como Ollama o LM Studio, aunque la información no confirma compatibilidad explícita con vLLM o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| NEXA-One 2B (Vision) | 1,72 B | no disponible | Sí (tower congelado) | Apache 2.0 | GGUF |
-| Qwen3-VL-2B-Instruct (base) | ~2 B | no disponible | Sí | Apache 2.0 | safetensors, GGUF |
-| Qwen2.5-VL-3B-Instruct | ~3 B | no disponible | Sí | Apache 2.0 | safetensors, GGUF |
-| SmolVLM-2B | ~2 B | no disponible | Sí | Apache 2.0 | safetensors, GGUF |
+| NEXA-One 2B (este) | 1,72 B | No disponible | Apache 2.0 | GGUF (Q4_K_M) | Fine-tune especializado para la app NEXA, con visión congelada |
+| Qwen3-VL-2B-Instruct (base) | ~2 B | No disponible | Apache 2.0 | Safetensors, GGUF | Modelo generalista multimodal; en las pruebas del autor obtiene 5/10 en etiqueta memory |
+| NEXA-One v1 | 1,72 B | No disponible | Apache 2.0 | GGUF | Versión anterior del mismo fine-tune, con peor rendimiento en etiquetas (3/10) |
 
-La comparación directa más relevante es con su modelo base: NEXA-One 2B introduce un ajuste LoRA orientado a memoria personal y conversación, a costa de posibles sesgos hacia el dataset privado del autor. Frente a alternativas como Qwen2.5-VL-3B o SmolVLM-2B, ofrece un perfil de tamaño similar y licencia permisiva, pero carece de benchmarks públicos que permitan evaluar su rendimiento real frente a ellas.
+No se dispone de datos de benchmarks estándar que permitan comparar el rendimiento general con otras alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Riesgo de fuga de información personal: el autor advierte explícitamente que el conjunto de entrenamiento incluye ejemplos personales de compras y que el modelo puede reproducirlos. No apto para producción sin auditoría previa.
-- Sesgos desconocidos: al ser un ajuste fino sobre un dataset privado y no documentado, los sesgos introducidos no están caracterizados.
-- Riesgo de alucinación: inherente a los modelos de 2 B parámetros; la memoria personal reforzada puede derivar en confabulaciones sobre datos del usuario.
-- Contexto e idiomas no documentados: se desconoce la ventana de contexto efectiva tras el ajuste y los idiomas soportados.
-- Repositorio marcado como privado en la model card: el autor indica que es privado a propósito, lo que limita la reproducibilidad y la confianza en el artefacto.
-- Sin benchmarks ni evaluación formal: no hay métricas que respalden las capacidades declaradas.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de documentación sobre el dataset de entrenamiento traslada al usuario la responsabilidad legal sobre posibles datos personales embebidos.
+- Modelo muy pequeño (1,7 B parámetros): el propio autor advierte que se deben comprobar los hechos importantes guardados en memoria, ya que la fiabilidad es limitada.
+- En la prueba de etiquetas del autor, la v2 acierta la etiqueta memory en 8 de 10 casos y supera todas las comprobaciones en 17 de 20; sigue habiendo un margen de error relevante para producción.
+- Riesgo de alucinación inherente a un modelo de este tamaño, especialmente en conversación general y en la aplicación de rechazos por privacidad.
+- El fine-tune está altamente especializado en el esquema de etiquetas de la aplicación NEXA; fuera de ese contexto su comportamiento puede degradarse respecto al modelo base.
+- Solo se publica cuantización Q4_K_M del peso de lenguaje; no hay versiones en otros formatos o precisiones en la información disponible.
+- El proyector de visión es el original del modelo base y no fue entrenado, por lo que las capacidades visuales son las heredadas de Qwen3-VL-2B-Instruct, sin mejoras específicas.
+- Idiomas soportados no documentados; no se garantiza un rendimiento multilingüe más allá del heredado del modelo base.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo está pensado para la app NEXA y su esquema propietario; verificar la compatibilidad de las etiquetas con otros entornos.
+- Fecha de creación y actualización del repositorio (noviembre de 2026) posterior a la del conocimiento de referencia; los datos deben tratarse como los publicados por el autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Stevensayer7/NEXA-One-2B-GGUF
-- Modelo base (Unsloth): https://huggingface.co/unsloth/Qwen3-VL-2B-Instruct
-- GGUF del modelo base (origen del proyector): https://huggingface.co/unsloth/Qwen3-VL-2B-Instruct-GGUF
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Repositorio Hugging Face: https://huggingface.co/Stevensayer7/NEXA-One-2B-GGUF
+- Modelo base: https://huggingface.co/unsloth/Qwen3-VL-2B-Instruct
+- GGUF del modelo base (proyector de visión): https://huggingface.co/unsloth/Qwen3-VL-2B-Instruct-GGUF
+- Dataset de conversación general: FineTome-100k (no se proporciona URL directa en la información disponible)
+- llama.cpp: no se proporciona URL en la información disponible
+- Unsloth: no se proporciona URL en la información disponible

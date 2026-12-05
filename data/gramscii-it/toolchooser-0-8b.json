@@ -38,7 +38,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 260,
+  "downloads_30d": 272,
   "trending_score": 0,
   "parameters": 772845888,
   "parameters_human": "772.8M",
@@ -59,40 +59,29 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Route tie-break, read as a decision over the offered capabilities",
-      "dataset": "201 held-out tie-breaks of 31 October (146 Italian, 55 English), no conversation group shared with training",
+      "task": "Capability selection, read as a decision over the offered capabilities",
+      "dataset": "201 held-out capability choices (146 Italian, 55 English), no conversation group shared with training",
       "metric": "Same choice as the teacher, Qwen3.8-27B (%)",
-      "value": 91.5
+      "value": 89.6
     },
     {
-      "task": "Route tie-break, read as a decision over the offered capabilities",
-      "dataset": "201 held-out tie-breaks of 31 October (146 Italian, 55 English), no conversation group shared with training",
+      "task": "Capability selection, read as a decision over the offered capabilities",
+      "dataset": "201 held-out capability choices (146 Italian, 55 English), no conversation group shared with training",
       "metric": "Wrong choices (%), lower is better",
       "value": 1
     },
     {
-      "task": "The tie-breaks of 22 October, answered by the teacher with that day's rules",
-      "dataset": "106 held-out tie-breaks (53 Italian, 53 English)",
+      "task": "Capability selection, the teacher answering without the rule on selected documents",
+      "dataset": "106 held-out capability choices (53 Italian, 53 English)",
       "metric": "Same choice as the teacher, Qwen3.8-27B (%)",
-      "value": 85.8
+      "value": 84.9
     },
     {
-      "task": "The tie-breaks of 22 October, answered by the teacher with that day's rules",
-      "dataset": "106 held-out tie-breaks (53 Italian, 53 English)",
+      "task": "Capability selection, the teacher answering without the rule on selected documents",
+      "dataset": "106 held-out capability choices (53 Italian, 53 English)",
       "metric": "Wrong choices (%), lower is better",
       "value": 1.9
     }
   ],
-  "sources": [
-    {
-      "title": "Gramscii-IT Models — Downloads, Rankings & Growth",
-      "url": "https://openmodelstats.com/owners/gramscii-it",
-      "snippet": "AI models published by Gramscii-IT. 5 tracked models, 1,789 combined all-time downloads, 2 likes. Download statistics, growth history and ranking positions, tracked daily by OpenModelStats."
-    },
-    {
-      "title": "Gramscii-IT (Gramscii) - Hugging Face",
-      "url": "https://huggingface.co/Gramscii-IT",
-      "snippet": "Org profile for Gramscii on Hugging Face, the AI community building the future."
-    }
-  ]
+  "sources": []
 }

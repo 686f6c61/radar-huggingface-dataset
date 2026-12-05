@@ -53,5 +53,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "fihriaLab/fihrIA-ASR-1.7B · Hugging Face",
+      "url": "https://huggingface.co/fihriaLab/fihrIA-ASR-1.7B",
+      "snippet": "Automatic Speech Recognition model with 2B parameters. Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "fihriaLab/fihrIA-ASR-1.7B-GGUF · Hugging Face",
+      "url": "https://huggingface.co/fihriaLab/fihrIA-ASR-1.7B-GGUF",
+      "snippet": "Automatic Speech Recognition model with 2B parameters. Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "fihrIA — AI Research & Products Lab",
+      "url": "https://fihria.ma/",
+      "snippet": "fihrIA is an AI research and product lab building foundational speech and language models for Moroccan Darija. Introducing fihrIA …"
+    },
+    {
+      "title": "Papers · fihrIA",
+      "url": "https://fihria.ma/papers/",
+      "snippet": "Papers and preprints from fihrIA on Moroccan Darija speech recognition, evaluation and open-weight modelling."
+    },
+    {
+      "title": "fihriaLab/fihrIA-ASR-1.7B-GGUF — Downloads, Growth & Stats",
+      "url": "https://openmodelstats.com/models/fihrialab/fihria-asr-1.7b-gguf",
+      "snippet": "fihrIA-ASR-1.7B-GGUF is a speech recognition model published by fihriaLab. OpenModelStats has tracked the model since Nov …"
+    }
+  ]
 }

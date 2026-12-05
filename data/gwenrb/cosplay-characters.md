@@ -2,103 +2,106 @@
 
 ## Resumen
 
-`GwenRB/cosplay-characters` es un clasificador de imágenes especializado en reconocer qué personaje de ficción representa una persona disfrazada de cosplay. Lo desarrolla el usuario GwenRB y está publicado en Hugging Face bajo licencia Apache 2.0. El modelo distingue entre 396 clases de personajes procedentes de anime, videojuegos, cómics y películas, incluyendo variantes de vestuario concretas como `2B (Christmas)` o `Marin Kitagawa (Rizu Kyun)`. Es relevante como ejemplo de fine-tuning completo de un backbone SigLIP 2 para una tarea de clasificación de dominio muy específico, con un conjunto de etiquetas cerrado y bien definido.
+Cosplay-characters es un clasificador de imágenes especializado en identificar qué personaje de ficción está representando un cosplayer a partir de una única fotografía. Lo desarrolla GwenRB, un autor individual, y se distribuye bajo licencia Apache 2.0 a través de Hugging Face. Cubre 583 personajes de anime, videojuegos, cómics y cine, incluyendo variantes de vestuario específicas (por ejemplo, "2B (Christmas version)" o "Kitagawa Marin (Rizu Kyun)"). El modelo reconoce el disfraz, no a la persona: cada clase corresponde a un personaje, nunca a un cosplayer concreto.
 
-Técnicamente se trata de un Vision Transformer base (ViT-B/16) preentrenado con SigLIP 2 sobre WebLI y afinado por completo para clasificación de 396 clases. Con 93,2 millones de parámetros y un tamaño de repositorio de 0,2 GB, es un modelo ligero que cabe en cualquier GPU consumer y se integra directamente en el ecosistema `timm` mediante `timm.create_model("hf-hub:GwenRB/cosplay-characters", pretrained=True)`.
+Técnicamente es un fine-tuning completo de un Vision Transformer base, concretamente SigLIP 2 ViT-B/16 en resolución 224, con 93,3 millones de parámetros. No es un modelo generativo ni multimodal: es un clasificador de imagen pura con 583 clases de salida. Su relevancia práctica está en que ofrece una precisión del 85,9% top-1 sobre cosplayers no vistos durante el entrenamiento con ese disfraz, una cifra poco habitual en un modelo de autor individual y de este tamaño.
 
-El modelo no genera texto ni razona: es un clasificador de imagen puro con salida softmax sobre 396 etiquetas. Su utilidad práctica está acotada a pipelines de etiquetado, moderación o catalogación de imágenes de cosplay, y su precisión declarada (top-1 98,1 %, macro-F1 97,0 %) debe interpretarse con cautela porque la validación comparte cosplayers y sesiones fotográficas con el entrenamiento.
+El modelo se publicó en noviembre de 2026 y acumula 162 descargas. El autor mantiene además una aplicación de escritorio de código abierto (cosplay-character-identifier) que descarga el modelo y permite usarlo desde el navegador, lo que reduce la barrera de entrada para usuarios no técnicos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer base (ViT-B/16) con preentrenamiento SigLIP 2 |
-| Parametros totales | 93.188.748 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada 224×224 píxeles) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización posible vía herramientas externas) |
-| Idiomas soportados | no disponible (modelo de clasificación visual, sin procesamiento de texto) |
+| Arquitectura | Vision Transformer (SigLIP 2 ViT-B/16), parche 16, resolución 224 |
+| Parámetros totales | 93.332.551 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (clasificación de imagen, no texto) |
+| Tipos de cuantización | no disponible (pesos safetensors en precisión original; admite cuantización estándar de timm/PyTorch, no documentada por el autor) |
+| Idiomas soportados | no disponible (modelo de visión; las etiquetas de clase están en inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Modelo base | timm/vit_base_patch16_siglip_224.v2_webli |
-| Biblioteca | timm |
-| Pipeline | image-classification |
-| Número de clases | 396 personajes |
-| Tamaño del repositorio | 0,2 GB |
-| Resolución de entrada | 224×224 |
+| Formato de pesos | safetensors (librería timm) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un ViT-B/16, es decir, un transformer de visión con parches de 16×16 píxeles y aproximadamente 93 millones de parámetros, preentrenado con el objetivo SigLIP 2 sobre el dataset WebLI. El autor parte del checkpoint `timm/vit_base_patch16_siglip_224.v2_webli` y realiza un fine-tuning completo (no solo de la cabeza de clasificación) para adaptarlo a las 396 clases de personajes. La entrada se normaliza a 224×224 mediante el transform resuelto por `timm.data.resolve_data_config`.
+El modelo parte del checkpoint `timm/vit_base_patch16_siglip_224.v2_webli`, un ViT-B/16 de la familia SigLIP 2 preentrenado con el objetivo de contraste imagen-texto sobre datos web multilingües. Sobre esa base se realiza un fine-tuning completo (no se especifica congelación de capas) para una tarea de clasificación de 583 clases. La entrada es una imagen RGB de 224×224 píxeles dividida en parches de 16×16; la salida es una distribución de probabilidad sobre los 583 personajes.
 
-Los datos de entrenamiento son fotografías de cosplayers en disfraz obtenidas de publicaciones públicas, etiquetadas manualmente por personaje con ayuda de versiones anteriores del propio modelo. Para que un personaje entre en el conjunto de clases debe contar con un número mínimo de fotos en cada lado del split. La validación reportada es top-1 98,1 % y macro-F1 97,0 %, pero el propio autor advierte que las fotos de validación se separan por archivo de la misma colección, de modo que los mismos cosplayers y a menudo las mismas sesiones fotográficas aparecen en entrenamiento y validación, lo que infla la métrica respecto a un escenario real con cosplayers no vistos.
-
-Una particularidad del preprocesado es que el transform comprime la foto completa a 224×224 en lugar de recortar el centro, tal como se hizo en entrenamiento. El autor indica que el recorte central también funciona pero es menos preciso. No se documentan innovaciones como decodificación especulativa, atención lineal ni mecanismos de razonamiento; es un clasificador estándar.
+El conjunto de entrenamiento de esta versión (24 de noviembre de 2026) consta de 35.304 fotos de 132 cosplayers, con un conjunto de test de 14.053 fotos adicionales. La partición se hace por cosplayer y personaje: todas las fotos de un cosplayer caracterizado de un personaje concreto van íntegramente a entrenamiento o íntegramente a test, nunca se dividen. Esto evita la fuga de información y hace que la métrica refleje generalización real a personas no vistas. Los personajes con un solo cosplayer se entrenan con ese cosplayer y se evalúan con una única foto. El etiquetado se realizó manualmente con ayuda de versiones anteriores del propio modelo. No se documenta el uso de RLHF, DPO ni aumentación de datos específica.
 
 ## Capacidades
 
-- Clasificación de imágenes de cosplay en 396 clases de personajes de anime, videojuegos, cómics y cine.
-- Reconocimiento de variantes de vestuario específicas tratadas como clases independientes (por ejemplo, `2B (Christmas)`, `Marin Kitagawa (Rizu Kyun)`, `Tifa (Nurse)`).
-- Distinción entre personaje y persona: cada clase es un personaje, nunca un cosplayer concreto.
-- Salida de probabilidades softmax sobre las 396 clases, apta para umbrales de confianza (el autor sugiere tratar respuestas por debajo del 50 % como "no seguro").
-- Integración nativa con `timm` y PyTorch, incluyendo acceso a `label_names` desde `pretrained_cfg`.
-- No soporta tool calling, function calling, agentes, generación de texto, razonamiento multi-paso, matemáticas, visión general ni audio. Es exclusivamente un clasificador cerrado de imágenes.
+- Clasificación de imagen en 583 clases de personajes de anime, videojuegos, cómics y cine, incluyendo variantes de vestuario.
+- Identificación de disfraz independientemente de la persona que lo lleva.
+- Salida top-1 y top-3 con puntuaciones de confianza por clase.
+- Funcionamiento sobre una única fotografía, sin necesidad de múltiples vistas ni contexto adicional.
+- Integración nativa con la librería timm y con PyTorch.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No procesa texto, audio ni vídeo; es exclusivamente visión.
+- No dispone de modo thinking ni de cadena de razonamiento.
+- Capacidad multilingüe: no aplica; las etiquetas de clase están en inglés.
 
 ## Casos de uso
 
-- Catalogación automática de galerías de cosplay: dado un lote de fotos, el modelo asigna a cada imagen la clase de personaje más probable, lo que permite organizar y etiquetar colecciones sin intervención manual.
-- Moderación y filtrado de contenido en comunidades: clasificar imágenes subidas por usuarios para verificar que corresponden a la categoría de cosplay declarada y detectar desviaciones.
-- Etiquetado asistido para datasets: usar las predicciones de alta confianza como preetiquetas en un pipeline de anotación humana, reduciendo el coste de construir nuevos conjuntos de cosplay.
-- Búsqueda visual por personaje: indexar imágenes por la etiqueta predicha y habilitar búsquedas del tipo "muéstrame fotos de Frieren" dentro de una base de imágenes.
-- Análisis de tendencias de cosplay: agregar las predicciones sobre grandes volúmenes de imágenes públicas para medir qué personajes son más frecuentes en un periodo o comunidad.
-- Verificación en concursos o eventos: como apoyo a jueces humanos para comprobar que el personaje representado coincide con la categoría inscrita, siempre con revisión manual dada la limitación de confianza.
-- Prototipado rápido en aplicaciones móviles o web: al ser un modelo de 93 M de parámetros y 0,2 GB, puede desplegarse en un servidor modesto o incluso en dispositivos con recursos limitados para clasificación en tiempo real.
+- Identificación automática en aplicaciones de fotografía de convenciones: el modelo etiqueta cada foto con el personaje representado, lo que permite organizar automáticamente galerías de eventos con miles de imágenes sin intervención manual.
+- Moderación y catalogación de contenido en plataformas de cosplay: clasificar las publicaciones por personaje facilita la búsqueda, el filtrado y la recomendación dentro de comunidades temáticas.
+- Etiquetado asistido para creadores de datasets: quien esté construyendo su propio conjunto de datos de cosplay puede usar el modelo para preetiquetar imágenes y revisar solo los casos de baja confianza (por debajo del 50%, según recomienda el autor).
+- Herramienta educativa o de demostración de fine-tuning de ViT: sirve como ejemplo reproducible de cómo adaptar un SigLIP 2 ViT-B/16 a una taxonomía cerrada de 583 clases con partición estricta por identidad.
+- Integración en aplicaciones de escritorio o móviles: al ser un ViT-B/16 de 93 millones de parámetros, puede ejecutarse en CPU o en GPU de gama media, lo que permite desplegarlo localmente en la app cosplay-character-identifier o en una app propia.
+- Análisis de tendencias de personajes en eventos: agregando las predicciones sobre un lote de fotos de una convención se pueden obtener estadísticas de qué personajes son más populares, con la advertencia de filtrar las predicciones de baja confianza.
+- Asistencia a fotógrafos de cosplay: clasificación rápida de un portfolio para generar pies de foto o metadatos sin revisar manualmente cada imagen.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor | Conjunto |
-|---|---|---|
-| Top-1 accuracy | 98,1 % | Validación interna (split por archivo de la misma colección) |
-| Macro-F1 | 97,0 % | Validación interna (split por archivo de la misma colección) |
+Resultados publicados por el autor sobre 14.053 fotos de test de cosplayers no vistos con ese disfraz:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, ImageNet, etc.) en la información disponible, ni comparaciones con otros clasificadores de cosplay. Las cifras anteriores proceden de la validación del propio autor y están sujetas al caveat de fuga de cosplayers y sesiones entre entrenamiento y validación.
+| Métrica | Valor |
+|---|---|
+| Top-1 | 85,9% |
+| Top-3 | 91,9% |
+| Macro-F1 (todas las clases pesan igual) | 70,5% |
+
+Desglose por volumen de datos por personaje:
+
+| Subconjunto | Precisión top-1 |
+|---|---|
+| Personajes con 10 o más cosplayers en entrenamiento | 94,3% |
+| Personajes con un único cosplayer en entrenamiento | 40,2% |
+
+No se han publicado comparaciones con otros clasificadores de cosplay en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4-1 GB en FP32 para los 93,2 M de parámetros, más el espacio de activaciones para lotes pequeños; en FP16 baja a unos 0,2-0,5 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una RTX 3060, RTX 4060 o superior es más que suficiente. Para lotes grandes, una A100 o H100 permite mayor throughput pero no es necesaria.
-- Cabe holgadamente en GPU consumer: GTX 1650, RTX 3050, RTX 4090, así como en CPU para inferencia puntual.
-- Opciones de despliegue: `timm` + PyTorch (vía `timm.create_model`), exportación a ONNX o TorchScript para servir con ONNX Runtime o Triton, y conversión a otros runtimes. No se documenta soporte nativo en vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos de lenguaje.
-- Latencia y throughput: no disponibles en la información proporcionada. Por el tamaño del modelo, se espera latencia de milisegundos por imagen en GPU moderna, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: en torno a 0,4 GB en fp32 (93,3 M de parámetros × 4 bytes) más el overhead de activaciones; en fp16 aproximadamente 0,2 GB. Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema. También es viable en CPU para lotes pequeños.
+- Cabe en GPU consumer: sí, en prácticamente todas las GPU dedicadas de los últimos diez años, e incluso en iGPU modernas para inferencia puntual.
+- Opciones de despliegue: timm + PyTorch (vía `timm.create_model` con `pretrained=True` o carga de safetensors), exportación a ONNX o TorchScript, y la app oficial cosplay-character-identifier. No se documenta soporte específico para vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos de lenguaje.
+- Latencia y throughput: no disponibles en la información proporcionada. Por el tamaño del modelo, se espera latencia de milisegundos por imagen en GPU moderna, pero el autor no publica cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto/entrada | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| GwenRB/cosplay-characters | 93,2 M | 224×224 píxeles | Clasificación de 396 personajes de cosplay | Apache 2.0 | Hugging Face |
-| timm/vit_base_patch16_siglip_224.v2_webli (base) | ~93 M | 224×224 píxeles | Embeddings visuales genéricos (SigLIP 2) | Apache 2.0 | Hugging Face |
-| CLIP ViT-B/32 (OpenAI) | ~88 M | 224×224 píxeles | Clasificación zero-shot imagen-texto | MIT | Hugging Face, open_clip |
-| SigLIP 2 ViT-B/16 (Google) | ~93 M | 224×224 píxeles | Embeddings y clasificación zero-shot | Apache 2.0 | Hugging Face |
+No se dispone de información sobre clasificadores de cosplay comparables publicados. Como referencia arquitectónica, el modelo base SigLIP 2 ViT-B/16 se usa habitualmente como extractor de características y clasificador zero-shot, pero no existe una comparación directa publicada con este fine-tuning concreto.
 
-La comparación directa con clasificadores especializados en cosplay no está disponible, ya que no se han identificado alternativas públicas con el mismo conjunto de 396 clases. Frente a CLIP o SigLIP 2 genéricos, este modelo ofrece etiquetas cerradas y específicas pero pierde la capacidad zero-shot y la versatilidad multimodal.
+| Modelo | Parámetros | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| GwenRB/cosplay-characters | 93,3 M | Clasificación de 583 personajes de cosplay | Apache 2.0 | Hugging Face |
+| timm/vit_base_patch16_siglip_224.v2_webli (base) | ~93 M | Clasificación zero-shot imagen-texto genérica | Apache 2.0 (según timm) | Hugging Face |
+| Clasificadores de cosplay alternativos | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Siempre devuelve una de las 396 clases, incluso ante fotos de personas sin disfraz o de personajes no incluidos; el autor recomienda tratar confianzas por debajo del 50 % como "no seguro".
-- La validación reportada (top-1 98,1 %) está inflada por fuga de cosplayers y sesiones fotográficas entre entrenamiento y validación; se espera una precisión notablemente menor con cosplayers no vistos.
-- No reconoce personajes fuera de su lista de 396 clases ni variantes de vestuario no incluidas explícitamente.
-- El preprocesado comprime la imagen completa a 224×224; fotos con encuadres muy distintos a los de entrenamiento pueden degradar la precisión.
-- Posibles sesgos derivados de la fuente de datos: fotos de publicaciones públicas, con posible sobrerrepresentación de ciertos personajes, estilos de cosplay, géneros, etnias o regiones geográficas.
-- Riesgo de error en personajes visualmente similares o con vestuarios poco característicos.
-- No es un modelo generativo ni conversacional: no admite instrucciones en lenguaje natural ni razonamiento.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en dominios distintos al de entrenamiento; conviene validar con datos propios antes de producción.
-- El modelo puede perpetuar estereotipos asociados a la representación de personajes; debe usarse con supervisión humana en contextos sensibles.
+- El modelo siempre devuelve una de sus 583 clases, incluso ante fotos de personas sin disfraz o de personajes que no conoce. El autor recomienda tratar respuestas con confianza inferior al 50% como "no seguro".
+- Rendimiento muy desigual según el personaje: 94,3% para personajes con diez o más cosplayers en entrenamiento frente a 40,2% para los que solo tienen uno. La macro-F1 del 70,5% refleja esa brecha.
+- Sesgo de representación: el dataset procede de publicaciones públicas de cosplayers, lo que puede infrarepresentar ciertos personajes, estilos de cosplay, géneros, edades o regiones geográficas.
+- Riesgo de confusión entre personajes con vestuarios similares o entre variantes del mismo personaje (por ejemplo, versiones alternativas de 2B o de Marin Kitagawa).
+- No es un modelo generativo: no produce texto, no razona y no admite instrucciones en lenguaje natural.
+- Las etiquetas de clase están en inglés; no hay soporte documentado de sinónimos ni de nombres en otros idiomas.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero conviene verificar las condiciones del modelo base SigLIP 2 y de las imágenes de entrenamiento, cuyo origen son publicaciones públicas de cosplayers.
+- No se documentan sesgos demográficos medidos ni evaluaciones de robustez ante cambios de iluminación, oclusión o ángulo de cámara.
+- El modelo se publicó en noviembre de 2026 y tiene 162 descargas; el ecosistema de validación externa es todavía muy limitado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/GwenRB/cosplay-characters
+- Listado de etiquetas y estadísticas por personaje: https://huggingface.co/GwenRB/cosplay-characters/blob/main/LABELS.md
+- Aplicación de escritorio oficial: https://github.com/GwenRB/cosplay-character-identifier
 - Modelo base: https://huggingface.co/timm/vit_base_patch16_siglip_224.v2_webli
-- Repositorio `timm`: https://github.com/huggingface/pytorch-image-models
-- Documentación de SigLIP 2 (Google): no disponible en la información proporcionada
-- Paper de SigLIP 2: no disponible en la información proporcionada
-- Demo o espacio asociado: no disponible en la información proporcionada
+- Gráfico de progreso del entrenamiento: https://huggingface.co/GwenRB/cosplay-characters/resolve/main/progress.png

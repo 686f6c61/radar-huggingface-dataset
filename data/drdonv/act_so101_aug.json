@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "drdonv/act_so101_aug · Hugging Face",
-      "url": "https://huggingface.co/drdonv/act_so101_aug",
-      "snippet": "Instructions to use drdonv/act_so101_aug with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries LeRobot How to use drdonv/act_so101_aug with LeRobot: ... Notebooks Google Colab Kaggle Model Card for act Model Details Inputs & Outputs Training Dataset Training Configuration How to Get Started ..."
-    },
-    {
-      "title": "drdonv (dan) – Models - Hugging Face",
-      "url": "https://huggingface.co/drdonv/models",
-      "snippet": "drdonv's models2 Sort: Recently updated drdonv/act_so101_aug Robotics • 51.7M•Updated 1 day ago• 9 • 1"
-    }
-  ]
+  "sources": []
 }

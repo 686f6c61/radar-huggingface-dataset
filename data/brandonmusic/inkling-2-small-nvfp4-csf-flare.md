@@ -2,106 +2,111 @@
 
 ## Resumen
 
-Inkling-2-Small-NVFP4-CSF-Flare es una conversión de pesos del modelo Inkling 2 Small de Thinking Machines, publicada por el usuario brandonmusic en Hugging Face. No se trata de un modelo nuevo entrenado desde cero, sino de una reempaquetado del checkpoint original en formato NVFP4 para que pueda cargarse en Hyperflare (Flare), un servidor de inferencia local desarrollado por Local Inference Lab y NVIDIA para GPUs de generación SM120 y SM121. El objetivo es hacer que un modelo MoE de gran tamano quepa en cuatro GPUs de 96 GB y se sirva con tensor parallelism.
+Inkling 2 Small es un modelo multimodal (texto e imagen) desarrollado por Thinking Machines, distribuido aquí por el usuario brandonmusic como un paquete de ejecución precompilado para Hyperflare (Flare), el servidor de inferencia local que Local Inference Lab y NVIDIA mantienen para GPUs NVIDIA de generación SM120 y SM121. El repositorio no contiene pesos en formato estándar, sino un paquete firmado con pesos preparados, kernels compilados, grafos de ejecución capturados y el ejecutable Flare que los sirve en paralelo de tensores sobre cuatro GPUs.
 
-El repositorio ocupa 3,5 GB en disco, pero el checkpoint publicado originalmente pesa 393,5 GB; la diferencia se debe a que la subida de los 24 shards de safetensors estaba en curso en el momento de la creación de la ficha. La licencia es Apache 2.0 y el pipeline declarado es text-generation. La model card indica que el modelo base es `thinkingmachines/Inkling-2-Small` y que la relación es de cuantización.
+La propuesta es "preparar y luego servir": todo el trabajo costoso (carga del modelo, ajuste de kernels, compilación y captura de grafos CUDA) se realiza antes del despliegue, de modo que la máquina que ejecuta el paquete no compila ni ajusta nada. El modelo atiende hasta 8 peticiones concurrentes con hasta 1.048.576 tokens de contexto por petición y expone una API compatible con OpenAI bajo el nombre `Inkling-2-Small`.
 
-La relevancia de esta ficha es doble: por un lado, documenta una receta de cuantización NVFP4 con escalas CSF (una codificación sin pérdida de las escalas de bloque) aplicada a los expertos enrutados de un MoE; por otro, muestra el ecosistema emergente de servidores de inferencia especializados (Hyperflare) que compiten con vLLM y SGLang en el nicho de estaciones de trabajo con GPUs Blackwell.
+Es relevante ahora porque demuestra un patrón de distribución de modelos empaquetados para hardware concreto (cuatro RTX PRO 6000 Blackwell de 96 GB), con cuantización NVFP4 y decodificación especulativa, y porque su formato es deliberadamente incompatible con Transformers, vLLM, SGLang y llama.cpp: solo lo carga el ejecutable incluido.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) transformer, según tags del repo; detalles de capas no disponibles |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (la model card menciona pruebas con 128K tokens de contexto en decodificación, pero no se declara la ventana máxima oficial) |
-| Tipos de cuantización | NVFP4 en pesos de expertos enrutados; escalas de bloque NVFP4 codificadas con CSF (lossless); KV cache en FP8 durante las mediciones |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (24 shards), más `mtp.safetensors`, `tokenizer.json`, `tiktoken/tokenizer.model` |
+| Arquitectura | Transformer multimodal (torre de visión + modelo de lenguaje) con mezcla de expertos (MoE); decodificación especulativa con cabeza draft |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | hasta 1.048.576 tokens por petición; caché KV de 1.769.472 tokens en cuatro tarjetas de 96 GB |
+| Tipos de cuantizacion | NVFP4 (pesos); CSF (formato del paquete) |
+| Idiomas soportados | no disponible (la validación usa un pasaje en inglés) |
+| Licencia | Local Inference Lab License, Version 1.0 (lil-license-1.0) |
+| Formato de pesos | paquete Hyperflare/Flare propietario (`weights/tp4/rank-*/misc.safetensors` + kernels compilados + grafos CUDA); no compatible con safetensors estándar, GGUF, vLLM, SGLang, llama.cpp ni Transformers |
+| Pipeline | image-text-to-text |
+| Concurrencia | hasta 8 peticiones simultáneas |
+| Imágenes por petición | hasta 4 |
+| Tamaño del repositorio | 833,8 GB |
+| Ficheros del paquete | 210 |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base más allá de que se trata de un MoE con 48 capas (la model card menciona "all 48 layers" al describir las escalas NVFP4). Los pesos de los expertos enrutados de las capas 0 a 39 conservan los valores NVFP4 del checkpoint publicado bit a bit; los de las capas 40 a 47 se convirtieron desde MXFP8 a NVFP4. Cada experto se almacena individualmente como proyecciones gate, up y down.
+El modelo combina una torre de visión con un modelo de lenguaje de tipo mezcla de expertos (MoE), según las etiquetas del repositorio. La torre de visión, su memoria de trabajo para la imagen más grande y cuatro ranuras de imagen ocupan 2,0 GiB de cada tarjeta, espacio que en el paquete solo-texto se dedicaba a la caché de claves y valores. El paquete incluye una cabeza draft que propone 7 tokens por ronda para decodificación especulativa.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La model card incluye un draft head (`mtp.safetensors`) idéntico al del checkpoint publicado, lo que sugiere decodificación especulativa con 7 tokens propuestos por ronda. La innovación técnica destacable de esta conversión es el uso de CSF para las escalas de bloque NVFP4, una codificación sin pérdida que reproduce byte a byte las escalas originales tras la decodificación.
+El paquete está preparado para servicio en paralelo de tensores sobre cuatro GPUs (`weights/tp4/rank-*`). La etapa de preparación, escrita en Python sobre PyTorch, FlashInfer y los kernels b12x, carga el modelo, ajusta cada kernel compitiendo entre variantes y conservando la más rápida, compila los pases forward y los captura como grafos CUDA; el runtime, escrito en Rust, sirve esos grafos sin Python. El paquete del 18 de noviembre de 2026 sustituye al solo-texto del 17 de noviembre: cambian 18 de los 210 ficheros (metadatos primarios, los cuatro `misc.safetensors` con la torre de visión, kernels compilados, grafos e estado inicial), y los otros 192 son idénticos byte a byte. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional, según el tag `conversational` y el pipeline `text-generation`.
-- Razonamiento multi-paso y uso de herramientas: la model card menciona que Hyperflare está pensado para "long conversations, coding agents and repeated tool use", aunque no se detalla el soporte nativo de tool calling en el modelo base.
-- Decodificación especulativa mediante draft head (7 tokens por ronda).
-- Procesamiento de prompts largos: se midió procesamiento de prompts de 8K y 64K tokens.
-- Contexto largo en decodificación: se midieron 128K tokens de contexto con 135,7 tokens/s.
-- Capacidad multimodal: la model card menciona que "image input was not run on Hyperflare", lo que implica que el modelo base podría tener entrada de imagen, pero no se verificó en este entorno.
+- Generación de texto conversacional multi-turno con contexto muy largo (hasta 1.048.576 tokens por petición).
+- Comprensión de imágenes: hasta 4 imágenes por petición; validado con 8 preguntas de imagen una a una, 2 en secuencia, 4 simultáneas y una pregunta de texto en la misma ejecución (15 de 15 correctas).
+- Procesamiento de imágenes de alta resolución: una imagen de 3.200 x 2.000 píxeles (4.033 tokens de prompt) se responde en 4,5 segundos de extremo a extremo.
+- Servicio concurrente de hasta 8 peticiones con API compatible con OpenAI bajo el nombre `Inkling-2-Small`.
+- Decodificación especulativa integrada (cabeza draft de 7 tokens por ronda).
+- Parser de enmarcado de salida TMLv0 incluido en el ejecutable Flare.
+- Soporte de tool calling y razonamiento multi-paso: no confirmado explícitamente en la información disponible, aunque Hyperflare está descrito como orientado a agentes de código y uso repetido de herramientas.
 - Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- **Servicio de conversaciones largas en estación de trabajo**: con una KV cache de 928.000 tokens junto a los pesos, el modelo puede mantener muchas conversaciones simultáneas o sesiones muy largas sin recargar estado, adecuado para asistentes persistentes en un equipo de cuatro GPUs.
-- **Agentes de código con uso repetido de herramientas**: Hyperflare está diseñado para "coding agents and repeated tool use"; el modelo puede integrarse en bucles de agente que alternan llamadas a herramientas y generación, con decodificación a 177,9 tokens/s en una sola petición.
-- **Procesamiento de documentos extensos**: la ventana efectiva probada de 128K tokens permite resumir o extraer información de contratos, informes o codebases completos en una sola pasada.
-- **Evaluación de razonamiento controlada**: las pruebas LAVD, Estonia y Hotel lights con 10 de 10 aciertos indican que el modelo mantiene coherencia en tareas de razonamiento estructurado, útil para pipelines de validación automática.
-- **Prototipado de investigación en cuantización**: el repo sirve como referencia para estudiar el impacto de NVFP4 con escalas CSF en un MoE, comparando la perplejidad (6,19 en un pasaje de 4.095 tokens en inglés) con la implementación de referencia.
-- **Despliegue en hardware Blackwell compacto**: pensado para DGX Spark y estaciones con RTX PRO 6000, permite servir un modelo grande en un entorno de laboratorio sin cluster de datacenter.
-- **Generación de código en producción (con cautela)**: el modelo puede integrarse en pipelines de CI/CD para revisión o generación de parches, pero requiere validar previamente el soporte real de tool calling y la calidad en el dominio.
+- Agentes de código de larga duración: el contexto de hasta 1.048.576 tokens y la caché KV de 1.769.472 tokens permiten mantener repositorios completos y historiales de herramientas en memoria, con decodificación de 152,8 tokens/s incluso a 128K tokens de contexto.
+- Conversaciones extensas con atención al cliente: 8 peticiones concurrentes a 615,6 tokens/s agregados permiten atender varias sesiones simultáneas sin perder el hilo gracias a la ventana de contexto.
+- Análisis de documentos e imágenes técnicas: con hasta 4 imágenes por petición y respuesta en 4,5 segundos para una imagen de 3.200 x 2.000 píxeles, sirve para inspección de planos, capturas de pantalla o informes escaneados.
+- Procesamiento por lotes de prompts largos: el preprocesado de prompt a 11.199 tokens/s con 8K y 9.153 tokens/s con 128K hace viables pipelines de resumen y extracción sobre corpus grandes.
+- Despliegue en estación de trabajo con cuatro GPUs: al no compilar ni ajustar nada en destino, el arranque desde NVMe a las cuatro tarjetas se completa en 60,5 segundos, adecuado para entornos con reinicios frecuentes.
+- Evaluación e investigación de inferencia: al ser Hyperflare un prototipo de investigación open source, sirve para estudiar decodificación especulativa, cuantización NVFP4 y paralelismo de tensores en GPUs SM120/SM121.
+- Asistente multimodal con API compatible con OpenAI: se integra en aplicaciones existentes sin cambiar el cliente, apuntando a `Inkling-2-Small`.
 
 ## Benchmarks y rendimiento
 
-Las únicas métricas publicadas son de velocidad e integridad, no de calidad en benchmarks estándar (MMLU, HumanEval, GSM8K). Se presentan a continuación:
+Medido el 18 de noviembre de 2026 sobre cuatro RTX PRO 6000 Blackwell de 96 GB, con cabeza draft de 7 tokens por ronda, sirviendo el ejecutable Flare incluido:
 
-| Medida | Resultado |
+| Prueba | Resultado |
 |---|---|
-| Decodificación, 1 petición | 177,9 tokens/s |
-| Decodificación, 2 peticiones simultáneas (total) | 261,8 tokens/s |
-| Decodificación, 4 peticiones simultáneas (total) | 424,1 tokens/s |
-| Decodificación, 1 petición con 32K de contexto | 154,5 tokens/s |
-| Decodificación, 1 petición con 128K de contexto | 135,7 tokens/s |
-| Procesamiento de prompt de 8K | 10.379 tokens/s |
-| KV cache junto a los pesos | 928.000 tokens |
-| Prueba LAVD (10 ejecuciones) | 10 de 10 exactas |
-| Prueba Estonia (10 ejecuciones) | 10 de 10 superadas |
-| Prueba Hotel lights (10 ejecuciones) | 10 de 10 exactas |
-| Perplejidad en pasaje inglés de 4.095 tokens | 6,19 (referencia: 6,19) |
+| Decodificación, 1 petición | 179,3 tokens/s |
+| Decodificación, 2 peticiones simultáneas (total) | 286,6 tokens/s |
+| Decodificación, 4 peticiones simultáneas (total) | 471,9 tokens/s |
+| Decodificación, 8 peticiones simultáneas (total) | 615,6 tokens/s |
+| Decodificación, 1 petición con 32K tokens de contexto | 177,1 tokens/s |
+| Decodificación, 1 petición con 128K tokens de contexto | 152,8 tokens/s |
+| Preprocesado de prompt, 8K tokens | 11.199 tokens/s |
+| Preprocesado de prompt, 64K tokens | 10.487 tokens/s |
+| Preprocesado de prompt, 128K tokens | 9.153 tokens/s |
+| Preguntas de imagen (8 individuales, 2 en secuencia, 4 simultáneas y 1 de texto) | 15 de 15 correctas |
+| Imagen de 3.200 x 2.000 píxeles (4.033 tokens de prompt), inicio a respuesta | 4,5 segundos |
+| Caché KV junto a los pesos | 1.769.472 tokens |
+| Arranque, pesos de NVMe a las cuatro tarjetas | 60,5 segundos |
+| Perplejidad en pasaje inglés de 4.095 tokens | 6,21 |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM**: cuatro GPUs de 96 GB cada una (384 GB en total), con tensor parallelism sobre las cuatro tarjetas.
-- **GPUs recomendadas**: RTX PRO 6000 Blackwell (96 GB), generación SM120/SM121. Las mediciones se hicieron con dos tarjetas limitadas a 300 W y dos a 350 W, conectadas por PCIe.
-- **Consumer GPU**: no cabe en GPUs de consumo (RTX 4090, 5090); el requisito mínimo son cuatro tarjetas profesionales de 96 GB.
-- **Opciones de despliegue**: exclusivamente Hyperflare (`NVIDIA/hyperflare-inference`) con una receta de Inkling 2 que lea el layout NVFP4 con escalas CSF. vLLM y SGLang no leen este layout; solo cargan el checkpoint publicado original.
-- **Latencia y throughput**: 177,9 tokens/s en decodificación de una petición; 10.379 tokens/s en prefill de 8K; 135,7 tokens/s con 128K de contexto.
-- **KV cache**: FP8, con capacidad para 928.000 tokens junto a los pesos.
+- VRAM: cuatro GPUs de 96 GB cada una (384 GB en total); el paquete ocupa 833,8 GB en disco y la caché KV resultante es de 1.769.472 tokens.
+- GPUs soportadas: arquitecturas NVIDIA SM120 y SM121; validado en RTX PRO 6000 Blackwell. Hyperflare está pensado para estaciones de trabajo y sistemas compactos como DGX Spark.
+- GPU de consumo: no cabe en ninguna GPU de consumo; requiere cuatro tarjetas profesionales de 96 GB.
+- Despliegue: exclusivamente mediante el ejecutable Flare incluido en el paquete (`NVIDIA/hyperflare-inference`); no es cargable con vLLM, SGLang, llama.cpp, Ollama, TGI ni Transformers. El runtime sirve una API compatible con OpenAI.
+- Latencia y throughput: 179,3 tokens/s en decodificación con una petición y 615,6 tokens/s agregados con ocho; 4,5 segundos para responder a una imagen de 3.200 x 2.000 píxeles.
+- Arranque: 60,5 segundos para cargar los pesos desde NVMe en las cuatro tarjetas.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo base (Inkling 2 Small de Thinking Machines) sería el término de comparación natural, pero no se han facilitado sus especificaciones ni sus resultados de benchmarks. Tampoco se conocen alternativas MoE cuantizadas a NVFP4 con escalas CSF en el ecosistema abierto a partir de los datos disponibles.
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Inkling-2-Small-NVFP4-CSF-Flare | no disponible | no disponible | Apache 2.0 | Hugging Face (repo incompleto en el momento de la ficha) |
-| Inkling 2 Small (base) | no disponible | no disponible | Apache 2.0 | Hugging Face (`thinkingmachines/Inkling-2-Small`) |
-| Alternativas | no disponible | no disponible | no disponible | no disponible |
+No disponible. La información proporcionada no incluye datos de modelos comparables de la misma categoría (multimodal MoE con contexto de un millón de tokens) ni métricas que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- **Repo incompleto**: en el momento de la creación de la ficha, la subida de los 24 shards estaba en curso; el repositorio solo es funcional cuando estén todos los ficheros listados.
-- **Dependencia de Hyperflare**: el layout NVFP4 con escalas CSF no lo leen vLLM ni SGLang; requiere una receta específica que no formaba parte de Hyperflare upstream en el momento de la publicación.
-- **Hardware muy restrictivo**: solo funciona en GPUs SM120/SM121 (Blackwell) y requiere cuatro tarjetas de 96 GB; no hay alternativa en consumer.
-- **Sin validación multimodal**: la entrada de imagen no se probó en Hyperflare, aunque el modelo base podría soportarla.
-- **Riesgo de alucinación**: no se han publicado evaluaciones de fidelidad factual ni de sesgos; las pruebas LAVD, Estonia y Hotel lights son de razonamiento estructurado, no de veracidad.
-- **Idiomas no declarados**: se desconoce el soporte multilingüe real; las pruebas de perplejidad se hicieron en inglés.
-- **Licencia Apache 2.0**: permite uso comercial, pero el modelo base y las dependencias (Hyperflare, FlashInfer, vLLM) tienen sus propias licencias que deben revisarse.
-- **Prototipo de investigación**: los autores de Hyperflare lo describen como "open-source research prototype", no como sustituto de motores de producción como vLLM.
-- **Sin benchmarks de calidad**: no hay datos de MMLU, HumanEval ni GSM8K que permitan evaluar la calidad del modelo frente a alternativas.
+- Formato cerrado al ecosistema Flare: Transformers, vLLM, SGLang y llama.cpp no pueden cargar este paquete, lo que limita la portabilidad y obliga a usar el ejecutable incluido.
+- Hardware muy específico: requiere cuatro GPUs NVIDIA SM120/SM121 de 96 GB; no hay ruta de despliegue en hardware de consumo ni en GPUs de generaciones anteriores.
+- Hyperflare se describe como prototipo de investigación open source, no como sustituto de motores de producción como vLLM; su uso en producción conlleva riesgo de estabilidad y soporte.
+- Licencia Local Inference Lab License 1.0: es necesario revisar el fichero `LICENSE` antes de cualquier uso comercial, ya que las condiciones no se detallan en la información disponible.
+- Idiomas soportados no declarados; la única validación documentada usa un pasaje en inglés, por lo que el rendimiento en castellano no está verificado.
+- Perplejidad de 6,21 en un pasaje inglés de 4.095 tokens: valor de referencia del paquete, no una evaluación global de calidad.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible.
+- El paquete ha cambiado varias veces en pocos días (14, 17 y 18 de noviembre de 2026); conviene fijar la revisión concreta al desplegar.
+- La validación de imágenes se limita a 15 preguntas; no hay evaluación a gran escala de la torre de visión.
 
 ## Enlaces
 
-- [Hugging Face: brandonmusic/Inkling-2-Small-NVFP4-CSF-Flare](https://huggingface.co/brandonmusic/Inkling-2-Small-NVFP4-CSF-Flare)
-- [Modelo base: thinkingmachines/Inkling-2-Small](https://huggingface.co/thinkingmachines/Inkling-2-Small)
-- [Hyperflare (NVIDIA/hyperflare-inference)](https://github.com/NVIDIA/hyperflare-inference)
-- [Licencia Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0)
-- [Paper referenciado en tags: arXiv:2512.02010](https://arxiv.org/abs/2512.02010)
+- Repositorio Hugging Face: https://huggingface.co/brandonmusic/Inkling-2-Small-NVFP4-CSF-Flare
+- Modelo base: https://huggingface.co/local-inference-lab/Inkling-2-Small-NVFP4-CSF
+- Configuración gb202: https://huggingface.co/brandonmusic/Inkling-2-Small-NVFP4-CSF-Flare/blob/gb202/README.md
+- Paquete solo-texto del 17-11-2026 (commit): https://huggingface.co/brandonmusic/Inkling-2-Small-NVFP4-CSF-Flare/tree/ca92afae02b1e466756ab223c9adf3a496fbdfc6
+- Paquete del 14-11-2026 (commit): https://huggingface.co/brandonmusic/Inkling-2-Small-NVFP4-CSF-Flare/tree/085a16677047bc931f85fe2d62dcd1eaf2267e56
+- Hyperflare (repositorio referenciado en la model card): NVIDIA/hyperflare-inference
+- Paper referenciado en las etiquetas: arXiv:2406.01574

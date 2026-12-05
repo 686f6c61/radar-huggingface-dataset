@@ -2,122 +2,113 @@
 
 ## Resumen
 
-Haas-ja-v1.0-onnx es una conversión no oficial a formato ONNX del modelo de reconocimiento automático del habla (ASR) en japonés third-intelligence/Haas-ja-v1.0, publicada por el usuario basyauma-tech. El objetivo es permitir la inferencia en CPU sin depender de NeMo, CUDA ni Triton, usando únicamente ONNX Runtime. El paquete incluye dos variantes: fp32 (conversión directa del bf16 original a float32) e int8 (cuantización dinámica de ONNX Runtime), siendo fp32 la variante por defecto.
+Haas-ja-v1.0-onnx es la conversión no oficial a formato ONNX del modelo de reconocimiento automático del habla (ASR) en japonés third-intelligence/Haas-ja-v1.0, desarrollado por Third Intelligence, Inc. La conversión la mantiene el usuario independiente basyauma-tech y no cuenta con el respaldo ni la aprobación del autor original. El objetivo es permitir la inferencia en CPU sin depender de NeMo, CUDA ni Triton, usando únicamente ONNX Runtime junto con numpy, sentencepiece, soundfile y soxr.
 
-El modelo subyacente es un FastConformer con decodificación TDT (Token-and-Duration Transducer) especializado en japonés, orientado a transcripción de audio de hasta 30 segundos por segmento. La conversión mantiene una equivalencia numérica muy alta con la implementación de referencia en PyTorch: en FLEURS completo (650 enunciados) el texto generado coincide, con errores máximos relativos del orden de 1e-06 en las salidas internas.
+El modelo subyacente emplea una arquitectura FastConformer con decodificación TDT (Token-and-Duration Transducer) y está especializado en transcripción de audio en japonés. Se distribuye en dos variantes: fp32 (conversión del bf16 original a float32) e int8 (cuantización dinámica de ONNX Runtime), siendo fp32 la variante por defecto y la que cumple los criterios de precisión publicados. El repositorio ocupa aproximadamente 3,1 GB, con fp32 en torno a 2,46 GB e int8 alrededor de 0,62 GB.
 
-La relevancia de esta ficha radica en que ofrece una vía práctica de despliegue de un ASR japonés de calidad en hardware sin GPU, con métricas de precisión y velocidad medidas y reproducibles sobre un Apple M5 Max, y con advertencias explícitas sobre qué variante cumple los umbrales de calidad del autor original. La variante int8 no alcanza el criterio de precisión en FLEURS, por lo que el uso recomendado en producción es fp32.
+La relevancia de esta ficha radica en que ofrece una vía práctica para desplegar ASR japonés en hardware sin GPU, con métricas de precisión y velocidad medidas de forma reproducible sobre un Apple M5 Max. El paquete de inferencia asociado, haas-ja-local, gestiona la carga del modelo, el remuestreo a 16 kHz y la segmentación de audios largos.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | FastConformer con decodificador TDT (Token-and-Duration Transducer) |
-| Parámetros totales | no disponible (tamaño del checkpoint original: 1.232.384.000 bytes) |
+| Arquitectura | FastConformer con decodificador TDT (Token-and-Duration Transducer), exportada a ONNX (opset 17) |
+| Parámetros totales | no disponible |
 | Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | segmentos de audio de hasta 30 segundos; audio más largo se divide secuencialmente |
-| Tipos de cuantización | fp32 (por defecto) e int8 (cuantización dinámica per-channel de ONNX Runtime, `reduce_range=False`) |
+| Longitud de contexto | no aplica; ventana de audio de 30 segundos por fragmento, con segmentación automática para audios más largos |
+| Tipos de cuantización | fp32 (por defecto) e int8 (cuantización dinámica de ONNX Runtime) |
 | Idiomas soportados | japonés (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (encoder con pesos externos `.data` y `decoder_joint.onnx`) |
-| Librería | onnx / onnxruntime |
-| Entrada de audio | WAV, FLAC y otros formatos soportados por soundfile; remuestreo a 16 kHz con soxr |
-| Dependencias de ejecución | onnxruntime, numpy, sentencepiece, soundfile, soxr (sin torch) |
-| Versión de Python | >=3.12,<3.13 |
-| Tamaño del repositorio | ~3,1 GB (fp32 ~2,46 GB, int8 ~0,62 GB) |
-| Modelo base | third-intelligence/Haas-ja-v1.0 (revisión `660728d39019e5e065046154beca44ac9a66a540`) |
+| Formato de pesos | ONNX (encoder.onnx + encoder.onnx.data, decoder_joint.onnx), tokenizer.model (SentencePiece), preprocessor.npz |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es FastConformer, una variante de Conformer con downsampling en el encoder, combinada con un decodificador TDT. TDT predice conjuntamente tokens y duraciones, lo que reduce el número de pasos de decodificación frente a un transducer convencional y mejora la eficiencia en secuencias largas. El modelo está especializado en japonés y procesa audio mono a 16 kHz.
+El modelo base es un FastConformer, una variante de Conformer con atención por bloques que reduce el coste computacional en secuencias de audio largas. La cabeza de decodificación es un transductor TDT, que predice conjuntamente tokens y duraciones, lo que permite emitir varios tokens por paso y acelera la inferencia frente a un transductor convencional. La exportación a ONNX mantiene dos redes separadas: el encoder, que recibe `audio_signal [B,128,T] float32` y `length [B] int64` y devuelve `outputs [B,1024,T'] float32` junto con `encoded_lengths [B] int64`, y el decodificador más la red de unión, que recibe el estado recurrente `input_states_1/2 [2,B,20480] float32` y produce logits de vocabulario de tamaño 3078 (3072 tokens más blank más 5 duraciones). Los estados recurrentes corresponden a un mecanismo KDA con estado 5×64×64 y a buffers de convolución corta q/k/v de 3×320×4.
 
-Sobre el entrenamiento del modelo original no se proporciona información en la documentación disponible: no se detallan el número de tokens de audio, la composición del corpus, ni si hubo etapas de ajuste fino con RLHF/DPO (poco habituales en ASR). Lo que sí está documentado es el proceso de conversión: exportación desde la implementación de referencia en PyTorch a ONNX (torch 2.15.0, onnx 1.23.2, onnxruntime 1.31.1), con verificación numérica frente a PyTorch float32. En 6 enunciados, el error máximo fue de 9,54e-07 en log-mel, 3,82e-06 relativo en la salida del encoder y 1,11e-06 relativo en la red de combinación, con coincidencia total de la secuencia de tokens. La cuantización int8 aplica cuantización dinámica per-channel tanto al encoder como al decoder.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO; esos datos pertenecen al modelo original third-intelligence/Haas-ja-v1.0 y no se reproducen aquí. La conversión a ONNX no introduce reentrenamiento: fp32 es una conversión numérica del bf16 original y la comparación con la implementación de referencia en PyTorch (float32) muestra coincidencia de transcripción en las 650 emisiones de FLEURS, con errores máximos de 9,54e-07 en log-mel, 3,82e-06 relativo en la salida del encoder y 1,11e-06 relativo en la red de unión.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en japonés a partir de audio de hasta 30 segundos por segmento.
-- Segmentación automática de audio largo: divide en fragmentos de 30 s ± 2 s eligiendo como punto de corte el centro de la ventana de 0,1 s más silenciosa.
-- Salida de texto plano y, con `--json --timestamps`, JSON por línea con marcas de inicio y fin por token.
-- Funcionamiento en CPU sin GPU, sin NeMo, sin CUDA y sin Triton.
-- Conversión automática a mono promediando canales y remuestreo a 16 kHz.
-- Ejecución mediante CLI (`haas-ja-local transcribe`) o API de Python (`load_model`, `load_audio`, `transcribe`).
-- Selección de variante (fp32/int8) y número de hilos en tiempo de carga.
-- No soporta tool calling, agentes, visión, audio de entrada más allá de la transcripción ni modos de razonamiento: es un modelo ASR puro.
+- Transcripción de voz a texto en japonés a partir de audio de entrada en formatos compatibles con soundfile (WAV, FLAC y otros).
+- Reconocimiento de habla continua con ventana de 30 segundos por fragmento y concatenación automática de resultados en audios más largos.
+- Salida con marcas de tiempo a nivel de token mediante la opción `--json --timestamps`, con inicio y fin por token.
+- Conversión interna a mono y remuestreo a 16 kHz mediante soxr, de modo que el usuario no necesita preprocesar el audio.
+- Ejecución en CPU con ONNX Runtime, sin necesidad de GPU, CUDA, Triton ni torch.
+- Control del número de hilos de ejecución (`--threads`) y selección de variante (`--variant fp32` o `int8`).
+- No se documentan capacidades de tool calling, agentes, visión, audio más allá del ASR ni modo de razonamiento extendido; el modelo es exclusivamente ASR.
 
 ## Casos de uso
 
-- Transcripción de reuniones y entrevistas en japonés: el modelo procesa audio largo mediante segmentación automática en fragmentos de 30 s y concatenación de resultados, adecuado para actas y notas.
-- Subtitulado de vídeo y podcasts: la salida JSON con timestamps por token permite alinear texto y audio para generar subtítulos.
-- Servicios de atención al cliente con voz en japonés: la inferencia en CPU sin GPU abarata el despliegue en entornos con muchos nodos pequeños y sin aceleradores.
-- Archivado y búsqueda de contenido audiovisual: transcripción por lotes de grabaciones para indexación y búsqueda textual posterior.
-- Herramientas de accesibilidad: generación de transcripciones en tiempo casi real en equipos de sobremesa o portátiles (RTFx medido entre 66 y 84 en CPU Apple M5 Max).
-- Procesamiento en el borde o en entornos aislados: al no requerir CUDA ni torch, se puede empaquetar en contenedores ligeros o dispositivos sin GPU.
-- Evaluación y comparación de ASR japonés: sirve como referencia ONNX para contrastar con otras variantes del mismo modelo base (por ejemplo, la conversión int4/int8 de kizuna-intelligence) usando el benchmark asr-ja-bench.
+- Transcripción de reuniones y entrevistas en japonés: el modelo procesa audio de cualquier duración mediante segmentación en fragmentos de 30 segundos, por lo que encaja en pipelines que reciben grabaciones largas y necesitan texto plano con marcas de tiempo.
+- Subtitulado automático de vídeo en japonés: la salida con timestamps por token permite alinear el texto con la pista de audio y generar subtítulos con precisión temporal razonable.
+- Búsqueda y archivado de contenido hablado: transcribir grandes volúmenes de audio para indexación posterior en motores de búsqueda o sistemas de gestión documental, aprovechando que el modelo corre en CPU y no requiere infraestructura GPU.
+- Despliegue en entornos sin GPU: al funcionar solo con ONNX Runtime y dependencias ligeras, es adecuado para servidores modestos, portátiles o dispositivos edge donde no hay acelerador disponible.
+- Verificación y control de calidad de transcripciones: la variante fp32 reproduce fielmente la implementación de referencia, lo que la hace útil como base para comparar otras salidas ASR o para auditorías de precisión.
+- Procesamiento por lotes de archivos de audio en pipelines de datos: la CLI y la API permiten invocar la transcripción archivo a archivo con salida JSON de una línea por fichero, lo que facilita su integración en scripts de automatización.
+- Investigación en ASR japonés: al estar bajo Apache 2.0 y con checksums publicados, sirve como referencia reproducible para experimentos con cuantización o comparativas de precisión.
 
 ## Benchmarks y rendimiento
 
-Precisión medida sobre asr-ja-bench v1.1 con jacer v1.2.0 (CER en %, CPU Apple M5 Max, batch 1, 8 hilos, media micro, sin puntuación ni espacios):
+Precisión medida sobre asr-ja-bench v1.1 con jacer v1.2.0, en tanto por ciento de CER (menor es mejor). FLEURS incluye 650 emisiones (2,36 horas) y JVNV 1.375 emisiones (3,33 horas). Ejecución en CPU de Apple M5 Max, lote 1, 8 hilos.
 
-| Variante | Subconjunto | CER strict | CER flex | CER kana | Valor publicado (strict) | Diferencia (puntos) | Veredicto |
+| Versión | Subconjunto | CER strict | CER flex | CER kana | Valor publicado (strict) | Diferencia (puntos) | Veredicto |
 |---|---|---:|---:|---:|---:|---:|---|
-| fp32 | FLEURS (650 utt., 2,36 h) | 3,69 | 3,02 | 2,38 | 3,65–3,67 | +0,02 | Cumple |
-| fp32 | JVNV (1.375 utt., 3,33 h) | 4,52 | 3,06 | 2,25 | 4,50–4,53 | 0,00 | Cumple |
-| int8 | FLEURS | 4,05 | 3,35 | 2,50 | 3,65–3,67 | +0,38 | No cumple |
-| int8 | JVNV | 4,43 | 3,16 | 2,33 | 4,50–4,53 | −0,07 | Cumple |
+| fp32 | FLEURS | 3,69 | 3,02 | 2,38 | 3,65–3,67 | +0,02 | Apto |
+| fp32 | JVNV | 4,52 | 3,06 | 2,25 | 4,50–4,53 | 0,00 | Apto |
+| int8 | FLEURS | 4,05 | 3,35 | 2,50 | 3,65–3,67 | +0,38 | No apto |
+| int8 | JVNV | 4,43 | 3,16 | 2,33 | 4,50–4,53 | −0,07 | Apto |
 
-El criterio de aceptación es una diferencia de 0,3 puntos o menos respecto al valor publicado (medido en NeMo, bf16, H200). No se han medido JSUT, TEDxJP-10K ni SpeechBSD.
+El criterio de aptitud es una diferencia máxima de 0,3 puntos respecto al valor publicado, medido con NeMo, bf16 y H200. No se han medido JSUT, TEDxJP-10K ni SpeechBSD. El CER sobre audio largo empeora respecto al procesado por emisiones: un audio de 33,8 minutos concatenado de 150 emisiones de FLEURS da un CER strict fp32 de 4,1, superior al 4,1 por emisión individual.
 
-Velocidad y memoria (CPU Apple M5 Max, batch 1, 647 enunciados de FLEURS, 2,35 h, excluyendo carga de modelo y audio):
+Velocidad y memoria en CPU de Apple M5 Max, lote 1, sobre 647 emisiones de FLEURS (2,35 horas), excluyendo la carga del modelo y del audio.
 
-| Variante | Hilos | RTFx mediana | RTFx total | RSS pico |
+| Versión | Hilos | RTFx mediana | RTFx total | RSS pico |
 |---|---:|---:|---:|---:|
 | fp32 | 4 | 72,4 | 72,7 | 3,24 GB |
 | fp32 | 12 | 66,7 | 66,4 | 3,24 GB |
 | int8 | 4 | 70,0 | 69,8 | 1,41 GB |
 | int8 | 12 | 84,3 | 84,3 | 1,40 GB |
 
-En una prueba de CLI con fp32 sobre 33,8 minutos de audio (68 segmentos), el tiempo total incluyendo arranque y carga del modelo fue de 23,30 s (RTFx 87,0) con RSS máximo de 3,52 GB. El RTFx publicado del modelo original (H200, batch 512) no es comparable.
+En la CLI, fp32 procesó 33,8 minutos (2.026,5 segundos) en 68 fragmentos con un tiempo total de 23,30 segundos incluyendo arranque y carga del modelo (RTFx 87,0) y un RSS máximo de 3,52 GB. La comparación con el RTFx publicado no es posible porque este se midió en H200 con lote 512.
 
 ## Requisitos de hardware
 
-- RAM: la variante fp32 requiere unos 3,2–3,5 GB de RSS pico en inferencia; la int8, unos 1,4 GB.
-- Disco: ~2,46 GB para fp32 y ~0,62 GB para int8 (repositorio completo ~3,1 GB).
-- GPU: no necesaria; el modelo está pensado para CPU con `CPUExecutionProvider` de ONNX Runtime.
-- Hardware medido: Apple M5 Max (128 GB) con 6 núcleos Super y 12 Performance. No se han medido velocidades ni precisión en x86_64, Linux ni Windows.
-- Encaje en hardware de consumo: sí, tanto en equipos de sobremesa como en portátiles recientes, dado el reducido consumo de memoria; no se han publicado pruebas en placas como Raspberry Pi ni en GPUs de consumo.
-- Despliegue: paquete `haas-ja-local[onnx]` (CLI y API Python) sobre onnxruntime. La compatibilidad con sherpa-onnx no está verificada.
-- Latencia y throughput: RTFx entre 66 y 84 en CPU Apple M5 Max según variante e hilos; en fp32, 4 hilos resultaron más rápidos que 12 en las pruebas realizadas.
+- VRAM: no aplica, el modelo está pensado para CPU. El consumo es de memoria RAM: aproximadamente 3,24 GB de RSS pico en fp32 y 1,40–1,41 GB en int8 durante la inferencia medida.
+- GPU recomendadas: no se requieren. No se han publicado mediciones en GPU para esta conversión ONNX.
+- Compatibilidad con GPU de consumo: irrelevante para el objetivo del paquete, que es la ejecución en CPU. No se documenta soporte de proveedores de ejecución distintos de `CPUExecutionProvider`.
+- Opciones de despliegue: ONNX Runtime mediante el paquete haas-ja-local (`load_model`, `transcribe`, CLI `haas-ja-local transcribe`). No se ha verificado el funcionamiento en sherpa-onnx.
+- Requisitos de software: Python >=3.12,<3.13, onnxruntime, numpy, sentencepiece, soundfile y soxr; no requiere torch.
+- Latencia y throughput: RTFx de 66,4 a 84,3 según variante e hilos en Apple M5 Max. Con 4 hilos, fp32 alcanza 72,7 de RTFx total e int8 69,8; con 12 hilos, int8 sube a 84,3 mientras fp32 baja a 66,4. No se han medido velocidades en x86_64, Linux ni Windows.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Cuantización | Tamaño | Idioma | Licencia | Notas |
+| Modelo | Arquitectura | Idiomas | Contexto de audio | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|---|
-| basyauma-tech/Haas-ja-v1.0-onnx | ONNX | fp32, int8 | ~3,1 GB repo | japonés | Apache 2.0 | Conversión no oficial; fp32 por defecto; verificación numérica frente a PyTorch |
-| third-intelligence/Haas-ja-v1.0 | NeMo (.nemo) | bf16 | 1,23 GB checkpoint | japonés | Apache 2.0 | Modelo original; requiere NeMo, CUDA y Triton |
-| kizuna-intelligence/Haas-ja-v1.0-OneCompression-ONNX | ONNX | int4, int8 | ~3,47 GB repo | japonés | Apache 2.0 | Otra conversión comunitaria del mismo modelo base, orientada a CPU |
+| Haas-ja-v1.0-onnx (esta ficha) | FastConformer + TDT, ONNX | Japonés | Fragmentos de 30 s con segmentación | Apache 2.0 | ONNX (fp32, int8) | Hugging Face, CPU |
+| third-intelligence/Haas-ja-v1.0 | FastConformer + TDT (NeMo) | Japonés | No disponible en la información | Apache 2.0 (según modelo base) | Pesos NeMo/bf16 | Hugging Face |
+| Alternativas ASR japonesas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos comparativos de benchmarks entre estas tres variantes en la información proporcionada; la comparación de precisión publicada solo cubre fp32 e int8 de esta conversión frente a los valores del modelo original.
+No se dispone en la información proporcionada de datos de benchmarks de modelos competidores que permitan una comparación cuantitativa fiable; por tanto, la comparativa se limita al modelo original y a la ausencia de alternativas documentadas.
 
 ## Limitaciones y advertencias
 
-- Conversión no oficial: no está afiliada, aprobada ni respaldada por Third Intelligence, Inc.
-- Solo japonés; no se ha evaluado su comportamiento en otros idiomas.
-- La variante int8 no cumple el criterio de precisión en FLEURS (CER strict 4,05 % frente a 3,65–3,67 % publicado, +0,38 puntos); el autor la considera de referencia y recomienda fp32.
-- No se han medido precisión ni velocidad en x86_64, Linux ni Windows; la precisión de int8 puede variar según el conjunto de instrucciones.
-- El procesamiento de audio de más de 30 s depende de una heurística de corte por silencio que puede degradar la transcripción en audio con poco silencio o ruido continuo.
-- El remuestreo de JVNV se hizo con ffmpeg 9.0.2 en lugar de 7.1, por lo que puede haber pequeñas diferencias respecto al audio oficial.
-- No se han evaluado JSUT, TEDxJP-10K ni SpeechBSD; el rendimiento en dominios distintos de FLEURS y JVNV es desconocido.
-- Riesgo de alucinación y errores propios de ASR (nombres propios, términos técnicos, números) no cuantificado más allá del CER publicado.
-- Licencia Apache 2.0 permite uso comercial, pero al ser una conversión de un modelo de terceros conviene revisar también las condiciones del modelo base y citar adecuadamente.
-- Sin soporte de tool calling, agentes ni multimodalidad; el uso en producción debe limitarse a transcripción.
+- Es una conversión no oficial: no está afiliada, aprobada ni respaldada por Third Intelligence, Inc., y el mantenimiento depende de un tercero.
+- La variante int8 no cumple el criterio de precisión en FLEURS (CER strict 4,05 frente a 3,65–3,67 publicado, +0,38 puntos); el autor la describe como referencia y recomienda fp32 por defecto.
+- El modelo tiende a omitir muletillas y no permite especificar la notación de kanji, kana o números en la salida.
+- Puede generar palabras cortas espurias ante silencios o ruido.
+- La segmentación de audios de más de 30 segundos degrada el CER: 4,1 en un audio concatenado de 33,8 minutos frente al rendimiento por emisión.
+- Solo soporta japonés; no hay capacidades multilingües documentadas.
+- Las mediciones de velocidad y precisión se han realizado únicamente en CPU de Apple M5 Max con macOS; no se han medido en x86_64, Linux ni Windows, y la precisión de int8 puede variar según el conjunto de instrucciones.
+- El funcionamiento en sherpa-onnx no está verificado.
+- La licencia Apache 2.0 permite uso comercial, pero al tratarse de una conversión conviene revisar el aviso NOTICE y la licencia del modelo base antes de desplegar en producción.
+- No se documentan sesgos específicos del modelo; al ser un ASR entrenado para japonés, la calidad puede variar según acento, dialecto y condiciones acústicas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/basyauma-tech/Haas-ja-v1.0-onnx
 - Modelo base: https://huggingface.co/third-intelligence/Haas-ja-v1.0
-- Repositorio de inferencia y conversión: https://github.com/basyauma-tech/haas-ja-local
-- Verificación ONNX en Mac: https://github.com/basyauma-tech/haas-ja-local/blob/main/docs/verification/2026-11-08-mac-onnx.md
-- Verificación numérica frente a PyTorch: https://github.com/basyauma-tech/haas-ja-local/blob/main/docs/verification/2026-11-08-mac-numerics.md
+- Repositorio de inferencia haas-ja-local: https://github.com/basyauma-tech/haas-ja-local
+- Registro de verificación ONNX en Mac: https://github.com/basyauma-tech/haas-ja-local/blob/main/docs/verification/2026-11-08-mac-onnx.md
+- Verificación de la implementación de referencia en PyTorch: https://github.com/basyauma-tech/haas-ja-local/blob/main/docs/verification/2026-11-08-mac-numerics.md
 - Dataset de evaluación asr-ja-bench: https://huggingface.co/datasets/third-intelligence/asr-ja-bench
 - Herramienta de evaluación jacer: https://github.com/third-intelligence/jacer
-- Conversión alternativa int4/int8: https://huggingface.co/kizuna-intelligence/Haas-ja-v1.0-OneCompression-ONNX

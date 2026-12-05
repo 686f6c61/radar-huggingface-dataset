@@ -2,94 +2,100 @@
 
 ## Resumen
 
-SeACo-Paraformer (Core ML) es una conversión al formato Core ML del modelo de reconocimiento automático de voz SeACo-Paraformer desarrollado por Tongyi Lab dentro del proyecto FunASR. Se trata de un reconocedor de mandarín no autorregresivo que transcribe literalmente lo que oye, admite mezcla de inglés dentro del habla china y permite el uso de hotwords para mejorar la precisión en nombres propios y terminología específica. La conversión la firma Sixlab para integrarlo en cctype, una aplicación nativa de dictado para macOS.
+SeACo-Paraformer (Core ML) es una conversion al formato Core ML del modelo de reconocimiento automatico del habla SeACo-Paraformer desarrollado por Tongyi Lab dentro del ecosistema FunASR. Lo publica Sixlab, que lo ha adaptado para ccVox, una aplicacion nativa de dictado para macOS. Se trata de un reconocedor de mandarin no autorregresivo (Paraformer) con mecanismo SeACo de sesgo por hotwords, pensado para transcribir lo que se dicta con especial atencion a nombres propios y terminos tecnicos.
 
-El modelo original es un transformer de 50 capas en el codificador con decodificación no autorregresiva basada en CIF (Continuous Integrate-and-Fire) y un decodificador con sesgo SeACo para hotwords. Esta versión Core ML mantiene los pesos en cuantización de 8 bits (lineal simétrica) con cómputo en FP32, ocupa unos 235 MB y está dividida en tres paquetes: `Encoder.mlpackage`, `Decoder.mlpackage` y `HotwordEncoder.mlpackage`. La ventana de entrada está limitada a 3000 frames de características (aproximadamente 3 minutos de audio), por lo que audios más largos deben segmentarse.
+El modelo resuelve el problema de la transcripcion de voz en local sobre hardware Apple, sin depender de servicios en la nube. La conversion mantiene la arquitectura original de 50 capas en el encoder, con un decoder CIF y un encoder de hotwords basado en LSTM, y se distribuye en dos variantes de pesos: FP32 (unos 930 MB) y 8 bits con cuantizacion lineal simetrica (unos 240 MB), ambas con computo en FP32.
 
-Su relevancia reside en que permite ejecutar un reconocedor de mandarín de calidad en hardware Apple sin dependencias de Python ni de frameworks de inferencia pesados, con verificación de paridad exacta frente a la inferencia oficial de FunASR. Es una pieza de infraestructura para aplicaciones de dictado en macOS más que un modelo de propósito general.
+Es relevante ahora porque permite integrar ASR de calidad en aplicaciones de escritorio macOS con latencia baja: en mediciones del autor sobre un Apple M3, procesa frases de 4 a 8 segundos en unos 290 ms por frase, con una tasa de error de caracteres del 0,5% en chino puro y del 7,6% en habla mixta chino-ingles. La licencia Apache 2.0 facilita su uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer no autorregresivo (Paraformer) con CIF y decodificador con sesgo SeACo; codificador de 50 capas |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | hasta 3000 frames de características (aprox. 3 minutos de audio); audios más largos requieren segmentación |
-| Tipos de cuantización | pesos en 8 bits (lineal simétrica), cómputo en FP32; FP16 provoca desbordamiento en el codificador de 50 capas |
-| Idiomas soportados | chino (mandarín) e inglés (mezcla dentro del habla china) |
+| Arquitectura | Paraformer no autorregresivo con decoder CIF y sesgo SeACo por hotwords; encoder de 50 capas, decoder y HotwordEncoder LSTM, convertidos a Core ML |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | hasta 3000 frames de caracteristicas (aproximadamente 3 minutos de audio); audio mas largo debe dividirse |
+| Tipos de cuantizacion | FP32 (variante `original/`) y 8 bits lineal simetrica con computo FP32 (variante `8bit/`) |
+| Idiomas soportados | chino (mandarin) y ingles (mezclado dentro de habla china) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Core ML (`.mlpackage`); artefactos auxiliares `tokens.json`, `seg_dict`, `am.mvn` |
-| Tamaño del repositorio | 0,2 GB (aprox. 235 MB de pesos) |
-| Entrada de características | Kaldi fbank, 80 bins, LFR 7/6, CMVN (calculadas fuera del modelo) |
-| Salida | IDs de token; la puntuación la aporta el modelo complementario `cctype-ct-punc-zh` |
+| Formato de pesos | Core ML (`.mlpackage`): `Encoder.mlpackage`, `Decoder.mlpackage`, `HotwordEncoder.mlpackage`, mas `tokens.json`, `seg_dict` y `am.mvn` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Paraformer: un codificador transformer de 50 capas que procesa características acústicas y un mecanismo CIF (Continuous Integrate-and-Fire) con umbral 1.0 y cola 0.45 que genera los pesos de integración para producir los embeddings acústicos. El decodificador es no autorregresivo e incorpora el sesgo SeACo, que permite condicionar la salida con hotwords mediante un codificador de hotwords basado en LSTM. La regla de fusión de FunASR se mantiene dentro del decodificador. La última entrada de la lista de hotwords debe ser siempre `[1]` (`<s>`, "sin hotword"); con solo esa entrada el resultado equivale a la decodificación sin hotwords.
+El modelo sigue la arquitectura Paraformer: un encoder transformer de 50 capas que procesa caracteristicas fbank de Kaldi (80 bins, LFR 7/6, CMVN) y genera representaciones de 512 dimensiones junto con pesos CIF. El decoder es no autorregresivo y usa Continuous Integrate-and-Fire (umbral 1.0, cola 0.45) para alinear la salida con la duracion del audio, evitando la decodificacion secuencial token a token. Sobre esa base, el mecanismo SeACo introduce un sesgo en el decoder que incorpora embeddings de hotwords codificados por un LSTM independiente (`HotwordEncoder`), de modo que los terminos configurados como hotwords ganan probabilidad en la salida.
 
-La extracción de características (fbank de Kaldi, 80 bins, LFR 7/6, CMVN), el CIF y el postprocesado de texto se ejecutan fuera de los modelos Core ML; en cctype se implementan en Swift dentro de `CCTypeCore`. La conversión se verificó contra la inferencia oficial de FunASR con resultados de texto idénticos en los clips de referencia, con y sin hotwords. Los scripts de conversión (`convert.py`, `quantize.py`, `verify.py`, `package.py`) están en `Tools/paraformer` del repositorio de cctype. No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO en el modelo original.
+La extraccion de caracteristicas, el CIF y el postprocesado de texto se ejecutan fuera de los modelos Core ML; en ccVox estan implementados en Swift dentro de `ccVoxCore`. El decoder incluye la regla de fusion de FunASR y la ultima entrada de la lista de hotwords debe ser `[1]` (token `<s>`, equivalente a "sin hotword"), de forma que con solo esa entrada el resultado coincide con la decodificacion plana. No se dispone de informacion sobre el volumen de tokens, la composicion del dataset de entrenamiento original ni sobre etapas de RLHF o DPO; esos datos corresponden al modelo base publicado por Tongyi Lab y no se detallan en la informacion disponible.
 
 ## Capacidades
 
-- Reconocimiento automático de voz en mandarín con transcripción literal ("escribe lo que oye").
-- Manejo de habla mixta chino-inglés dentro de la misma locución.
-- Soporte de hotwords para mejorar la precisión en nombres propios y terminología específica mediante el sesgo SeACo.
-- Decodificación no autorregresiva, lo que reduce la latencia frente a modelos autorregresivos.
-- Procesamiento de audio de hasta aproximadamente 3 minutos por llamada (3000 frames de características).
-- Entrada de longitud variable sin padding: las máscaras de atención se derivan de las formas de entrada.
-- Ejecución nativa en macOS mediante Core ML, sin dependencias de Python.
-- Puntuación disponible a través del modelo complementario `cctype-ct-punc-zh` (no incluida en este repositorio).
-- No soporta tool calling, agentes, visión, audio generativo ni razonamiento multi-paso; es exclusivamente un modelo ASR.
+- Reconocimiento automatico del habla en mandarin con salida de texto en caracteres chinos.
+- Manejo de habla mixta chino-ingles, con limitaciones en palabras inglesas que se fragmentan en muchos word pieces.
+- Soporte de hotwords para mejorar la precision en nombres propios, identificadores y terminos tecnicos.
+- Decodificacion no autorregresiva, lo que reduce la latencia frente a modelos autoregresivos equivalentes.
+- Procesamiento de audio de hasta aproximadamente 3 minutos por inferencia (3000 frames de caracteristicas).
+- Ejecucion local en macOS mediante Core ML, con recomendacion de `MLComputeUnits.cpuOnly` para evitar recompilaciones del grafo en GPU ante formas de entrada variables.
+- No incluye puntuacion: esta se obtiene de un modelo complementario separado (`ccvox-ct-punc-zh`).
+- No se documentan capacidades de tool calling, agentes, vision ni audio mas alla del ASR.
 
 ## Casos de uso
 
-- Dictado nativo en macOS: integración en aplicaciones de escritorio que necesiten transcripción en tiempo real o por lotes sin salir del ecosistema Apple, aprovechando la ejecución Core ML con `MLComputeUnits.cpuOnly`.
-- Transcripción de reuniones y notas de voz en mandarín: segmentando el audio en fragmentos de hasta 3 minutos, el modelo produce transcripciones literales con soporte de términos específicos mediante hotwords.
-- Subtitulado de contenido audiovisual en chino: la decodificación no autorregresiva y la ventana de 3 minutos permiten procesar clips cortos con baja latencia; la puntuación se añade con el modelo complementario.
-- Reconocimiento de nombres propios y jerga técnica: el sesgo SeACo permite inyectar listas de hotwords (nombres de personas, productos, acrónimos) para reducir errores en dominios especializados.
-- Aplicaciones de accesibilidad: dictado por voz en mandarín para usuarios con movilidad reducida en macOS, con despliegue local y sin envío de audio a servicios en la nube.
-- Procesamiento por lotes en pipelines locales: al ser un paquete Core ML de ~235 MB, puede empaquetarse dentro de aplicaciones macOS para transcripción offline de archivos de audio cortos.
-- Investigación y evaluación de ASR en hardware Apple: sirve como referencia para comparar la paridad de conversiones Core ML frente a la inferencia PyTorch original de FunASR.
+- Dictado en aplicaciones de escritorio macOS: el modelo se integra en ccVox para transcribir voz a texto en local, con latencia de unos 290 ms por frase de 4 a 8 segundos en un Apple M3 y sin enviar audio a la nube.
+- Transcripcion de reuniones y notas de voz en mandarin: con ventana de hasta 3 minutos por inferencia, permite procesar intervenciones completas y dividir el audio en segmentos para grabaciones mas largas.
+- Reconocimiento de nombres y terminos tecnicos en entornos profesionales: el sesgo SeACo con hotwords permite cargar listas de nombres de personas, productos o identificadores para reducir errores en jerga especifica.
+- Subtitulado o indexacion de contenido en chino: la salida de texto por caracteres y la velocidad de inferencia permiten generar transcripciones para busqueda o archivo en pipelines por lotes.
+- Asistentes de voz locales para macOS: al ejecutarse con Core ML sobre CPU, puede formar parte de aplicaciones que requieren privacidad y funcionamiento sin conexion.
+- Prototipado de interfaces de voz en investigacion: la disponibilidad de scripts de conversion (`convert.py`, `quantize.py`, `verify.py`, `package.py`) en el repositorio ccVox facilita experimentar con variantes de cuantizacion y comparar con FunASR.
+- Evaluacion de ASR en habla bilingue chino-ingles: util para medir el comportamiento del modelo en escenarios de code-switching, aunque para nombres ingleses conviene valorar alternativas como `ccvox-qwen3-asr-0.6b`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta una verificación de paridad: texto idéntico frente a la inferencia oficial de FunASR en los clips de referencia, con y sin hotwords.
+El autor publica mediciones propias sobre 10 frases dictadas en chino y 10 en chino-ingles mixto, con un solo hablante, en un Apple M3 y usando el vocabulario como hotwords. Con solo 10 frases, un caracter de diferencia altera la tasa de error en aproximadamente 0,8 puntos, por lo que los resultados deben interpretarse con cautela.
+
+| Variante | Chino, CER | Mixto, CER | Tiempo por frase (4-8 s de audio) |
+|---|---|---|---|
+| `original/` (FP32) | 0,5% | 7,6% | 290 ms |
+| `8bit/` | 0,5% | 7,6% | 290 ms |
+
+No se han publicado resultados de benchmarks estandar (por ejemplo MMLU, HumanEval o GSM8K, no aplicables a ASR) ni comparaciones con otros modelos ASR en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: aproximadamente 235 MB de pesos en 8 bits; el consumo en tiempo de ejecución no está especificado, pero al ser Core ML y ejecutarse con `MLComputeUnits.cpuOnly` el modelo reside en memoria unificada del sistema Apple.
-- GPU recomendadas: no aplica en el sentido tradicional; el autor recomienda explícitamente `MLComputeUnits.cpuOnly` porque las longitudes de entrada varían en cada llamada y la GPU recompila para cada nueva forma.
-- Compatibilidad con GPU de consumo: el modelo está pensado para Apple Silicon y macOS; no se distribuye en formatos para CUDA (GGUF, safetensors) en este repositorio.
-- Opciones de despliegue: Core ML en macOS; los scripts de conversión permiten regenerar los paquetes desde el modelo original de FunASR. No se proporcionan integraciones para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles en la información proporcionada. La decodificación no autorregresiva y el límite de 3000 frames sugieren latencias bajas para clips cortos, pero no se aportan cifras.
+- VRAM o memoria unificada estimada: aproximadamente 930 MB para la variante FP32 y unos 240 MB para la variante de 8 bits, solo para los pesos; el consumo real depende del runtime y de las caracteristicas intermedias.
+- Hardware objetivo: equipos Apple con soporte Core ML; las mediciones del autor se realizaron en un Apple M3.
+- GPU dedicadas (A100, H100, RTX 4090): no aplica, ya que el formato es Core ML para macOS y no se distribuyen pesos en safetensors ni GGUF.
+- Cabe en equipos de consumo Apple: si, tanto la variante FP32 como la de 8 bits.
+- Opciones de despliegue: Core ML en macOS, con recomendacion de `MLComputeUnits.cpuOnly`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: unos 290 ms por frase de 4 a 8 segundos en Apple M3 segun el autor; no se publican cifras de throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idiomas | Contexto de audio | Formato | Licencia |
+| Modelo | Parametros | Contexto o duracion | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| SeACo-Paraformer (Core ML, este) | Paraformer no autorregresivo + SeACo, 50 capas | zh, en (mezcla) | ~3 min (3000 frames) | Core ML | Apache 2.0 |
-| SeACo-Paraformer original (FunASR) | Paraformer no autorregresivo + SeACo | zh, en (mezcla) | no disponible en la información | PyTorch | Apache 2.0 |
-| Whisper (variantes) | Transformer encoder-decoder autorregresivo | multilingüe | 30 s por ventana | múltiples (incl. Core ML) | MIT |
-| `cctype-ct-punc-zh` | Modelo de puntuación complementario | zh | no aplica | Core ML | no disponible en la información |
+| SeACo-Paraformer (Core ML), este repositorio | no disponible | hasta 3000 frames (aprox. 3 min) | zh, en | Apache 2.0 | Core ML |
+| SeACo-Paraformer original (iic/speech_seaco_paraformer_large_asr_nat-zh-cn-16k-common-vocab8404-pytorch) | no disponible | no disponible | zh, en | Apache 2.0 (segun modelo base) | PyTorch |
+| ccvox-qwen3-asr-0.6b | 0,6 mil millones (segun nombre) | no disponible | no disponible | no disponible | no disponible |
+| ccvox-ct-punc-zh | no disponible | no disponible | zh | no disponible | no disponible |
 
-La comparación con Whisper es orientativa: Whisper es autorregresivo y multilingüe amplio, mientras que este modelo es no autorregresivo y está especializado en mandarín con mezcla de inglés. No se dispone de datos de rendimiento comparativo en la información proporcionada.
+La comparativa se limita a los modelos mencionados en la informacion disponible; no se dispone de datos de rendimiento comparables entre ellos salvo la indicacion del autor de que `ccvox-qwen3-asr-0.6b` es preferible para habla mixta con nombres ingleses.
 
 ## Limitaciones y advertencias
 
-- Ventana máxima de aproximadamente 3 minutos por llamada; audios más largos deben segmentarse manualmente.
-- FP16 provoca desbordamiento en el codificador de 50 capas; la cuantización de pesos a 8 bits con cómputo FP32 es la única configuración validada.
-- En GPU, Core ML recompila para cada nueva forma de entrada, lo que degrada el rendimiento; se recomienda `MLComputeUnits.cpuOnly`.
-- El modelo está especializado en mandarín; el inglés solo se soporta como mezcla dentro del habla china, no como idioma principal.
-- La puntuación no está incluida: requiere el modelo complementario `cctype-ct-punc-zh`.
-- Riesgo de errores en nombres propios y terminología fuera de la lista de hotwords; el sesgo SeACo mitiga pero no elimina este problema.
-- No se han publicado evaluaciones de sesgo, robustez ante ruido o acentos regionales en la información disponible.
-- Licencia Apache 2.0 permite uso comercial, pero el autor original es Tongyi Lab / FunASR; este repositorio solo realiza la conversión de formato.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica escasa validación por parte de la comunidad.
+- El habla mixta chino-ingles presenta una tasa de error notablemente superior (7,6% CER en las pruebas del autor) que el chino puro (0,5% CER).
+- Las palabras inglesas se fragmentan en numerosos word pieces (por ejemplo, Claude se convierte en c@@ la@@ u@@ de), lo que impide que los hotwords alineados por silaba las corrijan; el autor recomienda otro modelo para ese caso.
+- El audio debe dividirse en segmentos de como maximo unos 3 minutos (3000 frames de caracteristicas).
+- La variante de 8 bits puede producir diferencias puntuales en habla rapida mixta chino-ingles respecto a FunASR.
+- En FP16 el encoder de 50 capas se desborda, por lo que el computo debe mantenerse en FP32.
+- No incluye puntuacion; requiere un modelo complementario para anadirla.
+- Las metricas publicadas proceden de solo 10 frases por categoria y un unico hablante, por lo que su robustez estadistica es limitada.
+- No se dispone de informacion sobre sesgos, tasas de alucinacion ni evaluaciones con hablantes diversos.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base es obra de Tongyi Lab y este repositorio solo realiza la conversion; conviene revisar las condiciones del modelo original.
+- El despliegue esta restringido al ecosistema Core ML de Apple; no hay pesos en otros formatos en este repositorio.
 
 ## Enlaces
 
-- [Hugging Face: SIXlabdesign/cctype-seaco-paraformer-zh](https://huggingface.co/SIXlabdesign/cctype-seaco-paraformer-zh)
-- [Modelo original en ModelScope: iic/speech_seaco_paraformer_large_asr_nat-zh-cn-16k-common-vocab8404-pytorch](https://modelscope.cn/models/iic/speech_seaco_paraformer_large_asr_nat-zh-cn-16k-common-vocab8404-pytorch)
-- [Modelo complementario de puntuación: cctype-ct-punc-zh](https://huggingface.co/SIXlabdesign/cctype-ct-punc-zh)
-- Repositorio de cctype (scripts de conversión en `Tools/paraformer`): no disponible en la información proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/SIXlabdesign/cctype-seaco-paraformer-zh
+- Modelo base en ModelScope: https://modelscope.cn/models/iic/speech_seaco_paraformer_large_asr_nat-zh-cn-16k-common-vocab8404-pytorch
+- Modelo complementario de puntuacion: https://huggingface.co/SIXlabdesign/ccvox-ct-punc-zh
+- Alternativa para habla mixta con nombres ingleses: https://huggingface.co/SIXlabdesign/ccvox-qwen3-asr-0.6b
+- Scripts de conversion: repositorio ccVox, carpeta `Tools/paraformer` (`convert.py`, `quantize.py`, `verify.py`, `package.py`); no se proporciona URL directa en la informacion disponible.

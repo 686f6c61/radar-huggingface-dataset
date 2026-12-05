@@ -2,77 +2,100 @@
 
 ## Resumen
 
-ATLAS-AI es un modelo de lenguaje especializado en turco, desarrollado por el autor independiente YunusTAS13, que combina un ajuste fino con QLoRA sobre el modelo base Qwen3-8B con un agente de control de ordenador en sandbox seguro. El proyecto se presenta como "ATLAS", con una identidad propia y un comportamiento orientado a la seguridad, capaz de rechazar peticiones dañinas y operar exclusivamente dentro de un directorio de trabajo aislado. Su relevancia radica en ofrecer una alternativa de código abierto con licencia GPL-3.0 para el ecosistema turco, integrando capacidades de tool calling y un host de agente que permite interactuar con el sistema de archivos y ejecutar comandos de terminal de forma controlada.
+ATLAS-AI es un ajuste fino del modelo Qwen3-8B desarrollado por YunusTAS13, orientado específicamente al idioma turco y al uso como agente con capacidad de tool calling. El modelo parte de los 8.190.735.360 parámetros de Qwen3-8B y se ha entrenado mediante QLoRA, un método de ajuste eficiente en parámetros que congela los pesos originales y entrena adaptadores de bajo rango. Su propuesta principal no es tanto el rendimiento bruto como la combinación de un modelo conversacional en turco con un host de agente que opera dentro de un sandbox de seguridad.
 
-El modelo tiene 8.190.735.360 parámetros (8B), se distribuye en formato GGUF cuantizado a Q4_K_M (~4,7 GB) y está diseñado para funcionar en CPU o GPU con al menos 6 GB de VRAM. Aunque no se especifica la longitud de contexto en la documentación proporcionada, al estar basado en Qwen3-8B, es probable que herede la ventana de 32K tokens de dicho modelo, aunque este dato no se confirma en la ficha. El proyecto incluye un agente Python (`atlas_agent.py`) que actúa como host, con registro de auditoría y múltiples capas de seguridad.
+El proyecto se distribuye principalmente en formato GGUF con cuantización Q4_K_M, pensado para ejecutarse con Ollama y llama.cpp en hardware de consumo, incluyendo inferencia en CPU. Incluye además un agente en Python (`atlas_agent.py`) que permite al modelo listar, leer y escribir archivos, gestionar directorios y ejecutar comandos de terminal seguros, todo ello restringido al directorio `~/atlas-workspace` y con registro de auditoría.
 
-## Especificaciones tecnicas
+Es relevante ahora porque cubre un nicho poco atendido: asistentes agénticos en turco con despliegue local sencillo y una capa explícita de seguridad. La licencia GPL-3.0, sin embargo, condiciona seriamente su uso comercial, por lo que conviene evaluarlo con cuidado antes de integrarlo en productos propietarios.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (basado en Qwen3-8B) |
-| Parametros totales | 8.190.735.360 (8B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No especificada en la documentacion; el modelo base Qwen3-8B soporta 32K tokens, pero no se confirma para esta adaptacion |
-| Tipos de cuantizacion | GGUF Q4_K_M (unica publicada) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-8B), ajuste fino con QLoRA |
+| Parámetros totales | 8.190.735.360 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | GGUF Q4_K_M (distribución principal); pesos base en safetensors |
 | Idiomas soportados | Turco (tr) |
 | Licencia | GPL-3.0 |
-| Formato de pesos | GGUF (safetensors no publicado; el repo contiene el archivo `atlas-q4km.gguf`) |
+| Formato de pesos | GGUF y safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-8B, un transformer denso con arquitectura estándar de decoder-only, y se ajusta mediante QLoRA con cuantización de 4 bits en formato NF4. Los hiperparámetros de LoRA son r=8, alpha=16 y dropout=0.05, y se utiliza el optimizador AdamW de 8 bits. No se especifican en la documentación el número de tokens de entrenamiento ni la composición del dataset, aunque se menciona un "entrenamiento conductual" (behavioral training) para reforzar el rechazo de peticiones dañinas y la generación de respuestas seguras. La innovación principal no reside en la arquitectura, sino en la capa de agente: un script Python que envuelve al modelo y lo restringe a un sandbox (`~/atlas-workspace`), con filtrado de comandos peligrosos, bloqueo de rutas del sistema y registro de todas las acciones en un archivo `audit.log`.
+El modelo hereda la arquitectura transformer decoder-only de Qwen3-8B, con 8.190 millones de parámetros totales. Sobre esa base se aplicó un ajuste fino con QLoRA, técnica que cuantiza el modelo base a baja precisión y entrena adaptadores LoRA de rango reducido, lo que permite ajustar un modelo de 8B con requisitos de memoria notablemente inferiores a un fine-tuning completo. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO; esa información no está disponible.
+
+La innovación diferencial del proyecto no reside en la arquitectura del modelo, sino en la capa de agente que lo acompaña. El host del agente implementa un sandbox con tres niveles de protección: el propio modelo rechaza peticiones dañinas por entrenamiento conductual, el host filtra todas las llamadas a herramientas a nivel de sistema y cada acción se registra en un archivo `audit.log`. Las restricciones bloquean rutas del sistema como `/etc`, `/usr`, `/bin`, `/boot`, `/proc`, `/sys`, `/dev`, `/var` y `/root`, prohíben operaciones con sudo y vetan comandos peligrosos como `rm -rf /`, `dd`, `mkfs`, `shutdown`, `reboot` o `kill`. El modelo se presenta con una identidad propia ("ATLAS") y un comportamiento orientado a la seguridad.
 
 ## Capacidades
 
-- Generación de texto en turco con foco en conversación, conocimiento y escritura.
-- Identidad propia: se presenta como "ATLAS" con una personalidad definida.
-- Tool calling: listado, lectura y escritura de archivos, gestión de directorios y ejecución de comandos de terminal seguros.
-- Agente autónomo: puede controlar el ordenador del usuario dentro de un sandbox, con confirmación previa de comandos (o sin ella con `--no-confirm`).
-- Seguridad por capas: rechazo de peticiones dañinas por entrenamiento conductual, filtrado a nivel de sistema y registro de auditoría.
-- Compatibilidad con Ollama y llama.cpp para inferencia local.
-- Soporte multiplataforma para el modelo (Linux, macOS, Windows), aunque el agente host solo está disponible para Linux y macOS.
+- Generación de texto conversacional en turco, con conocimiento y redacción orientados a ese idioma.
+- Tool calling para listar, leer y escribir archivos, gestionar directorios y ejecutar comandos de terminal seguros.
+- Operación como agente dentro de un sandbox restringido a `~/atlas-workspace`, con registro de auditoría de todas las acciones.
+- Identidad propia: el modelo se presenta como "ATLAS" con una personalidad definida.
+- Comportamiento seguro: rechaza peticiones dañinas como parte de su entrenamiento conductual.
+- Compatibilidad con Ollama y llama.cpp para despliegue local multiplataforma (Linux, macOS, Windows).
+- Host de agente en Python con modos de petición única, chat interactivo y ejecución sin confirmación (`--no-confirm`).
+- Capacidades de razonamiento y código heredadas de Qwen3-8B, aunque no documentadas explícitamente para este ajuste.
 
 ## Casos de uso
 
-- Atención al cliente en turco: el modelo puede gestionar conversaciones de soporte en turco con un tono seguro y controlado, gracias a su entrenamiento específico en este idioma y su comportamiento de rechazo ante peticiones inapropiadas.
-- Asistente personal de archivos: mediante el agente, el usuario puede pedirle a ATLAS que liste, lea o escriba archivos dentro del directorio de trabajo, útil para organizar documentos o notas sin exponer el resto del sistema.
-- Automatización de tareas de terminal: el agente puede ejecutar comandos seguros (por ejemplo, `ls`, `cat`, `mkdir`) previa confirmación, lo que permite delegar operaciones rutinarias en un entorno controlado.
-- Generación de contenido en turco: redacción de textos, resúmenes o borradores en turco con una identidad consistente, aprovechando el ajuste fino en este idioma.
-- Entorno educativo de agentes: dado su sandbox y registro de auditoría, sirve como plataforma de aprendizaje para experimentar con agentes de IA sin riesgo de dañar el sistema.
-- Despliegue en entornos con recursos limitados: al ser un GGUF Q4_K_M (~4,7 GB), puede ejecutarse en CPU con 8 GB de RAM, lo que lo hace adecuado para equipos sin GPU dedicada.
+- Asistencia conversacional en turco: el modelo está ajustado específicamente para conversación, conocimiento y redacción en turco, lo que lo hace adecuado para atención al usuario o asistentes personales en ese idioma.
+- Automatización de tareas de sistema de archivos: mediante tool calling puede listar, leer y escribir archivos dentro del workspace, útil para scripts de organización documental o generación de informes a partir de ficheros locales.
+- Agente local de escritorio con sandbox: el host `atlas_agent.py` permite controlar el ordenador de forma acotada, con filtrado de llamadas y auditoría, apropiado para entornos donde se requiere trazabilidad de acciones.
+- Despliegue en hardware de consumo: al distribuirse en GGUF Q4_K_M y funcionar en CPU con 8 GB de RAM mínimos, sirve para prototipos y demos en portátiles sin GPU dedicada.
+- Procesamiento por lotes de texto en turco: integrable vía Ollama para tareas de resumen, reescritura o clasificación de documentos en turco en pipelines locales.
+- Entornos educativos y de investigación: la combinación de modelo abierto, sandbox documentado y registro de auditoría lo hace útil para estudiar comportamiento agéntico seguro y ajuste QLoRA sobre Qwen3.
+- Asistente de terminal con confirmación humana: el modo interactivo con confirmación de comandos permite usar el agente como copiloto de operaciones acotadas, reduciendo el riesgo de ejecuciones accidentales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados declarados por el autor del modelo (no verificados):
+
+| Benchmark | Métrica | Valor |
+|---|---|---|
+| ARC-Challenge (test) | acc_norm | 0,5862 |
+| ARC-Challenge (test) | acc | 0,5794 |
+
+No se han publicado en la información disponible resultados de otros benchmarks como MMLU, HumanEval o GSM8K, ni comparaciones directas con modelos similares.
 
 ## Requisitos de hardware
 
-- CPU mínima: cualquier x86-64 moderno con soporte AVX2; se recomienda un procesador de 8+ núcleos.
-- RAM: mínimo 8 GB, recomendado 16 GB.
-- GPU: no requerida para inferencia en CPU; se recomienda una NVIDIA con 6+ GB de VRAM para aceleración.
-- Almacenamiento: 5 GB libres como mínimo, 10 GB en SSD recomendado.
-- Inferencia en CPU: funcional pero más lenta; con GPU las respuestas son significativamente más rápidas.
-- Opciones de despliegue: Ollama (comando `ollama create atlas -f Modelfile`), llama.cpp (archivo GGUF), y el agente Python `atlas_agent.py` para Linux/macOS.
-- Latencia y throughput: no especificados en la documentación.
+- VRAM estimada para inferencia: aproximadamente 5 GB con cuantización Q4_K_M; el autor recomienda una GPU NVIDIA con 6 GB o más de VRAM.
+- GPU recomendadas: cualquier NVIDIA con 6 GB o más de VRAM; no se especifican modelos concretos como A100, H100 o RTX 4090 en la documentación.
+- Cabe en GPU de consumo: sí, con 6 GB o más de VRAM; también funciona en CPU sin GPU.
+- RAM mínima: 8 GB (16 GB recomendados); almacenamiento: 5 GB libres (10 GB en SSD recomendados).
+- CPU: x86-64 moderno con AVX2; se recomienda 8 núcleos o más.
+- Opciones de despliegue: Ollama (principal, con Modelfile incluido), llama.cpp y transformers (librería declarada); no se mencionan vLLM ni TGI.
+- Latencia y throughput: no disponibles; el autor indica que sin GPU la inferencia es más lenta pero funcional, sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos con otros modelos en la información proporcionada. Al estar basado en Qwen3-8B, podría compararse con el propio Qwen3-8B base o con otros modelos turcos como Trendyol-LLM, pero no hay métricas publicadas para ATLAS-AI que permitan una comparación rigurosa.
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Enfoque |
+|---|---|---|---|---|---|
+| ATLAS-AI | 8,19B | no disponible | Turco | GPL-3.0 | Turco + agente con sandbox |
+| Qwen3-8B (base) | 8,19B | no disponible en esta ficha | Multilingüe | Apache-2.0 (según el modelo base) | Propósito general |
+| Otros ajustes QLoRA de Qwen3-8B | 8,19B | variable | variable | variable | Especialización por dominio |
+
+La comparación cuantitativa de rendimiento con alternativas no está disponible en la información proporcionada. La diferencia principal frente a Qwen3-8B es el ajuste en turco, la identidad propia y la capa de agente con sandbox; el coste es una licencia GPL-3.0 más restrictiva que la del modelo base.
 
 ## Limitaciones y advertencias
 
-- Idioma limitado: el modelo está enfocado exclusivamente en turco; no se garantiza rendimiento en otros idiomas.
-- Licencia GPL-3.0: cualquier uso comercial o redistribución debe cumplir con los términos copyleft de esta licencia, lo que puede ser restrictivo para integraciones propietarias.
-- El agente host solo funciona en Linux y macOS; en Windows solo se puede usar el modelo vía Ollama (o mediante WSL).
-- El sandbox restringe el acceso a rutas del sistema y comandos peligrosos, pero no es una garantía absoluta de seguridad; se recomienda precaución al usar `--no-confirm`.
-- No se han publicado benchmarks ni evaluaciones independientes, por lo que el rendimiento real en tareas complejas es desconocido.
-- El modelo base Qwen3-8B puede arrastrar sesgos o alucinaciones; el ajuste fino no elimina estos riesgos.
-- La longitud de contexto no está documentada; si se heredan los 32K de Qwen3-8B, podría degradarse con entradas muy largas, pero esto no está confirmado.
+- Licencia GPL-3.0: impone obligaciones de copyleft que pueden ser incompatibles con productos propietarios; revisar antes de cualquier uso comercial.
+- Idioma: el modelo está orientado exclusivamente al turco; su rendimiento en castellano u otros idiomas no está documentado y probablemente sea inferior al del modelo base.
+- Contexto: la longitud de contexto no está especificada en la información disponible, lo que impide planificar cargas de trabajo con ventanas largas.
+- Alucinación: no se documentan evaluaciones de fidelidad factual; como todo modelo generativo, puede producir información incorrecta, especialmente fuera del dominio turco.
+- Benchmarks limitados: solo se declara ARC-Challenge, con resultados no verificados y por debajo del 60 % de precisión; no hay evidencia publicada sobre código, matemáticas o tool calling.
+- Sandbox con alcance limitado: el host del agente solo funciona en Linux y macOS; en Windows requiere WSL, y la adaptación nativa está pendiente.
+- Sesgos: no se documentan análisis de sesgos ni de seguridad más allá del rechazo de peticiones dañinas.
+- Madurez del proyecto: 294 descargas y ningún "like" en el momento de la consulta; el ecosistema de soporte y validación independiente es reducido.
+- El modo `--no-confirm` elimina la confirmación humana de comandos, lo que aumenta el riesgo operativo aunque el sandbox filtre llamadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/YunusTAS13/ATLAS-AI
-- Archivo GGUF directo: https://huggingface.co/YunusTAS13/ATLAS-AI/resolve/main/atlas-q4km.gguf
-- Perfil de GitHub del autor: https://github.com/YunusTAS13
-- Repositorio del proyecto (no verificado en los resultados de búsqueda): https://github.com/YunusTAS13/ATLAS-AI (referenciado en la model card)
+- Modelo en Hugging Face: https://huggingface.co/YunusTAS13/ATLAS-AI
+- Descarga directa del GGUF: https://huggingface.co/YunusTAS13/ATLAS-AI/resolve/main/atlas-q4km.gguf
+- Repositorio GitHub y releases: https://github.com/YunusTAS13/ATLAS-AI/releases
+- Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
+- Ollama: https://ollama.com
+- Descarga de Ollama: https://ollama.com/download

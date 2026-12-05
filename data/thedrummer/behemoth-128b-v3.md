@@ -2,43 +2,50 @@
 
 ## Resumen
 
-Behemoth-128B-v3 es un modelo de lenguaje de gran tamaño desarrollado por TheDrummer, publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un ajuste fino (finetune) del modelo base mistralai/Mistral-Medium-3.5-128B, lo que lo sitúa en la categoría de modelos densos de aproximadamente 125 mil millones de parámetros. El repositorio contiene únicamente los pesos en formato safetensors, con un tamaño total de 250,1 GB, y la model card está marcada como "work in progress", por lo que la documentación disponible es mínima.
+Behemoth-128B-v3 es un ajuste fino (fine-tune) del modelo base Mistral-Medium-3.5-128B, desarrollado por el usuario TheDrummer y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un modelo de lenguaje de gran escala con aproximadamente 125.000 millones de parametros (125.025.988.608 segun los pesos en safetensors), lo que lo situa en la categoria de modelos densos de gran tamano, presumiblemente con arquitectura transformer derivada de la familia Mistral.
 
-La relevancia de este modelo radica en que hereda la arquitectura y capacidades de Mistral Medium 3.5, uno de los modelos propietarios de Mistral AI, pero liberado aquí con una licencia permisiva (Apache 2.0). Esto permite su uso comercial sin las restricciones típicas de los modelos propietarios. Sin embargo, al carecer de documentación técnica detallada, cualquier evaluación debe basarse en pruebas empíricas directas.
+El modelo se distribuye en formato safetensors con un repositorio de 250,1 GB, lo que implica pesos en precision de 16 bits (bf16/fp16) sin cuantizar. La model card es extremadamente escasa: se limita a indicar que fue probado sin razonamiento sobre "Mistral v7 Tekken" y que la documentacion esta en progreso (WIP), con una referencia a `config-v3c`. No se detallan datos de entrenamiento, composicion del dataset ni tecnicas de alineacion.
+
+Su relevancia actual es limitada pero concreta: cubre un nicho de modelos densos de ~128B con licencia permisiva (Apache 2.0), lo que facilita su uso comercial sin las restricciones habituales de las licencias de pesos abiertos de otros proveedores. No obstante, la ausencia de benchmarks publicados y de documentacion tecnica obliga a evaluarlo empiricamente antes de cualquier despliegue en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (basada en mistralai/Mistral-Medium-3.5-128B) |
-| Parametros totales | 125.025.988.608 (125B) |
-| Parametros activos | no aplicable (modelo denso) |
+| Arquitectura | Transformer (derivada de Mistral-Medium-3.5-128B; detalles no disponibles) |
+| Parametros totales | 125.025.988.608 (~125B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo safetensors en el repo) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, presumiblemente bf16/fp16) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion publica sobre la arquitectura interna del modelo, los datos de entrenamiento ni el proceso de ajuste fino. La unica referencia en la model card es la frase "Tested without reasoning on Mistral v7 Tekken", que sugiere que el autor probo el modelo sin activar el modo de razonamiento, pero no aporta detalles sobre el entrenamiento. Dado que el modelo base es Mistral-Medium-3.5-128B, se puede inferir que la arquitectura es un transformer denso con aproximadamente 125B parametros, pero no se confirma ningun dato adicional como numero de capas, dimensiones ocultas o atencion.
+La informacion disponible no permite detallar la arquitectura interna. El modelo deriva de mistralai/Mistral-Medium-3.5-128B, por lo que se asume una arquitectura transformer densa de aproximadamente 125B de parametros, pero no se confirman aspectos como el mecanismo de atencion (GQA, sliding window), la funcion de activacion o la estrategia de tokenizacion. La referencia de la model card a "Mistral v7 Tekken" sugiere el uso de la tokenizacion Tekken de Mistral en su version 7, aunque no se aporta confirmacion tecnica.
+
+Tampoco se documentan los datos de entrenamiento del ajuste fino: no se indica el numero de tokens, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o SFT. La model card menciona que el modelo fue "probado sin razonamiento", lo que apunta a que el fine-tune no incorpora un modo de razonamiento explicito (thinking mode) o que este no fue validado. La referencia a `config-v3c` parece indicar una version concreta de configuracion dentro de una serie iterativa (v3), pero no se aporta el contenido de dicha configuracion.
 
 ## Capacidades
 
-- Generacion de texto: al ser un finetune de Mistral Medium 3.5, se espera que herede las capacidades de generacion de texto del modelo base, aunque no hay verificacion independiente.
-- Razonamiento: la model card menciona pruebas "sin razonamiento", lo que indica que el modelo puede operar en modo estandar, pero no se documenta si soporta un modo de pensamiento extendido.
-- Otras capacidades (tool calling, agentes, multilingue, vision, etc.): no disponible.
+- Generacion de texto y conversacion multi-turno, asumiendo las capacidades heredadas del modelo base Mistral-Medium-3.5-128B.
+- Razonamiento y conocimiento general: presumiblemente heredado del base, sin validacion publicada en la informacion disponible.
+- Generacion de codigo: no confirmado explicitamente en la informacion disponible.
+- Matematicas: no confirmado explicitamente en la informacion disponible.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible; la model card indica que fue probado "sin razonamiento".
+- Capacidades multilingues: no disponibles (no se listan idiomas).
+- Capacidades especiales (vision, audio, thinking mode): no disponibles; el modelo parece ser exclusivamente de texto.
 
 ## Casos de uso
 
-Dada la falta de documentacion, los casos de uso son especulativos y deben validarse empiricamente:
-
-- Prototipado rapido de aplicaciones de texto: al tener licencia Apache 2.0, se puede integrar en proyectos comerciales sin coste de licencia, siempre que se disponga de hardware suficiente.
-- Investigacion academica: sirve como punto de partida para estudiar el comportamiento de modelos de 125B con pesos abiertos.
-- Fine-tuning adicional: los pesos safetensors permiten realizar ajustes finos sobre dominios especificos, aunque se requiere infraestructura de alto rendimiento.
-- Evaluacion comparativa de modelos: puede utilizarse como referencia en benchmarks frente a otros modelos de tamano similar.
-- Despliegue en entornos controlados: con cuantizacion adecuada (no incluida en el repo) podria ejecutarse en clusters con varias GPUs.
-- Generacion de codigo o analisis de datos: si el modelo base tiene esas capacidades, podrian estar presentes, pero no hay evidencia documentada.
+- Evaluacion comparativa de fine-tunes sobre Mistral-Medium: el modelo sirve como punto de comparacion frente al base original en tareas de generacion abierta, dado que comparte arquitectura y tokenizador y permite medir el efecto del ajuste de TheDrummer.
+- Generacion de texto largo en dominios creativos: con ~125B de parametros y licencia Apache 2.0, es adecuado para experimentacion en escritura asistida, narrativa o generacion de contenido donde se requiera un modelo grande sin restricciones de licencia comercial.
+- Investigacion en alineacion y fine-tuning: al ser un fine-tune de un base conocido, resulta util para estudiar como cambios en el dataset de ajuste afectan al comportamiento del modelo, siempre que se documenten los datos (actualmente no disponibles).
+- Despliegue on-premise con requisitos de licencia permisiva: organizaciones que necesiten un modelo de gran tamano con licencia Apache 2.0 pueden evaluarlo en infraestructura propia, aunque el coste de inferencia en bf16 es elevado (ver requisitos de hardware).
+- Prototipado de asistentes conversacionales de dominio general: el modelo puede emplearse en entornos de desarrollo para validar flujos conversacionales antes de migrar a modelos con documentacion y benchmarks publicos.
+- Base para cuantizacion y despliegue en entornos con recursos limitados: al publicarse en safetensors, puede cuantizarse a GGUF/AWQ/GPTQ para reducir requisitos de VRAM, aunque dichas cuantizaciones no estan disponibles oficialmente en la informacion proporcionada.
 
 ## Benchmarks y rendimiento
 
@@ -46,26 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 125B parametros en precision FP16, se necesitan aproximadamente 250 GB de VRAM solo para los pesos. Con cuantizacion a 8 bits se reduciria a ~125 GB, y a 4 bits a ~63 GB.
-- GPUs recomendadas: para inferencia sin cuantizar, se requieren multiples GPUs de alta gama (por ejemplo, 4x A100 80GB o 8x H100 80GB). Con cuantizacion 4 bits, podria caber en 2x RTX 4090 24GB o 1x A100 80GB, aunque con limitaciones de contexto.
-- Consumer GPU: no es viable en una unica GPU de consumo (16-24 GB) sin cuantizacion extrema (2-3 bits), lo que degradaria significativamente la calidad.
-- Opciones de despliegue: al ser solo safetensors, se puede usar con vLLM, TensorRT-LLM o Transformers con aceleracion. No hay archivos GGUF en el repo, por lo que llama.cpp o Ollama requieren conversion previa.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en bf16/fp16: aproximadamente 250 GB solo para pesos, mas overhead de activaciones y cache KV; se requieren multiples GPU de 80 GB (por ejemplo, 4x A100/H100 80GB como minimo, con margen para contexto).
+- Cuantizacion a 8 bits: ~125 GB de pesos, lo que exige al menos 2x H100 80GB o 2x A100 80GB.
+- Cuantizacion a 4 bits: ~63-70 GB de pesos, viable en una unica GPU de 80 GB (A100, H100, o RTX 6000 Ada con 48 GB no seria suficiente).
+- GPU consumer: no cabe en GPU consumer de 24 GB (RTX 4090) ni en 48 GB en cuantizacion 4 bits con contexto amplio; se requeriria descarga a CPU/offloading, con latencia muy alta.
+- Opciones de despliegue: vLLM, TGI y llama.cpp (con cuantizacion GGUF) son las vias habituales para modelos de este tamano; no se confirma compatibilidad oficial con Ollama.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos fiables. El modelo se posiciona en la gama de 125B parametros, similar a otros como Llama 3.1 405B (mucho mayor) o Qwen 2.5 72B (menor), pero sin benchmarks publicados no es posible establecer una comparacion objetiva. Se indica "no disponible" por falta de informacion.
+| Modelo | Parametros | Contexto | Licencia | Benchmarks publicados | Disponibilidad |
+|---|---|---|---|---|---|
+| Behemoth-128B-v3 | ~125B | no disponible | Apache 2.0 | no | safetensors en HF |
+| Mistral-Medium-3.5-128B (base) | ~128B | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | HF (referenciado como base) |
+| Mistral Large (familia) | no disponible | no disponible | licencia comercial Mistral | no disponible en la informacion | API y pesos segun acuerdo |
+| Llama 3.1 70B | 70B | 128K | Llama 3.1 Community License | si (publicados por Meta) | HF, amplia cuantizacion |
+
+La comparativa es limitada porque no se dispone de datos tecnicos del modelo base ni de benchmarks del fine-tune. Frente a Llama 3.1 70B, Behemoth-128B-v3 ofrece mayor numero de parametros y licencia Apache 2.0 mas permisiva, pero carece de documentacion y evaluacion publica, lo que dificulta una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Sesgos y alucinaciones: no documentados, pero al ser un modelo de 125B sin informacion sobre el dataset de entrenamiento, existe riesgo de sesgos y fabricacion de contenido.
-- Documentacion insuficiente: la model card es un placeholder ("Model card WIP"), lo que impide conocer limitaciones especificas, idiomas soportados o longitudes de contexto.
-- Licencia: Apache 2.0 permite uso comercial, pero se debe verificar que el modelo base (Mistral-Medium-3.5-128B) tenga una licencia compatible; Mistral Medium es tipicamente de uso restringido, por lo que el autor del finetune debe haber obtenido los derechos correspondientes.
-- Riesgo de produccion: sin datos de rendimiento ni pruebas de robustez, no se recomienda su uso en entornos criticos sin una evaluacion exhaustiva.
-- Hardware exigente: los requisitos de memoria son elevados, lo que limita su despliegue a organizaciones con infraestructura GPU dedicada.
+- Documentacion practicamente inexistente: la model card esta marcada como WIP y no detalla datos de entrenamiento, dataset ni metodologia de ajuste.
+- Ausencia de benchmarks: no hay resultados publicados de MMLU, HumanEval, GSM8K ni otras evaluaciones, lo que impide estimar su calidad real.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje de gran escala; sin evaluacion especifica no puede cuantificarse.
+- Sesgos conocidos: no documentados; al desconocerse la composicion del dataset de ajuste, no es posible evaluar sesgos de genero, raza, idioma o dominio.
+- Idiomas soportados no confirmados: no se garantiza un rendimiento multilingue mas alla del que herede del base.
+- Contexto no documentado: se desconoce la ventana maxima; no debe asumirse un contexto largo sin verificacion empirica.
+- Licencia Apache 2.0: permite uso comercial, pero el usuario debe verificar que el modelo base Mistral-Medium-3.5-128B no imponga restricciones adicionales que prevalezcan sobre la licencia del fine-tune.
+- Modelo probado "sin razonamiento": no se recomienda para tareas que requieran cadenas de razonamiento complejas o modo thinking sin validacion previa.
+- Coste de inferencia elevado: ~250 GB en bf16 exigen infraestructura multi-GPU; no es viable en hardware consumer.
+- Numero de descargas bajo (193) y comunidad reducida: menor probabilidad de encontrar cuantizaciones, integraciones o soporte de terceros.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/TheDrummer/Behemoth-128B-v3
-- Modelo base (referencia): https://huggingface.co/mistralai/Mistral-Medium-3.5-128B
-- No se han encontrado papers, blogs o demos adicionales asociados a este modelo.
+- Hugging Face: https://huggingface.co/TheDrummer/Behemoth-128B-v3
+- Modelo base: https://huggingface.co/mistralai/Mistral-Medium-3.5-128B
+- Perfil del autor: https://huggingface.co/TheDrummer

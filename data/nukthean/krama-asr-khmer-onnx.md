@@ -2,104 +2,106 @@
 
 ## Resumen
 
-Krama ASR Khmer ONNX es la versión cuantizada a INT8 dinámico y exportada a formato ONNX del modelo `Nukthean/krama-asr-khmer`, un sistema de reconocimiento automático del habla (ASR) especializado exclusivamente en idioma jemer (khmer, `km`). Lo desarrolla el usuario independiente Nukthean y se distribuye bajo licencia Apache 2.0. El modelo base cuenta con 343,4 millones de parámetros únicos, que tras la cuantización ocupan 358,3 MiB en disco (334,5 MiB el encoder y 23,9 MiB el decoder).
+Krama Khmer ASR (ONNX INT8) es una versión autónoma cuantizada del modelo de reconocimiento automático de voz en jemer (camboyano) desarrollado por Nukthean. Se distribuye como un paquete ONNX de 358,3 MiB que ejecuta inferencia completamente offline sobre CPU mediante `onnxruntime` y un extractor de log-mel implementado en NumPy puro, sin dependencias de PyTorch, Transformers ni SafeTensors. El modelo base cuenta con 343,4M parámetros y se distribuye bajo licencia Apache-2.0.
 
-La propuesta de valor de esta release es la eliminación total de dependencias pesadas: la inferencia se ejecuta con `onnxruntime` y NumPy puro para el cálculo del log-mel, sin PyTorch, Transformers ni SafeTensors. Esto permite desplegar ASR de jemer en CPU de consumo (medido en un Intel Core i5-13400F) con una latencia media de 0,188 s por clip en decodificación greedy y 0,293 s en Beam-5, manteniendo una precisión prácticamente idéntica a la del modelo PyTorch original (3,34 % vs. 3,33 % de CER macro en Beam-5 sobre el conjunto completo de 975 clips).
+La relevancia de esta release radica en su perfil de despliegue: preserva la precisión del modelo original en PyTorch (3,34 % frente a 3,33 % de CER macro con Beam-5) mientras corre hasta 1,76 veces más rápido en CPU de escritorio (0,188 s por clip en mediana con decodificación greedy sobre un Intel Core i5-13400F). Esto lo convierte en una opción práctica para transcripción de jemer en entornos sin GPU, aplicaciones de escritorio y despliegues web del lado del cliente mediante `onnxruntime-web` WASM.
 
-Es relevante ahora porque cubre un idioma de bajos recursos (jemer) con un pipeline autocontenido, offline y ligero, adecuado para integraciones en dispositivos sin GPU y para entornos donde instalar el stack de PyTorch no es viable. La arquitectura combina un encoder Conformer con capas Gemma4, un lector bidireccional con RoPE y una cabeza CTC con cuello de botella SwiGLU, más un decoder causal opcional para rescoring.
+El modelo aborda un nicho concreto: el ASR para jemer, un idioma con recursos limitados y escasa representación en los modelos multilingües comerciales. La arquitectura es encoder-decoder con CTC y un decodificador causal de 3 capas para rescoring conjunto, entrenada sobre un corpus que combina datos propios, FLEURS, OpenSLR42 y varios conjuntos de voz jemer de terceros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder CTC: Conv de subsampling + Conformer de 12 capas con capas Gemma4 + `EmbedAudio` + lector bidireccional con RoPE de 6 capas + cabeza CTC con cuello de botella SwiGLU; decoder causal de 3 capas para rescoring Beam-5 |
-| Parametros totales | 343,4 M (parámetros únicos del modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (audio de entrada; ventana log-mel de 20 ms, hop de 10 ms, FFT de 512, 128 filtros mel a 16 kHz) |
-| Tipos de cuantizacion | INT8 dinámico (`QUInt8`); el modelo base se distribuye en bfloat16 |
-| Idiomas soportados | Jemer (`km`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`encoder.int8.onnx`, `decoder.int8.onnx`), más `logmel_params.npz`, `config.json` y `vocab.json` |
+| Arquitectura | Encoder-decoder con CTC y decodificador causal de 3 capas para rescoring (etiquetada como gemma4 en los tags) |
+| Parametros totales | 343,4M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | INT8 dinámica (QUInt8) sobre ONNX; el modelo base se distribuye en bfloat16 SafeTensors |
+| Idiomas soportados | Jemer (km) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (`encoder.int8.onnx` 334,5 MiB + `decoder.int8.onnx` 23,9 MiB); el modelo base en SafeTensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un sistema ASR encoder-decoder con decodificación CTC. El encoder integra una capa convolucional de subsampling, un bloque Conformer de 12 capas construido sobre capas Gemma4, una etapa `EmbedAudio` y un lector bidireccional de 6 capas con embeddings posicionales rotatorios (RoPE), que alimenta una cabeza CTC con cuello de botella SwiGLU. El decoder es una red causal de 3 capas con `d_model=512`, 8 cabezas de atención y `max_dec_len=512`, empleada únicamente para el rescoring conjunto en decodificación Beam-5; la decodificación greedy puede ejecutarse solo con el encoder.
+El modelo sigue una arquitectura encoder-decoder con cabecera CTC, complementada por un decodificador causal de 3 capas que se emplea para rescoring conjunto en la decodificación Beam-5. La release ONNX aplica cuantización dinámica INT8 (QUInt8) sobre los pesos, manteniendo el pipeline de extracción de características log-mel en NumPy puro para eliminar la dependencia de PyTorch. El paquete incluye `config.json`, `vocab.json` y `logmel_params.npz` junto a los dos grafos ONNX.
 
-El entrenamiento se realizó sobre un corpus agregado que combina varios conjuntos de datos: `Nukthean/krama-asr-khmer-corpus`, `Digital-Divide-Data/khmer-speech-dataset`, `google/fleurs`, `sengtha/iany-khmer-voice`, `seanghay/khmer_grkpp_speech` y `openslr/openslr_42`. La model card no detalla el número de tokens de audio, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO. La innovación técnica destacable de esta release es la exportación a ONNX con cuantización INT8 dinámica y la reimplementación del cálculo log-mel en NumPy puro, que preserva la precisión del modelo original (delta de 0,00 pp en CER sobre 8 hablantes no vistos de iAny) y acelera la inferencia hasta 1,76× en CPU de consumo. El modelo aplica un normalizador de texto jemer sin espacios (NFC, unificación de `ឲ្យ/អោយ` a `ឱ្យ`, eliminación de espacios y puntuación jemer/ASCII) en la evaluación.
+El entrenamiento se apoyó en una composición de conjuntos de datos que incluye el corpus propio `Nukthean/krama-asr-khmer-corpus`, `Digital-Divide-Data/khmer-speech-dataset`, `NTQAI/nxkmer-tts-450`, `google/fleurs` (configuración km_kh), `Nukthean/fleurs-khmer-cleaned`, `sengtha/iany-khmer-voice`, `seanghay/khmer_grkpp_speech`, `seanghay/khmer_mpwt_speech` y `Nukthean/openslr42-khmer-cleaned`. No se especifican en la información disponible el número total de tokens de audio, la composición exacta por horas ni si hubo etapas de RLHF o DPO.
+
+Como innovación técnica destacable, la release ONNX incluye gestión automática de hilos en CPU: cuando `num_threads=None`, `load_model()` fija `intra_op_num_threads = min(6, max(1, cpu_count // 2))` para evitar contención entre hyperthreads y núcleos híbridos P+E, con una mejora medida de 0,093 s frente a 0,310 s en un i5-13400F. También permite omitir la descarga del decodificador (`load_decoder=False`) cuando solo se necesita decodificación greedy CTC.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en jemer a partir de audio WAV, FLAC o MP3 de cualquier frecuencia de muestreo (se remuestrea internamente a 16 kHz).
-- Decodificación CTC greedy rápida usando solo `encoder.int8.onnx`.
-- Decodificación Beam-5 con rescoring conjunto mediante el decoder causal de 3 capas, para mayor precisión.
-- Cálculo del log-mel en NumPy puro, sin dependencia de PyTorch ni de torchaudio.
-- Inferencia totalmente offline en CPU mediante `onnxruntime`.
-- Gestión automática del número de hilos en `CPUExecutionProvider` (limita `intra_op_num_threads` a `min(6, max(1, cpu_count // 2))` para evitar contención de hyperthreading y núcleos híbridos P+E).
-- Interfaz de línea de comandos (`python krama_onnx.py audio.wav [--beam5]`).
-- No soporta tool calling, agentes, visión, audio de entrada distinto de voz ni otros idiomas según la información disponible.
+- Reconocimiento automático de voz en jemer con salida de texto, incluyendo puntuación y espaciado según el vocabulario del modelo.
+- Decodificación CTC greedy de baja latencia (solo encoder) y decodificación Beam-5 con rescoring mediante decodificador causal de 3 capas para mayor precisión.
+- Inferencia completamente offline sobre CPU con `onnxruntime`, sin necesidad de GPU ni de frameworks de deep learning pesados.
+- Acepta audio en WAV, FLAC y MP3 a cualquier frecuencia de muestreo; el pipeline interno remuestrea y extrae log-mel.
+- Acepta formas de onda en memoria como `np.ndarray` junto con la frecuencia de muestreo, lo que facilita la integración en pipelines de streaming o procesamiento por lotes.
+- Soporte de execution providers alternativos de ONNX Runtime mediante el parámetro `providers`, lo que permite aceleración por GPU si se dispone de ella.
+- Despliegue en navegador mediante `onnxruntime-web` WASM en la demo estática asociada.
+- No dispone de tool calling, capacidades de agente, visión, audio generativo ni modo de razonamiento extendido; es un modelo puramente ASR.
 
 ## Casos de uso
 
-- Subtitulado automático de contenido audiovisual en jemer: el modelo transcribe audio de cualquier frecuencia de muestreo y permite elegir entre greedy (0,188 s/clip) para previsualización rápida y Beam-5 (0,293 s/clip) para subtítulos finales con mayor exactitud.
-- Transcripción de reuniones y entrevistas en jemer: la decodificación Beam-5 con rescoring alcanza un 42,7 % de coincidencia exacta en el conjunto macro de habla real, adecuada para actas y documentación.
-- Digitalización de archivos de voz históricos o de dominio público en jemer: la inferencia offline sin dependencias de nube permite procesar lotes localmente en CPU.
-- Integración en aplicaciones de escritorio o servidores sin GPU: al requerir solo `onnxruntime`, `numpy`, `soundfile` y `soxr`, se despliega en entornos donde instalar PyTorch no es viable.
-- Procesamiento por lotes en servidores de bajo coste: con 358,3 MiB de pesos y latencias inferiores a 0,4 s por clip en un i5-13400F, es viable transcribir grandes volúmenes en CPU.
-- Asistencia a la accesibilidad para hablantes de jemer: transcripción local de notas de voz y audios personales sin enviar datos a servicios externos.
-- Evaluación comparativa de ASR de bajos recursos: sirve como línea base ligera para investigar reconocimiento de jemer y otros idiomas de bajos recursos.
+- Transcripción de reuniones y entrevistas en jemer: el modelo procesa clips de audio de forma local en CPU, lo que permite transcribir grabaciones completas sin enviar datos a servicios en la nube y sin coste por minuto.
+- Subtitulado automático de vídeo para creadores de contenido camboyanos: con 0,188 s por clip en greedy sobre CPU de escritorio, se pueden generar subtítulos para vídeos de varios minutos en un tiempo razonable dentro de un pipeline por lotes.
+- Aplicaciones de escritorio y utilidades CLI: el paquete ONNX de 358,3 MiB y sus dependencias mínimas (`onnxruntime`, `numpy`, `soundfile`, `soxr`) permiten empaquetar un transcriptor jemer en herramientas de línea de comandos o aplicaciones de escritorio sin arrastrar PyTorch.
+- Despliegue web del lado del cliente: la demo con `onnxruntime-web` WASM demuestra que el modelo puede ejecutarse en el navegador, habilitando transcripción privada sin backend para formularios de voz o notas dictadas.
+- Digitalización de archivos de audio institucionales: el modelo está evaluado sobre dominios limpios y conjuntos de múltiples hablantes (CER macro del 3,34 % en 975 clips de 5 dominios), lo que lo hace adecuado para transcribir material de archivo con calidad de grabación controlada.
+- Investigación en ASR de bajos recursos: al ser Apache-2.0 y estar disponible en ONNX y PyTorch, sirve como línea base reproducible para experimentos de adaptación de dominio o comparación de técnicas de cuantización en jemer.
+- Integración en sistemas de atención al cliente por voz: con latencia de decodificación greedy por debajo de 0,2 s por clip en CPU moderna, puede alimentar un pipeline de reconocimiento en tiempo casi real para enrutamiento o transcripción de llamadas.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre clips de 16 kHz mono con el normalizador jemer sin espacios, en Intel Core i5-13400F (`batch=1`, `threads=6`). CER en porcentaje (menor es mejor).
+Resultados declarados por el autor (no verificados de forma independiente) para la versión ONNX INT8 con Beam-5:
 
-| Split | Clips | Dominio | PyTorch greedy | ONNX INT8 greedy | Latencia greedy | PyTorch Beam-5 | ONNX INT8 Beam-5 | Exactitud Beam-5 | Latencia Beam-5 |
-|---|---:|---|---:|---:|---:|---:|---:|---:|---:|
-| DDD test | 200 | In-domain (hablantes vistos) | 3,53 % | 3,63 % | 0,188 s | 3,20 % | 3,20 % | 45,0 % | 0,284 s |
-| NXKMER test | 205 | In-domain | 4,28 % | 4,26 % | 0,242 s | 4,12 % | 4,13 % | 35,6 % | 0,374 s |
-| FLEURS test | 200 | Hablantes y texto no vistos | 6,34 % | 6,39 % | 0,375 s | 6,12 % | 6,17 % | 17,5 % | 0,544 s |
-| iAny unseen | 160 | Hablantes no vistos (8 reservados) | 2,92 % | 2,99 % | 0,107 s | 2,69 % | 2,69 % | 72,5 % | 0,161 s |
-| Macro 4 splits reales | 765 | Habla real | — | 4,32 % | 0,226 s | — | 4,05 % | 42,7 % | 0,342 s |
-| Slang val | 210 | In-domain (coloquial sintético) | 0,69 % | 0,68 % | 0,161 s | 0,49 % | 0,50 % | 86,7 % | 0,253 s |
-| Macro 5 dominios | 975 | Todos los splits | 3,55 % | 3,59 % | 0,188 s | 3,33 % | 3,34 % | 51,5 % | 0,293 s |
+| Conjunto de evaluación | Métrica | Valor |
+|---|---|---|
+| FLEURS clean (200) | CER (%) | 6,17 |
+| DDD clean (200) | CER (%) | 3,20 |
+| iAny unseen (160) | CER (%) | 2,69 |
+| 4-Split Human (765) | Macro CER (%) | 4,05 |
+| 5-Domain Clean (975) | Macro CER (%) | 3,34 |
 
-Las latencias del baseline PyTorch en `bench_v2_clean` fueron 0,32 s/clip (greedy) y 0,37 s/clip (Beam-5) de mediana sobre los 975 clips en la misma CPU.
+Comparación INT8 ONNX frente a PyTorch FP32 declarada por el autor: 3,34 % frente a 3,33 % de CER macro con Beam-5 (delta de 0,00 pp en 8 hablantes no vistos de iAny) y hasta 1,76 veces más rápido en CPU de escritorio. Mediana de 0,188 s por clip con decodificación greedy sobre 975 clips en un Intel Core i5-13400F.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica, el modelo está diseñado para inferencia en CPU; en GPU requeriría aproximadamente 0,4 GB en INT8.
-- GPU recomendadas: no disponible; el modelo se distribuye y evalúa para CPU.
-- Cabe en cualquier CPU de consumo moderna; medido en Intel Core i5-13400F. El repo ocupa 0,4 GB en disco.
-- Opciones de despliegue: `onnxruntime` (CPUExecutionProvider) con el script `krama_onnx.py` incluido; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 0,188 s/clip en greedy y 0,293 s/clip en Beam-5 (mediana sobre 975 clips); hasta 1,76× más rápido que el modelo PyTorch en la misma CPU.
-- Throughput: no disponible de forma explícita; a partir de la latencia mediana se puede estimar en torno a 5 clips/s en greedy y 3,4 clips/s en Beam-5 con un solo hilo de proceso en i5-13400F.
+- VRAM estimada: no aplica para inferencia en CPU; el paquete completo ocupa 358,3 MiB en disco y el consumo de memoria en ejecución es del orden de cientos de MiB.
+- GPU recomendadas: no se especifican; el modelo está diseñado para CPU. Con `providers` de ONNX Runtime podría ejecutarse en GPU compatibles (CUDA, DirectML, CoreML), pero no hay datos de rendimiento publicados para esos backends.
+- CPU: funciona en CPU de escritorio de consumo; el autor reporta 0,188 s por clip en un Intel Core i5-13400F con hilos ajustados automáticamente.
+- Cabe en cualquier equipo de consumo: el peso total de 358,3 MiB permite ejecutarlo en portátiles, equipos de gama baja y navegadores.
+- Opciones de despliegue: `onnxruntime` en Python (CPU o execution providers alternativos), CLI incluida (`krama_onnx.py`), demo web estática con `onnxruntime-web` WASM, y el repositorio GitHub con app web autoalojable.
+- Latencia y throughput: 0,188 s por clip en mediana con greedy en i5-13400F; la decodificación Beam-5 con decodificador añade coste adicional no cuantificado en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Pesos | Dependencias | CER macro (5 dominios) | Licencia |
-|---|---|---:|---|---:|---|
-| `Nukthean/krama-asr-khmer-onnx` (este) | ONNX INT8 | 358,3 MiB | `onnxruntime`, `numpy`, `soundfile`, `soxr` | 3,34 % (Beam-5) | Apache 2.0 |
-| `Nukthean/krama-asr-khmer` | PyTorch bfloat16 SafeTensors | 658,2 MiB | `torch>=2.6`, `transformers>=5.22`, `safetensors` | 3,33 % (Beam-5) | Apache 2.0 |
-| Otros ASR de jemer | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | CER (FLEURS km) | Licencia | Formato |
+|---|---|---|---|---|---|
+| Krama Khmer ASR ONNX INT8 (este) | 343,4M | No disponible | 6,17 % | Apache-2.0 | ONNX INT8 |
+| Krama Khmer ASR (base) | 343,4M | No disponible | No disponible (3,33 % macro en corpus propio) | Apache-2.0 | SafeTensors bfloat16 |
+| Whisper (variantes multilingües) | No disponible en la información proporcionada | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone en la información proporcionada de resultados de benchmarks de modelos alternativos de ASR en jemer comparables directamente. La comparación más fiable es la del propio autor entre la versión ONNX INT8 y el modelo base en PyTorch, que muestra una degradación negligible por cuantización.
 
 ## Limitaciones y advertencias
 
-- Solo soporta jemer (`km`); no es multilingüe.
-- El rendimiento cae en hablantes y texto no vistos: el CER en FLEURS test sube al 6,39 % (greedy) frente al 3,63 % en dominio, y la exactitud Beam-5 baja al 17,5 %.
-- La model card no documenta sesgos demográficos ni geográficos del corpus de entrenamiento; el rendimiento puede variar según acento, dialecto y calidad de grabación.
-- Riesgo de alucinación en audio ruidoso o con habla solapada no cuantificado en la información disponible.
-- El decoder es opcional y solo se usa para Beam-5; la decodificación greedy es más rápida pero menos precisa (3,59 % vs. 3,34 % de CER macro).
-- La gestión de hilos por defecto limita `intra_op_num_threads` a `min(6, max(1, cpu_count // 2))`; conviene revisarla en hardware con topología distinta a la medida.
-- El normalizador de evaluación elimina espacios y puntuación, por lo que la salida no incluye segmentación ni puntuación natural del jemer.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las licencias de los datasets de entrenamiento citados.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validación comunitaria independiente.
+- Modelo especializado exclusivamente en jemer; no soporta otros idiomas ni code-switching, lo que limita su uso en contextos bilingües.
+- Los resultados de CER en FLEURS clean (6,17 %) son superiores a los de dominios propios (3,20-4,05 %), lo que sugiere mayor dificultad en audio de fuentes externas o con condiciones acústicas distintas.
+- No se han publicado análisis de sesgos por género, edad, dialecto o región; el rendimiento puede degradarse con acentos no representados en el corpus de entrenamiento.
+- Riesgo de alucinación inherente a los modelos CTC con decodificador: en audio ruidoso o silencioso puede generar texto plausible no presente en la señal.
+- Los benchmarks son declarados por el autor y están marcados como no verificados (`verified: false`); no hay evaluación independiente publicada.
+- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en dominios no evaluados.
+- El modelo base se distribuye en bfloat16, lo que requiere `torch>=2.6` y `transformers>=5.22`; la versión ONNX elimina esa dependencia pero no se han publicado métricas de latencia para Beam-5 ni para backends GPU.
+- No se especifican la longitud máxima de audio por clip ni el comportamiento con entradas de muy larga duración.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Nukthean/krama-asr-khmer-onnx
-- Modelo base: https://huggingface.co/Nukthean/krama-asr-khmer
-- Dataset del autor: https://huggingface.co/datasets/Nukthean/krama-asr-khmer-corpus
-- Dataset DDD: https://huggingface.co/datasets/Digital-Divide-Data/khmer-speech-dataset
-- FLEURS: https://huggingface.co/datasets/google/fleurs
-- iAny Khmer Voice: https://huggingface.co/datasets/sengtha/iany-khmer-voice
-- Khmer GRKPP Speech: https://huggingface.co/datasets/seanghay/khmer_grkpp_speech
-- OpenSLR 42: https://huggingface.co/datasets/openslr/openslr_42
+- Modelo en Hugging Face: https://huggingface.co/Nukthean/krama-asr-khmer-onnx
+- Modelo base en PyTorch: https://huggingface.co/Nukthean/krama-asr-khmer
+- Demo en Space: https://huggingface.co/spaces/Nukthean/krama-asr-khmer-demo
+- Repositorio GitHub: https://github.com/NukThean/krama-asr-khmer
+- Corpus propio: https://huggingface.co/datasets/Nukthean/krama-asr-khmer-corpus
+- Dataset Digital Divide: https://huggingface.co/datasets/Digital-Divide-Data/khmer-speech-dataset
+- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
+- Dataset iAny: https://huggingface.co/datasets/sengtha/iany-khmer-voice
+- Dataset OpenSLR42 limpio: https://huggingface.co/datasets/Nukthean/openslr42-khmer-cleaned

@@ -2,93 +2,108 @@
 
 ## Resumen
 
-phi-4-Tensix-BFP8 es una cuantizacion del modelo microsoft/phi-4 (14.659.507.200 parametros, arquitectura transformer densa) realizada por Xylolabs para su ejecucion en las NPU Tensix de Tenstorrent (Wormhole y Blackhole). El modelo mantiene los pesos en bf16 en disco, pero cada valor ya esta redondeado sobre la retícula de punto flotante por bloques bfloat8_b (BFP8) mediante GPTQ, de modo que TT-NN puede empaquetarlos sin volver a redondear y sin perdida adicional de precision.
+phi-4-Tensix-BFP8 es una cuantización de microsoft/phi-4 realizada por Xylolabs para su ejecución sobre las NPU Tensix de Tenstorrent. El modelo base es un transformer denso de 14.659.507.200 parámetros (aproximadamente 14,7 mil millones), entrenado originalmente por Microsoft, y esta versión redistribuye los pesos en formatos de coma flotante por bloques (block floating point) propios del hardware Tensix: bfloat8_b y bfloat4_b. El repositorio aloja dos variantes en carpetas separadas, `bfp8/` y `bfp4/`, cada una con su propio esquema de cuantización y ficheros de configuración asociados.
 
-La propuesta resuelve un problema concreto de despliegue: llevar un modelo de lenguaje de 14.700 millones de parametros a aceleradores Tensix con un formato nativo de 8,5 bits por peso en las capas lineales, reduciendo el peso empaquetado a 16,54 GB (9,03 bits por peso de media) frente a los 29,32 GB del checkpoint BF16 original. La evaluacion reportada por el autor muestra una divergencia KL media de 0,00071 frente a BF16 y un top-1 del 98,76 %, con 28 de 33 respuestas correctas frente a 29 del modelo base.
+La propuesta de valor no es un nuevo modelo de lenguaje, sino un artefacto de despliegue: pesos ya empaquetados y verificados para tt-metal y tt-transformers, con scripts auxiliares (`pack_tensix.py` y `verify_grid.py`) que permiten validar el round-trip entre los tensores de PyTorch y las representaciones nativas de ttnn. Esto reduce la fricción para equipos que quieran servir phi-4 en aceleradores Tenstorrent en lugar de GPU convencionales.
 
-Es relevante ahora porque los formatos de bloque como bfloat8_b son la via practica para ejecutar LLM de tamano medio en hardware no-GPU, y esta publicacion documenta el proceso completo (GPTQ sobre retícula BFP8, calibracion con 65.536 tokens de WikiText-2 y Wikipedia en coreano, verificacion bit a bit del empaquetado). Conviene senalar que el autor indica que las pruebas se hicieron con ttnn 0.81.1 sobre ttsim (simulador de Blackhole), no sobre hardware fisico.
+La relevancia actual es doble: por un lado, phi-4 sigue siendo un modelo denso de 14B competitivo en razonamiento y matemáticas para su tamaño; por otro, la cuantización BFP8 conserva una fidelidad muy alta respecto a BF16 (KL media de 0,00071 sobre 16.280 posiciones), lo que la hace atractiva cuando se necesita precisión cercana al original con menor huella de memoria. La licencia MIT del modelo base se mantiene.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (LlamaForCausalLM en el checkpoint; base Phi-4) |
-| Parametros totales | 14.659.507.200 |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | BFP8 (bfloat8_b, 8,5 bits por peso) en capas lineales; bf16 en el resto |
-| Idiomas soportados | en (ingles; calibracion adicional con Wikipedia en coreano) |
+| Arquitectura | Transformer denso (modelo base microsoft/phi-4), cuantizado para NPU Tensix |
+| Parámetros totales | 14.659.507.200 |
+| Parámetros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la información proporcionada (heredada de phi-4) |
+| Tipos de cuantización | bfloat8_b (BFP8) y bfloat4_b (BFP4); el resto de tensores en bf16 |
+| Idiomas soportados | inglés (según metadatos del repo) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (bf16 en disco, valores sobre retícula BFP8); empaquetado BFP8 de 16,54 GB |
+| Formato de pesos | safetensors, con metadatos de cuantización en JSON (`quant4.json`, `model.safetensors.index.json`) |
+
+Detalle de las carpetas publicadas:
+
+| Carpeta | Formatos | Tamaño empaquetado (GB) | KL media a BF16 |
+|---|---|---|---|
+| `bfp4/` | Attention y MLP gate/up en bfloat4_b; MLP down en bfloat8_b; resto bf16 | 11,559 | 0,02224 |
+| `bfp8/` | Attention y MLP en bfloat8_b; resto bf16 | 16,539 | 0,00071 |
+| BF16 (referencia microsoft/phi-4) | sin cuantizar | 29,32 | 0 |
+| Q4_K_M (llama.cpp) | cuantización de 4 bits | 9,059 | 0,0180 |
+
+La métrica KL se calculó sobre 16.280 posiciones de texto en inglés y coreano (WikiText-2 test y Wikipedia en coreano), tanto en texto plano como aplicando la plantilla de chat.
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una cuantizacion post-entrenamiento de microsoft/phi-4, no un modelo entrenado desde cero. Las 40 capas del transformer mantienen su estructura original, pero las proyecciones de atencion (q, k, v, o) y del MLP (gate, up, down) se redondean a bfloat8_b, mientras que el LM head, los embeddings, las normas y el resto de tensores permanecen en bf16. El resultado son 9,03 bits por peso de media y 16,54 GB empaquetados; el fichero `quant4.json` documenta el formato de cada proyeccion.
+El modelo subyacente es phi-4 de Microsoft, un transformer denso de 14,7B parámetros. Esta ficha no aporta detalles adicionales sobre la composición del dataset de entrenamiento, el número de tokens o las etapas de alineación (RLHF/DPO) del modelo original; esa información corresponde a la model card de microsoft/phi-4 y no se incluye en la información proporcionada.
 
-La innovacion tecnica esta en el metodo de cuantizacion: GPTQ aplicado directamente sobre la retícula de bfloat8_b, con el exponente compartido de cada bloque fijado por el empaquetador (no renegociado), calibrado con 65.536 tokens de WikiText-2 y Wikipedia en coreano. El checkpoint se distribuye en el layout de Llama (`LlamaForCausalLM`): las matrices fusionadas q, k, v y gate-up de Phi-4 se han separado conservando los mismos valores. El autor incluye utilidades de verificacion (`pack_tensix.py`, `verify_grid.py`) que comprueban que el empaquetado en TT-NN no altera ningun valor; con `--use_hf_rope` en tt-transformers, las proyecciones de las dos primeras capas empaquetaron de forma exacta y un prefill de 2 capas coincidio con transformers con PCC 0,9996.
+La innovación técnica de esta publicación es el pipeline de cuantización block floating point para Tensix. Cada matriz se transpone y se empaqueta en `ttnn.TILE_LAYOUT` con dtype `ttnn.bfloat8_b` o `ttnn.bfloat4_b`, y el repositorio incluye un mapa de pesos (`model.safetensors.index.json`) más un fichero `quant4.json` que declara el formato por capa. El script `verify_grid.py` permite comprobar que los valores empaquetados coinciden con los tensores originales, incluyendo un modo `--device` para round-trip contra la NPU. Para la ejecución con tt-transformers se requiere tt-metal v0.81.1 y el flag `--use_hf_rope`, con un conjunto de optimizaciones de precisión (`ff1_3`, `ff2`, `wqkv`, `wo`, `kv_cache` en bfp8; activaciones mixtas) y ajustes de fidelidad por capa (`hifi2`, `lofi`, `hifi4` según el punto del grafo).
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, heredada de microsoft/phi-4.
-- Razonamiento y matematicas de nivel medio-alto propios del modelo base Phi-4 (33 preguntas cortas en la evaluacion del autor).
-- Capacidad de codigo del modelo base (no re-evaluada en esta cuantizacion).
-- Ejecucion en NPU Tensix de Tenstorrent mediante TT-NN y tt-transformers (tt-metal v0.81.1).
-- Compatibilidad con el pipeline `text-generation` de transformers y con endpoints compatibles (`endpoints_compatible`).
-- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision ni modo thinking especificas de esta cuantizacion.
+- Generación de texto en inglés, con la plantilla de chat de phi-4 soportada explícitamente en los ejemplos de uso.
+- Razonamiento y matemáticas heredados de phi-4 (no se documentan métricas concretas en esta ficha).
+- Capacidad de ejecución en dos backends: PyTorch/transformers (cargando los safetensors en bf16) y tt-metal/ttnn sobre NPU Tensix.
+- Soporte de cuantización selectiva por capa: atención y MLP en BFP8 o BFP4, con el resto en bf16.
+- Verificación de integridad de pesos mediante scripts incluidos (`pack_tensix.py`, `verify_grid.py`).
+- No se documenta en la información disponible soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito (thinking) para esta variante.
 
 ## Casos de uso
 
-- Despliegue en aceleradores Tensix: el caso principal; el checkpoint esta disenado para empaquetarse en Wormhole o Blackhole con `ttnn.as_tensor` en `bfloat8_b`, evitando el redondeo adicional que sufriria un checkpoint BF16 generico.
-- Inferencia de texto en transformers: carga directa con `AutoModelForCausalLM.from_pretrained(..., dtype="bfloat16", device_map="auto")` para servir el modelo en GPU convencional con un checkpoint mas ligero (16,54 GB empaquetados frente a 29,32 GB).
-- Evaluacion de calidad de cuantizacion: util como referencia para medir divergencia KL y top-1 frente a BF16 en pipelines de compresion, dado que el autor publica la metodologia y las herramientas de verificacion.
-- Prototipado en simulador: con ttsim (simulador de Blackhole) se puede validar el empaquetado y el grafo antes de disponer de hardware, gracias a los scripts incluidos.
-- Servicio conversacional en ingles: al conservar el 98,76 % de top-1 frente a BF16, es adecuado para chatbots y asistentes de texto donde el ahorro de memoria importa mas que la fidelidad absoluta.
-- Investigacion en formatos de bloque: el repositorio y el codigo `tensix-bfp-gptq` sirven de base para aplicar el mismo procedimiento GPTQ-sobre-BFP8 a otros modelos de la familia Llama.
+- Despliegue en hardware Tenstorrent: servir phi-4 sobre NPU Tensix usando tt-metal v0.81.1 y tt-transformers, aprovechando los pesos ya empaquetados en BFP8 para evitar trabajo de conversión manual.
+- Evaluación de fidelidad de cuantización: comparar la variante `bfp8/` (KL 0,00071) frente a `bfp4/` (KL 0,02224) y frente a Q4_K_M de llama.cpp (KL 0,0180) para decidir el compromiso entre tamaño y calidad en un pipeline concreto.
+- Investigación en formatos block floating point: usar el par de carpetas y los scripts de verificación como banco de pruebas para estudiar el impacto de bfloat8_b y bfloat4_b en capas específicas (atención, gate/up, down).
+- Generación de texto en inglés con contexto de chat: el ejemplo de la model card aplica `apply_chat_template` y `generate`, por lo que encaja en asistentes conversacionales simples sobre transformers.
+- Integración en pipelines de CI para validación de pesos: ejecutar `pack_tensix.py` y `verify_grid.py` como pasos automatizados que garanticen que los tensores empaquetados coinciden con el original antes de promover un artefacto.
+- Reproducibilidad de artefactos cuantizados: al estar los formatos declarados por capa en `quant4.json` y el mapa de shards en `model.safetensors.index.json`, el repo sirve para auditar exactamente qué se cuantizó y con qué dtype.
+- Benchmarking de latencia en NPU: el comando de demo (`simple_text_demo.py -k "performance and batch-1"`) permite medir rendimiento batch-1 con las optimizaciones de precisión documentadas.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Bits por peso | Tamano (GB) | KL media vs BF16 | Top-1 (%) | Respuestas correctas | Perdidas |
-|---|---:|---:|---:|---:|---:|---:|
-| BF16 (microsoft/phi-4) | 16 | 29,32 | 0 | 100 | 29 de 33 | - |
-| phi-4-Tensix-BFP8 (este) | 9,03 | 16,539 | 0,00071 | 98,76 | 28 de 33 | 0 |
-| Q4_K_M (llama.cpp) | 4,94 | 9,059 | 0,0180 | 93,65 | 29 de 33 | 0 |
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos cuantitativos son las métricas de fidelidad de cuantización:
 
-Las metricas KL y top-1 cubren 16.280 posiciones de texto en ingles y coreano (test de WikiText-2 y Wikipedia en coreano), en formato plano y con plantilla de chat. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Variante | Tamaño empaquetado (GB) | KL media a BF16 |
+|---|---|---|
+| `bfp4/` | 11,559 | 0,02224 |
+| `bfp8/` | 16,539 | 0,00071 |
+| BF16 (referencia) | 29,32 | 0 |
+| Q4_K_M (llama.cpp) | 9,059 | 0,0180 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en transformers: el checkpoint ocupa 16,54 GB empaquetados y se carga en bf16, por lo que se necesita al menos ~30 GB de memoria para el modelo completo en precision de carga; con `device_map="auto"` puede repartirse entre varias GPU.
-- GPU recomendadas: A100 40/80 GB, H100, o configuraciones multi-GPU en consumer (por ejemplo, dos RTX 4090 de 24 GB) mediante reparto de capas.
-- Cabe en consumer GPU: una RTX 4090 de 24 GB no aloja el modelo completo en bf16 sin offload; si cabe en configuraciones multi-GPU o con cuantizacion adicional no documentada.
-- Despliegue: transformers (soporte declarado), TT-NN/tt-metal v0.81.1 con tt-transformers para Tensix, y tt-forge (tt-xla), aunque este ultimo no se ha probado con este checkpoint. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles; las pruebas se realizaron en el simulador ttsim, no en hardware fisico.
+- VRAM/RAM estimada para inferencia en transformers: el repo completo ocupa 56,6 GB; la carpeta `bfp8/` son 16,539 GB empaquetados y `bfp4/` 11,559 GB. La carga en PyTorch se hace con `dtype="bfloat16"` y `device_map="auto"`, por lo que se necesita memoria suficiente para los pesos en bf16 más el estado de activaciones.
+- GPU recomendadas para el camino transformers: no especificadas en la información disponible; por tamaño, un modelo de 14,7B en bf16 requiere del orden de 30 GB solo para pesos, lo que descarta GPUs de consumo con menos de 24 GB sin cuantización adicional.
+- NPU objetivo: Tenstorrent Tensix, con tt-metal v0.81.1 y tt-transformers; el repositorio incluye comandos específicos para `simple_text_demo.py`.
+- Despliegue: transformers (con `AutoModelForCausalLM`), tt-metal/ttnn y tt-transformers. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en esta variante (la referencia a Q4_K_M es solo comparativa de calidad).
+- Latencia y throughput: no disponibles; el repo menciona un demo de rendimiento batch-1 pero no publica cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Bits por peso | Tamano | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| phi-4-Tensix-BFP8 | 14,66 B | no disponible | 9,03 | 16,54 GB | MIT | Hugging Face |
-| microsoft/phi-4 (BF16) | 14,66 B | no disponible | 16 | 29,32 GB | MIT | Hugging Face |
-| phi-4 Q4_K_M (llama.cpp) | 14,66 B | no disponible | 4,94 | 9,06 GB | MIT | Hugging Face / llama.cpp |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| phi-4-Tensix-BFP8 (esta ficha) | 14,66B | no disponible | BFP8 / BFP4 | MIT | Hugging Face, pesos safetensors |
+| microsoft/phi-4 (BF16) | 14,66B | no disponible en esta ficha | BF16 | MIT | Hugging Face |
+| phi-4 en Q4_K_M (llama.cpp) | 14,66B | no disponible | 4 bits (Q4_K_M) | MIT | Hugging Face / llama.cpp |
+| Otras variantes de phi-4 para hardware específico | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Frente a la cuantizacion Q4_K_M, este checkpoint sacrifica compresion (16,54 GB frente a 9,06 GB) a cambio de mucha mayor fidelidad (KL 0,00071 frente a 0,0180; top-1 98,76 % frente a 93,65 %) y de un formato nativo para Tensix. Frente al BF16 original, reduce el tamano un 43,6 % con una perdida de calidad medida muy baja.
+La comparación relevante aquí es de fidelidad y tamaño: `bfp8/` ofrece una KL de 0,00071 con 16,539 GB, mientras que Q4_K_M ofrece 0,0180 con 9,059 GB y `bfp4/` 0,02224 con 11,559 GB. No se dispone de comparativas con otros modelos de 14B en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo se ha validado en el simulador ttsim de Tenstorrent; el autor indica explicitamente que no se ha probado en hardware fisico.
-- El modelo esta orientado a ingles; la calibracion incluye coreano, pero no se declaran capacidades multilingues adicionales.
-- Riesgo de alucinacion inherente al modelo base Phi-4; la cuantizacion anade una divergencia KL pequena pero no nula (0,00071).
-- El LM head se mantiene en bf16, mientras que el demo de tt-transformers empaqueta la cabeza en bfloat8_b, por lo que ese componente no es exacto en dicho demo.
-- En tt-forge (tt-xla) no se ha ejecutado con este checkpoint; sus opciones `bfp_bf8` y `bfp_bf4` vuelven a redondear los valores.
-- Sin `--use_hf_rope` en tt-transformers, el demo permuta las filas de q y k y re-redondea el QKV fusionado, alterando el resultado.
-- Licencia MIT: permite uso comercial, pero se heredan las condiciones y limitaciones del modelo base microsoft/phi-4.
-- Sin datos publicados de benchmarks estandar ni de latencia/throughput en hardware real.
+- El modelo está etiquetado únicamente para inglés; el cálculo de KL incluye coreano, pero eso no implica soporte multilingüe declarado.
+- No se documentan sesgos, riesgos de alucinación ni evaluaciones de seguridad específicas para esta variante; hereda los del modelo base phi-4, cuya model card no se incluye aquí.
+- La licencia es MIT, igual que el modelo base, lo que permite uso comercial; no obstante, `pack_tensix.py` y `verify_grid.py` están bajo Apache-2.0 según el aviso del autor, y los cambios respecto al original se listan en `NOTICE`.
+- El camino de ejecución principal está atado a tt-metal v0.81.1 y al flag `--use_hf_rope`; versiones distintas pueden romper la compatibilidad.
+- Los formatos bfloat8_b y bfloat4_b son específicos de Tensix; fuera de ese hardware, la carga en transformers se hace en bf16 y se pierde la ventaja de tamaño.
+- El repo es grande (56,6 GB) y contiene ambas variantes; descargar solo la carpeta necesaria con `--include` para no arrastrar todo.
+- No hay métricas de benchmarks de tareas publicadas en esta ficha, por lo que no debe asumirse un rendimiento concreto en MMLU, HumanEval o GSM8K a partir de estos datos.
+- El modelo tiene pocas descargas (183) y cero likes en el momento de la consulta; conviene validar los pesos con `verify_grid.py` antes de usarlos en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/phi-4-Tensix-BFP8
+- Hugging Face: https://huggingface.co/Xylolabs/phi-4-Tensix-BFP8
 - Modelo base: https://huggingface.co/microsoft/phi-4
-- Codigo de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Documentacion de Tenstorrent: https://docs.tenstorrent.com
-- tt-metal (v0.81.1): https://github.com/tenstorrent/tt-metal
-- Licencia: https://huggingface.co/Xylolabs/phi-4-Tensix-BFP8/blob/main/LICENSE
+- Repositorio de código de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Documentación de Tenstorrent: https://docs.tenstorrent.com
+- Repositorio tt-metal: https://github.com/tenstorrent/tt-metal
+- Licencia: https://huggingface.co/Xylolabs/phi-4-Tenstorrent-Tensix/blob/main/LICENSE
+- Pesos BF16 de referencia: https://huggingface.co/microsoft/phi-4/tree/2db69c1c3e91a05d2c64a3185acfbaf36f744e25

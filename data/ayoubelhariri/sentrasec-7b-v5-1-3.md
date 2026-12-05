@@ -2,91 +2,98 @@
 
 ## Resumen
 
-SentraSec-7B-v5.1.3 es un ajuste fino (fine-tuning) del modelo Qwen2.5-7B-Instruct orientado a ciberseguridad, desarrollado por Ayyoub El Hariri. El modelo se presenta como un asistente de investigación en seguridad ofensiva y defensiva, con capacidades declaradas para análisis de seguridad web y móvil, investigación de vulnerabilidades, clasificación OWASP/CWE/CVE y generación de informes de pentesting. Se distribuye exclusivamente en formato GGUF bajo la librería llama.cpp, lo que indica que está pensado para inferencia local y despliegue en entornos con recursos limitados.
+SentraSec-7B-v5.1.3 es un ajuste fino (fine-tune) del modelo Qwen/Qwen2.5-7B-Instruct orientado a ciberseguridad, desarrollado por Ayyoub El Hariri (Universidad Mohammed V, Marruecos). El modelo se distribuye exclusivamente en formato GGUF para inferencia local con runtimes compatibles con llama.cpp, y cubre dominios como red team, blue team, análisis de vulnerabilidades, seguridad web y móvil, inteligencia de amenazas y asistencia en ingeniería inversa.
 
-La relevancia de esta ficha es limitada pero concreta: se trata de un modelo de nicho (7B) especializado en dominios de seguridad, publicado con descargas y likes nulos en el momento de la consulta, y con una model card que reconoce explícitamente que no documenta datasets, hiperparámetros ni métricas de evaluación. Esta versión corresponde a la "Stage 2" del pipeline de entrenamiento del autor, con designación de versión 5.1.3. La arquitectura subyacente es la de Qwen2.5-7B-Instruct (transformer denso), aunque el autor no confirma el recuento exacto de parámetros y recomienda verificarlo.
+Según los pesos en safetensors, el modelo cuenta con 7.615.616.512 parámetros, lo que confirma que la designación "7B" es una etiqueta de release y que el recuento real corresponde a la arquitectura de Qwen2.5-7B. Esta versión corresponde a la "Stage 2" del pipeline de desarrollo del proyecto SentraSec, según indica el autor en la model card.
 
-El modelo declara soporte únicamente para inglés (`language: en`) y una licencia "other" sin detallar términos, lo que supone una advertencia importante para uso comercial. No se han publicado benchmarks, y la información técnica disponible es escasa y en gran parte autoafirmada por el autor.
+El modelo está pensado para profesionales de seguridad que necesitan un asistente local, sin dependencia de API externa, para tareas de análisis estructurado, triaje de alertas y soporte a la investigación. Su relevancia radica en la especialización vertical sobre una base generalista sólida, combinada con despliegue local que permite manejar datos sensibles de seguridad sin salir del entorno del operador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso basado en Qwen2.5-7B-Instruct (no se detalla variante interna) |
-| Parametros totales | 7B (designación de release; el autor indica "verify actual parameter count") |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible de forma oficial; los ejemplos de la model card usan `-c 4096` y `n_ctx=4096` |
-| Tipos de cuantizacion | No disponible (el autor remite a la configuración de build GGUF) |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | "other" (términos no especificados en la model card) |
-| Formato de pesos | GGUF (distribución principal); no se mencionan safetensors |
+| Arquitectura | Transformer decoder-only (fine-tune de Qwen2.5-7B-Instruct) |
+| Parametros totales | 7.615.616.512 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen2.5-7B-Instruct, no confirmada por el autor) |
+| Tipos de cuantizacion | no disponible (distribucion en GGUF; variantes concretas no especificadas en la model card) |
+| Idiomas soportados | en (ingles) |
+| Licencia | other (terminos no detallados en la informacion disponible) |
+| Formato de pesos | GGUF (libreria llama.cpp); repo de 15.2 GB |
+| Modelo base | Qwen/Qwen2.5-7B-Instruct |
+| Etapa de release | Stage 2 |
+| Desarrollador | Ayyoub El Hariri |
+| Fecha de creacion | 2026-11-25 |
+| Ultima actualizacion | 2026-12-04 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen2.5-7B-Instruct, un transformer denso de la familia Qwen2.5, y se ha sometido a un ajuste fino adicional orientado al dominio de ciberseguridad. La model card describe este release como la "Stage 2" del pipeline de desarrollo de SentraSec, con objetivos de entrenamiento centrados en mejorar la comprensión del dominio de seguridad, el análisis estructurado de vulnerabilidades, el razonamiento técnico y la interpretación de evidencias, así como la calidad de las recomendaciones de remediación.
+El modelo parte de Qwen2.5-7B-Instruct, un transformer decoder-only denso de 7.615 millones de parametros con atencion por cabezas agrupadas (GQA) y RoPE, ampliamente utilizado como base para fine-tunes especializados. Sobre esta base, el autor ha realizado un ajuste especifico para tareas de ciberseguridad, aunque la model card no detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO adicionales.
 
-No se proporcionan datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni hiperparámetros. El autor indica explícitamente que "detailed training datasets, hyperparameters, evaluation metrics, and quantization specifications should be documented separately when verified", lo que confirma la ausencia de transparencia sobre el proceso de entrenamiento. No se describen innovaciones arquitectónicas propias (atención lineal, decodificación especulativa, MoE, SSM) más allá de las heredadas del modelo base.
+La model card menciona una "integracion planificada" con Ghidra como componente de ingenieria inversa y analisis binario, lo que sugiere que el modelo esta disenado para operar en flujos de trabajo con herramientas externas (tool calling hacia Ghidra, JADX y otras utilidades de analisis). No se documentan innovaciones arquitectonicas propias mas alla del fine-tune sobre la base Qwen2.5; las capacidades diferenciales provienen del ajuste de dominio y de la orquestacion con herramientas de seguridad.
 
 ## Capacidades
 
-- Análisis de seguridad de aplicaciones web: interpretación de peticiones y respuestas HTTP, evaluación de autenticación y autorización, análisis de gestión de sesiones, investigación de inyecciones y validación de entrada, evaluación de seguridad de APIs e identificación de configuraciones inseguras.
-- Clasificación de vulnerabilidades según OWASP Top 10, CWE y CVE, con mapeo a técnicas MITRE ATT&CK cuando proceda.
-- Seguridad de aplicaciones móviles Android: asistencia en ingeniería inversa de APK, interpretación de análisis estático y dinámico, investigación de almacenamiento inseguro de datos y análisis de comunicaciones de red.
-- Validación de seguridad basada en evidencias: flujo de trabajo estructurado en 13 fases (target, scope, asset, attack surface, observation, hypothesis, evidence, validation, clasificación, impacto, riesgo, remediación, verificación) que distingue entre vulnerabilidad confirmada, falso positivo y evidencia insuficiente.
-- Generación de documentación técnica de seguridad e informes de pentesting.
-- Revisión de seguridad de código e interpretación de salidas de herramientas de seguridad.
-- Razonamiento técnico multi-paso orientado a investigación de vulnerabilidades.
-- No se declara soporte de tool calling, function calling, visión, audio ni modo "thinking" explícito.
+- Red team: reconocimiento de red, mapeo de superficie de ataque, descubrimiento de hosts, puertos y servicios, evaluacion de seguridad en aplicaciones web y APIs, analisis de autenticacion y sesiones, investigacion de inyecciones y validacion controlada de pruebas de concepto.
+- Blue team: analisis de eventos y alertas, triaje en SOC, threat hunting, analisis de indicadores de compromiso (IoC), interpretacion de logs y trafico de red, planificacion de respuesta a incidentes y priorizacion de vulnerabilidades.
+- Seguridad web y API: analisis de peticiones y respuestas HTTP, evaluacion de autenticacion y autorizacion, analisis de sesiones, clasificacion OWASP Top 10, evaluacion de APIs REST y GraphQL.
+- Seguridad movil: analisis de aplicaciones Android, inspeccion de APK, interpretacion de analisis estatico y dinamico, investigacion de almacenamiento inseguro, analisis de bytecode Java/Kotlin y librerias nativas.
+- Ingenieria inversa y analisis binario: identificacion de ejecutables, analisis PE/ELF/Mach-O, descubrimiento e inspeccion de funciones, interpretacion de salida de desensamblador y decompilador, analisis de simbolos importados y exportados, grafos de llamadas, triaje de APIs sospechosas e inspeccion de firmware (con integracion planificada a Ghidra).
+- Investigacion de vulnerabilidades: clasificacion CWE y CVE, mapeo a MITRE ATT&CK, analisis de falso positivo, evaluacion de impacto tecnico y recomendaciones de remediacion.
+- Soporte de tool calling / function calling: la model card menciona integracion con herramientas de seguridad (Ghidra, JADX), lo que implica capacidad de orquestacion con utilidades externas.
+- Capacidades multilingues: limitadas al ingles segun la model card.
 
 ## Casos de uso
 
-- Triaje de hallazgos de escáneres de vulnerabilidades: el modelo puede recibir la salida de herramientas como Burp Suite o Semgrep y clasificar cada hallazgo como vulnerabilidad confirmada, falso positivo o evidencia insuficiente, aplicando el flujo de validación de 13 fases descrito en la model card.
-- Redacción de informes de pentesting: a partir de notas técnicas y evidencias, el modelo puede estructurar secciones de impacto, riesgo y remediación, reduciendo el tiempo de documentación tras una auditoría.
-- Asistencia en revisión de código seguro: análisis de fragmentos de código en busca de patrones de inyección, gestión de sesiones defectuosa o validación de entrada insuficiente, con recomendaciones de remediación concretas.
-- Análisis de seguridad de APIs: evaluación de mecanismos de autenticación y autorización, revisión de esquemas de tokens y detección de configuraciones inseguras en endpoints REST o GraphQL.
-- Investigación de seguridad móvil Android: interpretación de resultados de análisis estático (jadx, apktool) y dinámico (Frida) para localizar almacenamiento inseguro de credenciales o comunicaciones sin TLS.
-- Formación y concienciación en seguridad: generación de explicaciones didácticas sobre CWEs y OWASP Top 10 para equipos de desarrollo, con ejemplos de explotación y mitigación.
-- Despliegue local en entornos air-gapped: al distribuirse en GGUF y ejecutarse con llama.cpp, puede usarse en estaciones de trabajo de investigación sin conexión a internet, requisito habitual en equipos de seguridad.
+- Triaje de alertas en SOC: el modelo puede interpretar eventos de seguridad, correlacionar indicadores y priorizar alertas, apoyandose en su ajuste especifico para analisis de logs y trafico de red, reduciendo el tiempo de clasificacion manual.
+- Analisis de vulnerabilidades en aplicaciones web: dado un conjunto de peticiones y respuestas HTTP, el modelo puede clasificar hallazgos segun OWASP Top 10, identificar problemas de control de acceso y proponer remediaciones concretas.
+- Asistencia en pruebas de penetracion autorizadas: el modelo ayuda a estructurar fases de reconocimiento, mapear superficie de ataque y redactar informes de pentesting con evidencia recolectada, siempre dentro de un marco de autorizacion explicita.
+- Analisis de malware y triaje de archivos sospechosos: interpretacion de cadenas, simbolos y patrones de comportamiento en binarios PE/ELF, con apoyo en Ghidra para desensamblado y decompilacion de funciones relevantes.
+- Auditoria de seguridad movil: inspeccion de APKs, analisis de almacenamiento inseguro y revision de comunicaciones de red en aplicaciones Android, combinando el modelo con JADX para bytecode y Ghidra para librerias nativas `.so`.
+- Respuesta a incidentes: el modelo puede ayudar a construir planes de respuesta, verificar hipotesis de compromiso y generar informes de remediacion a partir de evidencia tecnica recogida durante la investigacion.
+- Formacion y documentacion de seguridad: generacion de explicaciones tecnicas sobre CVE, CWE y tecnicas MITRE ATT&CK para equipos de seguridad o estudiantes, con despliegue local que evita filtrar datos a servicios externos.
+- Analisis de configuracion y hardening: revision de configuraciones de sistemas, aplicaciones y cloud, con recomendaciones de endurecimiento y verificacion de remediaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni evaluaciones específicas de ciberseguridad (por ejemplo, CyberSecEval), y el autor reconoce que las métricas de evaluación "should be documented separately when verified".
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial, ya que no se detallan las cuantizaciones publicadas. Como referencia para un modelo de 7B en GGUF: ~4-5 GB en Q4_K_M, ~6-7 GB en Q6_K, ~8 GB en Q8_0 y ~14-15 GB en FP16.
-- GPU recomendadas: no especificadas por el autor. Para un 7B en cuantización Q4, una RTX 3060 de 12 GB o RTX 4060 Ti de 16 GB serían suficientes; para Q8 o FP16, se requeriría una RTX 4090 (24 GB) o GPUs de datacenter como A100/H100.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con 8 GB o más usando cuantizaciones Q4/Q5, aunque el autor no confirma los builds GGUF disponibles.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server) y llama-cpp-python son los soportados oficialmente. vLLM, TGI u Ollama no se mencionan, aunque Ollama podría importar el GGUF si está disponible.
-- Latencia y throughput: no disponibles. Los ejemplos de la model card usan `n_ctx=4096` y `max_tokens=1024` con `temperature=0.2`, pero no se aportan cifras de tokens por segundo.
+- VRAM estimada para inferencia: al tratarse de un modelo denso de 7.615 millones de parametros, las necesidades dependen de la cuantizacion. En Q4_K_M se situaria en torno a 4-5 GB de VRAM; en Q8_0 alrededor de 8-9 GB; en FP16 aproximadamente 15 GB. Estas cifras son estimaciones basadas en el tamano del modelo, no datos publicados por el autor.
+- GPU recomendadas: para cuantizaciones altas (Q8_0 o FP16), GPU con 16-24 GB como RTX 4090, A100 40GB/H100 o RTX A6000. Para cuantizaciones Q4, GPU consumer con 8 GB como RTX 3060 Ti, RTX 4060 Ti o RTX 3070.
+- Cabe en GPU consumer: si, en configuraciones Q4 y Q5 en GPUs de 8-12 GB; en Q8_0 requiere al menos 12 GB.
+- Opciones de despliegue: llama.cpp (runtime nativo del formato GGUF), Ollama, LM Studio, o servidores compatibles con GGUF como llama-cpp-python. vLLM y TGI no soportan GGUF de forma nativa, por lo que requeririan conversion a safetensors.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Como referencia orientativa para un modelo denso de 7B en Q4 con llama.cpp sobre una RTX 4090, cabria esperar decenas de tokens por segundo, pero no se dispone de mediciones oficiales.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
 |---|---|---|---|---|---|
-| SentraSec-7B-v5.1.3 | 7B | No disponible (ejemplos a 4096) | Ciberseguridad (fine-tuning) | "other" (no especificada) | GGUF |
-| Qwen2.5-7B-Instruct (base) | 7B | 32.768 tokens (según model card oficial de Qwen) | Propósito general | Apache 2.0 (según Qwen) | Safetensors, GGUF |
-| WhiteRabbitNeo (familia) | 7B-33B según variante | Variable | Ciberseguridad ofensiva/defensiva | Variable según variante | Safetensors, GGUF |
-| Foundation-Sec-8B (Cisco) | 8B | No disponible en esta ficha | Ciberseguridad | No disponible en esta ficha | Safetensors |
+| SentraSec-7B-v5.1.3 | 7.615 M | no disponible | Ciberseguridad (red/blue team, RE) | other | GGUF |
+| Qwen2.5-7B-Instruct (base) | 7.615 M | 32.768 tokens (segun documentacion de Qwen) | Generalista, instrucciones | Apache 2.0 (segun Qwen) | safetensors, GGUF |
+| WhiteRabbitNeo / modelos de seguridad comparables | no disponible en la informacion proporcionada | no disponible | Ciberseguridad ofensiva/defensiva | no disponible | no disponible |
 
-Nota: los datos de los modelos comparativos provienen de conocimiento general y no de la información proporcionada en esta consulta; deben verificarse en sus respectivas model cards. La comparativa con SentraSec es limitada porque este no publica benchmarks ni contexto oficial.
+La comparativa con alternativas especializadas en ciberseguridad no puede completarse con rigor porque la informacion proporcionada no incluye datos de benchmarks ni especificaciones de modelos comparables. El modelo base Qwen2.5-7B-Instruct es la referencia natural, con licencia Apache 2.0 y contexto documentado de 32.768 tokens, mientras que SentraSec hereda la arquitectura pero cambia la licencia a "other" y restringe el idioma a ingles.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia publicada de que el fine-tuning mejore al modelo base en tareas de ciberseguridad, ni de que no degrade capacidades generales.
-- Falta de transparencia en el entrenamiento: no se documentan datasets, hiperparámetros, número de tokens ni metodología de alineación, lo que impide evaluar sesgos introducidos.
-- Licencia "other" sin términos explícitos: no se aclara si se permite uso comercial, redistribución o modificación; es imprescindible contactar con el autor antes de cualquier uso en producción.
-- Solo inglés: no hay soporte declarado de castellano ni de otros idiomas, lo que limita su uso en equipos hispanohablantes sin traducción intermedia.
-- Riesgo de alucinación en dominio técnico: al ser un modelo de 7B especializado, puede generar CWEs, CVEs o técnicas MITRE ATT&CK inexistentes o mal atribuidas; toda salida debe validarse contra fuentes primarias (NVD, MITRE).
-- Contexto limitado en los ejemplos: la model card usa 4096 tokens, muy por debajo de los 32.768 del Qwen2.5-7B-Instruct base; si el fine-tuning no preserva la ventana original, el análisis de código o logs extensos se verá truncado.
-- Riesgo de uso dual: un asistente de pentesting puede emplearse para fines no autorizados; el autor no describe salvaguardas ni filtros de uso responsable.
-- Madurez del proyecto: 0 descargas y 0 likes en el momento de la consulta, sin historial de versiones verificable ni comunidad que valide su calidad.
-- Designación de tamaño no confirmada: el propio autor indica "verify actual parameter count", lo que sugiere que la cifra de 7B es una designación de release y no una medición verificada.
+- Licencia "other": los terminos concretos no estan detallados en la informacion disponible; es imprescindible revisar el archivo de licencia del repositorio antes de cualquier uso comercial o redistribucion.
+- Idioma: el modelo solo declara soporte para ingles, por lo que su rendimiento en castellano u otros idiomas no esta garantizado y probablemente sea inferior.
+- Contexto: la longitud de contexto no esta confirmada por el autor; aunque el modelo base soporta 32.768 tokens, el fine-tune podria haber modificado este parametro, y no se documenta.
+- Alucinacion: como todo modelo de lenguaje, puede generar referencias a CVE, CWE o tecnicas MITRE ATT&CK inexistentes o incorrectas; toda salida debe verificarse contra fuentes oficiales (NVD, MITRE, bases de datos de vulnerabilidades).
+- Riesgo de uso ofensivo: el modelo esta disenado para pruebas autorizadas; su uso en sistemas sin permiso explicito es ilegal y contrario a las intenciones declaradas por el autor.
+- Integracion con Ghidra en estado planificado: la model card describe la integracion como "planned", por lo que las capacidades de analisis binario pueden depender de la version de Ghidra instalada y de la orquestacion externa, no del modelo por si solo.
+- Dependencia de herramientas externas: para bytecode DEX/Java el autor recomienda JADX en lugar de Ghidra; el modelo no es un parser universal de formatos.
+- Datos de entrenamiento no documentados: se desconoce la composicion del dataset, el numero de tokens y si hubo RLHF/DPO, lo que dificulta evaluar sesgos y cobertura.
+- Adopcion limitada: 297 descargas y 3 likes en el momento de la ficha, lo que implica poca validacion comunitaria y ausencia de benchmarks independientes.
+- Modelo denso de 7B: no ofrece las ventajas de eficiencia de un MoE; el coste de inferencia es proporcional al total de parametros.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ayoubelhariri/SentraSec-7B-v5.1.3
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- llama.cpp (repositorio oficial): https://github.com/ggml-org/llama.cpp
-- llama-cpp-python: https://github.com/abetlen/llama-cpp-python
-- No se han encontrado papers, blogs, demos ni repositorios adicionales en la información disponible.
+- Contacto del autor: ayyoub_elhariri@um5.ac.ma
+- Ghidra (herramienta de ingenieria inversa referenciada): https://ghidra-sre.org/
+- JADX (herramienta de analisis Android referenciada): https://github.com/skylot/jadx
+- llama.cpp (runtime de inferencia): https://github.com/ggerganov/llama.cpp

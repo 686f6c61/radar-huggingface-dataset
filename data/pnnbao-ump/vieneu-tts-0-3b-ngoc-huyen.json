@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "pnnbao-ump/VieNeu-TTS-0.3B-ngoc-huyen",
+  "slug": "pnnbao-ump-vieneu-tts-0-3b-ngoc-huyen",
+  "author": "pnnbao-ump",
+  "url": "https://huggingface.co/pnnbao-ump/VieNeu-TTS-0.3B-ngoc-huyen",
+  "created_at": "2026-05-02T08:53:53.000Z",
+  "updated_at": "2026-12-05T03:42:42.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "vi"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen3",
+    "text-to-speech",
+    "vi",
+    "dataset:pnnbao-ump/VieNeu-TTS-1000h",
+    "dataset:pnnbao-ump/VieNeu-TTS-140h",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 72,
+  "trending_score": 0,
+  "parameters": 244131584,
+  "parameters_human": "244.1M",
+  "storage_bytes": 6565281205,
+  "storage_human": "6.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

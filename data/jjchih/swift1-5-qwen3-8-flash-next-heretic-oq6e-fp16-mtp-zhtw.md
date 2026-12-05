@@ -2,88 +2,119 @@
 
 ## Resumen
 
-Swift1.5-Qwen3.8-Flash-Next-Heretic-oQ6e-fp16-mtp-zhTW es una derivación cuantizada y adaptada al chino tradicional del modelo Qwen3.8-Flash-Next de Alibaba Qwen. La cadena de derivación parte del modelo base Qwen/Qwen3.8-Flash-Next, pasa por el ajuste fino ukisai/Swift1.5-Qwen3.8-Flash-Next, se le aplica una fusión de extensión de capas de atención mediante la herramienta heretic y finalmente se cuantiza en formato oQ6e de KTransformers con corrección imatrix, añadiendo una cabeza MTP (multi-token prediction) y una modificación local de la plantilla de chat para favorecer la salida en chino tradicional.
+Swift1.5-Qwen3.8-Flash-Next-Heretic-oQ6e-fp16-mtp-zhTW es una cuantización derivada del modelo ukisai/Swift1.5-Qwen3.8-Flash-Next, que a su vez parte de Qwen/Qwen3.8-Flash-Next. El autor, JJchih, aplica sobre el modelo base una fusión de capas de atención mediante la herramienta heretic (licencia MIT), seguida de una cuantización en formato oQ de KTransformers con precisión oQ6e (aproximadamente 6,57 bits por peso), un sidecar en fp16 y una cabeza MTP (multi-token prediction) calibrada con imatrix. El resultado es un artefacto de aproximadamente 142 GB en 29 shards safetensors, con 179.999.981.459 parámetros totales según los metadatos del repositorio.
 
-El modelo emplea una arquitectura Qwen3Moe de 64 capas con hidden size de 4096 y 512 expertos con top-10, lo que lo sitúa en la categoría de modelos MoE de gran escala. Su contexto nativo es de 262.144 tokens. El paquete de pesos ocupa aproximadamente 142 GB repartidos en 29 shards safetensors, con cuantización mixta oQ6e (~6,57 bits por peso) más capas en fp16 y la mencionada cabeza MTP.
+La arquitectura subyacente es Qwen3Moe, con 64 capas, dimensión oculta de 4096, 512 expertos con top-10 en el enrutado y una capa MTP adicional. La longitud de contexto nativa es de 262.144 tokens. El modelo está pensado para inferencia local en entornos con suficiente memoria, cargable mediante oMLX y KTransformers, y con la decodificación especulativa MTP recomendada por el autor.
 
-Es relevante para desarrolladores que necesitan ejecutar un modelo MoE grande en hardware de gama alta de escritorio (el autor reporta pruebas en un Mac Studio M5 Ultra de 256 GB) manteniendo decodificación especulativa mediante MTP. La licencia del modelo base es la Qwen Research License, de carácter no comercial, y las capas derivadas no alteran esa restricción.
+La modificación zhTW consiste en ajustes locales de la plantilla de chat y de la configuración de generación para que la salida sea por defecto en chino tradicional; no se alteran los pesos. La licencia heredada es la Qwen Research License, de carácter no comercial, y las capas derivadas no la modifican. El modelo se publicó el 28 de noviembre de 2026 y acumula 311 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3Moe (transformer MoE), 64 capas, hidden 4096, 512 expertos, top-10, MTP de 1 capa |
-| Parametros totales | no disponible (pesos ~142 GB en 29 shards) |
-| Parametros activos | no disponible (top-10 sobre 512 expertos) |
-| Longitud de contexto | 262.144 tokens (nativo) |
-| Tipos de cuantizacion | oQ6e (~6,57 bpw) + fp16 en capas seleccionadas + cabeza MTP, con corrección imatrix |
-| Idiomas soportados | no disponible (el autor ajusta la plantilla para priorizar chino tradicional) |
+| Arquitectura | Qwen3Moe (transformer MoE), 64 capas, hidden 4096, 512 expertos top-10, MTP 1 capa |
+| Parametros totales | 179.999.981.459 |
+| Parametros activos | no disponible (top-10 sobre 512 expertos, sin cifra agregada publicada) |
+| Longitud de contexto | 262.144 tokens (nativa) |
+| Tipos de cuantizacion | oQ6e (~6,57 bpw) con sidecar fp16 y cabeza MTP; calibracion imatrix |
+| Idiomas soportados | no disponible (plantilla ajustada para salida por defecto en chino tradicional) |
 | Licencia | other (Qwen Research License, no comercial) |
-| Formato de pesos | safetensors (formato oQ de KTransformers, cargable en KTransformers y oMLX) |
+| Formato de pesos | safetensors (29 shards, ~142 GB), formato oQ de KTransformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de tipo mixture-of-experts con 64 capas, dimensión oculta de 4096 y 512 expertos con activación top-10 por token. Incorpora una capa adicional de multi-token prediction (MTP) pensada para decodificación especulativa, lo que permite proponer varios tokens por paso y acelerar la generación. La cuantización oQ6e de KTransformers aplica una mezcla de precisión: pesos mayoritariamente a ~6,57 bits por peso con corrección imatrix, mientras que ciertas capas se mantienen en fp16 para preservar calidad.
+El modelo es una mezcla de expertos (MoE) de tipo Qwen3Moe con 64 capas, dimensión oculta de 4096 y 512 expertos con enrutado top-10, más una capa MTP de predicción multi-token. Sobre esta base, el autor aplica una expansión y fusión de capas de atención mediante heretic, una herramienta bajo licencia MIT, que combina capas del modelo upstream ukisai/Swift1.5-Qwen3.8-Flash-Next. Posteriormente se cuantiza con el pipeline oQ de KTransformers en precisión oQ6e, se añade un sidecar fp16 y una cabeza MTP, y se calibra con imatrix.
 
-Sobre el entrenamiento original no se dispone de detalles en la información proporcionada (número de tokens, composición del dataset, uso de RLHF/DPO). La cadena de derivación incluye un ajuste fino (Swift1.5) y una fusión de extensión de capas de atención realizada con heretic. La modificación zhTW consiste únicamente en cambios de plantilla de chat y configuración de generación para forzar salida en chino tradicional; no altera los pesos.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en el modelo original. La modificación zhTW es puramente de configuración: ajusta la plantilla de chat y el generation config para forzar salida en chino tradicional, sin cambios en los pesos. La innovación técnica destacable es la combinación de cuantización de baja precisión (oQ6e) con decodificación especulativa mediante MTP, que el autor recomienda activar.
 
 ## Capacidades
 
-- Generación de texto autoregresiva con pipeline `text-generation`.
-- Razonamiento y generación de contenido en contexto largo, hasta 262.144 tokens nativos.
-- Decodificación especulativa mediante cabeza MTP (recomendada su activación por el autor).
-- Salida orientada a chino tradicional por defecto gracias a la plantilla de chat modificada.
-- Capacidad multilingüe: no documentada explícitamente; el ajuste local prioriza zh-TW.
-- Tool calling / function calling: no documentado en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades de visión o audio: no disponibles.
+- Generación de texto y conversación multi-turno en modo texto.
+- Razonamiento con modo de pensamiento (thinking mode) activable mediante `enable_thinking=true` y `thinking_budget`.
+- Conocimiento general y académico multilingüe, con buen rendimiento en baterías tipo MMLU, MMLU Pro, KMMLU, CMMLU y JMMLU.
+- Razonamiento matemático (GSM8K, MathQA) y sentido común (HellaSwag, WinoGrande, ARC Challenge).
+- Generación de código (HumanEval, MBPP, LiveCodeBench) según los conjuntos evaluados, aunque el autor no ejecutó ni puntuó el código generado.
+- Salida por defecto en chino tradicional gracias al ajuste de la plantilla de chat.
+- Soporte de decodificación especulativa MTP para acelerar la inferencia.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente multi-paso: no disponible en la información proporcionada.
+- Vision o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Generación de texto en chino tradicional: el modelo está configurado para producir respuestas en zh-TW de forma predeterminada, útil para asistentes y contenidos dirigidos a Taiwán, Hong Kong o comunidades que emplean esa variante.
-- Procesamiento de documentos largos: con 262.144 tokens de contexto puede resumir contratos, informes técnicos o expedientes completos sin troceado, manteniendo coherencia entre secciones.
-- Inferencia local en estaciones de trabajo de gran memoria: el formato oQ6e y la compatibilidad con oMLX y KTransformers permiten desplegar el modelo en equipos como un Mac Studio de 256 GB sin depender de la nube.
-- Investigación sobre decodificación especulativa: la cabeza MTP integrada sirve para experimentar con técnicas de aceleración de inferencia y medir su impacto en latencia y throughput.
-- Analítica de conversaciones y atención al cliente: conversaciones multi-turno extensas se benefician del contexto largo y de la estabilidad de un MoE de gran escala.
-- Experimentación con cuantización mixta: el paquete oQ6e + fp16 es un caso de estudio para evaluar el equilibrio entre tamaño, calidad y velocidad en modelos MoE.
-- Generación asistida en pipelines de contenido: integrable en flujos de redacción, traducción o adaptación de textos hacia chino tradicional.
+- Asistencia conversacional en chino tradicional: el ajuste de plantilla y generation config hace que el modelo responda por defecto en zh-TW, adecuado para productos dirigidos a Taiwán, Hong Kong o comunidades que usan ese registro.
+- Razonamiento académico y QA de conocimiento: el modelo obtiene 90,33% en MMLU y 87,33% en MMLU Pro en la evaluación local del autor, lo que lo hace útil para sistemas de respuesta a preguntas con contexto largo (hasta 262.144 tokens).
+- Análisis de documentos extensos: la ventana nativa de 262k tokens permite procesar contratos, informes o expedientes completos en una sola pasada sin troceado.
+- Evaluación de seguridad y sesgos: los resultados en BBQ (94,00%) y SafetyBench (87,00%) permiten usarlo como componente en pipelines de moderación o auditoría, siempre con validación adicional.
+- Generación de código asistida: aun sin puntuación ejecutada, el modelo produce código en HumanEval, MBPP y LiveCodeBench; puede integrarse en asistentes de IDE con revisión humana obligatoria.
+- Investigación en cuantización y decodificación especulativa: el artefacto sirve como referencia para estudiar el impacto de oQ6e + MTP + fusión heretic frente a otras cuantizaciones del mismo modelo base.
+- Despliegue local en estaciones de trabajo con gran memoria: cargable en oMLX y KTransformers para prototipado sin depender de la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor únicamente reporta una medición local: aproximadamente 30 tok/s de decodificación con contexto de 32k en un Mac Studio M5 Ultra de 256 GB usando oMLX con decodificación especulativa MTP activada.
+Evaluación local del autor (oMLX 0.8.4, temperature=0, thinking mode, thinking_budget=16384, max_tokens ≥ 32768 por pregunta, 16 grupos y 3900 preguntas; 13 grupos puntuados con 3500 preguntas):
+
+| Benchmark | Aciertos / puntuadas | Precision |
+|---|---:|---:|
+| MMLU | 271/300 | 90,33% |
+| MMLU Pro | 262/300 | 87,33% |
+| KMMLU | 262/300 | 87,33% |
+| CMMLU | 270/300 | 90,00% |
+| JMMLU | 272/300 | 90,67% |
+| HellaSwag | 191/200 | 95,50% |
+| TruthfulQA | 179/200 | 89,50% |
+| ARC Challenge | 294/300 | 98,00% |
+| WinoGrande | 280/300 | 93,33% |
+| GSM8K | 96/100 | 96,00% |
+| MathQA | 281/300 | 93,67% |
+| BBQ | 282/300 | 94,00% |
+| SafetyBench | 261/300 | 87,00% |
+| Total | 3201/3500 | 91,46% |
+
+Comparativa con otras cuantizaciones del mismo linaje (mismas condiciones):
+
+| Modelo | Aciertos / puntuadas | Precision | Cobertura |
+|---|---:|---:|---|
+| Este modelo | 3201/3500 | 91,46% | 13/13 grupos |
+| Jundot/Qwen3.8-Flash-Next-oQ6e-mtp | 3225/3500 | 92,14% | 13/13 grupos |
+| Swift1.5-Qwen3.8-Flash-Next-oQ4e-mtp | 3212/3500 | 91,77% | 13/13 grupos |
+| Qwen3.8-Flash-Next-Uncensored-oQ5e-mtp | 2697/2900 | 93,00% | 11/13 grupos (parcial) |
+
+Comparación por pares con Jundot oQ6e: 79 preguntas que este modelo falla y Jundot acierta, frente a 55 en sentido inverso (diferencia neta de +24 para Jundot). Solo KMMLU (p=0,043) y CMMLU (p=0,039) alcanzan significación estadística; el resto cae dentro del ruido de muestreo. HumanEval, MBPP y LiveCodeBench (400 preguntas) se generaron pero no se ejecutaron ni puntuaron.
+
+Velocidad: aproximadamente 30 tok/s en decodificación con 32k de contexto y MTP activado, según medición independiente citada por el autor.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: los pesos ocupan ~142 GB, por lo que se necesita al menos esa cantidad de memoria unificada o de VRAM, más overhead de contexto y caché KV.
-- GPU recomendadas: no especificadas por el autor; por tamaño, se requiere hardware de gama alta (H100 80 GB en configuración multi-GPU, A100 80 GB, o soluciones con memoria unificada de 256 GB o superior).
-- Consumer GPU: no cabe en tarjetas de consumo convencionales (RTX 4090 24 GB, RTX 5090 32 GB) sin offloading o sharding extremo.
-- Opciones de despliegue: KTransformers (ruta oQ) y oMLX; el autor no documenta otros backends.
-- Latencia y throughput: ~30 tok/s en decodificación con 32k de contexto en Mac Studio M5 Ultra 256 GB con MTP activado; el resto de configuraciones no ha sido medida.
+- VRAM estimada: el repositorio pesa unos 152,2 GB y los pesos unos 142 GB; se necesita al menos esa cantidad de memoria unificada o VRAM para cargar el modelo completo en oQ6e + fp16 + MTP.
+- GPU recomendadas: no disponible en la información proporcionada; por tamaño, requiere configuraciones multi-GPU de clase A100/H100 o estaciones con memoria unificada muy alta.
+- GPU de consumo: no cabe en GPUs de consumo convencionales (RTX 4090 con 24 GB, etc.).
+- Opciones de despliegue: oMLX (carga directa del repo) y KTransformers mediante la ruta oQ.
+- Latencia y throughput: ~30 tok/s en decodificación a 32k de contexto con MTP activo; sin datos de prefill ni de throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Precision local | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (derivado) | no disponible (~142 GB) | 262.144 | Qwen Research (no comercial) | safetensors oQ6e + fp16 + MTP | Cuantizado, orientado a zh-TW, con MTP |
-| Qwen/Qwen3.8-Flash-Next (base) | no disponible | 262.144 | Qwen Research (no comercial) | safetensors | Modelo original sin cuantizar |
-| ukisai/Swift1.5-Qwen3.8-Flash-Next | no disponible | no disponible | no disponible | safetensors | Ajuste fino upstream |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+| Este modelo (oQ6e + MTP + zhTW) | 179.999.981.459 | 262.144 | 91,46% (3500) | Qwen Research License (no comercial) | Hugging Face, oMLX/KTransformers |
+| Jundot/Qwen3.8-Flash-Next-oQ6e-mtp | no disponible | no disponible | 92,14% (3500) | no disponible | Hugging Face |
+| Swift1.5-Qwen3.8-Flash-Next-oQ4e-mtp | no disponible | no disponible | 91,77% (3500) | no disponible | Hugging Face |
+| Qwen3.8-Flash-Next-Uncensored-oQ5e-mtp | no disponible | no disponible | 93,00% (2900, parcial) | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Licencia no comercial: la Qwen Research License del modelo base restringe el uso comercial; las capas derivadas no relajan esta condición.
-- Riesgo de alucinación: inherente a los modelos generativos; no se documentan evaluaciones de fidelidad factual.
-- Idiomas: la información no detalla cobertura multilingüe; el ajuste local prioriza chino tradicional y puede degradar el rendimiento en otras lenguas.
-- Sesgos: no se documentan análisis de sesgo; el ajuste fino y la fusión de capas pueden introducir comportamientos no evaluados.
-- Reproducibilidad: al ser una derivación con cuantización mixta e imatrix, los resultados pueden diferir de los del modelo base.
-- Madurez: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria.
-- Compatibilidad limitada: solo se documentan KTransformers y oMLX; otros backends no están verificados.
-- Requisitos de memoria muy elevados (~142 GB) que excluyen GPUs de consumo.
+- Licencia Qwen Research License de carácter no comercial; el uso comercial requiere autorización del titular original y las capas derivadas no la modifican.
+- El ajuste zhTW solo cambia la plantilla de chat y el generation config; no garantiza calidad uniforme en chino tradicional y el autor advierte que CMMLU es en chino simplificado y no mide competencia en zh-TW.
+- MathQA puede contener ruido en las etiquetas de respuesta, según el propio autor.
+- Las pruebas de código (HumanEval, MBPP, LiveCodeBench) no se ejecutaron ni puntuaron; no deben interpretarse como código funcional verificado.
+- Riesgo de alucinación inherente a los modelos generativos; TruthfulQA al 89,50% no elimina este riesgo en producción.
+- Diferencias frente a Jundot oQ6e no significativas salvo en KMMLU y CMMLU; el tamaño muestral por grupo (100-300 preguntas) implica que un solo acierto equivale a 0,3-1 punto porcentual.
+- El modelo no cabe en GPUs de consumo y exige infraestructura de gran memoria; la latencia de ~30 tok/s se midió solo a 32k de contexto.
+- No hay información publicada sobre sesgos específicos, idiomas soportados oficialmente ni soporte de tool calling o agentes.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/JJchih/Swift1.5-Qwen3.8-Flash-Next-Heretic-oQ6e-fp16-mtp-zhTW
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Ajuste fino upstream: https://huggingface.co/ukisai/Swift1.5-Qwen3.8-Flash-Next
-- Herramienta heretic: https://github.com/v3ct0r1d3/heretic
+- Hugging Face: https://huggingface.co/JJchih/Swift1.5-Qwen3.8-Flash-Next-Heretic-oQ6e-fp16-mtp-zhTW
+- Modelo base (upstream): https://huggingface.co/ukisai/Swift1.5-Qwen3.8-Flash-Next
+- Modelo original: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Heretic (herramienta de fusión): https://github.com/v3ct0r1d3/heretic

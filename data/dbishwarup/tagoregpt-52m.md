@@ -2,49 +2,49 @@
 
 ## Resumen
 
-TagoreGPT-52M es un modelo de generacion de texto de 51,7 millones de parametros entrenado desde cero por el usuario dbishwarup para escribir poemas, canciones, relatos, capitulos de novela, obras de teatro, ensayos y cartas en el estilo de Rabindranath Tagore, tanto en ingles como en bengali. El modelo no parte de un modelo base preentrenado de gran escala ni de tecnicas de destilacion: segun la model card, se entrena desde cero, lo que lo situa en la categoria de modelos pequenos especializados en un dominio creativo y linguistico muy concreto.
+TagoreGPT-52M es un modelo de lenguaje de 51,7 millones de parametros entrenado desde cero por el desarrollador independiente dbishwarup para generar texto creativo en el estilo del poeta bengali Rabindranath Tagore. El modelo produce poemas, canciones, relatos, capitulos de novela, obras de teatro, ensayos y cartas, tanto en ingles como en bengali, a partir de instrucciones en lenguaje natural que combinan el tipo de pieza, el tema, el lugar, el momento del dia, el estado de animo, el personaje y la longitud deseada.
 
-Su interes practico reside en el formato de distribucion: se publica un unico archivo GGUF en precision f16 de 104 MB (`tagoregpt-52m-f16.gguf`) que funciona directamente en Ollama, LM Studio y llama.cpp, sin necesidad de GPU dedicada. Esto lo convierte en un caso util para estudiar el despliegue de modelos generativos en entornos con recursos minimos, para experimentos de estilizacion literaria y para trabajo con bengali, un idioma con relativamente pocos recursos en el ecosistema open source.
+Se trata de un modelo pequeno y especializado, no de un asistente generalista: su proposito es la generacion literaria estilizada, con un unico archivo GGUF de 104 MB en formato f16 que puede ejecutarse en Ollama, LM Studio o llama.cpp en hardware muy modesto. Su relevancia actual reside en la demostracion de que un modelo de 52M puede ofrecer una experiencia creativa coherente y utilizable en un dominio acotado, con despliegue local trivial y coste practicamente nulo.
 
-La relevancia es acotada pero clara: demuestra que un modelo de ~52M puede producir texto tematicamente coherente en piezas cortas y preservar un registro estilistico, siempre que el usuario ajuste la temperatura y la longitud de salida. No hay datos publicos de benchmarks, licencia ni composicion del dataset de entrenamiento, lo que limita su uso en produccion sin una evaluacion propia.
+La informacion publica no especifica la arquitectura interna, el volumen de datos de entrenamiento ni el proceso de alineacion; la model card se centra en el uso practico y en los ajustes de inferencia recomendados (temperatura 0,4, top-k 10, penalizacion de repeticion 1,2 y hasta 700 tokens).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (detalle de capas y atencion no disponible) |
-| Parametros totales | 51.697.728 (51,7M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (la configuracion recomendada limita la salida a 700 tokens) |
-| Tipos de cuantizacion | GGUF en f16 (archivo publicado de 104 MB); otras cuantizaciones no disponibles |
-| Idiomas soportados | en (ingles), bn (bengali) |
+| Arquitectura | no disponible (transformer decoder-only, inferido del pipeline text-generation) |
+| Parametros totales | 51.697.728 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF en f16 (archivo `tagoregpt-52m-f16.gguf`, 104 MB); no se listan otras cuantizaciones |
+| Idiomas soportados | ingles (en), bengali (bn) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (f16); safetensors presente en el repo segun metadatos de parametros |
+| Formato de pesos | GGUF (safetensors en el repositorio, segun metadatos de parametros) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que es un modelo transformer decoder-only entrenado desde cero con 51,7M parametros, orientado a generacion de texto autoregresiva. No se detalla el numero de capas, dimension del modelo, numero de cabeceras de atencion ni la longitud de contexto nativa; tampoco se especifica si usa componentes tipo RoPE, GQA o decodificacion especulativa. El repositorio incluye pesos en safetensors (de ahi el conteo exacto de parametros) y una conversion a GGUF f16 para inferencia local.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo mas alla de su naturaleza de modelo de generacion de texto con 51,7 millones de parametros entrenado desde cero. El autor no publica en la model card el numero de capas, la dimension del modelo, el mecanismo de atencion ni la longitud de contexto soportada. Tampoco se documenta el volumen de tokens de entrenamiento, la composicion del corpus ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
 
-Sobre el entrenamiento no hay datos publicos: se desconoce el volumen de tokens, la composicion del corpus (obras de Tagore, traducciones, texto sintetico o una mezcla), si hubo fases de instruccion, RLHF o DPO, y si se aplicaron tecnicas de regularizacion o curriculum. La model card menciona ajustes de decodificacion recomendados (temperature 0.4, top-k 10, repeat penalty 1.2, hasta 700 tokens), lo que sugiere que el modelo fue calibrado para salidas cortas y que tiende a degradarse en generaciones largas.
+El unico dato tecnico operativo relevante es la recomendacion de inferencia: temperatura 0,4, top-k 10, penalizacion de repeticion 1,2 y un maximo de 700 tokens generados, ajustes ya incluidos en el `Modelfile` distribuido. La especializacion estilistica sugiere un corpus de entrenamiento centrado en la obra de Tagore y en textos literarios bengalies e ingleses, aunque esta composicion no esta confirmada en la documentacion disponible.
 
 ## Capacidades
 
-- Generacion de texto creativo en ingles y bengali: poemas, canciones, relatos, capitulos de novela, obras de teatro, ensayos y cartas.
-- Estilizacion literaria: imita el registro y los temas asociados a Rabindranath Tagore (naturaleza, lluvia, rio, familia, nostalgia).
-- Generacion bilingue: acepta peticiones en ingles y produce texto en bengali si se indica explicitamente ("in Bengali") o si la peticion se formula en bengali.
-- Conversacion basica de un turno: el pipeline es text-generation con etiqueta conversational, pero no hay evidencia de gestion multi-turno robusta.
-- Seguimiento de instrucciones simples: responde a consignas del tipo "write a poem about the river at dusk".
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio, modo thinking ni matematicas o codigo.
+- Generacion de poesia, canciones, relatos, capitulos de novela, obras de teatro, ensayos y cartas en el estilo de Rabindranath Tagore.
+- Generacion bilingue: responde en ingles por defecto y produce texto en bengali cuando se solicita explicitamente ("in Bengali", "a Bengali poem about...").
+- Control de atributos narrativos mediante instrucciones en lenguaje natural: lugar (ribera, aldea, ciudad, bosque, mar, campo, jardin), momento (amanecer, manana, mediodia, atardecer, noche, monzon, estaciones), tono (triste, alegre, anhelante, romantico, devocional, sereno), personaje (barquero, nina, madre, rey, mendigo, poeta, campesino, cartero, viajero) y longitud (corta o larga).
+- Generacion de multiples borradores: la demo online muestra tres variantes lado a lado para una misma peticion.
+- Interfaz conversacional basica (tag `conversational`), compatible con endpoints.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Generacion de poesia personalizada: el modelo produce poemas cortos sobre un tema indicado (por ejemplo, el rio al atardecer) y mantiene la consigna durante las primeras decenas de tokens; es adecuado porque esta entrenado especificamente para este registro y funciona en CPU.
-- Creacion de letras de canciones en bengali: útil para demos, proyectos culturales o prototipos de aplicaciones musicales, ya que acepta peticiones en bengali y genera texto con estructura de cancion.
-- Cartas y textos epistolares: redaccion de cartas ficticias o literarias (por ejemplo, "a letter to my mother about the rain") con un tono decimonoveno y vocabulario acotado.
-- Prototipado de interfaces de generacion de texto: al ser un GGUF de 104 MB, se puede integrar en Ollama o llama.cpp para validar UX, latencia y flujo de prompting antes de migrar a un modelo mayor.
-- Educacion y experimentacion linguistica: permite a investigadores comparar la calidad del bengali generado por un modelo pequeno entrenado desde cero frente a modelos multilingues grandes, con un coste computacional minimo.
-- Aplicaciones offline o de bajo consumo: despliegue en portatiles, Raspberry Pi o entornos sin GPU para generar contenido literario breve, dado que el modelo cabe en memoria RAM convencional.
-- Generacion de relatos breves y fragmentos de novela: util para escritura asistida de borradores de 200-700 tokens que luego un humano revisa y amplia.
+- Generacion de poesia personalizada: un usuario pide "un poema corto y triste sobre un barquero anciano en la ribera al atardecer" y obtiene una pieza nueva en el estilo de Tagore, util para blogs literarios, newsletters o contenido creativo bajo demanda.
+- Creacion de contenido en bengali: escritores o medios que necesitan texto en bengali pueden solicitar "a Bengali poem about the monsoon" y obtener una pieza lista para revision editorial, sin necesidad de un modelo multilingue grande.
+- Educacion y divulgacion literaria: el modelo sirve como herramienta didactica para ilustrar el estilo, los temas y el registro de Tagore en talleres de literatura comparada o cursos de bengali.
+- Prototipado de aplicaciones creativas: con 104 MB en GGUF y ejecucion en CPU, es adecuado para demos, pruebas de concepto y aplicaciones moviles o de escritorio con recursos limitados.
+- Generacion de borradores para escritores: el modelo produce varias versiones de una misma idea (cancion, carta, escena teatral) que el autor humano puede pulir, acelerando la fase de ideacion.
+- Contenido para comunidades de la diaspora bengali: cartas, poemas y relatos en bengali para eventos culturales, celebraciones de Rabindra Jayanti o publicaciones comunitarias.
+- Despliegue local y offline: al ejecutarse en Ollama o LM Studio sin conexion, encaja en entornos con requisitos de privacidad o conectividad limitada.
 
 ## Benchmarks y rendimiento
 
@@ -52,39 +52,29 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: practicamente nula en GPU; el archivo f16 de 104 MB requiere aproximadamente 0,1 GB de memoria, y el proceso completo de llama.cpp suele mantenerse por debajo de 1 GB de RAM.
-- GPU recomendadas: innecesarias; cualquier GPU con al menos 1 GB de VRAM puede ejecutarlo, pero el cuello de botella real es la CPU.
-- Compatibilidad con GPU de consumo: si, en cualquier RTX (por ejemplo, RTX 3060, 4060, 4090) y en GPUs integradas, aunque no aporta ventaja frente a CPU para este tamano.
-- Opciones de despliegue: Ollama (`ollama run hf.co/dbishwarup/TagoreGPT-52M`), LM Studio (busqueda por `dbishwarup/TagoreGPT-52M`), llama.cpp con el GGUF f16, y demo online en Streamlit.
-- Latencia y throughput: no disponibles como cifras publicadas; por el tamano del modelo, la generacion en CPU es viable para salidas de hasta 700 tokens con ajustes de temperature 0.4, top-k 10 y repeat penalty 1.2.
+- VRAM estimada para inferencia: inferior a 1 GB con el archivo f16 de 104 MB; cabe holgadamente en cualquier GPU consumer y en CPU.
+- GPU recomendadas: no se requiere GPU; cualquier GPU con al menos 1-2 GB de VRAM (integrada incluida) es suficiente.
+- Cabe en GPU consumer: si, en practicamente todas (GTX 1050, RTX 3050, RTX 4090, etc.), y tambien en Raspberry Pi y dispositivos similares.
+- Opciones de despliegue: Ollama (`ollama run hf.co/dbishwarup/TagoreGPT-52M`), LM Studio, llama.cpp y la demo online en Streamlit.
+- Latencia y throughput: no disponibles de forma oficial; por el tamano del modelo se espera generacion en tiempo real incluso en CPU, aunque no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| TagoreGPT-52M | 51,7M | no disponible | en, bn | no disponible | GGUF f16, safetensors | Entrenado desde cero, especializado en estilo Tagore |
-| SmolLM-135M (HuggingFaceTB) | 135M | 2.048 tokens (aprox., segun variante) | en principalmente | Apache 2.0 | safetensors, GGUF | Modelo generalista pequeno, no especializado en bengali ni en estilo literario |
-| Qwen2.5-0.5B | 494M | 32.768 tokens | multilingue, incluye chino e ingles | Apache 2.0 | safetensors, GGUF | Mayor capacidad general y multilingue, pero mucho mayor en tamano y sin especializacion estilistica |
-| GPT-2 small | 124M | 1.024 tokens | en | MIT (pesos originales) | safetensors, GGUF | Referencia historica; no cubre bengali ni estilo Tagore |
-
-La comparativa es orientativa: TagoreGPT-52M compite por nicho (estilo literario y bengali) y por huella de memoria, no por rendimiento general. No hay datos de benchmarks que permitan una comparacion cuantitativa de calidad.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de generacion poetica estilizada en bengali con este tamano y enfoque.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar el uso comercial, la redistribucion ni la modificacion de los pesos; conviene contactar al autor antes de integrarlo en productos.
-- Riesgo de alucinacion y deriva tematica: la model card advierte que las piezas cortas se mantienen mas cerca del tema; en salidas largas el texto puede desviarse o repetirse.
-- Capacidad limitada por tamano: 51,7M parametros implican vocabulario y coherencia acotados; no es fiable para razonamiento, matematicas, codigo ni instrucciones complejas.
-- Contexto no documentado: se desconoce la ventana nativa; la recomendacion de hasta 700 tokens sugiere un contexto efectivo corto.
-- Cobertura linguistica limitada a ingles y bengali; no hay evidencia de calidad en otros idiomas, incluido el castellano.
-- Sesgos desconocidos: al entrenarse sobre un corpus no documentado (posiblemente obras de Tagore y material asociado), puede reproducir sesgos historicos, coloniales o de genero presentes en ese material.
-- Sin tool calling, agentes ni vision: no apto para pipelines de agentes o automatizacion que requieran function calling.
-- Calidad no verificada por terceros: cero descargas y un like en el momento de la consulta; no hay evaluaciones independientes publicadas.
+- Modelo muy pequeno (52M): la coherencia decae en piezas largas; el autor recomienda textos cortos para mantener la fidelidad al tema.
+- Deriva tematica: la model card advierte de que, si una pieza se desvia del tema, conviene repetir la peticion, ya que cada intento produce un resultado distinto.
+- Riesgo de alucinacion y de atribucion incorrecta: al imitar el estilo de Tagore, el texto generado podria confundirse con obra original; debe etiquetarse siempre como generado.
+- Sesgos: no se documentan evaluaciones de sesgo; el corpus literario de una epoca concreta puede reflejar estereotipos de genero, clase o religion presentes en la obra original.
+- Limitaciones de idioma: solo ingles y bengali; no hay soporte de castellano ni de otras lenguas.
+- Contexto: no se publica la longitud de contexto, lo que limita el diseno de aplicaciones multi-turno o de documentos largos.
+- Licencia no disponible: no se puede confirmar el uso comercial; es imprescindible contactar con el autor antes de integrarlo en productos.
+- Sin datos de benchmarks ni de entrenamiento: no es posible evaluar objetivamente su calidad frente a alternativas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dbishwarup/TagoreGPT-52M
 - Demo online (Streamlit): https://tagoregpt.streamlit.app
-- Perfil del autor: https://huggingface.co/dbishwarup
-- Ollama (ejecucion local): https://ollama.com
-- LM Studio: https://lmstudio.ai
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Ejecucion via Ollama: `ollama run hf.co/dbishwarup/TagoreGPT-52M`

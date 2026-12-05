@@ -2,98 +2,105 @@
 
 ## Resumen
 
-VLM3D2025-Task1-ReportGeneration es un modelo de generacion de informes radiologicos a partir de volumenes de tomografia computarizada (TC), desarrollado por el equipo jiaweichen-pjlab para la pista de Report Generation del reto VLM3D@MICCAI 2025. Se trata de un modelo vision-lenguaje multimodal (VLM) de arquitectura MedM-VL que combina un codificador de imagen SigLIP2-so400m-patch14-384 con un modelo de lenguaje Qwen3-8B, entrenado sobre el dataset CT-RATE.
+VLM3D2025-Task1-ReportGeneration es un modelo de visión-lenguaje especializado en la generación automática de informes radiológicos a partir de volúmenes de tomografía computarizada (TC). Lo desarrolla el equipo Medical Image Insights, con participación de la Xi'an Jiaotong University, Tsinghua University y Shanghai Jiaotong University, y se presentó a la pista de Report Generation del reto VLM3D@MICCAI 2025, donde obtuvo el primer puesto en la clasificación oficial.
 
-El modelo resuelve la tarea de convertir un estudio de TC toracico en un informe clinico estructurado en lenguaje natural. Su relevancia radica en que aplica un LLM de ultima generacion (Qwen3-8B) como decodificador sobre caracteristicas visuales 3D, un enfoque poco comun en el ambito de la radiologia automatizada, donde predominan arquitecturas especificas o modelos de menor tamano.
+El modelo sigue la arquitectura MedM-VL: combina un codificador visual SigLIP2-so400m-patch14-384 con el modelo de lenguaje Qwen3-8B mediante un conector entrenable. El checkpoint publicado (`final-MedM-VL-siglip-384-qwen3-8b-finetune`) contiene cuatro shards de safetensors y ocupa 19,4 GB en el repositorio. Los pesos publicados suman 734.144 parámetros en safetensors, dato que no concuerda con el tamaño declarado del modelo base (Qwen3-8B) y que conviene verificar antes de cualquier despliegue.
 
-El checkpoint publicado corresponde al modelo final del reto, con pesos en safetensors (12 GB en total, distribuidos en 4 shards) y licencia CC BY 4.0. No se redistribuyen las imagenes ni los informes de CT-RATE por restricciones de los datos originales.
+Su relevancia es doble: por un lado, demuestra que un pipeline de dos fases (preentrenamiento del conector con encoder y LLM congelados, seguido de un ajuste fino completo) es suficiente para liderar una tarea de generación de informes 3D; por otro, libera los pesos bajo CC BY-NC 4.0, lo que lo hace útil para investigación y evaluación, pero no para uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MedM-VL (VLM multimodal: codificador SigLIP2 + LLM Qwen3-8B) |
-| Parametros totales | no disponible (el LLM base es Qwen3-8B; el total del conjunto no se especifica) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | MedM-VL (codificador visual SigLIP2 + LLM Qwen3-8B + conector) |
+| Parámetros totales | 734.144 (según safetensors del repo); el LLM base Qwen3-8B declara 8B, discrepancia no aclarada |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin cuantizar) |
-| Idiomas soportados | no disponible (los informes de CT-RATE estan en ingles) |
-| Licencia | CC BY 4.0 |
+| Tipos de cuantización | no disponible (pesos publicados en safetensors sin cuantizar) |
+| Idiomas soportados | no disponible (los informes de CT-RATE están en inglés) |
+| Licencia | CC BY-NC 4.0 (solo uso no comercial) |
 | Formato de pesos | safetensors (4 shards) + config y tokenizer |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura MedM-VL: un codificador visual SigLIP2-so400m-patch14-384 (`google/siglip2-so400m-patch14-384`) que procesa las imagenes de TC, un conector que proyecta las caracteristicas visuales al espacio del LLM, y un decodificador de lenguaje Qwen3-8B (`Qwen/Qwen3-8B`). El checkpoint publicado se identifica como `final-MedM-VL-siglip-384-qwen3-8b-finetune`. La adaptacion al dominio 3D de TC se realiza mediante el pipeline del repositorio de codigo, que gestiona la entrada volumetrica.
+El modelo es un VLM multimodal construido sobre MedM-VL. El codificador de imagen es `google/siglip2-so400m-patch14-384`, que procesa las rebanadas del volumen de TC, y el decodificador de texto es `Qwen/Qwen3-8B`. Entre ambos se sitúa un conector entrenable que proyecta las representaciones visuales al espacio del LLM. No se especifica en la información disponible el mecanismo exacto de agregación de las rebanadas 3D ni el número de tokens visuales por volumen.
 
-El entrenamiento se realizo en dos fases sobre CT-RATE: una fase de preentrenamiento con el codificador y el LLM congelados y solo el conector entrenado durante 1 epoca, seguida de un ajuste fino completo (codificador, LLM y conector) durante 1 epoca adicional. No se documenta en la informacion disponible el uso de RLHF, DPO ni el volumen exacto de tokens de entrenamiento. El modelo se evalua condicionado a las etiquetas predichas CT_CLS8, lo que implica un pipeline de dos etapas (clasificacion y generacion).
+El entrenamiento se realizó sobre el dataset CT-RATE en dos fases: un preentrenamiento de una época en el que el encoder y el LLM permanecen congelados y solo se entrena el conector, y un ajuste fino posterior de una época en el que se actualizan encoder, LLM y conector. No se documentan el número de tokens de entrenamiento, la composición exacta del dataset ni el uso de RLHF o DPO. La evaluación local se hizo sobre `valid_fixed` (3.039 volúmenes de TC) condicionada a las etiquetas predichas por el modelo de clasificación CT_CLS8 del mismo equipo.
 
 ## Capacidades
 
-- Generacion de informes radiologicos en lenguaje natural a partir de estudios de TC toracico.
-- Procesamiento de entrada visual volumetrica (imagenes de TC) mediante codificador SigLIP2.
-- Generacion de texto clinico estructurado condicionada a etiquetas de clasificacion (CT_CLS8).
-- Razonamiento sobre hallazgos radiologicos implícito en la generacion de informes.
-- Capacidades multilingues heredadas de Qwen3-8B, aunque no verificadas para esta tarea.
-- No se documenta soporte de tool calling, function calling, agentes ni modos de razonamiento explicito (thinking mode) en la informacion disponible.
-- No se documenta soporte de audio ni de vision 2D general fuera del pipeline de TC.
+- Generación de informes radiológicos en texto a partir de volúmenes de TC 3D.
+- Procesamiento de imágenes médicas volumétricas mediante codificador SigLIP2.
+- Generación de texto condicionada a etiquetas de clasificación (CT_CLS8) como entrada auxiliar.
+- Razonamiento textual y generación en inglés heredados del LLM Qwen3-8B.
+- Soporte de tool calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no documentadas; el entrenamiento se limita a informes de CT-RATE en inglés.
+- Modo thinking: no disponible.
+- Visión 2D general, audio: no disponible; el modelo está especializado en TC.
 
 ## Casos de uso
 
-- Generacion automatizada de borradores de informes de TC toracico: el modelo recibe el volumen de TC y produce un informe estructurado que el radiologo puede revisar y editar, reduciendo el tiempo de dictado.
-- Triaje y priorizacion en servicios de radiologia: integrado en un pipeline con el clasificador CT_CLS8, permite generar informes preliminares para estudios con hallazgos relevantes antes de la lectura humana.
-- Investigacion en generacion de informes medicos: sirve como baseline reproducible para comparar arquitecturas VLM sobre CT-RATE en experimentos academicos.
-- Auditoria y control de calidad de informes: puede generar informes de referencia sobre estudios retrospectivos para detectar discrepancias en informes humanos.
-- Docencia y formacion radiologica: genera descripciones de hallazgos sobre casos de ejemplo para ilustrar patrones de interpretacion.
-- Procesamiento por lotes de cohorts de investigacion: al ser un modelo abierto con pesos publicados, permite generar informes a escala sobre grandes volumenes de CT-RATE para estudios poblacionales, sujeto a las restricciones de licencia de los datos.
+- Generación de borradores de informes de TC: el modelo recibe un volumen de TC y produce un informe estructurado que el radiólogo revisa y edita, reduciendo el tiempo de dictado en estudios con hallazgos estándar.
+- Investigación en generación de informes médicos: sirve como baseline reproducible y con pesos abiertos para comparar nuevas arquitecturas VLM en la tarea de report generation sobre CT-RATE.
+- Evaluación de métricas clínicas: permite reproducir los resultados de BLEU-4, ROUGE-L, CIDEr y RadBERT F1 publicados y analizar la correlación entre métricas automáticas y calidad clínica.
+- Docencia y simulación: genera informes de ejemplo a partir de volúmenes anonimizados para formación de residentes en radiología.
+- Etiquetado asistido de datasets: el modelo puede preanotar informes sobre nuevos volúmenes de TC para su posterior revisión y corrección manual, acelerando la construcción de corpus.
+- Estudio de sesgos y robustez: al estar entrenado solo con CT-RATE, permite analizar cómo generaliza un VLM médico a distintas poblaciones, equipos y protocolos de adquisición.
+- Integración en pipelines de investigación clínica: combinado con el modelo de clasificación del mismo equipo (Task2-AbnormalityClassifications), permite construir un flujo completo de clasificación más generación de informe.
 
 ## Benchmarks y rendimiento
 
-Evaluacion local sobre CT-RATE `valid_fixed` (3.039 casos, condicionada a etiquetas CT_CLS8 predichas). Segun el autor, `valid` estaba incluido en los datos de ajuste fino, por lo que estos valores constituyen una cota superior in-sample y no puntuaciones oficiales del reto.
+Evaluación local sobre CT-RATE `valid_fixed` (3.039 volúmenes), condicionada a etiquetas CT_CLS8. El autor advierte que `valid` formó parte de los datos de ajuste fino, por lo que son métricas in-sample y no comparables con evaluaciones held-out.
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---:|
-| BLEU-4 | 0.2146 |
-| BLEU-mean | 0.3000 |
-| ROUGE-L | 0.3424 |
-| CIDEr | 0.1975 |
-| RadBERT Macro F1 | 0.5494 |
-| RadBERT Micro F1 | 0.5963 |
-| CRG | 0.5431 |
+| BLEU-4 | 0,2146 |
+| BLEU-mean | 0,3000 |
+| ROUGE-L | 0,3424 |
+| CIDEr | 0,1975 |
+| RadBERT Macro F1 | 0,5494 |
+| RadBERT Micro F1 | 0,5963 |
+| CRG | 0,5431 |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
+El modelo obtuvo el puesto 1 en la clasificación oficial del reto VLM3D 2025 (pista de Report Generation), según el enlace al leaderboard incluido en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos ocupan 12 GB en safetensors; en precision completa (bf16/fp16) se requiere aproximadamente 16-20 GB de VRAM para el modelo, mas el coste del procesamiento volumetrico de TC, que puede ser significativo.
-- GPU recomendadas: A100 40/80 GB, H100, o GPUs consumer de gama alta con al menos 24 GB (RTX 3090, RTX 4090) para inferencia en bf16.
-- Cabe en GPU consumer: si, en RTX 3090/4090 (24 GB) con margen ajustado; en GPUs de 16 GB requeriria cuantizacion, no documentada oficialmente.
-- Opciones de despliegue: el autor remite al repositorio `code/report_generation/inference/`; no se documenta soporte explicito de vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada: el repo ocupa 19,4 GB en safetensors; con el LLM Qwen3-8B en bf16 se necesitan del orden de 16-20 GB solo para los pesos del LLM, más el codificador SigLIP2 y el conector. Una estimación razonable para inferencia en bf16 es de 24-32 GB de VRAM, aunque no se publica una cifra oficial.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para inferencia cómoda; RTX 4090 (24 GB) puede ser ajustada y requerir cuantización o descarga parcial.
+- GPU de consumo: cabe en RTX 4090 con cuantización, pero no se documentan recetas de cuantización ni pesos GGUF.
+- Opciones de despliegue: el autor proporciona código de inferencia en `code/report_generation/inference/` del repositorio GitHub. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI; la integración con estos frameworks requeriría trabajo adicional.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de comparativas publicadas en la informacion proporcionada que permitan una comparacion rigurosa con otros modelos de generacion de informes sobre CT-RATE.
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| VLM3D2025-Task1-ReportGeneration | 734.144 (safetensors declarados); LLM base 8B | no disponible | Report generation en TC 3D | CC BY-NC 4.0 | Pesos abiertos en HF |
+| VLM3D2025-Task2-AbnormalityClassifications (mismo equipo) | no disponible | no disponible | Clasificación de anomalías en TC | no disponible | Pesos abiertos en HF |
+| MedM-VL (arquitectura base) | no disponible | no disponible | VLM médico general | no disponible | Referencia en la model card |
+| Qwen3-8B (LLM base) | 8B | no disponible | LLM de texto general | no disponible | Pesos abiertos |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| VLM3D2025-Task1-ReportGeneration | Qwen3-8B + SigLIP2-so400m | no disponible | CC BY 4.0 | Pesos abiertos en HF |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los resultados reportados son in-sample (valid incluido en el ajuste fino) y no deben interpretarse como rendimiento real en produccion ni como puntuacion oficial del reto.
-- Modelo especializado exclusivamente en TC toracico y en el dominio de CT-RATE; no generaliza a otras modalidades ni regiones anatomicas sin reentrenamiento.
-- Riesgo de alucinacion clinica: como todo LLM generativo, puede producir hallazgos inexistentes o omitir hallazgos reales; no apto para uso clinico sin supervision facultativa.
-- Sesgos potenciales derivados de la distribucion de CT-RATE (poblacion, equipos y protocolos del centro de origen), no documentados.
-- Idiomas: no se documenta soporte multilingue verificado; los informes de entrenamiento estan en ingles.
-- Restricciones de licencia: los pesos son CC BY 4.0, pero las imagenes e informes de CT-RATE no se redistribuyen y estan sujetos a sus propias licencias; el uso comercial de los datos subyacentes requiere verificar los terminos de CT-RATE.
-- Dependencia de etiquetas CT_CLS8 predichas: errores en la clasificacion previa degradan la generacion del informe.
-- No se documentan tecnicas de cuantizacion ni wrappers de despliegue estandar, lo que complica la integracion en produccion.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial sin autorización expresa; además aplican las licencias de los modelos y datos upstream (SigLIP2, Qwen3-8B, CT-RATE).
+- Las métricas publicadas son in-sample: `valid` estaba en el conjunto de ajuste fino, por lo que el rendimiento real en datos no vistos será inferior y debe medirse de forma independiente.
+- Discrepancia en el recuento de parámetros: los safetensors declaran 734.144 parámetros frente a los 8B del LLM base; verificar la integridad del checkpoint antes de desplegar.
+- Especialización estrecha: entrenado solo con CT-RATE (TC de tórax en inglés); no se espera buen rendimiento en otras modalidades, regiones anatómicas o idiomas.
+- Riesgo de alucinación clínica: como todo modelo generativo médico, puede inventar hallazgos o omitir los reales; no apto para uso diagnóstico sin supervisión de un radiólogo.
+- Sesgos de población y adquisición: el dataset CT-RATE procede de un número limitado de centros y equipos, lo que puede introducir sesgos demográficos y técnicos.
+- Sin datos de contexto, cuantización ni latencia: dificulta planificar despliegues en producción.
+- No se documentan salvaguardas de seguridad clínica, filtros de contenido ni evaluación de robustez ante artefactos de imagen.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jiaweichen-pjlab/VLM3D2025-Task1-ReportGeneration
-- Repositorio de codigo (entrenamiento e inferencia): https://github.com/yinghemedical/VLM3D-2025
+- Modelo de clasificación del mismo equipo: https://huggingface.co/jiaweichen-pjlab/VLM3D2025-Task2-AbnormalityClassifications
+- Código e inferencia: https://github.com/yinghemedical/VLM3D-2025
+- Leaderboard oficial del reto: https://research.forithmus.com/challenges/ct-report-generation#leaderboard
+- Dataset CT-RATE: https://huggingface.co/datasets/ibrahimhamamci/CT-RATE
 - Codificador visual SigLIP2: https://huggingface.co/google/siglip2-so400m-patch14-384
 - LLM base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
-- Dataset CT-RATE: no disponible en la informacion proporcionada

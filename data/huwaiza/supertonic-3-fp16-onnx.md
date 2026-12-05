@@ -2,105 +2,95 @@
 
 ## Resumen
 
-Supertonic 3 fp16 ONNX es una compilación en media precisión (fp16) del modelo de síntesis de voz Supertonic 3, publicada por el usuario huwaiza para ejecutar text-to-speech directamente en el navegador mediante ONNX Runtime Web con aceleración WebGPU. El modelo original procede de Supertone (repositorio `supertone-oss-archive/supertonic-3`, archivado el 9 de septiembre de 2026) y esta build concreta se preparó para Timbre, un lector de texto a voz offline que funciona en el navegador.
+Supertonic 3 fp16 ONNX es una compilación en media precisión (fp16) del modelo de síntesis de voz Supertonic 3, publicada por el usuario huwaiza para ejecutar text-to-speech directamente en el navegador mediante ONNX Runtime Web con aceleración WebGPU. El modelo original procede de Supertone Inc. (repositorio supertone-oss-archive/supertonic-3, archivado el 9 de septiembre de 2026) y esta build reduce el peso de descarga de 398 MB a 201 MB sin cambios apreciables de calidad según las pruebas del autor.
 
-El problema que resuelve es de distribución: la versión upstream en fp32 ocupa 398 MB repartidos en cuatro grafos ONNX, un peso inasumible para pedir a un visitante web que descargue antes de escuchar un párrafo. Esta conversión reduce el total a 201 MB manteniendo, según el autor, la misma calidad de audio percibida. La arquitectura es un pipeline de difusión para TTS compuesto por cuatro componentes: codificador de texto, predictor de duración, estimador de campo vectorial (vector estimator) y vocoder.
+El problema que resuelve es práctico: el paquete upstream en fp32 es demasiado pesado para pedir a un visitante de una web que lo descargue antes de escuchar un párrafo. Esta versión se preparó para timbrereads.com, un lector de texto offline, y permite que la inferencia ocurra íntegramente en el equipo del usuario, sin subir el texto a ningún servidor. La arquitectura subyacente es un pipeline TTS de cuatro componentes ONNX (text encoder, duration predictor, vector estimator y vocoder).
 
-La relevancia actual radica en que demuestra un flujo de conversión fp16 funcional para TTS en el navegador con WebGPU, con mediciones reales de velocidad (24,7× tiempo real en un MacBook con M3 Pro y 12,0× en un iPhone 17) y documenta un fallo concreto de la conversión automática de tipos que otros desarrolladores pueden encontrarse. No se dispone de información sobre el número de parámetros ni la longitud de contexto del modelo original.
+La relevancia actual radica en que demuestra un despliegue TTS realista en cliente (navegador de escritorio y móvil de gama alta) con latencias de 24,7× tiempo real en un MacBook M3 Pro y 12,0× en un iPhone 17. No se dispone de información sobre el número de parámetros, la longitud de contexto ni la composición del dataset de entrenamiento original.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline TTS de difusión con cuatro grafos ONNX (text encoder, duration predictor, vector estimator, vocoder) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | Pipeline TTS neural en ONNX con cuatro submodelos: text_encoder, duration_predictor, vector_estimator y vocoder |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | fp16 (todos los grafos salvo el duration predictor, que se mantiene en fp32); se probó int8 y se descartó |
+| Tipos de cuantizacion | fp16 (todos los submodelos salvo duration_predictor en fp32); se intento int8 y se descarto |
 | Idiomas soportados | no disponible |
-| Licencia | BigScience Open RAIL-M (pesos); código de ejemplo MIT |
-| Formato de pesos | ONNX (entradas y salidas en float32, cómputo interno en float16) |
-
-Desglose de tamaño por componente:
-
-| Componente | fp32 | fp16 |
-|---|---|---|
-| `vector_estimator.onnx` | 256,5 MB | 128,4 MB |
-| `vocoder.onnx` | 101,4 MB | 50,7 MB |
-| `text_encoder.onnx` | 36,4 MB | 18,4 MB |
-| `duration_predictor.onnx` | 3,7 MB | 3,7 MB (fp32 deliberado) |
-| **Total** | **398,1 MB** | **201,2 MB** |
+| Licencia | BigScience Open RAIL-M (heredada del modelo base); el codigo de ejemplo de Supertonic es MIT |
+| Formato de pesos | ONNX (fp16 en la mayoria de grafos, entradas y salidas en float32) |
+| Tamano del repositorio | 0,2 GB (201,2 MB en pesos) |
+| Libreria | onnx, onnxruntime-web 1.31.1 |
+| Backend de ejecucion | WebGPU en navegador |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un sistema de síntesis de voz por difusión organizado en cuatro etapas encadenadas. El `text_encoder` transforma el texto de entrada en representaciones; el `duration_predictor` estima la duración de cada unidad de habla; el `vector_estimator` ejecuta el proceso de difusión iterativo (con un parámetro de pasos de muestreo, 8 en las pruebas reportadas) para generar la representación acústica; y el `vocoder` convierte esa representación en la forma de onda final. Esta build no reentrena el modelo: solo convierte los pesos originales a fp16, por lo que los datos de entrenamiento, el número de tokens y el uso de RLHF/DPO no están disponibles en la información proporcionada.
+El modelo es un sistema TTS por etapas materializado en cuatro grafos ONNX independientes. El text_encoder transforma el texto de entrada en representaciones; el duration_predictor estima la duración de cada segmento; el vector_estimator genera el campo vectorial acústico (probablemente mediante un esquema de muestreo iterativo, dado que la model card menciona "pasos" y "sampling steps"); y el vocoder convierte la representación acústica en audio. Los pesos se distribuyen así: vector_estimator 128,4 MB, vocoder 50,7 MB, text_encoder 18,4 MB y duration_predictor 3,7 MB en fp16.
 
-La innovación técnica documentada es la propia conversión. Una llamada directa a `convert_float_to_float16` genera un `vector_estimator.onnx` que no carga, porque los nodos `Cast` internos del grafo original siguen emitiendo float32 donde el grafo convertido espera float16 (error de tipo en `/vector_estimator/vector_field/main_blocks.3/attn/Cast_output_0`). La solución aplicada consiste en redirigir únicamente los `Cast` del grafo original a FLOAT16, dejando en float32 los `Cast` de frontera que añade el conversor con `keep_io_types`; en la práctica, dos nodos. El predictor de duración se mantiene en fp32 porque un intento previo en int8 produjo 3,29 s de audio donde fp32 generaba 7,65 s (el 43 % de la duración necesaria), con resultado ininteligible que ningún paso de muestreo adicional corregía.
+La innovación técnica documentada no está en el entrenamiento (no se aportan datos sobre tokens, composición del dataset ni si hubo RLHF/DPO) sino en el proceso de conversión a fp16. Un `convert_float_to_float16` directo produce un grafo que no carga, porque los nodos `Cast` originales siguen emitiendo float32 donde el grafo convertido espera float16; la solución aplicada consiste en redirigir únicamente los casts del grafo original a FLOAT16, manteniendo en float32 los casts de frontera que añade el conversor para `keep_io_types`. También se documenta que el duration_predictor no se convirtió: un intento en int8 produjo 3,29 s de audio donde fp32 generaba 7,65 s (43 % de la duración correcta), con audio ininteligible que no se recuperaba aumentando pasos de muestreo.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto plano, ejecutable en el navegador.
-- Inferencia en cliente mediante ONNX Runtime Web con backend WebGPU.
-- Ejecución offline una vez descargados los pesos, sin llamadas a servidor.
-- Interfaz de entrada y salida en float32, lo que permite integrarla sin cambios en código que ya usara la versión fp32.
-- Control del número de pasos de muestreo de la difusión (8 pasos en las pruebas publicadas).
-- No se documenta soporte de clonación de voz, control de emociones, tool calling, agentes ni capacidades multimodales.
-- Idiomas soportados: no disponible.
+- Síntesis de voz (text-to-speech) a partir de texto plano, con salida de audio.
+- Ejecución local en navegador mediante ONNX Runtime Web y WebGPU, sin envío de datos a servidores.
+- Inferencia en escritorio (Chrome 157 sobre macOS) y en móvil de gama alta (Safari 27 sobre iPhone 17).
+- Control del número de pasos de muestreo (la medición de referencia usa 8 pasos).
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio de entrada ni modo de razonamiento.
+- No se documentan capacidades multilingües ni lista de idiomas soportados.
+- No se documenta clonación de voz, control de emociones ni SSML.
 
 ## Casos de uso
 
-- Lectores de texto a voz en el navegador: es el caso para el que se construyó esta versión (Timbre, en timbrereads.com). El modelo descarga 201 MB una vez y sintetiza localmente, de modo que el audio no sale del dispositivo del usuario.
-- Lectura de artículos o documentos largos: con 24,7× tiempo real en un MacBook M3 Pro, 5.000 palabras se generan con margen de 7,0 s y sin bloqueos, lo que permite precargar y reproducir de forma continua.
-- Aplicaciones de accesibilidad: conversión de texto a voz en el propio navegador para usuarios con dificultades de lectura, sin depender de servicios cloud ni de conectividad tras la primera descarga.
-- Herramientas educativas o de estudio: narración de apuntes y materiales en páginas web estáticas, aprovechando que el modelo cabe en 201 MB y no requiere backend.
-- Prototipado de interfaces de voz: integración de TTS en demos web con WebGPU sin infraestructura de servidor ni coste por petición.
-- Distribución de contenido editorial: sitios que quieran ofrecer versión audio de sus textos sin exponer el contenido a APIs de terceros, ya que la síntesis ocurre en el cliente.
-- Aplicaciones móviles web: en un iPhone 17 con Safari 27 el modelo alcanza 12,0× tiempo real, suficiente para lectura en movilidad; conviene descartar dispositivos Android de gama de entrada, donde la descarga no llegó a completarse en las pruebas.
+- Lector de texto offline en web: es exactamente el escenario para el que se creó (timbrereads.com/read-aloud). El modelo se descarga una vez (201 MB) y luego lee el texto pegado por el usuario sin subirlo a ningún servidor, lo que encaja con requisitos de privacidad.
+- Accesibilidad en páginas públicas: integrar un botón "escuchar este artículo" que descargue el paquete fp16 y sintetice el contenido en el propio navegador, evitando costes de servidor TTS y latencia de red por petición.
+- Aplicaciones de lectura de documentos largos: con 24,7× tiempo real en un M3 Pro, 5.000 palabras se sintetizan en unos 7 segundos de margen sin cortes, adecuado para lectura por lotes de artículos o informes.
+- Demos y prototipos sin backend: al ser un artefacto ONNX autocontenido de 201 MB, se puede servir desde un CDN estático y probar TTS en una aplicación web sin infraestructura de inferencia.
+- Herramientas educativas o de aprendizaje de idiomas en cliente: la síntesis local permite reproducir vocabulario o frases sin conexión tras la primera descarga, útil en entornos con conectividad limitada.
+- Procesamiento por privacidad en sectores sensibles: al no salir el texto del dispositivo, encaja en flujos donde el contenido (sanitario, legal, personal) no puede enviarse a APIs externas de TTS.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad de voz (MOS, WER, similitud) en la información disponible. Los únicos datos medidos son de rendimiento de inferencia en navegador, con ONNX Runtime Web 1.31.1, backend WebGPU y 8 pasos de muestreo:
+No se han publicado resultados de benchmarks en la información disponible (MMLU, HumanEval, GSM8K u otros no aplican a un modelo TTS). Los únicos datos medidos son de rendimiento en navegador, con ONNX Runtime Web 1.31.1, WebGPU y 8 pasos:
 
 | Dispositivo | Carga | Velocidad en caliente | 5.000 palabras |
 |---|---|---|---|
-| MacBook (M3 Pro), Chrome 157 | 88 s | 24,7× tiempo real | sin bloqueos, margen de 7,0 s |
+| MacBook (M3 Pro), Chrome 157 | 88 s | 24,7× tiempo real | sin cortes, 7,0 s de margen |
 | iPhone 17, Safari 27 | 88 s | 12,0× tiempo real | no disponible |
-| Android de gama de entrada (Snapdragon 685) | no completó la descarga | no disponible | no disponible |
+| Android de gama de entrada (Snapdragon 685) | nunca completó la descarga, en ninguna precisión | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- Tamaño de descarga: 201,2 MB en fp16 (frente a 398,1 MB en fp32). El modelo completo debe residir en memoria o en almacenamiento del navegador durante la inferencia.
-- VRAM/RAM estimada para inferencia: no disponible de forma explícita; el total de pesos fp16 es de 201,2 MB, a lo que hay que sumar las activaciones y los búferes de WebGPU, no cuantificados en la información proporcionada.
-- GPU recomendadas: Apple M3 Pro (verificado), GPU integrada de iPhone 17 (verificado). No hay datos para GPUs de escritorio discretas (RTX 4090, A100, H100).
-- Cabe en hardware de consumo: sí, al menos en Apple Silicon y en iPhone recientes. En un Android con Snapdragon 685 la descarga no llegó a completarse en ningún formato de precisión.
-- Opciones de despliegue: ONNX Runtime Web con WebGPU (verificado); ONNX Runtime nativo u otros runtimes ONNX no están documentados en la información disponible. No hay soporte GGUF, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput: tiempo de carga de 88 s en M3 Pro y en iPhone 17; 24,7× y 12,0× tiempo real respectivamente en régimen estable. El tiempo de carga de 88 s es un coste de arranque relevante para la experiencia de usuario.
+- VRAM estimada: no disponible de forma explícita; el paquete completo son 201,2 MB, por lo que la huella de memoria es reducida y probablemente inferior a 1 GB durante la inferencia.
+- GPU recomendadas: Apple Silicon (M3 Pro validado), GPU integradas o dedicadas compatibles con WebGPU en escritorio; iPhone 17 validado. No se documentan pruebas con A100, H100 ni RTX 4090.
+- GPU de consumo: sí cabe en hardware de consumo; el caso validado es un MacBook con M3 Pro y un iPhone 17. Un Android de gama de entrada (Snapdragon 685) no completó la descarga.
+- Opciones de despliegue: ONNX Runtime Web con WebGPU en navegador; no se documenta despliegue con vLLM, llama.cpp, Ollama ni TGI (no aplican a este formato).
+- Latencia y throughput: 24,7× tiempo real en M3 Pro y 12,0× en iPhone 17; tiempo de carga inicial de 88 s en ambos dispositivos validados.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros modelos TTS en la información proporcionada para establecer una comparativa con cifras verificables. La única comparación disponible es la del propio modelo consigo mismo en distintas precisiones:
+No se dispone de información sobre modelos comparables en la documentación proporcionada. La única comparación disponible es interna, entre la build fp32 upstream y esta build fp16:
 
-| Versión | Tamaño total | Calidad reportada | Notas |
-|---|---|---|---|
-| Supertonic 3 fp32 (upstream) | 398,1 MB | referencia | Cuatro grafos a precisión completa |
-| Supertonic 3 fp16 (esta build) | 201,2 MB | equivalente según el autor | Duration predictor en fp32 |
-| Supertonic 3 int8 (intento descartado) | no disponible | ininteligible | Duración predicha al 43 % de la necesaria |
+| Version | vector_estimator | vocoder | text_encoder | duration_predictor | Total |
+|---|---|---|---|---|---|
+| fp32 upstream | 256,5 MB | 101,4 MB | 36,4 MB | 3,7 MB | 398,1 MB |
+| fp16 (esta build) | 128,4 MB | 50,7 MB | 18,4 MB | 3,7 MB (fp32) | 201,2 MB |
 
 ## Limitaciones y advertencias
 
-- Licencia Open RAIL-M: permite uso comercial y redistribución, pero impone condiciones. Las restricciones de uso de la Attachment A deben transmitirse a los usuarios finales como términos exigibles. Una auditoría automática que lea un único fichero LICENSE por archivo puede clasificar mal el modelo, porque los pesos son Open RAIL-M y el código de ejemplo es MIT.
-- El modelo upstream está archivado desde el 9 de septiembre de 2026; no cabe esperar mantenimiento ni actualizaciones de la fuente original.
-- El predictor de duración no admite cuantización a int8 sin degradar gravemente la salida; cualquier intento de reducir más el tamaño debe preservar ese componente en fp32.
-- La conversión fp16 requiere retargetear los `Cast` internos del grafo; una conversión automática estándar produce un modelo que no carga.
-- El tiempo de carga medido es de 88 s, lo que puede ser inaceptable en conexiones lentas o para visitantes puntuales.
-- En Android de gama de entrada (Snapdragon 685) la descarga no se completó en ninguna precisión; el soporte en ese segmento es dudoso.
-- Idiomas soportados: no disponible, lo que impide confirmar cobertura multilingüe o su calidad por idioma.
-- No hay datos publicados de sesgos, tasa de alucinación (pronunciación incorrecta o inventada) ni evaluación subjetiva de naturalidad; el autor afirma que el audio «suena igual» que en fp32, pero no aporta métricas.
-- El rendimiento solo está verificado en Chrome 157 sobre macOS y Safari 27 sobre iOS; otros navegadores con WebGPU no están documentados.
+- No se documentan sesgos conocidos del modelo; al ser TTS, los riesgos típicos incluyen sesgos de acento, género y prosodia, pero no hay datos al respecto.
+- Riesgo de alucinación en el sentido de pronunciación incorrecta o audio ininteligible: se documenta que la cuantización int8 del duration_predictor destruye la salida (43 % de la duración correcta), por lo que no debe reintentarse esa conversión sin validación.
+- La build no funciona en Android de gama de entrada (Snapdragon 685): la descarga no llegó a completarse en las pruebas.
+- Licencia Open RAIL-M: permite uso comercial y redistribución, pero impone condiciones; en particular, las restricciones de uso del Attachment A deben trasladarse a los usuarios finales como términos exigibles. El código de ejemplo de Supertonic es MIT y los pesos Open RAIL-M; una auditoría automática que lea un solo LICENSE por archivo se equivocará.
+- El repositorio upstream fue archivado el 9 de septiembre de 2026, por lo que no cabe esperar actualizaciones del modelo base.
+- No se documentan idiomas soportados ni comportamiento multilingüe; no debe asumirse cobertura más allá de lo que se pruebe.
+- El tiempo de carga inicial de 88 s es alto para una primera visita y debe gestionarse con indicadores de progreso y caché del navegador.
+- El modelo está pensado para navegador con WebGPU; en entornos sin WebGPU el rendimiento y la compatibilidad no están documentados.
 
 ## Enlaces
 
-- Repositorio de esta build: https://huggingface.co/huwaiza/supertonic-3-fp16-onnx
+- Modelo en Hugging Face: https://huggingface.co/huwaiza/supertonic-3-fp16-onnx
 - Modelo base: https://huggingface.co/supertone-oss-archive/supertonic-3
 - Documentación de ONNX Runtime Web: https://onnxruntime.ai/docs/tutorials/web/
-- Sitio que motivó la conversión (Timbre): https://timbrereads.com
+- Demo en vivo: https://timbrereads.com/read-aloud
+- Sitio del proyecto: https://timbrereads.com

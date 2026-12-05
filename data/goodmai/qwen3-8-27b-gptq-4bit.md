@@ -2,128 +2,124 @@
 
 ## Resumen
 
-Qwen3.8-27B-GPTQ-4bit es una cuantización de 4 bits del modelo multimodal Qwen/Qwen3.8-27B, publicada por el usuario goodmai a partir del trabajo original de mlx-community y del cuantizador sady4850. El modelo base es un transformer multimodal de tipo image-text-to-text con 27.356.728.560 parámetros totales, desarrollado por el equipo Qwen, y esta versión redistribuye los pesos en formato MLX affine 4-bit (group size 64) sustituyendo la cuantización round-to-nearest por GPTQ en las 497 capas lineales del decoder de lenguaje. El repositorio ocupa 16,1 GB y se distribuye bajo licencia Apache 2.0.
+Qwen3.8-27B-GPTQ-4bit es una cuantizacion de 4 bits del modelo Qwen/Qwen3.8-27B, un transformer multimodal (image-text-to-text) de 27.356 millones de parametros desarrollado por Alibaba Qwen. Esta version concreta ha sido requantizada por el usuario sady4850 y redistribuida por goodmai en formato MLX affine 4-bit con group size 64, sustituyendo los codigos round-to-nearest del checkpoint de referencia por codigos GPTQ en las 497 capas Linears del modelo de lenguaje. El resultado es un reemplazo directo del checkpoint mlx-community/Qwen3.8-27B-4bit, con identico tamano (15 GB) y velocidad, pero con menor divergencia respecto al modelo bf16 original.
 
-La aportación técnica de esta ficha no es el modelo base, sino el método de cuantización: GPTQ ajustado al formato affine propio de MLX, con escalas y sesgos calculados a partir de los pesos actualizados por error y redondeados a bf16 antes de la codificación. Según la model card, esto reduce la divergencia respecto al modelo bf16 de referencia en comparación con la cuantización RTN del template, tanto en perplejidad como en KL divergence y en la tasa de "flips" del token top-1.
+La relevancia de esta ficha reside en que demuestra una mejora medible de calidad en cuantizacion de 4 bits sin coste adicional de inferencia: el KLD medio frente a bf16 baja de 0.0562 a 0.0369 en wikitext-2 y de 0.1800 a 0.0975 en chat, y la tasa de flips top-1 cae del 9,57 % al 7,37 % en wiki y del 13,13 % al 9,05 % en chat. En una prueba independiente de agente de codigo sobre 78 turnos reales, la similitud de argumentos sube de 0.88 a 0.92 y las llamadas identicas de 31 % a 44 %.
 
-Es relevante ahora porque permite ejecutar un modelo multimodal de 27B en Apple Silicon con una huella de aproximadamente 15 GB, manteniendo compatibilidad directa con mlx-vlm, mlx-lm y Splash, y con una mejora medible en fidelidad de salida que se traduce en un mejor comportamiento en tareas de agente (tool calling) según la evaluación de replay incluida en la model card.
+El modelo esta pensado para ejecutarse en Apple Silicon mediante MLX (mlx-vlm, mlx-lm, Splash o Basalt), no en GPUs CUDA convencionales pese a la etiqueta GPTQ. La licencia es Apache 2.0 y el repo ocupa 16,1 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), familia Qwen3.5; decoder de lenguaje de 64 capas con capas lineales cuantizadas |
-| Parametros totales | 27.356.728.560 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX affine 4-bit, group size 64, con GPTQ en 497 capas lineales (incluido `lm_head`); embedding y vision tower sin recuantizar |
+| Arquitectura | Transformer multimodal (image-text-to-text) con torre de vision; cuantizacion MLX affine 4-bit, group size 64, con escalas y sesgos en bf16 |
+| Parametros totales | 27.356.728.560 (27,36 mil millones) |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | 4-bit GPTQ fitted a formato affine MLX (group size 64); el checkpoint de referencia usa 4-bit RTN; existe tambien Q8_0 en la comparativa |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (layout MLX), librería mlx |
+| Formato de pesos | safetensors (MLX), libreria mlx; tamano del repo 16,1 GB, checkpoint ~15 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen/Qwen3.8-27B es un transformer multimodal de la familia qwen3_5 que procesa imagen y texto (pipeline image-text-to-text). La model card de esta cuantización no detalla la composición del dataset de entrenamiento original, el número de tokens, ni si hubo fases de RLHF o DPO; esa información correspondería a la model card del modelo base, que no se incluye en la información proporcionada. Lo que sí se describe con precisión es el proceso de cuantización: se parte del modelo en bf16, se calculan matrices de Hessian por cada entrada compartida, con damping de 0,01 y bloques de 128, y se recalibran las escalas y sesgos de cada grupo affine a partir de los pesos corregidos por error, redondeados a bf16 antes de la codificación para que la dequantización sea exacta respecto a lo escrito.
+El modelo base Qwen3.8-27B es un transformer multimodal que procesa imagen y texto (pipeline image-text-to-text), con una torre de vision y 64 capas en el modelo de lenguaje. Esta version cuantizada conserva la arquitectura, formas, dtypes y config del checkpoint mlx-community/Qwen3.8-27B-4bit, de modo que es un reemplazo directo en cualquier runtime que cargue la plantilla. La unica diferencia son los valores dentro de los tensores de 4 bits: 497 capas Linears (las 64 capas, incluida lm_head) fueron requantizadas con GPTQ, mientras que el embedding y la torre de vision se mantienen identicos a la plantilla.
 
-La calibración emplea 119 fragmentos de 2048 tokens: 64 fragmentos de conversaciones de entrenamiento de UltraChat con la plantilla de chat aplicada y 55 fragmentos de calibration_v5. El resultado conserva exactamente los mismos tensores, formas, dtypes y configuración que el template mlx-community/Qwen3.8-27B-4bit, por lo que es un reemplazo directo en mlx-vlm, mlx-lm y Splash, con el mismo tamaño (15 GB) y la misma velocidad. La innovación destacable es, por tanto, la adaptación de GPTQ al formato affine de MLX, que habitualmente solo soporta round-to-nearest.
+El proceso de cuantizacion uso matrices de Hessian calculadas sobre el modelo bf16, una por entrada compartida, con damping 0.01 y block size 128. La calibracion consistio en 119 fragmentos de 2048 tokens: 64 trozos de conversaciones de entrenamiento de UltraChat (con chat template aplicada) y 55 trozos de calibration_v5 text. Cada grupo affine calcula su escala y sesgo a partir de los pesos actualizados por el error y los redondea a bf16 antes de codificar, de forma que el resultado se desquantiza exactamente como fue escrito. No se dispone de informacion sobre el entrenamiento original del modelo base (numero de tokens, composicion del dataset, RLHF/DPO) en la documentacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con plantilla de chat.
-- Procesamiento de imagen y texto combinados (image-text-to-text), incluyendo el vision tower heredado del template sin recuantizar.
-- Razonamiento y respuesta a instrucciones en formato chat.
-- Soporte de tool calling y function calling, evaluado en la model card mediante un replay de agente de programación con llamadas y argumentos comparados contra Q8_0.
-- Capacidades de agente multi-paso, con contexto de hasta 124K tokens observado en la evaluación de replay.
-- Generación de código en el contexto de sesiones de agente (32K a 124K de contexto en las pruebas citadas).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generacion de texto conversacional multi-turno, con calidad cercana a bf16 segun las metricas de perplexidad y KLD reportadas.
+- Procesamiento de imagen y texto (image-text-to-text): la torre de vision se conserva intacta del checkpoint de referencia.
+- Razonamiento y comprension de lenguaje evaluados indirectamente mediante wikitext-2 y UltraChat; no se documentan capacidades especificas de matematicas o codigo mas alla del agent replay.
+- Tool calling y uso de herramientas: la prueba de agent replay sobre 78 turnos de una sesion real de agente de codigo mide llamadas identicas, herramientas identicas y similitud de argumentos, lo que confirma soporte practico de function calling.
+- Razonamiento multi-paso en agentes: contextos de 32K a 124K tokens en la prueba de agente, con 0 llamadas rotas tanto en RTN como en GPTQ.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de programación en local sobre Apple Silicon: el modelo puede ejecutarse con mlx-vlm o Splash en un Mac con Apple Silicon y mantener sesiones de agente de hasta 124K tokens de contexto, según el replay de 78 turnos documentado, lo que lo hace adecuado para tareas de edición de código con herramientas.
-- Automatización de tool calling en pipelines de CI/CD: la evaluación de replay muestra un 44% de llamadas idénticas a Q8_0 y un 83% de herramientas coincidentes, con cero llamadas rotas, lo que permite integrarlo en flujos donde el modelo debe invocar funciones con argumentos estructurados.
-- Procesamiento de documentos con imagen y texto: al conservar el vision tower del template, puede emplearse para tareas de image-text-to-text como descripción de capturas, extracción de información de figuras o respuesta a preguntas sobre imágenes, siempre que se cargue con mlx-vlm.
-- Chat conversacional de larga duración en escritorio: con 15 GB de pesos y soporte de contexto largo, es viable mantener conversaciones multi-turno en un Mac de gama alta sin conexión a servicios externos.
-- Evaluación comparativa de métodos de cuantización: el repositorio incluye métricas de KLD, flips y perplejidad frente a bf16 y frente a RTN, por lo que sirve como referencia para investigar el impacto de GPTQ en formatos affine de MLX.
-- Despliegue en aplicaciones macOS nativas mediante Basalt: la model card ofrece un botón de ejecución y el comando `basalt serve --model goodmai/Qwen3.8-27B-GPTQ-4bit --rest`, orientado a integrar el modelo en apps Swift sin Python.
-- Prototipado de agentes con contexto largo en investigación: el replay con contextos de 32K a 124K tokens permite estudiar el comportamiento de agentes con ventanas extensas en hardware de consumo.
+- Agente de codigo en local sobre Apple Silicon: el modelo mantiene el 83 % de herramientas identicas y 0.92 de similitud de argumentos frente a Q8_0 en turnos de 32K a 124K, por lo que sirve para sesiones de edicion asistida con contexto largo ejecutadas enteramente en un Mac.
+- Asistente conversacional multimodal en escritorio: al conservar la torre de vision, puede responder preguntas sobre imagenes y mantener conversaciones multi-turno en una app nativa macOS mediante Basalt o Splash, sin Python.
+- Sustitucion directa de un checkpoint 4-bit RTN en produccion: al compartir tensores, formas, dtypes y config con mlx-community/Qwen3.8-27B-4bit, se puede cambiar el repo id sin tocar codigo ni pipeline, obteniendo menor KLD y menos flips.
+- Evaluacion de calidad de cuantizacion: util como referencia para comparar estrategias GPTQ frente a RTN en un mismo runtime, con metricas reproducibles de KLD, flips y perplexidad sobre wiki y chat.
+- Prototipado de pipelines image-text-to-text en MLX: integrable en mlx-vlm para tareas de captioning, VQA o extraccion de informacion de documentos, con un coste de 15 GB de pesos.
+- Despliegue de bajo consumo en estaciones de trabajo Apple: con velocidad identica al checkpoint de referencia (14,10 s de prefill por ventana de 2048 tokens y ~23 s por 127 ciclos de verificacion en M1 Pro), encaja en flujos interactivos donde no hay GPU dedicada.
+- Reproduccion de sesiones de agente con temperatura 0: la comparativa turno a turno contra Q8_0 permite auditar regresiones de comportamiento introducidas por la cuantizacion antes de promover un modelo a un pipeline autonomo.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles no son benchmarks estándar (MMLU, HumanEval, GSM8K), sino métricas de fidelidad de cuantización y de comportamiento de agente. Se reproducen a continuación tal como aparecen en la model card.
+Calidad frente a bf16 en torch (A100), con ambos checkpoints desquantizados al mismo modelo bf16. KLD = KL(bf16 || quant) de la distribucion del siguiente token; flips = top-1 distinto de bf16.
 
-Calidad frente a bf16 en torch (A100), con KLD, flips y perplejidad:
-
-| Texto | Modelo | KLD media | KLD mediana | KLD p99 | Flips | PPL |
+| Texto | Modelo | KLD medio | KLD mediana | KLD p99 | Flips | PPL |
 |---|---|---|---|---|---|---|
-| wiki | bf16 | - | - | - | - | 6,370 |
-| wiki | mlx-community/Qwen3.8-27B-4bit (RTN) | 0,0562 | 0,0230 | 0,440 | 9,57% | 6,486 |
-| wiki | este repo (GPTQ) | 0,0369 | 0,0122 | 0,315 | 7,37% | 6,475 |
-| chat | bf16 | - | - | - | - | 8,692 |
-| chat | mlx-community/Qwen3.8-27B-4bit (RTN) | 0,1800 | 0,0312 | 3,233 | 13,13% | 8,109 |
-| chat | este repo (GPTQ) | 0,0975 | 0,0127 | 1,743 | 9,05% | 8,752 |
+| wiki | bf16 | - | - | - | - | 6.370 |
+| wiki | RTN (mlx-community) | 0.0562 | 0.0230 | 0.440 | 9.57 % | 6.486 |
+| wiki | este repo (GPTQ) | 0.0369 | 0.0122 | 0.315 | 7.37 % | 6.475 |
+| chat | bf16 | - | - | - | - | 8.692 |
+| chat | RTN (mlx-community) | 0.1800 | 0.0312 | 3.233 | 13.13 % | 8.109 |
+| chat | este repo (GPTQ) | 0.0975 | 0.0127 | 1.743 | 9.05 % | 8.752 |
 
-Calidad en Splash (teacher-logits, int8 KV, M1 Pro):
+Calidad medida con Splash (teacher-logits, KV int8, M1 Pro), logits del propio motor frente a log-probs bf16, cada 8 filas puntuadas, KL sobre el top-512 bf16 mas cota para el resto (dentro del 2 % del KL de vocab completo).
 
-| Texto | Modelo | KLD media | KLD mediana | KLD p99 | Flips | PPL |
+| Texto | Modelo | KLD medio | KLD mediana | KLD p99 | Flips | PPL |
 |---|---|---|---|---|---|---|
-| wiki | bf16 | - | - | - | - | 6,364 |
-| wiki | mlx-community/Qwen3.8-27B-4bit (RTN) | 0,0562 | 0,0221 | 0,469 | 9,58% | 6,479 |
-| wiki | este repo (GPTQ) | 0,0399 | 0,0119 | 0,326 | 7,49% | 6,458 |
-| chat | bf16 | - | - | - | - | 8,717 |
-| chat | mlx-community/Qwen3.8-27B-4bit (RTN) | 0,1906 | 0,0327 | 2,724 | 13,13% | 8,141 |
-| chat | este repo (GPTQ) | 0,1002 | 0,0128 | 1,577 | 9,05% | 8,706 |
+| wiki | bf16 | - | - | - | - | 6.364 |
+| wiki | RTN (mlx-community) | 0.0562 | 0.0221 | 0.469 | 9.58 % | 6.479 |
+| wiki | este repo (GPTQ) | 0.0399 | 0.0119 | 0.326 | 7.49 % | 6.458 |
+| chat | bf16 | - | - | - | - | 8.717 |
+| chat | RTN (mlx-community) | 0.1906 | 0.0327 | 2.724 | 13.13 % | 8.141 |
+| chat | este repo (GPTQ) | 0.1002 | 0.0128 | 1.577 | 9.05 % | 8.706 |
 
-Replay de agente (78 turnos, contexto de 32K a 124K, temperatura 0, Splash 1.4.0-m1 en M2 Max, comparado contra Q8_0):
+Agent replay independiente (78 turnos de una sesion real de agente de codigo, contexto 32K-124K, temperatura 0, Splash 1.4.0-m1 en M2 Max, comparado por turno contra Q8_0):
 
-| Modelo | Mismas llamadas | Mismas herramientas | Similitud de argumentos | Llamadas rotas |
+| Modelo | Llamadas identicas | Herramientas identicas | Similitud de argumentos | Llamadas rotas |
 |---|---|---|---|---|
-| mlx-community/Qwen3.8-27B-4bit (RTN) | 31% | 79% | 0,88 | 0 |
-| este repo (GPTQ) | 44% | 83% | 0,92 | 0 |
+| RTN (mlx-community) | 31 % | 79 % | 0.88 | 0 |
+| este repo (GPTQ) | 44 % | 83 % | 0.92 | 0 |
 
-Velocidad en Splash: 14,10 s de prefill por ventana de 2048 tokens para ambos modelos, y 23,00 s frente a 23,05 s para 127 ciclos de verificación. El autor señala que 78 turnos es una muestra pequeña y que Q8_0 contra sí mismo da un 82% de mismas llamadas como referencia de escala.
+Referencia de escala: Q8_0 contra si mismo da 82 % de llamadas identicas. El autor advierte que 78 turnos es una muestra pequena. La velocidad en Splash es identica a la plantilla: 14,10 s de prefill por ventana de 2048 tokens en ambos, y 23,00 s frente a 23,05 s por 127 ciclos de verificacion. La PPL aislada es una mala medida de cercania en este caso: el checkpoint RTN tiene menor PPL de chat que el propio bf16.
 
 ## Requisitos de hardware
 
-- Huella de pesos: 16,1 GB de repositorio; aproximadamente 15 GB de pesos cuantizados según la model card.
-- VRAM/unified memory estimada: no se publica una cifra oficial de memoria de inferencia; por el tamaño de pesos, se requiere al menos el espacio de los 15 GB más overhead de KV cache y activaciones. Con KV cache en int8, la model card menciona pruebas en M1 Pro y M2 Max.
-- GPU recomendadas: el formato es MLX, por lo que el hardware objetivo es Apple Silicon (M1 Pro, M2 Max y superiores según las pruebas citadas). Para GPUs NVIDIA no se proporcionan instrucciones ni requisitos; la comparación en A100 se hizo solo para evaluar la dequantización en torch.
-- Cabe en GPU de consumo: sí, en equipos Apple Silicon con memoria unificada suficiente; no se documenta compatibilidad con GPUs de consumo NVIDIA en esta ficha.
-- Opciones de despliegue: mlx-vlm (`python -m mlx_vlm.generate`), mlx-lm, Splash y Basalt (`basalt serve --model goodmai/Qwen3.8-27B-GPTQ-4bit --rest`).
-- Latencia y throughput: en Splash, 14,10 s de prefill por ventana de 2048 tokens y 23,00 s para 127 ciclos de verificación; la velocidad es igual a la del template RTN.
+- VRAM/ memoria unificada estimada: ~15 GB de pesos en 4 bits, mas overhead de KV cache (int8 en las pruebas de Splash) y estados de inferencia; el repo ocupa 16,1 GB en disco.
+- Plataforma objetivo: Apple Silicon con MLX (mlx-vlm, mlx-lm, Splash, Basalt v0.11.0). Las pruebas reportadas se ejecutaron en M1 Pro y M2 Max.
+- GPU CUDA: no es el destino de este checkpoint; la etiqueta GPTQ hace referencia al algoritmo de cuantizacion, no a un kernel CUDA. Para A100/H100 habria que usar el modelo base o una cuantizacion compatible con vLLM/TGI.
+- Cabe en GPU de consumo Apple con memoria unificada de 16 GB o superior; no se documenta soporte para RTX 4090 ni otras GPU discretas en la informacion disponible.
+- Opciones de despliegue: mlx-vlm (`python -m mlx_vlm.generate`), mlx-lm, Splash, Basalt (`basalt serve --model goodmai/Qwen3.8-27B-GPTQ-4bit --rest`). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: en Splash sobre M1 Pro, 14,10 s de prefill por ventana de 2048 tokens y ~23 s por 127 ciclos de verificacion, identico al checkpoint RTN de referencia. No se dispone de tokens/s absolutos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| goodmai/Qwen3.8-27B-GPTQ-4bit (este) | 27,36B | no disponible | MLX affine 4-bit con GPTQ | Apache 2.0 | Hugging Face, 0 descargas |
-| mlx-community/Qwen3.8-27B-4bit (RTN) | 27,36B (mismo base) | no disponible | MLX affine 4-bit RTN | Apache 2.0 | Hugging Face, template de referencia |
-| Qwen/Qwen3.8-27B (bf16) | 27,36B | no disponible | bf16 | Apache 2.0 | Hugging Face, modelo base |
-| unsloth/Qwen3.8-27B-GGUF | 27,36B (mismo base) | no disponible | GGUF | Apache 2.0 | Hugging Face, mencionado en la model card |
-
-La comparativa se limita a variantes del mismo modelo base, ya que la información proporcionada no incluye modelos de otros desarrolladores con los que contrastar. Frente a la variante RTN, este repositorio reduce la KLD media de 0,0562 a 0,0369 en wiki y de 0,1800 a 0,0975 en chat (torch, A100), y mejora las mismas llamadas en el replay de agente del 31% al 44%. Frente a bf16, mantiene la misma arquitectura y licencia, con menor huella de memoria.
+| Modelo | Parametros | Contexto | Cuantizacion | KLD wiki (medio) | Flips chat | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| goodmai/Qwen3.8-27B-GPTQ-4bit | 27,36 B | no disponible | 4-bit GPTQ (MLX affine, g64) | 0.0369 | 9.05 % | Apache 2.0 | Hugging Face, MLX |
+| mlx-community/Qwen3.8-27B-4bit | 27,36 B | no disponible | 4-bit RTN (MLX affine, g64) | 0.0562 | 13.13 % | Apache 2.0 | Hugging Face, MLX |
+| Qwen/Qwen3.8-27B (bf16) | 27,36 B | no disponible | bf16 | referencia | referencia | Apache 2.0 | Hugging Face |
+| Q8_0 (referencia del agent replay) | 27,36 B | no disponible | 8-bit | no disponible | no disponible | no disponible | usada como baseline en la prueba de agente |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la información proporcionada; los sesgos del modelo base no se detallan en esta model card.
-- Riesgo de alucinación: no cuantificado en la información disponible; las métricas publicadas miden fidelidad respecto a bf16, no veracidad factual.
-- Limitaciones de contexto o idioma: la longitud de contexto no se especifica y los idiomas soportados no están disponibles. El replay de agente cubre contextos de 32K a 124K, pero no se declara el máximo oficial.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen/Qwen3.8-27B, que no se detalla aquí.
-- Caveat de producción: el modelo está empaquetado para MLX y depende de mlx-vlm, mlx-lm, Splash o Basalt; no es directamente desplegable en vLLM, TGI o llama.cpp sin conversión adicional.
-- Caveat de evaluación: la comparación de calidad se hizo con 30 fragmentos de 2048 tokens por texto y el replay de agente con solo 78 turnos, muestra que el propio autor califica de pequeña.
-- Caveat de perplejidad: el checkpoint RTN tiene menor perplejidad de chat que bf16, por lo que la perplejidad aislada no es una buena medida de fidelidad; deben mirarse KLD y flips.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta, lo que implica poca validación comunitaria independiente más allá del replay citado.
+- Solo ejecutable en el ecosistema MLX (Apple Silicon). Aunque la etiqueta diga GPTQ, no es un checkpoint para vLLM, TGI ni llama.cpp en CUDA.
+- El proceso de cuantizacion introduce divergencia respecto a bf16: 7,37 % de flips top-1 en wiki y 9,05 % en chat con torch; en Splash, 7,49 % y 9,05 %. No es equivalente al modelo original.
+- La calibracion de chat procede de UltraChat train, muy proxima al conjunto de test de chat usado en la evaluacion, por lo que las metricas en chat pueden estar optimistas; wiki es dominio fuera de distribucion y mas representativo.
+- La PPL no es fiable como medida de fidelidad: el checkpoint RTN presenta menor PPL de chat que bf16, mientras su KLD es peor.
+- El agent replay se basa en 78 turnos, muestra pequena segun el propio autor; no debe extrapolarse a todos los flujos de agente.
+- No se documentan sesgos conocidos, idiomas soportados ni longitud de contexto en la informacion proporcionada; deben consultarse en la model card del modelo base Qwen/Qwen3.8-27B.
+- Riesgo de alucinacion inherente al modelo base; la cuantizacion puede amplificarlo en colas de distribucion (KLD p99 de 1,577 en chat con Splash frente a valores mucho menores en mediana).
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar los terminos del modelo base y de los datos de calibracion (UltraChat, calibration_v5) antes de desplegar en produccion.
+- El repo tiene 198 descargas y 0 likes en el momento de la consulta; es una publicacion de terceros, no oficial de Qwen ni de mlx-community, lo que reduce la garantia de mantenimiento.
+- La model card incluye enlaces a herramientas de terceros (Basalt, Splash) y texto en ruso; no constituyen aval del modelo base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/goodmai/Qwen3.8-27B-GPTQ-4bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Template MLX RTN: https://huggingface.co/mlx-community/Qwen3.8-27B-4bit
-- Upstream de esta cuantización: https://huggingface.co/mlx-community/Qwen3.8-27B-GPTQ-4bit
-- Cuantizador original: https://huggingface.co/sady4850
-- Basalt (GitHub): https://github.com/goodmai/basalt
-- Basalt (demo): https://goodmai-run-with-basalt.hf.space/?model=goodmai%2FQwen3.8-27B-GPTQ-4bit&role=chat
-- Splash (GitHub): https://github.com/paperniuk/splash
-- Discusión de Splash con el replay de agente: https://github.com/paperniuk/splash/discussions/34#discussioncomment-19226461
-- Perfil del autor del replay: https://github.com/ghisguth
-- Variante GGUF mencionada: https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
+- Checkpoint de referencia (plantilla RTN): https://huggingface.co/mlx-community/Qwen3.8-27B-4bit
+- Checkpoint upstream citado en la model card: https://huggingface.co/mlx-community/Qwen3.8-27B-GPTQ-4bit
+- Perfil del cuantizador: https://huggingface.co/sady4850
+- Basalt (releases v0.11.0): https://github.com/goodmai/basalt/releases/tag/v0.11.0
+- Basalt (web): https://bas-alt.vercel.app
+- Basalt (demo estatica): https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2FQwen3.8-27B-GPTQ-4bit&role=chat
+- Splash (repositorio): https://github.com/paperniuk/splash
+- Splash discussion #34 (agent replay): https://github.com/paperniuk/splash/discussions/34#discussioncomment-19226461

@@ -2,46 +2,49 @@
 
 ## Resumen
 
-`naymyomhan/voxcpm2-acoustic-q8-gguf` es un artefacto de pesos publicado en Hugging Face por el usuario naymyomhan bajo licencia Apache 2.0. Por el identificador se deduce que se trata de una cuantizacion en formato GGUF a 8 bits (sufijo `q8`) de un componente "acoustic" (probablemente el modelado acustico de un sistema de sintesis de voz) asociado a un modelo denominado "VoxCPM2". La model card publicada no contiene mas informacion que la linea de licencia, por lo que no hay datos verificables sobre arquitectura, tamano, contexto ni proceso de entrenamiento.
+VoxCPM2 Acoustic Q8 GGUF es una redistribución cuantizada del componente acústico del modelo de síntesis de voz OpenBMB VoxCPM2, publicada por el usuario naymyomhan. No se trata de un modelo nuevo ni reentrenado: es la mitad acústica del pipeline original convertida a formato GGUF y reducida de precisión (F16 a Q8_0) en determinadas capas para facilitar su ejecución en dispositivos móviles. El repositorio contiene 912.440.644 parámetros en safetensors y ocupa 1,3 GB.
 
-El repositorio no registra descargas ni interacciones en el momento de la consulta y fue creado y actualizado en la misma fecha (2026-11-18), lo que sugiere una publicacion reciente y sin validacion por parte de la comunidad. No se ha publicado informacion sobre el pipeline, los idiomas soportados ni los formatos de pesos mas alla del propio GGUF implicito en el nombre.
+El modelo resuelve el problema de desplegar síntesis de voz con clonación de voz en hardware limitado, como teléfonos Android de gama media. Para ello, el autor mantiene las capas LocDiT, AudioVAE, normas y sesgos en F16/F32, y solo cuantiza a Q8_0 los pesos lineales de ResidualLM y LocEnc, reduciendo el tamaño de 1,8 GB a 1,2 GB. Esta decisión se justifica porque, según la model card, en un Dimensity 7200 las matmuls Q8_0 de LocDiT resultaban más lentas que F16.
 
-La relevancia de esta ficha es, por tanto, limitada: se trata de un artefacto derivado de un modelo base no documentado en la informacion disponible, y cualquier evaluacion practica requeriria inspeccionar directamente los ficheros del repositorio y el modelo original de VoxCPM2. Se recomienda precaucion antes de integrarlo en produccion.
+Es relevante ahora porque forma parte de un ecosistema de inferencia TTS on-device basado en `llama.cpp-omni`, que combina este componente acústico con un BaseLM cuantizado independiente (`VoxCPM2-BaseLM-Q4_K_M.gguf`). La licencia Apache-2.0 permite redistribución y uso comercial, aunque la información disponible sobre idiomas, benchmarks y arquitectura interna es muy limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Componente acústico de VoxCPM2 (ResidualLM, LocEnc, LocDiT, AudioVAE); arquitectura completa no detallada en la información disponible |
+| Parametros totales | 912.440.644 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8 (GGUF, segun el nombre del repositorio) |
+| Tipos de cuantizacion | Q8_0 en pesos lineales de ResidualLM y LocEnc; F16/F32 en LocDiT, AudioVAE, normas y sesgos |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (fichero `VoxCPM2-Acoustic-Q8.gguf`); repo con safetensors de 912M parámetros |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base ni sobre el proceso de entrenamiento en la model card disponible. El nombre del repositorio sugiere que se trata de un componente acustico (probablemente un decoder o vocoder dentro de un sistema TTS) cuantizado a 8 bits en formato GGUF, pero no hay datos verificables sobre el numero de parametros, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas concretas.
+La información disponible no describe la arquitectura completa de VoxCPM2 ni su proceso de entrenamiento. Lo que sí se detalla es la composición del componente acústico redistribuido: incluye módulos denominados ResidualLM, LocEnc, LocDiT y AudioVAE. La cuantización aplicada afecta únicamente a los pesos lineales de ResidualLM y LocEnc, que pasan de F16 a Q8_0, mientras que LocDiT, AudioVAE, las normas y los sesgos se mantienen en F16 o F32.
 
-Tampoco se documenta el procedimiento de cuantizacion aplicado (herramienta utilizada, calibracion, perdida de calidad respecto al modelo original) ni la relacion exacta con el modelo VoxCPM2 de referencia.
+No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO u otras etapas de alineación. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal. El modelo base es `openbmb/VoxCPM2`, y la conversión a GGUF original corresponde a tc-mb (MiniCPM-V-Apps). El autor indica explícitamente que no es un modelo nuevo ni reentrenado, sino solo un cambio de precisión de almacenamiento en algunos pesos.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- Por el nombre del repositorio, se infiere un uso orientado a modelado acustico dentro de un pipeline de sintesis de voz, pero esta inferencia no esta confirmada por el autor.
-- No hay informacion sobre soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
-- No hay informacion sobre modos especiales (thinking mode, vision, audio) mas alla de la posible naturaleza acustica del componente.
+- Síntesis de voz (text-to-speech) como componente acústico de un pipeline TTS.
+- Clonación de voz, según las etiquetas del repositorio (`voice-cloning`).
+- Ejecución on-device en dispositivos móviles, gracias a la reducción de tamaño y a la cuantización selectiva.
+- Integración con el runtime `llama.cpp-omni` para VoxCPM2, junto con el BaseLM cuantizado `VoxCPM2-BaseLM-Q4_K_M.gguf`.
+- Capacidades multilingües: no disponible.
+- Tool calling, function calling, agentes o razonamiento multi-paso: no disponible (no es un modelo de propósito general).
+- Vision, audio de entrada o thinking mode: no disponible.
 
 ## Casos de uso
 
-- Sintesis de voz en local: si el artefacto corresponde efectivamente a un componente acustico de un sistema TTS, podria emplearse en pipelines de generacion de voz que requieran ejecucion en CPU o GPU de gama baja gracias a la cuantizacion Q8 en GGUF. No obstante, la falta de documentacion impide confirmar esta aplicacion.
-- Prototipado e investigacion: util para quien quiera experimentar con el modelo VoxCPM2 en entornos con recursos limitados, siempre que se localice y valide el modelo base correspondiente.
-- Despliegue en entornos con restricciones de memoria: el formato GGUF Q8 reduce el espacio en disco y RAM/VRAM frente a pesos en precision completa, lo que facilitaria su uso en dispositivos de borde, aunque sin datos de rendimiento no puede confirmarse.
-- Integracion en herramientas compatibles con GGUF: el formato permitiria, en teoria, cargar el modelo en runners como llama.cpp u Ollama si la arquitectura subyacente es compatible, algo que no se ha verificado.
-- Evaluacion comparativa de cuantizaciones: el artefacto puede servir para medir la degradacion de calidad de un Q8 frente al modelo original en tareas acusticas, si se dispone del modelo de referencia.
-- Reproduccion de experimentos de la comunidad: dado que el repositorio no tiene descargas ni validacion, un uso realista seria la inspeccion y prueba por parte de investigadores que quieran verificar la fidelidad del artefacto respecto al modelo base.
+- Síntesis de voz en aplicaciones Android: el componente acústico Q8 se puede integrar en apps móviles mediante el runtime `llama.cpp-omni`, reduciendo el peso en almacenamiento frente a la variante F16 (1,2 GB frente a 1,8 GB).
+- Lectores de pantalla y accesibilidad: generación de voz natural en el propio dispositivo, sin depender de servicios en la nube, útil para usuarios con discapacidad visual.
+- Asistentes de voz offline: combinado con el BaseLM cuantizado, permite construir asistentes que funcionan sin conexión en teléfonos de gama media.
+- Clonación de voz para personalización: creación de voces sintéticas a partir de muestras, según la etiqueta `voice-cloning`, en aplicaciones de contenido o prototipado.
+- Pruebas de concepto de TTS en dispositivos con recursos limitados: el autor documenta su funcionamiento en un Dimensity 7200, lo que sirve como referencia para validar despliegues en hardware similar.
+- Investigación en cuantización de modelos de audio: el repositorio ejemplifica una estrategia de cuantización selectiva (Q8_0 solo en ciertas capas) y su impacto en latencia según el hardware.
 
 ## Benchmarks y rendimiento
 
@@ -49,27 +52,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamano del modelo base, que no se ha documentado).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el formato GGUF sugiere compatibilidad potencial con llama.cpp y derivados (Ollama, LM Studio, koboldcpp), pero no se ha confirmado que la arquitectura sea soportada por dichos runners.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; el fichero GGUF ocupa 1,2 GB, por lo que se requiere al menos esa cantidad de memoria, más la del BaseLM acompañante.
+- GPU recomendadas: no disponible. El autor valida el modelo en un SoC móvil MediaTek Dimensity 7200 (CPU/GPU integrada), no en GPUs de escritorio.
+- Cabe en GPU de consumo: previsiblemente sí por tamaño (1,2 GB el componente acústico), pero no hay datos publicados de ejecución en GPUs concretas como RTX 4090, A100 o H100.
+- Opciones de despliegue: runtime `llama.cpp-omni` para VoxCPM2, junto con `VoxCPM2-BaseLM-Q4_K_M.gguf` de tc-mb/MiniCPM-V-Apps-gguf. No se documentan vLLM, TGI, Ollama ni otras opciones.
+- Latencia y throughput: no disponible. Solo se indica cualitativamente que en un Dimensity 7200 las matmuls Q8_0 de LocDiT eran más lentas que F16, motivo por el que se mantuvo en F16.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria, y el modelo base VoxCPM2 no esta documentado en la ficha.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| naymyomhan/voxcpm2-acoustic-q8-gguf | 912.440.644 | no disponible | GGUF | Apache-2.0 | Componente acústico cuantizado, 1,2 GB |
+| VoxCPM2-Acoustic-F16.gguf (original) | no disponible | no disponible | GGUF | Apache-2.0 | 1,8 GB, misma funcionalidad sin cuantizar |
+| openbmb/VoxCPM2 (modelo base) | no disponible | no disponible | no disponible | Apache-2.0 | Modelo completo original |
+
+No se dispone de datos de rendimiento comparado con otras alternativas TTS en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene mas que la declaracion de licencia, por lo que no hay garantias documentadas sobre el comportamiento del modelo.
-- El repositorio no registra descargas ni likes, lo que impide contrastar su calidad o funcionamiento con la comunidad.
-- Al ser una cuantizacion Q8, es esperable una cierta degradacion respecto al modelo original, aunque no se ha cuantificado.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni limitaciones de contexto o idioma.
-- La licencia Apache 2.0 permite uso comercial, pero al no estar claro el modelo base ni sus terminos, conviene verificar la licencia del modelo original antes de un uso en produccion.
-- No se ha confirmado la integridad ni la procedencia de los pesos; se recomienda inspeccionar los ficheros y comparar con el modelo de referencia antes de desplegarlo.
+- No es un modelo autónomo: requiere el BaseLM `VoxCPM2-BaseLM-Q4_K_M.gguf` y el runtime `llama.cpp-omni` para funcionar.
+- La cuantización Q8_0 puede introducir degradación en la calidad de la voz respecto a la variante F16; no se documenta una evaluación objetiva de dicha degradación.
+- Idiomas soportados no disponibles: no se puede confirmar cobertura multilingüe.
+- Riesgo de alucinación y sesgos: no documentados; en TTS, los riesgos típicos incluyen artefactos de pronunciación y sesgos en las voces clonadas.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero se debe conservar la atribución a OpenBMB y respetar las condiciones de la licencia original.
+- El rendimiento depende fuertemente del hardware: el autor reporta que Q8_0 fue más lento que F16 en LocDiT en un Dimensity 7200, por lo que la configuración óptima puede variar según el dispositivo.
+- Información muy escasa sobre arquitectura, entrenamiento y benchmarks; no se recomienda su uso en producción sin validación propia.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/naymyomhan/voxcpm2-acoustic-q8-gguf
-- Modelo base VoxCPM2: no disponible en la informacion proporcionada.
-- Paper, blog o repositorio del autor: no disponible.
+- Repositorio Hugging Face: https://huggingface.co/naymyomhan/voxcpm2-acoustic-q8-gguf
+- Modelo base: https://huggingface.co/openbmb/VoxCPM2
+- BaseLM cuantizado: https://huggingface.co/tc-mb/MiniCPM-V-Apps-gguf

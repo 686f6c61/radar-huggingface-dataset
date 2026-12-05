@@ -2,49 +2,51 @@
 
 ## Resumen
 
-`eakonn705/short-gemma4-e2b` es un modelo de lenguaje publicado en Hugging Face por el usuario eakonn705 bajo licencia Apache 2.0. Por el identificador y el tamaño declarado (4.647.450.147 parámetros en safetensors), se trata de una variante o derivado de la familia Gemma, presumiblemente una versión "E2B" (effective 2B, es decir, un modelo con aproximadamente 2.000 millones de parámetros activos) del supuesto Gemma 4. El sufijo "short" sugiere un ajuste orientado a respuestas breves o a un contexto reducido, aunque la model card no aporta ninguna explicación al respecto.
+short-gemma4-e2b es un ajuste fino mediante LoRA del modelo llm-jp-3-3.7b-instruct3, desarrollado por el usuario eakonn705 y publicado en Hugging Face. A pesar del nombre, el modelo no deriva de la familia Gemma: su modelo base real es el LLM japonés llm-jp-3-3.7b-instruct3, con 3.782.913.024 parámetros. El objetivo declarado es responder en japonés coloquial y con respuestas breves, entrenado sobre el dataset short_ja_dataset (publicado por separado por el mismo autor).
 
-El repositorio incluye pesos en formato GGUF, lo que indica que está pensado para inferencia eficiente en CPU o GPU de gama media mediante llama.cpp y herramientas compatibles (Ollama, LM Studio, etc.). El tag `endpoints_compatible` sugiere que puede desplegarse a través de la infraestructura de Inference Endpoints de Hugging Face, y el tag `conversational` indica que está ajustado para diálogo.
+El modelo se distribuye en formato GGUF y está etiquetado como compatible con endpoints, lo que facilita su despliegue en entornos de inferencia ligeros. La model card es extremadamente escueta y está redactada íntegramente en japonés; no incluye detalles sobre la composición del dataset, hiperparámetros de entrenamiento ni resultados de evaluación.
 
-La información disponible es extremadamente limitada: la model card solo contiene la declaración de licencia, sin sección de arquitectura, datos de entrenamiento, benchmarks ni instrucciones de uso. Además, el modelo no registra descargas ni likes en el momento de la consulta, y su fecha de creación (2026-11-22) es posterior a la de la mayoría de modelos de referencia, lo que dificulta situarlo con precisión dentro del ecosistema. Todo lo que sigue se basa exclusivamente en los metadatos del repositorio y en inferencias razonables a partir del nombre y el tamaño; cualquier dato no confirmado se marca como "no disponible".
+La relevancia de este modelo es acotada: se trata de un experimento de ajuste de estilo (registro coloquial y concisión) sobre un modelo base japonés de 3.7B, con una licencia permisiva Apache 2.0 y un volumen de descargas bajo (287 en el momento de la consulta). Es útil como referencia para quienes quieran replicar ajustes de estilo con LoRA sobre llm-jp-3, no como un modelo generalista de propósito amplio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer decoder-only de la familia Gemma) |
-| Parametros totales | 4.647.450.147 |
-| Parametros activos | no disponible (el sufijo "E2B" sugiere ~2B activos, sin confirmar) |
+| Arquitectura | Transformer decoder-only (heredada de llm-jp-3-3.7b-instruct3); adaptadores LoRA fusionados o aplicados sobre el base |
+| Parametros totales | 3.782.913.024 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo contiene GGUF; se desconoce qué niveles exactos) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | GGUF (el repo contiene pesos en formato GGUF; no se detallan los niveles de cuantizacion disponibles) |
+| Idiomas soportados | japonés (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (tamaño del repo: 5,0 GB) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna del modelo en la model card ni en los metadatos del repositorio. El nombre "gemma4" apunta a un derivado de la familia Gemma de Google DeepMind, y el sufijo "E2B" es consistente con una arquitectura de mezcla de expertos (MoE) con aproximadamente 2.000 millones de parámetros activos sobre un total de 4.647 millones, pero esta interpretación no está confirmada por el autor. El tamaño del repositorio (5,0 GB) es coherente con pesos cuantizados en GGUF de un modelo de ~4,6B parámetros, lo que sugiere que el repositorio contiene una o varias cuantizaciones y no los pesos en precisión completa.
+El modelo hereda la arquitectura del base llm-jp-3-3.7b-instruct3, un transformer decoder-only de 3.7B parámetros desarrollado por el consorcio LLM-jp. Sobre ese base se aplicó un ajuste fino con LoRA orientado a modificar el estilo de respuesta: respuestas cortas, en registro coloquial japonés. El dataset de entrenamiento es short_ja_dataset, publicado aparte por el mismo autor, aunque la model card no especifica su tamaño, composición ni proceso de construcción.
 
-Tampoco hay información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF, DPO o ajuste supervisado. El tag `conversational` indica que el modelo fue ajustado para diálogo, y el prefijo "short" podría referirse a un ajuste para respuestas concisas o a una ventana de contexto reducida, pero no hay evidencia que lo confirme. Cualquier afirmación sobre innovaciones técnicas (atención lineal, decodificación especulativa, etc.) sería especulativa y no se incluye.
+No se documentan en la información disponible el número de tokens de entrenamiento, la composición del corpus, ni si hubo fases de RLHF o DPO. Tampoco se detalla si los adaptadores LoRA se fusionaron en los pesos finales o se mantienen separados. La model card recomienda explícitamente desactivar el modo de razonamiento (Reasoning Off) durante la inferencia, lo que sugiere que el base incorpora algún mecanismo de razonamiento extendido que el ajuste de estilo no elimina y que conviene desactivar para obtener el comportamiento conciso deseado.
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag `conversational` indica que el modelo está orientado a diálogo multi-turno, aunque no se especifican detalles sobre la calidad o el formato esperado.
-- Razonamiento y código: no disponible; no hay información que confirme capacidades específicas de razonamiento, matemáticas o programación.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; el campo de idiomas del repositorio está vacío.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Formato GGUF: implica compatibilidad con motores de inferencia como llama.cpp, lo que facilita su despliegue en entornos con recursos limitados.
+- Generación de texto conversacional en japonés con estilo coloquial y respuestas breves.
+- Explicaciones simplificadas de conceptos complejos (el ejemplo de la model card muestra una explicación divulgativa sobre las causas de los conflictos humanos).
+- Conversación multi-turno (etiqueta conversational en Hugging Face).
+- Inferencia compatible con endpoints (etiqueta endpoints_compatible).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
+- No se documenta capacidad de visión, audio ni otras modalidades.
+- Capacidad multilingüe: solo se declara japonés; el comportamiento en otros idiomas no está documentado.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo: al estar distribuido en GGUF, el modelo puede ejecutarse con llama.cpp u Ollama en equipos sin GPU dedicada, lo que lo hace adecuado para prototipado rápido y pruebas offline.
-- Chatbot de asistencia en entornos con recursos limitados: su tamaño (4,6B parámetros, ~5 GB en el repo) permite servirlo en una única GPU de gama media o incluso en CPU, lo que encaja en escenarios de atención al cliente con presupuesto de infraestructura ajustado.
-- Experimentación académica: al ser Apache 2.0, puede usarse como base para investigación en ajuste fino y evaluación de modelos pequeños sin restricciones de licencia.
-- Integración en pipelines de Hugging Face Inference Endpoints: el tag `endpoints_compatible` sugiere que puede desplegarse como endpoint gestionado para aplicaciones de chat.
-- Generación de respuestas breves: si el sufijo "short" implica un ajuste para concisión, podría emplearse en resúmenes de una línea, respuestas de FAQ o clasificación con formato de texto corto, aunque esto no está confirmado.
-- Base para cuantización y optimización: al ser un modelo pequeño con pesos GGUF, es un candidato razonable para experimentos de cuantización a 4 bits y evaluación de degradación de calidad en hardware consumer.
+- Asistentes conversacionales en japonés coloquial: el ajuste LoRA está específicamente orientado a producir respuestas breves y naturales en registro oral, adecuado para chatbots de atención al usuario japonés que requieran un tono cercano.
+- Divulgación simplificada para público no técnico: el modelo está entrenado para explicar temas complejos en términos sencillos, útil en aplicaciones educativas o de orientación al ciudadano en japonés.
+- Prototipado rápido de productos conversacionales en japonés: al distribuirse en GGUF y con licencia Apache 2.0, permite montar demos locales sin coste de licencia.
+- Generación de respuestas cortas para interfaces con límite de caracteres: su sesgo hacia la concisión encaja en asistentes de voz, SMS o notificaciones donde la brevedad es requisito.
+- Ajuste de estilo sobre modelos japoneses pequeños: sirve como caso de referencia para equipos que quieran replicar la técnica LoRA de cambio de registro sobre llm-jp-3.
+- Inferencia en hardware modesto: con 3.7B parámetros y pesos GGUF, es desplegable en GPU de consumo y en CPU, adecuado para entornos con recursos limitados o despliegues en el borde.
+- Experimentación académica sobre estilos de respuesta: permite estudiar cómo el ajuste fino altera el registro sin cambiar el conocimiento factual del base.
 
 ## Benchmarks y rendimiento
 
@@ -52,31 +54,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en el tamaño del repo (5,0 GB en GGUF), una cuantización de 4 bits de un modelo de ~4,6B parámetros ocuparía aproximadamente 2,5-3 GB, y una de 8 bits en torno a 5 GB; estas cifras son estimaciones, no datos del autor.
-- GPU recomendadas: no disponible. Por tamaño, cabría esperar que funcione en GPUs consumer como RTX 3060 (12 GB), RTX 4060 Ti (16 GB) o RTX 4090 (24 GB) con cuantizaciones bajas, pero no hay confirmación.
-- ¿Cabe en GPU consumer? Probablemente sí en cuantizaciones de 4-8 bits, dado el tamaño del repositorio, aunque no hay datos oficiales.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y Hugging Face Inference Endpoints (por el tag `endpoints_compatible`). vLLM y TGI no están confirmados para este repositorio GGUF.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial; por el tamaño del modelo (3.78B parámetros) y el formato GGUF, una cuantización de 4 bits requeriría del orden de 2 a 3 GB de memoria, y una de 8 bits en torno a 4 GB, aunque estas cifras son estimaciones derivadas del tamaño y no datos publicados por el autor.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, el modelo es apto para GPU de consumo como RTX 3060, RTX 4060, RTX 4070 o RTX 4090 en cuantizaciones bajas, y para GPU de datacenter (A100, H100) sin problema.
+- Cabe en GPU de consumo: sí, previsiblemente en la mayoría de tarjetas con 8 GB o más de VRAM usando GGUF cuantizado.
+- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF; la etiqueta endpoints_compatible sugiere compatibilidad con infraestructura de endpoints de Hugging Face.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay información suficiente para establecer una comparativa fiable. El modelo se presenta como un derivado de la familia Gemma con ~4,6B parámetros totales, pero se desconocen contexto, rendimiento y datos de entrenamiento. A modo de referencia estructural, podría compararse con otros modelos pequeños de la familia Gemma o con alternativas de tamaño similar (por ejemplo, Qwen2.5-3B o Llama-3.2-3B), pero sin datos de benchmarks ni especificaciones confirmadas, cualquier comparación numérica sería inventada.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| short-gemma4-e2b (este modelo) | 3.78B | no disponible | ja | Apache 2.0 | GGUF | Ajuste LoRA de estilo coloquial breve |
+| llm-jp-3-3.7b-instruct3 (base) | 3.7B | no disponible | ja, en | Apache 2.0 | safetensors | Modelo base sin ajuste de estilo; incluye modo de razonamiento |
+| Modelos japoneses de ~3-4B de la familia llm-jp-3 | ~3.7B | no disponible | ja, en | Apache 2.0 | safetensors | Variantes instruct y base del mismo consorcio |
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Datos de rendimiento |
-|---|---|---|---|---|---|
-| eakonn705/short-gemma4-e2b | 4.647.450.147 | no disponible | Apache 2.0 | GGUF | no disponible |
-| Alternativas de ~3-5B | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Información insuficiente: la model card no documenta arquitectura, datos de entrenamiento, idiomas ni benchmarks, lo que impide evaluar su calidad antes de desplegarlo.
-- Riesgo de alucinación: no cuantificado; al no haber evaluación publicada, no puede descartarse un comportamiento deficiente en tareas de razonamiento o hechos verificables.
-- Sesgos conocidos: no disponible; no se ha documentado ninguna evaluación de sesgos.
-- Limitaciones de contexto e idioma: se desconocen la ventana de contexto y los idiomas soportados, por lo que no se recomienda asumir multilingüismo ni contextos largos.
-- Licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni documentación sobre el origen de los datos de entrenamiento, lo que puede plantear riesgos de compliance en producción.
-- Reputación del repositorio: cero descargas y cero likes en el momento de la consulta, sin pipeline declarado; conviene tratar el modelo como un artefacto no validado por la comunidad.
-- Fecha de creación futura: el timestamp del repositorio (2026-11-22) es posterior a la fecha habitual de referencia, lo que puede indicar un error de metadatos o un artefacto de prueba.
+- La model card es mínima: no documenta dataset de entrenamiento, hiperparámetros, evaluación ni sesgos conocidos.
+- Riesgo de alucinación inherente al modelo base de 3.7B; no se ha evaluado la tasa de errores factuales tras el ajuste.
+- El ajuste de estilo puede degradar capacidades del base (razonamiento, conocimiento factual) al haberse priorizado la brevedad y el registro coloquial.
+- La model card exige desactivar el modo de razonamiento (Reasoning Off); si no se hace, el comportamiento puede desviarse del estilo para el que fue entrenado.
+- Solo se declara soporte de japonés; el rendimiento en castellano u otros idiomas no está documentado y previsiblemente será deficiente.
+- El nombre del modelo induce a error: no guarda relación con la familia Gemma pese a llamarse short-gemma4-e2b.
+- Licencia Apache 2.0 permite uso comercial, pero al derivar de llm-jp-3 conviene verificar las condiciones del modelo base y del dataset short_ja_dataset.
+- Volumen de descargas y ausencia de likes indican escasa validación por parte de la comunidad; no hay evidencia de uso en producción.
+- Longitud de contexto no documentada: no es posible planificar aplicaciones con ventanas largas sin verificarla empíricamente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/eakonn705/short-gemma4-e2b
+- Modelo en Hugging Face: https://huggingface.co/eakonn705/short-gemma4-e2b
+- Modelo base: https://huggingface.co/llm-jp/llm-jp-3-3.7b-instruct3
+- Dataset de ajuste: https://huggingface.co/datasets/eakonn705/short_ja_dataset

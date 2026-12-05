@@ -2,118 +2,89 @@
 
 ## Resumen
 
-Sea-4B-Agentic es un ajuste fino (finetune) publicado por el usuario roskosmos19 sobre Qwen/Qwen3.5-4B-Base, un modelo causal multimodal de 4B parámetros con codificador de visión de la familia Qwen3.5. El repositorio contiene únicamente pesos en formato safetensors (9,3 GB, aproximadamente bf16) y la configuración de Transformers, con licencia Apache 2.0 y pipeline declarado `image-text-to-text`. Según los metadatos, el tensor total de parámetros es de 4.659.865.088 (unos 4,66B), coherente con la cifra de 4B que declara la familia.
+Sea-4B-Agentic es un modelo vision-lenguaje de aproximadamente 4.700 millones de parámetros publicado por el usuario roskosmos19 en Hugging Face. Se trata de un ajuste sobre Qwen/Qwen3.5-4B, el modelo multimodal de Alibaba con arquitectura híbrida de atención lineal y atención completa. El modelo se presenta bajo la etiqueta "system-one" y "agentic", orientado a producir decisiones rápidas, tipificadas y con estimación de confianza, así como a planificar y usar herramientas cuando la tarea requiere varios pasos.
 
-El nombre "Agentic" sugiere un ajuste orientado a uso agéntico, pero el autor no documenta el proceso de entrenamiento (datos, número de tokens, método de alineación, hiperparámetros) ni publica benchmarks propios del finetune. La model card del repositorio es una copia de la model card oficial de Qwen3.5-4B: describe el modelo base y sus resultados, no las modificaciones introducidas por este ajuste. Cualquier dato de arquitectura recogido aquí debe interpretarse, por tanto, como características heredadas del modelo base.
+La model card incluye una corrección explícita del 23 de noviembre de 2026 que resulta crítica para evaluar el modelo: los pesos son exactamente los de Qwen3.5-4B sin modificar, y el comportamiento diferencial proviene únicamente del system prompt por defecto y de la plantilla de chat. Es decir, no existe un entrenamiento adicional verificable sobre el checkpoint base. El repositorio también documenta una corrección previa del 13 de noviembre de 2026 en la que se sustituyeron config.json, tokenizer y preprocesador, que eran inconsistentes con los pesos, por versiones correctas.
 
-Su relevancia actual es limitada pero interesante como caso de estudio: se trata de un finetune muy reciente (creado el 17 de septiembre de 2026 según los metadatos), con 0 descargas y 1 like en el momento de la consulta, y con la peculiaridad de apoyarse en una arquitectura híbrida inusual (Gated DeltaNet + atención con compuertas) con 262.144 tokens de contexto nativo, algo poco habitual en modelos de menos de 5B parámetros.
+Por tanto, el interés práctico del modelo reside en el empaquetado: una configuración lista para usar con un prompt de sistema orientado a decisiones estructuradas, plantilla oficial de Qwen3.5 con soporte de herramientas, thinking e imágenes/vídeo, y licencia Apache 2.0. El contexto declarado es de 262.144 tokens y el vocabulario de 248.320 entradas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal híbrido con codificador de visión: Gated DeltaNet (atención lineal) + Gated Attention, según la model card del modelo base |
-| Parámetros totales | 4.659.865.088 (≈4,66B) según safetensors; la model card declara 4B |
-| Parámetros activos | No aplicable / no disponible: la model card del 4B no especifica configuración de expertos (la mención a MoE disperso aparece solo como característica genérica de la familia) |
-| Longitud de contexto | 262.144 tokens nativos, extensible hasta 1.010.000 tokens (model card del base) |
-| Tipos de cuantización | No disponible: el repositorio solo incluye safetensors (≈bf16). No se documentan GGUF, GPTQ, AWQ ni FP8 |
-| Idiomas soportados | No disponible para este finetune. La familia Qwen3.5 declara cobertura de 201 idiomas y dialectos |
+| Arquitectura | Qwen3_5ForConditionalGeneration (atencion lineal Gated DeltaNet + atencion completa, proporcion 3:1), con encoder de vision |
+| Parametros totales | 4.659.865.088 (~4,7B incluyendo encoder de vision; modelo de texto ~4B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16; no se documentan cuantizaciones oficiales) |
+| Idiomas soportados | en, de, zh, fr, es, it |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (tamaño de repositorio: 9,3 GB) |
-| Librería | transformers |
-| Pipeline | image-text-to-text |
-| Modelo base | Qwen/Qwen3.5-4B-Base |
-| Dimensión oculta | 2.560 |
-| Número de capas | 32 (8 × (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN))) |
-| Dimensión intermedia FFN | 9.216 |
-| Embedding de tokens | 248.320 (con padding), atado a la salida LM |
-| MTP | Entrenado con multi-steps (multi-token prediction) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura documentada corresponde al modelo base Qwen3.5-4B: un transformer causal con codificador de visión y fusión temprana de tokens multimodales. El bloque se repite 8 veces con un patrón de 4 capas: tres sub-bloques de Gated DeltaNet (atención lineal, 32 cabezas para V y 16 para QK, dimensión de cabeza 128) seguidos de un sub-bloque de Gated Attention (16 cabezas para Q, 4 para KV, dimensión de cabeza 256, RoPE de dimensión 64), cada uno con su FFN de dimensión intermedia 9.216. Es decir, solo 8 de las 32 capas usan atención clásica; las 24 restantes usan atención lineal con estado recurrente de tamaño constante. El modelo incorpora además predicción multi-token (MTP) entrenada con varios pasos. La familia declara entrenamiento RL a gran escala sobre entornos multiagente y una infraestructura de entrenamiento multimodal con eficiencia cercana al 100 % respecto a texto puro, aunque estos datos corresponden a los modelos Qwen3.5 oficiales, no a este finetune concreto.
+El modelo emplea la arquitectura Qwen3.5, que combina capas de atención lineal Gated DeltaNet con capas de atención completa en una proporción 3:1, más un encoder de vision para entrada de imagen y vídeo. Consta de 32 capas más una capa MTP (multi-token prediction), con un vocabulario de 248.320 tokens y precisión bfloat16. El pipeline declarado es image-text-to-text, por lo que acepta texto, imagen y vídeo como entrada y genera texto.
 
-No hay información disponible sobre el entrenamiento de Sea-4B-Agentic: se desconoce el dataset utilizado, el número de tokens de ajuste, si se empleó SFT, DPO, RLHF u otro método, y si se preservaron las capacidades multimodales del base. La model card no contiene ninguna sección específica del finetune, por lo que no es posible verificar qué se modificó respecto a Qwen3.5-4B-Base ni qué justifica la etiqueta "Agentic".
+No se documenta ningún proceso de entrenamiento adicional, RLHF, DPO ni composición de dataset por parte del autor. La corrección de la model card indica que los pesos son los de Qwen3.5-4B sin cambios y que el comportamiento "system-one" y "agentic" se obtiene exclusivamente mediante el system prompt por defecto y la plantilla de chat. La innovación efectiva del repositorio es de empaquetado: configuración coherente con los pesos, plantilla oficial de Qwen3.5 con soporte de herramientas, thinking e imágenes/vídeo, y generation_config.json que detiene la generación en el token de fin de turno. El autor advierte que se requiere una versión reciente de transformers con soporte de model_type qwen3_5.
 
 ## Capacidades
 
-Las siguientes capacidades se deducen de la arquitectura y la documentación del modelo base; no están verificadas para este finetune en concreto:
-
-- Generación de texto y razonamiento en lenguaje natural, con modo de pensamiento extenso según la familia Qwen3.5.
-- Comprensión de imágenes y texto combinados (pipeline `image-text-to-text`, codificador de visión con fusión temprana).
-- Razonamiento matemático y tareas STEM, según los benchmarks del base (MMLU-Pro 79,1).
-- Generación y comprensión de código, con paridad declarada frente a Qwen3 en benchmarks de codificación.
-- Contexto muy largo: 262.144 tokens nativos, ampliables a 1.010.000.
-- Capacidades multilingües: la familia declara 201 idiomas y dialectos; no confirmado para este ajuste.
-- Uso agéntico y tool calling: la familia Qwen3.5 declara soporte de agentes y entornos multiagente; el nombre del modelo sugiere especialización en este eje, pero no hay documentación que lo confirme.
-- Predicción multi-token (MTP), útil para decodificación especulativa y aceleración de inferencia.
-- Compatibilidad declarada con Transformers, vLLM, SGLang y KTransformers (heredada de la model card del base).
-- No se documenta soporte de audio ni de otras modalidades distintas de imagen y texto.
+- Generación de texto y razonamiento, heredados del modelo base Qwen3.5-4B.
+- Comprensión de imágenes y vídeo (pipeline image-text-to-text), útil para preguntas sobre capturas de pantalla o contenido visual.
+- Decisiones tipificadas con el formato Choice / Score / Noul y estimación de confianza, guiadas por el system prompt por defecto.
+- Modo thinking: por defecto el modelo razona antes de responder usando etiquetas think; con enable_thinking=False responde de forma directa, adecuado para decisiones rápidas.
+- Soporte de tool calling / function calling mediante la plantilla oficial de Qwen3.5.
+- Planificación y uso de herramientas en tareas de varios pasos (orientación agentic declarada).
+- Capacidades multilingües en inglés, alemán, chino, francés, español e italiano.
+- Salidas estructuradas y concisas orientadas a integración en software, aunque sin garantía formal sin decodificación restringida.
 
 ## Casos de uso
 
-- Automatización de agentes con herramientas: el modelo puede integrarse en bucles de razonamiento multi-paso con function calling, encadenando llamadas a APIs externas gracias a su ventana de 262.144 tokens, que permite mantener en contexto el historial completo de una sesión agéntica larga.
-- Análisis de documentos extensos con imágenes: informes anuales, artículos científicos o expedientes con gráficos y tablas pueden procesarse en una sola pasada sin troceado agresivo, combinando OCR implícito y razonamiento sobre el texto.
-- Asistencia técnica sobre bases de código: con contexto largo se puede cargar un repositorio mediano completo y responder preguntas de arquitectura, generar parches o revisar cambios, apoyándose en las capacidades de código del base.
-- Extracción estructurada de información de capturas y formularios: al ser un modelo image-text-to-text, puede convertir facturas, tickets o pantallas en JSON estructurado dentro de un pipeline de ingestión de datos.
-- Prototipado de asistentes conversacionales multilingües: la cobertura declarada de 201 idiomas de la familia lo hace apto para demos de atención al cliente en varios idiomas, siempre que se valide el comportamiento tras el finetune.
-- Despliegue en hardware de gama alta de consumo: con 4,66B parámetros y atención lineal en 24 de sus 32 capas, es candidato a ejecutarse en una única GPU de 24 GB para contextos moderados, lo que facilita entornos de desarrollo y pruebas locales.
-- Investigación sobre arquitecturas híbridas: sirve como caso práctico para estudiar el comportamiento de Gated DeltaNet frente a atención completa en tareas de contexto largo y evaluar el impacto de un finetune sobre un base híbrido.
+- Enrutamiento de tickets y clasificación: el modelo puede recibir el texto de un ticket y devolver una etiqueta del conjunto Choice junto con una confianza entre 0 y 1, lo que permite derivar casos ambiguos a revisión humana.
+- Guardrails y moderación en aplicaciones: con enable_thinking=False produce decisiones rápidas y tipificadas sobre si una entrada es aceptable, con un score de confianza que puede usarse como umbral configurable.
+- Agentes con uso de herramientas: la plantilla de chat oficial soporta tool calling, de modo que el modelo puede encadenar llamadas a funciones en flujos de varios pasos, como consultas a APIs internas o recuperación de datos.
+- Análisis de capturas de pantalla: al ser multimodal, puede responder preguntas sobre imágenes de interfaz, mensajes de error o documentación visual, útil en soporte técnico y QA.
+- Extracción de scores en pipelines de datos: para tareas de puntuación (relevancia, calidad, similitud), el formato Score con confianza facilita la integración en procesos de filtrado y ranking.
+- Asistente de desarrollo en local: con ~4,7B parámetros en bfloat16 y licencia Apache 2.0, puede desplegarse en infraestructura propia para autocompletado, explicación de código o consultas sobre fragmentos de vídeo e imagen.
+- Evaluación de documentos con contexto largo: su ventana de 262.144 tokens permite procesar informes extensos o transcripciones completas sin trocear en exceso, combinando texto e imágenes embebidas.
 
 ## Benchmarks y rendimiento
 
-La model card incluida en el repositorio reproduce parcialmente la tabla de benchmarks de Qwen3.5-4B (modelo base, no del finetune). Los datos disponibles son los siguientes:
-
-| Benchmark | GPT-OSS-120B | GPT-OSS-20B | Qwen3-Next-80B-A3B-Thinking | Qwen3-30BA3B-Thinking-2507 | Qwen3.5-9B | Qwen3.5-4B |
-|---|---|---|---|---|---|---|
-| MMLU-Pro | 80,8 | 74,8 | 82,7 | 80,9 | 82,5 | 79,1 |
-| MMLU-Redux | 91,0 | 87,8 | 92,5 | 91,4 | no disponible (tabla truncada) | no disponible (tabla truncada) |
-
-Los valores de MMLU-Redux para Qwen3.5-9B y Qwen3.5-4B no aparecen en la información proporcionada porque la tabla está cortada. No se han publicado resultados de benchmarks específicos de Sea-4B-Agentic en la información disponible, ni tampoco datos de evaluaciones agénticas, de tool calling o multimodales para este finetune.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Todas las cifras de esta sección son estimaciones derivadas del número de parámetros publicado (4,66B) y de la arquitectura del modelo base; no proceden de mediciones oficiales.
-
-- Pesos en bf16: aproximadamente 9,3 GB (coincide con el tamaño del repositorio).
-- Pesos en 8 bits: aproximadamente 4,7-5 GB. Pesos en 4 bits: aproximadamente 2,5-3 GB (requiere cuantización externa; no se distribuyen pesos cuantizados).
-- Caché KV: solo 8 de las 32 capas usan atención clásica (4 cabezas KV, dimensión 256), lo que supone del orden de 32 KB por token en bf16; a 262.144 tokens serían unos 8,6 GB adicionales. Las 24 capas restantes de Gated DeltaNet mantienen un estado de tamaño constante.
-- VRAM total estimada en bf16: unos 11-12 GB con contexto de 32.000 tokens y unos 20 GB con la ventana completa de 262.144 tokens.
-- GPU recomendadas: A100 40/80 GB, H100 80 GB o H200 para contexto máximo; RTX 4090, RTX 5090 o L40S (24-48 GB) para contexto moderado en bf16.
-- Cabe en GPU de consumo: sí, en tarjetas de 24 GB (RTX 4090, RTX 3090, RTX 5090) con contexto limitado; en 16 GB sería necesario cuantizar y reducir la ventana.
-- Opciones de despliegue: la model card del base declara compatibilidad con Hugging Face Transformers, vLLM, SGLang y KTransformers. El tag `endpoints_compatible` sugiere uso con Hugging Face Inference Endpoints. No hay confirmación de soporte en llama.cpp u Ollama para esta arquitectura.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 9,3 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se recomienda un mínimo de 12-16 GB para secuencias cortas.
+- Cuantización: no se documentan versiones GGUF, AWQ ni GPTQ oficiales; sería necesario generarlas a partir de los safetensors. En cuantización de 8 bits cabría en torno a 5-6 GB y en 4 bits en torno a 3 GB, aunque estos valores son estimaciones y no datos publicados.
+- GPU recomendadas: A100 40/80 GB o H100 para contexto completo de 262.144 tokens y cargas concurrentes; RTX 4090 (24 GB) para inferencia en bfloat16 con contextos moderados; RTX 3090/4080 (16-24 GB) para uso individual.
+- GPU de consumo: sí cabe en RTX 4090 y, con cuantización, potencialmente en GPUs de 8-12 GB, siempre que se genere una versión cuantizada.
+- Opciones de despliegue: transformers con AutoModelForImageTextToText y AutoProcessor (ruta documentada por el autor); vLLM, TGI o llama.cpp no están confirmados para este model_type y requerirían verificar soporte de qwen3_5.
+- Latencia y throughput: no se han publicado mediciones en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Contexto | MMLU-Pro | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Modalidades | Licencia | Notas |
 |---|---|---|---|---|---|
-| Sea-4B-Agentic (este modelo) | 4,66B | 262.144 tokens (extensible a 1.010.000) | No disponible (sin benchmarks propios) | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen3.5-4B (base) | 4B | 262.144 tokens (extensible a 1.010.000) | 79,1 | Apache 2.0 (según enlace de licencia del card) | Hugging Face |
-| GPT-OSS-20B | 20B según nomenclatura | No disponible | 74,8 | No disponible en la información | No disponible en la información |
-| Qwen3-30BA3B-Thinking-2507 | 30B según nomenclatura (MoE) | No disponible | 80,9 | No disponible en la información | No disponible en la información |
+| Sea-4B-Agentic | ~4,7B | 262.144 | texto, imagen, video | Apache 2.0 | Pesos de Qwen3.5-4B sin cambios; comportamiento via system prompt |
+| Qwen/Qwen3.5-4B | ~4,7B | 262.144 | texto, imagen, video | Apache 2.0 | Modelo base oficial; mismo rendimiento subyacente |
+| Modelos dense de ~4B de la familia Qwen3 | ~4B | no disponible | texto | Apache 2.0 | Alternativa solo texto, sin encoder de vision |
 
-La comparación relevante es contra el propio modelo base: al no existir benchmarks del finetune, no es posible determinar si Sea-4B-Agentic mejora, mantiene o degrada las cifras de Qwen3.5-4B. Los modelos de mayor tamaño incluidos en la tabla se listan únicamente porque aparecen en los benchmarks proporcionados, no como alternativas funcionales directas.
+La comparación con otras alternativas de la misma categoría (modelos vision-lenguaje de 3-5B) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación del finetune: se desconoce el dataset, el método de ajuste y las capacidades realmente modificadas respecto al base.
-- Model card duplicada: el README es una copia literal de la de Qwen3.5-4B, lo que puede inducir a error sobre qué comportamiento cabe esperar.
-- Sin benchmarks propios ni evaluaciones independientes; no hay evidencia de que las capacidades multimodales, multilingües o agénticas del base se hayan preservado.
-- Riesgo de alucinación inherente a un modelo de 4B, especialmente en tareas de conocimiento factual y razonamiento encadenado largo.
-- Trazabilidad mínima: el repositorio tiene 0 descargas y 1 like, sin historial de validación por parte de la comunidad.
-- Sesgos: no evaluados. El modelo hereda los sesgos del corpus de entrenamiento de Qwen3.5, no auditados para este ajuste.
-- Límites de idioma: la cobertura de 201 idiomas corresponde a la familia, no está verificada en este finetune; es razonable esperar un rendimiento muy inferior en idiomas poco representados.
-- Contexto largo: aunque la arquitectura permite 262.144 tokens, el rendimiento efectivo en ventanas muy largas no está documentado para este modelo, y la caché KV consume VRAM de forma significativa.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero el card remite a la licencia del modelo base de Qwen, por lo que conviene revisar los términos de Qwen3.5-4B antes de un despliegue en producción.
-- Producción: sin garantías de estabilidad, sin versionado semántico y sin mantenimiento conocido por parte del autor.
+- Los pesos no han sido modificados respecto a Qwen3.5-4B; no debe esperarse una mejora de rendimiento atribuible a fine-tuning, solo al prompt y la plantilla.
+- Los valores de confianza los genera el propio modelo y no están formalmente calibrados; deben validarse sobre datos propios antes de usarlos como umbrales en producción.
+- La salida estructurada no está garantizada sin decodificación restringida (constrained decoding); conviene imponer esquemas o validación posterior.
+- Riesgo de alucinación inherente a un modelo de 4B, especialmente en razonamiento matemático complejo o contextos muy largos.
+- Aunque declara soporte de seis idiomas, el rendimiento relativo por idioma no está documentado; el español podría ser más débil que el inglés o el chino.
+- El historial del repositorio incluye correcciones de configuración y tokenizer, lo que indica riesgo de inconsistencias si se usan revisiones antiguas; conviene fijar una revisión concreta.
+- Requiere una versión reciente de transformers con soporte de model_type qwen3_5; herramientas de inferencia habituales pueden no estar adaptadas.
+- Licencia Apache 2.0 permite uso comercial, pero el autor enlaza el texto de licencia a un repositorio distinto (Orca-4B-flash), lo que conviene verificar.
+- El modelo tiene muy poca tracción (166 descargas, 1 like) y no hay validación independiente de su comportamiento agentic.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/roskosmos19/Sea-4B-Agentic
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B-Base
-- Modelo base post-entrenado (referenciado en la licencia): https://huggingface.co/Qwen/Qwen3.5-4B
-- Licencia Apache 2.0 del base: https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE
-- Blog oficial de Qwen3.5: https://qwen.ai/blog?id=qwen3.5
-- Qwen Chat: https://chat.qwen.ai
-- Resultados de la búsqueda web: no se han encontrado enlaces relevantes sobre este modelo; los resultados devueltos corresponden a páginas de ayuda de YouTube y a hilos de Zhihu sin relación con el modelo.
+- Hugging Face: https://huggingface.co/roskosmos19/Sea-4B-Agentic
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Licencia referenciada: https://huggingface.co/roskosmos19/Orca-4B-flash/blob/main/LICENSE

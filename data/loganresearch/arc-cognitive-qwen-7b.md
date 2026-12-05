@@ -2,53 +2,56 @@
 
 ## Resumen
 
-ARC-Cognitive-Qwen-7B es un adaptador de "mejora cognitiva" desarrollado por LoganResearch (Logan Matthew Napolitano) sobre el modelo base Qwen2.5-7B-Instruct. No se trata de un modelo nuevo ni de un fine-tuning convencional, sino de un conjunto de cinco sondas (probes) ligeras que monitorizan los estados ocultos del modelo durante la decodificación y aplican intervenciones sobre las probabilidades de los tokens para corregir modos de fallo cognitivo: razonamiento superficial, vaguedad, exceso de confianza, deriva temática e inconsistencia lógica.
+ARC-Cognitive-Qwen-7B es un adaptador de control conductual en tiempo de decodificacion construido sobre Qwen2.5-7B-Instruct, desarrollado por LoganResearch (Logan Matthew Napolitano). No se trata de un modelo entrenado desde cero ni de un ajuste fino convencional: el repositorio contiene cinco sondas ligeras (probes) que inspeccionan los estados ocultos del modelo base durante la generacion y aplican intervenciones sobre las probabilidades de los siguientes tokens para corregir modos de fallo cognitivo.
 
-El adaptador opera en tiempo de decodificación mediante proyección de fibras (fiber projection): extrae los estados ocultos de las capas 7, 14 y 21 en la posición del último token, los proyecta de 3584 a 16 dimensiones mediante proyecciones lineales por capa y combina el resultado con pesos aprendidos vía softmax. Cuando una sonda detecta un patrón problemático, el sistema ajusta las probabilidades de los tokens para orientar la generación hacia comportamientos más deseables.
+El adaptador detecta cinco patrones problematicos (razonamiento superficial, vaguedad, exceso de confianza, deriva tematica e inconsistencia logica) monitorizando las representaciones internas en las capas 7, 14 y 21 de Qwen2.5-7B. Cada sonda proyecta el estado oculto de 3584 dimensiones a un espacio de 16 dimensiones mediante una proyeccion lineal por capa, y las contribuciones se combinan con pesos aprendidos mediante softmax.
 
-Es relevante como pieza de investigación en interpretabilidad y control conductual de modelos de lenguaje, no como solución de producción. El repositorio tiene un tamaño de 0,0 GB (el adaptador se distribuye como fichero `cognitive_adapter.pt` separado del modelo base), cuenta con 9 descargas y 0 likes, y se publicó en febrero de 2026 con actualización en noviembre de 2026. La licencia es CC-BY-4.0 y el idioma declarado es únicamente inglés.
+El modelo es relevante como pieza de investigacion en interpretabilidad y control de comportamiento, no como solucion de produccion. Su interes esta en demostrar que es posible modular la generacion sin reentrenar el modelo base, actuando unicamente en el momento de la decodificacion. La licencia CC BY 4.0 y el caracter experimental del proyecto condicionan fuertemente su uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) + adaptador de sondas de estado oculto con intervención en decodificación |
-| Parametros totales | 7B (modelo base Qwen2.5-7B-Instruct); el adaptador añade proyecciones lineales ligeras (3584→16 por capa) |
+| Arquitectura | Adaptador de sondas sobre transformer decoder (Qwen2.5-7B-Instruct); intervencion en tiempo de decodificacion |
+| Parametros totales | 7B (modelo base Qwen2.5-7B-Instruct); el adaptador anade cinco sondas ligeras de proyeccion 3584 → 16 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-7B-Instruct) |
-| Tipos de cuantizacion | 4-bit mediante BitsAndBytes (mencionado en el ejemplo de uso); no se detallan otras opciones |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | 4-bit via BitsAndBytes segun el ejemplo de la model card; no se detallan otras |
+| Idiomas soportados | en |
 | Licencia | cc-by-4.0 |
-| Formato de pesos | adaptador en `cognitive_adapter.pt` (PyTorch); modelo base en safetensors vía transformers |
+| Formato de pesos | adaptador en `.pt` (PyTorch); el modelo base se carga desde Hugging Face en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El sistema se compone de dos piezas: el modelo base Qwen2.5-7B-Instruct, un transformer decoder-only de 7B parámetros, y un adaptador externo que no modifica los pesos del modelo. El adaptador extrae los estados ocultos de las capas 7, 14 y 21 en la posición del último token, obteniendo vectores de 3584 dimensiones. Cada capa se proyecta linealmente a 16 dimensiones mediante una proyección de fibras, y las tres representaciones se combinan con pesos aprendidos por capa normalizados con softmax, produciendo un embedding conductual de 16 dimensiones.
+La arquitectura no modifica los pesos del modelo base. Durante el forward pass se extraen los estados ocultos de las capas 7, 14 y 21 en la posicion del ultimo token, con forma `[batch, 3584]`. Cada capa dispone de una proyeccion lineal propia que reduce esa representacion a 16 dimensiones (lo que el autor denomina "fiber projection"). Las tres proyecciones se combinan mediante pesos de capa aprendidos con softmax, produciendo un embedding conductual de 16 dimensiones que alimenta las cinco sondas.
 
-Sobre ese embedding operan cinco sondas especializadas: profundidad (depth), especificidad (specificity), calibración (calibration), foco (focus) y coherencia (coherence). Cuando una sonda se activa, el mecanismo de intervención ajusta las probabilidades de los tokens en tiempo de decodificación para corregir el comportamiento detectado. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; el adaptador se presenta como investigación sobre control conductual, no como un fine-tuning de dominio.
+Cuando una sonda detecta el modo de fallo correspondiente, el sistema ajusta las probabilidades de los tokens candidatos para redirigir la generacion hacia el comportamiento deseado. Es, por tanto, una tecnica de intervencion en decode-time, no un ajuste de pesos. La model card no especifica el volumen de datos de entrenamiento de las sondas, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO; esa informacion no esta disponible.
 
 ## Capacidades
 
-- Generación de texto condicionada por control conductual en tiempo de decodificación.
-- Detección y corrección de cinco modos de fallo: razonamiento superficial, vaguedad, exceso de confianza, deriva temática e inconsistencia lógica.
-- Monitorización de estados ocultos internos (capas 7, 14 y 21) con proyección a un espacio conductual de 16 dimensiones.
-- Intervención sobre probabilidades de tokens durante la generación (decode-time intervention).
-- Compatible con endpoints (tag `endpoints_compatible`) y con la librería transformers.
-- Capacidades heredadas del modelo base Qwen2.5-7B-Instruct (generación, instrucciones), aunque el adaptador no las amplía ni las certifica.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo thinking específicas del adaptador.
+- Generacion de texto y razonamiento con modulacion conductual en tiempo de decodificacion.
+- Deteccion y correccion de razonamiento superficial (sonda de profundidad).
+- Deteccion de vaguedad y fomento de respuestas especificas (sonda de especificidad).
+- Deteccion de exceso de confianza y ajuste de calibracion (sonda de calibracion).
+- Deteccion de deriva tematica y mantenimiento del foco (sonda de foco).
+- Deteccion de inconsistencia logica y fomento de coherencia (sonda de coherencia).
+- Inspeccion de estados ocultos para investigacion en interpretabilidad.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo thinking en la informacion disponible.
+- Capacidad multilingue limitada al ingles segun el campo `language` de la model card.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad: analizar cómo se representan internamente los modos de fallo cognitivo extrayendo estados ocultos de las capas 7, 14 y 21 y examinando la separación de las sondas.
-- Estudio de control conductual en decodificación: experimentar con intervenciones sobre probabilidades de tokens para medir el efecto en la calidad de las respuestas sin reentrenar el modelo base.
-- Generación de respuestas estructuradas y calibradas: en aplicaciones donde se requiere evitar exceso de confianza o vaguedad, las sondas de calibración y especificidad pueden orientar la salida.
-- Base para experimentación con decode-time intervention: punto de partida para investigadores que quieran añadir nuevas sondas o modificar los pesos de las capas.
-- Evaluación comparativa de probes: usar las cinco sondas como referencia para comparar técnicas de probing sobre estados ocultos en modelos Qwen2.
-- Prototipado de pipelines de moderación conductual: detectar deriva temática o inconsistencia lógica en respuestas generadas antes de su publicación, siempre con evaluación exhaustiva previa.
+- Investigacion en interpretabilidad: permite estudiar como se codifican internamente comportamientos como la calibracion o la coherencia, extrayendo estados ocultos de capas intermedias y analizando la separacion de las sondas.
+- Experimentacion con control conductual en decode-time: sirve como base para probar tecnicas de intervencion sobre probabilidades de tokens sin reentrenar el modelo, comparando el comportamiento con y sin adaptador.
+- Generacion de respuestas estructuradas y calibradas: en tareas donde la vaguedad o el exceso de confianza son problematicos (por ejemplo, resumenes tecnicos o respuestas a preguntas factuales), las sondas de especificidad y calibracion pueden reducir respuestas imprecisas.
+- Estudio de deriva tematica en conversaciones largas: la sonda de foco permite analizar y corregir la perdida de hilo en dialogos multi-turno, util para investigar tecnicas de anclaje contextual.
+- Desarrollo de pipelines de evaluacion de coherencia: las sondas pueden emplearse como senal auxiliar para detectar inconsistencias logicas en texto generado dentro de un sistema de control de calidad.
+- Prototipado academico y docencia: como ejemplo didactico de como se combinan proyecciones de estados ocultos, pesos de capa aprendidos e intervencion en decodificacion en un modelo de 7B.
+- Base para experimentacion con adaptadores propios: el codigo y las sondas sirven de punto de partida para que otros investigadores anadan nuevas sondas conductuales sobre el mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index (no verificados, `verified: false`). Las métricas son ratios de separación de sondas (separation-ratio), no benchmarks estándar de NLP:
+Resultados declarados por el autor en el model-index de la model card (no verificados de forma independiente):
 
 | Metrica | Valor | Verificado |
 |---|---|---|
@@ -58,43 +61,42 @@ Datos declarados por el autor en el model-index (no verificados, `verified: fals
 | Focus Probe Separation | 227 | No |
 | Coherence Probe Separation | 191 | No |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Las metricas anteriores miden la separacion de las sondas en el espacio de representacion, no la calidad de la generacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base de 7B requiere aproximadamente 14-16 GB en FP16 y unos 4-6 GB en cuantización 4-bit (BitsAndBytes), según el ejemplo de la model card. El adaptador añade un coste mínimo (proyecciones 3584→16 por capa).
-- GPU recomendadas: A100, H100 o RTX 4090 para FP16; GPUs consumer con 8 GB o más para 4-bit.
-- Cabe en GPU consumer: sí, con cuantización 4-bit en tarjetas de 8 GB o superiores; en FP16 requiere 16 GB o más.
-- Opciones de despliegue: transformers con accelerate y bitsandbytes (método documentado); no se mencionan vLLM, llama.cpp, Ollama ni TGI, y la dependencia de `output_hidden_states=True` y de intervención en decodificación dificulta su uso en servidores de inferencia estándar.
-- Latencia y throughput: no disponibles en la información proporcionada; la extracción de estados ocultos y la intervención por token añaden sobrecarga respecto a la inferencia del modelo base.
+- El modelo base Qwen2.5-7B-Instruct requiere aproximadamente 14-16 GB de VRAM en FP16, o unos 4-6 GB en cuantizacion 4-bit con BitsAndBytes.
+- GPU recomendadas: A100, H100 o L40S para inferencia en FP16 con margen; RTX 4090 (24 GB) suficiente en FP16; RTX 3090/4080 (16-24 GB) viables en 4-bit.
+- Cabe en GPU de consumo: si, con cuantizacion 4-bit en tarjetas de 8 GB o mas, aunque el ejemplo de la model card asume `device_map="auto"` y `map_location="cuda"`.
+- Opciones de despliegue: la model card solo documenta `transformers` con `accelerate` y `bitsandbytes`. No se mencionan vLLM, llama.cpp, Ollama ni TGI; la intervencion en decode-time requeriria integracion especifica en esos motores.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ARC-Cognitive-Qwen-7B | 7B (base) + adaptador | no disponible | Control conductual en decodificación mediante sondas | CC-BY-4.0 | Hugging Face (9 descargas) |
-| Qwen2.5-7B-Instruct | 7B | no disponible en esta ficha | Modelo instructivo generalista | no disponible en esta ficha | Hugging Face (modelo base) |
-| Adaptadores de interpretabilidad tipo probing | variable | no disponible | Análisis de estados ocultos sin intervención | variable | no disponible |
+| ARC-Cognitive-Qwen-7B | 7B (base) + sondas ligeras | no disponible | Control conductual en decode-time | CC BY 4.0 | Hugging Face |
+| Qwen2.5-7B-Instruct | 7B | no disponible en la informacion | Modelo instructivo general | no disponible en la informacion | Hugging Face |
+| Adaptadores LoRA tipicos sobre Qwen2.5-7B | 7B + parametros de bajo rango | heredado del base | Ajuste fino eficiente en parametros | variable | Hugging Face |
 
-No se dispone de datos de benchmarks estándar para comparar el rendimiento de este adaptador con alternativas de la misma categoría; la comparación se limita al enfoque técnico y a la licencia.
+La comparativa con alternativas de la misma categoria es limitada: no hay datos de benchmarks estandar ni de modelos comparables en la informacion proporcionada. La diferencia principal frente a un LoRA es que este adaptador no modifica pesos, sino que interviene sobre las probabilidades en cada paso de decodificacion.
 
 ## Limitaciones y advertencias
 
-- El autor indica explícitamente que no está pensado para despliegue en producción sin una evaluación exhaustiva.
-- No apto para aplicaciones críticas de seguridad.
-- No sustituye a un fine-tuning adecuado cuando se requiere adaptación de dominio.
-- No usar si se prefiere el comportamiento por defecto del modelo base.
-- Idiomas: solo inglés declarado; el comportamiento en castellano no está evaluado.
-- Riesgo de alucinación: inherente al modelo base; el adaptador no lo elimina, solo modula la calibración.
-- Sesgos: no se documentan análisis de sesgo en la información disponible.
-- Métricas de benchmarks no verificadas (`verified: false`) y basadas en ratios de separación de sondas, no en evaluaciones estándar de calidad.
-- La licencia CC-BY-4.0 permite uso comercial con atribución, pero el adaptador se distribuye como investigación y su robustez en producción no está demostrada.
-- Dependencia de `output_hidden_states=True` y de modificar la decodificación, lo que complica la integración con stacks de inferencia optimizados.
+- El autor declara explicitamente que no esta pensado para despliegue en produccion sin evaluacion exhaustiva.
+- No apto para aplicaciones de seguridad critica.
+- No sustituye a un ajuste fino cuando se necesita adaptacion de dominio.
+- Solo soporta ingles segun el campo `language` de la model card.
+- Las metricas de separacion de sondas no estan verificadas de forma independiente y no miden calidad de generacion.
+- No se documentan sesgos conocidos; al heredar el modelo base, arrastra los sesgos de Qwen2.5-7B-Instruct.
+- Riesgo de alucinacion inherente al modelo base; las sondas de calibracion pueden mitigarlo pero no eliminarlo.
+- La licencia CC BY 4.0 permite uso comercial con atribucion, pero el caracter experimental del adaptador desaconseja ese uso sin validacion previa.
+- El repo tiene un tamano de 0.0 GB, lo que sugiere que los pesos del adaptador pueden no estar incluidos o son muy ligeros; conviene verificar la disponibilidad real de `cognitive_adapter.pt`.
+- La intervencion en decode-time exige `output_hidden_states=True`, lo que incrementa el uso de memoria frente a la inferencia estandar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/LoganResearch/ARC-Cognitive-Qwen-7B
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Modelo base Qwen2.5-7B-Instruct: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-- Repositorio del adaptador (clonado desde Hugging Face): https://huggingface.co/LoganResearch/qwen2.5-7b-cognitive-enhanced
-- No se han encontrado en la información disponible papers, blogs, repositorios adicionales ni demos.
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

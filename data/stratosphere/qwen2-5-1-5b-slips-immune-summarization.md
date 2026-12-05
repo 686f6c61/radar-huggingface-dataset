@@ -2,92 +2,96 @@
 
 ## Resumen
 
-El modelo `stratosphere/qwen2.5-1.5b-slips-immune-summarization` es un ajuste fino (fine-tune) de Qwen2.5-1.5B-Instruct desarrollado por el grupo Stratosphere (Stratosphere Laboratory) para una tarea vertical muy concreta: transformar los logs de alertas del IDS Slips (StratosphereLinuxIPS) en resúmenes de incidentes legibles para humanos, con etiquetado de severidad por evento (CRITICAL, HIGH, MEDIUM, LOW, INFO) y un desglose agregado de severidad.
+El modelo `stratosphere/qwen2.5-1.5b-slips-immune-summarization` es un ajuste fino (fine-tuning) de Qwen2.5-1.5B-Instruct desarrollado por el grupo Stratosphere, especializado en transformar los logs técnicos de alertas del sistema de detección de intrusiones (IDS) Slips en resúmenes legibles para analistas de seguridad. Slips genera registros estructurados en forma de DAG (grafos acíclicos dirigidos) que encadenan eventos de seguridad por IP de origen y ventana temporal; esa salida es muy técnica y difícil de interpretar rápidamente, y este modelo la traduce a resúmenes concisos agrupados por tipo de evento con etiquetas de severidad (CRITICAL / HIGH / MEDIUM / LOW / INFO) y un desglose global de severidad.
 
-Slips genera registros en forma de DAG: cadenas de eventos de seguridad relacionados por IP origen y ventana temporal. Ese material es técnicamente denso y difícil de interpretar con rapidez, lo que ralentiza el triaje en un SOC. El modelo resuelve exactamente ese problema: recibe el DAG en bruto (con metadatos del incidente: ID, IP origen, ventana, threat level acumulado, rango temporal y número de eventos) y devuelve un resumen estructurado, agrupando eventos idénticos y asignando severidad.
+El modelo parte de la arquitectura transformer de Qwen2.5 con 1.543.714.304 parámetros totales y se ha entrenado mediante SFT (Supervised Fine-Tuning) con selección best-of-N: para cada incidente de entrenamiento se eligió como referencia la respuesta mejor puntuada por un juez LLM entre las generadas por GPT-4o, GPT-4o-mini, Qwen2.5 3B y Qwen2.5 1.5B. El resultado es un modelo pequeño y desplegable en local, orientado a entornos con recursos limitados (incluida ejecución en CPU en dispositivos como Raspberry Pi 5).
 
-Arquitectura transformer decoder-only de 1.543.714.304 parámetros (1,5B), con contexto de inferencia configurado a 8.192 tokens en los despliegues documentados (Ollama y llama.cpp). El entrenamiento se hizo con SFT (Supervised Fine-Tuning) sobre LoRA, usando `unsloth` y `trl`, con selección best-of-N de respuestas. Está publicado bajo licencia Apache 2.0, solo en inglés y con un enfoque de despliegue en entornos con recursos limitados, incluidos dispositivos CPU-only como una Raspberry Pi 5.
+Su relevancia actual radica en que reduce la carga cognitiva del analista de SOC al automatizar la triage de alertas de red, y en que su tamaño (1.5B) permite inferencia en hardware modesto con cuantizaciones GGUF, manteniendo una calidad que el autor sitúa a la par de una variante de 0.8B del mismo linaje. La licencia Apache 2.0 facilita su integración en productos comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), fine-tune de Qwen2.5-1.5B-Instruct |
-| Parametros totales | 1.543.714.304 (1,5B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 8.192 tokens en la configuracion de despliegue documentada (Ollama `num_ctx`, llama.cpp `-c 8192`); la longitud nativa de Qwen2.5-1.5B no se especifica en la informacion disponible |
-| Tipos de cuantizacion | GGUF (tags `q5_k_m` y `q8_0` en Ollama; `latest` = Q8_0); pesos safetensors en fp16 para Transformers |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Transformer decoder-only (Qwen2), ajuste fino SFT sobre Qwen2.5-1.5B-Instruct |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 8.192 tokens en la configuración de evaluación (Ollama `num_ctx`); contexto nativo de Qwen2.5 no especificado en la información disponible |
+| Tipos de cuantizacion | GGUF (Q8_0 como build `latest`, Q5_K_M, Q8_0 documentados); safetensors en fp16 |
+| Idiomas soportados | inglés (en); hereda capacidades multilingües de Qwen2.5 pero solo se declara inglés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (Transformers) y GGUF (Ollama / llama.cpp) |
+| Formato de pesos | safetensors (transformers) y GGUF (Ollama / llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `unsloth/Qwen2.5-1.5B-Instruct`, un transformer decoder-only denso de 1,5B parámetros con RoPE y atención causal estándar. El ajuste se realizó mediante SFT con LoRA usando las librerías `unsloth` y `trl`, sobre el dataset `stratosphere/immune-summary-sft-dataset`. No se documenta en la información disponible el número de tokens de entrenamiento ni la composición detallada del dataset más allá de que contiene incidentes de Slips con sus resúmenes objetivo.
+El modelo es un transformer decoder-only denso de la familia Qwen2, con 1.543.714.304 parámetros, obtenido por ajuste fino supervisado del checkpoint `unsloth/Qwen2.5-1.5B-Instruct`. El entrenamiento se realizó con SFT usando la librería TRL y Unsloth (adaptadores LoRA fusionados en el checkpoint final), sobre el dataset `stratosphere/immune-summary-sft-dataset`. La innovación metodológica principal es la selección best-of-N de respuestas: para cada incidente Slips se generaron candidatas con GPT-4o, GPT-4o-mini, Qwen2.5 3B y Qwen2.5 1.5B, y un juez LLM eligió la mejor como objetivo de entrenamiento, lo que eleva la calidad de las etiquetas por encima de una única fuente.
 
-La innovación metodológica destacable es la construcción del conjunto de entrenamiento mediante best-of-N con LLM-as-judge: para cada incidente de entrenamiento se generaron respuestas candidatas con GPT-4o, GPT-4o-mini, Qwen2.5 3B y Qwen2.5 1.5B, y se seleccionó como ground truth la respuesta mejor puntuada por el juez. Esto permite destilar en un modelo de 1,5B la calidad de resúmenes producidos por modelos mucho mayores en esta tarea específica. El prompt de inferencia es un formato "merged": instrucciones y DAG se combinan en un único mensaje de usuario, con los metadatos del incidente repetidos en el bloque de metadatos y en la cabecera del formato de salida, y la plantilla de chat añade el system prompt por defecto de Qwen.
+El formato de prompt es "merged": las instrucciones y el DAG de Slips se combinan en un único mensaje de usuario, con los metadatos del incidente (ID, IP origen, ventana temporal, nivel de amenaza, rango horario, número de eventos) repetidos tanto en el bloque de metadatos como en la cabecera del formato de salida. La plantilla de chat añade el system prompt por defecto de Qwen (`You are Qwen, created by Alibaba Cloud. You are a helpful assistant.`), tal como durante el entrenamiento y la evaluación. La configuración de referencia usa temperatura 0, contexto de 8.192 tokens y límite de salida de 1.024 tokens.
 
 ## Capacidades
 
-- Generación de resúmenes de incidentes de seguridad a partir de logs DAG de Slips, en lenguaje claro y agrupando eventos idénticos o muy similares en una sola línea.
-- Asignación de severidad por evento y por grupo, con cinco niveles: CRITICAL, HIGH, MEDIUM, LOW e INFO.
-- Cálculo de un desglose agregado de severidad ("Severity breakdown") a partir de las evaluaciones individuales.
-- Interpretación de metadatos del incidente: ID, IP origen, ventana temporal, threat level acumulado, rango de fechas y número total de eventos.
-- Uso de rangos horarios (HH:MM-HH:MM) para eventos agrupados.
-- Salida estructurada y reproducible con el formato exacto definido en el prompt (cabecera, lista de eventos con severidad, total de evidencias y desglose).
-- Conversacional: el modelo se distribuye con plantilla de chat y está etiquetado como `conversational`.
-- No se documentan en la información disponible capacidades de tool calling, function calling, razonamiento multi-paso genérico, visión, audio ni modo "thinking". El modelo está especializado en una única tarea de resumen y clasificación de severidad.
+- Generación de resúmenes estructurados de incidentes de seguridad de red a partir de logs DAG de Slips.
+- Agrupación de eventos idénticos o muy similares en una sola línea con rangos horarios (HH:MM-HH:MM).
+- Asignación de severidad por evento (CRITICAL, HIGH, MEDIUM, LOW, INFO) y cálculo del desglose global de severidad.
+- Traducción de descripciones técnicas de red (puertos, protocolos, direcciones, escaneos) a lenguaje llano.
+- Cumplimiento estricto de un formato de salida fijo definido en el prompt.
+- Generación de texto conversacional general (heredada del modelo base Qwen2.5-1.5B-Instruct).
+- Soporte de tool calling / function calling: no documentado específicamente para este ajuste; disponible en el modelo base.
+- Capacidades de agente y razonamiento multi-paso: no documentadas para este ajuste.
+- Multilingüe: solo se declara inglés; el modelo base soporta más idiomas pero no se garantiza tras el ajuste.
+- Capacidades especiales: no se documentan modos de razonamiento extendido, visión ni audio.
 
 ## Casos de uso
 
-- Triaje automatizado en un SOC: el modelo recibe el DAG de Slips de cada IP origen y ventana temporal y devuelve un resumen con severidades, de modo que el analista prioriza primero los incidentes con eventos CRITICAL o HIGH en lugar de leer logs en bruto. Es adecuado porque el formato de salida está fijado y es estable, lo que facilita el parseo posterior.
-- Enriquecimiento de alertas en pipelines SIEM/SOAR: el resumen estructurado se puede insertar como campo de texto en la alerta o ticket, o usarse para disparar automatizaciones según el desglose de severidad (por ejemplo, escalar si aparece al menos un CRITICAL).
-- Despliegue en sensores perimetrales con recursos limitados: al ser un modelo de 1,5B con cuantizaciones GGUF y con una variante menor (0,8B) que rinde de forma similar, puede ejecutarse en CPU en dispositivos como una Raspberry Pi 5 junto al propio IDS, sin GPU dedicada.
-- Informes periódicos de seguridad: generar resúmenes legibles de las ventanas de mayor threat level para informes diarios o semanales dirigidos a equipos no técnicos, agrupando eventos repetidos en una sola línea.
-- Reducción de fatiga de alertas: la agrupación de eventos idénticos (por ejemplo, 24 conexiones iguales en una sola línea) y la reclasificación con criterio de impacto reducen el volumen de elementos que el analista debe revisar manualmente.
-- Formación y validación de analistas: usar las salidas del modelo como borrador de referencia para comparar con la evaluación humana, o como material de calibración de criterios de severidad en el equipo.
-- Preprocesado para modelos mayores: emplear el resumen compacto como entrada destilada para un LLM de mayor tamaño que redacte el informe final, reduciendo coste de tokens en el modelo grande.
+- Triage automatizado en un SOC: el modelo recibe el DAG de Slips de cada ventana temporal y devuelve un resumen priorizado por severidad, permitiendo al analista centrarse primero en los incidentes CRITICAL y HIGH sin leer logs crudos.
+- Enriquecimiento de alertas en pipelines SIEM/SOAR: la salida estructurada (cabecera de incidente, líneas agrupadas y desglose de severidad) puede parsearse e inyectarse como campo de descripción en tickets o alertas de plataformas como TheHive o Splunk.
+- Despliegue en dispositivos de borde: con cuantización GGUF Q5_K_M o Q8_0 y llama.cpp, el modelo corre en Raspberry Pi 5 o equipos sin GPU, lo que permite resumir incidentes en la propia red monitorizada sin enviar datos a la nube.
+- Informes periódicos de seguridad: generar resúmenes legibles de las alertas acumuladas por IP y ventana para informes diarios o semanales dirigidos a equipos no técnicos.
+- Reducción de falsos positivos: la asignación de severidad LOW o INFO a eventos benignos (multicast IGMP, conexiones directas a CDN) ayuda a filtrar ruido antes de escalar incidentes.
+- Formación y concienciación: usar los resúmenes generados como ejemplos didácticos de interpretación de tráfico malicioso y benigno en programas de formación de analistas.
+- Prototipado rápido de asistentes de ciberseguridad: al ser Apache 2.0 y de 1.5B, sirve como componente base para experimentar con asistentes de análisis de red antes de invertir en modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo indica de forma cualitativa que la variante `stratosphere/qwen3.5-0.8b-slips-immune-summarization`, entrenada con los mismos datos, obtiene puntuaciones a la par de este modelo con aproximadamente la mitad de tamaño y mayor velocidad en CPU.
 
-La model card únicamente indica que la variante `stratosphere/qwen3.5-0.8b-slips-immune-summarization`, entrenada con los mismos datos, obtiene una puntuación equivalente a este modelo con aproximadamente la mitad de tamaño y se ejecuta más rápido en dispositivos CPU-only. No se proporcionan cifras concretas de MMLU, HumanEval, GSM8K ni de métricas específicas de la tarea (por ejemplo, ROUGE o exactitud de severidad).
+Datos de velocidad aportados por el autor (Raspberry Pi 5, solo CPU):
 
-Sobre velocidad, la model card afirma que, en dispositivos CPU-only, llama.cpp (`llama-server -c 8192 --temp 0 -fa off`) ejecuta las mismas cuantizaciones GGUF entre 1,5 y 2,5 veces más rápido que Ollama, con referencia a una sección "Speed on a Raspberry Pi 5" cuyo contenido numérico no está incluido en la información disponible.
+| Entorno | Rendimiento relativo |
+|---|---|
+| llama.cpp (`llama-server -c 8192 --temp 0 -fa off`) | 1,5–2,5× más rápido que Ollama |
+| Ollama (build Q8_0 por defecto) | referencia |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 3,1 GB solo para pesos (1,5437B parámetros × 2 bytes), más overhead de activaciones y caché KV; en la práctica, alrededor de 4 GB con contexto de 8.192 tokens.
-- Cuantización Q8_0 (GGUF): aproximadamente 1,6 GB de pesos; Q5_K_M: aproximadamente 1,1 GB. Con contexto de 8.192 tokens, el consumo total se mantiene bajo, en el rango de 2 a 3 GB.
-- GPU recomendadas: cualquier GPU consumer con 6 GB o más de VRAM es suficiente (RTX 3060, RTX 4060, RTX 4090); en gama profesional, A100 o H100 no son necesarias y solo tendrían sentido por agregación de peticiones. Cabe en GPU consumer sin problema.
-- Despliegue en CPU: viable; la model card cita explícitamente Raspberry Pi 5 como dispositivo objetivo para la variante de 0,8B y para este modelo con llama.cpp.
-- Opciones de despliegue: Ollama (recomendado por el autor, con tags `q5_k_m` y `q8_0`, `num_ctx` 8.192 y `num_predict` 1.024 por defecto), llama.cpp (`llama-server`), Transformers con `AutoModelForCausalLM` en fp16 y `device_map="auto"`, y text-generation-inference (el modelo está etiquetado con `text-generation-inference` y `endpoints_compatible`).
-- Latencia y throughput: no se proporcionan cifras absolutas en la información disponible; solo la comparación relativa de que llama.cpp es 1,5–2,5× más rápido que Ollama en CPU-only.
-- Nota de despliegue: los tags de Ollama descargados antes de noviembre de 2026 no incluyen el system prompt por defecto de Qwen, ni `num_ctx` 8.192, ni `num_predict` 1.024; es necesario volver a descargarlos para replicar la configuración de evaluación.
+- VRAM estimada para inferencia en fp16: en torno a 3 GB solo para pesos (1.543.714.304 parámetros × 2 bytes), más overhead de activaciones y caché KV para 8.192 tokens; presupuesto práctico de 4–6 GB.
+- Cuantización Q8_0 (GGUF): aproximadamente 1,6 GB de pesos; Q5_K_M: en torno a 1,1 GB.
+- GPU recomendadas: cualquier GPU consumer con 6 GB o más de VRAM (RTX 3060, RTX 4060, RTX 4090) para fp16; A100/H100 no son necesarias por el tamaño del modelo.
+- Cabe en GPU consumer: sí, en la mayoría de tarjetas con 4–6 GB o más; también en CPU.
+- Despliegue: Ollama (recomendado por el autor, con `num_ctx` 8.192 y `num_predict` 1.024 preconfigurados), llama.cpp (`llama-server`), transformers con `device_map="auto"` y text-generation-inference (el repositorio declara compatibilidad con endpoints).
+- Latencia y throughput: no se publican cifras absolutas; solo la comparativa relativa llama.cpp vs Ollama en Raspberry Pi 5 (1,5–2,5× a favor de llama.cpp).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| stratosphere/qwen2.5-1.5b-slips-immune-summarization | 1,5B | 8.192 (config. de despliegue) | Resumen de alertas Slips con severidad | Apache 2.0 | Hugging Face, Ollama |
-| stratosphere/qwen3.5-0.8b-slips-immune-summarization | ~0,8B | no disponible | Misma tarea, mismos datos de entrenamiento | no disponible en la informacion | Hugging Face |
-| unsloth/Qwen2.5-1.5B-Instruct (modelo base) | 1,5B | no disponible en la informacion | Instrucciones generales, sin especializacion en seguridad | Apache 2.0 | Hugging Face |
-| Qwen2.5 3B (usado como generador candidato en best-of-N) | 3B | no disponible en la informacion | Instrucciones generales | no disponible en la informacion | Hugging Face |
+| qwen2.5-1.5b-slips-immune-summarization (este) | 1,54B | 8.192 (config. eval.) | Resumen de alertas Slips IDS | Apache 2.0 | Hugging Face, Ollama |
+| stratosphere/qwen3.5-0.8b-slips-immune-summarization | ~0,8B | no disponible | Resumen de alertas Slips IDS | no disponible | Hugging Face |
+| Qwen2.5-1.5B-Instruct (base) | 1,54B | contexto nativo Qwen2.5 | Asistente general | Apache 2.0 | Hugging Face |
+| Qwen2.5-3B (usado en best-of-N) | 3B | contexto nativo Qwen2.5 | Asistente general | Apache 2.0 | Hugging Face |
 
-La comparación relevante es con el modelo base: este fine-tune no mejora capacidades generales, sino que fija un formato de salida y un criterio de severidad para la tarea de resumen de Slips. Frente a la variante de 0,8B, la model card indica rendimiento equivalente con el doble de tamaño, lo que convierte a la versión pequeña en preferible para despliegues en CPU. No se dispone de datos de benchmarks que permitan comparar numéricamente con alternativas genéricas.
+El autor afirma que la variante de 0,8B rinde a la par en la tarea específica y es más rápida en CPU, por lo que la elección entre ambas depende del hardware disponible más que de la calidad. Frente al Qwen2.5-1.5B-Instruct base, este ajuste gana en adherencia al formato de salida y en conocimiento del dominio Slips, pero puede degradar capacidades generales fuera de la tarea.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: el modelo está entrenado para el formato de DAG de Slips; fuera de ese esquema de entrada es probable que produzca salidas degradadas o que ignore el formato esperado.
-- Solo inglés: no hay soporte multilingüe declarado, por lo que los resúmenes en castellano no están cubiertos y requerirían un fine-tune adicional o traducción posterior.
-- Riesgo de alucinación en las severidades: la asignación CRITICAL/HIGH/MEDIUM/LOW/INFO es una evaluación generada por el modelo, no una verificación factual; puede clasificar incorrectamente eventos y no debe usarse como única base para acciones automatizadas destructivas o de bloqueo.
-- Dependencia del prompt: el rendimiento depende de replicar el formato "merged" exacto del prompt de entrenamiento, incluido el system prompt por defecto de Qwen y los metadatos duplicados en cabecera y bloque de metadatos; desviarse de ese formato puede romper la estructura de salida.
-- Configuración de despliegue sensible: los tags antiguos de Ollama carecen de `num_ctx` 8.192 y `num_predict` 1.024, lo que altera el comportamiento respecto a la evaluación; hay que actualizar el tag.
-- Sin datos de benchmarks publicados: no hay métricas objetivas de calidad de resumen ni de exactitud de severidad, lo que dificulta estimar la tasa de error en producción sin una evaluación propia.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero se recomienda conservar los avisos de licencia y verificar las condiciones del modelo base Qwen2.5-1.5B-Instruct, también Apache 2.0 según la información disponible.
-- Sesgos: no se documentan análisis de sesgo en la información disponible; al ser un modelo entrenado sobre logs sintéticos o de laboratorio de Slips, su distribución puede no reflejar tráfico real de producción.
-- Tamaño reducido: con 1,5B parámetros, la capacidad de razonamiento general es limitada; no debe emplearse para tareas fuera de su dominio previsto.
+- Especialización estrecha: el modelo está entrenado para el formato DAG de Slips y el esquema de salida exacto; usarlo con otros formatos de log o fuera de la plantilla documentada degradará la calidad.
+- Idioma: solo se declara inglés; las respuestas en castellano no están garantizadas.
+- Riesgo de alucinación: puede inventar eventos, IPs o severidades no presentes en el DAG, especialmente si el log de entrada está truncado o mal formado; la salida debe validarse en producción.
+- Sesgos: hereda los sesgos del modelo base Qwen2.5 y de las respuestas sintéticas generadas por GPT-4o y Qwen usadas como referencia de entrenamiento (best-of-N), incluida la posible sobrerrepresentación de ciertos patrones de ataque.
+- Dependencia de la plantilla: la temperatura 0, el contexto de 8.192 tokens y el límite de 1.024 tokens de salida forman parte de la configuración de evaluación; desviarse de ellos puede alterar el formato.
+- Contexto limitado a 8.192 tokens en la configuración recomendada: incidentes con DAG muy extensos pueden truncarse.
+- Etiquetas de Ollama: las versiones descargadas antes de noviembre de 2026 carecen de los ajustes por defecto (`num_ctx`, `num_predict`, system prompt); es necesario volver a descargar.
+- Licencia Apache 2.0: permite uso comercial, pero el usuario debe asumir la responsabilidad sobre la exactitud de las evaluaciones de severidad en entornos de seguridad reales.
+- No sustituye a un analista humano: las severidades asignadas son heurísticas generadas por el modelo y no constituyen una evaluación de riesgo validada.
 
 ## Enlaces
 

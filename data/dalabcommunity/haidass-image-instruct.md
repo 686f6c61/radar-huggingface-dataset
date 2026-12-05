@@ -2,146 +2,108 @@
 
 ## Resumen
 
-Haidass-Image-Instruct 0.0.1 (preview) es un modelo compacto de texto a imagen desarrollado por DALabCommunity, post-entrenado a partir de Haidass-Image-Base-v1_0.6B_512px. Su columna vertebral generativa es un transformer de difusion de flujo unico de ~598M parametros (34 capas, 9 cabezas de 128 dimensiones) basado en Qwen-Image-2.1 con flow matching, que opera a 512 x 512 pixeles. Emplea como codificador de texto Qwen3-0.6B congelado (hasta 256 tokens) y el VAE de Qwen-Image-2.1 de 64 canales, tambien congelado.
+Haidass-Image-Instruct 0.1.0 es un modelo de generacion de imagenes texto-a-imagen de 0,6B parametros que produce salidas de 512 × 512. Lo desarrolla DALabCommunity y deriva del checkpoint base Haidass-Image-Base-v1_0.6B_512px (checkpoint `60463`), sobre el que se ha realizado un post-entrenamiento en NPUs Huawei Ascend 910B. Integra en un unico modelo un backbone DiT con flow-matching, un LoRA de escritura para texto visible en ingles y una cabeza de conteo para seleccion de numero de objetos, todo ello emparejado con un codificador de texto Qwen3-0.6B congelado.
 
-La particularidad mas destacable es el proceso de post-entrenamiento: toda la fase de ajuste fue ejecutada de forma autonoma por un sistema de agentes de "Recursive Self-Improvement" (RSI), compuesto por un agente gestor y varios agentes ejecutores, a lo largo de aproximadamente dos dias de tiempo de reloj. Todo el pipeline, desde la generacion de datos hasta el entrenamiento del LoRA y las evaluaciones, se ejecuto sobre 64 NPUs Ascend 910B repartidas en 8 servidores Atlas A2.
+El modelo resulta relevante porque aborda dos puntos debiles clasicos de los generadores pequenos: la representacion de texto legible y el control del numero de objetos. Segun la model card, mejora el GenEval original de 0,600 a 0,859 y eleva la precision de palabra en CVTG-2K del 0,22 % al 45,08 %. Ademas, el enrutado entre rutas (escritura, conteo o generacion estandar) se selecciona de forma automatica a partir del prompt.
 
-El modelo resulta relevante porque demuestra que con solo 0.6B de parametros se puede superar en GenEval original (0.82) a modelos mucho mayores como Janus-Pro-7B (0.80), Stable Diffusion 3 de 8B (0.74), FLUX.1-dev de 12B (0.66) o DALL-E 3 (0.67), manteniendo ademas un control composicional solido (conteo, posicion relativa, vinculacion de color) y renderizado de texto legible en ingles mediante un LoRA enrutado que solo se carga cuando el prompt contiene texto entrecomillado.
+La ficha se basa exclusivamente en la informacion publicada en Hugging Face y en la model card; los datos no presentes se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion de flujo unico (single-stream DiT) basado en Qwen-Image-2.1, flow matching |
-| Parametros totales | ~598M (backbone generativo); el total del pipeline incluye ademas Qwen3-0.6B congelado y el VAE de Qwen-Image-2.1 |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 256 tokens de texto de entrada (codificador Qwen3-0.6B) |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | DiT con flow-matching (backbone generador) + LoRA de escritura + cabeza de conteo; codificador de texto Qwen3-0.6B congelado |
+| Parametros totales | 0,6B (parametros del generador) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo texto-a-imagen; sin ventana de contexto declarada) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en el repo) |
 | Idiomas soportados | en, zh |
 | Licencia | no disponible |
 | Formato de pesos | safetensors (libreria diffusers) |
-| Resolucion de generacion | 512 x 512 |
-| Capas / cabezas / dimension | 34 capas, 9 cabezas x 128 dim |
-| LoRA de texto | rango 128 / alpha 256 sobre proyecciones de atencion y MLP |
-| Tamano del repositorio | 2.9 GB |
 
 ## Arquitectura y entrenamiento
 
-El backbone es un transformer de difusion de tipo single-stream, derivado de Qwen-Image-2.1 y entrenado con flow matching. Consta de 34 capas con 9 cabezas de atencion de 128 dimensiones, sumando aproximadamente 598M parametros. El texto se procesa con Qwen3-0.6B congelado, tomando los estados ocultos de la ultima capa y limitando la entrada a 256 tokens; las imagenes se codifican y decodifican con el VAE de Qwen-Image-2.1 de 64 canales, tambien congelado. El modelo opera exclusivamente a 512 x 512.
+El generador es un transformer de difusion (DiT) entrenado con flow-matching, con un tamano de 0,6B parametros y resolucion nativa de 512 × 512. Sobre el backbone base se anaden dos componentes: un LoRA de escritura orientado a texto visible en ingles y una cabeza de conteo que, en prompts de conteo, lee caracteristicas del paso 5 de muestreo para elegir entre 8 ruidos iniciales candidatos y completar el elegido hasta el paso 50. El codificador de texto es Qwen3-0.6B, mantenido congelado durante el post-entrenamiento.
 
-El post-entrenamiento se realizo integramente mediante un sistema de agentes de Recursive Self-Improvement: un agente gestor coordinaba agentes ejecutores que planificaban, lanzaban, evaluaban y refinaban cada experimento de forma autonoma durante unos dos dias. Todo el proceso (generacion de datos, entrenamiento, entrenamiento del LoRA y evaluaciones) se ejecuto en 64 Ascend 910B. La innovacion tecnica del renderizado de texto consiste en deletrear el texto entrecomillado letra a letra para el codificador congelado y cargar un LoRA especifico (rango 128, alpha 256, sobre atencion y MLP) solo cuando el prompt contiene texto entre comillas, sin necesidad de modulos adicionales. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplico RLHF o DPO.
+El post-entrenamiento se ejecuto en NPUs Huawei Ascend 910B. La model card menciona el uso de BLIP3o-60K con 7.190 captions casi identicas a prompts de GenEval eliminadas antes del entrenamiento, y un esquema de mejora recursiva (recursive self-improvement) como etiqueta tecnica. No se detalla el numero total de tokens de entrenamiento, la composicion completa del dataset ni si se aplicaron RLHF o DPO; esos datos figuran como no disponibles. El enrutado entre ruta de escritura, ruta de conteo y generacion estandar se resuelve automaticamente a partir de cada prompt.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen a 512 x 512 con control composicional: conteo de objetos, posicionamiento izquierda/derecha/arriba/abajo y vinculacion de atributos de color.
-- Renderizado de texto legible en ingles dentro de la imagen, activado automaticamente mediante un LoRA enrutado cuando el prompt incluye texto entrecomillado.
-- Generalizacion composicional a clases de objetos no vistas durante el entrenamiento (mejora de +15.7 en el conjunto held-out).
-- Soporte bilingue de prompts en ingles y chino.
-- Generacion en dominios variados segun la galeria publicada: paisajes, retratos, arquitectura, interiores, animales, comida, productos, ilustracion, rotulacion, conteo y composicion espacial.
-- No se menciona soporte de tool calling, function calling, agentes de razonamiento multi-paso, vision de entrada ni audio en la informacion disponible.
+- Generacion de imagenes texto-a-imagen a 512 × 512 con backbone DiT y flow-matching.
+- Escritura de texto visible en ingles sobre soportes estandar (sign, poster, reads, says, labeled, cover), con el texto entrecomillado en la misma frase que la palabra soporte.
+- Conteo de objetos mediante cabeza dedicada: selecciona entre 8 candidatos de ruido y reporta una precision de conteo exacto del 67,00 % en clases no vistas.
+- Enrutado automatico de rutas de inferencia (escritura, conteo o estandar) segun el prompt.
+- Soporte bilingue de prompts en ingles y chino (en, zh).
+- API de Python (`Generator`) y CLI (`inference.py`) con opciones para desactivar cabeza de conteo, LoRA de escritura o enrutado.
+- Inferencia en CUDA, Ascend NPU y CPU mediante `--device auto`, y modo offline con copia local del codificador de texto.
+- No se documenta soporte de tool calling, agentes ni vision de entrada.
 
 ## Casos de uso
 
-- Generacion de imagenes para marketing y contenido editorial: el modelo produce ilustraciones y fotografias sinteticas a 512 x 512 con control de composicion (posicion y conteo de objetos), adecuado para bocetos rapidos y variaciones de concepto en flujos creativos.
-- Rotulacion y carteleria con texto en ingles: gracias al LoRA enrutado y a la precision de palabras reportada (19.45% en CVTG-2K y 28/50 aciertos exactos en texto grande), puede generar carteles, etiquetas y banners con texto legible sin post-procesado tipografico.
-- Prototipado de producto: generacion de imagenes de producto con atributos de color y disposicion controlados, util para maquetas y pruebas A/B de conceptos visuales antes de una sesion fotografica real.
-- Educacion y material didactico: creacion de ilustraciones para explicar conceptos con conteo exacto de objetos y relaciones espaciales, aprovechando su buen rendimiento en PixGenEval (82.21).
-- Generacion de datos sinteticos para entrenamiento: el modelo puede producir pares prompt-imagen controlados para aumentar datasets de vision por computador, con la ventaja de su bajo coste computacional (0.6B de parametros).
-- Despliegue en hardware modesto y entornos con aceleradores no NVIDIA: al ser un modelo de 0.6B y haberse entrenado en Ascend, es candidato para inferencia en GPUs de consumo y en infraestructura Ascend, con integracion directa via diffusers.
-- Localizacion de contenido para mercados angloparlantes y chinos: los prompts en ingles y chino estan soportados de forma nativa, lo que facilita campanas bilingues desde un mismo pipeline.
+- Generacion de carteles y rotulos con texto legible: el LoRA de escritura permite producir letreros, posters y etiquetas con texto en ingles entrecomillado, util para prototipos de diseno grafico y mockups de marca.
+- Ilustracion editorial y de blog: genera escenas de paisajes, arquitectura, interiores, retratos, animales, productos y comida a 512 × 512, adecuado para imagenes de acompanamiento en articulos y documentacion.
+- Control de composicion con conteo de objetos: la cabeza de conteo permite pedir un numero concreto de elementos (por ejemplo, tres manzanas rojas) y seleccionar el candidato que mejor cumple, util en catalogos de producto y escenas controladas.
+- Generacion por lotes en pipelines de contenido: el modo batch con `cases.json` y el enrutado automatico permiten procesar colecciones de prompts heterogeneos sin configurar la ruta manualmente.
+- Prototipado rapido en entornos sin GPU NVIDIA: el soporte de Ascend NPU y CPU con `--device auto` facilita pruebas en infraestructura Huawei o en maquinas sin CUDA.
+- Experimentacion e investigacion en modelos pequenos: con 0,6B parametros y repo de 5,7 GB, sirve para estudiar tecnicas de post-entrenamiento, LoRA y cabezas auxiliares en generacion de imagen.
+- Despliegue offline en entornos aislados: el modo `HF_HUB_OFFLINE` con copia local de Qwen3-0.6B permite ejecutar sin red, util en entornos con restricciones de conectividad.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Base | Haidass-Image-Instruct | Ganancia |
-|---|---:|---:|---:|
-| PixGenEval | 67.05 | 82.21 | +15.2 |
-| Conjunto composicional held-out | 59.00 | 74.69 | +15.7 |
-| MJHQ-30K FID (menor es mejor) | 13.38 | 10.20 | -3.18 |
-| MJHQ-30K CLIP score | 25.35 | 26.08 | +0.73 |
-| OneIG-Bench (EN) Text | 0.68 | 17.97 | +17.3 |
-| CVTG-2K word accuracy | 0.22% | 19.45% | x88 |
-| Texto grande en ingles (50 prompts, coincidencia exacta) | 0/50 | 28/50 | +28 |
-| Sonda de deletreo de palabras no vistas (100 imagenes) | 0% | 88% | +88 pts |
-| OneIG-Bench (EN) Alignment | 80.11 | 80.73 | +0.62 |
-| OneIG-Bench (EN) Style | 39.46 | 40.27 | +0.81 |
-| DPG-Bench | 84.02 | 83.67 | mantenido |
-
-Desglose backbone vs. LoRA de texto:
-
-| Benchmark | Base | Solo backbone | Backbone + LoRA de texto |
-|---|---:|---:|---:|
-| PixGenEval | 67.05 | 82.16 | 82.21 |
-| DPG-Bench | 84.02 | 83.79 | 83.67 |
-| OneIG Text | 0.68 | 0.38 | 17.97 |
-| CVTG-2K word accuracy | 0.22% | 0.23% | 19.45% |
-| Texto grande en ingles | 0/50 | 0/50 | 28/50 |
-| Sonda de deletreo | 0% | 0% | 88% |
-
-Comparativa en GenEval original:
-
-| Modelo | Parametros | GenEval original |
+| Benchmark | Base (checkpoint `60463`) | 0.1.0 |
 |---|---:|---:|
-| Haidass-Image-Instruct (512 px) | 0.6B | 0.82 |
-| Janus-Pro-7B | 7B | 0.80 |
-| Stable Diffusion 3 (depth 38, DPO) | 8B | 0.74 |
-| Lumina-Image 2.0 | 2.6B | 0.73 |
-| Stable Diffusion 3.5 Large | no disponible | 0.71 |
-| FLUX.1-schnell | 12B | 0.71 |
-| DALL-E 3 | no disponible | 0.67 |
-| FLUX.1-dev | 12B | 0.66 |
-| SANA-1.6B | 1.6B | 0.66 |
-| SANA-0.6B | 0.6B | 0.64 |
-| Hunyuan-DiT | 1.5B | 0.63 |
-| Stable Diffusion 3 Medium | 2B | 0.62 |
-| SDXL | 2.6B | 0.55 |
-| PixArt-Sigma (512 px) | 0.6B | 0.52 |
-| PixArt-alpha (512 px) | 0.6B | 0.48 |
+| PixelGen-rephrased GenEval (2 lotes de semillas, 0-100) | 67,05 | 86,34 |
+| Composicion en held-out (8 clases COCO no vistas, 0-100) | 59,00 | 87,94 |
+| Conteo en held-out (8 clases no vistas, conteo exacto) | — | 67,00 % |
+| GenEval original (semilla 42, 0-1) | 0,600 | 0,859 |
+| DPG-Bench (0-100) | 83,98 | 84,28 |
+| OneIG-Bench (EN) Overall (0-100) | 33,18 | 38,71 |
+| OneIG-Bench (EN) Text (0-100) | 0,68 | 34,75 |
+| MJHQ-30K FID menor es mejor (protocolo Sana) | 13,38 | 10,33 |
+| CVTG-2K precision de palabra | 0,22 % | 45,08 % |
 
-Todas las puntuaciones propias usan los ajustes de muestreo recomendados, sin reescritura de prompt; el LoRA de texto solo se carga para prompts con texto entrecomillado.
+Medido sobre el modelo completo en inferencia por defecto (512 × 512, Euler 50 pasos, CFG 8.0, sin reescritura de prompt por LLM). En prompts de conteo se usan 8 ruidos iniciales, cada uno con 5 de los 50 pasos, y la cabeza de conteo elige un candidato; el resto de prompts usan un unico muestreo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Con un backbone de ~598M parametros en safetensors y un repositorio de 2.9 GB, la huella del backbone es reducida; a ello se suman Qwen3-0.6B (codificador de texto) y el VAE de Qwen-Image-2.1.
-- GPU recomendadas: no se especifican en la informacion disponible. Por tamano, el modelo es apto para GPUs de consumo, aunque no se detallan modelos concretos.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano de 0.6B del backbone, aunque la informacion no confirma modelos ni requisitos minimos.
-- Opciones de despliegue: libreria diffusers (formato safetensors); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusion texto-a-imagen).
-- Latencia y throughput: no disponibles.
-- Nota de infraestructura: el entrenamiento y todas las evaluaciones se ejecutaron en 64 Ascend 910B (8 servidores Atlas A2), lo que sugiere soporte para aceleradores Ascend ademas de GPU convencionales.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repo ocupa 5,7 GB en safetensors y el generador es de 0,6B parametros, ademas del codificador Qwen3-0.6B.
+- GPU recomendadas: la model card menciona soporte CUDA y Ascend NPU; no se especifican modelos concretos de GPU.
+- Cabe en GPU de consumo: no confirmado en la informacion disponible; el tamano reducido del generador y del codificador sugiere que podria ejecutarse en GPU de consumo, pero no se aporta dato verificado.
+- Opciones de despliegue: scripts propios `inference.py` y API `Generator` de Python, con dependencias en `requirements.txt`; libreria diffusers. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de difusion de este tipo).
+- Latencia y throughput: no disponibles. La ruta de conteo consume 8 ruidos iniciales de 5 pasos mas un muestreo completo a 50 pasos, por lo que es mas costosa que la generacion estandar de un unico muestreo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / resolucion | GenEval original | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| Haidass-Image-Instruct | 0.6B | 256 tokens, 512 x 512 | 0.82 | no disponible | Hugging Face (diffusers) |
-| SANA-0.6B | 0.6B | no disponible | 0.64 | no disponible en la informacion | publico |
-| PixArt-Sigma (512 px) | 0.6B | no disponible, 512 px | 0.52 | no disponible en la informacion | publico |
-| Janus-Pro-7B | 7B | no disponible | 0.80 | no disponible en la informacion | publico |
-| FLUX.1-dev | 12B | no disponible | 0.66 | no disponible en la informacion | publico |
+| Modelo | Parametros | Resolucion | Modo de inferencia | BLIP3o-60K | GenEval | DPG-Bench |
+|---|---:|---:|---|---|---:|---:|
+| RG-T2I-L/16 (2026-10) | 912M | 512 × 512 | muestreo unico | Si (mezcla 120K) | 0,89 | 87,1 |
+| MiniT2I-L/16 (2026-06) | 912M | 512 × 512 | muestreo unico | Si (mezcla 120K) | 0,883 | 85,9 |
+| AMD Nitro-P (2026-11) | 679M | 512 × 512 | muestreo unico | Si (mezcla 120K) | 0,88 | 86,33 |
+| UNIFIED-L (2026-11) | 554M | 256 × 256 | muestreo unico | Si | 0,878 | 84,8 |
+| HiRAE-24 (2026-09) | 875M | 256 × 256 | muestreo unico | Si | 0,877 | 86,35 |
+| JuZhou 1.0 (2026-06) | 385M | 1024 × 1024 | muestreo unico | No | 0,70 | — |
+| NanoGen (FLUX.2-VAE, 2026-06) | 612M | 256 × 256 | muestreo unico | No | — | 84,1 |
+| Haidass-Image-Instruct 0.1.0 (2026-11) | 0,6B | 512 × 512 | conteo 8 selecciones; resto muestreo unico | Si (7.190 casi duplicados eliminados) | 0,859 | 84,28 |
 
-Frente a alternativas del mismo tamano (SANA-0.6B, PixArt-Sigma), Haidass-Image-Instruct ofrece una ventaja clara en control composicional segun GenEval original (0.82 frente a 0.64 y 0.52), ademas de renderizado de texto mediante LoRA enrutado. Frente a modelos mucho mayores como Janus-Pro-7B o FLUX.1-dev, mantiene o supera el rendimiento en GenEval con una fraccion de los parametros, aunque no se dispone de datos comparativos de calidad fotografica mas alla de FID y CLIP en MJHQ-30K.
+Comparativa limitada a modelos de 1B parametros o menos publicados a partir del 30 de mayo de 2026; los modelos externos usan generacion de muestreo unico sin reescritura de prompt. Haidass-Image-Instruct queda por debajo en GenEval de los modelos que se ajustaron con BLIP3o-60K (0,877-0,89) y en DPG-Bench por debajo de varios de ellos, aunque con un tamano de generador menor que la mayoria. La licencia de los modelos comparados no se detalla en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Resolucion fija de 512 x 512: no se documenta soporte para otras resoluciones ni para aspect ratios arbitrarios.
-- Cobertura linguistica limitada a ingles y chino; el renderizado de texto dentro de imagen solo se valida en ingles.
-- La precision de texto, aunque muy mejorada, sigue siendo parcial: 19.45% de precision de palabra en CVTG-2K y 28/50 en coincidencia exacta para texto grande, insuficiente para rotulacion critica sin revision.
-- El LoRA de texto solo se activa con texto entrecomillado; prompts sin comillas no se benefician del renderizado tipografico.
-- Modelo en estado preview (version 0.0.1): la API, los pesos y los ajustes recomendados pueden cambiar.
-- Licencia no disponible: no se puede confirmar el uso comercial sin consultar al autor; tratar como restriccion bloqueante para produccion hasta verificacion.
-- Riesgo de alucinacion visual y de sesgos: no se documentan analisis de sesgo demografico ni de fidelidad factual; como todo modelo generativo, puede producir contenido estereotipado o inexacto.
-- Sin datos publicados sobre cuantizacion, latencia, throughput ni requisitos minimos de VRAM, lo que dificulta planificar el despliegue.
-- El proceso de entrenamiento fue autonomo mediante agentes RSI; no se detalla la composicion del dataset ni los filtros de seguridad aplicados, lo que limita la auditabilidad del modelo.
-- No se documentan capacidades de edicion de imagen, inpainting, outpainting ni control por imagen de referencia.
+- El texto escrito se limita al ingles; no se documenta soporte de escritura en chino pese a que el modelo acepta prompts en zh.
+- El enrutado de escritura solo se activa con soportes estandar (sign, poster, reads, says, labeled, cover) y con el texto entrecomillado en la misma frase que la palabra soporte; los prompts de documento sin comillas no activan la ruta de escritura.
+- Precision de texto desigual: 7,69 % en palabras con digitos o puntuacion frente a 49,59 % en palabras solo con letras (CVTG-2K).
+- La model card menciona limitaciones en escenas complejas con texto (texto truncado en la informacion proporcionada).
+- Riesgo de alucinacion visual y de conteo: la precision de conteo exacto es del 67,00 % en clases no vistas, por lo que no es fiable para recuentos estrictos.
+- Licencia no disponible: no puede confirmarse el uso comercial; conviene contactar con DALabCommunity antes de un despliegue en produccion.
+- Resolucion fija de 512 × 512; no se documenta soporte de otras resoluciones.
+- La ruta de conteo multiplica el coste computacional (8 ruidos iniciales con 5 pasos mas un muestreo completo).
+- No se documentan sesgos conocidos ni evaluaciones de seguridad en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DALabCommunity/Haidass-Image-Instruct
 - Modelo base: https://huggingface.co/DALabCommunity/Haidass-Image-Base-v1_0.6B_512px
-- Codificador de texto Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
-- Paper PixelGen (PixGenEval): https://arxiv.org/abs/2602.02493
-- Qwen-Image Technical Report: https://arxiv.org/abs/2508.02324
-- Janus-Pro: https://arxiv.org/abs/2501.17811
-- Esser et al., 2024 (Stable Diffusion 3): https://arxiv.org/abs/2403.03206
-- Lumina-Image 2.0: https://arxiv.org/abs/2503.21758
-- SANA: https://arxiv.org/abs/2410.10629
-- GenEval: https://arxiv.org/abs/2310.11513
+- Codificador de texto: https://huggingface.co/Qwen/Qwen3-0.6B
+- Detalles tecnicos: DETAILS.md (referenciado en la model card, dentro del repositorio)
+- README en chino: README_zh.md (referenciado en la model card, dentro del repositorio)
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada

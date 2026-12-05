@@ -2,51 +2,52 @@
 
 ## Resumen
 
-CellSentry-model es un checkpoint generativo historico publicado por cellsentry-team, mantenido como artefacto de compatibilidad para descargas existentes y rollback. No es un modelo nuevo ni el modelo por defecto actual de la organizacion: la model card indica explicitamente que los clasificadores mmBERT en desarrollo se gestionan en repositorios separados con acceso restringido. El artefacto realmente alojado es un GGUF cuantizado Q4_K_M de 986.047.968 bytes (SHA256 `4ae17b3886e4a5089671bf16aa133eaa6d8917a118bde6c75a54c1c3610f7cd3`) que contiene pesos Qwen fusionados.
+CellSentry-model es un checkpoint generativo historico de tipo multi-tarea, construido sobre Qwen2.5-1.5B mediante ajuste fino (el autor menciona LoRA en las etiquetas, aunque el artefacto publicado es un GGUF con pesos ya fusionados). Lo desarrolla el equipo CellSentry y esta orientado a tareas de auditoria de hojas de calculo: revision de alertas de formulas, deteccion de PII y extraccion estructurada de datos. No es un modelo de proposito general, sino un artefacto de compatibilidad mantenido para descargas existentes y rollback de flujos locales ya fijados a este fichero.
 
-El modelo deriva de Qwen/Qwen2.5-1.5B, con 1.543.714.304 parametros totales segun los safetensors del repo, y esta orientado a tareas de generacion de texto en el dominio de hojas de calculo: revision de alertas de formulas, deteccion de PII y extraccion estructurada. Los tags incluyen `excel`, `spreadsheet`, `formula-audit`, `pii-detection` y `data-extraction`, ademas de `legacy-baseline` y `compatibility-artifact`.
+El modelo se distribuye unicamente como `cellsentry-1.5b-v3-q4km.gguf` (986.047.968 bytes, SHA256 `4ae17b38...0f7cd3`), un cuantizado Q4_K_M para llama.cpp. Segun la model card, no hay checkpoint MLX ni adaptador LoRA en el inventario actual, y el autor advierte explicitamente de que este artefacto no es intercambiable con los clasificadores mmBERT de nueva generacion que el equipo esta separando en repositorios restringidos.
 
-Su relevancia actual es limitada y de naturaleza operativa: sirve para reproducir flujos locales antiguos que fijaron este artefacto concreto. La propia model card advierte de que no debe sustituirse un modelo configurado en una aplicacion solo cambiando una ruta de fichero, y de que el GGUF no es intercambiable con los checkpoints encoder-plus-head de mmBERT.
+Su relevancia es acotada: no es un modelo recomendado para nuevos desarrollos, sino una pieza de compatibilidad con licencia MIT y atribucion upstream a Qwen. Cualquier evaluacion de sus capacidades debe hacerse contra los protocolos historicos de cada tarea (ChatML/JSON), que no son equivalentes entre si ni constituyen una garantia de precision en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de Qwen2.5-1.5B); no disponible el detalle exacto de la fusion |
+| Arquitectura | Transformer decoder-only (base Qwen2.5-1.5B), ajuste fino multi-tarea |
 | Parametros totales | 1.543.714.304 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (unico artefacto publicado: `cellsentry-1.5b-v3-q4km.gguf`) |
+| Tipos de cuantizacion | Q4_K_M (unico artefacto publicado) |
 | Idiomas soportados | en, zh |
-| Licencia | MIT (metadatos heredados de Qwen2.5, con atribucion upstream) |
-| Formato de pesos | GGUF (el repo declara safetensors por los parametros contados; no hay MLX checkpoint ni adaptador LoRA en el inventario actual) |
+| Licencia | MIT |
+| Formato de pesos | GGUF (`cellsentry-1.5b-v3-q4km.gguf`, 986.047.968 bytes) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible confirma que el modelo es un checkpoint generativo multi-tarea derivado de Qwen2.5-1.5B, con pesos fusionados (merged) para inferencia. No se detalla en la model card actual la composicion del dataset, el numero de tokens de entrenamiento ni si hubo fases de RLHF, DPO o SFT especificas; la descripcion historica de entrenamiento se remite al README de la revision fija `f980626974cd1722ea516ef3caacf598d17a64b4`, que no forma parte de la informacion proporcionada.
+El modelo parte de Qwen2.5-1.5B, un transformer decoder-only denso con 1.543.714.304 parametros, y se ha ajustado para tres tareas historicas diferenciadas: revision de alertas de formulas, deteccion de PII y extraccion estructurada. La model card menciona LoRA entre las etiquetas, pero el artefacto disponible contiene pesos fusionados en formato GGUF para inferencia con llama.cpp; no se publica el adaptador ni el checkpoint base sin fusionar. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO.
 
-Las tareas historicas declaradas son tres y con protocolos y evaluacion distintos entre si: revision de alertas de formula, deteccion de PII y extraccion estructurada. El uso previsto es mediante un runtime compatible con llama.cpp y el protocolo ChatML/JSON de Qwen que espere la aplicacion llamante. No se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, modos de razonamiento) en la informacion disponible.
+No se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, modos de razonamiento extendido). El autor insiste en que las descripciones de entrenamiento historicas no constituyen una validacion nueva ni una garantia de recall general de PII o de precision en produccion, y que cada tarea tiene su propio protocolo y evaluacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino.
-- Revision de alertas de formulas en hojas de calculo (formula-audit), segun los tags y la descripcion del autor.
-- Deteccion de PII en el contexto de flujos de hojas de calculo.
-- Extraccion estructurada de datos con salida en JSON bajo el protocolo esperado por la aplicacion.
+- Generacion de texto condicionada a protocolos ChatML/JSON especificos de cada tarea historica.
+- Revision de alertas de formulas en hojas de calculo (formula-audit).
+- Deteccion de PII sobre contenido de hojas de calculo.
+- Extraccion estructurada de datos (salida JSON).
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponibles.
-- Modo thinking explicito: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues limitadas a en y zh segun metadatos.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- No es un clasificador: no sustituye a los encoders mmBERT con cabeza de clasificacion del mismo equipo.
 
 ## Casos de uso
 
-- Rollback de flujos locales heredados: restaurar el artefacto fijado (`cellsentry-1.5b-v3-q4km.gguf`) en entornos que dependen de este checkpoint concreto y verificar el SHA256 antes de desplegar.
-- Reproducibilidad de evaluaciones historicas: ejecutar de nuevo los protocolos de formula-alert review, PII detection y structured extraction sobre el mismo binario para comparar resultados con registros anteriores.
-- Auditoria de formulas en pipelines internos de hojas de calculo: el modelo puede revisar alertas de formula generadas por otras herramientas y producir una salida textual o JSON, siempre que la aplicacion implemente el protocolo ChatML/JSON de Qwen.
-- Deteccion de PII en textos extraidos de hojas de calculo: util como componente de un flujo de preprocesado, con la advertencia de que la model card no garantiza recall general de PII.
-- Extraccion estructurada de campos: conversion de contenido tabular o textual a JSON para ingestas posteriores, validando la salida con esquemas propios.
-- Pruebas de compatibilidad de runtimes llama.cpp: banco de pruebas para validar versiones del runtime y del parser de protocolo antes de migrar a otros modelos.
-- Referencia de comparacion frente a los nuevos clasificadores mmBERT: linea base historica para medir diferencias de comportamiento, sin asumir equivalencia entre artefactos.
+- Auditoria de formulas en hojas de calculo: el modelo recibe el contexto de celdas y formulas y genera una revision de alertas, adecuado por su ajuste especifico a formula-audit y su tamano reducido para ejecucion local.
+- Deteccion de PII en libros de Excel: se usa como paso generativo dentro de un flujo que marca celdas con datos personales, con la advertencia de que el autor no garantiza recall general de PII.
+- Extraccion estructurada a JSON: conversion de contenido tabular a esquemas definidos por la aplicacion llamante mediante el protocolo JSON esperado.
+- Rollback de flujos locales fijados al artefacto: mantener compatibilidad en pipelines que ya apuntan a este fichero concreto, sin cambiar el modelo configurado por defecto.
+- Procesamiento en local sin GPU dedicada: al ser un GGUF Q4_K_M de menos de 1 GB, se puede ejecutar en CPU con llama.cpp para tareas de bajo volumen.
+- Reproduccion de evaluaciones historicas: permite reejecutar las pruebas de las tres tareas originales sobre el mismo binario y hash, util para comparaciones de regresion.
+- Prototipado de asistentes de hoja de calculo en entornos con restricciones de red: el fichero unico y su hash permiten despliegues offline verificables.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +55,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el GGUF Q4_K_M ocupa 986.047.968 bytes (aproximadamente 0,92 GiB) en disco; la VRAM necesaria es del mismo orden mas el overhead de contexto y del runtime, aunque no se publica una cifra oficial.
-- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, el modelo es apto para GPU de consumo con suficiente memoria libre.
-- Cabe en GPU de consumo: si, dado el tamano del artefacto cuantizado; no se especifican modelos concretos.
-- Opciones de despliegue: llama.cpp (runtime indicado por el autor). vLLM, TGI u Ollama no se mencionan en la informacion disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: inferior a 1 GB para los pesos Q4_K_M; en la practica, unos 1-2 GB de memoria total incluyendo contexto y overhead del runtime.
+- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM; tambien ejecutable en CPU.
+- Cabe en GPU consumer: si (RTX 3050, GTX 1650, integradas con suficiente memoria compartida).
+- Opciones de despliegue: llama.cpp como runtime principal segun la model card; Ollama u otros frontends compatibles con GGUF de forma indirecta, no confirmados por el autor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| cellsentry-model | 1.543.714.304 | no disponible | MIT | GGUF Q4_K_M | Checkpoint historico multi-tarea para hojas de calculo |
-| Qwen/Qwen2.5-1.5B | 1.5B (clase) | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | safetensors y otros | Modelo base declarado del que deriva |
-| Clasificadores mmBERT de cellsentry-team | no disponible | no disponible | no disponible | no disponible | Repositorios separados con acceso restringido; no intercambiables con este GGUF |
-
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
+| CellSentry-model (este) | 1,54 B | no disponible | MIT | GGUF Q4_K_M | Checkpoint historico multi-tarea, sin benchmarks publicados |
+| Qwen2.5-1.5B (base) | 1,54 B | no disponible en esta ficha | Apache 2.0 (upstream Qwen) | safetensors, GGUF de terceros | Modelo generalista; el ajuste de CellSentry anade tareas especificas |
+| Clasificadores mmBERT de CellSentry | no disponible | no disponible | no disponible | repositorios restringidos | En revision; no intercambiables con este GGUF |
 
 ## Limitaciones y advertencias
 
-- Es un artefacto historico de compatibilidad, no un modelo por defecto ni una version validada para produccion nueva.
-- La model card advierte explicitamente de que las descripciones historicas de entrenamiento no constituyen validacion nueva, recall general de PII ni garantia de precision en produccion.
-- No es intercambiable con los checkpoints mmBERT encoder-plus-head; sustituir ficheros o rutas no equivale a migrar de modelo.
-- Solo se declaran los idiomas ingles y chino; el rendimiento en castellano no esta documentado.
-- No hay MLX checkpoint ni adaptador LoRA en el inventario actual del repositorio, pese a menciones antiguas a un MLX "proximamente".
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible, pero aplicables por herencia del modelo base generativo.
-- La licencia MIT se mantiene con atribucion upstream a Qwen; la limpieza del repositorio no relicencia ni reentrena el modelo.
-- El repositorio mezcla metadatos de safetensors con un unico artefacto GGUF; conviene verificar el SHA256 del fichero descargado antes de usarlo.
+- Artefacto historico: el autor lo marca como legacy-baseline y compatibility-artifact, no como modelo recomendado para nuevos desarrollos.
+- No es intercambiable con los clasificadores mmBERT del mismo equipo; sustituir ficheros o rutas no equivale a migrar de modelo.
+- Sin benchmarks publicados: no hay evidencia de precision en produccion ni de recall de PII.
+- Las descripciones de entrenamiento historicas no constituyen validacion nueva.
+- Idiomas limitados a en y zh; el castellano no esta soportado segun metadatos.
+- Riesgo de alucinacion inherente a un modelo generativo de 1,5 B ajustado a tareas concretas; las salidas deben validarse en el pipeline llamante.
+- Protocolo de uso estricto (ChatML/JSON por tarea); usarlo fuera de ese contrato degrada la calidad.
+- Licencia MIT permite uso comercial, pero se mantiene la atribucion upstream a Qwen; verificar terminos del modelo base.
+- El comando de descarga de la model card apunta a `OriginTone/cellsentry-model` mientras el ID del repositorio es `cellsentry-team/cellsentry-model`; conviene confirmar la ruta antes de automatizar descargas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cellsentry-team/cellsentry-model
-- Model card historica (revision fija): https://huggingface.co/cellsentry-team/cellsentry-model/blob/f980626974cd1722ea516ef3caacf598d17a64b4/README.md
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B
+- Pagina del proyecto CellSentry: https://github.com/almax000/cellsentry
+- Model card historica (revision fija): https://huggingface.co/OriginTone/cellsentry-model/blob/f980626974cd1722ea516ef3caacf598d17a64b4/README.md
+- Modelo base Qwen2.5-1.5B: https://huggingface.co/Qwen/Qwen2.5-1.5B

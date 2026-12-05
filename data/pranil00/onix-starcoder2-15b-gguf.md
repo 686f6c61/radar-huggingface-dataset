@@ -2,105 +2,94 @@
 
 ## Resumen
 
-ONIX-starcoder2-15b-GGUF es una cuantización en formato GGUF del modelo base bigcode/starcoder2-15b, publicada por el usuario pranil00 bajo la etiqueta de la comunidad ONIX. El modelo original StarCoder2-15B es un transformer decoder-only desarrollado por BigCode (colaboración entre Hugging Face y ServiceNow) especializado en generación de código, y esta versión concreta aplica una cuantización Q3_K_M (aproximadamente 3,5 bits por peso) para reducir el peso de los ficheros de 43,02 GB en FP16 a 9,41 GB.
+ONIX-starcoder2-15b-GGUF es una cuantizacion en formato GGUF del modelo base bigcode/starcoder2-15b, publicada por el usuario pranil00 bajo la etiqueta "ONIX Community". No se trata de un modelo nuevo entrenado desde cero, sino de una conversion de los pesos originales de StarCoder2-15B al formato GGUF con cuantizacion Q4_K_M, pensada para su uso con llama.cpp y Ollama en hardware de consumo. El modelo base StarCoder2-15B fue desarrollado por BigCode (colaboracion entre Hugging Face y ServiceNow), y esta version cuantizada hereda sus capacidades y su licencia Apache 2.0.
 
-El artefacto está pensado para ejecución en hardware de consumo mediante llama.cpp, Ollama, LM Studio, Jan o la herramienta propietaria run-any-model del autor. La model card declara una retención de calidad del 91 % respecto al modelo sin cuantizar y un ratio de compresión de 4,57x, aunque estos datos provienen de la telemetría propia del autor y no de una evaluación independiente con benchmarks estándar.
+StarCoder2-15B es un modelo especializado en generacion de codigo, entrenado sobre mas de 4 billones de tokens de codigo fuente en mas de 600 lenguajes de programacion. Esta cuantizacion reduce el peso de los pesos de aproximadamente 32 GB en precision completa a 9,18 GB, lo que permite ejecutarlo en GPUs de consumo con 12-16 GB de VRAM o incluso en CPU con suficiente RAM. Es relevante para desarrolladores que quieren desplegar localmente un modelo de codigo de 15B parametros sin infraestructura de datacenter.
 
-La relevancia de esta ficha es doble: por un lado permite ejecutar un modelo de código de gran tamano en equipos con 10-12 GB de memoria; por otro, conviene tratar con cautela las afirmaciones de la model card, ya que no se aportan resultados de MMLU, HumanEval ni métricas verificables, y la cuantización Q3_K_M introduce pérdida de precisión notable en tareas de código.
+La ficha se centra en las caracteristicas de esta distribucion cuantizada concreta, tomando como referencia las especificaciones conocidas del modelo base StarCoder2-15B. Conviene senalar que la model card de esta publicacion es muy escueta y no aporta datos adicionales sobre el proceso de cuantizacion, los benchmarks o las limitaciones, por lo que muchos campos se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia StarCoder2) |
-| Parametros totales | 22.000 millones (21.995.421.696 según model card); el modelo base se denomina comercialmente 15B |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens en GPU/Apple Silicon; 4.096 tokens en CPU según la model card; el modelo base StarCoder2-15b soporta hasta 16.384 tokens |
-| Tipos de cuantizacion | Q3_K_M (3,5 bits por peso); no se publican otras variantes en este repo |
-| Idiomas soportados | no disponible (el modelo base está entrenado mayoritariamente en inglés y lenguajes de programación) |
+| Arquitectura | Transformer decoder-only (modelo base StarCoder2-15B) |
+| Parametros totales | 15.957.889.024 (~16B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en esta publicacion (el modelo base declara 16.384 tokens) |
+| Tipos de cuantizacion | Q4_K_M (unica incluida en este repo) |
+| Idiomas soportados | No disponible (modelo orientado a codigo en mas de 600 lenguajes de programacion) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (fichero bigcode--starcoder2-15b-Q3_K_M.gguf, 9,41 GB) |
+| Formato de pesos | GGUF (9,18 GB en Q4_K_M); repo de 9,9 GB |
+| Modelo base | bigcode/starcoder2-15b |
+| Herramienta de conversion | llama.cpp (verificado por el autor) |
+| Compatibilidad de endpoints | endpoints_compatible |
 
 ## Arquitectura y entrenamiento
 
-El modelo base bigcode/starcoder2-15b es un transformer decoder-only con atención multi-cabeza estándar, entrenado por BigCode sobre el dataset The Stack v2, compuesto por código fuente de más de 600 lenguajes de programación, repositorios de GitHub, pull requests y documentación técnica. El entrenamiento original incluye fases de preentrenamiento y ajuste supervisado, con un total declarado por BigCode de aproximadamente 4 billones de tokens y una ventana de contexto nativa de 16.384 tokens.
+El modelo base StarCoder2-15B es un transformer decoder-only con atencion por grupos (GQA), entrenado por BigCode sobre The Stack v2, un corpus de mas de 4 billones de tokens de codigo en mas de 600 lenguajes de programacion, complementado con datos de repositorios, issues y documentacion. El entrenamiento incluyo tecnicas de relleno de huecos (fill-in-the-middle) que permiten al modelo completar codigo entre prefijo y sufijo, y se aplicaron fases de alineacion para mejorar la utilidad en tareas de instrucciones.
 
-Esta publicación concreta no aporta información sobre el proceso de cuantización más allá de la herramienta utilizada (run-any-model) y los parámetros declarados: Q3_K_M, compresión 4,57x, retención de calidad estimada del 91 %. No se documenta qué dataset de calibración se empleó, ni si se aplicó imatrix, ni qué capas se vieron más afectadas. La model card incluye una tabla de "telemetría" que compara FP16 con Q3_K_M en un Mac con 16 GB de memoria unificada, pero no se detalla la metodología de medición ni se ofrecen trazas reproducibles.
+Esta publicacion concreta no aporta informacion sobre el proceso de cuantizacion mas alla de indicar que se realizo con llama.cpp sobre Apple Silicon Metal y que los tensores fueron verificados. No se documentan calibraciones especificas, perdida de precision medida ni comparaciones con el modelo original en punto flotante. Tampoco se indica si se aplico alguna modificacion sobre los pesos originales aparte de la conversion de formato y la cuantizacion Q4_K_M.
 
 ## Capacidades
 
-- Generación de código en múltiples lenguajes de programación (Python, JavaScript, TypeScript, C, C++, Java, Go, Rust, entre otros), heredadas del entrenamiento de StarCoder2.
-- Relleno de código en medio de fichero (fill-in-the-middle, FIM), capacidad nativa del modelo base StarCoder2.
-- Generación de documentación técnica, comentarios y tests unitarios a partir de fragmentos de código.
-- Explicación y refactorización de código existente en conversaciones multi-turno dentro de la ventana de contexto disponible.
-- Generación de texto general en inglés, aunque el modelo está optimizado para código.
-- No se documenta soporte explícito de tool calling ni function calling en esta model card.
-- No se documenta modo de razonamiento extendido (thinking mode), visión ni audio.
-- Capacidades multilingües naturales limitadas al inglés y a los lenguajes de programación vistos en entrenamiento; no se declaran idiomas naturales adicionales.
+- Generacion y completado de codigo en mas de 600 lenguajes de programacion, con soporte nativo de fill-in-the-middle (FIM) heredado del modelo base.
+- Razonamiento sobre codigo: explicacion de fragmentos, deteccion de errores, refactorizacion y generacion de tests.
+- Generacion de documentacion tecnica y comentarios a partir de codigo fuente.
+- Traduccion entre lenguajes de programacion y conversion de fragmentos entre paradigmas.
+- Respuesta a instrucciones de programacion en lenguaje natural (el modelo base fue alineado para ello).
+- No se documenta soporte de tool calling ni function calling nativo en esta publicacion.
+- No se documenta soporte de vision, audio ni modo de razonamiento extendido (thinking).
+- Capacidades multilingues en lenguaje natural: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Autocompletado de código en IDE: el modelo puede integrarse en extensiones tipo Continue o similares mediante un servidor compatible con la API de OpenAI expuesto por llama.cpp u Ollama, aprovechando la ventana de 8.192 tokens para mantener contexto del fichero abierto.
-- Asistente de refactorización local: con 9,41 GB de pesos cabe en portátiles con 16 GB de memoria unificada, lo que permite refactorizar módulos completos sin enviar código a servicios en la nube, algo relevante para entornos con requisitos de confidencialidad.
-- Generación de tests unitarios: a partir de una función o clase dada, el modelo puede producir casos de prueba en el mismo lenguaje; útil en pipelines de CI/CD que necesiten cobertura inicial.
-- Documentación automática de repositorios: generación de docstrings y ficheros README a partir del código fuente, ejecutable en local en equipos de desarrollo sin GPU dedicada.
-- Ensenanza y formación en programación: despliegue en portátiles de estudiantes con 10-12 GB de RAM para practicar ejercicios y recibir explicaciones de código sin depender de APIs externas.
-- Prototipado offline en entornos aislados (air-gapped): al ser un GGUF ejecutable con llama.cpp, puede desplegarse en máquinas sin conexión a internet, útil en entornos industriales o de defensa.
-- Traducción entre lenguajes de programación: conversión de fragmentos entre lenguajes populares, con la advertencia de que la cuantización Q3_K_M puede degradar la corrección sintáctica en lenguajes menos representados.
+- Autocompletado de codigo en el editor: el modelo puede integrarse via llama.cpp u Ollama como backend local de un plugin de autocompletado, usando el formato FIM del modelo base para completar fragmentos entre prefijo y sufijo con baja latencia en GPU de consumo.
+- Asistente de refactorizacion en local: al ejecutarse en una estacion de trabajo con una RTX 4090 o similar, permite reescribir funciones, renombrar simbolos y modernizar APIs sin enviar codigo propietario a servicios externos.
+- Generacion de tests unitarios: dado un modulo, el modelo produce casos de prueba en el mismo lenguaje, util en pipelines de CI donde se quiera aumentar cobertura de forma automatizada.
+- Documentacion automatica de repositorios: generacion de docstrings y comentarios a partir del codigo fuente, ejecutable por lotes sobre un repositorio completo con llama.cpp en CPU o GPU.
+- Traduccion de codigo entre lenguajes: conversion de scripts legacy (por ejemplo, de Python 2 a Python 3 o de un lenguaje a otro) como primer borrador que el desarrollador revisa.
+- Entornos con requisitos de privacidad o air-gapped: al ser un GGUF local de 9,18 GB, se puede desplegar en maquinas sin conexion, algo relevante en sector publico, sanidad o defensa donde no se permite enviar codigo a la nube.
+- Prototipado educativo: uso en aulas o laboratorios con GPUs modestas (12-16 GB de VRAM) para experimentar con modelos de codigo sin infraestructura dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (HumanEval, MBPP, MMLU, GSM8K) en la información disponible. La model card únicamente incluye una tabla de telemetría interna del autor con las siguientes métricas de despliegue, no de calidad:
-
-| Metrica | FP16 (base) | Q3_K_M (esta version) | Cambio |
-|---|---|---|---|
-| Precision en bits por parametro | 16,0 | 3,5 | -78,1 % |
-| Tamano de pesos | 43,02 GB | 9,41 GB | -78,1 % |
-| KV cache | 320 MB | 320 MB | Sin cambio |
-| RAM total residente | 43,44 GB | 9,84 GB | -77,4 % |
-| Retencion de calidad estimada | 100 % | 91,0 % | -9,0 % |
-| Capas aceleradas | 0/40 | 40/40 | Optimo |
-
-Estos datos provienen del propio autor y no han sido verificados de forma independiente; la cifra de "91 % de retención de calidad" no especifica contra qué conjunto de evaluación se midió.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card de esta cuantizacion no incluye metricas de evaluacion, ni comparaciones con el modelo base en punto flotante, ni mediciones de perplejidad tras la cuantizacion Q4_K_M.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: 9,84 GB en Apple Silicon con memoria unificada; 10,91 GB de VRAM dedicada en GPU NVIDIA; 11,84 GB de RAM libre en CPU x86 con AVX2/AVX-512.
-- GPU recomendadas: cualquier GPU NVIDIA con 12 GB o más de VRAM (RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090, A100, H100). En GPUs con 8 GB no cabe en su totalidad y requeriría offloading parcial a CPU.
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 y en Apple Silicon con 16 GB o más de memoria unificada (M1/M2/M3/M4/M5).
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama, LM Studio, Jan, Text-Generation-WebUI y la herramienta run-any-model del autor.
-- Latencia y throughput: no disponibles. La model card no publica tokens por segundo medidos.
+- VRAM estimada para inferencia: aproximadamente 10-11 GB con Q4_K_M (pesos de 9,18 GB mas cache KV y overhead de llama.cpp). Con contexto largo la cache KV crece de forma apreciable.
+- GPU recomendadas: RTX 4090 (24 GB), RTX 4080 (16 GB), RTX 4070 Ti Super (16 GB) y RTX 3090 (24 GB) para ejecucion comoda en GPU. En GPUs de 12 GB puede requerir offload parcial de capas a CPU.
+- Cabe en GPU de consumo: si, en tarjetas con 16 GB o mas de VRAM en su totalidad; en 12 GB con offload parcial.
+- Despliegue: llama.cpp (llama-cli, llama-server), Ollama (`ollama run pranil00/ONIX-starcoder2-15b-GGUF`), y cualquier runtime compatible con GGUF. No se documenta soporte de vLLM ni TGI para este formato.
+- Latencia y throughput: no disponibles. El autor no publica mediciones de tokens por segundo ni de latencia en el hardware de cuantizacion (Apple Silicon Metal).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| ONIX-starcoder2-15b-GGUF (Q3_K_M) | 22.000 M (nominal 15B) | 8.192 / 4.096 tokens | GGUF | Apache 2.0 | Esta ficha; cuantización de terceros |
-| bigcode/starcoder2-15b (original) | 15.000 M | 16.384 tokens | safetensors | Apache 2.0 (con condiciones de uso aceptable) | Modelo base sin cuantizar; requiere ~30 GB en BF16 |
-| Qwen2.5-Coder-14B | 14.700 M | 32.768 tokens | safetensors, GGUF | Apache 2.0 | Alternativa moderna con mejor rendimiento declarado en código y contexto mayor |
-| DeepSeek-Coder-V2-Lite | 15.700 M (2.400 M activos) | 128.000 tokens | safetensors, GGUF | DeepSeek License | MoE con contexto muy superior; licencia no Apache |
+| ONIX-starcoder2-15b-GGUF (esta ficha) | ~16B | No disponible (base: 16.384) | GGUF Q4_K_M | Apache 2.0 | Cuantizacion comunitaria de StarCoder2-15B |
+| bigcode/starcoder2-15b | ~16B | 16.384 | safetensors | Apache 2.0 | Modelo original en punto flotante, referencia para comparar calidad |
+| Qwen2.5-Coder-14B | ~14B | 32.768 | safetensors, GGUF | Apache 2.0 | Alternativa de codigo con contexto mayor y ecosistema de cuantizaciones amplio |
+| CodeLlama-13B | ~13B | 16.384 | safetensors, GGUF | Llama 2 (uso comercial restringido) | Predecesor de la familia, licencia menos permisiva |
 
-La comparación con Qwen2.5-Coder-14B y DeepSeek-Coder-V2-Lite es orientativa: no se dispone de benchmarks de esta cuantización concreta que permitan una comparación numérica directa.
+La comparacion de rendimiento en benchmarks no esta disponible en la informacion proporcionada. La eleccion entre esta cuantizacion y alternativas como Qwen2.5-Coder-14B dependera de la evaluacion practica en las tareas concretas del usuario, dado que no hay datos publicados para esta distribucion.
 
 ## Limitaciones y advertencias
 
-- La cuantización Q3_K_M es agresiva (3,5 bits por peso) y suele degradar la corrección sintáctica en código generado; para tareas de producción se recomienda Q5_K_M o Q6_K si el hardware lo permite.
-- La cifra de "91 % de retención de calidad" no está respaldada por benchmarks públicos ni por una metodología reproducible.
-- El modelo base StarCoder2-15b tiene una licencia Apache 2.0 con condiciones de uso aceptable adicionales (política de uso de BigCode); conviene revisarlas antes de uso comercial.
-- El modelo está entrenado principalmente en inglés y lenguajes de programación; el rendimiento en castellano como idioma natural es limitado y no se declara oficialmente.
-- Riesgo de alucinación en APIs, nombres de funciones y librerías: el modelo puede inventar métodos inexistentes, especialmente con contextos largos o lenguajes poco representados.
-- La model card incluye una cláusula de exención de responsabilidad total ("AS IS") que traslada al usuario toda la responsabilidad sobre las salidas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 25 de noviembre de 2026; se trata de una publicación muy reciente y sin validación comunitaria.
-- No se documenta el dataset de calibración ni si se aplicó imatrix, lo que impide evaluar la fidelidad de la cuantización en capas sensibles.
-- El contexto declarado en la model card (8.192 en GPU, 4.096 en CPU) es inferior al nativo del modelo base (16.384), lo que sugiere una limitación impuesta por la herramienta de despliegue o por la configuración del autor.
+- La model card es minima: no documenta el proceso de calibracion de la cuantizacion, la perdida de calidad respecto al modelo original ni pruebas de regresion. La calidad en Q4_K_M puede degradarse en tareas de razonamiento complejo o generacion de codigo muy largo.
+- Riesgo de alucinacion: como todo modelo de codigo, puede generar APIs inexistentes, imports incorrectos o fragmentos que compilan pero no hacen lo esperado. Requiere revision humana en produccion.
+- Sesgos: el modelo base se entreno sobre codigo publico de GitHub, con los sesgos de representacion, estilo y licencia que ello implica; esta publicacion no documenta analisis de sesgos.
+- Idiomas naturales: no se documenta que idiomas soporta; el foco del modelo base es codigo, no conversacion general.
+- Contexto: la model card no declara la longitud de contexto efectiva de esta cuantizacion; conviene verificar en el runtime antes de usarla con prompts largos.
+- Licencia Apache 2.0 permisiva para uso comercial, pero se recomienda revisar las condiciones del modelo base y de los datos de entrenamiento (The Stack v2) para usos concretos.
+- Publicacion de baja traccion (190 descargas, 0 likes) y autor comunitario sin historial verificable; no hay garantia de mantenimiento ni de soporte.
+- No se documenta compatibilidad con tool calling ni con APIs de agentes; su uso como backend de agentes requeriria capas adicionales de orquestacion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/pranil00/ONIX-starcoder2-15b-GGUF
-- Modelo base: https://huggingface.co/bigcode/starcoder2-15b
-- Organización ONIX en Hugging Face: https://huggingface.co/ONIX
-- Herramienta run-any-model: https://github.com/PranilShah-08/run-any-model
-- Paper de StarCoder2 (BigCode): https://arxiv.org/abs/2402.19173
-- Repositorio StarCoder2 en GitHub: https://github.com/bigcode-project/starcoder2
-- llama.cpp: https://github.com/ggerganov/llama.cpp
+- Repositorio Hugging Face de esta cuantizacion: https://huggingface.co/pranil00/ONIX-starcoder2-15b-GGUF
+- Modelo base StarCoder2-15B: https://huggingface.co/bigcode/starcoder2-15b
+- Repositorio de llama.cpp: https://github.com/ggerganov/llama.cpp
 - Ollama: https://ollama.com
+- Paper de StarCoder2 (BigCode): https://arxiv.org/abs/2402.19173
+- The Stack v2 (dataset de entrenamiento): https://huggingface.co/datasets/bigcode/the-stack-v2

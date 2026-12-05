@@ -2,95 +2,118 @@
 
 ## Resumen
 
-Tiel-Coder-35B-A3B-ROCmFP4-FAST-GGUF es una requantización en formato GGUF del modelo Tiel-Coder-35B-A3B, un fine-tune orientado a codificación y agentes del modelo base Ornith-1.5-35B-A3B. El autor, kingjones777, ha convertido los pesos del modelo a un formato de cuantización experimental ROCmFP4 (tipo `Q4_0_ROCMFP4_FAST`) diseñado específicamente para hardware AMD con ROCm, en particular para la iGPU Radeon 8060S del AMD Ryzen AI Max+ 395 (Strix Halo). El archivo resultante ocupa 17.37 GiB y requiere una versión parcheada de llama.cpp con soporte para la arquitectura `qwen35moe` y los tipos de tensor ROCmFPX.
+Tiel-Coder-35B-A3B-ROCmFP4-FAST-GGUF es una cuantización de un modelo de lenguaje de tipo mezcla de expertos (MoE) orientada específicamente a hardware AMD integrado, en concreto el Ryzen AI Max+ 395 "Strix Halo" con GPU Radeon 8060S (arquitectura gfx1151). El modelo subyacente es Ornith-1.5-35B-A3B, afinado para codificación agéntica por el autor peculiar-ragdoll, y esta versión es una recuantización realizada por kingjones777 a partir del GGUF `UD-Q8_K_XL` publicado por el afinador original.
 
-La relevancia de este modelo radica en que permite ejecutar un MoE de 35B parámetros totales (con activación parcial) en hardware integrado de AMD con memoria unificada, alcanzando velocidades de generación de 60 tok/s y procesamiento de prompt de 1174 tok/s según las mediciones del autor. Soporta una ventana de contexto de hasta 262,144 tokens, lo que lo hace adecuado para tareas de codificación y agentes que requieren manejar repositorios completos. La licencia Apache 2.0 permite uso comercial sin restricciones.
+La relevancia de esta ficha es doble. Por un lado, documenta un caso poco habitual de cuantización de 4 bits sobre pesos ya cuantizados a 8 bits, con el objetivo de reducir el peso de 35,81 GiB a 17,37 GiB. Por otro, introduce los tipos de tensor ROCmFP4 (4,251 bits por peso) definidos en el fork ROCmFPX de llama.cpp, que no existen en el repositorio upstream y que requieren compilación específica para gfx1151.
+
+El modelo cuenta con 34.660.610.688 parámetros totales y una ventana de contexto declarada de hasta 262.144 tokens, aunque las pruebas publicadas se han realizado con 32.768 y 131.072 tokens. La licencia es Apache 2.0. No se han publicado resultados de benchmarks de calidad en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) basada en `qwen35moe` (Qwen 3.8) |
-| Parametros totales | 34.660.610.688 (34.66B) |
-| Parametros activos | no disponible (el nombre sugiere ~3B, sin confirmar) |
-| Longitud de contexto | 262,144 tokens |
-| Tipos de cuantizacion | Q4_0_ROCMFP4_FAST (tipo 103), con output.weight en Q6_K |
+| Arquitectura | MoE (mezcla de expertos), soporte de runtime `qwen35moe` en ROCmFPX; tower de visión disponible en el repo de origen (`mmproj`) |
+| Parametros totales | 34.660.610.688 |
+| Parametros activos | no disponible (no se indica el número de expertos activos ni el reparto por token) |
+| Longitud de contexto | hasta 262.144 tokens (según model card); probado a 32.768 y 131.072 |
+| Tipos de cuantizacion | ROCmFP4 (`TYPE_101`, 4,251 bpw) en atención, expertos MoE y `token_embd.weight`; `output.weight` en Q6_K; normas y sesgos en F32; `general.file_type` = 103 (`Q4_0_ROCMFP4_FAST`) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con tipos ROCmFP4, requiere llama.cpp parcheado) |
+| Formato de pesos | GGUF (17,37 GiB; repo de 18,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una mezcla de expertos (MoE) con arquitectura `qwen35moe`, derivada de la familia Qwen 3.8. El fine-tune Tiel-Coder se ha entrenado específicamente para tareas de codificación y agentes, aunque no se dispone de detalles sobre el dataset, el número de tokens de entrenamiento ni el uso de técnicas como RLHF o DPO. El modelo base Ornith-1.5-35B-A3B es un modelo de propósito general, y el fine-tune Tiel-Coder lo adapta para el ámbito de desarrollo de software.
+La arquitectura es un transformer de mezcla de expertos identificado en el runtime como `qwen35moe`, lo que sugiere una familia derivada de Qwen con capa MoE. El modelo incorpora además un tower de visión (`mmproj`) disponible en el repositorio de origen, lo que habilita entrada multimodal en la estirpe base, aunque esta cuantización concreta solo publica pesos de lenguaje.
 
-La requantización a ROCmFP4 se realizó a partir del archivo `UD-Q8_K_XL` (35.81 GiB) publicado por peculiar-ragdoll, utilizando `--allow-requantize`, lo que implica una doble cuantización (Q8 → ROCmFP4) con pérdida adicional respecto a una cuantización directa desde pesos BF16/F32. El tensor `output.weight` (la cabeza de salida) se mantiene en Q6_K para minimizar el error en la selección de tokens, ya que cada token generado pasa por esa capa. Las normas y biases se conservan en F32.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF/DPO) del modelo base Ornith-1.5-35B-A3B ni del afinado Tiel-Coder. La model card se centra exclusivamente en el proceso de cuantización: se partió del GGUF `UD-Q8_K_XL` (35,81 GiB) y se aplicó `--allow-requantize`, es decir, cuantización sobre cuantización, un camino con mayor pérdida que cuantizar desde BF16/F32. El autor declara explícitamente esta procedencia para que el usuario pueda ponderarla frente a un Q4 construido desde precisión completa.
+
+La innovación técnica destacable no está en el modelo sino en el formato: los tipos de tensor ROCmFP4 están definidos en el fork ROCmFPX de llama.cpp (commit `d3ca537`), que añade tanto los tipos de cuantización como el soporte de `qwen35moe`. El binario upstream de llama.cpp no puede cargar estos ficheros. Adicionalmente, el lm head se mantiene en Q6_K en lugar de 4 bits porque cada token muestreado pasa por él y su error incide directamente en el argmax; el autor verifica el tipo por nombre exacto de tensor, ya que `output.weight` es subcadena de `attn_output.weight`.
 
 ## Capacidades
 
-- Generación de texto y completado de código, orientado a tareas de programación.
-- Soporte para agentes autónomos (agentic coding), con capacidad de razonamiento multi-paso.
-- Ventana de contexto larga (262,144 tokens) que permite procesar repositorios completos o documentación extensa.
-- Posible soporte de tool calling y function calling, aunque no está explícitamente confirmado en la documentación.
-- Disponibilidad de una torre de visión (`mmproj`) en el repositorio fuente, lo que sugiere capacidades multimodales (imagen + texto), aunque no se detalla su funcionamiento.
-- Integración con el formato de chat Jinja y compatibilidad con `llama-server` para servir el modelo como API.
-- Soporte de cuantización ROCmFP4 específica para hardware AMD, con kernels acelerados por HIP/ROCm y Vulkan.
+- Generación de texto conversacional y finalización de código, con orientación declarada a codificación agéntica.
+- Modo de razonamiento conmutables mediante `chat_template_kwargs.enable_thinking` (etiquetas think), desactivado por defecto en los comandos de ejemplo.
+- Soporte de tool calling / function calling: las pruebas del motor Super Roc reportan 7/8 en modo requerido y 7/8 en modo automático.
+- Soporte de plantillas de chat Jinja (`--jinja`), necesarias para el formateo correcto de turnos y herramientas.
+- Capacidad multimodal potencial vía tower de visión (`mmproj`) presente en el repositorio de origen, no incluida en esta cuantización.
+- Contexto largo: hasta 262.144 tokens según la model card, con caché de prompt funcional (6.962 de 6.986 tokens reutilizados en el segundo turno en la prueba publicada).
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Asistente de programación local: el modelo puede integrarse en un IDE o editor de texto para ofrecer autocompletado, generación de funciones y explicación de código, ejecutándose en hardware AMD de gama media sin necesidad de GPU discreta.
-- Agente autónomo de desarrollo: gracias a su capacidad de razonamiento multi-paso y su contexto de 262k tokens, puede gestionar tareas complejas como refactorización de código, búsqueda de errores o generación de tests en un repositorio completo.
-- Revisión de código en repos grandes: la ventana de contexto permite analizar múltiples archivos a la vez, detectando inconsistencias o problemas de estilo en un proyecto entero.
-- Generación de documentación técnica: el modelo puede producir comentarios, docstrings y manuales a partir del código fuente, manteniendo coherencia con el contexto del proyecto.
-- Chat técnico y resolución de dudas de programación: sirve como asistente conversacional para desarrolladores, con respuestas basadas en el contexto proporcionado.
-- Integración en pipelines de CI/CD: puede utilizarse para análisis estático de código, generación de mensajes de commit o revisión automática de pull requests, desplegado como servicio mediante `llama-server`.
-- Prototipado rápido de aplicaciones: con la capacidad de tool calling (si se confirma), podría orquestar llamadas a APIs o ejecutar comandos en entornos controlados.
+- Asistencia de código en local sobre estación de trabajo AMD: el modelo cabe en 18,0 GiB de memoria GTT en un Ryzen AI Max+ 395 con 128 GB, lo que permite ejecutar un MoE de 34,7 mil millones de parámetros sin GPU discreta y con generación de 60-75 tok/s.
+- Agente de codificación multi-paso: la combinación de tool calling (7/8 en las pruebas), contexto de 131.072 tokens y plantilla Jinja permite encadenar lecturas de ficheros, ediciones y ejecución de comandos en un bucle agéntico local.
+- Revisión de repositorios completos: con 131.072 tokens de contexto cargados y caché de prompt eficiente, es viable pasar varios ficheros fuente en una sola sesión y mantener el estado entre turnos sin reprocesar el prefijo.
+- Servidor de inferencia personal o de equipo pequeño: `llama-server` con `--n-gpu-layers 999` y `--flash-attn on` expone una API compatible con endpoints, lo que permite integrarlo en editores, plugins o scripts internos sin depender de la nube.
+- Automatización de tareas de refactorización por lotes: el throughput de preprocesado de prompt (1.174 tok/s en llama.cpp, hasta 1.841 tok/s a 8k en Super Roc) hace rentable procesar prompts largos de contexto repetidamente.
+- Despliegue en entornos con restricciones de privacidad: al ser Apache 2.0 y ejecutarse íntegramente en local, es apto para código propietario que no puede salir de la red corporativa.
+- Integración vía Lemonade: los comandos publicados permiten instalar y conversar con el modelo desde el gestor Lemonade apuntando al binario ROCm de Super Roc, útil para equipos que ya usan ese stack.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no proporciona métricas de calidad como MMLU, HumanEval o GSM8K, y advierte que la calidad no fue evaluada tras la requantización. Las únicas mediciones disponibles son de rendimiento en hardware específico:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor indica explícitamente que la calidad no fue evaluada. Los únicos datos publicados son de rendimiento de inferencia en AMD Ryzen AI Max+ 395, gfx1151, ROCm 7.2.4, con offload completo:
 
-| Metrica | Valor (en AMD Ryzen AI Max+ 395, gfx1151, ROCm 7.2.4) |
+| Metrica | Este build (ROCmFP4 FAST) | `UD-Q8_K_XL` origen |
+|---|---|---|
+| Tamano | 17,37 GiB | 35,81 GiB |
+| Memoria GTT residente | 18,0 GiB | 36,9 GiB |
+| Procesado de prompt (tok/s) | 1.174 | 794 |
+| Generacion (tok/s) | 60,28 | 46,5 |
+
+Medición con llama.cpp: prompt fijo de 4.000 tokens de un corpus real, `cache_prompt: false`, primera ejecución descartada como calentamiento, mediana de 4 muestras. Mediciones con Super Roc 0.20.0 sobre la misma máquina (128 GB), una petición a la vez, 23-11-2026:
+
+| Metrica | Valor |
 |---|---|
-| Prompt processing | 1174 tok/s (mediana de 4 muestras) |
-| Generacion | 60.28 tok/s (mediana de 4 muestras) |
-| GTT resident | 18.0 GiB |
-
-Comparado con el Q8_K_XL del que deriva, este build reduce el tamaño a la mitad (17.37 GiB vs 35.81 GiB) y mejora tanto el prompt processing (1174 vs 794 tok/s) como la generación (60.28 vs 46.5 tok/s), a costa de una pérdida de calidad por la doble cuantización.
+| Tiempo de carga (s) | 20 |
+| Prompt tok/s (p1k) | 1.740,2 |
+| Prompt tok/s (p8k) | 1.841,5 |
+| Generacion tok/s (p1k) | 74,82 |
+| Generacion tok/s (p8k) | 68,04 |
+| Generacion de codigo tok/s | 74,9 (media de 2 prompts) |
+| Tool calls (requerido / auto) | 7/8 / 7/8 |
+| Cache de prompt turno 2 (cacheado / tokens de prompt) | 6.962 / 6.986 |
+| Contexto cargado | 131.072 tokens |
+| Drafter | off |
 
 ## Requisitos de hardware
 
-- Requiere una versión parcheada de llama.cpp con soporte para ROCmFPX (por ejemplo, el commit `ROCmFPX-2809dc5`), compilada con `-DGGML_HIP=ON -DGPU_TARGETS=gfx1151`.
-- Medido en AMD Ryzen AI Max+ 395 (Strix Halo) con iGPU Radeon 8060S y memoria unificada: 18 GiB de GTT residente, 60.28 tok/s de generación y 1174 tok/s de prompt processing con contexto de 4,000 tokens.
-- No hay datos de rendimiento en GPUs discretas (NVIDIA o AMD dedicadas). El formato ROCmFP4 está diseñado para hardware AMD con ROCm 7.2.4 o superior.
-- El archivo GGUF pesa 17.37 GiB, por lo que se necesita al menos 20 GiB de RAM/VRAM disponible para cargar el modelo y sus buffers.
-- Opciones de despliegue: `llama-server` con `--n-gpu-layers 999`, `--flash-attn on`, `--ctx-size 32768` (o más, hasta 262k), y `--jinja` para el formato de chat.
-- No se recomienda su uso en CPU sola: el rendimiento sería significativamente menor, aunque los kernels ROCmFPX incluyen rutas de referencia en CPU.
+- VRAM/GTT estimada: 18,0 GiB residentes en GTT para el fichero de 17,37 GiB con offload completo; se recomienda reservar memoria del sistema adicional para el contexto (32.768 tokens en el ejemplo de llama.cpp, 131.072 en la prueba de Super Roc).
+- GPU objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" con Radeon 8060S, arquitectura gfx1151. La memoria es unificada y se direcciona a través de la apertura GTT compartida con la CPU; el ancho de banda medido es de aproximadamente 215 GB/s, que es el factor limitante frente a una GPU discreta.
+- GPU discretas: no se han publicado mediciones, pero el formato ROCmFP4 requiere el fork ROCmFPX compilado con `-DGGML_HIP=ON` y `-DGPU_TARGETS` correspondiente; no hay soporte en llama.cpp upstream.
+- Consumer GPU: no aplica en el sentido habitual; el modelo no está pensado para GPUs de consumo con VRAM discreta, sino para APUs AMD con memoria unificada grande.
+- Despliegue: llama.cpp del fork ROCmFPX (commit `d3ca537`), compilando `llama-server` y `llama-quantize`; motor Super Roc 0.20.0 o superior; integración con Lemonade mediante `llamacpp.rocm_bin`.
+- Comando de referencia: `llama-server --model ... --n-gpu-layers 999 --flash-attn on --fit off --ctx-size 32768 --threads 16 --jinja`.
+- Latencia y throughput: 60,28 tok/s de generación y 1.174 tok/s de prompt con llama.cpp; 74,82 tok/s de generación y 1.740,2 tok/s de prompt a 1k con Super Roc. Carga inicial de 20 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato / tamano | Licencia | Notas |
 |---|---|---|---|---|---|
-| Tiel-Coder-35B-A3B-ROCmFP4-FAST (este) | 34.66B totales, ~3B activos | 262k | GGUF ROCmFP4 | Apache 2.0 | Requiere llama.cpp parcheado, orientado a AMD |
-| Tiel-Coder-35B-A3B-GGUF UD-Q8_K_XL (peculiar-ragdoll) | 34.66B totales, ~3B activos | 262k | GGUF Q8_K_XL | Apache 2.0 | Mayor fidelidad, 35.81 GiB, funciona en llama.cpp estándar |
-| Ornith-1.5-35B-A3B-ROCmFP4-COHERENT-GGUF (kingjones777) | 34.66B totales, ~3B activos | 262k | GGUF ROCmFP4 | Apache 2.0 | Variante con embeddings/normas en mayor precisión |
-| Ornith-1.5-35B-A3B-ROCmFP4-GGUF (julianmb, ftype 106) | 34.66B totales, ~3B activos | 262k | GGUF ROCmFP4 | Apache 2.0 | Usa Q5_K para embeddings y output.weight en 4-bit |
+| Tiel-Coder-35B-A3B ROCmFP4 FAST (esta ficha) | 34,66 B (MoE) | 262.144 | GGUF ROCmFP4, 17,37 GiB | Apache 2.0 | Requiere fork ROCmFPX; 60,28 tok/s gen en Strix Halo |
+| peculiar-ragdoll/Tiel-Coder-35B-A3B-GGUF (`UD-Q8_K_XL`) | 34,66 B (MoE) | 262.144 | GGUF Q8, 35,81 GiB | Apache 2.0 | Misma máquina: 46,5 tok/s gen, 794 tok/s prompt; mayor fidelidad |
+| ornith-ai/Ornith-1.5-35B-A3B | 34,66 B (MoE) | no disponible | safetensors (base) | no disponible | Modelo base sin cuantizar; sin mediciones publicadas en esta información |
 
-La principal diferencia entre variantes es la precisión de los tensores críticos (embeddings, output head) y el origen de la cuantización. Este build prioriza la velocidad y el tamaño reducido, sacrificando algo de calidad por la doble cuantización.
+No se dispone de datos de benchmarks de calidad que permitan comparar el rendimiento cognitivo frente a alternativas de la misma categoría. La comparación disponible es exclusivamente de huella de memoria y velocidad en el mismo hardware.
 
 ## Limitaciones y advertencias
 
-- Doble cuantización: al construirse a partir de un Q8_K_XL, la pérdida de calidad es mayor que una cuantización directa desde pesos BF16/F32. El autor lo advierte explícitamente y recomienda el Q8_K_XL si se necesita máxima fidelidad.
-- Requiere llama.cpp parcheado con ROCmFPX: el stock de llama.cpp no reconoce ni la arquitectura `qwen35moe` ni los tipos `Q4_0_ROCMFP4_*`, por lo que no funcionará en instalaciones estándar.
-- Sin benchmarks de calidad: no hay evaluaciones de MMLU, HumanEval, etc. para este build concreto. El impacto de la cuantización en tareas de codificación no está medido.
-- Dependencia de hardware AMD: el formato ROCmFP4 está optimizado para GPUs AMD con ROCm (gfx1151 en particular). En hardware NVIDIA o Intel, el rendimiento puede ser inferior o requerir compilaciones alternativas.
-- Sesgos y alucinaciones: no se documentan sesgos específicos, pero al ser un modelo de texto, existe riesgo de generar código incorrecto o información falsa. Debe validarse la salida en entornos de producción.
-- Contexto largo: aunque soporta 262k tokens, el rendimiento con contextos muy largos puede degradarse y el uso de memoria aumenta proporcionalmente. Las mediciones se realizaron con 4,000 tokens.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base y el fine-tune pueden tener atribuciones adicionales; se recomienda revisar las licencias de los modelos fuente.
+- La cuantización se aplicó sobre un GGUF Q8 ya cuantizado (`--allow-requantize`), no sobre pesos BF16/F32; la pérdida de calidad es mayor que la de un Q4 construido desde precisión completa y no ha sido medida.
+- No hay benchmarks de calidad publicados: no es posible cuantificar la degradación frente al Q8 de origen ni frente al modelo base.
+- El lm head en Q6_K mitiga el error en el argmax, pero no elimina el error acumulado de atención y expertos en 4 bits.
+- El formato ROCmFP4 no es estándar: stock llama.cpp no carga estos ficheros. Depende de un fork de terceros (ROCmFPX) y de un commit concreto, lo que introduce riesgo de mantenimiento y de deriva respecto a upstream.
+- Las mediciones están tomadas en una única plataforma (Ryzen AI Max+ 395, gfx1151, ROCm 7.2.4, 128 GB). No son extrapolables a GPUs discretas ni a otras APUs.
+- El ancho de banda de memoria unificada (~215 GB/s) limita el throughput; el rendimiento decae con el tamaño de prompt (74,82 tok/s a 1k frente a 68,04 tok/s a 8k en generación).
+- El modo de razonamiento (etiquetas think) está desactivado por defecto en los comandos publicados; debe activarse por petición con `chat_template_kwargs.enable_thinking`.
+- La capacidad multimodal depende del tower `mmproj` del repositorio de origen y no está incluida en esta cuantización.
+- Idiomas soportados no documentados; no se debe asumir un rendimiento multilingüe homogéneo.
+- Licencia Apache 2.0 permite uso comercial, pero las licencias del modelo base y del afinado deben verificarse por separado antes de un despliegue en producción.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/kingjones777/Tiel-Coder-35B-A3B-ROCmFP4-FAST-GGUF
-- Repositorio fuente (fine-tune y GGUF original): https://huggingface.co/peculiar-ragdoll/Tiel-Coder-35B-A3B-GGUF
+- GGUF de origen (afinado y conversión): https://huggingface.co/peculiar-ragdoll/Tiel-Coder-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B
-- Proyecto ROCmFPX (parche de llama.cpp): https://github.com/charlie12345/ROCmFPX
-- Repositorio de referencia para ROCmFP4 en Strix Halo: https://github.com/julianmb/q38rocm
+- Fork ROCmFPX de llama.cpp: https://github.com/charlie12345/ROCmFPX
+- llama.cpp upstream: https://github.com/ggml-org/llama.cpp
+- Motor Super Roc: https://github.com/kingjones30/superroc

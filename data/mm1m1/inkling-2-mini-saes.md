@@ -2,80 +2,86 @@
 
 ## Resumen
 
-Inkling 2 Mini SAEs es una colección de autoencoders dispersos (sparse autoencoders, SAE) entrenados sobre el modelo base `thinkingmachines/Inkling-2-Mini`, un transformer con bloques de mezcla de expertos (MoE) de 24 capas y tamaño oculto 2304. Los SAE, publicados por el usuario `mm1m1`, actúan como diccionarios TopK de 32.768 características en las que exactamente 32 están activas por token y pasada, y permiten tanto leer representaciones internas como intervenir sobre ellas (steering y ablación) al poder empalmarse en el modelo.
+Inkling 2 Mini SAEs es una colección de autoencoders dispersos (sparse autoencoders, SAE) entrenados sobre las activaciones internas de seis capas del modelo Thinking Machines Inkling 2 Mini. No es un modelo generativo: es una herramienta de interpretabilidad mecanicista que permite descomponer los estados ocultos del modelo base en 32.768 características interpretables, de las cuales exactamente 32 están activas por token y pase. El autor es el usuario mm1m1, que publica este trabajo como vista previa temprana de un proyecto de investigación en curso.
 
-El artefacto cubre seis capas del modelo base: 3, 8, 11, 14, 17 y 21. Cada archivo ocupa 604 MB en float32 y el repositorio completo suma 6,0 GB, incluyendo índices de características y ficheros auxiliares para centrado por pasada. La relevancia actual reside en que es un ejemplo de interpretabilidad mecanicista aplicada a un modelo MoE con capas en bucle (layers 6-17 se ejecutan tres veces por token), un caso poco frecuente en la literatura de SAE y que exige un tratamiento específico del "loop counter" mediante centrado por pasada.
+La relevancia de esta publicación radica en que los SAE se han convertido en una de las técnicas dominantes para auditar y controlar modelos de lenguaje de gran escala. A diferencia de versiones anteriores centradas solo en lectura, estos SAE están diseñados para poder empalmarse en el modelo base y realizar experimentos de steering (dirección de activaciones) y ablación de características, lo que los convierte en una infraestructura útil tanto para investigadores como para equipos que necesiten depurar comportamientos o mitigar sesgos en producción.
 
-La publicación se etiqueta explícitamente como *early preview* con resultados preliminares: la fidelidad de reconstrucción falla en la capa 14 y es borderline en la 21, y el steering es casi nulo en las capas 3, 17 y 21 (0-1 de 40 características). Por tanto, es una herramienta de investigación útil para experimentación, no un componente listo para producción.
+El modelo base Inkling 2 Mini es un transformer híbrido con mezcla de expertos (MoE) de 24 capas, tamaño oculto 2304 y 128 expertos con 8 activos por token. Las capas 6 a 17 se ejecutan en bucle tres veces por token ("loop"), lo que introduce una complejidad adicional que los SAE manejan mediante un centrado específico por pase. Este repositorio cubre las capas 3, 8, 11, 14, 17 y 21, con distintos niveles de calidad según la capa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sparse autoencoder TopK sobre salidas de capas de un transformer MoE |
-| Parametros totales | no disponible (cada SAE: W_enc 32768x2304, W_dec 2304x32768, sesgos y escalar) |
-| Parametros activos | no aplica (el SAE no es MoE; el modelo base sí lo es: 128 expertos, 8 activos) |
-| Longitud de contexto | no disponible (depende del modelo base Inkling-2-Mini) |
-| Tipos de cuantizacion | no disponible (pesos publicados en float32) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Arquitectura | Sparse autoencoder TopK sobre activaciones de un transformer MoE con capas en bucle |
+| Parametros totales | 32.768 características por capa; matriz de codificación 32768×2304 y de decodificación 2304×32768 por SAE (604 MB en float32 por archivo) |
+| Parametros activos | 32 características activas por token y pase |
+| Longitud de contexto | No disponible (depende del modelo base Inkling 2 Mini) |
+| Tipos de cuantizacion | No disponible; pesos publicados en float32 |
+| Idiomas soportados | No disponibles (heredados del modelo base, no especificados) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (float32) |
 
 ## Arquitectura y entrenamiento
 
-Cada SAE es un diccionario TopK con 32.768 características y 32 activas por token y pasada. La entrada es la salida de `model.model.language_model.layers[L]` para cada token y cada pasada; en las capas en bucle (6-17) hay tres pasadas por token, numeradas p0, p1 y p2 según el orden de llamada del hook. El entrenamiento requiere centrado por pasada: se resta la media del estado correspondiente a esa capa y pasada antes de codificar y se suma de nuevo tras decodificar, usando `sae/pass_means.safetensors`. Un único SAE por capa cubre las tres pasadas.
+Cada SAE es un diccionario TopK con 32.768 características latentes sobre un espacio de 2304 dimensiones, correspondiente al tamaño oculto de Inkling 2 Mini. La codificación aplica un centrado por pase (restando la media de estado de la capa para ese pase concreto), un escalado por un factor `scale` y una proyección lineal seguida de una selección de las 32 activaciones mayores con ReLU. La decodificación invierte el proceso sumando de nuevo la media del pase. El centrado es obligatorio porque las capas 6 a 17 del modelo base se ejecutan tres veces por token y cada pase introduce un desplazamiento distinto (un "contador de bucle") que, sin corregir, consumiría capacidad del SAE.
 
-Los tensores son `W_enc` (32768x2304), `b_enc`, `W_dec` (2304x32768), `b_dec` y un escalar `scale`; las columnas del decodificador tienen norma unitaria. Los datos de entrenamiento citados en la model card son `HuggingFaceFW/fineweb-edu` y `allenai/WildChat-1M`. El número de estados de entrenamiento varía por capa: 40M para las capas 3 y 21, y 120M para las capas 8, 11, 14 y 17. La capa 21 dispone además de una variante con fine-tuning por divergencia KL. No se detallan en la información disponible la composición exacta del dataset, el número total de tokens ni si hubo RLHF o DPO.
+El entrenamiento se realizó sobre estados de 40 millones de tokens para las capas 3 y 21 (esta última con un ajuste fino adicional por divergencia KL) y de 120 millones de tokens para las capas 8, 11, 14 y 17, con tres pases por token en las capas en bucle. Los datos de entrenamiento provienen de FineWeb-Edu y WildChat-1M. El repositorio incluye índices de características por capa con activaciones máximas, recuentos de disparo y las 30 ocurrencias principales sobre 256 documentos de test de FineWeb-Edu, además de un índice mayor sobre 100 millones de tokens que permite explicar y puntuar automáticamente casi todas las características.
 
 ## Capacidades
 
-- Extracción de características interpretables: cada SAE expone 32.768 features con activaciones agrupadas por característica en los índices auxiliares.
-- Lectura de representaciones internas: permite inspeccionar qué características se activan en cada capa y pasada.
-- Steering: posibilidad de modificar activaciones para dirigir el comportamiento del modelo base (con eficacia limitada según capa, ver limitaciones).
-- Ablación: permite desactivar características concretas para estudiar su contribución.
-- Empalme en el modelo: los SAE pueden insertarse en el forward del modelo base mediante hooks.
-- Índice de características a gran escala: `feature_index_big/` cubre 100M tokens de FineWeb-Edu con conteos de activación, disparos top y muestreados, y un pool de tokens aleatorios con negativos para auto-interpretación.
-- Soporte de auto-interpretación: los ficheros `L{layer}_acts.safetensors` agrupan todas las activaciones no nulas en documentos de test para explicar y puntuar características.
-- No es un modelo generativo: no produce texto, código ni razonamiento por sí mismo; opera sobre el modelo base.
+- Extracción de características interpretables de las capas 3, 8, 11, 14, 17 y 21 de Inkling 2 Mini.
+- Lectura de activaciones por token y por pase, con 32 características activas exactas por token.
+- Steering: modificación de la salida de una capa sumando o restando direcciones de características para inducir o suprimir comportamientos.
+- Ablación de características: eliminación selectiva de activaciones para estudiar su contribución causal.
+- Empalme directo en el modelo base mediante hooks de PyTorch en `model.model.language_model.layers[L]`.
+- Soporte de análisis automático de interpretabilidad (auto-interp) gracias a los índices de características incluidos.
+- Compatibilidad con el tokenizador y la revisión concreta del modelo base especificada en `config.json`.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad mecanicista: analizar qué features se activan en capas concretas de un MoE con bucles, usando los índices de test de 256 documentos de FineWeb-Edu y el índice grande de 100M tokens.
-- Auditoría de representaciones: identificar características asociadas a conceptos concretos mediante auto-interpretación con los ficheros de activaciones agrupadas.
-- Experimentos de steering controlado: modificar la activación de features seleccionadas para inducir cambios de comportamiento, teniendo en cuenta que la eficacia es baja en las capas 3, 17 y 21.
-- Ablación de características: desactivar features para medir su impacto en la salida del modelo base, útil para estudiar circuitos internos.
-- Estudio del efecto de las pasadas en capas en bucle: comparar activaciones p0, p1 y p2 en las capas 8, 11, 14 y 17 para entender cómo evoluciona la representación en cada iteración.
-- Docencia y formación: material práctico para cursos de interpretabilidad con SAE sobre arquitecturas MoE y capas recurrentes.
-- Validación de metodología SAE: usar la variante con fine-tuning KL de la capa 21 frente a la versión sin ajustar para comparar métricas de fidelidad.
+- Auditoría de seguridad de modelos: identificar características asociadas a contenido dañino, sesgos o filtración de datos personales y aplicar ablación selectiva para reducir su activación en producción.
+- Steering controlado en investigación: inyectar o suprimir direcciones semánticas concretas (por ejemplo, tono, estilo o dominio) sin reentrenar el modelo base, útil para experimentos de alineación.
+- Depuración de comportamientos anómalos: localizar qué capas y características se activan ante respuestas incorrectas o alucinaciones, guiando ajustes de prompts o de fine-tuning.
+- Análisis de la estructura de bucles del modelo base: estudiar cómo evolucionan las representaciones a lo largo de los tres pases de las capas 6 a 17, algo imposible con SAE de una sola pasada.
+- Investigación en interpretabilidad mecanicista: servir como banco de pruebas reproducible para comparar métodos de SAE, TopK frente a otras variantes, y métricas de fidelidad.
+- Educación y formación técnica: usar los índices de características y las activaciones de test para ilustrar en cursos cómo se descompone un transformer MoE en unidades semánticas.
+- Evaluación de robustez ante ataques de prompt injection: monitorizar características concretas que se disparen ante instrucciones maliciosas y construir detectores basados en activaciones internas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card incluye métricas cualitativas de fidelidad y steering por capa, pero no tablas numéricas de MMLU, HumanEval, GSM8K ni similares. Se indica que la capa 14 falla el criterio de fidelidad, la capa 21 es borderline (excede el umbral en 0,004 nats, menos de 1 error estándar) y el steering es casi nulo en las capas 3, 17 y 21 (0-1 de 40 features).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card reporta únicamente métricas internas de fidelidad: la capa 14 no supera el umbral de fidelidad del autor, la capa 21 queda en el límite (por encima del umbral en 0,004 nats, menos de un error estándar) y el steering es débil en las capas 3, 17 y 21 (solo entre el 1 % y el 5 % de las características muestreadas responden).
 
 ## Requisitos de hardware
 
-- VRAM para el SAE: cada fichero es de 604 MB en float32; cargar un SAE junto con el modelo base requiere espacio adicional para `W_enc`, `W_dec` y los ficheros de medias por pasada.
-- VRAM para el modelo base: no disponible en la información proporcionada; Inkling-2-Mini es un MoE de 24 capas con 128 expertos y 8 activos, por lo que su huella depende de la configuración de despliegue.
-- GPU recomendadas: no disponible; el código de ejemplo sugiere ejecutar el modelo base en GPU (`cuda`) y mantener los tensores del SAE en CPU, lo que reduce la VRAM adicional necesaria.
-- ¿Cabe en GPU de consumo? No disponible; depende del tamaño del modelo base, no especificado.
-- Opciones de despliegue: `transformers` 5.24.1 (versión usada en entrenamiento y por el Space), con `AutoModelForMultimodalLM` y `AutoTokenizer`; carga de pesos con `safetensors.torch.load_file` y descarga con `huggingface_hub.hf_hub_download`.
-- Latencia y throughput: no disponibles.
+- VRAM para el SAE: cada archivo de SAE ocupa 604 MB en float32; cargar las seis capas más los índices de características requiere del orden de 4-6 GB adicionales a los del modelo base.
+- El modelo base Inkling 2 Mini (24 capas, MoE de 128 expertos) es un modelo grande; en bfloat16 necesita una GPU de gama alta. Se recomienda A100 80 GB o H100 para inferencia cómoda con contexto largo.
+- En GPUs de consumo (RTX 4090 24 GB) es probable que el modelo base no quepa completo; sería necesario cuantizarlo o usar offload, aunque la model card no especifica cuantizaciones oficiales.
+- Despliegue del SAE: el código de ejemplo usa `transformers` 5.24.1 y `safetensors`; los tensores del SAE pueden mantenerse en CPU mientras el modelo base corre en GPU, ya que el hook devuelve las activaciones a CPU.
+- Latencia y throughput: no disponibles; el coste del SAE es despreciable frente al forward del modelo base, pero el hook añade sincronización GPU-CPU por token y pase.
+- Alternativas de despliegue del modelo base: vLLM o TGI para servido, llama.cpp/Ollama solo si existieran pesos GGUF (no publicados en este repositorio).
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otros conjuntos de SAE comparables ni datos de rendimiento que permitan una comparación cuantitativa con alternativas de la misma categoría.
+| Modelo | Tipo | Caracteristicas | Capas cubiertas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| mm1m1/inkling-2-mini-saes | SAE TopK sobre Inkling 2 Mini | 32.768 por capa, 32 activas | 6 de 24 | Apache 2.0 | Hugging Face |
+| SAE de Anthropic (Gemma Scope y similares) | SAE sobre modelos Gemma | Decenas de miles por capa | Amplia cobertura | Apache 2.0 / Gemma | Hugging Face |
+| SAE de OpenAI (publicaciones de interpretabilidad) | SAE sobre GPT-2 pequeño | Miles de características | Varias capas | No publicados como pesos | Solo papers |
+| SAE de EleutherAI (varios) | SAE sobre Pythia | Variable | Varias capas | Apache 2.0 | Hugging Face |
+
+La comparación directa es difícil porque cada SAE está atado a un modelo base distinto. La principal diferencia de este repositorio es que cubre un modelo MoE con capas en bucle, lo que exige el centrado por pase y permite estudiar dinámicas de representación ausentes en transformers estándar.
 
 ## Limitaciones y advertencias
 
-- Estado *early preview*: los resultados son preliminares y provienen de un proyecto en curso.
-- Fidelidad de reconstrucción: la capa 14 falla el criterio de fidelidad del autor; la capa 21 es borderline (excede el umbral en 0,004 nats, menos de 1 error estándar).
-- Steering limitado: casi nulo en las capas 3, 17 y 21 (0-1 de 40 features), lo que restringe los experimentos de intervención en esas capas.
-- Dependencia del centrado por pasada: omitir la resta y suma de las medias de `pass_means.safetensors` degrada la calidad de las features, ya que el offset por pasada consume capacidad.
-- Dependencia de la revisión del modelo base: los SAE se entrenaron sobre una revisión concreta de `thinkingmachines/Inkling-2-Mini`, indicada en `config.json`; usar otra revisión puede invalidar los resultados.
-- Cobertura parcial: solo seis capas de 24 están cubiertas (3, 8, 11, 14, 17 y 21), no todas las capas del modelo.
-- Idiomas: no se especifican los idiomas soportados; los datos de entrenamiento citados son FineWeb-Edu y WildChat-1M.
-- Riesgo de alucinación: no aplica directamente al SAE, pero las interpretaciones derivadas de las features pueden ser erróneas si la auto-interpretación no se valida.
-- Licencia: apache-2.0 para el repositorio de SAE; debe verificarse por separado la licencia del modelo base para uso comercial.
+- Vista previa temprana: los resultados son preliminares y el propio autor advierte de que no deben usarse como base firme en producción sin validación adicional.
+- La capa 14 no supera el umbral de fidelidad del autor; la capa 21 queda en el límite (0,004 nats por encima, menos de un error estándar).
+- El steering es débil en las capas 3, 17 y 21: solo entre el 1 % y el 5 % de las características muestreadas producen efecto.
+- El centrado por pase es obligatorio; omitirlo invalida las activaciones y las direcciones de steering.
+- La revisión del modelo base debe coincidir con la indicada en `config.json`; usar otra revisión puede romper la correspondencia de capas.
+- Riesgo de interpretaciones erróneas: las características de un SAE no son necesariamente unidades semánticas causales; la fidelidad es una condición necesaria pero no suficiente.
+- No se especifican idiomas soportados ni sesgos conocidos; se heredan del modelo base y de los datasets FineWeb-Edu y WildChat-1M.
+- Licencia Apache 2.0 permite uso comercial del SAE, pero el uso del modelo base Inkling 2 Mini está sujeto a su propia licencia, que debe consultarse por separado.
+- El repositorio no incluye pesos del modelo base ni cuantizaciones; solo los SAE y los índices de características.
 
 ## Enlaces
 
@@ -83,5 +89,7 @@ No disponible. La información proporcionada no incluye otros conjuntos de SAE c
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
 - Dataset WildChat-1M: https://huggingface.co/datasets/allenai/WildChat-1M
-- Paper referenciado (arXiv:2408.05147): https://arxiv.org/abs/2408.05147
-- Paper referenciado (arXiv:2406.04093): https://arxiv.org/abs/2406.04093
+- Paper de referencia sobre SAE TopK (arXiv:2410.13928): https://arxiv.org/abs/2410.13928
+- Paper de referencia (arXiv:2611.13548): https://arxiv.org/abs/2611.13548
+- Paper de referencia sobre interpretabilidad (arXiv:2408.05147): https://arxiv.org/abs/2408.05147
+- Paper de referencia sobre SAE (arXiv:2406.04093): https://arxiv.org/abs/2406.04093

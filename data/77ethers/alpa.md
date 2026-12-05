@@ -2,110 +2,100 @@
 
 ## Resumen
 
-Alpa (अल्प, "pequeño" en sánscrito) es un modelo de síntesis de voz (text-to-speech) para sánscrito desarrollado por el usuario 77ethers. Se trata de un fine-tuning de [tiny-voca](https://huggingface.co/n4ze3m/tiny-voca), un modelo TTS en inglés de 4,5 millones de parámetros, que ha sido adaptado al sánscrito mediante la reescritura manual de dos tablas de fonemas y un entrenamiento ligero de 3.000 pasos sobre CPU.
+Alpa (अल्प, "pequeño" en sánscrito) es un modelo de síntesis de voz (text-to-speech) para sánscrito desarrollado por el usuario 77ethers. Se trata de un fine-tuning del modelo inglés n4ze3m/tiny-voca, un TTS de arquitectura ligera con 4,5 millones de parámetros y un peso de solo 18 MB en formato ONNX, diseñado para ejecutarse en el navegador. La propuesta central del autor es demostrar que es posible adaptar un modelo de voz inglés a un idioma con fonética compleja como el sánscrito editando manualmente dos tablas de fonemas y entrenando durante unas pocas horas en una CPU de cuatro núcleos, sin usar GPU en ningún momento.
 
-La propuesta del modelo es radicalmente minimalista: 18 MB de pesos en formato ONNX, 4,5 millones de parámetros y cero horas de GPU en el entrenamiento. Según la model card, el modelo resultante lee sánscrito con una tasa de error de fonemas del 3,1%, comparable al 3,3% de las grabaciones humanas usadas como referencia, y puede ejecutarse en una pestaña de navegador a 12 veces la velocidad en tiempo real sobre un solo hilo.
+La versión actual, v0.2, incorpora dos voces (masculina y femenina) entrenadas sobre 9,8 horas de audio del dataset ai4bharat/Rasa, con un total de 3 horas y 39 minutos de entrenamiento en CPU. El modelo reporta una tasa de fonemas mal leídos del 3,1%, comparable al 3,3% de las grabaciones humanas de referencia, y una velocidad de inferencia en navegador unas 12 veces superior al tiempo real en un solo hilo. Es, por tanto, un proyecto de investigación aplicada orientado a la preservación y accesibilidad del sánscrito hablado más que un modelo de producción a gran escala.
 
-Es relevante ahora porque demuestra que es posible portar un modelo TTS de un idioma a otro con recursos mínimos (100 minutos de CPU, 3,5 horas de audio) cuando se parte de pesos preentrenados y se interviene quirúrgicamente en las tablas de fonemas. Es una versión preliminar (v0.1) con una sola voz y validación limitada.
+Su relevancia radica en la extrema eficiencia: un modelo de 18 MB que cabe en cualquier dispositivo y se ejecuta en el navegador sin infraestructura de servidor, con una calidad fonética validada tanto por un oyente humano como por un reconocedor automático. No obstante, se trata de una vista previa temprana con limitaciones explícitas documentadas por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal TTS heredada de tiny-voca (arquitectura exacta no detallada en la model card) |
+| Arquitectura | TTS neuronal ligera (derivada de n4ze3m/tiny-voca; detalles internos no disponibles) |
 | Parametros totales | 4,5 millones |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica contexto de texto largo) |
-| Tipos de cuantizacion | no disponible; pesos distribuidos en ONNX |
-| Idiomas soportados | sánscrito (sa) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | ONNX (formato exportado); otras cuantizaciones no disponibles |
+| Idiomas soportados | Sánscrito (sa) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX |
+| Formato de pesos | ONNX (onnx/alpa-v0.1.1.onnx), PyTorch (.pt: alpa-v0.1-preview.pt) |
 
 ## Arquitectura y entrenamiento
 
-Alpa parte de tiny-voca, un modelo TTS de 4,5 millones de parámetros entrenado desde cero en inglés por n4ze3m en 7,7 horas sobre una RTX 4090. La adaptación al sánscrito se realizó en dos fases. En la primera, se reescribieron a mano dos tablas del modelo (9.600 números, el 0,2% del total) que codifican qué sonido corresponde a cada fonema y la ponderación silábica (laghu/guru en lugar de átona/tónica). Cada sonido sánscrito se inicializó a partir del sonido inglés más cercano; los retroflejos ट, ड, ण y ष, inexistentes en inglés, se inicializaron como una mezcla del 70% del sonido inglés más próximo y un 30% de la "r" inglesa, aprovechando que ambos se articulan con la lengua curvada hacia atrás. El 99,8% restante de la red se copió sin tocar.
+Alpa parte de tiny-voca, un modelo TTS inglés de arquitectura ligera basado en generación de voz a partir de pulsos con pitch y ruido, del que hereda el generador de sonido. El fine-tuning a sánscrito se realizó en dos fases: primero una adaptación de las tablas de fonemas editadas manualmente para cubrir el repertorio fonético del sánscrito (incluyendo oclusivas retroflejas, aspiradas y sibilantes), y después un entrenamiento sobre 9,8 horas de audio del dataset ai4bharat/Rasa (7,1 horas de voz masculina y 2,7 horas de voz femenina). Todo el entrenamiento se ejecutó en una CPU de cuatro núcleos: 100 minutos para la v0.1.1 y 3 horas y 39 minutos para la v0.2, sin uso de GPU.
 
-En la segunda fase, el modelo se entrenó durante 3.000 pasos (aproximadamente 100 minutos) sobre una CPU de cuatro núcleos, usando 3,5 horas de audio en sánscrito del dataset ai4bharat/Rasa. La innovación técnica destacable es la intervención manual en las tablas de fonemas: el autor documenta que entrenar los retroflejos desde una copia plana de sus equivalentes ingleses solo alcanza un 24% de acierto para ट entre vocales, mientras que la inicialización editada a mano llega al 86% tras los mismos 3.000 pasos. No se menciona uso de RLHF ni DPO.
+Una innovación técnica destacable es la corrección del generador de sonido introducida en la v0.1.1: el modelo original construía el ruido, la respiración y las explosiones a partir de los mismos pulsos con pitch que las vocales, lo que producía un zumbido metálico en sibilantes como श, ष y क्ष. La corrección aplica un límite de frecuencia por tipo de sonido: las sibilantes y च son ruido puro, las oclusivas, ज y ह conservan la voz solo por debajo de 1 kHz, y las vocales hasta 4,5 kHz, imitando el comportamiento de la voz humana real. También se restauraron los niveles de resonancia de las vocales y se añadieron ajustes de estabilidad de pitch y reducción de susurro. No se documenta el uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en devanagari para sánscrito.
-- Una única voz entrenada; no hay selección de hablante ni control de estilo.
-- Lectura de verso como texto plano: el modelo no canta ni recita con métrica (a diferencia de Vāgdhenu).
-- Manejo de contrastes fonéticos del sánscrito: retroflejos vs. dentales, aspiradas, vocales largas y breves, y distinción laghu/guru.
-- Ejecución en navegador mediante ONNX, con toda la cadena desde el texto devanagari hasta el audio.
-- Rendimiento de 12 veces tiempo real en una pestaña de navegador sobre un solo hilo.
-- No se documenta soporte de tool calling, agentes, visión, audio de entrada ni modo de razonamiento (no aplica a un TTS).
+- Síntesis de voz (TTS) en sánscrito a partir de texto en escritura devanagari.
+- Dos voces entrenadas: masculina y femenina.
+- Manejo de fonética sánscrita compleja: oclusivas retroflejas (ट, ड), aspiradas, sibilantes (श, ष, स) y visarga.
+- Ejecución en navegador mediante ONNX, con inferencia en un solo hilo.
+- Velocidad de inferencia aproximada de 12 veces el tiempo real en una pestaña de navegador.
+- Lectura de verso como texto plano (no canta ni recita con entonación métrica).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- Capacidad multilingüe: únicamente sánscrito.
 
 ## Casos de uso
 
-- Lectura de textos sánscritos en aplicaciones educativas: el modelo convierte slokas y pasajes en devanagari a audio en el navegador del estudiante sin servidor ni GPU, gracias a sus 18 MB en ONNX y su velocidad de 12× tiempo real.
-- Accesibilidad para estudiantes de sánscrito: permite escuchar pronunciaciones de palabras y frases con contraste de retroflejos y dentales, un punto crítico para el aprendizaje que el modelo trata explícitamente.
-- Prototipado rápido de interfaces TTS: al caber en una página web y ejecutarse en un solo hilo, sirve para validar experiencias de lectura en voz alta en aplicaciones web antes de invertir en modelos mayores.
-- Investigación en adaptación cross-lingual de TTS: el modelo documenta paso a paso cómo portar un TTS inglés a otro idioma editando tablas de fonemas y entrenando en CPU, lo que lo convierte en una referencia reproducible para experimentos de bajo coste.
-- Herramientas de preservación lingüística: proyectos de digitalización de textos sánscritos pueden integrar lectura en voz alta sin infraestructura de GPU, usando el modelo como componente ONNX embebido.
-- Demostraciones y pruebas de concepto en dispositivos sin GPU: cualquier entorno con CPU y un runtime ONNX puede generar audio, lo que facilita demos en portátiles, entornos CI o dispositivos de bajos recursos.
+- Lectura de textos sánscritos clásicos: el modelo puede convertir pasajes en devanagari (por ejemplo, versos del Bhagavad Gita) en audio inteligible, adecuado para estudiantes que necesitan una referencia de pronunciación.
+- Herramientas educativas de sánscrito: integrado en aplicaciones web o extensiones de navegador, permite escuchar palabras y frases con pronunciación fonéticamente precisa sin depender de un servidor, gracias a sus 18 MB y su ejecución ONNX.
+- Accesibilidad para personas con discapacidad visual: lectura en voz alta de textos sánscritos en dispositivos de bajos recursos, ya que el modelo cabe en cualquier navegador y no requiere GPU.
+- Preservación lingüística: generación de audio de referencia para documentación y archivo de la pronunciación sánscrita, con una tasa de error fonético del 3,1%, cercana a la de grabaciones humanas (3,3%).
+- Aplicaciones offline en dispositivos embebidos: al ser un modelo de 18 MB en ONNX, puede desplegarse en entornos sin conexión o con recursos limitados para síntesis de voz en sánscrito.
+- Investigación en adaptación de TTS entre idiomas: sirve como caso de estudio reproducible (el informe técnico incluye instrucciones para replicar el proceso en otros idiomas) para adaptar modelos de voz ingleses a lenguas con inventarios fonéticos distintos usando solo CPU.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la model card son métricas de error de fonemas medidas con un reconocedor de sánscrito, no benchmarks estándar de TTS (MOS, WER, etc.).
+| Metrica | Alpa v0.2 | Referencia |
+|---|---|---|
+| Fonemas mal leídos (global) | 3,1% | 3,3% (grabaciones humanas) |
+| Fonemas mal leídos, voz masculina | 3,2% (v0.1.1: 3,0%) | — |
+| ट intervocálica correcta, voz masculina | 21 de 21 casos | 18 de 21 en v0.1.1 |
+| ट intervocálica correcta, voz femenina | 94% | 76% antes del reentrenamiento |
+| Visarga femenina (nivel bajo la vocal) | 2,0 dB | 2,1 dB en grabaciones; 4,7 dB antes |
+| Velocidad en navegador (1 hilo) | ~12x tiempo real | — |
+| Tiempo de entrenamiento total (CPU 4 núcleos) | 3 h 39 min | — |
 
-| Metrica | Resultado |
-|---|---|
-| Fonemas mal leídos, modelo inglés con tablas reescritas (sin entrenar) | 26,6% |
-| Fonemas mal leídos, tras 100 minutos en CPU (3.000 pasos) | 3,1% |
-| Fonemas mal leídos, grabaciones humanas de referencia | 3,3% |
-| ट entre vocales, oído correctamente (inicio plano, 3.000 pasos) | 24% |
-| ट entre vocales, oído correctamente (inicio editado, 3.000 pasos) | 86% |
-| ड entre vocales, oído correctamente (inicio plano / editado) | 52% / 81% |
-| ण entre vocales, oído correctamente (inicio plano / editado) | 83% / 97% |
-| ट, ड, ण en grabaciones humanas | 100% / 90% / 100% |
-| Velocidad en navegador (un hilo) | 12× tiempo real |
-
-Comparación de tamaños declarada por el autor:
-
-| Modelo | Tarea | Parametros | Descarga |
-|---|---|---:|---:|
-| Alpa v0.1 | Voz en sánscrito | 4,5 M | 18 MB |
-| Vāgdhenu, port de navegador | Canto en sánscrito | cuantizado | 296 MB |
-| Vāgdhenu | Canto en sánscrito | 337 M + 112 M vocoder | 1,8 GB |
-| Indic Parler-TTS | Voz en varias lenguas indias (incluido sánscrito) | 938 M | 3,75 GB |
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, al no tratarse de un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo está diseñado para ejecutarse en CPU; el entrenamiento se completó en una CPU de cuatro núcleos.
-- VRAM: no requiere GPU; los 18 MB de pesos ONNX caben en memoria de cualquier dispositivo.
-- GPU recomendadas: no disponibles ni necesarias; el autor no reporta uso de GPU en ningún punto del proceso.
-- Cabe en cualquier GPU de consumo e incluso en navegador; no hay requisitos de VRAM documentados.
-- Despliegue: runtime ONNX (onnxruntime-web para navegador, onnxruntime para CPU); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: 12× tiempo real en una pestaña de navegador sobre un solo hilo, según la model card.
+- VRAM estimada para inferencia: no aplica; el modelo (18 MB) se ejecuta en CPU.
+- GPU recomendadas: ninguna necesaria; el entrenamiento y la inferencia se realizaron íntegramente en CPU.
+- Cabe en cualquier GPU de consumo e incluso en dispositivos sin GPU; el despliegue principal es el navegador vía ONNX.
+- Opciones de despliegue: ONNX Runtime (navegador o servidor), PyTorch para los pesos .pt; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
+- Latencia y throughput: aproximadamente 12 veces más rápido que el tiempo real en una pestaña de navegador con un solo hilo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Parametros | Tamano | Licencia | Enfoque |
-|---|---|---:|---:|---|---|
-| Alpa v0.1 | Voz en sánscrito | 4,5 M | 18 MB | Apache 2.0 | TTS mínimo, ejecutable en navegador |
-| Vāgdhenu | Canto en sánscrito | 337 M + 112 M vocoder | 1,8 GB | no disponible en la información | Recitación con métrica |
-| Indic Parler-TTS | Voz multilingüe india | 938 M | 3,75 GB | no disponible en la información | Cobertura multilingüe y multi-voz |
+| Modelo | Parametros | Idioma | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Alpa (77ethers) | 4,5 M | Sánscrito | Apache 2.0 | ONNX, PyTorch | 18 MB, ejecución en navegador, entrenado en CPU |
+| tiny-voca (n4ze3m) | No disponible | Inglés | No disponible en la información | No disponible | Modelo base del que deriva Alpa |
+| Otros TTS multilingües (p. ej. Coqui XTTS, MMS-TTS) | No disponible en la información | Múltiples | Varía | Varía | No se dispone de datos comparativos en la información proporcionada |
 
-Alpa se distingue por su tamaño (dos órdenes de magnitud menor que Indic Parler-TTS) y por ejecutarse en navegador, a costa de una sola voz, sin canto métrico y con validación preliminar. Los datos de licencia de los modelos comparables no se detallan en la información proporcionada.
+No se dispone de datos de benchmarks comparativos con alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Versión preliminar v0.1: una sola voz, 3,5 horas de audio de entrenamiento y validación por un único oyente y un único reconocedor.
-- No canta ni recita con métrica; lee el verso como texto plano.
-- Tasa de error de fonemas del 3,1% medida con un reconocedor automático, no con evaluación perceptual humana a gran escala; no hay MOS ni pruebas con múltiples oyentes.
-- Los retroflejos mejoran pero no igualan a las grabaciones humanas (ट 86% frente a 100%; ड 81% frente a 90%).
-- Solo sánscrito; no hay soporte multilingüe ni cambio de voz.
-- Riesgo de pronunciación incorrecta en palabras poco representadas en el dataset ai4bharat/Rasa o en secuencias fonéticas atípicas.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base tiny-voca y el dataset de entrenamiento deben verificarse por separado para cumplir sus términos.
-- El repositorio figura con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción.
-- El tamaño del repo aparece como 0.0 GB en los metadatos, lo que puede indicar que los pesos no están alojados en el repositorio principal o que la información está incompleta.
+- Vista previa temprana (v0.2): el autor la califica explícitamente como early preview, validada por un solo oyente y un reconocedor automático.
+- Sesgos de voz: solo hay dos voces (masculina y femenina) entrenadas sobre un único dataset (ai4bharat/Rasa); no se cubren variedades dialectales ni registros de entonación.
+- Riesgo de errores fonéticos: aunque la tasa global es del 3,1%, el autor señala que una línea de frases cortas se reconoce peor en la v0.2, y la voz masculina empeoró ligeramente respecto a la v0.1.1 (3,2% frente a 3,0%).
+- El modelo lee el verso como texto plano; no canta ni aplica entonación métrica, lo que puede no ser adecuado para recitación formal.
+- Limitación de idioma: solo sánscrito; no admite otros idiomas ni transliteraciones no documentadas.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías sobre la calidad en producción; se recomienda validación adicional.
+- El modelo hereda el generador de sonido de tiny-voca; aunque la v0.1.1 corrigió el zumbido en sibilantes, persisten ajustes manuales de frecuencia que podrían afectar a fonemas no documentados.
+- No es un modelo de lenguaje: no genera texto, no razona ni soporta herramientas; su único cometido es la síntesis de voz.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/77ethers/alpa
-- Modelo base tiny-voca: https://huggingface.co/n4ze3m/tiny-voca
-- Dataset ai4bharat/Rasa: https://huggingface.co/datasets/ai4bharat/Rasa
-- Muestras de audio: https://huggingface.co/77ethers/alpa/resolve/main/samples/1_gita_1_1.wav (y muestras 2 a 5 en la misma ruta)
-- Imágenes de la model card: https://huggingface.co/77ethers/alpa/resolve/main/assets/banner.png, https://huggingface.co/77ethers/alpa/resolve/main/assets/how.png, https://huggingface.co/77ethers/alpa/resolve/main/assets/retroflex.png, https://huggingface.co/77ethers/alpa/resolve/main/assets/size.png
+- Informe técnico: https://alpa.blog/report
+- Modelo base: https://huggingface.co/n4ze3m/tiny-voca
+- Dataset: https://huggingface.co/datasets/ai4bharat/Rasa
+- Muestras de audio: https://huggingface.co/77ethers/alpa/resolve/main/samples/1_gita_1_1.wav (y resto de muestras referenciadas en la model card)
+- Pesos ONNX: https://huggingface.co/77ethers/alpa/resolve/main/onnx/alpa-v0.1.1.onnx
+- Pesos PyTorch: https://huggingface.co/77ethers/alpa/resolve/main/alpa-v0.1-preview.pt

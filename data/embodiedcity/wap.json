@@ -5,7 +5,7 @@
   "author": "EmbodiedCity",
   "url": "https://huggingface.co/EmbodiedCity/WAP",
   "created_at": "2026-12-02T03:17:14.000Z",
-  "updated_at": "2026-12-03T03:14:39.000Z",
+  "updated_at": "2026-12-04T04:19:57.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-to-image",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 50,
+  "downloads_30d": 73,
   "trending_score": 0,
   "parameters": 37508999810,
   "parameters_human": "37.51B",

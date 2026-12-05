@@ -2,86 +2,89 @@
 
 ## Resumen
 
-`bullmarket2024/functiongemma-270m-razonamiento-es` es un modelo de generacion de texto publicado en Hugging Face por el usuario bullmarket2024. Por el identificador y las etiquetas del repositorio, se trata de un ajuste fino (fine-tuning) del modelo Gemma 3 de 270 millones de parametros, orientado a tareas de razonamiento y function calling en castellano. El repositorio declara la arquitectura `gemma3_text` en la libreria `transformers` y un total de 268.098.176 parametros reales, confirmados por los pesos en formato safetensors.
+FunctionGemma 270M razonamiento-es es un ajuste fino (fine-tune) del modelo google/functiongemma-270m-it, publicado en Hugging Face por el usuario bullmarket2024. Se trata de un modelo de generacion de texto de muy pequeno tamano (268.098.176 parametros segun los pesos en safetensors) orientado a function calling y razonamiento en castellano, segun indican las etiquetas del repositorio. El modelo base pertenece a la familia Gemma 3 (arquitectura gemma3_text) y esta especializado por Google en invocacion de funciones.
 
-El modelo no dispone de una model card sustantiva: el README es la plantilla automatica de Hugging Face sin rellenar, con todos los campos marcados como "[More Information Needed]". No se documentan datos de entrenamiento, procedencia del ajuste fino, licencia ni idiomas soportados mas alla de lo que sugiere el sufijo `-es` del nombre. A fecha de la informacion disponible, el repositorio registra cero descargas y cero likes, por lo que se trata de una publicacion reciente y sin validacion comunitaria.
+La relevancia de este modelo radica en su reducido tamano: con menos de 270 millones de parametros, es candidato a despliegues en entornos con recursos muy limitados, como CPU, GPUs de consumo o dispositivos de borde, donde modelos de mayor tamano no serian viables. La especializacion en function calling y el enfoque en castellano lo hacen interesante para pipelines de agentes ligeros y automatizacion de tareas estructuradas.
 
-Su relevancia potencial radica en la combinacion de un tamano muy reducido (270M) con una supuesta especializacion en razonamiento y llamadas a funciones en espanol, lo que lo situaria en la categoria de modelos ligeros desplegables en CPU o GPU de consumo. Sin embargo, la ausencia total de documentacion tecnica y de evaluacion hace que cualquier afirmacion sobre su calidad deba tomarse con cautela.
+No obstante, la model card del autor esta practicamente vacia: es la plantilla automatica de Hugging Face sin rellenar, por lo que no hay informacion publicada sobre datos de entrenamiento, hiperparametros, licencia, evaluacion ni limitaciones. Esta ficha refleja exclusivamente los datos disponibles en el repositorio y en los metadatos, marcando como "no disponible" todo aquello que el autor no ha documentado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Gemma 3, `gemma3_text`) |
+| Arquitectura | gemma3_text (transformer decoder-only, familia Gemma 3) |
 | Parametros totales | 268.098.176 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada de Gemma 3, no documentada en el repositorio) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se incluyen GGUF ni cuantizaciones precalculadas) |
-| Idiomas soportados | no disponible (el identificador sugiere espanol, sin confirmacion documental) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el repo contiene safetensors; no se documentan GGUF ni otras variantes) |
+| Idiomas soportados | es (segun etiqueta de la model card); cobertura real no documentada |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
+| Modelo base | google/functiongemma-270m-it |
+| Tamano del repositorio | 1.6 GB |
+| Libreria | transformers |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada en las etiquetas del repositorio es `gemma3_text`, es decir, la variante de solo texto de la familia Gemma 3 de Google. Se trata de un transformer decoder-only con atencion por capas y los componentes habituales de la familia (RMSNorm, activaciones GeGLU, atencion multi-cabeza con RoPE). El recuento exacto de 268.098.176 parametros es coherente con el modelo Gemma 3 de 270M, lo que confirma que el autor partio de ese checkpoint y aplico un ajuste fino.
+El modelo hereda la arquitectura gemma3_text del modelo base google/functiongemma-270m-it, un transformer decoder-only de la familia Gemma 3 especializado en function calling. El ajuste fino se ha realizado sobre ese checkpoint base, segun el campo base_model del repositorio, con el objetivo declarado (via etiquetas) de reforzar el razonamiento y el function calling en castellano.
 
-No se dispone de informacion sobre el proceso de entrenamiento: ni el numero de tokens utilizados, ni la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o SFT supervisado. Tampoco se documentan hiperparametros, regimen de precision (fp16, bf16, fp32) ni infraestructura de computo. El unico indicio sobre la finalidad del ajuste es el sufijo `razonamiento-es` del identificador, que sugiere un entrenamiento orientado a razonamiento y function calling en castellano, pero no existe evidencia publicada que lo respalde.
+No hay informacion publicada sobre el procedimiento de entrenamiento: ni el numero de tokens utilizados, ni la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o SFT supervisado. Tampoco se documentan hiperparametros, regimen de precision (bf16, fp16, etc.) ni innovaciones tecnicas adicionales. La model card es la plantilla generada automaticamente por Hugging Face y todos los campos relevantes aparecen como "More Information Needed".
 
 ## Capacidades
 
-- Generacion de texto autoregresiva, capacidad base heredada de Gemma 3 270M.
-- Razonamiento y function calling en espanol: segun el identificador del modelo, el ajuste fino estaria orientado a estas tareas, aunque no hay documentacion ni ejemplos que lo verifiquen.
-- Conversacion multi-turno: la etiqueta `conversational` del repositorio indica soporte para dialogos, con el formato de chat propio de la familia Gemma.
-- Compatibilidad con text-generation-inference y endpoints compatibles, segun las etiquetas del repositorio.
-- Capacidades multilingues: no disponibles; el modelo base Gemma 3 es multilingue, pero el alcance del ajuste en espanol no esta documentado.
-- Modo thinking, vision o audio: no disponible; la variante `gemma3_text` es solo texto.
+- Generacion de texto en castellano, segun la etiqueta de idioma del repositorio.
+- Function calling e invocacion de herramientas, heredado del modelo base FunctionGemma.
+- Razonamiento orientado a tareas estructuradas (etiqueta "reasoning").
+- Uso conversacional (etiqueta "conversational").
+- Compatibilidad con text-generation-inference y endpoints compatibles, segun los tags del repositorio.
+- Capacidades multilingues adicionales: no documentadas.
+- Vision, audio o modo thinking explicito: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Clasificacion y enrutado de intents en asistentes conversacionales: con 270M de parametros, el modelo puede ejecutarse en CPU con latencia baja para decidir a que herramienta o flujo derivar una consulta de usuario en espanol, siempre que se valide su calidad previamente.
-- Extraccion de parametros para function calling: si el ajuste cumple lo que sugiere su nombre, podria transformar lenguaje natural en llamadas JSON a APIs, un caso tipico para modelos pequenos desplegados en el borde.
-- Prototipado rapido de pipelines de agentes: su tamano permite iterar en local sin GPU dedicada, lo que lo hace util para validar disenos de agentes antes de migrar a modelos mayores.
-- Generacion de respuestas cortas en entornos con recursos limitados: respuestas de FAQ, confirmaciones o mensajes de estado donde no se requiere razonamiento profundo.
-- Filtrado y preprocesado de texto en espanol: tareas de normalizacion, etiquetado o reformateo en lotes sobre CPU.
-- Educacion y experimentacion: como caso de estudio de fine-tuning de modelos pequenos para investigadores que quieran reproducir o comparar ajustes sobre Gemma 3 270M.
-- Despliegue en dispositivos de borde: al ocupar aproximadamente 0,5 GB en fp16, es viable en entornos con memoria muy restringida, aunque la calidad en tareas complejas sera limitada.
+- Enrutamiento de funciones en agentes ligeros: el modelo puede clasificar la intencion del usuario y seleccionar la funcion o API adecuada en un pipeline de agentes, aprovechando su especializacion en function calling y su bajo coste computacional.
+- Asistentes conversacionales en castellano sobre CPU: con menos de 270M de parametros, es viable ejecutarlo en servidores sin GPU para atencion al cliente basica o respuestas guiadas por plantillas.
+- Extraccion de parametros estructurados: convertir lenguaje natural en argumentos JSON para llamadas a APIs internas (reservas, consultas de estado, formularios), tarea tipica de los modelos FunctionGemma.
+- Automatizacion de tareas en dispositivos de borde: su tamano permite integrarlo en entornos con memoria limitada, como asistentes embebidos o aplicaciones de escritorio.
+- Prototipado rapido de pipelines de function calling: sirve como sustituto barato del modelo base para iterar sobre prompts y esquemas de herramientas antes de escalar a modelos mayores.
+- Filtrado y clasificacion de intenciones en castellano: uso como clasificador previo en un sistema mayor, derivando las consultas complejas a modelos de mayor capacidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del autor no incluye ninguna seccion de evaluacion completada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,54 GB en fp16 (268M parametros x 2 bytes), en torno a 1,1 GB en fp32 y cerca de 0,27 GB en cuantizacion de 8 bits. El overhead de activaciones y cache KV es minimo para contextos cortos.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; una RTX 3060, RTX 4060 o superior ofrece margen amplio. Tambien es viable en GPU de datacenter (A100, H100) aunque no las aprovecha.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna e incluso en iGPU con memoria unificada.
-- Opciones de despliegue: `transformers` de forma nativa, `text-generation-inference` (segun las etiquetas del repositorio) y conversion a GGUF para llama.cpp u Ollama, aunque no se publican pesos cuantizados.
+- VRAM estimada para inferencia en fp16: aproximadamente 0,54 GB solo para pesos (268M parametros x 2 bytes), mas overhead de activaciones y cache KV.
+- VRAM estimada en fp32: aproximadamente 1,07 GB solo para pesos.
+- Cabe holgadamente en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) e incluso en CPU con memoria RAM modesta.
+- Despliegue posible con transformers, text-generation-inference (segun tags) y, previsiblemente, llama.cpp u Ollama si se generan conversiones GGUF (no disponibles en el repositorio).
 - Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| functiongemma-270m-razonamiento-es | 268M | no disponible | no disponible | Hugging Face, sin descargas |
-| Gemma 3 270M (Google) | 270M | no disponible en esta ficha | Gemma Terms of Use | Hugging Face, ampliamente distribuido |
-| Qwen2.5-0.5B-Instruct | 494M | 32K (segun documentacion del modelo base) | Apache 2.0 | Hugging Face, ampliamente distribuido |
-| SmolLM2-360M-Instruct | 362M | 8K (segun documentacion del modelo base) | Apache 2.0 | Hugging Face, ampliamente distribuido |
+| bullmarket2024/functiongemma-270m-razonamiento-es | 268M | no disponible | no disponible | Fine-tune en castellano de FunctionGemma |
+| google/functiongemma-270m-it | ~270M | no disponible en esta ficha | licencia Gemma (segun modelo base de Google) | Modelo base oficial, instruction-tuned para function calling |
+| google/gemma-3-270m (familia Gemma 3) | ~270M | no disponible en esta ficha | licencia Gemma | Modelo generalista de la misma familia y tamano |
 
-La comparativa se limita a tamano y disponibilidad porque no existen datos de rendimiento publicados para este ajuste. Frente a los modelos de referencia de la misma categoria, la principal diferencia es la falta de documentacion y de licencia explicita, lo que complica su adopcion en produccion.
+La comparacion cuantitativa de rendimiento no es posible porque el autor no ha publicado evaluaciones. Frente al modelo base, la unica diferencia documentada es el ajuste fino declarado para castellano y razonamiento.
 
 ## Limitaciones y advertencias
 
-- Model card vacia: no se documentan datos de entrenamiento, evaluacion ni procedencia, lo que impide verificar las afirmaciones implicitas en el nombre del modelo.
-- Licencia no disponible: no se puede confirmar el uso comercial; ademas, al derivar de Gemma 3, estarian sujetas las condiciones de la licencia de Google, que el autor no reproduce.
-- Riesgo de alucinacion: inherente a los modelos de 270M de parametros, especialmente en tareas de razonamiento multi-paso.
-- Capacidad de contexto no documentada: no se puede asumir la ventana de Gemma 3 sin verificacion.
-- Idiomas: el soporte de espanol es una inferencia del identificador, no un dato confirmado.
-- Sin validacion comunitaria: cero descargas y cero likes en el momento de la consulta; no hay evidencia de uso real ni de calidad.
-- Function calling no verificado: no se incluyen ejemplos, plantillas de prompt ni esquemas que demuestren el soporte de llamadas a funciones.
-- Riesgo de sesgos: al no documentarse el dataset de ajuste fino, no es posible evaluar sesgos introducidos durante el entrenamiento.
+- Model card vacia: no hay documentacion sobre datos de entrenamiento, sesgos, evaluacion ni uso previsto, lo que dificulta la validacion en produccion.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; ademas, al derivar de un modelo Gemma de Google, probablemente hereda las condiciones de la licencia Gemma, que conviene verificar en el repositorio del modelo base.
+- Riesgo de alucinacion: como todo modelo de 270M de parametros, la capacidad de razonamiento es limitada y puede generar argumentos de funciones incorrectos o inventar parametros.
+- Cobertura de idiomas no verificada: la etiqueta indica "es", pero no se documenta la calidad real en castellano ni el comportamiento en otros idiomas.
+- Longitud de contexto desconocida: no se puede planificar su uso en conversaciones largas o documentos extensos sin verificar el limite real del modelo base.
+- Sin garantias de mantenimiento: el repositorio tiene 171 descargas y 0 likes, con actualizacion reciente pero sin senales de soporte activo.
+- Para function calling en produccion conviene validar los esquemas de salida (JSON) con parsers estrictos y mecanismos de fallback.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/bullmarket2024/functiongemma-270m-razonamiento-es)
-- [Paper de referencia citado en las etiquetas (Lacoste et al., 2019)](https://arxiv.org/abs/1910.09700)
-- [Calculadora de impacto medioambiental ML](https://mlco2.github.io/impact#compute)
+- Modelo en Hugging Face: https://huggingface.co/bullmarket2024/functiongemma-270m-razonamiento-es
+- Modelo base: https://huggingface.co/google/functiongemma-270m-it
+- Paper citado en la model card (Lacoste et al., 2019, sobre impacto ambiental): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ambiental ML: https://mlco2.github.io/impact

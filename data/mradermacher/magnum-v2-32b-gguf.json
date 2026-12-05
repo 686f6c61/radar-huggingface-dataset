@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/magnum-v2-32b-GGUF",
+  "slug": "mradermacher-magnum-v2-32b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/magnum-v2-32b-GGUF",
+  "created_at": "2025-01-05T12:12:00.000Z",
+  "updated_at": "2026-12-05T00:14:28.000Z",
+  "license": "tongyi-qianwen",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "chat",
+    "en",
+    "zh",
+    "base_model:anthracite-org/magnum-v2-32b",
+    "base_model:quantized:anthracite-org/magnum-v2-32b",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 265,
+  "trending_score": 0,
+  "parameters": 32512218112,
+  "parameters_human": "32.51B",
+  "storage_bytes": 222295917152,
+  "storage_human": "222.3 GB",
+  "context_length": 32768,
+  "base_model": "anthracite-org/magnum-v2-32b",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

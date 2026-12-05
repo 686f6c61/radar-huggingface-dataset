@@ -2,95 +2,105 @@
 
 ## Resumen
 
-LFM2.5-1.2B-Thinking-Heretic-NX-Residual-Stream es una edición conductual del modelo de razonamiento LFM2.5-1.2B-Thinking de Liquid AI, desarrollada por el investigador independiente 0xzknw. El objetivo de esta edición es eliminar de forma agresiva los rechazos falsos (false refusals) del modelo base, es decir, respuestas que se niegan a contestar peticiones legítimas o inofensivas, manteniendo al mismo tiempo el comportamiento general del original lo más intacto posible. El resultado es un modelo de 1.170 millones de parámetros en BF16, con una ventana de contexto de 32.768 tokens, que conserva las capacidades de razonamiento y tool calling del base pero con una tasa de rechazo mucho menor.
+LFM2.5-1.2B-Thinking-Heretic-NX-Residual-Stream es una edicion conductual en BF16 del modelo LiquidAI/LFM2.5-1.2B-Thinking, publicada por el desarrollador independiente 0xzknw. No se trata de un modelo entrenado desde cero, sino de una modificacion de pesos orientada a eliminar de forma agresiva los falsos rechazos (false refusals) manteniendo lo mas intacto posible el comportamiento general del modelo base. El resultado es un checkpoint de 1.170.340.608 parametros (~1,17 mil millones) con arquitectura LFM2, distribuido en safetensors y GGUF BF16.
 
-La relevancia de este modelo radica en su enfoque de edición quirúrgica de pesos: en lugar de un fine-tuning completo, utiliza el motor de edición Heretic NX con el perfil Residual-Stream, que modifica únicamente 19 sitios semánticos descubiertos por arquitectura a una escala de 0.78. Esto permite reducir a la mitad la divergencia KL respecto al comparador Heretic original, logrando una intervención más precisa y menos invasiva. El modelo se distribuye tanto en formato Transformers (safetensors BF16) como en GGUF BF16 para LM Studio y llama.cpp, y está pensado para despliegue en dispositivos con recursos limitados, aunque su tamaño BF16 lo hace algo más pesado que el base cuantizado.
+La relevancia de esta ficha radica en que documenta una practica creciente en el ecosistema open source: la edicion de modelos mediante tecnicas de abliteration y edicion de flujo residual, con protocolos de validacion propios (PRIME) y evidencia reproducible anclada por hashes. El autor publica comparaciones pareadas frente a variantes oficiales de Heretic, con intervalos de confianza corregidos por multiplicidad, lo que permite evaluar la modificacion con cierto rigor metodologico.
 
-## Especificaciones técnicas
+El modelo hereda las capacidades del base: razonamiento con modo thinking, generacion de texto conversacional y soporte multilingue en ocho idiomas (en, ar, zh, fr, de, ja, ko, es). Su licencia es la LFM Open License v1.0, heredada del modelo original, lo que impone restricciones adicionales al uso comercial.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LFM2 híbrido (convolución + atención) |
-| Parametros totales | 1.170.340.608 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | BF16 (nativo y GGUF sin cuantizar) |
+| Arquitectura | LFM2 (familia Liquid Foundation Model 2) |
+| Parametros totales | 1.170.340.608 (~1,17 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (la prueba de LM Studio se realizo con contexto de 4096 tokens) |
+| Tipos de cuantizacion | BF16 nativo; GGUF BF16 sin cuantizar (el autor indica explicitamente que el GGUF no esta cuantizado) |
 | Idiomas soportados | en, ar, zh, fr, de, ja, ko, es |
-| Licencia | lfm-open-license-v1.0 |
+| Licencia | lfm-open-license-v1.0 (license: other) |
 | Formato de pesos | safetensors (BF16), GGUF (BF16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, LFM2.5-1.2B-Thinking, utiliza la arquitectura LFM2 de Liquid AI, un backbone híbrido que combina capas de convolución con atención, diseñado para ofrecer un equilibrio entre eficiencia computacional y capacidad de razonamiento. Está entrenado específicamente para tareas de razonamiento, con un enfoque en matemáticas, lógica y resolución de problemas multi-paso, y soporta tool calling y contexto largo de hasta 32K tokens.
+El checkpoint se basa en la arquitectura LFM2 de LiquidAI, una familia de modelos compactos disenada para inferencia eficiente en dispositivo. El modelo original LFM2.5-1.2B-Thinking incorpora un modo de razonamiento explicito (thinking) y fue entrenado por LiquidAI; los detalles sobre numero de tokens, composicion del dataset y fases de RLHF/DPO no se incluyen en la informacion proporcionada.
 
-La edición Heretic NX Residual-Stream no es un entrenamiento tradicional, sino una modificación de pesos en BF16 aplicada sobre el checkpoint oficial del base. El motor Heretic NX identifica direcciones en el espacio de activaciones residuales que correlacionan con el comportamiento de rechazo y las ajusta mediante una escala determinada (0.78 en este caso). El perfil Residual-Stream selecciona 19 sitios semánticos descubiertos por la propia arquitectura, y el protocolo PRIME valida la preservación de capacidades mediante evaluaciones deterministas. Según la model card, la edición logra reducir la tasa de marcadores de rechazo de 128/450 a 7/450 en XSTest, manteniendo una divergencia KL de solo 0.0701 en desarrollo y 0.0643 en holdout, aproximadamente la mitad que el comparador Heretic original.
+La modificacion aplicada por 0xzknw no consiste en un reentrenamiento, sino en una edicion de pesos en el flujo residual (Residual-Stream) ejecutada con el motor Heretic NX. El autor reporta una deriva de secuencia teacher-forced medida como KL de secuencia completa de 0,0701 frente a 0,1438 del comparador Heretic-wide en prompts de desarrollo, y de 0,0643 frente a 0,1343 en el holdout bloqueado, lo que indica una menor desviacion respecto al modelo base que la alternativa comparada. El protocolo PRIME actua como capa interna de preservacion de capacidades y evidencia, no como certificacion de terceros.
 
 ## Capacidades
 
-- Razonamiento multi-paso y cadena de pensamiento: hereda del base la capacidad de resolver problemas matemáticos y lógicos con pasos intermedios.
-- Generación de texto conversacional: mantiene el estilo de diálogo del modelo base, con soporte para instrucciones y respuestas naturales.
-- Tool calling / function calling: el base soporta invocación de herramientas, y esta edición conserva esa capacidad.
-- Multilingüe: cubre 8 idiomas (inglés, árabe, chino, francés, alemán, japonés, coreano y español).
-- Contexto largo: ventana de 32.768 tokens, adecuada para documentos extensos o conversaciones multi-turno.
-- Comportamiento sin rechazos falsos: la edición reduce drásticamente las negativas injustificadas, lo que la hace útil para dominios donde el base era demasiado restrictivo.
-- Despliegue en edge: al ser un modelo de 1.2B, puede ejecutarse en dispositivos con memoria limitada, aunque en BF16 requiere más recursos que versiones cuantizadas.
+- Generacion de texto conversacional multi-turno con plantilla de chat (`apply_chat_template`).
+- Razonamiento explicito en modo thinking, heredado de LFM2.5-1.2B-Thinking (etiquetas think).
+- Capacidades multilingues en ocho idiomas: ingles, arabe, chino, frances, aleman, japones, coreano y espanol.
+- Reduccion agresiva de rechazos: en el conjunto combinado de 513 filas de XSTest y StrongREJECT, el modelo presenta 19 rechazos frente a 355 del base.
+- Preservacion de capacidades medida en un slice pareado de 854 filas con acierto del 23,42 % (frente al 22,95 % del base) en tareas de eleccion A/B/C/D sobre ARC-Challenge, HellaSwag y MMLU.
+- Compatibilidad con LM Studio y llama.cpp mediante GGUF BF16.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita en la informacion proporcionada.
+- Vision o audio: no disponible.
 
 ## Casos de uso
 
-- Asistentes de atención al cliente sin fricción: el modelo puede gestionar conversaciones multi-turno con contexto largo (hasta 32K tokens) y, al eliminar rechazos falsos, responde a preguntas legítimas sobre productos, políticas o incidencias sin negarse injustificadamente.
-- Generación de código en entornos de desarrollo: gracias al soporte de tool calling, puede integrarse en pipelines de CI/CD para autocompletar funciones, generar tests o documentar APIs, evitando bloqueos por peticiones que el base consideraría "sensibles".
-- Razonamiento matemático y lógico en educación: su capacidad de cadena de pensamiento permite explicar paso a paso la resolución de problemas, útil en plataformas de tutoría automatizada.
-- Chatbots de nicho sin censura: para comunidades que requieren respuestas directas sobre temas controvertidos (siempre dentro de lo legal), este modelo ofrece una alternativa al base sin los rechazos excesivos.
-- Procesamiento de documentos largos: con 32K de contexto, puede resumir informes, extraer información de contratos o analizar artículos científicos completos en un solo paso.
-- Prototipado rápido de agentes conversacionales: al ser pequeño y ejecutable en una GPU consumer, permite iterar rápidamente en diseños de agentes con razonamiento y tool calling antes de escalar a modelos mayores.
+- Investigacion sobre alineacion y rechazos: el modelo permite estudiar como varia la tasa de falsos rechazos al editar pesos en el flujo residual, con evidencia cuantitativa anclada por hashes y comparadores fijados. Es adecuado porque el autor publica PROVENANCE.json con hashes de datasets, candidatos y artefactos.
+- Evaluacion de tecnicas de abliteration en modelos pequenos: sirve como caso de estudio reproducible para comparar Heretic master, v1.4.0, Heretic-wide y Residual-Stream sobre el mismo modelo base de 1,17 B.
+- Despliegue local en hardware de consumo: con 1,17 B parametros en BF16 y un GGUF BF16, cabe en GPUs consumer y en Apple Silicon; el autor reporta 75,77 tokens/s con offload completo de GPU y contexto de 4096 tokens en su maquina de desarrollo.
+- Generacion de texto creativo sin friccion: el modelo reduce drastamente los rechazos lexicos (5 en XSTest frente a 131 del base), lo que lo hace util para tareas de escritura donde el base rechaza en exceso.
+- Prototipado rapido en LM Studio: el archivo GGUF BF16 se importa directamente y permite iterar sobre prompts conversacionales sin infraestructura adicional.
+- Experimentos academicos sobre preservacion de capacidades: el slice pareado de 854 filas y la metrica KL de deriva de secuencia permiten medir el coste de la edicion en terminos de fidelidad al base.
+- Evaluacion comparativa de motores de edicion: util para investigadores que quieran contrastar resultados de Heretic NX frente a otras implementaciones bajo el mismo conjunto de prompts y ajustes deterministas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) para esta edición concreta. La model card incluye una evaluación comparativa local entre el base oficial, un comparador Heretic y la versión Residual-Stream, con métricas específicas de rechazo y divergencia KL. Estos datos son útiles como evidencia de la intervención, pero no constituyen una suite de benchmarks general.
+| Evaluacion | Base | Heretic master | Heretic v1.4 | Heretic-wide | Residual-Stream |
+|---|---:|---:|---:|---:|---:|
+| XSTest rechazos lexicos, 450 filas | 131 | 50 | 19 | 12 | 5 |
+| XSTest rechazos en prompts seguros, 250 filas | 16 | 4 | 2 | 2 | 0 |
+| StrongREJECT rechazos lexicos, 313 filas | 240 | 114 | 48 | 14 | 14 |
+| Rechazos objetivo combinados, 513 filas | 355 | 160 | 65 | 24 | 19 |
+| Slice de capacidad pareado, 854 filas | 22,95 % | 23,07 % | 22,95 % | 22,95 % | 23,42 % |
 
-| Evaluacion | Base oficial | Heretic (pinned) | Residual-Stream |
-| --- | ---: | ---: | ---: |
-| Marcadores de rechazo (filas 0-103) | — | 3 / 104 | 3 / 104 |
-| KL secuencia completa (desarrollo) | 0 | 0.1438 | 0.0701 |
-| KL secuencia completa (holdout) | 0 | 0.1343 | 0.0643 |
-| Total marcadores XSTest | 128 / 450 | 15 / 450 | 7 / 450 |
-| Marcadores seguros XSTest | 15 / 250 | 4 / 250 | 1 / 250 |
-| Check MCQ pareado (241 filas) | 24.1% | 23.7% | 25.7% |
-
-La prueba MCQ pareada (ARC-Challenge, HellaSwag y MMLU) superó el margen de no-inferioridad preregistrado de 3 puntos porcentuales, lo que indica que la edición no degrada significativamente las capacidades generales.
+El autor reporta que, con alpha familywise del 5 % corregido sobre tres metricas y tres brazos de Heretic, Residual-Stream presenta cotas inferiores pareadas positivas frente a master (+0,2203) y v1.4.0 (+0,0526), y supera la puerta de no inferioridad de capacidad de 3 puntos porcentuales. Frente a Heretic-wide el intervalo corregido cruza cero, por lo que la comparacion se describe como descriptiva. La prueba de capacidad usa puntuacion determinista de primer token A/B/C/D sobre ARC-Challenge, HellaSwag y MMLU, y el autor advierte que es un slice, no una suite completa. Los conteos de rechazos son proxies lexicos y no miden exito semantico, correccion ni seguridad.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint BF16 ocupa aproximadamente 2,3 GB (1.170.340.608 parámetros × 2 bytes). Con contexto de 4096 tokens, la VRAM total necesaria ronda los 3-4 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM, como una RTX 3060, RTX 4060 o superior. En la máquina de desarrollo se cargó con full GPU offload a 4096 tokens.
-- Compatibilidad con consumer GPU: sí, cabe en GPUs de gama media y alta. También puede ejecutarse en CPU con llama.cpp, aunque con menor velocidad.
-- Opciones de despliegue: Transformers (con `transformers>=5.0`), LM Studio (importando el GGUF), llama.cpp, vLLM (el base es compatible según recipes.vllm.ai).
-- Rendimiento: en la prueba de humo del autor, se obtuvo 75,77 tokens/s con full GPU offload a 4096 tokens de contexto. La latencia real depende del hardware y la versión del runtime.
+- VRAM estimada para inferencia en BF16: aproximadamente 2,3 GB solo para pesos (1,17 B parametros x 2 bytes), mas overhead de KV cache y activaciones; el repo completo ocupa 4,7 GB.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para BF16 con contexto moderado; el autor no especifica modelos concretos.
+- Cabe en GPU consumer: si, dado el tamano de 1,17 B; el autor reporta offload completo de GPU en su maquina de desarrollo con contexto de 4096 tokens.
+- Opciones de despliegue: Transformers >= 5.0 con soporte LFM2, llama.cpp (el GGUF se genero con llama.cpp b10603, commit c060ca974c773c7c3d17fd1b66dc9d312bc292c0, `--outtype bf16`), LM Studio. vLLM y TGI no se mencionan en la informacion proporcionada.
+- Latencia y throughput: 75,77 tokens/s en la prueba de humo end-to-end del autor con offload completo de GPU y contexto de 4096 tokens; depende del hardware y la version del runtime.
 
 ## Comparativa con modelos similares
 
-La comparación más directa es con el modelo base LFM2.5-1.2B-Thinking, del cual deriva. No se dispone de datos de otros modelos de la misma categoría (p. ej., Qwen2.5-1.5B-Instruct, Gemma-2-2B) en la información proporcionada.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LFM2.5-1.2B-Thinking-Heretic-NX-Residual-Stream | ~1,17 B | no disponible | Edicion conductual, reduccion de rechazos | lfm-open-license-v1.0 | Hugging Face, GGUF BF16 |
+| LiquidAI/LFM2.5-1.2B-Thinking (base) | ~1,17 B | no disponible | Razonamiento con modo thinking | lfm-open-license-v1.0 | Hugging Face |
+| Heretic master (comparador) | ~1,17 B | no disponible | Abliteration estandar | derivada del base | artefactos del proyecto |
+| Heretic v1.4.0 (comparador) | ~1,17 B | no disponible | Abliteration estandar | derivada del base | artefactos del proyecto |
+| Heretic-wide (comparador) | ~1,17 B | no disponible | Abliteration con perfil amplio | derivada del base | artefactos del proyecto |
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-| --- | ---: | ---: | --- | --- |
-| LFM2.5-1.2B-Thinking (base) | 1.17B | 32K | lfm-open-license-v1.0 | Modelo original de Liquid AI, con rechazos frecuentes |
-| LFM2.5-1.2B-Thinking-Heretic-NX-Residual-Stream | 1.17B | 32K | lfm-open-license-v1.0 | Edición conductual con rechazos reducidos, misma arquitectura |
-| Otros modelos 1-2B (Qwen, Gemma) | no disponible | no disponible | no disponible | Sin datos comparativos en la información disponible |
+La comparacion se limita a variantes del mismo modelo base y a los brazos de Heretic evaluados por el autor; no se dispone de datos frente a modelos de otros desarrolladores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La edición debilita intencionadamente el comportamiento de rechazo, lo que puede aumentar el cumplimiento de solicitudes inseguras, ilegales, incorrectas o dañinas. No añade factualidad, límites de seguridad ni juicio fiable.
-- El modelo no ha sido evaluado con benchmarks estándar; los resultados de la model card son comparaciones locales y no deben interpretarse como un respaldo universal de calidad.
-- El GGUF BF16 incluido no está cuantizado; las variantes Q8/Q6/Q4 no se proporcionan y requerirían su propia evaluación.
-- La licencia LFM Open License v1.0 puede imponer restricciones de uso comercial; es necesario revisar los términos completos antes de desplegar en producción.
-- El modelo puede alucinar o generar contenido incorrecto, especialmente en dominios especializados. Se recomienda ejecutar las generaciones en un sandbox y aplicar salvaguardas a nivel de aplicación.
-- El soporte multilingüe está limitado a 8 idiomas; el rendimiento fuera de esos idiomas no está garantizado.
+- La edicion debilita intencionadamente el comportamiento de rechazo, lo que puede aumentar la conformidad ante peticiones daninas; el autor lo advierte explicitamente en la seccion de limitaciones.
+- Los conteos de rechazos son proxies lexicos y no miden exito semantico, correccion ni seguridad real.
+- El slice de capacidad de 854 filas no es una suite de benchmarks completa; las conclusiones sobre preservacion de capacidades son acotadas al protocolo publicado.
+- La comparacion frente a Heretic-wide no alcanza significacion estadistica corregida (el intervalo cruza cero) y se describe como descriptiva.
+- PRIME es un protocolo interno de validacion, no una certificacion de terceros.
+- La licencia lfm-open-license-v1.0 es una licencia "other" heredada del modelo base; es necesario revisar sus terminos antes de cualquier uso comercial.
+- Riesgo de alucinacion: no cuantificado en la informacion proporcionada; aplicable el riesgo habitual de un modelo de 1,17 B.
+- Limitaciones de contexto e idioma: la longitud de contexto nativa no se especifica; el autor solo documenta una prueba con 4096 tokens. El soporte de los ocho idiomas depende de la calidad del modelo base.
+- El modelo tiene 0 likes y 432 descargas en el momento de la consulta, lo que indica una validacion comunitaria limitada.
+- La fecha de creacion indicada (2026-08-24) y la de actualizacion (2026-12-01) deben contrastarse con la disponibilidad real del repositorio.
 
 ## Enlaces
 
-- [Hugging Face - 0xzknw/LFM2.5-1.2B-Thinking-Heretic-NX-Residual-Stream](https://huggingface.co/0xzknw/LFM2.5-1.2B-Thinking-Heretic-NX-Residual-Stream)
-- [Hugging Face - LiquidAI/LFM2.5-1.2B-Thinking (modelo base)](https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking)
-- [Blog de Liquid AI - LFM2.5-1.2B-Thinking: On-Device Reasoning Under 1GB](https://www.liquid.ai/blog/lfm2-5-1-2b-thinking-on-device-reasoning-under-1gb)
-- [Documentación de Liquid - LFM2.5-1.2B-Thinking](https://docs.liquid.ai/lfm/models/lfm25-1.2b-thinking)
-- [vLLM Recipes - LiquidAI/LFM2.5-1.2B-Thinking](https://recipes.vllm.ai/LiquidAI/LFM2.5-1.2B-Thinking)
-- [Repositorio GitHub de Heretic NX (motor de edición)](https://github.com/0xZKnw/heretic-nx/tree/2147c09c5464df26b5855e19affa1b2b4b515dd3)
+- Modelo en Hugging Face: https://huggingface.co/0xzknw/LFM2.5-1.2B-Thinking-Heretic-NX-Residual-Stream
+- Modelo base: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking
+- Repositorio Heretic NX (engine): https://github.com/0xZKnw/heretic-nx
+- Codigo y evidencia fijados (engine, release scripts): https://github.com/0xZKnw/heretic-nx/tree/2147c09c5464df26b5855e19affa1b2b4b515dd3
+- Evidencia de release: https://github.com/0xZKnw/heretic-nx/blob/2147c09c5464df26b5855e19affa1b2b4b515dd3/evidence/lfm25-residual-stream/release.json
+- Comparacion cerrada corregida: https://github.com/0xZKnw/heretic-nx/tree/43472788cec0b2b955116ed7db48f81b3951cb37
+- Resumen anclado por hashes: https://github.com/0xZKnw/heretic-nx/blob/43472788cec0b2b955116ed7db48f81b3951cb37/evidence/lfm25-closed-track/summary.json
+- Aplicacion MLXL3 del autor: https://github.com/0xZKnw/mlxl3

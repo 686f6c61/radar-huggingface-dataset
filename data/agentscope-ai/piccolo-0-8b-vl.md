@@ -2,87 +2,91 @@
 
 ## Resumen
 
-Piccolo-0.8B-VL es un modelo de lenguaje y visión (image-text-to-text) publicado por agentscope-ai bajo licencia Apache 2.0. Se distribuye como un checkpoint de pesos Safetensors compatible con la librería `transformers` y declara la arquitectura `Qwen3_5ForConditionalGeneration`, lo que lo sitúa en la familia de modelos multimodales derivados de Qwen 3.5. Con 852.985.920 parámetros totales (aproximadamente 0,85 mil millones), es un modelo de escala reducida orientado a tareas de comprensión conjunta de imagen y texto.
+Piccolo-0.8B-VL es un checkpoint de modelo visión-lenguaje publicado por agentscope-ai bajo licencia Apache 2.0. Utiliza la arquitectura `Qwen3_5ForConditionalGeneration` con una configuración de visión asociada, y se distribuye en formato Safetensors con un shard principal más un fichero `model-frozen-mtp.safetensors`, ambos referenciados por `model.safetensors.index.json`. El modelo tiene 873.438.784 parámetros totales según los pesos publicados, lo que lo sitúa en la franja sub-1B, y el repositorio ocupa 3,5 GB.
 
-El modelo se publica con el pipeline `image-text-to-text`, incluye configuración de visión, plantilla de chat, tokenizador y procesador, y se distribuye en dos ficheros de pesos: un shard principal y `model-frozen-mtp.safetensors`, ambos referenciados por `model.safetensors.index.json`. El repositorio ocupa 1,8 GB.
+El modelo no se presenta como un generador de texto libre al uso, sino como un extractor de características y clasificador multimodal: la API de ejemplo devuelve probabilidades sobre un conjunto de opciones (`option_keys`) para preguntas de tipo "noul" sobre imágenes. Es decir, el pipeline declarado es `image-text-to-text`, pero el uso documentado es de tipo pregunta-respuesta cerrada sobre contenido visual, con integración opcional de OCR mediante PaddleOCR (PP-OCRv5 mobile det/rec).
 
-La relevancia de este lanzamiento radica en su tamaño compacto dentro de la categoría multimodal, lo que permite desplegarlo en hardware modesto, y en su licencia permisiva. No obstante, la model card es extremadamente escueta: no documenta datos de entrenamiento, idiomas, benchmarks ni limitaciones, por lo que la evaluación previa a producción exige pruebas propias.
+Su relevancia actual radica en dos factores: por un lado, el tamaño reducido (menos de 1B de parámetros) permite despliegue en GPU de consumo; por otro, la inclusión de un fichero MTP congelado y de dependencias como `flash-linear-attention` y `causal-conv1d` sugiere atención lineal o híbrida, lo que reduce el coste de contexto largo. La información pública disponible es escasa: no hay model card descriptiva, ni idiomas declarados, ni benchmarks publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal con configuración de visión) |
-| Parametros totales | 852.985.920 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal con configuración de visión; posible atención lineal/híbrida por dependencias `flash-linear-attention` y `causal-conv1d`) |
+| Parametros totales | 873.438.784 |
+| Parametros activos | no disponible (no se declara MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en Safetensors; cuantización GGUF/AWQ no documentada) |
+| Tipos de cuantizacion | no disponible (pesos publicados en Safetensors, presumiblemente bfloat16 por el ejemplo de uso) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | Safetensors (1 shard principal + `model-frozen-mtp.safetensors`, indexados por `model.safetensors.index.json`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura declarada `Qwen3_5ForConditionalGeneration`, un transformer multimodal que combina un codificador de visión con un decodificador de lenguaje, tal como indica la presencia de una configuración de visión en el checkpoint. El pipeline `image-text-to-text` confirma que la entrada admite imágenes junto con texto y la salida es texto generado.
+La arquitectura declarada es `Qwen3_5ForConditionalGeneration`, es decir, un transformer multimodal con torre de visión y cabecera condicional de generación, empaquetado con `custom_code` (requiere `trust_remote_code=True`). El repositorio incluye configuración de modelo, generación, tokenizer y processor originales, además de la plantilla de chat. La presencia de `causal-conv1d` y `flash-linear-attention` en los requisitos apunta a capas convolucionales causales y mecanismos de atención lineal, habituales en arquitecturas híbridas que buscan eficiencia en secuencias largas, aunque no se detalla la proporción de capas ni el esquema exacto.
 
-La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas (atención lineal, decodificación especulativa u otras). El fichero `model-frozen-mtp.safetensors` sugiere la presencia de componentes de predicción multi-token (MTP) congelados, habituales en arquitecturas derivadas de Qwen, pero su función exacta no está descrita en la model card.
+No se publica información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o ajuste por preferencias. El fichero `model-frozen-mtp.safetensors` sugiere la inclusión de un módulo MTP (multi-token prediction) congelado, probablemente heredado del checkpoint base y no reentrenado. El ejemplo de uso integra un pipeline OCR externo (PaddleOCR PP-OCRv5 mobile) cargado a través del processor, lo que indica que el modelo está diseñado para operar sobre texto extraído de imágenes además de sobre la imagen en bruto.
 
 ## Capacidades
 
-- Generación de texto condicionada por imagen (image-text-to-text): descripción de imágenes, respuesta a preguntas visuales y razonamiento sobre contenido gráfico.
-- Conversación multi-turno: incluye plantilla de chat y procesador, lo que permite diálogos estructurados.
-- Procesamiento de entradas multimodales mediante el procesador incluido en el repositorio.
-- Compatibilidad con la librería `transformers` y con endpoints compatibles (tag `endpoints_compatible`).
-- Soporte de tool calling / function calling: no disponible en la información.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información.
-- Capacidades multilingües: no disponible en la información.
-- Modo thinking, audio u otras capacidades especiales: no disponible en la información.
+- Extracción de características multimodal (`feature-extraction`) y respuesta a preguntas visuales de opción cerrada: el modelo devuelve probabilidades por opción, no texto libre.
+- Procesamiento de imágenes en base64 con formatos como PNG, a través del processor.
+- Integración con OCR externo (PaddleOCR PP-OCRv5 mobile det/rec) para preguntas sobre texto contenido en imágenes, como facturas o documentos.
+- Preguntas de verificación binaria o de elección entre opciones (p. ej. "¿contiene la imagen la palabra 'Invoice'?").
+- Conversacional según el tag del repositorio, aunque el ejemplo documentado no muestra generación multi-turno.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible; no se declaran idiomas.
+- Modo thinking, visión, audio u otras capacidades especiales: solo visión confirmada; el resto no disponible.
 
 ## Casos de uso
 
-- Descripción automática de imágenes en catálogos de producto: el modelo puede generar descripciones textuales a partir de fotografías, adecuado por su tamaño compacto que permite procesar lotes en hardware de gama media.
-- Respuesta a preguntas sobre documentos escaneados: al aceptar imagen y texto, puede extraer información de capturas o formularios y responder consultas en lenguaje natural.
-- Asistencia de accesibilidad: generación de descripciones de imágenes para lectores de pantalla en aplicaciones móviles, donde el reducido número de parámetros facilita la inferencia en el dispositivo o en servidores modestos.
-- Moderación de contenido visual: clasificación y descripción de imágenes subidas por usuarios para detectar contenido inapropiado, integrándose en pipelines de revisión.
-- Prototipado rápido de aplicaciones multimodales: su licencia Apache 2.0 y su integración con `transformers` permiten experimentar sin restricciones comerciales en fases de I+D.
-- Extracción de información de gráficos e infografías: conversión de datos visuales en texto estructurado para su posterior procesamiento, aprovechando la ventana de contexto (no documentada, a validar empíricamente).
-- Chatbot de atención al cliente con soporte de imágenes: el usuario puede adjuntar una foto de un producto o error y el modelo responde en el mismo hilo conversacional gracias a la plantilla de chat incluida.
+- Verificación documental automatizada: comprobar la presencia de campos concretos (por ejemplo, la palabra "Invoice", un número de referencia o un importe) en imágenes de facturas, usando el pipeline OCR más la pregunta de opción cerrada. El tamaño sub-1B permite ejecutarlo en la misma GPU que el resto del pipeline de ingesta.
+- Clasificación de imágenes por pregunta: en lugar de entrenar un clasificador específico, formular preguntas de elección múltiple sobre la imagen y quedarse con la opción de mayor probabilidad. Útil para triaje rápido de contenido visual en lotes.
+- Extracción de features para búsqueda multimodal: usar el modelo en modo `feature-extraction` para generar representaciones de imagen-texto que alimenten un índice vectorial, con coste de cómputo bajo por su tamaño.
+- Preprocesado en pipelines de agentes: actuar como primer filtro visual (¿la imagen es relevante?, ¿contiene texto?, ¿qué tipo de documento es?) antes de invocar modelos mayores, reduciendo coste y latencia en cadenas multi-agente.
+- Automatización de back-office con documentos escaneados: combinado con OCR, responder preguntas cerradas sobre albaranes, recibos o formularios para enrutarlos al departamento correcto sin intervención humana.
+- Despliegue en edge o GPU de consumo: con menos de 900M de parámetros, cabe en tarjetas de gama media para prototipos de visión por computador en local, útil en entornos con restricciones de privacidad donde no se pueden enviar imágenes a la nube.
+- Evaluación comparativa de OCR: al integrar PaddleOCR de forma nativa en el processor, sirve para medir la calidad de distintos reconocedores sobre la misma tarea de pregunta visual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 1,7 GB solo para pesos (852.985.920 parámetros × 2 bytes), más overhead de activaciones y del codificador de visión; en la práctica, entre 2,5 y 4 GB según longitud de contexto y tamaño de imagen.
-- VRAM estimada en cuantización de 8 bits: alrededor de 0,9 GB de pesos; en 4 bits, alrededor de 0,45 GB. Las cuantizaciones no están publicadas oficialmente, por lo que habría que generarlas.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para FP16; tarjetas como RTX 3060, RTX 4060, RTX 4090, A100 o H100 lo ejecutan con holgura.
-- Cabe en GPU de consumo: sí, en modelos con 6 GB o más de VRAM en precisión completa; en cuantización, en GPUs de 4 GB.
-- Opciones de despliegue: `transformers` (soporte nativo declarado), y previsiblemente vLLM, TGI o llama.cpp si se generan los formatos correspondientes, aunque no está confirmado en la información.
+- VRAM estimada para inferencia: no disponible de forma oficial. Con 873M de parámetros en bfloat16, los pesos ocupan aproximadamente 1,75 GB; sumando overhead de activaciones, processor y OCR, un cálculo conservador sitúa el consumo en torno a 3-5 GB en GPU, aunque esta cifra es una estimación y no un dato del autor.
+- GPU recomendadas: el ejemplo oficial requiere una GPU con CUDA. Por tamaño, una RTX 4090, RTX 3090, A100 o H100 son sobradas; también debería caber en GPUs de consumo de 8 GB o más.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier tarjeta con 8 GB o más de VRAM, incluidas RTX 3060/4060 y superiores.
+- Opciones de despliegue: el ejemplo usa `transformers` (versión 5.19.0) con `AutoModel` y `AutoProcessor`, `trust_remote_code=True`, `dtype=torch.bfloat16` y `attn_implementation="sdpa"`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI; dado el uso de `custom_code` y de un formato de petición propio (payload con `state`, `questions`, `assets`), la integración con esos motores no está garantizada.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Piccolo-0.8B-VL | 852.985.920 | no disponible | Apache 2.0 | Arquitectura Qwen3_5, multimodal |
-| Qwen2-VL-2B | ~2.000 millones | 32.768 tokens (según documentación pública de Qwen) | Apache 2.0 | Multimodal, mayor tamaño |
-| SmolVLM-500M | ~500 millones | 8.192 tokens (según documentación pública) | Apache 2.0 | Multimodal compacto |
-| SmolVLM-256M | ~256 millones | 8.192 tokens (según documentación pública) | Apache 2.0 | Multimodal muy compacto |
+| Piccolo-0.8B-VL | 873M | no disponible | Apache 2.0 | Multimodal con salida de probabilidades por opción y OCR integrado |
+| Qwen2.5-VL-3B | ~3B | 32k (aprox., según familia Qwen2.5-VL) | Apache 2.0 | Generación de texto libre multimodal; mayor tamaño |
+| SmolVLM-500M | ~500M | 8k (aprox., según familia SmolVLM) | Apache 2.0 | Multimodal pequeño orientado a generación; sin OCR integrado documentado |
 
-Los datos de los modelos comparables provienen de documentación pública general y no de la información proporcionada para este modelo; deben verificarse en sus respectivas model cards. No se dispone de benchmarks de Piccolo-0.8B-VL para comparar rendimiento.
+La comparación con Qwen2.5-VL-3B y SmolVLM-500M es orientativa por categoría (modelos visión-lenguaje de tamaño reducido); no se dispone de datos de rendimiento de Piccolo-0.8B-VL para comparar en benchmarks. Los datos de contexto de los modelos alternativos provienen de sus familias respectivas y pueden variar según la variante concreta.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos; al ser un modelo derivado de Qwen, es previsible que herede sesgos de sus datos de preentrenamiento, pero no hay confirmación oficial.
-- Riesgo de alucinación: no cuantificado; en modelos de 0,8B es habitualmente elevado en tareas de razonamiento complejo, por lo que se recomienda validación humana en producción.
-- Longitud de contexto e idiomas soportados no documentados: limita la planificación de despliegues multilingües o con documentos largos.
-- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales, pero conviene revisar las obligaciones de atribución y las posibles licencias de los datos de entrenamiento (no documentadas).
-- Ausencia de benchmarks y de guía de cuantización: la evaluación de calidad debe realizarse empíricamente antes de adoptar el modelo.
-- El fichero `model-frozen-mtp.safetensors` sugiere componentes congelados cuyo comportamiento no está descrito; puede afectar a la reproducibilidad de la inferencia si no se cargan correctamente.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de validación mínimo.
+- La información pública es muy escasa: no hay model card descriptiva, ni idiomas declarados, ni benchmarks, ni detalles de entrenamiento. Evaluar su calidad en producción requiere pruebas propias.
+- El uso documentado devuelve probabilidades sobre opciones predefinidas, no texto generado; no debe asumirse que funciona como un chatbot multimodal estándar sin validación.
+- Requiere `trust_remote_code=True` y código personalizado (`custom_code`), lo que implica ejecutar código del autor y revisar su procedencia antes de desplegar.
+- Dependencias muy específicas y recientes (`transformers==5.19.0`, `torch>=2.11`, `causal-conv1d==1.7.0`, `flash-linear-attention>=0.6.0`) que pueden complicar la instalación y la compatibilidad con entornos existentes.
+- El ejemplo de la model card referencia una ruta `models/Piccolo-9B-VL`, distinta del checkpoint de 0,8B; puede tratarse de un error de documentación y conviene verificarlo antes de reutilizar el código.
+- Riesgo de alucinación: no evaluado ni documentado; en tareas de verificación documental, un falso positivo o negativo tiene consecuencias directas.
+- Sesgos conocidos: no disponibles; al no documentarse la composición del dataset, no se pueden anticipar sesgos de dominio, idioma o demografía.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero las dependencias externas (PaddleOCR, flash-linear-attention, causal-conv1d) tienen sus propias licencias que deben revisarse por separado.
+- El OCR se carga desde repositorios externos de PaddlePaddle; su calidad condiciona el rendimiento en preguntas sobre texto en imágenes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/agentscope-ai/Piccolo-0.8B-VL
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/agentscope-ai/Piccolo-0.8B-VL
+- OCR detector (PaddleOCR PP-OCRv5 mobile det): https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_safetensors
+- OCR recognizer (PaddleOCR en PP-OCRv5 mobile rec): https://huggingface.co/PaddlePaddle/en_PP-OCRv5_mobile_rec_safetensors
+- Repositorio de flash-linear-attention: no disponible en la información proporcionada
+- Paper, blog o demo del modelo: no disponible en la información proporcionada

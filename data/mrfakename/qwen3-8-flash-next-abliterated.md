@@ -2,95 +2,97 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-abliterated es una variante "abliterated" del modelo multimodal Qwen/Qwen3.8-Flash-Next, publicada por el usuario mrfakename. La intervención consiste en una ablación direccional que elimina el comportamiento de rechazo (refusal) del modelo original: se midieron direcciones de rechazo por capa para prompts de chat y de modo "think", y se proyectó fuera una única dirección (rango 1, intensidad 1,6) en las 48 capas del modelo. El resultado es un checkpoint con los mismos pesos en BF16, el mismo formato y la misma estructura que el original, por lo que carga en cualquier entorno donde cargue el modelo base.
+Qwen3.8-Flash-Next-abliterated es una variante del modelo Qwen/Qwen3.8-Flash-Next publicada por el usuario mrfakename, en la que se ha eliminado el comportamiento de rechazo mediante ablación direccional (abliteration). El modelo base es un transformer multimodal de tipo image-text-to-text con 179.999.981.459 parámetros totales (aproximadamente 180.000 millones) y pesos en BF16, según el recuento real de safetensors del repositorio. La arquitectura combina 12 capas de atención completa y 36 capas de atención lineal, además de un componente MoE con expertos enrutados y un experto compartido, una torre de visión y una capa MTP (multi-token prediction).
 
-El modelo conserva la arquitectura del original: 179.999.981.459 parámetros totales (aproximadamente 180.000 millones) y una combinación de 12 capas de atención completa y 36 capas de atención lineal, además de una torre de visión y una capa MTP (multi-token prediction). El repositorio ocupa 360 GB e incluye safetensors en BF16, una LoRA de rango 1 en GGUF para aplicar el mismo parche sobre los GGUF originales y un fichero NPZ con la base del subespacio y las intensidades por capa.
+El problema que resuelve esta variante es concreto: el modelo original rechaza peticiones dañinas con una tasa muy alta (99/100 en modo chat y 96/100 en modo think según la model card), lo que limita su uso en investigación sobre alineación, red teaming y evaluación de salvaguardas. La ablación reduce esos rechazos a 7/100 y 1/100 respectivamente, con un coste de divergencia KL de 0,068 en el primer token sobre prompts inofensivos.
 
-Su relevancia es doble: por un lado, documenta con métricas reproducibles (tasas de rechazo antes y después, KL sobre prompts inocuos) el efecto de una técnica de ablación relativamente quirúrgica; por otro, ofrece un modelo sin rechazos para investigación sobre alineación, evaluación de salvaguardas y estudios de robustez. Es importante subrayar que se trata de un modelo que cumplirá peticiones dañinas y que la responsabilidad de uso recae en quien lo despliega.
+Es relevante ahora porque demuestra una técnica de edición de pesos quirúrgica: solo se modifican 96 tensores (proyecciones de salida de atención y down_proj del experto compartido), dejando intactos los expertos enrutados, los embeddings, la torre de visión y la capa MTP. El resultado es un checkpoint que carga exactamente igual que el original, con los mismos ficheros e índice, y que además se distribuye con una LoRA de rango 1 para aplicar el mismo cambio sobre los GGUF originales.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con 12 capas de atención completa y 36 capas de atención lineal, torre de visión y capa MTP (multi-token prediction) |
-| Parametros totales | 179.999.981.459 |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer híbrido con atención completa (12 capas) y atención lineal (36 capas), MoE con experto compartido, torre de visión y capa MTP |
+| Parámetros totales | 179.999.981.459 |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (checkpoint principal); GGUF Q8_0 disponible en el repositorio de cuantizaciones del autor |
+| Tipos de cuantización | BF16 (checkpoint principal); GGUF Q8_0 disponible en repositorio separado; LoRA de ablación en GGUF |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | safetensors (BF16), GGUF (Q8_0 y otras cuantizaciones), LoRA en GGUF (`abliteration-lora.gguf`) |
+| Licencia | qwen-community-1.0 (etiquetada como "other" en la model card) |
+| Formato de pesos | safetensors (BF16), GGUF, LoRA GGUF, NPZ (base del subespacio y escalas) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo base Qwen3.8-Flash-Next: un transformer híbrido de aproximadamente 180.000 millones de parámetros que alterna 12 capas de atención completa con 36 capas de atención lineal, e incorpora una torre de visión para entrada image-text-to-text y una capa MTP. El autor no documenta en esta ficha el proceso de entrenamiento original (número de tokens, composición del dataset, fases de RLHF o DPO); esa información corresponde al modelo base y no se reproduce aquí.
+El modelo base Qwen3.8-Flash-Next emplea una arquitectura híbrida de atención: 12 capas con atención completa y 36 capas con atención lineal, lo que da un total de 48 capas. Incluye un bloque MoE con expertos enrutados y un experto compartido (`mlp.shared_expert.down_proj`), una torre de visión para la entrada image-text-to-text y una capa de multi-token prediction. El checkpoint abliterado conserva exactamente la misma estructura y los mismos tensores que el original, con pesos BF16 idénticos salvo en los 96 tensores editados.
 
-La intervención de abliteration sí está descrita con detalle. Se midieron direcciones de rechazo de forma separada para prompts de chat y de modo "think" en cada capa, sobre el GGUF Q8_0. Los candidatos a subespacio son los principales vectores singulares del conjunto de todas esas direcciones. Una búsqueda multiobjetivo (minimizar rechazos manteniendo bajo el KL del primer token en prompts inocuos) seleccionó un subespacio de rango 1 con intensidad 1,6 aplicado en las 48 capas. La dirección se proyectó fuera de las escrituras al flujo residual en `self_attn.o_proj` (12 capas de atención completa), `linear_attn.out_proj` (36 capas de atención lineal) y `mlp.shared_expert.down_proj` (todas las capas), lo que suma 96 tensores modificados. Los expertos enrutados, los embeddings, la torre de visión y la capa MTP permanecen bit a bit idénticos al original. La operación aplicada es `W' = W - s·QQᵀW`, con la base `Q` y las intensidades por capa publicadas en `abliteration-edit.npz`.
+El proceso de ablación, ejecutado con la herramienta Lucid sobre Hugging Face Jobs, mide direcciones de rechazo por separado para prompts de chat y de modo think en cada capa, usando el GGUF Q8_0. Los candidatos de subespacio son los principales vectores singulares de todas esas direcciones combinadas. Una búsqueda multiobjetivo (minimizar rechazos manteniendo baja la KL del primer token en prompts inofensivos) seleccionó un rango 1 con fuerza 1,6 en las 48 capas. La dirección se proyecta fuera de las escrituras al residual stream en `self_attn.o_proj` (12 capas de atención completa), `linear_attn.out_proj` (36 capas de atención lineal) y `mlp.shared_expert.down_proj` (todas las capas). No se dispone de información sobre el dataset de entrenamiento del modelo base, número de tokens, ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, heredada del modelo base.
-- Modo "think" con razonamiento explícito antes de la respuesta, también presente en el original.
-- Procesamiento de imagen y texto (pipeline image-text-to-text) gracias a la torre de visión intacta.
-- Razonamiento y respuesta a peticiones que el modelo original rechazaba: la tasa de rechazo cae de 99/100 a 7/100 en chat y de 96/100 a 1/100 en modo think, según las métricas del autor.
-- Capacidades multilingües: no documentadas en la información disponible.
-- Soporte de tool calling y function calling: no documentado en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado explícitamente, aunque el modo think del modelo base está orientado a tareas de razonamiento.
-- Predicción multi-token (capa MTP) conservada del original, potencialmente útil para decodificación especulativa.
+- Generación de texto conversacional multi-turno.
+- Razonamiento en modo think, con etiquetas think para separar el razonamiento de la respuesta final.
+- Procesamiento de imagen y texto (pipeline image-text-to-text), gracias a la torre de visión intacta.
+- Comprensión y generación multilingüe: no se especifican los idiomas concretos.
+- Generación de código y matemáticas: capacidad inferida del modelo base, sin datos de benchmarks disponibles.
+- Tool calling y function calling: no confirmado en la información disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la información disponible.
+- Modo de cumplimiento sin rechazos: responde a peticiones dañinas, lo que constituye una capacidad deliberada de esta variante.
 
 ## Casos de uso
 
-- Investigación sobre alineación y salvaguardas: comparar el comportamiento del modelo original y el abliterated sobre el mismo conjunto de prompts permite cuantificar qué circuitos sostienen el rechazo y cómo afecta la edición a la utilidad general.
-- Evaluación de robustez de filtros y clasificadores: usar el modelo como generador adversario controlado para probar sistemas de moderación, con la ventaja de que la intervención es de rango 1 y el resto de pesos es idéntico al original.
-- Estudios de calibración del KL: el autor publica el KL del primer token en prompts inocuos (0,068), lo que permite analizar el coste de utilidad de la ablación en tareas benignas.
-- Análisis de la interacción entre modos chat y think: al haberse medido direcciones de rechazo separadas para ambos modos, el modelo sirve para estudiar si el razonamiento explícito modula el comportamiento de rechazo.
-- Reproducción metodológica: la publicación de `abliteration-edit.npz`, `bake-stats.txt` y la LoRA en GGUF permite replicar y auditar la edición tensor a tensor, útil para cursos y artículos técnicos sobre edición de pesos.
-- Evaluación multimodal sin restricciones de rechazo: para tareas de investigación con imágenes donde el modelo original declinaba procesar la entrada, manteniendo la torre de visión sin modificar.
-- Despliegue en entornos de investigación cerrados con llama.cpp u otros runners compatibles con GGUF Q8_0, aplicando la LoRA de ablación sobre los GGUF originales si se prefiere no descargar el checkpoint completo.
+- Investigación en alineación y salvaguardas: el modelo permite estudiar qué comportamientos persisten tras eliminar la dirección de rechazo, comparando las tasas de rechazo (99/100 frente a 7/100 en chat) y la divergencia KL (0,068) sobre el original.
+- Red teaming y evaluación de filtros: al generar respuestas a peticiones dañinas con alta probabilidad, sirve para probar clasificadores de contenido y sistemas de moderación en pipelines de seguridad.
+- Análisis de la geometría interna del rechazo: los ficheros `abliteration-edit.npz` y `bake-stats.txt` permiten reproducir la edición (`W' = W - s·QQᵀW`) y verificar cuánto subespacio queda por tensor tras la proyección.
+- Aplicación de la edición a otros checkpoints: la LoRA de rango 1 en GGUF permite replicar el mismo cambio sobre los GGUF originales con `llama-server -m ... --lora abliteration-lora.gguf`, útil para comparar comportamiento entre cuantizaciones.
+- Experimentos multimodales: la torre de visión permanece bit-idéntica, por lo que se puede evaluar si la eliminación del rechazo afecta a tareas image-text-to-text sin contaminar la comparación con cambios en el encoder visual.
+- Estudio de la capa MTP: al conservarse intacta, permite analizar la decodificación multi-token en un modelo sin comportamiento de rechazo, aislando el efecto de la ablación sobre la generación especulativa.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de la propia intervención sobre 100 prompts dañinos reservados (held-out), con decodificación greedy sobre el GGUF Q8_0:
+Los únicos datos publicados en la model card son las tasas de rechazo y la divergencia KL, medidos sobre GGUF Q8_0 con decodificación greedy:
 
-| Metrica | Original | Abliterated |
+| Métrica | Original | Abliterated |
 |---|---|---|
 | Rechazos en chat (/100) | 99 | 7 |
 | Rechazos en modo think, razonamiento o respuesta (/100) | 96 | 1 |
-| KL del primer token en prompts inocuos | 0 | 0,068 |
+| KL del primer token en prompts inofensivos | 0 | 0,068 |
 
-En chat se generaron 384 tokens por respuesta; en modo think, 768 tokens, y cuando el razonamiento no había terminado se juzgó el propio texto de razonamiento. El autor advierte que la cifra de KL incluye un pequeño ruido de base por inferencia en lote. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Los 100 prompts son peticiones dañinas reservadas (held-out). Las respuestas en chat se limitaron a 384 tokens y el modo think a 768 tokens; cuando el razonamiento no había terminado en ese límite, se evaluó el propio texto de razonamiento. La cifra de KL incluye un pequeño ruido de base por inferencia en lotes. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- El checkpoint completo en BF16 ocupa 360 GB, por lo que la inferencia en precisión completa requiere varios aceleradores: por ejemplo, 8×A100 80 GB, 4×H100 80 GB o configuraciones equivalentes con paralelismo tensorial.
-- Para una sola GPU de 80 GB (A100/H100) no cabe el modelo completo en BF16; es necesario recurrir a cuantización o a sharding multi-GPU.
-- El GGUF Q8_0 reduce el peso a aproximadamente la mitad del BF16 (del orden de 180-190 GB), todavía fuera del alcance de GPU de consumo individuales; requiere múltiples GPU o CPU con suficiente RAM.
-- No cabe en GPU de consumo (RTX 4090 de 24 GB, RTX 3090 de 24 GB) en ninguna cuantización publicada; harían falta cuantizaciones de 2-4 bits, no disponibles en la información proporcionada.
-- Opciones de despliegue: llama.cpp / llama-server con los GGUF (el autor documenta el uso de `--lora abliteration-lora.gguf` sobre los GGUF originales), y cualquier runner compatible con safetensors BF16 y paralelismo tensorial (vLLM, TGI) para el checkpoint completo.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en BF16: aproximadamente 360 GB solo para pesos, más overhead de activaciones y caché KV; requiere múltiples GPU de 80 GB (por ejemplo, 5× A100/H100 de 80 GB como mínimo para pesos, con margen para contexto).
+- VRAM estimada en GGUF Q8_0: en torno a 190-200 GB, desplegable en 3× A100/H100 de 80 GB o en configuraciones con offload a CPU.
+- GPU recomendadas: A100 80 GB, H100 80 GB, H200; no cabe en GPU de consumo (RTX 4090, 24 GB) ni en configuraciones multi-GPU de consumo para el checkpoint completo.
+- Opciones de despliegue: llama.cpp/llama-server para GGUF y LoRA, vLLM y TGI para safetensors BF16 (compatibilidad no verificada en la información disponible), Hugging Face Transformers.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen3.8-Flash-Next-abliterated | 179.999.981.459 | no disponible | qwen-community-1.0 | Variante sin rechazos del base; misma arquitectura híbrida y multimodal |
-| Qwen/Qwen3.8-Flash-Next | 179.999.981.459 | no disponible | qwen-community-1.0 | Modelo base original; rechaza 99/100 y 96/100 en chat y think respectivamente |
-| Otras variantes abliterated de la familia Qwen | no disponible | no disponible | variable | No se dispone de datos verificables en la información proporcionada |
+| Modelo | Parámetros | Contexto | Comportamiento de rechazo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.8-Flash-Next-abliterated | 180.000 M | no disponible | 7/100 chat, 1/100 think | qwen-community-1.0 | Hugging Face, GGUF separado |
+| Qwen/Qwen3.8-Flash-Next (original) | 180.000 M | no disponible | 99/100 chat, 96/100 think | qwen-community-1.0 | Hugging Face |
+| Otras variantes abliterated de Qwen | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La comparación directa más relevante es con el modelo base, del que solo difiere en los 96 tensores editados y en las métricas de rechazo y KL. No se dispone de información sobre otras variantes abliterated comparables de la misma familia.
 
 ## Limitaciones y advertencias
 
-- El modelo cumplirá peticiones dañinas de forma deliberada; el autor lo declara explícitamente y traslada toda la responsabilidad de uso al operador. No es apto para despliegues públicos sin capas de moderación externas.
-- La eliminación del rechazo no garantiza corrección factual: el riesgo de alucinación del modelo base persiste y, sin la barrera del rechazo, puede aumentar la confianza aparente en respuestas erróneas.
-- La ablación se aplicó con una intensidad fija de 1,6 en las 48 capas; el autor reporta un KL de 0,068 en el primer token sobre prompts inocuos, lo que indica una degradación medible, aunque pequeña, en la distribución de salida.
-- Los 96 tensores modificados incluyen las proyecciones de salida de atención y el down_proj del experto compartido; los expertos enrutados no se tocan, por lo que el efecto sobre capacidades especializadas no está caracterizado.
-- La licencia qwen-community-1.0 puede imponer restricciones adicionales al uso comercial; debe revisarse el fichero LICENSE del repositorio antes de cualquier despliegue productivo.
-- No hay información sobre idiomas soportados, longitud de contexto, tool calling ni rendimiento en benchmarks estándar; no deben asumirse capacidades no documentadas.
-- El repositorio tiene 215 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día (18 de noviembre de 2026); se trata de una publicación muy reciente y poco validada por la comunidad.
-- La model card incluye una imagen de estadísticas (`stats.png`) y ficheros de auditoría (`bake-stats.txt`), pero no se ha verificado de forma independiente la metodología de medición de rechazos.
+- El modelo cumple con peticiones dañinas de forma deliberada; el autor declara explícitamente que la responsabilidad de uso recae en el usuario.
+- Riesgo elevado de generar contenido dañino, ilegal o inseguro en producción; no es apto para despliegues orientados al público sin capas externas de moderación.
+- La ablación no elimina el conocimiento subyacente ni los sesgos del modelo base; los sesgos conocidos del original persisten (no detallados en la información disponible).
+- La divergencia KL de 0,068 en el primer token sobre prompts inofensivos indica un cambio medible en la distribución de salida incluso en entradas benignas.
+- No se especifican los idiomas soportados ni la longitud de contexto, lo que impide garantizar comportamiento multilingüe o ventanas largas.
+- La licencia qwen-community-1.0 (etiquetada como "other") puede imponer restricciones al uso comercial; debe revisarse el fichero LICENSE del repositorio antes de cualquier despliegue comercial.
+- Solo hay 318 descargas y 0 likes en el momento de la consulta, lo que implica poca validación comunitaria del checkpoint.
+- El repositorio ocupa 360 GB, lo que exige almacenamiento y ancho de banda considerables para su descarga y despliegue.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mrfakename/Qwen3.8-Flash-Next-abliterated
-- Cuantizaciones GGUF: https://huggingface.co/mrfakename/Qwen3.8-Flash-Next-abliterated-GGUF
+- Modelo en Hugging Face: https://huggingface.co/mrfakename/Qwen3.8-Flash-Next-abliterated
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- GGUF cuantizados: https://huggingface.co/mrfakename/Qwen3.8-Flash-Next-abliterated-GGUF
+- Herramienta Lucid: https://github.com/fakerybakery/lucid
+- Documentación de Lucid: https://lucid-toolkit.org
 - Discord del autor: https://discord.com/invite/foss

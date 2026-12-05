@@ -2,91 +2,88 @@
 
 ## Resumen
 
-Gemma 4 12B · Glyd Swift es una versión cuantizada del modelo Gemma 4 12B-it de Google DeepMind, publicada por el usuario glyd. Se trata de un modelo denso de tipo transformer orientado a generación de texto y conversación, comprimido a aproximadamente 5,5 bits por peso mediante el esquema propietario "Swift" del motor Glyd: códigos de 5 bits con una escala de 16 bits por cada grupo de 32 pesos. El resultado es un artefacto de 7,7 GB en disco frente a los 23,8 GB de los pesos originales en bf16, lo que facilita su despliegue en GPUs de consumo.
+Gemma 4 12B Swift es una versión comprimida y cuantizada del modelo Gemma 4 12B-it de Google DeepMind, publicada por el usuario glyd bajo el nivel de compresión que denomina "linnet". Se trata de un modelo denso de arquitectura transformer (etiqueta `gemma4_unified` en el repositorio) cuyos pesos han sido redondeados a códigos de 5 bits con una escala de 16 bits por cada grupo de 32 pesos, lo que resulta en aproximadamente 5,5 bits por peso. El resultado ocupa 7,7 GB en disco frente a los 23,8 GB de los pesos originales en bf16.
 
-La relevancia de esta ficha es acotada y conviene ser explícito: no se trata de un modelo nuevo ni de un entrenamiento propio, sino de una reempaquetado con pérdida (lossy) de los pesos oficiales de Google, fijados al commit 43c9d014b231474fa7212dbb48a762566c2b255d. Incluye además un modelo draft en el subdirectorio `draft/` que habilita decodificación especulativa, acelerando la generación sin alterar la salida según el autor.
+La relevancia de esta ficha es acotada y conviene subrayarla: el modelo no se distribuye en safetensors estándar ni en GGUF, sino en un formato propietario que solo funciona con el motor Glyd, disponible únicamente para Linux con GPU NVIDIA de la serie RTX 30 o superior. Para Transformers, vLLM o llama.cpp el autor remite explícitamente a los pesos oficiales de Google. Incluye además un modelo draft para decodificación especulativa que acelera la generación sin alterar la salida.
 
-El punto crítico para evaluar su adopción es la portabilidad: los ficheros están en un formato propio de Glyd y solo se ejecutan con el motor Glyd (versión 0.34.0 o superior), bajo Linux con GPU NVIDIA RTX 30 series o posterior. Para Transformers, vLLM o llama.cpp el autor remite explícitamente a los pesos originales de Google. El repositorio registra cero descargas y cero likes en el momento de la consulta, y el autor indica que las mediciones de velocidad y calidad en GPUs reales se añadirán cuando estén disponibles.
+El dato de parámetros totales del repositorio (8.198.171.633) no coincide con la denominación comercial "12B" del modelo base; esta discrepancia no está explicada en la model card y debe tratarse con cautela. No se han publicado resultados de benchmarks, latencias ni evaluaciones de calidad en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Gemma 4), empaquetado en formato Glyd `i5` |
-| Parametros totales | 8.198.171.633 (según safetensors del repo); el nombre comercial indica 12B |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer denso (etiqueta `gemma4_unified`), derivado de google/gemma-4-12B-it |
+| Parametros totales | 8.198.171.633 según safetensors del repo; el modelo base se denomina comercialmente 12B (discrepancia no aclarada) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Cuantización propietaria "Swift": 5 bits por peso con escala de 16 bits por grupo de 32 pesos (~5,5 bits/peso); etiquetado como 8-bit en los tags del repo |
+| Tipos de cuantizacion | Cuantizacion propietaria "linnet": códigos de 5 bits con escala de 16 bits por grupo de 32 pesos (~5,5 bits/peso); pérdida (lossy) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Formato propio de Glyd (no safetensors estándar, no GGUF); el repo incluye metadatos safetensors y un modelo draft en `draft/` |
+| Formato de pesos | Formato propio del motor Glyd (no safetensors estándar, no GGUF); incluye modelo draft en el directorio `draft/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Gemma 4 12B-it, un transformer denso de Google DeepMind. Esta publicación no aporta información sobre la arquitectura interna, el número de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF/DPO) del modelo base; esos datos corresponden a la model card oficial de Google, no a este repositorio.
+El modelo es una cuantizacion post-entrenamiento de google/gemma-4-12B-it (commit `43c9d014b231474fa7212dbb48a762566c2b255d`). No hay reentrenamiento ni ajuste fino: cada peso se redondea al código de 5 bits más cercano multiplicado por la escala de su grupo, con empaquetado mediante `glyd-engine pack ... --layout i5`. El autor describe el proceso como "plain rounding", es decir, redondeo simple sin corrección de error ni calibración adicional documentada. El nivel "linnet" es explícitamente lossy; para los pesos originales bit a bit el autor remite a glyd/gemma-4-12B-penguin.
 
-La contribución técnica de esta ficha es exclusivamente la compresión. El esquema Swift redondea cada peso al código de 5 bits más cercano y lo multiplica por la escala de su grupo (redondeo simple, empaquetado con `glyd-engine pack google/gemma-4-12B-it OUT --layout i5`). Es un proceso con pérdida: el autor remite a `glyd/gemma-4-12B-penguin` para obtener los pesos originales bit a bit. Adicionalmente, el repositorio incorpora un modelo draft que permite decodificación especulativa, técnica que propone tokens candidatos con un modelo pequeño y los valida con el grande, acelerando la generación sin modificar la distribución de salida.
+La innovación técnica destacable es la inclusión de un modelo draft (el mismo que distribuye la variante penguin) para decodificación especulativa, que acelera la escritura sin modificar la salida. El motor Glyd es el único runtime soportado. No se documentan en la model card los datos de entrenamiento del modelo base, la composición del dataset, ni si hubo RLHF o DPO; esa información correspondería a la model card de Google, no a esta.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno, heredadas del modelo base Gemma 4 12B-it (modo instruct/chat).
-- Razonamiento y respuesta a instrucciones, en la medida en que lo soporte el modelo base.
-- Generación de código y matemáticas: capacidad presumible del base, no verificada en esta publicación.
-- Decodificación especulativa mediante el modelo draft incluido en `draft/`.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Multilingüismo: no disponible; el repositorio no declara idiomas.
+- Generación de texto y conversación multi-turno, heredadas del modelo base instruct.
+- Razonamiento y matemáticas: capacidades del Gemma 4 12B-it original, no verificadas de forma independiente en esta variante cuantizada.
+- Generación de código: presumiblemente conservada del base, sin evaluación publicada para esta cuantizacion.
+- Tool calling y function calling: no documentado en esta model card.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingües: no disponibles en la información del repositorio.
+- Modo thinking: no documentado.
 - Visión y audio: explícitamente no soportados ("Text only, no image or audio input yet").
+- Decodificación especulativa mediante modelo draft incluido.
 
 ## Casos de uso
 
-- Despliegue en estaciones de trabajo con GPU de consumo: con 7,7 GB en disco y ~5,5 bits por peso, el modelo cabe en GPUs NVIDIA RTX 30 series o posteriores con 12-16 GB de VRAM, permitiendo inferencia local de un modelo de la clase 12B sin recurrir a los 23,8 GB del bf16.
-- Generación de texto interactiva de baja latencia: el modelo draft incluido habilita decodificación especulativa, adecuada para asistentes conversacionales donde importa el tiempo hasta el primer token y el throughput sostenido.
-- Prototipado de aplicaciones de chat sobre Gemma 4: útil para equipos que ya trabajan con el ecosistema Glyd y quieren evitar la descarga y el empaquetado local de los pesos originales.
-- Evaluación comparativa de cuantización: sirve para medir la degradación de calidad de un esquema de 5 bits frente al bf16 en tareas concretas del dominio propio, siempre que se disponga del motor Glyd.
-- Procesamiento por lotes de texto en hardware limitado: al reducir la huella de memoria, permite ejecutar el modelo en una sola GPU donde el bf16 requeriría múltiples dispositivos o offloading.
-- Pipelines internos de generación de texto en Linux/NVIDIA: encaja en entornos ya estandarizados sobre GPUs RTX, con la salvedad de que la integración debe hacerse a través del motor Glyd y no de vLLM o TGI.
+- Despliegue en estaciones de trabajo con GPU de consumo: el tamaño de 7,7 GB permite cargar el modelo en GPUs NVIDIA RTX 30 o 40 con 12 GB o más de VRAM, algo imposible con los 23,8 GB en bf16 del modelo original. Adecuado para prototipado local de asistentes conversacionales.
+- Generación de texto interactiva de baja latencia: el modelo draft incluido activa decodificación especulativa, lo que reduce el tiempo por token en comparación con generación autorregresiva estándar, siempre que se use el motor Glyd.
+- Experimentación con cuantizacion extrema: útil para investigadores que quieran medir la degradación de calidad de un esquema de 5 bits con escala por grupo de 32 pesos frente al modelo original en bf16.
+- Asistentes de escritura y resumen en local: al ser text-only y con licencia Apache 2.0, puede integrarse en herramientas de escritorio sin dependencia de la nube, siempre que el entorno sea Linux con NVIDIA.
+- Evaluación comparativa de runtimes: sirve como banco de pruebas para comparar el motor Glyd frente a vLLM o llama.cpp con los pesos oficiales, aunque la comparación no es directa por el formato propietario.
+- Fine-tuning posterior: no recomendado en este formato, ya que los pesos están empaquetados para inferencia con Glyd; para ajuste conviene partir de los pesos de Google.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que la velocidad y la calidad en GPUs reales se medirán con su "release gate" y se añadirán a la model card cuando estén disponibles.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que la velocidad y la calidad en GPUs reales se medirán en la "release gate" de Glyd y se añadirán a la ficha cuando estén disponibles.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia de orden de magnitud, los pesos ocupan 7,7 GB en disco a ~5,5 bits por peso; a ello hay que sumar la caché KV (dependiente de la longitud de contexto, no declarada) y el modelo draft.
-- GPU recomendadas: NVIDIA RTX 30 series o posterior, según el autor. No se especifican modelos concretos (A100, H100, RTX 4090) ni cantidades de VRAM.
-- Compatibilidad con GPU de consumo: sí, es el objetivo declarado del proyecto (tag `consumer-gpu`), condicionado a Linux y NVIDIA.
-- Plataformas no soportadas: Mac y AMD, explícitamente excluidas por el autor.
-- Opciones de despliegue: únicamente el motor Glyd (versión 0.34.0 o superior) mediante `glyd run google/gemma-4-12B-it:swift` o `glyd run glyd/gemma-4-12B-swift`. No compatible con Transformers, vLLM ni llama.cpp.
-- Latencia y throughput: no disponibles; se espera mejora por decodificación especulativa, pero sin cifras publicadas.
+- VRAM estimada para inferencia: aproximadamente 7,7 GB de pesos en disco más overhead del runtime y del modelo draft; se recomienda un mínimo de 10-12 GB de VRAM.
+- GPU recomendadas: NVIDIA RTX 30 series o superior (requisito explícito del autor). No hay soporte para Mac ni AMD.
+- Cabe en GPU de consumo: sí, en RTX 3060 de 12 GB, RTX 4070, RTX 4080, RTX 4090 y superiores, siempre con Linux.
+- Opciones de despliegue: exclusivamente el motor Glyd (versión 0.35.1 o superior). No compatible con vLLM, llama.cpp, Ollama ni TGI; para esos runtimes deben usarse los pesos oficiales de Google.
+- Latencia y throughput estimados: no disponibles. La decodificación especulativa con modelo draft debería mejorar el throughput, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Despliegue |
-|---|---|---|---|---|---|
-| glyd/gemma-4-12B-swift | 8.198.171.633 (según safetensors) | No disponible | Propietario Glyd (~5,5 bits/peso) | Apache 2.0 | Solo motor Glyd, Linux + NVIDIA |
-| google/gemma-4-12B-it | No disponible en esta consulta | No disponible | Pesos originales (bf16, 23,8 GB) | Apache 2.0 | Transformers, vLLM, llama.cpp, TGI |
-| glyd/gemma-4-12B-penguin | No disponible en esta consulta | No disponible | Propietario Glyd, pesos bit a bit | Apache 2.0 | Solo motor Glyd |
+| Modelo | Parametros | Contexto | Formato | Licencia | Runtime | Disponibilidad |
+|---|---|---|---|---|---|---|
+| glyd/gemma-4-12B-swift | 8,2 B (según safetensors) | No disponible | Propietario Glyd (~5,5 bits/peso) | Apache 2.0 | Solo Glyd, Linux + NVIDIA | 227 descargas |
+| google/gemma-4-12B-it | 12 B (nominal) | No disponible | Safetensors bf16 | Apache 2.0 | Transformers, vLLM, llama.cpp, etc. | Pesos oficiales |
+| glyd/gemma-4-12B-penguin | No disponible | No disponible | Propietario Glyd (lossless) | Apache 2.0 | Solo Glyd | Variante sin pérdida del mismo autor |
 
-La comparación relevante es de empaquetado, no de capacidad: Swift y Penguin comparten modelo base y difieren en el nivel de compresión, mientras que los pesos de Google son la referencia sin pérdida y la opción portable fuera del ecosistema Glyd.
+La comparación con otras cuantizaciones de 4-5 bits (GPTQ, AWQ, GGUF Q5) no es posible con los datos disponibles, ya que no se publican métricas de perplejidad ni de calidad para esta variante.
 
 ## Limitaciones y advertencias
 
-- Compresión con pérdida: el redondeo a 5 bits por peso introduce degradación de calidad respecto al bf16; el propio autor la describe como "lossy level" y no publica métricas de la pérdida.
-- Bloqueo de ecosistema: los pesos solo funcionan con el motor Glyd; no hay soporte para Transformers, vLLM, llama.cpp, Ollama ni TGI.
-- Restricción de plataforma: solo Linux con NVIDIA RTX 30 series o posterior; sin soporte para Mac ni AMD.
-- Solo texto: sin entrada de imagen ni audio.
-- Idiomas no declarados: no se especifica cobertura multilingüe, lo que impide garantizar calidad fuera del inglés sin evaluación previa.
-- Contexto no declarado: se desconoce la ventana máxima, dato esencial para planificar cargas de trabajo con documentos largos.
-- Madurez del artefacto: cero descargas y cero likes, creado y actualizado el mismo día, sin benchmarks publicados; no hay evidencia de uso en producción.
-- Riesgo de alucinación: inherente al modelo base; no se han publicado evaluaciones específicas de esta cuantización.
+- Cuantizacion lossy: el redondeo a 5 bits sin calibración documentada puede degradar la calidad respecto al modelo base; no se publican métricas de perplejidad ni evaluaciones que lo cuantifiquen.
+- Formato propietario y dependencia de proveedor: los pesos solo funcionan con el motor Glyd, lo que limita la portabilidad y crea dependencia de un runtime con soporte exclusivo para Linux y NVIDIA.
+- Plataforma restringida: sin soporte para macOS, AMD ni Windows documentado.
+- Solo texto: no acepta entrada de imagen ni audio, a diferencia de otras variantes multimodales de la familia Gemma.
+- Discrepancia de parámetros: los 8,2 B declarados en safetensors frente a los "12B" del nombre comercial no están explicados y dificultan comparaciones fiables.
+- Idiomas no documentados: no se especifica la cobertura lingüística de esta variante.
+- Riesgo de alucinación: inherente al modelo base; no se han publicado evaluaciones específicas para esta cuantizacion.
 - Licencia Apache 2.0: permite uso comercial, pero conviene verificar los términos del modelo base de Google y del motor Glyd, que es software separado.
-- Discrepancia de nomenclatura: el nombre indica 12B mientras que los safetensors del repo suman 8.198.171.633 parámetros; conviene confirmar el recuento real antes de dimensionar el hardware.
+- Madurez: 227 descargas y cero likes en el momento de la consulta; proyecto reciente (creado en noviembre de 2026) sin validación comunitaria amplia.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/glyd/gemma-4-12B-swift
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
 - Variante sin pérdida del mismo autor: https://huggingface.co/glyd/gemma-4-12B-penguin
-- Commit del modelo base referenciado: 43c9d014b231474fa7212dbb48a762566c2b255d
-- Paper, blog, repositorio del motor Glyd y demos: no disponibles en la información proporcionada.

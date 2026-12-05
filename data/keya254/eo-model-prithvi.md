@@ -2,93 +2,93 @@
 
 ## Resumen
 
-EO-Model-Prithvi es un checkpoint de ajuste fino (fine-tuning) del modelo fundacional de observacion de la Tierra Prithvi-EO-2.0-300M-TL, desarrollado por IBM y NASA, adaptado por el usuario keya254 para una tarea concreta de segmentacion semantica: la clasificacion multitemporal de cultivos. El modelo parte de los pesos preentrenados de Prithvi y anade un decodificador UperNet para producir mapas de clases de cobertura agricola a partir de imagenes satelitales HLS de 30 metros de resolucion y seis bandas.
+EO-Model-Prithvi es un checkpoint de segmentación semántica para teledetección obtenido mediante fine-tuning del modelo fundacional Prithvi-EO-2.0-300M-TL (IBM/NASA) con un decodificador UperNet. El autor, keya254, lo ha entrenado sobre el conjunto público de clasificación de cultivos multi-temporal de IBM/NASA, que cubre 13 clases sobre 6 bandas HLS, 3 fechas y resolución de 30 m. El resultado es un modelo especializado en clasificación de cultivos a partir de series temporales de imágenes satelitales.
 
-El modelo se ha entrenado durante 30 epocas sobre el dataset publico de clasificacion de cultivos multitemporal de IBM/NASA, con tres fechas de adquisicion y 13 clases de cultivo, en una unica GPU NVIDIA A10G mediante la plataforma Modal. El resultado es un artefacto de investigacion con un rendimiento modesto (mIoU de 0,335 y F1 de 0,499 en validacion), pensado como linea base reproducible mas que como modelo listo para produccion.
+El interés práctico del modelo reside en que demuestra el patrón de adaptación de un backbone geoespacial preentrenado a una tarea concreta de segmentación, con pesos publicados en formato de checkpoint de PyTorch Lightning y compatibles con la librería TerraTorch. No se trata de un modelo generativo de lenguaje: es un modelo de visión por satélite, por lo que su evaluación debe hacerse con métricas de segmentación (mIoU, F1, exactitud por píxel) y no con benchmarks de texto.
 
-Su relevancia es doble: por un lado demuestra el flujo de trabajo completo de TerraTorch para ajustar modelos fundacionales geoespaciales; por otro, sirve como referencia para comparar futuros ajustes finos sobre Prithvi-EO-2.0 en tareas de agricultura de precision. El repositorio ocupa 5,2 GB e incluye el checkpoint completo de PyTorch Lightning, los pesos en formato state_dict, la configuracion de entrenamiento resuelta y los registros de TensorBoard.
+El rendimiento reportado es moderado: mIoU de 0,358, F1 de 0,525 y exactitud por píxel de 0,535 en el split de validación tras 60 épocas. El repositorio ocupa 10,3 GB e incluye checkpoints completos, pesos, configuración resuelta y logs de TensorBoard.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer ViT (Prithvi-EO-2.0-300M-TL) con decodificador UperNet |
-| Parametros totales | no disponible (el backbone de referencia es Prithvi-EO-2.0-300M, aproximadamente 300M) |
+| Arquitectura | Transformer (backbone Prithvi-EO-2.0-300M-TL) con decodificador UperNet |
+| Parametros totales | 300M en el backbone (aproximado, segun nomenclatura del modelo base); total con decodificador no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada de 3 fechas temporales, 6 bandas HLS, parches de 30 m) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de vision geoespacial; sin capacidades de texto) |
+| Longitud de contexto | no disponible (modelo de vision; entrada de 3 fechas x 6 bandas HLS a 30 m) |
+| Tipos de cuantizacion | no disponible (checkpoint PyTorch, no se publican variantes GGUF/AWQ) |
+| Idiomas soportados | no aplica (modelo de vision, sin capacidades linguisticas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | checkpoint de PyTorch Lightning (.ckpt) y state_dict (.ckpt) |
+| Formato de pesos | Checkpoint PyTorch Lightning (.ckpt) y state_dict (.ckpt) |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina el backbone Prithvi-EO-2.0-300M-TL, un transformer de vision preentrenado sobre datos de observacion de la Tierra, con un decodificador UperNet para segmentacion semantica densa. La entrada consiste en imagenes multitemporales HLS (Harmonized Landsat-Sentinel) de seis bandas y 30 metros de resolucion, con tres fechas de adquisicion por muestra, lo que permite al modelo explotar la evolucion temporal del cultivo. La salida es un mapa de 13 clases de cultivo por pixel.
+El modelo parte del backbone Prithvi-EO-2.0-300M-TL, un transformer de 300M de parámetros preentrenado por IBM y NASA sobre imágenes de teledetección, y le añade un decodificador UperNet para segmentación semántica densa. La entrada es una serie temporal de 3 fechas con 6 bandas HLS a 30 m de resolución, lo que aprovecha la naturaleza multi-temporal del preentrenamiento de Prithvi.
 
-El ajuste fino se realizo durante 30 epocas sobre el dataset publico de clasificacion de cultivos multitemporal de IBM/NASA, con una unica GPU NVIDIA A10G en Modal. Se dispone de la configuracion de entrenamiento resuelta en formato YAML y de los registros de TensorBoard, lo que facilita la reproducibilidad. No se documentan en la informacion disponible detalles sobre el numero de tokens de preentrenamiento, la composicion exacta del dataset ni el uso de tecnicas de RLHF o DPO (no aplicables a un modelo de vision de este tipo).
+El fine-tuning se realizó durante 60 épocas sobre el dataset público de clasificación de cultivos de IBM/NASA (13 clases), en una única GPU NVIDIA A10G a través de Modal. No se documentan en la información disponible detalles sobre el número de muestras, la composición exacta del dataset, ni si hubo aumentos de datos o regularización adicionales. La configuración de entrenamiento resuelta se incluye en los ficheros YAML del repositorio.
 
 ## Capacidades
 
-- Segmentacion semantica densa de imagenes satelitales multitemporales HLS.
-- Clasificacion de 13 clases de cultivo a nivel de pixel.
-- Procesamiento de series temporales de tres fechas de adquisicion con seis bandas espectrales.
-- Integracion con el ecosistema TerraTorch mediante la clase `SemanticSegmentationTask`.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, tool calling, capacidades de agente ni soporte multilingue.
-- No incluye modo thinking, vision general, audio ni otras capacidades multimodales fuera del dominio geoespacial.
+- Segmentación semántica densa de imágenes satelitales multiespectrales (6 bandas HLS).
+- Clasificación de cultivos en 13 clases sobre series temporales de 3 fechas.
+- Procesamiento de entradas multi-temporales a 30 m de resolución.
+- Integración con TerraTorch mediante `SemanticSegmentationTask` para carga de checkpoints e inferencia.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No dispone de capacidades multilingües, de generación de texto ni de visión general (solo teledetección).
 
 ## Casos de uso
 
-- Agricultura de precision: el modelo genera mapas de clases de cultivo por pixel que permiten a las explotaciones agricolas planificar rotaciones y estimar superficies sembradas a partir de imagenes HLS de 30 m.
-- Monitorizacion de superficies agricolas a escala regional: al procesar series de tres fechas, captura la evolucion fenologica del cultivo y mejora la discriminacion entre clases con firmas espectrales similares.
-- Linea base para investigacion: sirve como referencia reproducible (configuracion YAML y logs de TensorBoard incluidos) para comparar nuevos ajustes finos sobre Prithvi-EO-2.0.
-- Validacion de pipelines TerraTorch: util para verificar el flujo completo de carga de checkpoints, inferencia y evaluacion con `SemanticSegmentationTask.load_from_checkpoint`.
-- Educacion y prototipado: el checkpoint completo y el state_dict permiten experimentar con segmentacion semantica geoespacial sin reentrenar desde cero.
-- Evaluacion comparativa de decodificadores: al usar UperNet sobre un backbone fijo, permite aislar el efecto del decodificador en tareas de clasificacion de cultivos.
+- Monitorización agrícola regional: el modelo segmenta parcelas y asigna clases de cultivo sobre mosaicos HLS de 30 m, adecuado para inventarios a escala comarcal o autonómica donde la resolución de 30 m es suficiente.
+- Seguimiento de campañas agrícolas: al aceptar 3 fechas, permite comparar la evolución fenológica de parcelas entre pasadas y detectar cambios de uso del suelo dentro de una campaña.
+- Generación de capas de cultivo para sistemas de información geográfica: los mapas de segmentación resultantes pueden exportarse como rásteres para su integración en QGIS o ArcGIS.
+- Prototipado e investigación en teledetección: sirve como baseline reproducible (configuración y logs incluidos) para comparar nuevas arquitecturas o estrategias de fine-tuning sobre el mismo dataset.
+- Análisis de cobertura y planificación de recursos hídricos: la clasificación de cultivos alimenta modelos de demanda de agua por tipo de cultivo a escala de parcela.
+- Evaluación de modelos fundacionales geoespaciales: al ser un fine-tuning de Prithvi-EO-2.0, permite medir la transferibilidad del backbone a tareas de segmentación con pocas épocas y una sola GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el split de validacion del dataset de clasificacion de cultivos multitemporal:
+Resultados reportados en la model card sobre el split de validación:
 
-| Metrica | Epoca 19 | Epoca 29 |
-|---|---|---|
-| Loss | 1,316 | 1,242 |
-| mIoU | 0,330 | 0,335 |
-| F1 | 0,493 | 0,499 |
-| Precision por pixel | 0,505 | 0,508 |
+| Metrica | Epoca 29 | Epoca 39 | Epoca 49 |
+|---|---|---|---|
+| Loss | 1,242 | 1,245 | 1,231 |
+| mIoU | 0,335 | 0,358 | 0,358 |
+| F1 | 0,499 | 0,525 | 0,524 |
+| Exactitud por pixel | 0,508 | 0,533 | 0,535 |
 
-No se han publicado comparaciones con otros modelos en la informacion disponible.
+No se han publicado comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 5,2 GB, por lo que se requiere al menos esa cantidad de memoria para cargar el checkpoint completo en CPU o GPU.
-- GPU de entrenamiento utilizada: una unica NVIDIA A10G (24 GB) mediante Modal.
-- GPU recomendadas: A10G, A100, H100 o RTX 4090 para inferencia y reentrenamiento; el tamano del backbone (aproximadamente 300M de parametros) sugiere que cabe en GPUs de consumo con suficiente VRAM.
-- Despliegue: el modelo se carga mediante TerraTorch (`SemanticSegmentationTask.load_from_checkpoint`); no se documentan opciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- VRAM estimada para inferencia: no disponible de forma explícita; un backbone de 300M con decodificador UperNet suele requerir del orden de 2-4 GB en FP32 para lotes pequeños, aunque no se confirma en la documentación.
+- GPU de entrenamiento documentada: NVIDIA A10G (una sola unidad).
+- GPU recomendadas para inferencia: cualquier GPU con al menos 8 GB de VRAM; cabe en GPUs de consumo como RTX 3060, RTX 4060 o superiores.
+- Despliegue: carga mediante `terratorch.tasks.SemanticSegmentationTask.load_from_checkpoint`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de visión).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EO-Model-Prithvi (este modelo) | no disponible (backbone ~300M) | 3 fechas, 6 bandas HLS, 30 m | mIoU 0,335; F1 0,499 | Apache 2.0 | Hugging Face (keya254) |
-| Prithvi-EO-2.0-300M-TL (backbone base) | ~300M | Multitemporal, multiespectral | no disponible en esta ficha | Apache 2.0 (segun IBM/NASA) | Hugging Face (IBM/NASA) |
-| Prithvi-EO-2.0-600M | ~600M | Multitemporal, multiespectral | no disponible en esta ficha | Apache 2.0 (segun IBM/NASA) | Hugging Face (IBM/NASA) |
+| EO-Model-Prithvi (este) | 300M (backbone) | 3 fechas x 6 bandas HLS, 30 m | mIoU 0,358; F1 0,525 | Apache 2.0 | Hugging Face |
+| Prithvi-EO-2.0-300M-TL (base) | 300M | Multi-temporal HLS | No disponible en esta ficha | Apache 2.0 (modelo IBM/NASA) | Hugging Face (NASA/IBM) |
+| Otros fine-tunings de Prithvi para cultivos | no disponible | no disponible | no disponible | variable | Hugging Face |
 
-No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada, por lo que la comparacion cuantitativa no es posible.
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que la comparación cuantitativa no es posible.
 
 ## Limitaciones y advertencias
 
-- Rendimiento modesto: mIoU de 0,335 y precision por pixel de 0,508 indican que el modelo no esta listo para produccion y debe tratarse como linea base.
-- Entrenado unicamente sobre el dataset de clasificacion de cultivos multitemporal de IBM/NASA; su generalizacion a otras regiones, sensores o clases no esta validada.
-- Entrada restringida a tres fechas y seis bandas HLS a 30 m; no admite otras configuraciones sin reentrenamiento.
-- Sin capacidades de texto ni multilingues; no es un modelo de lenguaje.
-- Riesgo de sesgo hacia las clases y distribuciones presentes en el dataset de entrenamiento.
-- No se documentan evaluaciones de robustez frente a nubes, sombras o cambios estacionales.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validacion por parte de la comunidad.
-- El modelo se distribuye como checkpoint de PyTorch Lightning, lo que requiere el ecosistema TerraTorch para su carga.
+- Rendimiento moderado: mIoU de 0,358 y exactitud por píxel de 0,535 indican que el modelo confunde clases con frecuencia; no es apto para producción sin validación adicional.
+- Entrenado en una única GPU y 60 épocas: posible infraentrenamiento y sobreajuste limitado; la curva de validación se estabiliza a partir de la época 39.
+- Dominio restringido: solo válido para imágenes HLS de 30 m con 3 fechas y 6 bandas; no generaliza a otros sensores, resoluciones o números de fechas sin reentrenamiento.
+- Sin información sobre sesgos del dataset ni sobre la distribución geográfica de las muestras; el rendimiento puede degradarse en regiones distintas a las del entrenamiento.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Prithvi-EO-2.0 debe verificarse por separado en cuanto a sus términos.
+- No es un modelo de lenguaje: no debe evaluarse con benchmarks de texto ni utilizarse para tareas generativas.
+- El repositorio incluye checkpoints completos (10,3 GB), lo que puede complicar el despliegue en entornos con almacenamiento limitado; se recomienda usar el state_dict en lugar del checkpoint completo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/keya254/EO-Model-Prithvi
-- Codigo de entrenamiento y reproduccion: https://github.com/keya254/EO-Model-Prithvi
+- Hugging Face: https://huggingface.co/keya254/EO-Model-Prithvi
+- Repositorio de código de entrenamiento: https://github.com/keya254/EO-Model-Prithvi
+- Modelo base Prithvi-EO-2.0-300M-TL (IBM/NASA): no disponible en la información proporcionada
+- Documentación de TerraTorch: no disponible en la información proporcionada

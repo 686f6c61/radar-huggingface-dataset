@@ -2,91 +2,93 @@
 
 ## Resumen
 
-ABot-World-0.5 es una familia de modelos generativos orientados a la simulación de entornos físicos y a la generación de vídeo condicionada por acciones, desarrollada por el equipo ABot-World (acvlab, vinculado a AMAP/ALibaba). El modelo que nos ocupa, **Iris-BiT**, es una variante de 5.500 millones de parámetros del modelo Iris-5B, orientada a la generación de vídeo acción-condicionado con un backbone de tipo BiT (probablemente un transformer bidireccional para el decodificador de difusión). El objetivo declarado es modelar la "cadena de causalidad" física: que las consecuencias de cada acción persistan y condicionen la siguiente interacción, algo relevante para robótica, simulación y agentes encarnados.
+ABot-World 0.5 Iris-BiT es un modelo de mundo generativo desarrollado por el equipo ACVLab (AMAP-CVLab), orientado a la simulacion de interacciones fisicas mediante video. Se trata del profesor de difusion bidireccional (bidirectional diffusion teacher) del modelo Iris, construido sobre Wan-AI/Wan2.2-TI2V-5B como modelo base y afinado con el dataset ABot-World-Explorer-500h. El paquete publicado contiene unicamente los pesos del DiT (teacher.safetensors) y su configuracion, sin VAE, text encoder ni tokenizer.
 
-La propuesta encaja en la estela de los "world models" generativos que combinan difusión de vídeo con control por acciones, y su relevancia actual radica en que promete streaming a 21 FPS en una única GPU de consumo (RTX 5090) para la variante Iris-5B. La información pública disponible es muy limitada: la model card es fundamentalmente un README de presentación con enlaces, sin tabla de especificaciones, sin datos de entrenamiento detallados y sin benchmarks numéricos para esta variante concreta. El repositorio ocupa 10,5 GB y no registra descargas ni likes en el momento de la consulta.
+El modelo se enmarca dentro de la familia ABot-World, que aborda la generacion de video condicionada por texto e imagen (ti2v) como sustrato para modelos de mundo: predice la evolucion de una escena a partir de acciones y condiciones fisicas. La innovacion central que declara la model card es la llamada Chain of Causation (CoC), donde el resultado fisico de una accion define las condiciones iniciales de la siguiente, lo que permite encadenar interacciones fisicas coherentes.
 
-Se trata, por tanto, de un lanzamiento reciente (creado el 24 de noviembre de 2026) del que aún no se ha publicado el informe técnico ("Technical Report Coming Soon") ni el código asociado, lo que limita cualquier evaluación rigurosa de su rendimiento real.
+Con 5.500 millones de parametros y licencia Apache 2.0, el modelo esta pensado para investigadores que necesitan un componente de difusion bidireccional de alta calidad para destilacion o como base de un modelo de mundo interactivo, mas que como generador de video listo para produccion por si solo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la nomenclatura "BiT" sugiere backbone transformer bidireccional; sin confirmar) |
-| Parametros totales | 5.500 millones (según nombre del modelo, "5B") |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | DiT (diffusion transformer) bidireccional, derivado de Wan2.2-TI2V-5B |
+| Parametros totales | 5,5 mil millones (aproximado, segun nombre del modelo) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (según badge de la model card; el campo de licencia del repo figura como no disponible) |
-| Formato de pesos | no disponible (repo de 10,5 GB, formato no especificado) |
+| Idiomas soportados | zh, en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (teacher.safetensors) + config.json |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles técnicos publicados sobre la arquitectura interna de Iris-BiT. La model card menciona que la familia ABot-World-0.5 modela la "cadena de causalidad" y que la variante Iris-5B genera vídeo condicionado por acciones a 21 FPS en una RTX 5090; también menciona componentes como **TAEC** (alineamiento de prompts de evento con sus intervalos latentes para que cada habilidad se dispare en el momento correcto del rollout) y **Prompt Switch** (redirección de comportamientos a mitad de rollout). Sin embargo, no se especifica el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF/DPO.
+El modelo es un diffusion transformer (DiT) de 5.500 millones de parametros que hereda la arquitectura de Wan-AI/Wan2.2-TI2V-5B, un modelo de generacion de video texto-imagen-a-video. La variante Iris-BiT se entrena como profesor bidireccional: procesa la secuencia completa de frames de forma no causal, a diferencia de un modelo autorregresivo, lo que le permite capturar dependencias globales en la simulacion fisica. El paquete distribuido contiene solo los pesos del DiT y la configuracion, por lo que requiere componentes externos (VAE, text encoder, tokenizer) para inferencia completa.
 
-El equipo publica dos datasets asociados: `ABot-World-Explorer-500h` (500 horas de datos de exploración) y `ABot-World-Explorer-4D`, lo que sugiere un entrenamiento centrado en datos de navegación y exploración física. La variante Halo-30B, según la model card, añade audio sincronizado y alcanzó el puesto #1 en WBench Navigation (Average 84,8; Physical 74,2) bajo el juez Qwen3.8-27B. No hay información equivalente para Iris-BiT.
+El entrenamiento parte de los pesos de Wan2.2-TI2V-5B y se afina sobre el dataset acvlab/ABot-World-Explorer-500h, un corpus de aproximadamente 500 horas de video orientado a exploracion y modelado de mundo. La model card menciona el mecanismo Chain of Causation (CoC) como innovacion tecnica: el resultado fisico de una accion establece las condiciones iniciales de la accion siguiente, lo que permite generar cadenas de interacciones fisicamente consistentes. No se detallan en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de vídeo condicionada por acciones (pipeline `ti2v`, text/image-to-video).
-- Simulación de dinámica física con persistencia causal entre pasos (la consecuencia de una acción condiciona la siguiente).
-- Streaming de vídeo a 21 FPS en una RTX 5090 según la model card (dato referido a Iris-5B; no confirmado para Iris-BiT).
-- Control de comportamiento mediante "Prompt Switch" (redirección a mitad de rollout).
-- Alineamiento temporal de eventos mediante TAEC (disparo de habilidades en el momento correcto).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad de lenguaje; el modelo es generativo de vídeo.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales: navegación y exploración física (según datasets asociados); audio solo en la variante Halo-30B, no en Iris-BiT.
+- Generacion de video condicionada por texto e imagen (pipeline ti2v).
+- Simulacion de interacciones fisicas encadenadas mediante Chain of Causation.
+- Modelado de mundo: prediccion de la evolucion de escenas a partir de acciones.
+- Actua como profesor de difusion bidireccional para el modelo Iris, utilizable en destilacion.
+- Soporte multilingue de prompts en chino e ingles.
+- Capacidad de condicionamiento por imagen inicial (image-to-video).
+- No incluye soporte de tool calling, function calling ni razonamiento multi-paso basado en texto.
 
 ## Casos de uso
 
-- Simulación de entornos para robótica: el modelo puede generar rollouts de vídeo condicionados por acciones para entrenar o validar políticas de navegación antes de desplegarlas en hardware real, reduciendo el coste de la experimentación física.
-- Generación de vídeo para previsualización de trayectorias: dado un plan de acciones, producir un vídeo que muestre el resultado esperado, útil en herramientas de autoría de comportamiento.
-- Entrenamiento de agentes encarnados en simulación: usar los rollouts generados como datos aumentados para políticas de navegación, aprovechando la persistencia causal entre pasos.
-- Prototipado rápido de escenas interactivas: creadores y desarrolladores de videojuegos pueden generar clips acción-condicionados para validar mecánicas sin un motor físico completo.
-- Investigación en world models: banco de pruebas para estudiar la consistencia física y la causalidad en modelos generativos de vídeo.
-- Evaluación comparativa de control por prompts: el mecanismo Prompt Switch permite probar redirecciones de comportamiento a mitad de secuencia, útil en estudios de robustez de agentes.
-- Demostraciones interactivas en streaming: a 21 FPS en una RTX 5090 (dato de Iris-5B), puede alimentar demos en vivo de simulación acción-condicionada.
+- Investigacion en modelos de mundo: el modelo sirve como base para estudiar como un DiT bidireccional captura la causalidad fisica en secuencias de video, comparando su comportamiento con variantes autorregresivas.
+- Destilacion de modelos de video: al ser el profesor de Iris, se puede usar para generar trayectorias de alta calidad que entrenen un estudiante mas eficiente para inferencia en produccion.
+- Simulacion de escenas para robotica: generar videos de interacciones fisicas encadenadas permite crear datos sinteticos para entrenar politicas de manipulacion o navegacion.
+- Prototipado de entornos interactivos: la capacidad CoC permite construir demostraciones donde cada accion modifica el estado fisico de la escena, util para videojuegos o simuladores.
+- Generacion de video texto-a-video: partiendo de un prompt en chino o ingles y una imagen inicial, produce clips coherentes para previsualizacion creativa.
+- Evaluacion de coherencia fisica: investigadores pueden usar el modelo como referencia para medir si otros generadores respetan leyes fisicas en cadenas de acciones.
+- Aumento de datos para vision por computador: generar secuencias sinteticas de escenas fisicas para aumentar datasets de entrenamiento en tareas de percepcion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks para Iris-BiT en la información disponible. La model card cita resultados únicamente para la variante Halo-30B (WBench Navigation: Average 84,8; Physical 74,2, con juez Qwen3.8-27B), que no son extrapolables a este modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa por tamaño (5,5B parámetros), en FP16 requeriría del orden de 11 GB solo para pesos, más memoria para activaciones y decodificador de vídeo; en cuantización de 8 bits, unos 6 GB; en 4 bits, unos 3-4 GB. Estas cifras son estimaciones por tamaño, no datos publicados.
-- GPU recomendadas: la model card menciona una RTX 5090 para el streaming a 21 FPS de Iris-5B; para Iris-BiT no se especifica.
-- Cabe en GPU de consumo: previsiblemente sí en GPUs con 16-24 GB de VRAM, aunque no está confirmado para esta variante.
-- Opciones de despliegue: no disponible (no se documentan vLLM, llama.cpp, Ollama ni TGI; al ser un modelo de vídeo, es probable que requiera un stack de difusión específico, no confirmado).
-- Latencia y throughput: 21 FPS en RTX 5090 citado para Iris-5B; no confirmado para Iris-BiT.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 5.500 millones de parametros en precision fp16 se requieren aproximadamente 11 GB solo para pesos, mas memoria para activaciones y el VAE externo.
+- GPU recomendadas: no especificadas por el autor; por tamano, una A100 40 GB o H100 son opciones seguras para inferencia en fp16 con lotes pequenos.
+- GPU de consumo: una RTX 4090 (24 GB) podria alojar los pesos en fp16, aunque el margen para activaciones de video es ajustado; en cuantizacion de 8 bits cabria con mas holgura.
+- Opciones de despliegue: no se documentan en la model card; al ser un DiT de difusion, requeriria un pipeline propio o adaptaciones de frameworks de difusion, no siendo compatible directamente con vLLM, llama.cpp u Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento de Iris-BiT que permitan una comparación rigurosa. Como referencia interna de la propia familia, existe la variante Iris-5B (sin sufijo BiT) y la variante Halo-30B con audio, pero no se detallan diferencias técnicas entre Iris-5B e Iris-BiT.
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| ABot-World 0.5 Iris-BiT | 5,5 B | no disponible | Apache 2.0 | DiT bidireccional, profesor de mundo |
+| Wan-AI/Wan2.2-TI2V-5B | 5 B (aprox.) | no disponible | no disponible en la informacion | Generacion de video ti2v |
+| ABot-World 0.5B-LF | 0,5 B | no disponible | Apache 2.0 | Variante ligera de la familia ABot-World |
+
+La comparativa con otros modelos de mundo de la misma categoria (por ejemplo, generadores de video condicionados por accion) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia de informe técnico: la model card indica "Technical Report Coming Soon"; no hay paper que respalde las afirmaciones.
-- Sin benchmarks publicados para esta variante: no es posible verificar calidad, consistencia física ni fidelidad acción-condicionada.
-- Licencia: el badge indica Apache 2.0, pero el campo de licencia del repositorio figura como no disponible; conviene verificar el archivo LICENSE antes de uso comercial.
-- Idiomas no declarados: no se especifica soporte multilingüe.
-- Riesgo de alucinación visual: como modelo generativo de vídeo, puede producir dinámicas físicamente inconsistentes o artefactos, especialmente fuera de la distribución de entrenamiento.
-- Sesgos: no documentados; los datasets de exploración pueden introducir sesgos de escena, iluminación o entorno.
-- Contexto: no se especifica longitud de contexto ni de ventana temporal de generación.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta; ecosistema y herramientas de despliegue no documentados.
-- Datos de rendimiento (21 FPS) referidos a otra variante (Iris-5B), no a Iris-BiT.
+- El paquete no incluye VAE, text encoder ni tokenizer, por lo que no es utilizable de forma autonoma sin componentes adicionales.
+- No se detallan sesgos conocidos ni evaluaciones de seguridad en la informacion disponible.
+- Riesgo de alucinacion fisica: como modelo generativo, puede producir interacciones que violen leyes fisicas, especialmente en cadenas CoC largas.
+- Idiomas limitados a chino e ingles; no se garantiza calidad en otros idiomas.
+- No se especifican limites de longitud de contexto ni de duracion de video soportada.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Wan2.2-TI2V-5B antes de uso comercial.
+- Uso previsto principalmente como profesor para destilacion o investigacion; no esta optimizado para inferencia de baja latencia en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/acvlab/ABot-World-0-5-5B-Iris-BiT
-- Modelo en ModelScope: https://modelscope.cn/models/amap_cvlab/ABot-World-0-5-5B-Iris-BiT
-- Variante Iris-5B en Hugging Face: https://huggingface.co/acvlab/ABot-World-0-5-5B-Iris
-- Variante Iris-5B en ModelScope: https://modelscope.cn/models/amap_cvlab/ABot-World-0-5-5B-Iris
-- Página del proyecto: https://amap-cvlab.github.io/ABot-World/
-- Repositorio de código: https://github.com/amap-cvlab/ABot-World
-- Estudio/demo: https://abot-world.amap.com
-- Dataset 500h en Hugging Face: https://huggingface.co/datasets/acvlab/ABot-World-Explorer-500h
-- Dataset 500h en ModelScope: https://modelscope.cn/datasets/amap_cvlab/ABot-World-Explorer-500h
-- Dataset 4D en Hugging Face: https://huggingface.co/datasets/acvlab/ABot-World-Explorer-4D
-- Dataset 4D en ModelScope: https://modelscope.cn/datasets/amap_cvlab/ABot-World-Explorer-4D
+- Hugging Face: https://huggingface.co/acvlab/ABot-World-0-5-5B-Iris-BiT
+- Variante Iris: https://huggingface.co/acvlab/ABot-World-0-5-5B-Iris
+- Dataset 500H: https://huggingface.co/datasets/acvlab/ABot-World-Explorer-500h
+- Dataset 4D: https://huggingface.co/datasets/acvlab/ABot-World-Explorer-4D
+- Paper (arXiv): https://arxiv.org/abs/2612.05986
+- Paper en Hugging Face: https://huggingface.co/papers/2612.05986
+- Codigo: https://github.com/amap-cvlab/ABot-World
+- Proyecto: https://amap-cvlab.github.io/ABot-World/
+- ModelScope: https://modelscope.cn/models/amap_cvlab/ABot-World-0-5-5B-Iris-BiT
+- Dataset en ModelScope: https://modelscope.cn/datasets/amap_cvlab/ABot-World-Explorer-500h
+- Studio: https://abot-world.amap.com

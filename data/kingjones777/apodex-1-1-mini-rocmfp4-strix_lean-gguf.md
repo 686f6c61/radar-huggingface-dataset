@@ -2,100 +2,113 @@
 
 ## Resumen
 
-Apodex-1.1-mini es un modelo de lenguaje de 35.000 millones de parámetros desarrollado por Apodex, diseñado como un solucionador de problemas de alta exigencia con razonamiento verificado. El modelo base (apodex/Apodex-1.1-mini) es un MoE híbrido derivado de Qwen3.5, con 40 capas de atención lineal y atención completa cada cuarta capa, 256 expertos enrutados (8 activos) y una ventana de contexto de 262.144 tokens. Este repositorio concreto contiene una cuantización GGUF en formato ROCmFP4 específica para el hardware AMD Strix Halo (gfx1151), creada por kingjones777.
+Apodex-1.1-mini-ROCmFP4-STRIX_LEAN-GGUF es una cuantización de 4 bits del modelo apodex/Apodex-1.1-mini, publicada por el usuario kingjones777. El modelo base es un MoE híbrido derivado de Qwen3.5, con 40 capas que combinan atención lineal y atención completa (una de cada cuatro capas), 256 expertos enrutados con 8 activos por token, un experto compartido y una ventana de contexto de 262.144 tokens. Este repositorio no contiene el modelo original, sino una conversión a formato GGUF optimizada para el runtime ROCmFPX sobre hardware AMD Strix Halo (gfx1151, Ryzen AI MAX+ 395).
 
-La cuantización STRIX_LEAN es la versión más compacta de la serie 4-bit del autor, con el embedding recortado a Q5_K y la cabeza de salida protegida en Q6_K. Está pensada para ejecutarse de forma local en APUs AMD Strix Halo con el runtime ROCmFPX, alcanzando 64,87 tokens por segundo en generación completa en un Ryzen AI MAX+ 395. La licencia es Apache 2.0, lo que permite uso comercial y modificación.
+La relevancia de esta ficha es doble: por un lado documenta las características del modelo base (arquitectura, tamaño, contexto), y por otro expone las particularidades de una cuantización no estándar. El formato de tensor `Q4_0_ROCMFP4_STRIX_LEAN` es propietario del fork ROCmFPX de llama.cpp, por lo que el archivo no carga en llama.cpp estándar ni en la mayoría de herramientas de inferencia convencionales (Ollama, vLLM, TGI). Es, por tanto, un artefacto de nicho para un hardware y un runtime concretos.
 
-## Especificaciones técnicas
+El archivo resultante pesa 18.744.343.808 bytes (17,46 GiB) con 4,32 bits por peso, y conserva la cabeza LM (`output.weight`) en Q6_K como protección de calidad. El modelo base declara 34.660.610.688 parámetros totales en safetensors, licencia Apache 2.0 y capacidades conversacionales y de generación de texto. No se han publicado benchmarks, mediciones de perplejidad ni barridos de contexto en la información disponible.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_5_moe (MoE híbrido: 40 capas de atención lineal con atención completa cada 4ª capa) |
-| Parámetros totales | 34.660.610.688 (34,66B) |
-| Parámetros activos | no disponible |
+| Arquitectura | `qwen3_5_moe` (MoE híbrido: atención lineal con atención completa cada cuarta capa) |
+| Parametros totales | 34.660.610.688 (modelo base, safetensors) |
+| Parametros activos | 8 expertos enrutados de 256 + experto compartido (número exacto de parámetros activos no disponible) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantización | Q4_0_ROCMFP4_STRIX_LEAN (este archivo); otras variantes del autor: Q4_0_ROCMFP4_COHERENT, Q8_0, Q8_0-AGENT |
+| Tipos de cuantizacion | `Q4_0_ROCMFP4_STRIX_LEAN` (ftype 106), 4,32 bpw; embedding en Q5_K; `output.weight` en Q6_K; histograma: Q4_0_ROCMFP4_FAST x380, F32 x301, Q4_0_ROCMFP4 x50, Q6_K x1, Q5_K x1 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (tipo 106, ftype `Q4_0_ROCMFP4_STRIX_LEAN`) |
+| Formato de pesos | GGUF (733 tensores, 18.744.343.808 bytes, sha256 `e515d8b9bf3acb0937547c6ff35de775cbf70b0fbe088c1ae9ae4d1d726b553d`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base apodex/Apodex-1.1-mini es un MoE híbrido de 40 capas que alterna atención lineal con atención completa cada cuarta capa. Tiene 256 expertos enrutados de los que se activan 8 por token, más un experto compartido. La cuantización STRIK_LEAN convierte el cuerpo del modelo a ROCm_4 con la receta de calidad K/V de Strix Halo, mantiene la tabla de embeddings en Q5_K y protege la cabeza de salida (`output.weight`) en Q6_K. El archivo contiene 733 tensores, con histograma: Q4_0_ROCMFP4_FAST x380, F32 x301, Q4_0_ROCMFP4 x50, Q6_K x1, Q5_K x1.
+El modelo base es un transformer MoE híbrido de la familia Qwen3.5, con 40 capas en el tronco. La innovación arquitectónica principal es la alternancia entre capas de atención lineal y capas de atención completa cada cuatro capas, lo que reduce el coste computacional y de memoria del KV cache en secuencias largas manteniendo capacidad de recuperación global. El componente MoE consta de 256 expertos enrutados, de los cuales 8 se activan por token, más un experto compartido siempre activo; este diseño mantiene un coste de inferencia por token muy inferior al de un modelo denso del mismo tamaño total.
 
-El proceso de conversión se realizó con el convertidor del fork ROCmFPX de llama.cpp, con salida BF16 y sin MTP (multi-token prediction), porque el checkpoint no permite fusionar los tensores de MTP. El autor verificó todos los shards del modelo base (15 archivos safetensors, 71,9 GB) contra el manifest de Hugging Face antes de cuantizar. El archivo resultante pesa 17,46 GiB con un bpw de 4,32.
+Sobre el entrenamiento del modelo base no se proporciona información en la documentación disponible: no hay datos sobre número de tokens, composición del dataset, ni si se aplicaron fases de RLHF, DPO u otras técnicas de alineamiento. Tampoco se detalla la estrategia de enrutamiento (top-k, balanceo de carga, etc.) más allá del número de expertos activos.
+
+La conversión a GGUF se realizó con `convert_hf_to_gguf.py` en modo `--outtype bf16 --no-mtp`, partiendo de 15 shards safetensors que suman 71.903.869.048 bytes y verificados byte a byte contra un manifiesto de la API de Hugging Face. La cuantización se ejecutó con `llama-quantize` a 16 hilos con `--output-tensor-type q6_K`. El autor indica explícitamente que la ruta de fusión MTP de su conversor falla en este checkpoint (tensores `mtp.layers.0.mlp.experts.*` de-fusionados), por lo que no se incluye cabeza MTP y no hay decodificación especulativa disponible desde este archivo. Tampoco se incluye torre de visión: el GGUF es solo texto y solo tronco.
 
 ## Capacidades
 
-- Generación de texto y razonamiento complejo con ventana de contexto de 262.144 tokens.
-- Soporte de tool calling y function calling (el autor publica una variante específica AGENT con tensores ajustados para este fin).
-- Capacidad para ejecutar agentes multi-step y tareas de razonamiento estructurado, según el sistema Apodex que separa el solver del verificador.
-- Multilingüe: no confirmado en la información disponible.
-- Text-only: este GGUF no incluye el módulo de visión del modelo base (no mmproj).
-- Sin soporte de decodificación especulativa (MTP) en esta cuantización.
-- Funciona exclusivamente con el runtime ROCmFPX (fork de llama.cpp), no con llama.cpp estándar.
+- Generación de texto conversacional multi-turno, con 262.144 tokens de contexto.
+- Razonamiento y matemáticas: capacidades heredadas del modelo base, sin benchmarks publicados que las cuantifiquen.
+- Generación de código: presumible por la familia Qwen3.5, no verificada en esta cuantización.
+- Soporte de tool calling y function calling: no confirmado en la documentación de esta cuantización; existe una variante Q8_0-AGENT del mismo autor orientada a tool calling, lo que sugiere que el modelo base lo soporta, pero este archivo no lo declara.
+- Capacidades de agente y razonamiento multi-paso: no documentadas para esta cuantización.
+- Capacidades multilingües: no disponibles (el campo de idiomas no está poblado).
+- Sin visión: el repositorio upstream es multimodal, pero este GGUF no incluye torre de visión ni archivo mmproj.
+- Sin decodificación especulativa MTP: la cabeza MTP no se convirtió.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- **Despliegue local en hardware AMD Strix Halo**: ejecutar el modelo completo en GPU integrada de una APU como el Ryzen AI MAX+ 395, con 64,87 tok/s y 17,46 GiB de memoria unificada, ideal para entornos sin GPU dedicada.
-- **Asistencia de razonamiento científico**: el modelo está diseñado para tareas de investigación complejas donde cada paso del razonamiento debe verificarse, como síntesis de literatura o análisis de datos experimentales.
-- **Agentes de tool calling**: la variante AGENT del autor muestra el potencial para integrar el modelo en pipelines de automatización que requieren llamadas a APIs, búsqueda web o ejecución de código.
-- **Análisis de documentos largos**: con 262K de contexto, se puede procesar libros completos o conjuntos de artículos técnicos en una sola pasada, para resúmenes o extracción de información.
-- **Prototipado de aplicaciones de chat con licencia permisiva**: la licencia Apache 2.0 permite incorporar el modelo en productos comerciales sin restricciones de uso.
-- **Investigación en eficiencia de cuantización**: el formato ROCmFP4 es un caso de estudio para cuantización de baja precisión en hardware AMD, útil para evaluar el rendimiento de formatos alternativos a los estándar GGUF.
+- Despliegue local en AMD Strix Halo: el caso de uso principal y prácticamente exclusivo. Un Ryzen AI MAX+ 395 con memoria unificada puede cargar los 17,46 GiB del archivo con `-ngl 999 --no-mmap` y servir generación de texto a través de llama-server del fork ROCmFPX, con un rendimiento medido de 64,87 tok/s en generación greedy de 128 tokens.
+- Asistente conversacional de contexto largo en estación de trabajo: los 262.144 tokens de ventana permiten mantener conversaciones o documentos extensos en memoria sin truncamiento, útil para análisis de documentación técnica o revisión de codebases completos en local.
+- Procesamiento de documentos largos sin conexión: al ejecutarse íntegramente en hardware local, es adecuado para entornos con requisitos de privacidad donde no se puede enviar texto a APIs externas.
+- Prototipado y evaluación de la familia Qwen3.5 MoE: sirve para explorar el comportamiento de la arquitectura híbrida de atención lineal en un equipo de sobremesa antes de comprometerse con despliegues mayores.
+- Pruebas de cuantización y calidad: útil para comparar la degradación de la tier STRIX_LEAN frente a COHERENT (18,48 GiB) o Q8_0 (33,36 GiB) del mismo autor, todas ejecutables en el mismo hardware.
+- Investigación sobre runtimes alternativos: caso de estudio de formatos de tensor personalizados y de las limitaciones de portabilidad que introducen en el ecosistema GGUF.
+- Generación de texto por lotes en local: con 64,87 tok/s en decodificación greedy, es viable para tareas de resumen o reescritura de volumen moderado, siempre que el pipeline tolere la dependencia del fork ROCmFPX.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor indica explícitamente que no ha realizado sweeps de benchmarks ni de perplexity.
+No se han publicado resultados de benchmarks en la información disponible. El autor declara explícitamente que no ha realizado barridos de benchmarks, barridos de contexto ni mediciones de perplejidad.
 
-En cuanto a rendimiento de inferencia, el autor ha medido la velocidad en un Ryzen AI MAX+ 395 (Strix Halo, gfx1151, ROCm 7.2.4) con el modelo completo en GPU (`-ngl 999`), generación greedy de 128 tokens:
+Los únicos datos de rendimiento publicados son de velocidad de generación, medidos en un Ryzen AI MAX+ 395 (Strix Halo, gfx1151, ROCm 7.2.4) con el modelo completamente en GPU (`-ngl 999`), generación greedy de 128 tokens:
 
-| Variante | Tamaño | Velocidad (tok/s) |
-|---|---|---|
-| STRIX_LEAN (este archivo) | 17,46 GiB | 64,87 |
+| Build | Tamano | tok/s (offload completo) |
+|---|---:|---:|
+| STRIX_LEAN (esta ficha) | 17,46 GiB | 64,87 |
 | COHERENT | 18,48 GiB | 63,30 |
 | Q8_0 | 33,36 GiB | 45,05 |
 | Q8_0-AGENT | 33,90 GiB | 32,54 |
 
+La model card incluye una tabla de velocidad con el campo de generación reportada por el servidor marcado con un guion, pendiente de medición en una máquina inactiva. El autor indica que no publica cifras de offload parcial porque medirían streaming de pesos por CPU, no la ruta ROCm.
+
 ## Requisitos de hardware
 
-- **VRAM estimada**: 17,46 GiB para la carga completa del archivo en memoria unificada (con `-ngl 999 --no-mmap`).
-- **GPU recomendada**: APU AMD Strix Halo con iGPU gfx1151 (Ryzen AI MAX+ 395 o similar), con ROCm 7.2.4 o superior.
-- **Compatibilidad**: no funciona en GPUs NVIDIA ni en hardware AMD anterior a gfx1151; el formato ROCmFP4 es específico del runtime ROCmFPX.
-- **Opciones de despliegue**: llama-server del fork ROCmFPX, con el comando `llama-server -m apodex-1.1-mini-Q4_0_ROCMFP4_STRIX_LEAN.gguf -dev ROCm0 -fa on -ngl 999 -c 8192`.
-- **Latencia**: 64,87 tok/s en el hardware de referencia (Ryzen AI MAX+ 395), lo que equivale a ~15 ms por token.
-- **Alternativas**: no se puede ejecutar con llama.cpp estándar, Ollama ni vLLM sin modificaciones para soportar el formato ROCmFP4.
+- VRAM/memoria unificada: al menos 17,46 GiB solo para los pesos; con overhead de contexto y runtime, se recomienda un mínimo de 20-24 GiB de memoria disponible. Para contexto completo de 262.144 tokens, el KV cache de un modelo de 40 capas exige bastante más, aunque la atención lineal reduce su crecimiento frente a un transformer denso equivalente.
+- GPU objetivo: AMD Ryzen AI MAX+ 395 (Strix Halo, gfx1151). El formato `Q4_0_ROCMFP4_STRIX_LEAN` está diseñado para esta arquitectura y su receta de calidad de K/V.
+- GPU NVIDIA: no compatible de forma nativa; el formato de tensor no existe en llama.cpp estándar ni en las herramientas convencionales del ecosistema CUDA.
+- GPU de consumo: no cabe en GPUs de 8, 12 o 16 GB. En 24 GB (RTX 3090/4090) no se puede usar por incompatibilidad de formato, no por tamaño.
+- Despliegue: exclusivamente mediante el fork ROCmFPX de llama.cpp (árbol `rocmfpx-dspark-halo`, commit 4eca07e) o el motor Super Roc del mismo autor. Comando de referencia: `llama-server -m apodex-1.1-mini-Q4_0_ROCMFP4_STRIX_LEAN.gguf -dev ROCm0 -fa on -ngl 999 -c 8192`.
+- vLLM, TGI, Ollama y llama.cpp upstream: no soportados.
+- Throughput: 64,87 tok/s en generación greedy de 128 tokens con offload completo en Strix Halo. Latencia de primer token no disponible.
+- Almacenamiento: 18,7 GB de repositorio; se recomienda descarga verificada por sha256.
 
 ## Comparativa con modelos similares
 
-La comparativa se realiza entre las variantes del mismo modelo publicadas por el autor, ya que no se dispone de datos de modelos comparables de otros desarrolladores:
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Apodex-1.1-mini STRIX_LEAN (esta ficha) | 34,66 B totales, 8/256 expertos activos | 262.144 | GGUF ROCmFP4 propietario | Apache 2.0 | Solo ROCmFPX / Super Roc en gfx1151 |
+| Apodex-1.1-mini COHERENT (mismo autor) | 34,66 B totales, 8/256 activos | 262.144 | GGUF ROCmFP4, embedding Q6_K | Apache 2.0 | Solo ROCmFPX; 18,48 GiB, 63,30 tok/s |
+| Apodex-1.1-mini Q8_0 (mismo autor) | 34,66 B totales, 8/256 activos | 262.144 | GGUF ROCmFPX 8 bits | Apache 2.0 | Solo ROCmFPX; 33,36 GiB, 45,05 tok/s |
+| Apodex-1.1-mini base | 34,66 B totales, 8/256 activos | 262.144 | safetensors | Apache 2.0 | Hugging Face; requiere runtime compatible con `qwen3_5_moe` |
 
-| Variante | Tamaño | Velocidad (tok/s) | Característica |
-|---|---|---|---|
-| STRIX_LEAN (este archivo) | 17,46 GiB | 64,87 | 4-bit con embedding Q5_K, cabeza Q6_K |
-| COHERENT | 18,48 GiB | 63,30 | 4-bit con embedding Q6_K, cabeza Q6_K |
-| Q8_0 | 33,36 GiB | 45,05 | 8-bit de alta fidelidad |
-| Q8_0-AGENT | 33,90 GiB | 32,54 | 8-bit con tensores ajustados para tool calling |
-
-En cuanto al modelo base (apodex/Apodex-1.1-mini, 35B), la documentación del fabricante indica que su rendimiento en modo "Agent Team" se sitúa dentro de un punto de un modelo aproximadamente 28 veces mayor, aunque no se especifica el nombre de ese modelo ni se dan cifras concretas.
+No se dispone de datos de benchmarks que permitan comparar rendimiento de calidad frente a modelos de otras familias con parámetros similares. La comparación se limita a las variantes del mismo modelo publicadas por el mismo autor.
 
 ## Limitaciones y advertencias
 
-- **No funciona con llama.cpp estándar**: el formato Q4_0_ROCMFP4_STRIX_LEAN solo existe en el fork ROCmFPX; usar llama.cpp oficial dará error de carga.
-- **Hardware específico**: diseñado exclusivamente para AMD Strix Halo (gfx1151); no se puede ejecutar en GPUs NVIDIA ni AMD anteriores.
-- **Sin MTP (multi-token prediction)**: la cabeza de MTP no se incluye en este archivo; no se puede usar decodificación especulativa.
-- **Sin soporte de visión**: el modelo base es multimodal, pero este GGUF solo contiene el modelo de lenguaje; no hay mmproj.
-- **Sesgos y alucinaciones**: no se ha publicado información sobre sesgos o evaluación de alucinaciones para esta cuantización.
-- **Rendimiento de calidad no verificado**: el autor indica que no ha realizado sweeps de calidad ni de perplexity; la degradación de calidad por cuantización 4-bit no está medida.
-- **Licencia**: Apache 2.0, pero el runtime ROCmFPX es un fork de terceros con sus propios términos de uso (aplican al runtime, no a los pesos).
-- **Uso en producción**: requiere verificación de estabilidad en cargas prolongadas; el autor no ha publicado resultados de latencia bajo estrés.
+- Incompatibilidad de runtime: el archivo no carga en llama.cpp estándar, Ollama, vLLM ni TGI. Requiere el fork ROCmFPX, un proyecto de terceros con sus propios términos de uso.
+- Dependencia de hardware: el formato está optimizado para gfx1151 (Strix Halo). No hay garantía de funcionamiento en otras GPUs AMD ni en NVIDIA.
+- Sin visión: aunque el modelo upstream es multimodal, este GGUF es solo texto y no incluye mmproj.
+- Sin MTP: no hay decodificación especulativa disponible, lo que limita el throughput frente a lo que permitiría el modelo base con su cabeza MTP.
+- Sin benchmarks ni perplejidad: no hay evidencia publicada de la degradación de calidad introducida por la cuantización de 4,32 bpw frente al modelo base o frente a la tier Q8_0.
+- Sin medición de contexto largo: no se ha verificado el comportamiento real a 262.144 tokens; las pruebas de velocidad usan 128 tokens de generación y el ejemplo de servidor arranca con `-c 8192`.
+- Idiomas no declarados: se desconoce la cobertura multilingüe real de esta cuantización.
+- Riesgo de alucinación: inherente a los modelos de lenguaje; no hay evaluación publicada específica para este artefacto.
+- Sesgos: no documentados en la información disponible.
+- Tool calling no confirmado en este archivo: para trabajo con herramientas el autor publica una variante Q8_0-AGENT separada.
+- Licencia: Apache 2.0 permite uso comercial de los pesos, pero el runtime ROCmFPX se rige por sus propios términos, que no se detallan en la model card.
+- Madurez: 225 descargas y 0 likes en el momento de la consulta; proyecto de un único autor sin validación independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kingjones777/Apodex-1.1-mini-ROCmFP4-STRIX_LEAN-GGUF
-- Variante COHERENT: https://huggingface.co/kingjones777/Apodex-1.1-mini-ROCmFP4-COHERENT-GGUF
+- Repositorio Hugging Face: https://huggingface.co/kingjones777/Apodex-1.1-mini-ROCmFP4-STRIX_LEAN-GGUF
 - Modelo base: https://huggingface.co/Apodex/Apodex-1.1-mini
+- Variante COHERENT: https://huggingface.co/kingjones777/Apodex-1.1-mini-ROCmFP4-COHERENT-GGUF
+- Variante Q8_0: https://huggingface.co/kingjones777/Apodex-1.1-mini-ROCmFPX-Q8_0-GGUF
+- Variante Q8_0-AGENT: https://huggingface.co/kingjones777/Apodex-1.1-mini-ROCmFPX-Q8_0-AGENT-GGUF
 - Runtime ROCmFPX (fork de llama.cpp): https://github.com/charlie12345/ROCmFPX
-- Blog del fabricante del modelo (Apodex): https://www.explainx.ai/blog/apodex-1-1-agent-team-frontieragent-august-2026
-- Sitio oficial de Apodex: https://www.apodex.ai/
-- Sitio alternativo de Apodex: https://www.apodex.com/
+- Motor Super Roc: https://github.com/kingjones30/superroc

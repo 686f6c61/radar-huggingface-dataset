@@ -2,84 +2,97 @@
 
 ## Resumen
 
-DeepSeek-R1-Distill-Llama-8B-Medical es un ajuste fino (fine-tuning) del modelo DeepSeek-R1-Distill-Llama-8B, que a su vez es un destilado del modelo de razonamiento DeepSeek-R1 sobre la base de Llama 3.1 8B. Lo publica el usuario Rumiii en Hugging Face bajo licencia Apache 2.0. El problema que pretende resolver es la adaptacion del razonamiento de tipo cadena de pensamiento (chain-of-thought) a dominios medicos, presumiblemente mediante un conjunto de datos especializado de preguntas y respuestas clinicas.
+DeepSeek-R1-Distill-Llama-8B-Medical es un ajuste fino del modelo de razonamiento DeepSeek-R1-Distill-Llama-8B, publicado por el usuario Rumiii en Hugging Face. El modelo parte de los pesos BF16 originales de DeepSeek y les incorpora un adaptador LoRA entrenado sobre trazas de razonamiento medico, fusionado posteriormente en los pesos base. El resultado es un modelo de 8.030.261.248 parametros orientado a respuesta de preguntas clinicas con cadenas de razonamiento explicitas.
 
-La relevancia de este modelo es limitada: se trata de un ajuste comunitario con cero descargas y cero likes en el momento de la consulta, y su model card no aporta informacion tecnica sustantiva (solo incluye la licencia y una captura de pantalla). No hay datos publicados sobre el dataset de entrenamiento, el proceso de ajuste, los hiperparametros ni las evaluaciones. Por tanto, cualquier uso en produccion deberia tratarse con extrema cautela y validacion independiente.
+El problema que aborda es la adaptacion de un modelo generalista de razonamiento a un dominio vertical sanitario, manteniendo el patron de "pensar antes de responder" caracteristico de la familia DeepSeek-R1. El modelo genera primero un bloque de razonamiento delimitado por etiquetas think y despues una respuesta final separada. Su relevancia es limitada: se trata de un experimento de investigacion con 184 descargas, sin benchmarks publicados y entrenado sobre un subconjunto de solo 4.849 muestras en una unica T4 de Kaggle.
 
-El modelo hereda la arquitectura transformer decoder-only de Llama 3.1 8B con el entrenamiento de razonamiento destilado de DeepSeek-R1. Al estar basado en DeepSeek-R1-Distill-Llama-8B, se espera que mantenga la capacidad de generar cadenas de razonamiento explicitas antes de responder, aunque el ajuste medico puede haber alterado ese comportamiento sin documentacion al respecto.
+La arquitectura subyacente es la de Llama 8B (transformer denso, no MoE) heredada del destilado de DeepSeek-R1, con licencia Llama 3.1 y pesos en formato safetensors. El ajuste se realizo con QLoRA de Unsloth y no se declaran mejoras de contexto ni de tokenizador respecto al modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (hereda de Llama 3.1 8B via DeepSeek-R1-Distill-Llama-8B) |
-| Parametros totales | 8 mil millones (aproximado, heredado de Llama 3.1 8B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card (la base Llama 3.1 8B soporta 131072 tokens, pero no se confirma que se mantenga tras el ajuste) |
-| Tipos de cuantizacion | no disponible en la model card (la base admite cuantizaciones GGUF, AWQ, GPTQ de la comunidad) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (la model card no especifica; probablemente safetensors, no confirmado) |
+| Arquitectura | Transformer denso (Llama 8B, destilado de DeepSeek-R1) |
+| Parametros totales | 8.030.261.248 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base DeepSeek-R1-Distill-Llama-8B) |
+| Tipos de cuantizacion | no se publican cuantizaciones propias; al ser safetensors BF16 es convertible a GGUF/AWQ/GPTQ con herramientas externas |
+| Idiomas soportados | ingles unicamente (segun model card) |
+| Licencia | llama3.1 |
+| Formato de pesos | safetensors (BF16) |
+| Tamano del repositorio | 16,1 GB |
+| Libreria | transformers |
+| Pipeline | text-generation |
+| Compatibilidad | text-generation-inference, endpoints_compatible |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Llama 3.1 8B: un transformer decoder-only con atencion por grupos (GQA), normalizacion RMSNorm y activacion SwiGLU. Sobre esa base, DeepSeek-R1-Distill-Llama-8B se entreno mediante destilacion del modelo DeepSeek-R1 (671B parametros, MoE), de modo que el modelo de 8B aprende a generar cadenas de razonamiento largas antes de emitir la respuesta final. El ajuste adicional de Rumiii para el dominio medico no esta documentado: se desconoce el volumen de datos, la composicion del dataset, si hubo RLHF, DPO o simplemente SFT supervisado, y si se preservo la capacidad de razonamiento de la base o se sacrifico en favor de respuestas medicas directas.
+El modelo es un transformer denso de 8B parametros que hereda la arquitectura Llama del destilado DeepSeek-R1-Distill-Llama-8B. Sobre esos pesos se entreno un adaptador QLoRA con Unsloth de rango 16, alpha 16, aplicado a todas las capas lineales, con learning rate 1e-4 y scheduler coseno, una sola epoca y batch efectivo de 16, ejecutado en una unica NVIDIA T4 en Kaggle. El adaptador se fusiono posteriormente en los pesos BF16 originales, por lo que el artefacto publicado es un modelo completo, no un adaptador separable.
 
-No hay informacion sobre innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.) ni sobre el proceso de entrenamiento del ajuste medico. La unica informacion disponible es la licencia Apache 2.0 y una imagen en la model card, lo que impide evaluar la calidad o el proposito real del ajuste.
+Los datos de entrenamiento proceden del dataset FreedomIntelligence/Medical-R1-Distill-Data, compuesto por preguntas medicas con trazas de razonamiento y respuestas destiladas de DeepSeek-R1. Se usaron las primeras 5.000 muestras, de las cuales 151 superaban los 6.144 tokens y fueron descartadas (sin truncar ninguna), quedando 4.849 ejemplos efectivos. El formato de entrenamiento intercala un bloque de razonamiento delimitado por etiquetas think seguido de la respuesta final, y la funcion de perdida se calcula unicamente sobre razonamiento y respuesta, no sobre el prompt. No se menciona RLHF ni DPO; el ajuste es puramente supervisado sobre trazas destiladas.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: se espera que herede la capacidad de cadena de pensamiento de DeepSeek-R1-Distill-Llama-8B, aunque no esta confirmado que el ajuste medico la preserve.
-- Dominio medico: el nombre del modelo sugiere especializacion en preguntas y respuestas clinicas, pero no hay documentacion que lo respalde.
-- Soporte de tool calling / function calling: no disponible; no se menciona en la model card.
-- Soporte de agentes y razonamiento multi-paso: no confirmado tras el ajuste.
-- Capacidades multilingues: no disponible; la base Llama 3.1 soporta varios idiomas, pero no se especifica que se mantengan.
-- Capacidades especiales (thinking mode, vision, audio): no disponible.
+- Generacion de texto con razonamiento explicito paso a paso antes de la respuesta final, siguiendo el patron de DeepSeek-R1.
+- Respuesta a preguntas medicas de tipo examen clinico (diagnostico diferencial, microbiologia, patologia) en ingles.
+- Separacion entre cadena de razonamiento y respuesta final mediante el marcador de cierre de razonamiento.
+- Generacion conversacional multi-turno a traves de la plantilla de chat de Llama.
+- Compatible con text-generation-inference y endpoints compatibles con la API de Hugging Face.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso orquestado.
+- No dispone de vision, audio ni otras modalidades.
+- Capacidad multilingue no soportada: entrenado y declarado solo en ingles.
 
 ## Casos de uso
 
-- Asistente de formacion medica: el modelo podria emplearse para generar explicaciones paso a paso de conceptos clinicos, aprovechando el razonamiento destilado de DeepSeek-R1, siempre que se valide la calidad de las respuestas con supervision medica.
-- Preprocesamiento de notas clinicas: uso experimental para resumir o estructurar texto medico, con revision humana obligatoria y sin garantias de precision.
-- Generacion de preguntas de examen tipo MIR: el ajuste podria producir preguntas y respuestas razonadas para estudio, pero requiere validacion por expertos dado que no hay benchmarks publicados.
-- Chatbot de orientacion sanitaria no diagnostica: prototipo de bajo riesgo para informacion general, con avisos claros de que no sustituye a un profesional.
-- Investigacion sobre ajuste fino en dominios especializados: util como punto de partida para estudiar como el fine-tuning afecta a la capacidad de razonamiento de modelos destilados.
-- Evaluacion comparativa de alucinacion en dominio medico: el modelo puede servir como caso de estudio para medir la tasa de alucinacion de ajustes comunitarios sin documentacion.
+- Prototipado de asistentes de formacion medica: el modelo puede generar explicaciones razonadas de casos clinicos en ingles, utiles para materiales docentes o simulaciones de examen, siempre con revision por un profesional.
+- Investigacion sobre destilacion de razonamiento en dominios verticales: sirve como caso de estudio de como un QLoRA pequeno sobre 4.849 muestras modifica el comportamiento de un destilado de R1.
+- Generacion de borradores de resumenes de literatura medica: con temperatura 0,6 y top-p 0,95 puede producir sintesis razonadas de articulos introducidos en el prompt, utiles como punto de partida para revision humana.
+- Evaluacion comparativa de modelos medicos open source: al ser un ajuste reproducible sobre un dataset publico, permite medir el impacto del fine-tuning frente al DeepSeek-R1-Distill-Llama-8B original en tareas tipo MedQA.
+- Sistemas de preguntas y respuestas sobre guias clinicas en ingles: desplegado con vLLM o TGI, puede servir consultas sobre corpus introducidos en contexto, aunque sin garantias de exactitud.
+- Experimentos de alineacion de formato de razonamiento: util para estudiar como se comporta la etiqueta de razonamiento en modelos pequenos y detectar repeticiones o derivas en cadenas largas.
+- Base para posteriores ajustes de dominio: sus pesos fusionados en BF16 sirven como punto de partida para nuevos LoRA sobre subespecialidades o idiomas distintos del ingles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que el modelo es de investigacion y que "no ha sido validado clinicamente ni evaluado con benchmarks". No se dispone de cifras de MMLU, MedQA, HumanEval ni GSM8K para este ajuste.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 16 GB en FP16/BF16 para 8B parametros; unos 5-6 GB en cuantizacion de 4 bits (Q4_K_M), aunque no se confirma que existan cuantizaciones publicadas para este ajuste concreto.
-- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para FP16; RTX 4090 (24 GB) o RTX 3090 (24 GB) para FP16 con margen; RTX 4060 Ti 16 GB o RTX 4070 para cuantizacion 4 bits.
-- Cabe en GPU de consumo: si, en tarjetas con 16 GB o mas en cuantizacion 4 bits; en FP16 requiere 24 GB o mas.
-- Opciones de despliegue: vLLM, TGI, llama.cpp, Ollama y transformers, siempre que los pesos esten en un formato compatible (no confirmado en la model card).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada en BF16: aproximadamente 16 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda 24 GB o mas para contexto largo.
+- VRAM estimada en cuantizacion de 8 bits: en torno a 9-10 GB; en 4 bits (GGUF Q4_K_M o AWQ): aproximadamente 5-6 GB.
+- GPU recomendadas para BF16: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para contextos moderados.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 (24 GB) en BF16 con contexto limitado, y en RTX 3060 12 GB o superiores con cuantizacion de 4 u 8 bits.
+- Opciones de despliegue: transformers (referencia oficial), vLLM y TGI (el modelo declara compatibilidad con text-generation-inference y endpoints compatibles), llama.cpp/Ollama tras conversion a GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El entrenamiento se realizo en una unica T4, lo que sugiere viabilidad en hardware modesto para inferencia cuantizada, pero no se publican medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Rumiii/DeepSeek-R1-Distill-Llama-8B-Medical | ~8B | no disponible | Apache 2.0 | Hugging Face, 0 descargas | Ajuste comunitario sin documentacion |
-| deepseek-ai/DeepSeek-R1-Distill-Llama-8B | ~8B | 131072 (segun model card oficial) | MIT (modelo base) | Hugging Face, ampliamente usado | Modelo oficial con benchmarks publicados |
-| meta-llama/Llama-3.1-8B-Instruct | ~8B | 131072 | Llama 3.1 Community License | Hugging Face, muy usado | Base generalista con evaluaciones oficiales |
-| Qwen/Qwen2.5-7B-Instruct | ~7B | 131072 | Apache 2.0 | Hugging Face, muy usado | Alternativa generalista con benchmarks publicados |
+| Rumiii/DeepSeek-R1-Distill-Llama-8B-Medical | 8,03B | no disponible | Medico (ingles) | llama3.1 | Hugging Face, 184 descargas |
+| deepseek-ai/DeepSeek-R1-Distill-Llama-8B | 8,03B | no disponible en esta ficha | Generalista con razonamiento | llama3.1 | Hugging Face, ampliamente usado |
+| Meta-Llama-3.1-8B-Instruct | 8,03B | 128K | Generalista | llama3.1 | Hugging Face, muy extendido |
+| Modelos medicos open source de 7-8B (p. ej. variantes Meditron o BioMistral) | ~7-8B | variable | Medico | variable (a menudo Apache 2.0 o similar) | Hugging Face |
+
+La comparativa se limita a caracteristicas estructurales: no hay benchmarks publicados de este ajuste que permitan contrastar calidad frente al base o frente a alternativas medicas. El contexto no se declara en la model card, aunque al heredar la arquitectura de Llama 3.1 es previsible que soporte ventanas largas, sin confirmacion oficial.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe datos de entrenamiento, evaluaciones ni limitaciones, lo que impide conocer sesgos o riesgos concretos.
-- Riesgo elevado de alucinacion en dominio medico: sin benchmarks ni validacion clinica, las respuestas pueden ser incorrectas o peligrosas; no debe usarse para diagnostico ni decision clinica.
-- Sesgos desconocidos: al no documentarse el dataset de ajuste, no se pueden identificar sesgos demograficos, culturales o de otro tipo.
-- Limitaciones de contexto e idioma: no confirmadas; el ajuste podria haber reducido la ventana de contexto o el multilingusimo de la base.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni asume responsabilidad; el uso comercial en salud exige validacion regulatoria independiente.
-- Cero traccion en la comunidad: 0 descargas y 0 likes en el momento de la consulta, sin issues ni discusiones que permitan evaluar su calidad.
-- Fecha de creacion futura (2026-11-16) en los metadatos: posible inconsistencia que sugiere que el repositorio podria no ser fiable o estar mal configurado.
+- Modelo de investigacion sin validacion clinica ni benchmarks: puede afirmar hechos medicos incorrectos con seguridad. No debe usarse para diagnostico ni decisiones de tratamiento.
+- Los datos de entrenamiento fueron generados por otro modelo (DeepSeek-R1), por lo que los errores de esas trazas pueden haberse aprendido y reproducirse.
+- Entrenado sobre solo 4.849 muestras en ingles: cobertura limitada de especialidades, enfermedades raras y otros idiomas.
+- Las cadenas de razonamiento largas pueden contener errores o ser repetitivas; requiere verificacion contra fuentes clinicas autorizadas.
+- Licencia Llama 3.1: impone restricciones de uso comercial y obligaciones de atribucion; conviene revisar los terminos antes de cualquier despliegue productivo.
+- Sin soporte documentado de tool calling ni de agentes, lo que limita su integracion en pipelines automatizados complejos.
+- Solo ingles: inutilizable en castellano sin un ajuste adicional.
+- El repositorio tiene 16,1 GB y 184 descargas, con cero likes: madurez y mantenimiento inciertos.
+- No se publican cuantizaciones oficiales; cualquier GGUF o AWQ debe generarse y validarse por cuenta propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Rumiii/DeepSeek-R1-Distill-Llama-8B-Medical
-- Modelo base oficial: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Llama-8B
-- Repositorio DeepSeek-R1: https://github.com/deepseek-ai/DeepSeek-R1
-- Paper DeepSeek-R1: https://arxiv.org/abs/2501.12948
-- Llama 3.1 8B: https://huggingface.co/meta-llama/Llama-3.1-8B
+- Modelo en Hugging Face: https://huggingface.co/Rumiii/DeepSeek-R1-Distill-Llama-8B-Medical
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Llama-8B
+- Dataset de entrenamiento: https://huggingface.co/datasets/FreedomIntelligence/Medical-R1-Distill-Data
+- Imagen de la model card: https://cdn-uploads.huggingface.co/production/uploads/66e00ba55e4fd4bfead4a97c/_1Yvr3rHynnaiBFBe0sjL.png
+- Unsloth (herramienta de entrenamiento): https://github.com/unslothai/unsloth

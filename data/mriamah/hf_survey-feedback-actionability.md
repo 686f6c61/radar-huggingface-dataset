@@ -2,94 +2,109 @@
 
 ## Resumen
 
-`mriamah/hf_survey-feedback-actionability` es un modelo de clasificación de texto obtenido mediante fine-tuning de `distilbert/distilbert-base-uncased`, la variante destilada de BERT publicada por Hugging Face. Lo desarrolla el usuario `mriamah` y su propósito declarado, a partir del nombre, es clasificar feedback de encuestas según su grado de accionabilidad (es decir, determinar si un comentario de encuesta contiene información sobre la que se puede actuar). Se trata de un modelo de nicho, con cero descargas y cero likes en el momento de la consulta, y sin documentación sustantiva en su model card.
+hf_survey-feedback-actionability es un modelo de clasificación de texto obtenido mediante el ajuste fino de DistilBERT-base-uncased, publicado por el usuario mriamah en Hugging Face. Su tarea es binaria: determinar si una respuesta abierta de encuesta contiene retroalimentación accionable (una sugerencia, petición o mejora concreta) o no accionable (opinión general, elogio o experiencia personal sin propuesta de mejora). Se enmarca en el ámbito del análisis de negocio y la gestión de feedback cualitativo.
 
-Técnicamente es un transformer encoder de tipo DistilBERT con 66.955.010 parámetros, entrenado para clasificación de secuencias. El repositorio ocupa 0,3 GB y los pesos están en formato safetensors, lo que permite cargarlo directamente con la librería `transformers` y desplegarlo con Text Embeddings Inference (el tag `text-embeddings-inference` y `endpoints_compatible` aparece en los metadatos).
+El modelo emplea la arquitectura DistilBERT, una versión destilada de BERT con 6 capas y 66.955.010 parámetros, lo que lo sitúa en la categoría de modelos ligeros y aptos para inferencia en CPU. La longitud de contexto heredada del modelo base es de 512 tokens, suficiente para respuestas de encuesta individuales.
 
-Su relevancia es limitada y muy específica: puede servir como punto de partida o referencia para tareas de triaje de feedback textual en encuestas, pero la ausencia de datos sobre el conjunto de entrenamiento, la evaluación perfecta declarada (accuracy 1.0 con solo 10 pasos de entrenamiento) y la falta de benchmarks publicados aconsejan tratarlo con cautela antes de cualquier uso en producción.
+Su relevancia actual es limitada y de carácter demostrativo: el autor lo presenta explícitamente como una prueba de concepto experimental y educativa, entrenada sobre un conjunto sintético de solo 100 respuestas. No debe confundirse con un sistema listo para producción; su interés radica en ilustrar un flujo de trabajo de NLP aplicado al análisis de encuestas con recursos mínimos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DistilBERT, destilado de BERT) |
+| Arquitectura | Transformer encoder (DistilBERT, destilado de BERT-base) |
 | Parametros totales | 66.955.010 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (DistilBERT-base admite hasta 512 tokens de entrada) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en fp32; compatible con cuantizacion via herramientas externas) |
-| Idiomas soportados | no disponible (el modelo base es `uncased` en ingles) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (heredada de distilbert-base-uncased; no confirmada en la model card) |
+| Tipos de cuantizacion | no disponible (compatible con cuantización estándar de transformers, pero no documentada por el autor) |
+| Idiomas soportados | no disponible (el modelo base es uncased en inglés; la model card no declara idiomas) |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de `distilbert-base-uncased`, un transformer encoder de 6 capas y 66 millones de parámetros obtenido por destilación de conocimiento de BERT-base. La tarea es clasificación de texto (`text-classification`), con una cabeza de clasificación sobre el token `[CLS]`. El vocabulario y el tokenizador son los del modelo base, en inglés y sin distinción de mayúsculas.
+El modelo parte de distilbert-base-uncased, un encoder transformer de 6 capas y 66 millones de parámetros obtenido por destilación de BERT-base. Sobre él se aplica una cabeza de clasificación de secuencias con dos etiquetas (0 = non_actionable, 1 = actionable). El ajuste fino se realizó con la librería Hugging Face Transformers, optimizador AdamW fused con betas (0.9, 0.999) y epsilon 1e-08, learning rate de 0.0001, scheduler lineal, batch size de 32 en entrenamiento y evaluación, semilla 42 y 10 épocas.
 
-Los hiperparámetros declarados en la model card son: learning rate 1e-4, batch size 32 (entrenamiento y evaluación), semilla 42, optimizador AdamW con betas (0.9, 0.999) y epsilon 1e-8, scheduler lineal y 10 épocas. El detalle más llamativo es que el entrenamiento registra únicamente 10 pasos totales (un paso por época), lo que implica un conjunto de entrenamiento extremadamente pequeño (del orden de decenas de ejemplos con batch 32). No se especifica el dataset utilizado ("None dataset" en la model card), ni la composición, ni si hubo validación cruzada, aumento de datos o técnicas de regularización adicionales. Las versiones de framework reportadas son Transformers 5.22.1, PyTorch 2.14.1+cpu, Datasets 4.8.5 y Tokenizers 0.23.3.
+Los datos de entrenamiento consisten en un conjunto sintético de 100 respuestas de encuesta creadas por el autor, divididas en 80 para entrenamiento (80 %) y 20 para evaluación (20 %). Los ejemplos se diseñaron para representar feedback abierto típico de eventos de desarrollo profesional, conferencias, educación superior y organizaciones sin ánimo de lucro. No se documenta el uso de RLHF, DPO ni técnicas de alineación adicionales; tampoco se especifica el número de tokens de entrenamiento más allá del tamaño del dataset.
+
+No se describen innovaciones técnicas destacables: se trata de un ajuste fino convencional de un modelo encoder pequeño sobre un dataset mínimo. El autor no menciona decodificación especulativa, atención lineal ni mecanismos híbridos.
 
 ## Capacidades
 
-- Clasificación de texto: asigna una etiqueta a un texto de entrada, presumiblemente relacionada con la accionabilidad del feedback de encuestas.
-- Procesamiento de secuencias cortas y medianas: hereda la ventana de entrada de DistilBERT (hasta 512 tokens), adecuada para comentarios de encuesta.
-- Inferencia eficiente en CPU: al ser un modelo de 66 M de parámetros, puede ejecutarse sin GPU con latencia baja.
-- Integración con el ecosistema `transformers` y con Text Embeddings Inference para despliegue como endpoint.
-- No dispone de generación de texto, razonamiento multi-paso, tool calling, capacidades de agente, visión, audio ni modo de razonamiento extendido.
-- Capacidades multilingües: no declaradas; el modelo base está entrenado principalmente en inglés.
+- Clasificación binaria de texto: distingue entre retroalimentación accionable y no accionable en respuestas abiertas de encuesta.
+- Procesamiento de respuestas individuales o por lotes (batch analysis workflow), según indica la model card.
+- Etiquetado con puntuaciones de confianza por clase, aunque el autor advierte que no garantizan corrección.
+- Ámbito temático orientado a feedback de eventos, conferencias, educación superior y organizaciones sin ánimo de lucro.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- No dispone de modo de razonamiento (thinking mode), visión ni audio.
+- Capacidades multilingües no documentadas; el modelo base es uncased en inglés.
 
 ## Casos de uso
 
-- Triaje de feedback de encuestas: clasificar comentarios abiertos de NPS o CSAT para separar los que contienen una petición o queja concreta (accionable) de los que son genéricos, y enrutar los primeros a los equipos correspondientes.
-- Priorización de tickets de soporte: usar la etiqueta de accionabilidad como señal adicional para ordenar la cola de atención al cliente, combinándola con reglas de negocio.
-- Enrutamiento por categoría en pipelines de voz del cliente: integrar el clasificador como primer paso de un pipeline que después aplica análisis de sentimiento o extracción de entidades sobre los comentarios marcados como accionables.
-- Filtrado de ruido en paneles de analítica: descartar automáticamente comentarios no accionables antes de agregarlos en informes, reduciendo el volumen que revisa manualmente el equipo de investigación de usuarios.
-- Etiquetado asistido para anotación humana: preetiquetar grandes volúmenes de feedback para que los anotadores solo revisen y corrijan, acelerando la construcción de datasets supervisados.
-- Prototipado rápido en CPU: servir el modelo en una instancia sin GPU o en local para validar la viabilidad de una funcionalidad de clasificación antes de invertir en un modelo mayor o en datos etiquetados propios.
+- Triaje de encuestas de eventos: clasificar por lotes las respuestas abiertas de asistentes a conferencias para separar las que contienen sugerencias concretas de las que solo expresan satisfacción, facilitando la revisión humana posterior.
+- Priorización de feedback en educación superior: identificar entre las evaluaciones de curso las respuestas que proponen mejoras específicas (por ejemplo, cambiar el formato de evaluación) frente a opiniones generales.
+- Análisis exploratorio en organizaciones sin ánimo de lucro: filtrar comentarios de voluntarios y beneficiarios para localizar peticiones de cambio operativo antes de una reunión de planificación.
+- Prototipado de pipelines de NLP: servir como componente de demostración en proyectos de aprendizaje o portafolio que ilustren clasificación de texto con Transformers y Hugging Face.
+- Enrutamiento preliminar de feedback: como primer filtro de bajo coste en CPU que derive las respuestas potencialmente accionables a un revisor humano o a un modelo mayor, dado su reducido tamaño (67 M de parámetros).
+- Etiquetado asistido para construir datasets: usar las predicciones como sugerencias iniciales que un anotador humano corrige, acelerando la creación de corpus etiquetados de feedback accionable.
+- Filtrado en cuadros de mando de experiencia de cliente: marcar automáticamente comentarios con peticiones concretas para alimentar informes de mejora continua, siempre con validación humana.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen exclusivamente de la model card del autor. El `model-index` no contiene resultados; la tabla de entrenamiento reporta métricas sobre el conjunto de validación:
+El model-index oficial del autor no contiene resultados (`results: []`). La model card sí reporta métricas de entrenamiento y evaluación sobre el split sintético:
 
-| Metrica | Valor |
-|---|---|
-| Loss (evaluacion final, epoca 10) | 0.0075 |
-| Accuracy (evaluacion final) | 1.0 |
-| Loss de entrenamiento (epoca 10) | 0.0065 |
+| Epoca | Paso | Perdida de entrenamiento | Perdida de validacion | Precision |
+|:---:|:---:|:---:|:---:|:---:|
+| 1 | 3 | 0.0429 | 0.0409 | 1.0 |
+| 2 | 6 | 0.0171 | 0.0176 | 1.0 |
+| 3 | 9 | 0.0080 | 0.0084 | 1.0 |
+| 4 | 12 | 0.0045 | 0.0058 | 1.0 |
+| 5 | 15 | 0.0031 | 0.0054 | 1.0 |
+| 6 | 18 | 0.0022 | 0.0060 | 1.0 |
+| 7 | 21 | 0.0018 | 0.0066 | 1.0 |
+| 8 | 24 | 0.0016 | 0.0070 | 1.0 |
+| 9 | 27 | 0.0015 | 0.0072 | 1.0 |
+| 10 | 30 | 0.0015 | 0.0072 | 1.0 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, GLUE, etc.) en la información disponible. La accuracy de 1.0 debe interpretarse con cautela: con 10 pasos de entrenamiento y un conjunto de validación presumiblemente muy pequeño, la métrica no es representativa del rendimiento en datos reales.
+La precisión de evaluación reportada es 1.0 (100 %) sobre 20 ejemplos sintéticos, con una pérdida de validación mínima de 0.0054 en la época 5. El propio autor advierte que estos resultados reflejan únicamente el conjunto sintético pequeño y no deben interpretarse como rendimiento esperado en datos reales. No se han publicado resultados en benchmarks estándar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,3 GB en fp32 (66 M de parámetros); menos de 0,2 GB en fp16 o int8.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; funciona sobradamente en tarjetas de gama baja (GTX 1050, T4) e incluso en CPU.
-- Cabe en cualquier GPU de consumo actual y en la mayoría de sistemas embebidos con suficiente RAM.
-- Opciones de despliegue: `transformers` (PyTorch), Text Embeddings Inference (tag `text-embeddings-inference`), ONNX Runtime tras conversión, y contenedores de inferencia compatibles con endpoints (`endpoints_compatible`).
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera latencia de milisegundos por petición en CPU y throughput alto en GPU, pero no hay cifras oficiales.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (67 M de parámetros, aproximadamente 268 MB de pesos) y alrededor de 70 MB en cuantización int8; el modelo completo con repositorio ocupa 1.1 GB.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; funciona sin problema en GTX 1650, RTX 3060, RTX 4090, A100 o H100, aunque el hardware dedicado es innecesario.
+- Cabe holgadamente en GPU de consumo e incluso en CPU; el pipeline de Hugging Face lo ejecuta en CPU con latencia de milisegundos por muestra.
+- Opciones de despliegue: transformers con pipeline de text-classification, Text Embeddings Inference (el tag endpoints_compatible lo indica), y exportación a ONNX; no se documenta soporte GGUF ni Ollama, aunque la conversión a llama.cpp sería posible por su tamaño.
+- Latencia y throughput estimados: no disponibles de forma oficial; por su tamaño, se espera un throughput alto en lote sobre CPU y GPU, pero el autor no publica cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `mriamah/hf_survey-feedback-actionability` | 66,9 M | hasta 512 tokens (heredado) | Clasificacion de accionabilidad de feedback | apache-2.0 | Hugging Face |
-| `distilbert/distilbert-base-uncased` | 66,9 M | 512 tokens | Modelo base (MLM, sin cabeza de clasificacion) | apache-2.0 | Hugging Face |
-| `distilbert-base-uncased-finetuned-sst-2-english` | 67 M | 512 tokens | Analisis de sentimiento (clasificacion binaria) | apache-2.0 | Hugging Face |
-| `cardiffnlp/twitter-roberta-base-sentiment-latest` | 125 M | 512 tokens | Analisis de sentimiento en tres clases | apache-2.0 | Hugging Face |
+| hf_survey-feedback-actionability | 66,9 M | 512 tokens | Clasificación binaria de feedback accionable | apache-2.0 | Hugging Face |
+| distilbert-base-uncased-finetuned-sst-2-english | 67 M | 512 tokens | Análisis de sentimiento (positivo/negativo) | apache-2.0 | Hugging Face |
+| bert-base-uncased | 110 M | 512 tokens | Modelo base, requiere ajuste | apache-2.0 | Hugging Face |
+| roberta-base | 125 M | 512 tokens | Modelo base, requiere ajuste | mit | Hugging Face |
 
-La comparación con alternativas es aproximada: no existen benchmarks públicos de este modelo frente a otros clasificadores de feedback, por lo que la elección entre ellos debe basarse en validación sobre datos propios.
+La comparación con alternativas de la misma categoría (encoders pequeños para clasificación de texto) muestra que este modelo es el más ligero y especializado, pero también el menos validado: mientras que los modelos de sentimiento ampliamente usados se entrenan sobre decenas de miles de ejemplos, este lo hace sobre 100 muestras sintéticas. No se dispone de datos de rendimiento comparativo en benchmarks estándar para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Conjunto de entrenamiento no documentado: la model card indica "None dataset" y no se especifica el número de ejemplos, la distribución de clases ni el origen de los datos.
-- Riesgo elevado de sobreajuste: 10 pasos de entrenamiento y accuracy 1.0 en validación sugieren un conjunto de datos muy pequeño; el rendimiento en producción probablemente será muy inferior.
-- Sin información sobre sesgos: no hay evaluación de sesgos demográficos, lingüísticos ni de dominio.
-- Riesgo de alucinación no aplicable (no genera texto), pero sí de clasificaciones erróneas por falta de generalización.
-- Idioma: el modelo base es inglés `uncased`; no se declara soporte para castellano ni otros idiomas, por lo que su uso en feedback en español no está validado.
-- Sin benchmarks publicados ni métricas más allá de la accuracy de validación; no hay matriz de confusión ni F1 por clase.
-- Licencia apache-2.0: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte.
-- Para producción se recomienda reentrenar o validar con un conjunto de datos propio representativo antes de desplegar.
+- Dataset de entrenamiento sintético y muy pequeño: 100 respuestas en total, 80 para entrenamiento y 20 para evaluación; no representa la diversidad de lenguaje, estilos ni temas de encuestas reales.
+- Generalización no demostrada: la precisión del 100 % se obtuvo sobre el mismo conjunto sintético; el autor advierte explícitamente que no establece el rendimiento en datos reales.
+- Sensibilidad al contexto: algunas respuestas requieren información adicional para decidir si son accionables.
+- Subjetividad de la etiqueta: la frontera entre accionable y no accionable depende de los objetivos de cada organización.
+- Revisión humana obligatoria: las predicciones deben tratarse como clasificaciones preliminares, no como decisiones finales.
+- Las puntuaciones de confianza no garantizan corrección.
+- Sesgos conocidos: no documentados por el autor; al entrenar sobre datos sintéticos, es probable que herede sesgos del modelo base y del diseño del dataset, pero no se cuantifican.
+- Riesgo de alucinación: no aplica en sentido generativo, pero sí existe riesgo de clasificaciones erróneas con alta confianza.
+- Idiomas: no se declaran idiomas soportados; el modelo base es uncased en inglés, por lo que el uso en castellano no está validado.
+- Licencia apache-2.0: permite uso comercial, pero el autor lo presenta como prueba de concepto experimental y no como sistema listo para producción.
+- No debe emplearse para sustituir el juicio humano ni como sistema de decisión en producción sin validación previa sobre datos reales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mriamah/hf_survey-feedback-actionability
-- Modelo base: https://huggingface.co/distilbert/distilbert-base-uncased
-- Documentación de DistilBERT en Transformers: https://huggingface.co/docs/transformers/model_doc/distilbert
-- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference
+- Dataset asociado: https://huggingface.co/datasets/mriamah/survey-feedback-actionability
+- Modelo base DistilBERT: https://huggingface.co/distilbert/distilbert-base-uncased
+- Documentación de Transformers: https://huggingface.co/docs/transformers

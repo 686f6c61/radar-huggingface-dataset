@@ -2,70 +2,98 @@
 
 ## Resumen
 
-El modelo **OSINT Stylometry Model** es un encoder de texto basado en la arquitectura **Sentence-BERT (Siamese Network)**, desarrollado por el autor AtesiT, que transforma cualquier texto (publicaciones, comentarios, mensajes de chat, respuestas en foros) en un vector numérico compacto denominado «huella estilística» (stylistic fingerprint). La idea central es que dos textos escritos por la misma persona presentan una alta similitud coseno entre sus vectores, incluso si tratan temas completamente distintos, mientras que textos de autores diferentes quedan separados en el espacio vectorial, aunque compartan temática.
+El modelo `AtesiT/osint-stylometry-model` es un encoder basado en la arquitectura Sentence-BERT (red siamesa) desarrollado por el usuario AtesiT, orientado a la atribución de autoría de textos mediante estilometría. Su función no es generar texto ni responder preguntas, sino transformar cualquier fragmento de texto (publicación, comentario, mensaje de chat, intervención en un foro) en un vector denso que representa el "estilo" o idiolecto del autor, de modo que dos textos del mismo individuo presenten alta similitud coseno aunque traten temas completamente distintos.
 
-El modelo está específicamente entrenado para **ignorar el contenido** y centrarse en la forma: hábitos de puntuación, erratas características, jerga recurrente, patrones de uso de emojis, mezcla de idiomas (ruso e inglés, con transliteración y leetspeak) y longitud típica de las frases. Estos rasgos constituyen lo que los psicólogos y forenses denominan **idiolecto**, una marca personal difícil de ocultar o falsificar a largo plazo. Con 22,7 millones de parámetros y un tamaño de repositorio de 0,3 GB, es un modelo ligero orientado a tareas de OSINT, inteligencia de amenazas, atribución de ciberataques y análisis forense digital.
+El modelo está entrenado para ignorar el contenido semántico y centrarse en la forma: hábitos de puntuación, erratas recurrentes, jerga preferida, patrones de uso de emojis, mezcla de idiomas (ruso e inglés, transliteración, leetspeak) y longitud típica de frase. Esto lo hace relevante para tareas de OSINT, threat intelligence, atribución de ciberamenazas y análisis forense, donde el estilo de escritura es un rasgo difícil de ocultar mediante VPN o Tor.
+
+Con 22.713.216 parámetros totales y un repositorio de 8,1 GB (que incluye pesos en safetensors y exportaciones ONNX), la versión actual es la v11.6, actualizada el 8 de octubre de 2026. La model card está redactada en ruso y declara soporte para ruso e inglés, aunque el campo de idiomas de Hugging Face figura como no disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sentence-BERT (Siamese Network) basada en BERT |
+| Arquitectura | Sentence-BERT (red siamesa) sobre encoder BERT |
 | Parametros totales | 22.713.216 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la model card menciona ruso e inglés) |
-| Licencia | no disponible (la model card indica MIT) |
+| Tipos de cuantizacion | no disponible (se distribuyen safetensors y ONNX; no se documentan cuantizaciones GGUF ni int8) |
+| Idiomas soportados | ruso e inglés (segun la model card); el campo de idiomas de Hugging Face figura como no disponible |
+| Licencia | MIT |
 | Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura **Sentence-BERT** (Siamese Network), que consiste en un encoder BERT preentrenado al que se le añade una capa de pooling para obtener una representación vectorial fija de la frase o texto completo. Durante el entrenamiento, se utilizan pares de textos (siameses) para optimizar la similitud coseno entre vectores de textos del mismo autor y minimizarla entre autores distintos. La model card indica que el modelo ha sido «doobtenido» (fine-tuned) específicamente para estilometría, pero no se proporcionan detalles sobre el volumen de datos de entrenamiento, la composición del dataset ni si se emplearon técnicas como RLHF o DPO. Tampoco se especifica el número de tokens de entrenamiento ni la longitud máxima de secuencia soportada.
+El modelo es un encoder transformer de tipo BERT adaptado mediante la arquitectura Sentence-BERT con una red siamesa: dos ramas comparten pesos y producen embeddings que se comparan por similitud coseno. El objetivo de entrenamiento declarado es el aprendizaje contrastivo, de forma que los textos del mismo autor se acerquen en el espacio vectorial y los de autores distintos se alejen, independientemente del tema tratado. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO.
+
+La innovación principal reside en el objetivo de entrenamiento centrado en la forma y no en el contenido: el modelo aprende a representar rasgos de idiolecto como puntuación, erratas, jerga, emojis, mezcla de idiomas y longitud de frase. La model card menciona explícitamente la preparación para inferencia en ONNX sobre CPU en milisegundos, lo que sugiere que se ha optimizado la exportación del grafo para despliegues ligeros sin GPU.
 
 ## Capacidades
 
-- **Atribución de autoría**: dado un texto, genera un embedding que permite comparar con otros textos para determinar si pertenecen al mismo autor.
-- **Detección de cambios de estilo**: al comparar nuevos mensajes con el perfil histórico de un autor, puede señalar desviaciones anómalas que sugieran compromiso de cuenta o suplantación.
-- **Análisis de similitud estilística**: calcula la similitud coseno entre vectores de diferentes textos, permitiendo construir grafos de relaciones entre cuentas anónimas.
-- **Soporte multilingüe parcial**: la model card menciona que el modelo maneja mezclas de ruso e inglés, incluyendo transliteración y leetspeak, aunque no se especifican otros idiomas.
-- **Inferencia eficiente**: al ser un modelo pequeño (22M parámetros), puede ejecutarse en CPU con latencias de milisegundos, y está disponible en formato ONNX para despliegue ligero.
-- **Integración con pipelines de OSINT**: puede usarse como componente en sistemas de inteligencia de fuentes abiertas para priorizar investigaciones.
+- Generación de embeddings de texto orientados a similitud estilística, no a similitud semántica.
+- Atribución de autoría: comparación de un texto anónimo contra un conjunto de perfiles estilísticos conocidos.
+- Detección de cuentas vinculadas: agrupación de publicaciones de distintos canales o foros que podrían pertenecer al mismo autor.
+- Análisis de idiolecto multilingüe con mezcla de ruso e inglés, incluyendo transliteración y leetspeak.
+- Soporte de inferencia en CPU mediante ONNX, con latencias del orden de milisegundos según la model card.
+- Integración con la librería sentence-transformers y con Text Embeddings Inference (endpoints compatibles).
+- No dispone de tool calling, function calling, razonamiento multi-paso ni modo de pensamiento; es un modelo de representación, no un LLM generativo.
+- No soporta visión ni audio.
 
 ## Casos de uso
 
-- **Deanonimización de propietarios de canales de Telegram y cuentas de foros**: un analista OSINT puede comparar los embeddings de publicaciones de diferentes cuentas anónimas para detectar si pertenecen a la misma persona, incluso cuando no hay vínculos técnicos directos (IP, dispositivo, número de teléfono). El modelo permite construir un grafo de conexiones probables y priorizar investigaciones.
-- **Atribución de fugas de datos a grupos específicos (Threat Intelligence)**: cuando aparece un nuevo dump en la dark web, el modelo puede comparar el estilo de los textos que lo acompañan (anuncios de venta, comunicaciones) con una base de perfiles estilísticos de actores ya conocidos, proporcionando una probabilidad de pertenencia a un grupo existente.
-- **Detección de compromiso de cuentas corporativas o de influencers**: al monitorizar continuamente los mensajes publicados en una cuenta y compararlos con el perfil histórico del autor, el modelo actúa como sistema de alerta temprana ante cambios bruscos de estilo que indiquen que la cuenta ha sido hackeada o está siendo utilizada por otra persona.
-- **Verificación de independencia de fuentes anónimas**: en investigaciones con múltiples informantes anónimos, el modelo ayuda a determinar si dos fuentes son realmente personas distintas o si se trata de la misma persona usando varios alias, lo que es crítico para evaluar la fiabilidad de la información.
-- **Análisis forense de mensajes en casos legales**: los equipos de forensia digital pueden usar el modelo para comparar mensajes incautados de diferentes dispositivos o cuentas y establecer si fueron escritos por el mismo individuo, aportando evidencia en procedimientos judiciales.
-- **Monitoreo de reputación y detección de suplantación**: marcas y figuras públicas pueden emplear el modelo para detectar cuentas falsas que imitan su estilo de escritura, comparando los embeddings de publicaciones sospechosas con el perfil auténtico del autor.
+- Desanonimización de canales de Telegram y cuentas de foros: se generan embeddings de los mensajes de cada canal y se comparan entre sí para construir un grafo de similitud que priorice qué cuentas investigar como posibles administradas por la misma persona.
+- Atribución de filtraciones y dumps en ciberinteligencia: se mantiene una base de perfiles estilísticos de actores ya atribuidos y se compara cada nuevo anuncio de venta de datos o acceso contra esa base para obtener una puntuación probabilística de pertenencia a un grupo conocido.
+- Detección de compromiso de cuenta: si el estilo de los mensajes de una cuenta corporativa cambia bruscamente respecto a su perfil histórico, la baja similitud coseno con los embeddings previos puede señalar una suplantación o un acceso no autorizado.
+- Análisis forense de comunicaciones: agrupación de mensajes anónimos recibidos en una investigación para estimar cuántos autores distintos hay detrás y qué mensajes comparten origen.
+- Monitorización de comunidades en dark web: procesamiento por lotes de publicaciones de foros para agrupar hilos y usuarios por estilo, reduciendo el volumen que un analista debe revisar manualmente.
+- Verificación de autoría en contextos académicos o periodísticos: comparación de textos atribuidos a una firma con su corpus previo para detectar ghostwriting o suplantaciones.
+- Enriquecimiento de pipelines de threat intelligence: el modelo actúa como etapa de embeddings dentro de un sistema mayor que indexa y agrupa textos de fuentes abiertas, aprovechando la exportación ONNX para ejecutarse en CPU sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona una sección de «métricas de calidad» (Метрики качества), pero no se ha extraído su contenido en los datos proporcionados. Por tanto, no es posible presentar una tabla comparativa con valores numéricos.
+Resultados declarados por el autor en la model card (no verificados de forma independiente):
+
+| Tarea | Metrica | Valor |
+|---|---|---|
+| Author attribution / stylometry | Accuracy | 0,7567 |
+| Author attribution / stylometry | F1 Score | 0,7727 |
+| Author attribution / stylometry | ROC AUC | 0,9437 |
+
+No se han publicado en la información disponible resultados comparativos con otros modelos en tareas estándar como MMLU, HumanEval o GSM8K, que además no aplican a un modelo de embeddings.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible. Dado el tamaño del modelo (22,7M parámetros), se puede inferir que requiere menos de 1 GB de memoria en FP32, pero no se proporcionan datos oficiales.
-- **GPU recomendadas**: no disponible. El modelo es suficientemente pequeño para ejecutarse en CPU, y su formato ONNX sugiere que está pensado para inferencia en entornos sin GPU.
-- **Compatibilidad con GPU de consumo**: probablemente sí, en cualquier GPU moderna (por ejemplo, RTX 3060 o superior), aunque no hay confirmación oficial.
-- **Opciones de despliegue**: al estar disponible en safetensors y ONNX, puede integrarse con frameworks como Hugging Face Transformers, ONNX Runtime, o herramientas como llama.cpp (si se convierte a GGUF, aunque no se indica). También es compatible con Sentence-Transformers.
-- **Latencia y throughput**: la model card menciona «inferencia a través de ONNX (CPU, milisegundos)», lo que sugiere latencias muy bajas, pero no se aportan cifras concretas.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 para los 22,7 millones de parámetros; el repositorio de 8,1 GB incluye múltiples artefactos (safetensors y ONNX), no solo los pesos del modelo.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060 o superior permite procesar lotes grandes con holgura. En entornos de servidor, una T4 o A10 bastan para despliegues de alto volumen.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 2 GB de VRAM, e incluso en CPU gracias a la exportación ONNX.
+- Opciones de despliegue: sentence-transformers, Text Embeddings Inference (endpoints compatibles), ONNX Runtime en CPU, y contenedores de Hugging Face Endpoints.
+- Latencia y throughput: la model card indica inferencia ONNX en CPU en milisegundos por texto; no se publican cifras concretas de throughput por lote.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. No se puede establecer una comparativa con alternativas de la misma categoría (por ejemplo, otros modelos de estilometría o atribución de autoría) sin datos adicionales.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| AtesiT/osint-stylometry-model | 22,7 M | no disponible | Estilometría y atribución de autoría | MIT | Hugging Face |
+| sentence-transformers/all-MiniLM-L6-v2 | 22,7 M | 256 tokens | Similitud semántica general | Apache 2.0 | Hugging Face |
+| sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 | 118 M | 128 tokens | Similitud semántica multilingüe | Apache 2.0 | Hugging Face |
+| Modelos de atribución de autoría clásicos (n-gramas, Burrows' Delta) | no aplica | no aplica | Estilometría estadística | variable | Implementaciones académicas |
+
+La comparación con all-MiniLM-L6-v2 es pertinente por tamaño idéntico de parámetros, pero el objetivo es distinto: aquel mide similitud semántica y este mide similitud estilística. No se dispone de datos de benchmarks comparativos directos entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Dependencia del idioma**: la model card indica soporte para ruso e inglés, pero no se especifica si funciona correctamente en otros idiomas. Su uso fuera de estos ámbitos podría dar resultados poco fiables.
-- **Riesgo de sesgo**: al estar entrenado en un corpus no documentado, puede presentar sesgos hacia ciertos estilos de escritura o demografías, lo que podría afectar a la precisión en poblaciones no representadas.
-- **Alucinación y falsos positivos**: como cualquier modelo de similitud, puede generar coincidencias falsas entre textos de autores diferentes si sus estilos son muy similares, o no detectar diferencias sutiles.
-- **Restricciones de licencia**: la licencia no está especificada en Hugging Face; la model card muestra un badge MIT, pero no se confirma oficialmente. Se recomienda contactar al autor antes de un uso comercial.
-- **Limitaciones de contexto**: no se conoce la longitud máxima de secuencia que el modelo puede procesar; textos muy largos podrían truncarse o degradar el rendimiento.
-- **Consideraciones éticas**: el uso de estilometría para deanonimización plantea riesgos de privacidad y puede violar normativas de protección de datos. Se debe emplear únicamente en contextos legales y con consentimiento adecuado.
+- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente.
+- El modelo está orientado a ruso e inglés; su rendimiento en castellano u otros idiomas no está documentado y probablemente sea deficiente.
+- No se especifica la longitud máxima de contexto; textos muy largos pueden truncarse y perder señal estilística.
+- Riesgo de falsos positivos en la atribución: autores con estilos similares (mismo registro, misma jerga comunitaria) pueden producir embeddings próximos sin ser la misma persona.
+- La estilometría tiene implicaciones de privacidad y puede entrar en conflicto con normativas de protección de datos; su uso para desanonimizar personas sin base legal es problemático.
+- Aunque la licencia es MIT y permite uso comercial, la responsabilidad ética y legal del uso forense recae en el implementador.
+- La model card está redactada en ruso, lo que puede dificultar la revisión por parte de equipos que no dominen ese idioma.
+- No es un modelo generativo: no puede producir explicaciones ni justificar sus puntuaciones de similitud por sí mismo.
 
 ## Enlaces
 
-- [Hugging Face - AtesiT/osint-stylometry-model](https://huggingface.co/AtesiT/osint-stylometry-model)
+- Modelo en Hugging Face: https://huggingface.co/AtesiT/osint-stylometry-model
+- Documentación de sentence-transformers: https://www.sbert.net/
+- Repositorio de Sentence Transformers: https://github.com/UKPLab/sentence-transformers
+- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference
+- ONNX Runtime: https://onnxruntime.ai/

@@ -2,99 +2,100 @@
 
 ## Resumen
 
-El modelo `pdu-apd-detection-yolo11` es un detector de objetos basado en la arquitectura YOLO11s de Ultralytics, entrenado específicamente para identificar cuatro componentes de equipos de protección individual (EPI) en grabaciones de CCTV de una unidad de perforación de petróleo y gas. Lo desarrolla Akmal Manggala Putra (Grupo 6 PMLD, TRPL Escuela Vocacional UGM) y está publicado en Hugging Face bajo licencia MIT.
+PDU APD Detection — YOLO11s v4 es un modelo de detección de objetos entrenado con Ultralytics YOLO11s para identificar equipos de protección individual (EPI/APD) y trabajadores en grabaciones de CCTV de una plataforma de perforación petrolífera (PDU, Parama Data Unit). Lo desarrolla el usuario akmalmanggala en el marco del proyecto PMLD Kelompok 6, TRPL SV UGM (Universidad Gadjah Mada). Resuelve un problema concreto de seguridad industrial: verificar de forma automatizada el uso de guantes, casco, gafas y calzado, además de detectar manos sin guante, en imágenes de vigilancia.
 
-A diferencia de los modelos YOLO genéricos, este checkpoint se ha especializado en un dominio muy concreto: la detección de casco (`helm`), guantes (`glove`), gafas de seguridad (`kacamata`) y botas de seguridad (`sepatu`) en imágenes reales de una planta PDU. El autor reporta un mAP@50 del 92,60 % sobre un conjunto de test de 73 imágenes puras de PDU con 462 instancias, con una latencia de inferencia de 40–55 ms en CPU y menos de 15 ms en GPU.
+El modelo es una red convolucional de detección de una sola etapa basada en la arquitectura YOLO11s (variante small) preentrenada en COCO y ajustada fina sobre un dataset propio de 6 clases. Detecta 6 clases: `glove`, `helm`, `kacamata`, `sepatu`, `pekerja` y `tangan_tanpa_glove`. El repositorio ocupa 0,1 GB y los pesos se distribuyen en formato `.pt` (PyTorch/Ultralytics).
 
-El modelo resulta relevante para proyectos de seguridad industrial que necesiten un componente de visión por computador ligero, desplegable en tiempo real y con licencia permisiva, aunque su ámbito de aplicación está acotado a un entorno y una cámara concretos.
+Su relevancia es acotada y muy específica: se trata de un modelo de nicho para un dominio industrial concreto, con un dataset pequeño (1.606 imágenes de una única cámara y un único día) y métricas publicadas por el autor. Es útil como referencia de pipeline de detección de EPI con YOLO11, pero no es un modelo de propósito general ni un modelo de lenguaje.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11s (Ultralytics), con backbone congelado en 10 capas ("Surgical Anti-Regression") |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no aplica (modelo de detección de objetos) |
+| Arquitectura | YOLO11s (CNN de detección de una etapa, Ultralytics) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de texto) |
+| Tipos de cuantizacion | no disponible (pesos `.pt`; exportación a ONNX/TensorRT/OpenVINO posible vía Ultralytics, no documentada por el autor) |
+| Idiomas soportados | no aplica (visión); la model card está en indonesio (`id`) |
 | Licencia | MIT |
-| Formato de pesos | `.pt` (PyTorch, checkpoint Ultralytics) |
+| Formato de pesos | `.pt` (PyTorch, Ultralytics) |
+| Resolución de entrada | 800x800 |
+| Clases | 6 (`glove`, `helm`, `kacamata`, `sepatu`, `pekerja`, `tangan_tanpa_glove`) |
+| Versión de Ultralytics | 8.4.174 |
+| Tamaño del repo | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un detector de objetos de una etapa basado en la familia YOLO11 de Ultralytics, en su variante `s`, la más pequeña de la gama estándar. El autor indica que el entrenamiento empleó una estrategia de "Surgical Anti-Regression" con congelación de las 10 primeras capas del backbone, presumiblemente para preservar las representaciones genéricas aprendidas por el modelo base y evitar el olvido catastrófico al adaptarlo al dominio PDU. No se detallan hiperparámetros, número de épocas, resolución de entrenamiento ni función de pérdida más allá de lo que implica el framework Ultralytics.
+El modelo parte de YOLO11s preentrenado en COCO y se ajusta finamente para detección de EPI. YOLO11 es una arquitectura CNN de detección de una sola etapa con un backbone y una cabeza de detección que predicen cajas y clases directamente en una pasada, optimizada para latencia baja. La variante "s" (small) es la segunda más pequeña de la familia, lo que la hace adecuada para despliegue en tiempo real sobre vídeo de vigilancia.
 
-El conjunto de datos es híbrido: combina una referencia pública de EPI de Roboflow con imágenes reales de CCTV de la planta PDU, minería de negativos duros (hard-negative mining) sobre tuberías y mesa rotatoria, y minería específica de gafas. No se especifica el número total de imágenes de entrenamiento ni la composición exacta por clase. Tampoco se documenta si hubo aumentos de datos, balanceo de clases o validación cruzada.
+El entrenamiento se realizó a resolución 800x800 durante 120 épocas (mejor resultado en la época 102, con paciencia de 30), con optimizador AdamW, learning rate 0,001 y scheduler coseno. El dataset procede de una única cámara CCTV y un único día (17-08-2026), con un total de 1.606 imágenes divididas por bloques temporales de 4 minutos con pausas de 30 segundos: 1.119 para entrenamiento, 263 para validación y 224 para test. No se documenta el uso de RLHF, DPO ni técnicas de aumento de datos más allá del pipeline estándar de Ultralytics. El autor publica umbrales de confianza calibrados por clase para maximizar precisión en validación.
 
 ## Capacidades
 
-- Detección de objetos en imágenes y fotogramas de vídeo en cuatro clases: `helm`, `glove`, `kacamata` y `sepatu`.
-- Inferencia en tiempo real: menos de 15 ms por fotograma en GPU y 40–55 ms en CPU según el autor.
-- Integración directa con la librería `ultralytics` mediante `YOLO(model_url)` y `model.predict(...)`.
-- Salida estándar de Ultralytics: cajas delimitadoras (`xyxy`), clase y confianza por detección, con utilidades de visualización y guardado.
-- Uso offline y local, sin dependencia de servicios en la nube.
-- No soporta tool calling, agentes, razonamiento multi-paso, ni capacidades multilingües o multimodales más allá de la visión.
+- Detección de objetos en imágenes y vídeo de CCTV industrial.
+- Detección de 6 clases de EPI y personas: guantes, casco, gafas, calzado, trabajador y mano sin guante.
+- Detección de incumplimientos de seguridad (mano sin guante) como clase propia.
+- Inferencia en tiempo real apta para flujos de vídeo (arquitectura YOLO de una etapa).
+- Exportación a otros formatos (ONNX, TensorRT, OpenVINO) mediante la librería Ultralytics, aunque no documentada por el autor.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades de lenguaje: es un modelo puramente visual.
+- Capacidades multilingües: no aplica.
 
 ## Casos de uso
 
-- Monitorización de cumplimiento de EPI en CCTV industrial: el modelo se ejecuta sobre los fotogramas de las cámaras de la planta PDU y genera alertas cuando un trabajador aparece sin casco, guantes, gafas o botas, aprovechando la latencia inferior a 15 ms en GPU para procesar varios streams en tiempo real.
-- Auditoría de seguridad retrospectiva: procesar grabaciones históricas para cuantificar la tasa de cumplimiento por turno, zona y tipo de EPI, usando la salida estructurada de cajas y clases.
-- Integración en un pipeline de analítica de vídeo con Ultralytics: el checkpoint se carga con `YOLO(url)` y se encadena a un tracker (por ejemplo, ByteTrack) para asociar detecciones a personas y evitar alertas duplicadas.
-- Despliegue en dispositivos de borde: al ser un YOLO11s, el modelo es candidato a ejecutarse en GPUs de consumo o en aceleradores embebidos tras la exportación estándar de Ultralytics (ONNX, TensorRT, OpenVINO), aunque el autor no documenta estas exportaciones.
-- Prototipado rápido de sistemas de seguridad: por su licencia MIT y su tamaño reducido, sirve como base para validar una prueba de concepto de detección de EPI antes de invertir en un dataset propio más amplio.
-- Investigación académica sobre adaptación de dominio: el enfoque de congelación selectiva del backbone y minería de negativos duros puede reutilizarse como referencia metodológica en trabajos de visión aplicada a seguridad laboral.
+- Monitorización de seguridad en plataformas de perforación: el modelo analiza el flujo de CCTV y emite alertas cuando detecta un trabajador sin casco, guantes o calzado, usando los umbrales por clase calibrados por el autor.
+- Auditoría de cumplimiento de EPI: procesar grabaciones históricas para generar informes de cumplimiento por turno o por zona, aprovechando la detección de la clase `pekerja` como referencia de presencia humana.
+- Detección específica de manos sin guante: la clase `tangan_tanpa_glove` permite alertar de manipulación de materiales sin protección en zonas de riesgo.
+- Integración en sistemas de videovigilancia existentes: al ser un modelo YOLO11s ligero (repo de 0,1 GB), puede desplegarse en el borde o en servidores modestos y conectarse a flujos RTSP.
+- Prototipado y transferencia de aprendizaje: sirve como base para reentrenar en otras plantas o con otras cámaras, dado que la licencia MIT permite uso comercial y modificación.
+- Investigación académica en detección de EPI: referencia reproducible de pipeline Ultralytics con métricas por clase y umbrales calibrados.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas sobre un "Master Test Set" de 73 imágenes puras de PDU con 462 instancias:
+Resultados publicados por el autor en la model card (dataset propio, no comparable directamente con benchmarks estándar):
 
-| Métrica | Valor |
-|---|---|
-| mAP@50 (global) | 92,60 % |
-| mAP@50 — `helm` | 99,50 % |
-| mAP@50 — `glove` | 93,10 % |
-| mAP@50 — `sepatu` | 92,50 % |
-| mAP@50 — `kacamata` | 85,40 % |
-| mAP@50–95 | 58,20 % |
-| Precision | 91,60 % |
-| Recall | 91,10 % |
-| Latencia de inferencia | 40–55 ms (CPU) / <15 ms (GPU) |
+| Metrica | Valid | Test |
+|---|---:|---:|
+| mAP50 | 0,8838 | 0,8903 |
+| mAP50-95 | 0,6158 | 0,6189 |
+| Precision | 0,895 | 0,885 |
+| Recall | 0,836 | 0,842 |
 
-No se han publicado comparaciones con otros modelos en la información disponible.
+AP50 por clase (test): `glove` 0,876; `helm` 0,983; `kacamata` 0,751; `sepatu` 0,876; `pekerja` 0,931; `tangan_tanpa_glove` 0,924. AP50-95 por clase (test): 0,544; 0,882; 0,363; 0,553; 0,797; 0,575 respectivamente.
+
+No se han publicado resultados en benchmarks estándar (COCO, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la documentación; por el tamaño de la variante `s` de YOLO11, es previsible que quepa holgadamente en GPUs de consumo, pero el autor no aporta cifras.
-- GPU recomendadas: no especificadas; el autor solo indica que la latencia en GPU es inferior a 15 ms.
-- CPU: el modelo es viable en CPU con latencias de 40–55 ms por imagen según el autor.
-- Despliegue: la librería oficial es `ultralytics`; no se documentan exportaciones a ONNX, TensorRT, OpenVINO, TFLite ni integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un detector de objetos).
-- Throughput: no disponible.
+- VRAM estimada: no disponible de forma explícita; un YOLO11s a 800x800 requiere del orden de pocos GB, pero el autor no publica cifras.
+- GPU recomendadas: no especificadas por el autor. Por el tamaño de la variante "s", es viable en GPU de consumo (RTX 3060/4060 en adelante) y en GPU de datacenter (A100, H100) para alto throughput.
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño reducido del modelo (0,1 GB de repo), aunque no hay confirmación oficial.
+- Opciones de despliegue: Ultralytics (Python), y exportación potencial a ONNX Runtime, TensorRT, OpenVINO o TFLite mediante la librería; no documentado por el autor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Clases | mAP50 (test) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `akmalmanggala/pdu-apd-detection-yolo11` | YOLO11s | no disponible | no aplica | MIT | Hugging Face |
-| YOLO11s (Ultralytics, base) | YOLO11s | no disponible | no aplica | AGPL-3.0 / Enterprise | GitHub, docs Ultralytics |
-| YOLOv8s (Ultralytics) | YOLOv8s | no disponible | no aplica | AGPL-3.0 / Enterprise | GitHub, docs Ultralytics |
+| PDU APD Detection YOLO11s v4 | YOLO11s | 6 (EPI) | 0,8903 | MIT | Hugging Face |
+| YOLO11s (COCO) | YOLO11s | 80 | no disponible aquí | AGPL-3.0 (Ultralytics) | Ultralytics |
+| YOLOv8s (COCO) | YOLOv8s | 80 | no disponible aquí | AGPL-3.0 (Ultralytics) | Ultralytics |
 
-La comparación con los checkpoints base de Ultralytics es pertinente porque este modelo es un fine-tuning de YOLO11s; sin embargo, no se dispone de métricas comparativas publicadas entre este checkpoint y los modelos base en el mismo conjunto de test. No se identifican en la información proporcionada otros detectores de EPI comparables.
+No se dispone de datos de benchmarks de modelos comparables de detección de EPI en la información proporcionada; la comparación con YOLO11s/YOLOv8s COCO es estructural, no de rendimiento en este dominio.
 
 ## Limitaciones y advertencias
 
-- El conjunto de evaluación es muy pequeño (73 imágenes, 462 instancias) y de un único entorno (planta PDU), por lo que las métricas reportadas no garantizan generalización a otras cámaras, iluminaciones o plantas.
-- La clase `kacamata` (gafas) obtiene el rendimiento más bajo (mAP@50 del 85,40 %), lo que sugiere dificultades con objetos pequeños u ocluidos.
-- No se documentan sesgos demográficos, de género, de tono de piel ni de vestimenta; un detector de EPI entrenado con datos limitados puede fallar de forma desigual según el trabajador.
-- Riesgo de falsos positivos y negativos en condiciones de baja visibilidad, lluvia, polvo o cámaras con ángulos no representados en el entrenamiento.
-- No se especifica el número de imágenes de entrenamiento ni la composición por clase, lo que dificulta evaluar el riesgo de sobreajuste.
-- La licencia MIT permite uso comercial, pero el modelo deriva de YOLO11 de Ultralytics, cuya licencia base es AGPL-3.0; conviene revisar la compatibilidad legal antes de un despliegue comercial.
-- No se documentan exportaciones a formatos de despliegue en producción (ONNX, TensorRT, OpenVINO), por lo que el rendimiento fuera de PyTorch/Ultralytics no está verificado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso o validación por terceros.
+- Dataset muy limitado: una sola cámara y un solo día (1.606 imágenes), lo que reduce la generalización a otras cámaras, iluminaciones, ángulos o plantas.
+- Riesgo de sobreajuste al dominio: las métricas altas en test pueden no trasladarse a entornos distintos al de entrenamiento.
+- Clase `kacamata` con rendimiento bajo: AP50-95 de 0,363 en test, la más débil del conjunto.
+- Riesgo de alucinación/falsos positivos y negativos propio de detectores en condiciones de oclusión, mala iluminación o movimiento.
+- Sesgos: no evaluados por el autor; posibles sesgos de representación según los trabajadores y condiciones del único día grabado.
+- Licencia MIT: permite uso comercial y modificación, pero conviene revisar las condiciones de Ultralytics si se usan sus utilidades (algunas versiones de la librería se distribuyen bajo AGPL-3.0).
+- No es un modelo de lenguaje: no admite prompts de texto ni razonamiento; cualquier uso conversacional requeriría un sistema externo.
+- No se documentan requisitos de hardware, cuantizaciones ni latencias, lo que dificulta planificar producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/akmalmanggala/pdu-apd-detection-yolo11
-- Pesos del modelo: https://huggingface.co/akmalmanggala/pdu-apd-detection-yolo11/resolve/main/best_yolo11s_pdu.pt
-- Ultralytics (framework): https://github.com/ultralytics/ultralytics
-- Documentación de Ultralytics: https://docs.ultralytics.com/
+- Ultralytics (librería y documentación): https://github.com/ultralytics/ultralytics
+- Documentación YOLO11: https://docs.ultralytics.com/models/yolo11/

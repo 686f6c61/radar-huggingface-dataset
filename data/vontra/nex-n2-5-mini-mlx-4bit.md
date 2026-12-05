@@ -2,95 +2,103 @@
 
 ## Resumen
 
-El modelo Vontra/Nex-N2.5-mini-MLX-4bit es una conversión comunitaria a MLX 4-bit del modelo Nex-N2.5-mini, desarrollado por Nex-AGI. El objetivo principal es permitir la ejecución local de un sistema multimodal de gran tamaño en Apple Silicon mediante el ecosistema MLX-VLM, evitando la necesidad de GPUs dedicadas. La versión original es un modelo de visión-lenguaje (image-text-to-text) con arquitectura qwen3_5_moe, un mixture-of-experts (MoE) que cuenta con 35.107.181.936 parámetros totales. Esta conversión aplica cuantización afín a 4 bits con tamaño de grupo 64, logrando un promedio de 4.649 bits por peso y un tamaño de repositorio de 20.4 GB.
+Nex-N2.5-mini-MLX-4bit es una conversión comunitaria a 4 bits del checkpoint BF16 Nex-N2.5-mini de Nex-AGI, publicada por el usuario Vontra (conversión atribuida a TensorFold) para su ejecución en Apple Silicon mediante la librería MLX. El modelo original es un modelo de lenguaje y visión de arquitectura `qwen3_5_moe` (mixture-of-experts) que procesa entradas de imagen y texto y genera texto, con un total de 35.107.181.936 parámetros según los tensores safetensors del repositorio. Esta versión cuantizada ocupa 20,4 GB en disco y está pensada para flujos de trabajo locales en Mac con memoria unificada.
 
-El modelo es relevante porque ofrece un punto de acceso práctico a un MoE multimodal de gran escala en hardware local de Apple. La conversión no es un lanzamiento oficial de Nex-AGI, sino un trabajo independiente de Vontra, que verificó un conjunto básico de capacidades (aritmética, llamadas a herramientas, JSON estructurado, visión simple y generación de código) a través de oMLX 0.6.4. La licencia Apache-2.0 permite uso comercial, aunque la falta de evaluaciones exhaustivas obliga a tratar el resultado con cautela en producción.
+La relevancia de esta ficha radica en que se trata de una conversión no oficial: no es un lanzamiento de Nex-AGI, sino una adaptación independiente que aplica cuantización afín de MLX-VLM con pesos de 4 bits y tamaño de grupo 64. El conversor reporta una media de 4,649 bits por peso, ya que los módulos multimodales excluidos por el predicado por defecto del conversor conservan mayor precisión. La model card advierte de que no se ha validado la decodificación MTP (multi-token prediction) y recomienda mantenerla desactivada.
 
-## Especificaciones técnicas
+El contexto de uso es la inferencia local en Apple Silicon mediante oMLX 0.6.4, con parámetros de muestreo recomendados por el proyecto upstream (temperatura 0,7, top_p 0,95, top_k 40). Las pruebas publicadas son verificaciones básicas de aritmética, llamada a herramienta y visión sintética, no una evaluación completa de código, visión o capacidades de agente. La licencia declarada es Apache-2.0, heredada del repositorio upstream.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_5_moe (mixture-of-experts, transformer multimodal) |
-| Parametros totales | 35.107.181.936 (~35.1B) |
+| Arquitectura | qwen3_5_moe (mixture-of-experts, vision-language) |
+| Parametros totales | 35.107.181.936 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX afín 4-bit (group size 64, promedio 4.649 bits/peso; algunos tensores multimodales conservan mayor precisión) |
+| Tipos de cuantizacion | 4 bits afín MLX-VLM, group size 64; media reportada de 4,649 bits por peso; módulos multimodales a mayor precisión |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | MLX safetensors (cuantización MLX-VLM) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura qwen3_5_moe es un transformer basado en mixture-of-experts, en el que una parte de los parámetros se activa dinámicamente según el token de entrada. El modelo resultante es un VLM que combina un codificador de imagen con un modelo de lenguaje, de forma que puede procesar entradas de texto e imágenes simultáneamente. En el checkpoint BF16 original se declaró una capa MTP (multi-token prediction) en la configuración, pero durante la conversión no se encontraron tensores coincidentes; por tanto, esta versión no ofrece decodificación MTP probada y se recomienda mantener MTP desactivado.
+El modelo base emplea la arquitectura `qwen3_5_moe`, una variante de mezcla de expertos orientada a entradas de imagen y texto, tal como indican las etiquetas `mixture-of-experts`, `vision-language` y el pipeline `image-text-to-text`. El checkpoint BF16 inspeccionado declaraba una capa MTP (multi-token prediction), aunque no contenía tensores MTP coincidentes; por ello esta conversión no ofrece decodificación MTP probada y recomienda mantenerla desactivada.
 
-La conversión empleada por Vontra utiliza cuantización afín a 4 bits sobre los pesos del checkpoint BF16, con un tamaño de grupo de 64. El conversor aplica un predicado por defecto que excluye ciertos módulos multimodales de la cuantización, lo que da como resultado un promedio de 4.649 bits por peso. No se dispone de información sobre el dataset de entrenamiento, el número de tokens, la composición de datos ni si se aplicaron procesos de alineación como RLHF o DPO, ya que estos datos no se incluyen en la información proporcionada.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en el modelo original. La conversión aplica cuantización afín de MLX-VLM con pesos de 4 bits y tamaño de grupo 64, dejando sin cuantizar los módulos multimodales excluidos por el predicado por defecto del conversor. El resultado es una media de 4,649 bits por peso, superior a los 4 bits nominales. La model card no documenta innovaciones de entrenamiento adicionales más allá de la propia arquitectura MoE y la capa MTP declarada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en conversaciones.
-- Comprensión de imágenes (image-text-to-text): puede identificar propiedades básicas de una imagen, como se comprobó con una imagen roja sintética.
-- Tool calling / function calling: soporta llamadas a funciones en formato estructurado; se verificó una llamada forzada a un servicio meteorológico con el argumento "París".
-- Emisión de JSON estructurado: un test de JSON estructurado superó la validación.
-- Generación de código: se probaron cuatro solicitudes de código, aunque tres alcanzaron el límite de 4096 tokens.
-- Matemáticas básicas: la prueba 17 × 19 devolvió 323 con la configuración de muestreo recomendada.
-- Capacidad para ejecutarse localmente en Apple Silicon mediante MLX y oMLX.
+- Generación de texto conversacional a partir de entradas de texto e imagen (pipeline `image-text-to-text`).
+- Razonamiento aritmético básico: la comprobación registrada con `reasoning_effort="none"` devolvió correctamente 323 para 17 × 19.
+- Llamada a herramientas (tool calling): se verificó el formato de una llamada forzada a una herramienta meteorológica con argumento "Paris", aunque no se ejecutó la herramienta.
+- Generación de código: cuatro peticiones de código probadas, una finalizada de forma natural y tres alcanzaron el límite de 4096 tokens; los bloques completos se verificaron sintácticamente, no se ejecutaron.
+- Salida estructurada en JSON: la prueba de JSON estructurado pasó.
+- Capacidades de visión: identificación correcta de una imagen sintética roja en la validación básica.
+- Generación de texto largo: una historia finalizó a las 925 palabras, superando el rango solicitado de 700–900.
+- Modo de razonamiento configurable mediante `reasoning_effort` (en las pruebas se usó `"none"` como condición de test, no como recomendación upstream).
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Asistente multimodal en Apple Silicon: el modelo puede ejecutarse localmente en Macs con memoria unificada mediante oMLX, ofreciendo capacidades de visión y texto sin depender de servicios en la nube. Resulta adecuado en entornos donde la privacidad es crítica, ya que todo el procesamiento es local.
-
-- Análisis básico de imágenes: permite extraer información visual (por ejemplo, identificar colores u objetos) y combinarla con razonamiento textual. Puede usarse para tareas de verificación simple de contenido o descripción de capturas de pantalla en aplicaciones de escritorio.
-
-- Agentes con tool calling: al soportar llamadas a funciones, el modelo puede integrarse en sistemas de agentes que necesiten consultar APIs externas, como servicios meteorológicos, bases de datos o repositorios. La prueba de una llamada meteorológica con argumento "París" sugiere que puede formatear correctamente este tipo de peticiones.
-
-- Generación de respuestas estructuradas en JSON: el modelo superó un test de JSON estructurado, por lo que puede emplearse en pipelines que requieran salidas formales para alimentar otros sistemas, como chatbots de empresa o servicios de automatización.
-
-- Soporte de desarrollo de código local: puede asistir en la redacción o revisión de fragmentos de código dentro de un IDE o entorno CLI. Es importante tener en cuenta que las respuestas largas pueden truncarse en 4096 tokens según la configuración utilizada.
-
-- Análisis de documentos con imágenes: al combinar visión y texto, podría utilizarse para describir figuras, esquemas o diagramas dentro de un documento, siempre que la resolución y la calidad de la imagen sean adecuadas.
-
-- Cálculo y razonamiento aritmético: para consultas matemáticas directas puede ayudar en calculadoras conversacionales o asistentes educativos, aunque no hay garantías de precisión en operaciones complejas.
+- Inferencia local en Mac con Apple Silicon: el formato MLX y el tamaño de 20,4 GB permiten cargar el modelo en equipos con memoria unificada amplia y ejecutarlo mediante oMLX, sin depender de GPUs dedicadas ni de servicios en la nube.
+- Asistente conversacional multimodal en escritorio: al aceptar entradas de imagen y texto, puede emplearse para describir capturas, responder preguntas sobre imágenes y mantener diálogos multi-turno, aunque la calidad en contexto largo y multi-turno no está verificada.
+- Prototipado de agentes con tool calling: el formato de llamada a herramientas pasó la verificación, por lo que sirve para experimentar con flujos de agente en local antes de migrar a un despliegue en servidor.
+- Generación de código asistida en entornos de desarrollo locales: las pruebas muestran una velocidad de aproximadamente 103–104 tokens de salida por segundo de tiempo de API, adecuada para autocompletado interactivo, con la salvedad de que la corrección del código no se ha evaluado.
+- Extracción de datos estructurados: la prueba de JSON estructurado superada permite usar el modelo para convertir texto o imágenes en registros JSON en pipelines locales de procesamiento.
+- Tareas de razonamiento y cálculo sencillo: la verificación aritmética correcta lo hace apto para asistentes de cálculo básico y respuestas factuales cortas, siempre con verificación posterior.
+- Evaluación y experimentación con cuantización MoE: útil para investigadores que quieran medir el impacto de la cuantización 4 bits en un MoE de 35 mil millones de parámetros sobre hardware Apple.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor de la conversión solo reporta pruebas de validación básicas realizadas con oMLX 0.6.4 en un Apple Silicon Studio con 256 GiB de memoria unificada: una operación aritmética (17 × 19 = 323), una llamada a herramienta meteorológica forzada con argumento "París", identificación de una imagen roja sintética, un test de JSON estructurado y cuatro solicitudes de código (una terminó naturalmente y tres alcanzaron el límite de 4096 tokens). Estas pruebas no constituyen benchmarks comparativos y no evalúan de forma exhaustiva las capacidades de codificación, visión ni agentes.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que las puntuaciones de benchmarks upstream no son evaluaciones de esta cuantización. Las únicas métricas publicadas son de validación funcional:
+
+| Prueba | Resultado |
+|---|---|
+| Aritmética (17 × 19) | 323 (correcto, con `reasoning_effort="none"`) |
+| Llamada a herramienta forzada (clima, "Paris") | Formato correcto; no ejecutada |
+| Imagen sintética roja | Identificada correctamente |
+| JSON estructurado | Superado |
+| Peticiones de código | 1 de 4 finalizada; 3 alcanzaron el límite de 4096 tokens |
+| Historia de 700–900 palabras | 925 palabras (excede el rango) |
+| Throughput de salida | ~103–104 tokens por segundo de tiempo de API (extremo a extremo, no benchmark controlado) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se ha medido el pico de memoria).
-- GPU recomendadas: Apple Silicon; las pruebas se realizaron en un Mac Studio con 256 GiB de memoria unificada.
-- Compatibilidad con GPU de consumo: no, el modelo se distribuye en formato MLX, orientado exclusivamente a Apple Silicon.
-- Opciones de despliegue: oMLX (versión 0.6.4 probada), MLX-VLM, descarga directa mediante `hf download`.
-- Latencia y throughput: en las pruebas de codificación se observaron aproximadamente 103-104 tokens por segundo, medidos de extremo a extremo a través de la API de oMLX. No es un benchmark controlado de decodificación y el estado de caché no se controló.
+- VRAM/memoria: el repositorio ocupa 20,4 GB en disco; la carga en memoria unificada requiere al menos ese tamaño más overhead de ejecución. La model card no ha medido el pico de memoria por petición ni los límites de ajuste de contexto, por lo que no se reclama ninguna recomendación de nivel de memoria para Mac.
+- Hardware validado: Apple Silicon Studio con 256 GiB de memoria unificada, probado el 9 de septiembre de 2026 con oMLX 0.6.4.
+- GPU dedicadas (A100, H100, RTX 4090): no aplicable, ya que el formato MLX está orientado a Apple Silicon; no se documenta soporte para CUDA.
+- Opciones de despliegue: oMLX (versión probada 0.6.4); la librería declarada es `mlx` y las etiquetas incluyen `mlx-vlm`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: aproximadamente 103–104 tokens de salida por segundo de tiempo de API extremo a extremo, sin control de estado de caché; no es un benchmark de decodificación controlado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Cuantización | Parametros | Formato | Licencia |
-|---|---|---|---|---|
-| nex-agi/Nex-N2.5-mini | BF16 original | 35.1B | Safetensors BF16 | Apache-2.0 |
-| Vontra/Nex-N2.5-mini-MLX-4bit | MLX afín 4-bit | 35.1B | MLX Safetensors | Apache-2.0 |
-| Vontra/Nex-N2.5-mini-MLX-oQ2 | MLX oQ2 (no especificado) | 35.1B | MLX Safetensors | Apache-2.0 |
-| abenzerps/Nex-N2.5-mini-MLX-4bit | MLX 4-bit | 35.1B | MLX Safetensors | Apache-2.0 |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Nex-N2.5-mini-MLX-4bit (esta ficha) | 35.107.181.936 | no disponible | safetensors MLX 4 bits | apache-2.0 | Hugging Face, 219 descargas |
+| Nex-N2.5-mini (BF16, upstream) | no disponible | no disponible | BF16 | apache-2.0 | Hugging Face (nex-agi) |
+| Otras conversiones MLX de la misma familia | no disponible | no disponible | MLX | no disponible | no disponible |
 
-No se dispone de datos comparativos de rendimiento entre estas variantes, ya que no se han publicado resultados de benchmarks en la información disponible.
+No se dispone de datos de benchmarks ni de especificaciones de contexto para establecer una comparación cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- No se ha medido el pico de memoria ni los límites de contexto, por lo que no se pueden ofrecer recomendaciones de memoria mínima.
-- La calidad de visión, el manejo de contextos largos y las conversaciones multi-turno no han sido verificados de forma exhaustiva.
-- En las pruebas de código, tres de cuatro solicitudes alcanzaron el límite de 4096 tokens, lo que indica un posible truncamiento en respuestas largas.
-- La decodificación MTP no está probada y se recomienda mantenerla desactivada.
-- Para la variante oQ2 se observaron bucles de repetición con muestreo greedy, aunque no se confirma este comportamiento en la cuantización 4-bit.
-- Los benchmarks del modelo original Nex-N2.5-mini no son aplicables a esta cuantización.
-- Es una conversión comunitaria independiente, no un lanzamiento oficial de Nex-AGI; por tanto, no hay garantías de soporte ni de actualizaciones.
-- No se dispone de información sobre sesgos, riesgos de alucinación ni restricciones idiomáticas, ya que no se han evaluado.
+- Conversión no oficial: no es un lanzamiento de Nex-AGI; la arquitectura, el entrenamiento y el logotipo original pertenecen a Nex-AGI y a los contribuidores upstream.
+- MTP no validado: el checkpoint BF16 no contenía tensores MTP coincidentes pese a declarar una capa; esta versión no ofrece decodificación MTP probada y debe mantenerse desactivada.
+- Evaluación limitada: las pruebas son verificaciones básicas de aritmética, herramienta, visión sintética y JSON; no constituyen una evaluación completa de código, visión o agentes.
+- Código no ejecutado: los bloques de código se verificaron sintácticamente, no se ejecutaron; la corrección del código y las respuestas incompletas siguen siendo limitaciones.
+- Repetición en decodificación codiciosa: se recomienda evitar greedy decoding, que reprodujo un bucle de repetición en las pruebas.
+- Contexto largo y multi-turno no verificados: la calidad en ventanas largas y conversaciones multi-turno no está validada.
+- Memoria no medida: no se ha medido el pico de memoria por petición ni los límites de ajuste de contexto.
+- Idiomas no documentados: no hay información sobre cobertura lingüística.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible; aplican los riesgos generales de los modelos de lenguaje.
+- Licencia Apache-2.0 heredada del upstream, que permite uso comercial, pero sin garantías por parte del conversor comunitario.
 
 ## Enlaces
 
-- https://huggingface.co/Vontra/Nex-N2.5-mini-MLX-4bit
-- https://huggingface.co/nex-agi/Nex-N2.5-mini
-- https://github.com/nex-agi/Nex-N2.5
-- https://nex-agi.com/
-- https://huggingface.co/Vontra/Nex-N2.5-mini-MLX-oQ2
-- https://huggingface.co/abenzerps/Nex-N2.5-mini-MLX-4bit
-- https://huggingface.co/Vontra
+- Hugging Face (esta conversión): https://huggingface.co/Vontra/Nex-N2.5-mini-MLX-4bit
+- Modelo base BF16: https://huggingface.co/nex-agi/Nex-N2.5-mini
+- Repositorio upstream Nex-N2.5: https://github.com/nex-agi/Nex-N2.5
+- Sitio de Nex-AGI: https://nex-agi.com/
+- Perfil del conversor TensorFold: https://huggingface.co/TensorFold
+- TensorFold: https://tensorfold.dev

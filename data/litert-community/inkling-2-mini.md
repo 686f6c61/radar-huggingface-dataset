@@ -2,118 +2,106 @@
 
 ## Resumen
 
-Inkling-2-Mini es un modelo multimodal de tipo vision-language desarrollado por Thinking Machines, aquí distribuido por la comunidad litert-community como una conversión al runtime LiteRT-LM de Google para ejecución on-device. El modelo acepta entradas de texto e imagen y emplea una arquitectura de mezcla de expertos (MoE), según las etiquetas del repositorio. Esta conversión concreta está pensada para inferencia local sin depender de servicios en la nube, empaquetada en un único fichero de 27,74 GB en formato int8.
+Inkling-2-Mini es un modelo multimodal de tipo vision-language desarrollado por Thinking Machines, distribuido originalmente en el repositorio `thinkingmachines/Inkling-2-Mini`. La versión aquí descrita es una conversión realizada por la comunidad `litert-community` al formato LiteRT-LM, el runtime de Google para ejecutar modelos de lenguaje en dispositivo (on-device). El modelo acepta entradas de texto e imagen y emplea una arquitectura de mezcla de expertos (MoE), según las etiquetas del repositorio.
 
-La relevancia de esta ficha radica en que documenta una conversión práctica a LiteRT-LM, con datos medidos de rendimiento y memoria sobre hardware Apple M4 Max. El contexto está limitado a 4.096 tokens, y cada imagen consume 256 de ellos. El modelo base es thinkingmachines/Inkling-2-Mini, y esta variante se distribuye bajo licencia Apache 2.0.
+Esta conversión resuelve el problema de desplegar un modelo multimodal en hardware local sin depender de infraestructura en la nube, ofreciendo dos artefactos: uno optimizado para GPU (cuantización mixta int4) de 20,17 GB y otro para CPU (int8) de 27,74 GB. Ambos se ejecutan mediante LiteRT-LM, lo que permite inferencia local en equipos de escritorio con suficiente memoria.
 
-Los datos publicados por el autor incluyen métricas de prefill, decodificación, tiempo hasta el primer token y huella de memoria, además de comprobaciones de fidelidad frente al modelo original. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+La relevancia actual radica en su enfoque on-device con soporte de visión y modo de razonamiento (thinking), aunque con limitaciones notables: una ventana de contexto de solo 4.096 tokens y requisitos de memoria que lo sitúan fuera del alcance de teléfonos móviles convencionales. La licencia Apache 2.0 facilita su uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos), multimodal vision-language; runtime LiteRT-LM |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 4.096 tokens (cada imagen consume 256 tokens) |
-| Tipos de cuantización | int8 (fichero `Inkling-2-Mini_int8.litertlm`) |
+| Arquitectura | Mezcla de expertos (MoE), multimodal vision-language (según etiquetas del repositorio; detalles de capas y configuración no disponibles) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | 4.096 tokens (una imagen consume 256 tokens) |
+| Tipos de cuantizacion | int4 mixta (GPU), int8 (CPU) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | LiteRT-LM (`.litertlm`), conversión cuantizada del modelo base |
+| Formato de pesos | LiteRT-LM (`.litertlm`) |
+| Tamano del repositorio | 47,9 GB |
+| Entrada multimodal | Texto e imagen (resolución interna 640 × 640) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que el modelo base es de tipo MoE y multimodal (vision-language), capaz de recibir texto e imagen. La conversión a LiteRT-LM cuantiza el modelo a int8 y lo empaqueta en un único fichero `.litertlm` de 27,74 GB, ejecutable mediante el runtime LiteRT-LM 0.19.2. El pipeline declarado en Hugging Face es `image-text-to-text`.
+El modelo base es `thinkingmachines/Inkling-2-Mini`, descrito en las etiquetas como una arquitectura MoE (mezcla de expertos) con pipeline `image-text-to-text`, lo que indica un transformer multimodal con codificador de visión integrado. No se dispone de información sobre el número de parámetros totales o activos, la composición del dataset de entrenamiento, el número de tokens procesados ni si se aplicaron técnicas de RLHF o DPO. Tampoco se detallan innovaciones como decodificación especulativa o atención lineal.
 
-No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni innovaciones técnicas del modelo original en la información proporcionada. La conversión conserva el comportamiento del modelo base: las comprobaciones de fidelidad reportadas indican que, en 12 preguntas de texto corto y 3 imágenes, todos los tokens de respuesta quedaron a menos de 1,0 logit del token superior del modelo del autor. El runtime procesa imágenes redimensionándolas a 640 × 640 píxeles sin preservar la relación de aspecto.
+La contribución técnica de esta versión concreta es la conversión a LiteRT-LM con dos perfiles de cuantización: int4 mixta para GPU (WebGPU) e int8 para CPU (XNNPACK). El runtime procesa las imágenes redimensionándolas a 640 × 640 píxeles sin preservar la relación de aspecto, y el modelo expone un modo de razonamiento cuyas trazas se delimitan con etiquetas think entre corchetes. La conversión preserva la fidelidad respecto al modelo original según las pruebas incluidas en la model card.
 
 ## Capacidades
 
-- Generación de texto multimodal: responde a preguntas sobre imágenes adjuntas (pipeline `image-text-to-text`).
-- Modo de razonamiento explícito: las respuestas pueden incluir un bloque de pensamiento delimitado por `[thinking]` y `[/thinking]`, expuesto también como canal `thinking` separado en la API de Python.
-- Conversación multi-turno: se reporta una conversación de 3 turnos con la tercera respuesta correcta.
-- Lectura de texto en imágenes: en una prueba con un recibo de 16 líneas, se recuperaron 14/16 líneas en GPU y 15/16 en CPU.
-- Ejecución on-device en GPU (WebGPU) y CPU (XNNPACK).
-- Capacidades de tool calling, function calling, agentes, matemáticas o código: no disponibles en la información proporcionada.
-- Idiomas soportados: no disponibles.
+- Generación de texto con modo de razonamiento explícito (etiquetas think).
+- Comprensión de imágenes: descripción de escenas, lectura de texto en imágenes (OCR básico verificado con un recibo de 16 líneas) y respuesta a preguntas sobre contenido visual.
+- Conversaciones multi-turno (verificado hasta 3 turnos en las pruebas del autor).
+- Respuesta a preguntas de conocimiento general y tareas de texto corto.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado más allá del modo de pensamiento.
 
 ## Casos de uso
 
-- Descripción y análisis de imágenes en local: el modelo puede describir fotografías y escenas sin enviar datos a la nube, útil en entornos con requisitos de privacidad, usando el backend GPU o CPU de LiteRT-LM.
-- Extracción de información de documentos escaneados: la prueba con un recibo de 16 líneas muestra capacidad de lectura de texto en imagen; adecuado para digitalización de recibos o formularios con imágenes cuadradas de hasta 640 × 640 píxeles.
-- Asistentes conversacionales multi-turno en dispositivos: el modelo mantiene contexto entre turnos dentro de la ventana de 4.096 tokens, con el pensamiento incluido en el cómputo del contexto.
-- Prototipado de aplicaciones vision-language on-device: al ejecutarse con LiteRT-LM en macOS sobre Apple Silicon, sirve para validar pipelines de imagen-texto antes de desplegar en otros entornos.
-- Preguntas y respuestas sobre capturas o fotos en escritorio: con una latencia de prefill de 80,75 tok/s en GPU, es viable para consultas interactivas sobre una imagen y una pregunta corta.
-- Verificación de fidelidad de conversiones cuantizadas: las comprobaciones de logits frente al modelo base permiten usar esta variante como referencia para validar otras conversiones int8 del mismo modelo.
-- Automatización por lotes en CPU: con 40,46 tok/s de prefill y 3,36 tok/s de decodificación en CPU, puede procesar tareas de descripción de imágenes en serie sin GPU.
+- Asistente local de descripción de imágenes: el modelo puede analizar fotografías y generar descripciones detalladas en el dispositivo, útil en aplicaciones de accesibilidad o catalogación de imágenes sin enviar datos a la nube.
+- Extracción de información de documentos escaneados: la capacidad de lectura de texto en imágenes (15 de 16 líneas correctas en un recibo de prueba) permite digitalizar tickets, facturas o formularios en flujos locales.
+- Procesamiento de imágenes con privacidad estricta: al ejecutarse on-device mediante LiteRT-LM, es adecuado para entornos sanitarios, legales o industriales donde las imágenes no pueden salir del equipo.
+- Preguntas y respuestas sobre capturas de pantalla: con 4.096 tokens de contexto y 256 tokens por imagen, puede responder sobre el contenido de una o varias capturas en aplicaciones de soporte técnico.
+- Prototipado de aplicaciones multimodales de escritorio: desarrolladores que necesiten integrar visión y texto en una app local pueden usar los archivos int8 (CPU) o int4 (GPU) con el runtime de Google sin gestionar servidores.
+- Análisis de imágenes en estaciones de trabajo con GPU de consumo alta: el archivo GPU de 20,17 GB cabe en tarjetas con 24 GB o más, permitiendo inferencia visual local a 8,64 tok/s de decodificación.
+- Moderación o anotación asistida de contenido visual: para clasificar y describir lotes pequeños de imágenes en pipelines locales con requisitos de latencia moderados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Se incluyen a continuación las métricas de rendimiento y fidelidad reportadas por el autor de la conversión, medidas en Apple M4 Max (128 GB, macOS 27.0) con LiteRT-LM 0.19.2, prompt de texto de 1.024 tokens y 256 tokens generados, mediana de 3 procesos (2026-11-22):
+Rendimiento medido en un Apple M4 Max (128 GB, macOS 27.0) con LiteRT-LM 0.19.2, prompt de texto de 1.024 tokens y 256 tokens generados, mediana de 3 procesos:
 
-| Backend | Prefill (tok/s) | Decode (tok/s) | Time to first token |
-|---|---:|---:|---:|
-| GPU (WebGPU) | 80,75 | 7,05 | 12,82 s |
-| CPU (XNNPACK, hilos por defecto) | 40,46 | 3,36 | 25,61 s |
+| Archivo | Backend | Prefill (tok/s) | Decodificación (tok/s) | Tiempo hasta primer token | Creación del motor |
+|---|---|---:|---:|---:|---:|
+| GPU (int4 mixta) | GPU (WebGPU) | 84,89 | 8,64 | 12,18 s | 10,528–11,937 s |
+| int8 | GPU (WebGPU) | 84,82 | 7,23 | 12,21 s | 2,442–3,214 s |
+| int8 | CPU (XNNPACK, hilos por defecto) | 40,46 | 3,36 | 25,61 s | 0,445–0,935 s |
 
-| Comprobación | GPU (WebGPU) | CPU |
-|---|---|---|
-| 12 preguntas cortas de texto: respuesta correcta | 12/12 | 12/12 |
-| Las mismas 12: todos los tokens a menos de 1,0 logit del token superior del modelo del autor | 12/12 | 12/12 |
-| 3 imágenes: todos los tokens a menos de 1,0 logit del token superior del modelo del autor | 3/3 | 3/3 |
-| Recibo de 16 líneas: líneas encontradas en la respuesta | 14/16 | 15/16 |
-| Conversación de 3 turnos: tercera respuesta correcta | pass | pass |
+Precisión relativa al modelo original del autor:
 
-| Memoria pico | GPU (WebGPU) | CPU |
-|---|---:|---:|
-| Prompt de texto de 1.024 tokens, 256 tokens de salida | ~11 GB | 9,15 GB |
-| Una imagen y una pregunta corta | 16,54–16,60 GB | 4,76–4,86 GB |
+| Prueba | GPU/int4 en GPU | int8 en GPU | int8 en CPU |
+|---|---|---|---|
+| 12 preguntas cortas de texto: respuesta correcta | 12/12 | 12/12 | 12/12 |
+| Mismos 12: todos los tokens a menos de 1,0 logit del token principal del original | 11/12 | 12/12 | 12/12 |
+| 3 imágenes: todos los tokens a menos de 1,0 logit del original | 3/3 | 3/3 | 3/3 |
+| Recibo con 16 líneas de texto: líneas encontradas en la respuesta | 15/16 | 14/16 | 15/16 |
 
-| Primera ejecución | GPU (WebGPU) | CPU |
-|---|---:|---:|
-| Cachés escritas por los comandos de ejemplo | 25,90 GB | 27,03 GB |
-| Primera ejecución completa, respuesta incluida | 102 s | 224 s |
-| Creación del motor en la primera ejecución de solo texto, escribiendo cachés | 38,18 s | 22,44 s |
-| Creación del motor en ejecuciones posteriores, leyendo cachés | 3,252–3,513 s | 0,445–0,935 s |
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 11 GB en GPU para un prompt de texto de 1.024 tokens con 256 tokens de salida; 16,54–16,60 GB en GPU para una imagen con pregunta corta. En CPU, 9,15 GB y 4,76–4,86 GB respectivamente.
-- Espacio en disco: el fichero pesa 27,74 GB; con las cachés de ambos backends tras la primera ejecución, el total asciende a 80,67 GB.
-- GPU recomendadas: los datos reportados corresponden a Apple M4 Max con 128 GB mediante WebGPU; no se han publicado mediciones en A100, H100 o RTX 4090.
-- GPU de consumo: no se ha verificado su ejecución en GPUs de consumo; el único hardware probado es Apple M4 Max.
-- Móviles: no probado; el fichero supera los 12 GB de memoria de un Galaxy S26, por lo que no cabe en ese dispositivo.
-- Opciones de despliegue: LiteRT-LM 0.19.2 (PyPI) mediante CLI `litert-lm run`, con backend GPU (WebGPU) o CPU (XNNPACK); también API de Python. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: prefill 80,75 tok/s (GPU) y 40,46 tok/s (CPU); decodificación 7,05 tok/s (GPU) y 3,36 tok/s (CPU); tiempo hasta el primer token 12,82 s (GPU) y 25,61 s (CPU) en el benchmark de 1.024 tokens de entrada.
-- Nota: el autor indica que la velocidad sigue en ajuste.
+- VRAM/memoria estimada en inferencia: 16,53–16,54 GB de pico con prompt de texto de 1.024 tokens (archivo GPU en GPU); unos 11 GB con int8 en GPU; 9,15 GB con int8 en CPU. Con una imagen y pregunta corta: 22,60–22,63 GB (GPU/int4 en GPU), 16,54–16,60 GB (int8 en GPU) y 4,76–4,86 GB (int8 en CPU).
+- Espacio en disco: el archivo GPU más sus cachés ocupa 34,46 GB; el int8 más cachés de CPU, 54,77 GB.
+- GPU recomendadas: el archivo GPU de 20,17 GB requiere al menos 24 GB de memoria gráfica para el caso de imagen (pico de 22,6 GB); tarjetas como RTX 4090 (24 GB), RTX 5090, A100 o H100 son adecuadas. El archivo int8 puede ejecutarse en GPU con unos 17 GB de memoria.
+- ¿Cabe en GPU de consumo? Sí, en tarjetas de 24 GB o más para el archivo GPU; el int8 en CPU requiere unos 10 GB de RAM, viable en equipos de escritorio modernos.
+- No cabe en teléfonos: ambos archivos superan los 12 GB de memoria de un Snapdragon Galaxy S26, según el autor.
+- Opciones de despliegue: LiteRT-LM 0.19.2 (probado) y 0.20.0 (mismo resultado en GPU); backends GPU (WebGPU) y CPU (XNNPACK). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks; decodificación de 8,64 tok/s en GPU (int4) y 3,36 tok/s en CPU (int8) sobre M4 Max. La velocidad sigue en ajuste según el autor.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. La tabla siguiente recoge únicamente los datos disponibles de esta conversión; las celdas de alternativas quedan como no disponibles.
-
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Inkling-2-Mini (LiteRT-LM, litert-community) | no disponible (MoE, int8, 27,74 GB) | 4.096 tokens | 7,05 tok/s decode GPU; 3,36 tok/s decode CPU (M4 Max) | Apache 2.0 | Hugging Face, LiteRT-LM |
-| thinkingmachines/Inkling-2-Mini (modelo base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. La información proporcionada no incluye datos de modelos comparables de la misma categoría (vision-language on-device con MoE) ni sus especificaciones, por lo que no es posible establecer una comparación rigurosa sin inventar cifras.
 
 ## Limitaciones y advertencias
 
-- Contexto limitado a 4.096 tokens; superarlo provoca un error `INVALID_ARGUMENT: Input token ids are too long` (por ejemplo, 7.480 >= 4.096). El CLI puede salir con código 0 pese al fallo, por lo que hay que revisar la salida.
-- Cada imagen consume 256 tokens del contexto.
-- Las imágenes se estiran a 640 × 640 píxeles sin preservar la proporción; es necesario rellenarlas a un cuadrado (negro a la derecha y abajo) para evitar distorsión.
-- El pensamiento generado se prefilla de nuevo en la caché KV tras cada respuesta completa y cuenta para el límite de 4.096 tokens; en una conversación de dos turnos por API de Python, el contexto retuvo 605 tokens tras el primer turno, 184 de ellos de pensamiento.
-- En la API de Python de LiteRT-LM 0.19.2, el stream de la respuesta termina solo después de ese prefilling, 3,5–7,4 s después de `<|end_message|>` en CPU y 6,6–8,6 s en GPU.
-- No probado en móviles; no cabe en dispositivos con 12 GB de memoria como un Galaxy S26.
-- No se han publicado datos sobre sesgos, riesgo de alucinación ni idiomas soportados.
-- Licencia Apache 2.0: permite uso comercial, pero deben conservarse los avisos de licencia; verificar las condiciones del modelo base thinkingmachines/Inkling-2-Mini.
-- Rendimiento medido en un único equipo (Apple M4 Max); no hay datos de latencia o throughput en otras GPU.
-- El autor advierte que la velocidad sigue en ajuste; los datos pueden cambiar en versiones posteriores del runtime.
+- Contexto muy limitado: 4.096 tokens en total, de los cuales una imagen consume 256. Los prompts más largos fallan con `RuntimeError: INVALID_ARGUMENT` y, además, el proceso termina con código 0, por lo que el fallo solo se detecta en la salida.
+- Redimensionado forzado de imágenes a 640 × 640 sin preservar proporciones: las imágenes no cuadradas se deforman; es necesario rellenarlas a un cuadrado antes de la inferencia.
+- El archivo GPU no se ha probado en CPU y su velocidad en CPU no está medida; para CPU debe usarse el archivo int8.
+- No probado en teléfonos ni en otros equipos distintos del Apple M4 Max de referencia.
+- Riesgo de alucinación: no cuantificado en la información disponible; el modo de razonamiento puede producir trazas internas que conviene filtrar.
+- Sesgos conocidos: no documentados.
+- Idiomas soportados: no disponibles; no se garantiza cobertura multilingüe.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y la conversión deben citarse según los términos de la licencia; verificar las condiciones del modelo original de Thinking Machines.
+- Fidelidad de cuantización: el archivo GPU/int4 mostró 11/12 coincidencias estrictas con el original en preguntas de texto, frente a 12/12 del int8; para tareas sensibles a la precisión, preferir int8.
+- Latencia alta en CPU (3,36 tok/s) y tiempo hasta el primer token de 25,61 s, poco adecuados para aplicaciones interactivas en tiempo real.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/litert-community/Inkling-2-Mini
-- Fichero de pesos: https://huggingface.co/litert-community/Inkling-2-Mini/blob/main/Inkling-2-Mini_int8.litertlm
+- Repositorio Hugging Face de la conversión: https://huggingface.co/litert-community/Inkling-2-Mini
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
-- Imagen de ejemplo usada en la model card: https://huggingface.co/datasets/huggingface/documentation-images/resolve/main/pipeline-cat-chonk.jpeg
+- Archivo GPU (int4 mixta): https://huggingface.co/litert-community/Inkling-2-Mini/blob/main/Inkling-2-Mini_mixed_int4_gpu.litertlm
+- Archivo CPU (int8): https://huggingface.co/litert-community/Inkling-2-Mini/blob/main/Inkling-2-Mini_int8.litertlm
+- Imagen de ejemplo usada en las pruebas: https://huggingface.co/datasets/huggingface/documentation-images/resolve/main/pipeline-cat-chonk.jpeg

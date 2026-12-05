@@ -2,91 +2,94 @@
 
 ## Resumen
 
-NGARi ngari-ft-distilled-v2 es un modelo de generacion de texto derivado de Qwen/Qwen2.5-1.5B-Instruct, desarrollado por NGARiAI y publicado el 27 de noviembre de 2026 en el marco de su programa "Open Source Friday". Se trata de un segundo pase de destilacion sobre la misma base que su predecesor (v1), con el objetivo declarado de ampliar el corpus de preguntas y respuestas. El artefacto distribuido es un unico fichero GGUF cuantizado en Q4_K_M de 0,99 GB, pensado para despliegue en entornos de borde (edge-ai) y ejecucion local via Ollama.
+ngari-ft-distilled-v2 es un ajuste fino del modelo Qwen2.5-1.5B-Instruct desarrollado por NGARiAI, una iniciativa de IA soberana y edge AI. Se trata de una segunda pasada de destilación sobre la misma base de 1.500 millones de parametros, con el objetivo declarado de ampliar el corpus de preguntas y respuestas. El modelo se distribuye exclusivamente en formato GGUF cuantizado Q4_K_M, con un tamano de 0,99 GB, y esta pensado para despliegue en entornos de borde y en Ollama.
 
-La relevancia de esta ficha no reside en el rendimiento del modelo, sino en su transparencia documental: el autor publica el checkpoint precisamente porque representa una regresion respecto a v1. La puntuacion media en la evaluacion de chat cayo de 0,3766 (v1) a 0,2717 (v2), y la tasa de deteccion de tool calling se desplomo hasta 0,00, es decir, el adaptador dejo de emitir llamadas a herramientas por completo. El propio autor advierte explicitamente que no debe desplegarse para tool calling ni considerarse una mejora sobre v1.
+La relevancia de esta ficha no reside en su rendimiento, sino en su valor como registro de un fallo de entrenamiento. La propia model card documenta que la puntuacion media de evaluacion conversacional cayo de 0,3766 en la version v1 a 0,2717 en esta v2, y que la deteccion de llamadas a herramientas se redujo a 0,00, es decir, el adaptador dejo de emitir tool calls por completo. El autor publica el checkpoint precisamente como evidencia de la regresion, no como un modelo recomendado para produccion.
 
-El modelo conserva la arquitectura y el tamano del Qwen2.5-1.5B-Instruct original (1.543.714.304 parametros), con licencia Apache-2.0 y soporte declarado unicamente para ingles. Su interes tecnico es, por tanto, como evidencia de un fallo de destilacion reproducible: los registros de evaluacion por ejemplo estan publicados junto al checkpoint, lo que permite auditar la regresion.
+El modelo ha quedado marcado como superseded desde el 29 de noviembre de 2026, y el autor redirige a la version vigente, ngari-ft-distilled. Con 220 descargas y cero likes, su interes es fundamentalmente documental para quien investigue procesos de destilacion, evaluacion de adaptadores o el fenomeno de degradacion de capacidades en ajustes finos sobre modelos pequenos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B-Instruct) |
-| Parametros totales | 1.543.714.304 |
+| Parametros totales | 1.543.714.304 (1,54 mil millones) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Q4_K_M (unico fichero publicado) |
+| Tipos de cuantizacion | Q4_K_M (GGUF); no se listan otras variantes |
 | Idiomas soportados | en (ingles) |
-| Licencia | Apache-2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.500 millones de parametros aproximadamente, y aplica sobre el un segundo pase de destilacion (fine-tuning o adaptador, la model card menciona "adapter or full fine-tune" sin concretar cual de las dos variantes se uso en este checkpoint). La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO especificas para esta version; solo indica que el objetivo era ampliar el corpus de QA respecto a v1.
+La arquitectura subyacente es la del modelo base Qwen2.5-1.5B-Instruct, un transformer decoder-only denso de 1,54 mil millones de parametros, sin modificaciones estructurales segun la model card: el autor indica que la base permanece "unmodified except for the adapter or full fine-tune described above". El modelo se ha sometido a una segunda pasada de destilacion sobre el mismo corpus, con la intencion de ampliar el conjunto de datos de QA. Los datos de entrenamiento estan publicados en el repositorio de datasets NGARiAI/ngari-datasets, y la receta de entrenamiento se encuentra en el subdirectorio `training/` del mismo repositorio.
 
-El dato tecnico mas relevante es negativo: la segunda pasada de destilacion degrada las capacidades del modelo base en lugar de mejorarlas. La evaluacion de chat cae de 0,3766 a 0,2717 de media y la deteccion de tool calling pasa a 0,00. El autor publica los registros por ejemplo (`ngari-ft-distilled-v2_chat_eval.json` y `ngari-ft-distilled-v2-q4_K_M_tool_eval.json`) con los nombres de campo originales del evaluador, y afirma que el dataset de entrenamiento esta disponible en `NGARiAI/ngari-datasets` junto con la receta en `training/`. No se documentan innovaciones arquitectonicas propias (atencion lineal, decodificacion especulativa, etc.); el modelo hereda la arquitectura del base sin modificaciones estructurales descritas.
+No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO. La innovacion tecnica destacable no es de arquitectura sino de gobernanza: el autor publica el checkpoint fallido junto con los ficheros de evaluacion por ejemplo (`ngari-ft-distilled-v2_chat_eval.json` y `ngari-ft-distilled-v2-q4_K_M_tool_eval.json`), de modo que la regresion queda trazada con los nombres de campo originales del evaluador. Esta practica de publicar resultados negativos con evidencia reproducible es el rasgo distintivo del proyecto Open Source Saturday.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, heredada del base Qwen2.5-1.5B-Instruct, aunque degradada respecto a v1 segun la evaluacion del autor.
-- Razonamiento basico y respuesta a preguntas de dominio general: capacidad residual del base, sin datos especificos de esta version.
-- Tool calling / function calling: no operativo. La tasa de deteccion registrada es 0,00; el adaptador dejo de emitir llamadas a herramientas.
-- Soporte de agentes y razonamiento multi-paso: no recomendado; el fallo de tool calling invalida este caso de uso.
-- Multilingue: limitado a ingles segun la model card; no se declaran otros idiomas.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Generacion de texto conversacional en ingles, heredada del modelo base Qwen2.5-1.5B-Instruct.
+- Razonamiento basico y respuesta a preguntas, aunque con calidad degradada respecto a la version v1 segun la evaluacion del propio autor.
+- Soporte de tool calling o function calling: tecnicamente presente en la base, pero inoperante en este checkpoint, con una tasa de deteccion de herramientas registrada de 0,00.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma declarada.
+- Sin soporte declarado de vision, audio ni modo de razonamiento extendido (thinking mode).
+- Sin soporte declarado de agentes o razonamiento multi-paso; la degradacion del tool calling hace inviable cualquier flujo agentico.
 
 ## Casos de uso
 
-- Auditoria de regresiones en pipelines de destilacion: el modelo sirve como caso de estudio reproducible para comparar v1 y v2 con los mismos registros de evaluacion publicados, identificando en que punto el adaptador deja de emitir tool calls.
-- Investigacion sobre colapso de capacidades en fine-tuning: util para estudiar como un segundo pase de destilacion sobre un corpus ampliado puede degradar la puntuacion media de chat (de 0,3766 a 0,2717) sin cambios aparentes en la receta.
-- Validacion de metodologias de evaluacion: los ficheros `chat_eval.json` y `tool_eval.json` permiten contrastar el comportamiento de un evaluador concreto frente a un modelo conocido por fallar en tool calling.
-- Pruebas de infraestructura de despliegue GGUF: con 0,99 GB en Q4_K_M, es adecuado para verificar pipelines de carga en Ollama o llama.cpp sin consumir recursos relevantes.
-- Docencia y formacion en IA open source: ejemplo real de publicacion de un checkpoint fallido con su evidencia, util para explicar buenas practicas de documentacion de modelos.
-- Generacion de texto no critica en ingles: unica aplicacion practica plausible del modelo, siempre que no se requiera tool calling ni calidad conversacional alta y se asuma la degradacion respecto a v1.
+- Investigacion de regresiones en ajuste fino: el modelo sirve como caso de estudio reproducible de como una segunda pasada de destilacion puede degradar la puntuacion conversacional (de 0,3766 a 0,2717) y anular por completo la capacidad de emitir tool calls. Apropiado para quien analice estabilidad de adaptadores.
+- Auditoria de pipelines de evaluacion: los ficheros de evaluacion por ejemplo incluidos en el repositorio permiten verificar que las metricas registradas coinciden con las que reporta la model card, util para validar herramientas de evaluacion propias.
+- Docencia sobre publicacion de resultados negativos: el checkpoint ilustra la practica de publicar un modelo fallido con su linaje y su evidencia, en lugar de ocultarlo, como material para cursos de etica y reproducibilidad en IA.
+- Pruebas de infraestructura de despliegue GGUF: con 0,99 GB en Q4_K_M, el modelo es util para validar pipelines de carga en Ollama o llama.cpp sin consumir recursos significativos, siempre que no se espere calidad de salida.
+- Comparacion de linaje de destilaciones: al compartir base con v1 y con la version vigente, permite aislar el efecto de cada pasada de entrenamiento manteniendo constante el modelo base de 1,54 mil millones de parametros.
+- Reproduccion de la receta de entrenamiento: dado que la receta y los datos estan publicados, un investigador puede reentrenar el adaptador y comprobar si reproduce la misma regresion, como test de reproducibilidad.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados por el autor son las evaluaciones internas de chat y tool calling, sin comparacion con tablas externas (MMLU, HumanEval, GSM8K). No se han publicado resultados de benchmarks estandar en la informacion disponible.
+Los unicos datos publicados en la informacion disponible son las metricas internas del autor, no benchmarks estandar de la comunidad:
 
-| Evaluacion | v1 | v2 |
+| Metrica | v1 | v2 (este checkpoint) |
 |---|---|---|
-| Puntuacion media de chat (avg_score) | 0,3766 | 0,2717 |
-| Tasa de deteccion de tool calling | no disponible | 0,00 |
+| Chat eval avg_score | 0,3766 | 0,2717 |
+| Tool detection rate | no disponible | 0,00 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor declara explicitamente que la model card no formula ninguna afirmacion de rendimiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,0-1,5 GB con la cuantizacion Q4_K_M publicada, incluyendo overhead del runtime.
-- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM; tambien es viable en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna (RTX 3050, RTX 4060, GTX 1660, entre otras) e incluso en placas integradas con suficiente memoria compartida.
-- Opciones de despliegue: llama.cpp, Ollama (etiqueta `ollama` en los tags del repo), y cualquier runtime compatible con GGUF. vLLM y TGI no aplican de forma nativa al formato GGUF en este caso.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 1,5-2 GB con la cuantizacion Q4_K_M de 0,99 GB, incluyendo overhead de contexto y runtime.
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM; el modelo cabe holgadamente en GTX 1650, RTX 3050, RTX 4060 y superiores. Tambien puede ejecutarse en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU dedicada moderna e incluso en iGPU con memoria unificada suficiente.
+- Opciones de despliegue: Ollama (etiqueta declarada en los tags), llama.cpp y cualquier runtime compatible con GGUF. No se mencionan vLLM ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tool calling | Licencia | Formato |
+| Modelo | Parametros | Contexto | Tool calling | Licencia | Estado |
 |---|---|---|---|---|---|
-| ngari-ft-distilled-v2 | 1.543.714.304 | no disponible | 0,00 (fallo documentado) | Apache-2.0 | GGUF Q4_K_M |
-| Qwen/Qwen2.5-1.5B-Instruct (base) | ~1.500 millones | no disponible | soportado por el base | Apache-2.0 | safetensors, GGUF |
-| ngari-ft-distilled (v1) | ~1.500 millones | no disponible | no disponible | Apache-2.0 | no disponible |
+| ngari-ft-distilled-v2 | 1,54 mil millones | no disponible | 0,00 (roto) | apache-2.0 | Superseded, no recomendado |
+| ngari-ft-distilled (v1) | 1,54 mil millones | no disponible | no disponible | apache-2.0 | Version vigente segun el autor |
+| Qwen2.5-1.5B-Instruct | 1,54 mil millones | no disponible en la informacion | soportado en el modelo base | apache-2.0 | Modelo base original |
 
-La comparacion directa con otros modelos de 1.500 millones de parametros (Llama 3.2 1B, Gemma 2 2B, Phi-3-mini) no esta disponible en la informacion proporcionada; no se aportan datos de benchmark que permitan situar este checkpoint frente a ellos.
+La comparativa se limita a estos tres modelos porque la informacion proporcionada no incluye datos de benchmarks que permitan situar el modelo frente a alternativas de otros autores. La diferencia practica clave es que el modelo base y la v1 conservan capacidad de tool calling, mientras que esta v2 la ha perdido por completo.
 
 ## Limitaciones y advertencias
 
-- Regresion documentada: la puntuacion media de chat cae de 0,3766 a 0,2717 respecto a v1, y la deteccion de tool calling es 0,00. El autor desaconseja explicitamente su despliegue para tool calling.
-- No es una mejora sobre v1: la model card lo declara "not an upgrade over v1" y "not a general assistant".
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; al ser un modelo pequeno de 1.500 millones de parametros, la fiabilidad factica es limitada por diseno.
-- Idioma: solo ingles declarado; no hay soporte documentado de castellano ni de otros idiomas.
-- Contexto: la longitud de contexto no se especifica en la model card; debe asumirse la del base Qwen2.5-1.5B-Instruct, pero sin confirmacion del autor.
-- Licencia Apache-2.0: permite uso comercial, pero el autor advierte de que el modelo no debe usarse en produccion para las tareas en las que ha fallado.
-- Sesgos: no documentados en la informacion proporcionada.
-- Trazabilidad: el dataset y la receta se publican en `NGARiAI/ngari-datasets` y `training/`, pero no se ha verificado su contenido en esta ficha.
+- Regresion documentada: la puntuacion conversacional cae un 27,9 % respecto a v1 (de 0,3766 a 0,2717) y la deteccion de herramientas se anula (0,00). No debe desplegarse para tool calling bajo ninguna circunstancia.
+- Checkpoint obsoleto: marcado como superseded el 29 de noviembre de 2026 y sin mantenimiento; el autor redirige a ngari-ft-distilled.
+- Idioma: solo ingles declarado; no hay evidencia de calidad en castellano ni en otros idiomas.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible, pero la degradacion general de la evaluacion conversacional sugiere mayor propension a respuestas incorrectas.
+- Sesgos conocidos: no documentados en la informacion proporcionada; se heredarian los del modelo base Qwen2.5-1.5B-Instruct.
+- Licencia: Apache-2.0 permite uso comercial, pero la calidad del checkpoint hace desaconsejable cualquier uso en produccion.
+- Longitud de contexto: no declarada en la model card de este checkpoint; debe consultarse la del modelo base, no confirmada en la informacion disponible.
+- El autor advierte explicitamente de que el modelo no es un asistente general ni una mejora sobre v1.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/NGARiAI/ngari-ft-distilled-v2
+- Version vigente: https://huggingface.co/NGARiAI/ngari-ft-distilled
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
 - Dataset de entrenamiento: https://huggingface.co/datasets/NGARiAI/ngari-datasets
-- Coleccion Open Source Friday: https://huggingface.co/collections/NGARiAI/open-source-friday-6b0a5e2732568212b40439a4
-- Programa y reglas: https://ngari.ai/open-source-friday
+- Coleccion Open Source Saturday: https://huggingface.co/collections/NGARiAI/open-source-saturday-6b0a5e2732568212b40439a4
+- Programa y reglas: https://ngari.ai/open-source-saturday

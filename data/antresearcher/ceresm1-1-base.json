@@ -21,8 +21,8 @@
     "reasoning",
     "chain-of-thought",
     "ru",
-    "base_model:AntResearcher/CeresM1-base",
-    "base_model:finetune:AntResearcher/CeresM1-base",
+    "base_model:CeresGen/CeresM1-base",
+    "base_model:finetune:CeresGen/CeresM1-base",
     "license:mit",
     "region:us"
   ],
@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "CeresGen/CeresM1.1-base",
+  "renamed_at": "2026-12-05T02:26:44.597Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,93 +2,95 @@
 
 ## Resumen
 
-ohara-d28-a1b-stage1 es un checkpoint de preentrenamiento de la primera etapa (stage-1, contexto de 4k) del modelo ohara, un encoder-decoder causal híbrido desarrollado por el usuario joey00072 dentro del proyecto ohara. Se trata de un modelo base, no ajustado por instrucciones, con una arquitectura que combina atención con ventana deslizante (SWA), atención global puenteada por KV, atención token-sparse, residuales mHC, memoria de n-gramas y una capa MoE de 256 expertos con top-8 más un experto compartido. El checkpoint publicado corresponde al paso 4238, con aproximadamente 30.000 millones de tokens procesados (hito del 10 % del entrenamiento previsto).
+ohara-d28-a1b-stage1 es un checkpoint de preentrenamiento (etapa 1, contexto de 4k) del modelo ohara, un encoder-decoder causal hibrido desarrollado por el usuario joey00072. Se trata de un modelo base sin ajuste de instrucciones, pensado como pieza de un pipeline de preentrenamiento propio y no como un asistente listo para usar. Su interes tecnico esta en la combinacion poco habitual de mecanismos: atencion hibrida con sliding window attention (SWA), atencion global puenteada por KV, atencion token-sparse, residuales mHC, memoria de n-gramas y una capa MoE de 256 expertos con top-8 mas un experto compartido.
 
-El modelo cuenta con unos 23.400 millones de parámetros totales y aproximadamente 1.020 millones de parámetros activos por token, lo que lo sitúa en la categoría de MoE de activación muy dispersa: capacidad de almacenamiento grande con coste de cómputo por token relativamente bajo. Utiliza el tokenizador de Qwen3. El repositorio ocupa 47,7 GB en formato safetensors.
+El modelo tiene 23.846.942.486 parametros totales segun los pesos en safetensors, de los cuales aproximadamente 1.02B estan activos por token gracias a la arquitectura MoE. Usa el tokenizador de Qwen3 y se ha entrenado sobre unos 300.000 millones de tokens (299.996.282.880), con una perdida de entrenamiento de 1.6137 nats en el paso 42.385, marcado como hito del 100 por ciento de la etapa 1.
 
-Su relevancia es fundamentalmente de investigación: al ser un checkpoint intermedio de preentrenamiento, permite estudiar la evolución del entrenamiento de arquitecturas híbridas con MoE, reanudar el entrenamiento desde el estado guardado o servir como base para experimentos de ajuste fino. No está pensado para uso en producción directa ni para tareas de instrucción sin un post-entrenamiento adicional.
+Es relevante ahora porque documenta una receta de arquitectura hibrida y MoE de grano muy fino (256 expertos) en un modelo de escala media, con el codigo de entrenamiento publicado en GitHub y el estado de reanudacion disponible. Aun asi, al ser un checkpoint de preentrenamiento con contexto de 4k y sin licencia declarada, su utilidad practica inmediata es limitada y su valor es principalmente de investigacion y reproduccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder causal híbrido (ohara_hybrid): SWA + atención global puenteada por KV + atención token-sparse, residuales mHC, memoria de n-gramas, MoE |
-| Parametros totales | 23.846.942.486 (~23,4B) |
-| Parametros activos | ~1,02B por token |
-| Longitud de contexto | 4096 tokens (stage-1) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Encoder-decoder causal hibrido (ohara_hybrid): SWA + atencion global puenteada por KV + atencion token-sparse, residuales mHC, memoria de n-gramas, MoE top-8 con experto compartido |
+| Parametros totales | 23.846.942.486 |
+| Parametros activos | ~1.02B (MoE, 256 expertos, top-8 + experto compartido) |
+| Longitud de contexto | 4096 tokens (etapa 1) |
+| Tipos de cuantizacion | no disponible (solo safetensors en el repo) |
+| Idiomas soportados | no disponible (tokenizador Qwen3, sin lista declarada) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
 | Tokenizador | Qwen3 |
-| Paso de entrenamiento | 4238 |
-| Tokens procesados | 29.996.089.344 (~30B) |
-| Loss de entrenamiento | 2,1847 nats |
-| Hito | 10 % del entrenamiento |
+| Tokens de entrenamiento | 299.996.282.880 |
+| Paso de entrenamiento | 42.385 |
+| Perdida de entrenamiento | 1.6137 nats |
+| Tamano del repositorio | 213.2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura híbrida causal encoder-decoder etiquetada como `ohara_hybrid`. Combina varias formas de atención: ventana deslizante (SWA) para capturar dependencias locales, atención global puenteada por KV para propagar información a larga distancia sin el coste cuadrático completo, y atención token-sparse para reducir el cómputo en secuencias largas. Incorpora además residuales mHC (multi-head connections) y un mecanismo de memoria de n-gramas, que probablemente permite recuperar patrones de secuencias repetidas de forma eficiente.
+El modelo es un encoder-decoder causal hibrido etiquetado como `ohara_hybrid`. Combina varias formas de atencion: sliding window attention para el contexto local, atencion global puenteada por KV para propagar informacion a larga distancia sin coste cuadratico completo, y atencion token-sparse para reducir el computo en tokens poco relevantes. A esto se suman residuales mHC y un modulo de memoria de n-gramas, que introduce informacion de secuencias repetidas directamente en el calculo. La capa de mezcla de expertos usa 256 expertos con enrutamiento top-8 mas un experto compartido, lo que explica la gran diferencia entre parametros totales (23.4B) y activos (~1.02B).
 
-La capa de mezcla de expertos (MoE) consta de 256 expertos con enrutamiento top-8 más un experto compartido, lo que da lugar a ~1,02B parámetros activos sobre un total de ~23,4B. El checkpoint corresponde al paso 4238 de la primera etapa de preentrenamiento, con 29.996.089.344 tokens procesados y una loss de 2,1847 nats, marcando el hito del 10 % del entrenamiento. No se dispone de información sobre la composición del dataset, el uso de RLHF/DPO ni otras innovaciones de entrenamiento más allá de lo indicado en la model card.
+El entrenamiento corresponde a la etapa 1 de preentrenamiento, con contexto de 4k y unos 300.000 millones de tokens procesados hasta el paso 42.385, con perdida de 1.6137 nats. No se documenta en la informacion disponible la composicion del dataset, ni si hubo fases de RLHF o DPO; al ser un checkpoint base de preentrenamiento, es esperable que no las haya. El autor publica el estado de reanudacion del entrenamiento en un repositorio separado y una ejecucion publica de W&B, lo que facilita la reproducibilidad. El codigo de carga y entrenamiento esta en el repositorio de GitHub `joey00072/ohara`, con un modulo `ohara.pretrain.export.load_hf` para cargar los pesos.
 
 ## Capacidades
 
-- Generación de texto autoregresiva como modelo base de lenguaje causal.
-- Razonamiento y modelado de lenguaje general, limitado por el estado temprano del preentrenamiento (10 % del total).
-- Procesamiento de secuencias de hasta 4096 tokens.
-- Capacidad multilingüe potencial heredada del tokenizador Qwen3, aunque no se documentan idiomas soportados.
-- No dispone de ajuste por instrucciones, por lo que no sigue instrucciones de forma fiable sin post-entrenamiento.
-- No se documenta soporte de tool calling, function calling, agentes ni modos de razonamiento explícito.
-- No se documentan capacidades de visión ni audio.
+- Generacion de texto autoregresiva como modelo base de preentrenamiento, sin ajuste de instrucciones.
+- Razonamiento y codigo solo en la medida en que emergen del preentrenamiento; no hay evaluaciones publicadas que lo confirmen.
+- Soporte de tool calling / function calling: no disponible (modelo base, sin post-entrenamiento).
+- Soporte de agentes y razonamiento multi-paso: no disponible por la misma razon.
+- Capacidades multilingues: no declaradas; el tokenizador Qwen3 cubre varios idiomas, pero no hay lista oficial ni evaluacion.
+- Capacidades especiales: arquitectura con memoria de n-gramas y atencion hibrida, orientada a eficiencia computacional mas que a capacidades de producto.
+- No se menciona vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Investigación sobre arquitecturas híbridas: el checkpoint permite analizar el comportamiento de la combinación SWA + atención global + token-sparse + MoE en un punto intermedio del entrenamiento, comparando curvas de loss y patrones de atención.
-- Reanudación de entrenamiento: gracias al estado guardado en `ohara-d28-a1b-stage1-state`, se puede continuar el preentrenamiento desde el paso 4238 con el mismo dataset y configuración.
-- Ajuste fino experimental: servir como base para probar recetas de post-entrenamiento (SFT, DPO) sobre un modelo MoE de activación dispersa y evaluar su impacto antes de disponer del checkpoint final.
-- Estudio de eficiencia de MoE: medir el coste real de inferencia con ~1B parámetros activos frente a modelos densos de tamaño comparable en tareas de modelado de lenguaje.
-- Evaluación de tokenizadores: comparar el rendimiento del tokenizador Qwen3 en un modelo con arquitectura híbrida propia.
-- Reproducibilidad de experimentos: el enlace público a W&B y el hash del árbol de código permiten reproducir y auditar el entrenamiento en entornos de investigación.
-- Pruebas de decodificación y generación: experimentar con estrategias de muestreo y decodificación sobre un modelo base de contexto 4k.
+- Investigacion en arquitecturas hibridas: el modelo sirve como referencia reproducible para estudiar la combinacion de SWA, atencion global puenteada por KV y atencion token-sparse en un transformer causal.
+- Estudio de MoE de grano fino: con 256 expertos y top-8, permite analizar el equilibrio de carga, el enrutamiento y el coste real de activacion en modelos de escala media.
+- Reproduccion de preentrenamiento: el estado de reanudacion y la ejecucion publica de W&B permiten continuar el entrenamiento o replicar la receta desde el paso 42.385.
+- Fine-tuning posterior como base: al ser un checkpoint base, puede servir de punto de partida para ajuste supervisado en tareas concretas, aunque el contexto de 4k limita los casos que requieran ventanas largas.
+- Evaluacion de memoria de n-gramas: util para medir como afecta este modulo a la perplejidad en dominios con secuencias repetitivas (codigo, logs, tablas).
+- Benchmarking de eficiencia: comparar throughput y latencia de un MoE con 1.02B activos frente a modelos densos de tamano similar en GPUs de consumo y de centro de datos.
+- Docencia y experimentacion: como ejemplo practico de encoder-decoder causal con tokenizador de terceros (Qwen3) y exportacion a safetensors.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta la loss de entrenamiento (2,1847 nats) en el paso 4238.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la perdida de entrenamiento (1.6137 nats) en el paso 42.385, que no es comparable directamente con MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (fp16/bf16): aproximadamente 47-48 GB solo para pesos, más overhead de activaciones y caché KV.
-- VRAM estimada en cuantización de 8 bits: ~24 GB; en 4 bits: ~12-13 GB (estimaciones teóricas, no verificadas al no documentarse cuantizaciones soportadas).
-- GPU recomendadas para fp16: A100 80 GB, H100 80 GB, o configuraciones multi-GPU (2× RTX 4090 de 24 GB no bastan en fp16 sin paralelismo).
-- En consumer GPU: posible en cuantización 4 bits en RTX 4090 (24 GB) o RTX 3090, siempre que la librería `ohara` soporte dicha cuantización, lo cual no está documentado.
-- Opciones de despliegue: la librería oficial `ohara` (instalación vía `pip install -e ohara` desde el repositorio GitHub) con la función `load_hf`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precision completa (bf16/fp16): aproximadamente 48 GB solo para pesos (23.85B parametros x 2 bytes), mas overhead de activaciones y cache KV; en la practica, por encima de 50-60 GB.
+- VRAM estimada en cuantizacion de 8 bits: unos 24 GB; en 4 bits: unos 12-14 GB, aunque no se han publicado pesos cuantizados oficiales.
+- GPU recomendadas: A100 80 GB o H100 para precision completa; A100 40 GB o RTX 4090 24 GB solo con cuantizacion agresiva.
+- Cabe en GPU de consumo (RTX 4090, 24 GB) unicamente con cuantizacion de 4-8 bits, y aun asi con margen ajustado por la cache KV y el enrutamiento de 256 expertos.
+- Opciones de despliegue: la libreria oficial `ohara` con `load_hf`; no hay soporte documentado para vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: no disponibles. El coste por token deberia ser bajo en terminos de FLOPs por los ~1.02B parametros activos, pero el enrutamiento top-8 sobre 256 expertos y la atencion hibrida introducen overhead no medido publicamente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Estado |
-|---|---|---|---|---|---|
-| ohara-d28-a1b-stage1 | ~23,4B | ~1,02B | 4096 | no disponible | Checkpoint de preentrenamiento (10 %) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No hay datos de benchmarks ni de rendimiento que permitan una comparacion rigurosa. A nivel estructural, se puede situar frente a otras arquitecturas MoE de escala similar, pero sin cifras de calidad:
 
-No se dispone de información sobre modelos comparables de la misma categoría (MoE híbridos de ~23B totales con ~1B activos) en la información proporcionada, por lo que no es posible establecer una comparativa rigurosa.
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ohara-d28-a1b-stage1 | 23.85B | ~1.02B | 4k | no disponible | Hugging Face (checkpoint base) |
+| Alternativas MoE de escala similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de informacion suficiente para comparar con modelos concretos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint de preentrenamiento al 10 % del entrenamiento: la calidad de generación será limitada y no debe usarse como modelo final.
-- No está ajustado por instrucciones; no sigue instrucciones de forma fiable ni mantiene formatos conversacionales.
-- Contexto limitado a 4096 tokens en esta etapa.
-- No se documentan idiomas soportados ni sesgos conocidos; el comportamiento multilingüe es incierto.
-- Riesgo elevado de alucinación y de generación incoherente dado el estado temprano del entrenamiento.
-- Licencia no disponible: no se puede confirmar el uso comercial; se recomienda contactar con el autor antes de cualquier uso en producción.
-- Sin soporte documentado de cuantización ni de frameworks de despliegue estándar (vLLM, llama.cpp, Ollama, TGI), lo que limita su integración en pipelines convencionales.
-- El repositorio ocupa 47,7 GB y requiere la librería `ohara` para cargar los pesos; no es un checkpoint directamente compatible con `transformers`.
-- Solo se conservan los tres checkpoints más recientes como ramas `step-NNNNNN`; los antiguos se eliminan, lo que puede afectar a la reproducibilidad de experimentos intermedios.
+- Es un checkpoint de preentrenamiento (etapa 1) sin ajuste de instrucciones: no responde de forma fiable a instrucciones y no debe usarse como asistente sin post-entrenamiento.
+- Contexto limitado a 4096 tokens, insuficiente para casos de ventana larga.
+- Licencia no declarada: no se puede asumir uso comercial permitido; hay que contactar con el autor antes de cualquier despliegue productivo.
+- Idiomas soportados no declarados; el rendimiento fuera del ingles es incierto pese al tokenizador Qwen3.
+- Riesgo de alucinacion y de sesgos presente, como en cualquier modelo base entrenado sobre datos web no filtrados de forma documentada.
+- No hay pesos cuantizados oficiales ni integracion con runners populares (llama.cpp, vLLM), lo que complica el despliegue.
+- El repositorio ocupa 213.2 GB y solo conserva los tres checkpoints mas recientes como ramas `step-NNNNNN`; los antiguos se eliminan, lo que puede romper reproducciones que dependan de pasos concretos.
+- La perdida de 1.6137 nats no es interpretable como calidad final sin evaluaciones downstream.
+- El ecosistema es muy joven (libreria `ohara` propia), con riesgo de cambios de API y menor soporte comunitario.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/joey00072/ohara-d28-a1b-stage1
-- Estado de entrenamiento (resume): https://huggingface.co/joey00072/ohara-d28-a1b-stage1-state
-- Repositorio GitHub: https://github.com/joey00072/ohara
-- Run de W&B (público): https://forge.coreweave.com/wandb/joey00072/ohara-pretrain/runs/stage1-d28
+- Estado de reanudacion del entrenamiento: https://huggingface.co/joey00072/ohara-d28-a1b-stage1-state
+- Ejecucion publica de W&B: https://forge.coreweave.com/wandb/joey00072/ohara-pretrain/runs/stage1-d28
+- Repositorio de codigo: https://github.com/joey00072/ohara

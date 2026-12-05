@@ -2,95 +2,106 @@
 
 ## Resumen
 
-VezilkaLLM es un modelo de lenguaje base de 3.880.263.168 parámetros (aproximadamente 4B) especializado en macedonio, desarrollado por vezilka-ai a partir del modelo preentrenado Gemma 3 4B de Google. El modelo se ha entrenado sobre un corpus macedonio de alta calidad de 1.470 millones de palabras procedente de LVSTCK, con el objetivo de mejorar la fluidez y el rendimiento en tareas de PLN en macedonio, un idioma de bajos recursos, manteniendo un tamaño reducido que permite el ajuste fino y el despliegue en hardware modesto.
+VezilkaLLM es un modelo de lenguaje base de tipo fundacional adaptado al macedonio, desarrollado por el proyecto "Utilizing AI and National Large Language Models to Advance Macedonian Language Capabilities", coordinado por la Facultad de Informática (FCSE) de la Universidad Ss. Cyril and Methodius de Skopje. Se construye mediante preentrenamiento continuado de Gemma 3 4B sobre un corpus macedonio de 1.470 millones de palabras, lo que le permite mejorar la competencia del modelo original en ese idioma sin partir de cero.
 
-La arquitectura subyacente es la de Gemma 3 4B (transformer decoder-only con pesos en formato safetensors y tipo de modelo `gemma3_text`), entrenada con la API Trainer de Hugging Face Transformers sobre una única GPU NVIDIA H100, con una ventana de contexto de 8192 tokens y optimizada para coherencia en contextos largos. El modelo se distribuye con licencia Apache 2.0.
+El modelo conserva la arquitectura del decodificador de texto de Gemma 3 (`Gemma3ForCausalLM`), sin el codificador de visión del modelo base, y cuenta con 3.880 millones de parámetros almacenados en bfloat16. Es un modelo exclusivamente base: completa texto a partir de un prompt, pero no está ajustado para seguir instrucciones ni para conversar. Su relevancia radica en que cubre una laguna real en el ecosistema de modelos abiertos para lenguas de bajos recursos, ofreciendo una base sólida sobre la que construir modelos de instrucciones, chat o dominio específico en macedonio.
 
-Su relevancia radica en que es el primer modelo de una nueva serie de LLM macedonios y demuestra que el entrenamiento específico de dominio permite a un modelo de 4B igualar o superar a modelos multilingües o de 7B-8B en benchmarks macedonios. Se plantea como modelo base para futuros ajustes (instruction tuning, chat, razonamiento y tareas de dominio) y no incluye mecanismos de seguridad ni ajuste para chat de serie.
+Se publicó en abril de 2025 bajo la licencia Gemma Terms of Use, heredada del modelo base, y su corpus de entrenamiento (LVSTCK/macedonian-corpus-cleaned-dedup) está disponible bajo CC BY 4.0, lo que facilita la reproducibilidad y la investigación posterior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 3 4B, tipo `gemma3_text`) |
-| Parametros totales | 3.880.263.168 (aproximadamente 4B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8192 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Macedonio (entrenamiento específico); resto no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only (Gemma 3 text decoder, `Gemma3ForCausalLM`), sin codificador de visión |
+| Parametros totales | 3.880.263.168 (3,88 mil millones) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 8.192 tokens (ventana usada en el preentrenamiento continuado) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en bfloat16) |
+| Idiomas soportados | Macedonio (mk) |
+| Licencia | Gemma Terms of Use (heredada de google/gemma-3-4b-pt) |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-VezilkaLLM parte del modelo preentrenado Gemma 3 4B (`google/gemma-3-4b-pt`), un transformer decoder-only, y lo entrena sobre un corpus macedonio de 1.470 millones de palabras de alta calidad procedente de LVSTCK. El entrenamiento se realizó con la API Trainer de Hugging Face Transformers en una única GPU NVIDIA H100, con una ventana de contexto de 8192 tokens y optimización explícita para coherencia en contextos largos.
+VezilkaLLM emplea la arquitectura del decodificador de texto de Gemma 3, un transformer decoder-only de 3.880 millones de parámetros, sin el codificador de visión que incorpora el modelo multimodal original. El preentrenamiento continuado se realizó con el `Trainer` de Hugging Face Transformers sobre una ventana de contexto de 8.192 tokens, partiendo de `google/gemma-3-4b-pt`.
 
-No se especifican en la información disponible el número exacto de tokens de entrenamiento, la composición detallada del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras fases de alineación. Tampoco se documentan innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.). El modelo se presenta como base, sin ajuste de instrucciones ni de chat.
+El corpus de entrenamiento es LVSTCK/macedonian-corpus-cleaned-dedup, con 1.470 millones de palabras (16,78 GB), filtrado por calidad e idioma, deduplicado con MinHash y depurado de información personal identificable (correos, IP y teléfonos). La composición es mayoritariamente web: FineWeb-2 aporta el 49,55% (0,73 mil millones de palabras), HPLT-2 el 36,87% (0,54 mil millones), MaCoCu-mk 2.0 el 12,39% (0,18 mil millones), la Wikipedia macedonia el 0,83%, y el resto proviene de documentos parseados con MMORE y Common Voice. El entrenamiento se ejecutó en una única GPU NVIDIA H100. No se menciona en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación, lo que es coherente con su naturaleza de modelo base.
 
 ## Capacidades
 
-- Generación de texto en macedonio con fluidez, gracias al entrenamiento específico sobre un corpus de 1.470 millones de palabras.
-- Modelo base: no incluye ajuste para instrucciones ni para chat de serie.
-- Coherencia en contextos largos, con ventana de 8192 tokens.
-- Rendimiento en tareas de comprensión y razonamiento evaluado en benchmarks macedonios (ARC, BoolQ, HellaSwag, OpenBookQA, PIQA, Winogrande, NQ Open).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (modelo base).
-- Capacidades multilingües: no disponibles más allá del macedonio.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
-- Apto como punto de partida para ajuste fino en tareas posteriores.
+- Generación y compleción de texto en macedonio a partir de un prompt.
+- Modelado del lenguaje para investigación en lenguas de bajos recursos.
+- Base para ajuste fino supervisado orientado a instrucciones, chat o dominio específico.
+- Punto de partida para experimentos de adaptación lingüística y evaluación comparativa frente a Gemma 3 4B.
+- No dispone de tool calling ni function calling de serie.
+- No soporta agentes ni razonamiento multi-paso de forma nativa (requiere ajuste posterior).
+- Capacidades multilingües limitadas al macedonio según la model card; el resto de idiomas heredados del modelo base no se documentan.
+- No incluye modo de razonamiento, visión ni audio.
 
 ## Casos de uso
 
-- Ajuste fino para instrucciones y chat: al ser un modelo base de 4B, sirve como punto de partida para instruction tuning y construcción de asistentes conversacionales en macedonio, con requisitos de hardware moderados.
-- Generación de texto en macedonio: redacción de contenido, resúmenes y textos divulgativos con fluidez nativa, aprovechando el corpus específico de dominio.
-- Procesamiento de documentos largos: la ventana de 8192 tokens permite resumir o analizar documentos extensos en macedonio manteniendo coherencia.
-- Investigación en PLN de bajos recursos: referencia para estudiar el efecto del entrenamiento específico de dominio en idiomas con pocos datos, comparando con Gemma 3 4B y modelos macedonios de 7B-8B.
-- Clasificación y respuesta a preguntas: adaptación mediante fine-tuning para tareas como BoolQ o NQ Open en macedonio, donde el modelo ya muestra resultados competitivos.
-- Despliegue en hardware modesto: su tamaño de 4B y licencia Apache 2.0 facilitan prototipos y experimentos en entornos con recursos limitados.
-- Base para tareas de dominio específico: punto de partida para ajustes en sectores concretos (legal, sanitario, administración) en macedonio.
+- Ajuste fino para asistentes conversacionales en macedonio: el modelo sirve como base sobre la que aplicar SFT y DPO para construir un chatbot instructivo, aprovechando que ya ha internalizado morfología y sintaxis macedonias tras el preentrenamiento continuado.
+- Generación asistida de texto administrativo y periodístico: puede completar borradores, titulares o párrafos en macedonio, útil para redacciones que necesiten acelerar la producción de contenido y revisar después manualmente.
+- Investigación en lingüística computacional: permite estudiar el comportamiento de un modelo de 3,88 mil millones de parámetros entrenado sobre un corpus macedonio controlado y compararlo con su base original en tareas de modelado del lenguaje.
+- Construcción de modelos de dominio específico (legal, médico, educativo): al ser una base limpia y sin alineación, es un punto de partida adecuado para ajustes con corpus sectoriales en macedonio.
+- Evaluación de técnicas de adaptación lingüística: sirve como referencia reproducible para medir el impacto del preentrenamiento continuado en lenguas de bajos recursos, dado que el corpus y la metodología están documentados.
+- Generación de datos sintéticos en macedonio: puede emplearse para producir texto de entrenamiento o aumentación de datasets, siempre con revisión humana por su tendencia a la alucinación.
+- Complemento en pipelines de traducción o normalización de texto: como modelo base puede integrarse en etapas de generación o reescritura en macedonio dentro de flujos más amplios.
 
 ## Benchmarks y rendimiento
 
-| Modelo | ARC Challenge | ARC Easy | BoolQ | HellaSwag | OpenBookQA | PIQA | Winogrande | NQ Open |
-|---|---|---|---|---|---|---|---|---|
-| gemma-3-4b-pt | 0,28 | 0,48 | 0,75 | 0,39 | 0,25 | 0,62 | 0,59 | 0,00 |
-| VezilkaLLM | 0,30 | 0,50 | 0,72 | 0,41 | 0,25 | 0,65 | 0,59 | 0,03 |
-| domestic-yak-8B | 0,31 | 0,52 | 0,77 | 0,43 | 0,29 | 0,67 | 0,63 | 0,04 |
-| MKLLM-7B | 0,32 | 0,54 | 0,71 | 0,43 | 0,28 | 0,62 | 0,62 | 0,03 |
+Evaluación zero-shot sobre la suite de evaluación macedonia (LVSTCK/macedonian-llm-eval), traducida automáticamente desde la suite serbia. Se reporta precisión con error estándar.
+
+| Benchmark | gemma-3-4b-pt | VezilkaLLM |
+|---|---|---|
+| ARC Easy | 0,4747 ± 0,0102 | **0,5324** ± 0,0102 |
+| ARC Challenge | 0,2858 ± 0,0132 | **0,3072** ± 0,0135 |
+| BoolQ | **0,7471** ± 0,0076 | 0,7333 ± 0,0077 |
+| HellaSwag | 0,3859 ± 0,0049 | **0,4139** ± 0,0049 |
+| OpenBookQA | 0,2540 ± 0,0195 | **0,2660** ± 0,0198 |
+| PIQA | 0,6224 ± 0,0113 | **0,6529** ± 0,0111 |
+| WinoGrande | 0,5919 ± 0,0138 | **0,5975** ± 0,0138 |
+
+VezilkaLLM mejora a su base en seis de las siete pruebas, con la excepción de BoolQ, donde retrocede ligeramente. Las mejoras son modestas pero consistentes en tareas de razonamiento común y sentido físico.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de 4B en FP16 se requiere aproximadamente 8 GB de VRAM, y en cuantizaciones de 8 bits o 4 bits el requisito baja considerablemente (estimación orientativa, no confirmada por el autor).
-- GPU recomendadas: el entrenamiento se realizó en una NVIDIA H100; para inferencia son suficientes GPUs consumer de gama alta.
-- Cabe en GPU consumer: sí, previsiblemente en tarjetas con 8-16 GB de VRAM (estimación orientativa).
-- Opciones de despliegue: Hugging Face Transformers (documentado en la model card); otras opciones como vLLM, llama.cpp, Ollama o TGI no están confirmadas en la información disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en bfloat16: en torno a 7,8 GB solo para los pesos, más overhead de activaciones y caché KV; se recomienda al menos 10-12 GB para contexto moderado.
+- En cuantización de 8 bits: aproximadamente 4 GB de pesos; en 4 bits, alrededor de 2 GB, más overhead.
+- GPU recomendadas: NVIDIA A100, H100 o L40S para producción; RTX 4090, RTX 3090 o RTX 4080 para desarrollo y pruebas.
+- Cabe en GPU de consumo con 8 GB o más en cuantizaciones de 4-8 bits; en bfloat16 completo requiere GPU de 10 GB o superior.
+- Opciones de despliegue: transformers (soporte nativo), vLLM, TGI (text-generation-inference), llama.cpp y Ollama mediante conversión a GGUF. El repositorio está marcado como compatible con endpoints.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Rendimiento macedonio |
-|---|---|---|---|---|
-| VezilkaLLM | 3,88B | 8192 | Apache 2.0 | Competitivo en ARC, PIQA, HellaSwag |
-| gemma-3-4b-pt | 4B (aprox.) | no disponible | no disponible | Ligeramente inferior en la mayoría de benchmarks |
-| domestic-yak-8B | 8B | no disponible | no disponible | Superior en la mayoría de benchmarks |
-| MKLLM-7B | 7B | no disponible | no disponible | Superior en ARC y HellaSwag |
+| Modelo | Parametros | Contexto | Idioma principal | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| VezilkaLLM | 3,88 mil millones | 8.192 tokens | Macedonio | Gemma Terms of Use | Hugging Face (vezilka-ai/VezilkaLLM) |
+| google/gemma-3-4b-pt | 4 mil millones aprox. | 8.192 tokens (texto) | Multilingüe (incluye macedonio limitado) | Gemma Terms of Use | Hugging Face |
+| Modelos base macedonios de la misma suite | No disponible | No disponible | Macedonio | No disponible | No disponible |
+
+La comparación más directa es con su modelo base, Gemma 3 4B, sobre el que mejora en la mayoría de benchmarks macedonios a costa de perder capacidades multimodales (visión) y de un alcance lingüístico más amplio. No se dispone de información sobre otros modelos base específicamente macedonios con los que comparar parámetros, contexto y rendimiento.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin ajuste de instrucciones ni de chat: no está pensado para uso conversacional directo.
-- No incluye mecanismos de seguridad de serie; puede generar contenido inapropiado o sesgado.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan mitigaciones.
-- Idiomas soportados limitados en la práctica al macedonio; el comportamiento en otros idiomas no está documentado.
-- Sesgos conocidos: no disponibles.
-- Licencia Apache 2.0, que permite uso comercial, pero sin garantías del autor sobre el rendimiento en producción.
-- Algunos resultados de benchmarks son inferiores a modelos de 7B-8B (BoolQ, OpenBookQA, Winogrande), por lo que conviene evaluar según la tarea.
-- La model card contiene errores tipográficos y referencias inconsistentes (por ejemplo, el ID `finki-ukim/VezilkaLLM` en el ejemplo de código frente a `vezilka-ai/VezilkaLLM`), lo que conviene verificar antes de usarlo.
+- No está ajustado para instrucciones ni para chat; su uso como asistente conversacional sin ajuste fino produce resultados deficientes.
+- No tiene ajuste de seguridad: puede generar texto falso, ofensivo o dañino.
+- Riesgo de alucinación: puede afirmar hechos incorrectos con fluidez, por lo que sus salidas requieren verificación humana antes de usarse.
+- Sesgos: más del 86% del corpus proviene de rastreo web (FineWeb-2 y HPLT-2), por lo que puede reproducir estereotipos e inexactitudes sobre género, etnia, religión y política presentes en el texto macedonio de la web.
+- La suite de evaluación fue traducida automáticamente, por lo que las puntuaciones incluyen ruido de traducción y no miden generación abierta.
+- Licencia Gemma Terms of Use: el uso comercial está sujeto a las condiciones y a la política de usos prohibidos de Google (Gemma Prohibited Use Policy).
+- No debe emplearse para decisiones que afecten a la salud, situación legal, finanzas o acceso a servicios de personas sin revisión humana.
+- El alcance lingüístico documentado es únicamente el macedonio; el comportamiento en otros idiomas no está evaluado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/vezilka-ai/VezilkaLLM
+- Modelo en Hugging Face: https://huggingface.co/vezilka-ai/VezilkaLLM
 - Modelo base: https://huggingface.co/google/gemma-3-4b-pt
-- Corpus LVSTCK: https://huggingface.co/LVSTCK
-- Modelo comparable domestic-yak-8B: https://huggingface.co/LVSTCK/domestic-yak-8B
-- Modelo comparable MKLLM-7B: https://huggingface.co/trajkovnikola/MKLLM-7B
-- Figura de benchmarks: https://cdn-uploads.huggingface.co/production/uploads/67b080b373329eb145daa150/Cl0S2V51aucdo0IMDTCSy.png
+- Dataset de entrenamiento: https://huggingface.co/datasets/LVSTCK/macedonian-corpus-cleaned-dedup
+- Suite de evaluación: https://huggingface.co/datasets/LVSTCK/macedonian-llm-eval
+- Paper del corpus (Krsteski et al., 2025): https://huggingface.co/papers/2506.09560
+- Licencia Gemma: https://ai.google.dev/gemma/terms
+- Política de usos prohibidos de Gemma: https://ai.google.dev/gemma/prohibited_use_policy
+- Licencia CC BY 4.0 del corpus: https://creativecommons.org/licenses/by/4.0/
+- Contacto del proyecto: contact@finki.ukim.mk

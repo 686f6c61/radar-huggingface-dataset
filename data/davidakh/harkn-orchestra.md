@@ -2,111 +2,101 @@
 
 ## Resumen
 
-Harkn-Orchestra (publicado internamente como "Electro Mini") es un modelo encoder-decoder de tipo transformer, con 8,7 millones de parámetros, desarrollado por DavidAkh para transcripción automática de guitarra a tablatura. A diferencia de la mayoría de modelos de audio, no parte de pesos preentrenados: tanto el sintetizador que generó los datos, como el tokenizador, la arquitectura y el bucle de entrenamiento fueron construidos desde cero. El modelo recibe audio de guitarra y produce una secuencia de tokens que codifica cuerda, traste, tiempo de ataque, técnica de ejecución, rasgueos y pulsos rítmicos.
+Harkn Orchestra es un modelo de transcripcion musical automatica desarrollado por DavidAkh que convierte audio de guitarra en tablatura. Se trata de un transformer encoder-decoder de 8,7 millones de parametros, entrenado desde cero, que recibe una grabacion de guitarra y genera una secuencia de tokens que codifica cuerda, traste, tiempo, tecnica de ejecucion, rasgueos y pulsos. El modelo esta implementado con MLX, el framework de Apple para Apple Silicon, y se distribuye en formato safetensors.
 
-La relevancia del proyecto es doble. Por un lado, aborda una tarea concreta y difícil (la asignación de cuerda y traste es ambigua por naturaleza en la guitarra) con un modelo minúsculo que entrena en unas siete horas en un solo Mac Studio con M2 Max usando MLX. Por otro, demuestra una metodología de dominio sintético: 100.000 clips y 194 horas de audio generados por un sintetizador propio, con etiquetas exactas y separación por partitura para evitar filtración entre train y test.
+El modelo aborda un problema clasico y dificil: la transcripcion automatica de tablatura requiere no solo detectar la altura de las notas sino tambien resolver la ambiguedad de en que cuerda y traste se ejecuta cada nota, ademas de identificar tecnicas como hammer-on, bend o vibrato. Harkn Orchestra lo hace con un vocabulario de 1.053 tokens que incluye pasos temporales de 10 ms, cuerdas 1-6, trastes 0-24, 13 tecnicas y marcadores de rasgueo y compas.
 
-El contexto de audio es de 10 segundos por ventana (procesamiento deslizante para grabaciones más largas) y el decodificador tiene un límite de 1.024 tokens, con una secuencia máxima observada de 967. La licencia es MIT, lo que permite uso comercial sin restricciones adicionales, aunque las limitaciones de dominio (solo guitarra, solo afinación estándar, evaluación mayoritariamente sintética) condicionan su aplicabilidad en producción.
+Su relevancia radica en el enfoque de datos: el autor genero 100.000 clips (unas 194 horas y 4,2 millones de notas) con un sintetizador de guitarra propio que compone musica original y la interpreta sobre un modelo fisico de seis cuerdas, evitando asi cualquier problema de derechos de autor. El modelo alcanza un F1 de tablatura del 89,9% y un F1 de pitch del 93,2% en test sintetico, aunque su rendimiento en audio real es notablemente inferior.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder con front-end convolucional (2 × Conv1d, kernel 3) sobre espectrograma de constant-Q |
-| Parámetros totales | 8.685.597 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 10 segundos de audio por ventana; decodificador limitado a 1.024 tokens |
-| Tipos de cuantización | no disponible (pesos publicados en float32; el autor menciona ejecución en fp16 en Apple Silicon) |
-| Idiomas soportados | en (la salida es tablatura, no texto libre; el etiquetado de idioma es nominal) |
+| Arquitectura | Transformer encoder-decoder con front-end convolucional (2 x Conv1d, kernel 3) |
+| Parametros totales | 8.685.597 (8,7 M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | ventanas de 10 segundos de audio; 8.192 tokens por lote en entrenamiento |
+| Tipos de cuantizacion | float16 (inferencia opcional con `--fp16`), float32; no se documentan cuantizaciones GGUF/INT8 |
+| Idiomas soportados | en (etiquetas y documentacion; el modelo no procesa lenguaje natural) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (float32, 35 MB) |
+| Formato de pesos | safetensors (libreria MLX) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline de entrada convierte audio mono a 22,05 kHz en un espectrograma de constant-Q de 252 bins (3 por semitono, a partir de D2) con hop de 512 muestras (~23 ms). Ese espectrograma pasa por dos capas Conv1d de kernel 3 y entra en un encoder transformer de 4 capas con dimensión 256 y 4 cabezas de atención. El decoder, también de 4 capas, hace cross-attention sobre la representación del audio y genera tokens de uno en uno de forma autorregresiva y greedy, sin caché de clave-valor.
+El modelo sigue un esquema encoder-decoder clasico. La entrada de audio (22,05 kHz mono, hasta 10 s) se transforma en un espectrograma de constant-Q con 252 bins, 3 por semitono, empezando en D2, con hop de 512 (aproximadamente 23 ms). Ese espectrograma pasa por dos capas Conv1d de kernel 3 y entra en un encoder transformer de 4 capas con dimension 256 y 4 cabezas de atencion. El decoder, tambien de 4 capas, hace atencion cruzada sobre la representacion de audio y genera los tokens de tablatura uno a uno de forma greedy, sin cache de clave-valor.
 
-La salida se serializa con un vocabulario de 1.053 tokens: pasos temporales de 10 ms (`time_0` a `time_1000`), cuerdas 1 a 6, trastes 0 a 24 más `fret_x` para notas muertas, 13 técnicas (hammer-on, pull-off, slide, slide-out, bends de medio tono, tono completo y tono y medio, release, vibrato, armónico, palm mute, ghost note y let ring), y tokens de agrupación (`strum_down`, `strum_up`, `beat`, `downbeat`). Una nota se representa como, por ejemplo, `time_42 tech_hammer_on string_3 fret_7`. El tokenizador reconstruye sin pérdidas las 100.000 clips de entrenamiento.
+El vocabulario de 1.053 tokens cubre pasos temporales (`time_0` a `time_1000`, en incrementos de 10 ms), cuerdas (`string_1` a `string_6`), trastes (`fret_0` a `fret_24` y `fret_x` para nota muerta), 13 tecnicas (hammer-on, pull-off, slide, slide-out, bends de medio, entero y 1,5 tonos, release, vibrato, armonico, palm mute, ghost note y let ring) y marcadores de rasgueo (`strum_down`, `strum_up`) y compas (`beat`, `downbeat`). El tokenizador reconstruye sin perdida los 100.000 clips de entrenamiento.
 
-Los datos provienen íntegramente de "Electro Synth", un sintetizador de guitarra escrito por el autor para el proyecto: 100.000 clips de 4 a 10 segundos, 194 horas de audio y 4,2 millones de notas, derivados de 55.629 partituras compuestas. La separación train/validación/test es por partitura (90.079 / 4.972 / 4.949 clips), de modo que ninguna partitura de test aparece en entrenamiento en ninguna renderización. La variedad se introduce por aleatorización de dominio: 36 % guitarra eléctrica, 28 % acero, 16 % nylon, con física de cuerdas, pastillas, amplificadores, efectos, zumbido y sonido de sala aleatorizados; el 55 % es guitarra sola, el 25 % guitarra en mezcla de banda y el 20 % audio sin guitarra (el modelo debe escribir una parte de guitarra para música que no la tiene). El contenido musical cubre notas sueltas, arpegios, rasgueo, riffs de power chords y partes mixtas en compases de 4/4, 3/4 y 6/8.
-
-El entrenamiento usó aumento ligero de espectrograma (±6 dB de ganancia, ±3 dB de tilt), precisión mixta fp16 con escalado de pérdida, 60 épocas (~140.000 pasos), batches de 8.192 tokens, learning rate 5e-4 y 1.000 pasos de calentamiento. La pérdida de validación mínimo se alcanzó en la época 33 (0,2835), que es el checkpoint publicado; a partir de ahí el modelo empezó a sobreajustar.
+El entrenamiento se realizo en un unico Mac Studio durante aproximadamente 23 horas, con precision mixta (float16 en computo, float32 en pesos maestros y escalado dinamico de perdida), 60 epocas y unos 140.000 pasos con lotes de 8.192 tokens, learning rate 5e-4 y 1.000 pasos de warmup. La perdida de validacion alcanzo su minimo en la epoca 33 (0,2835) y ese es el checkpoint publicado; a partir de ahi el modelo empieza a sobreajustar. Los datos se dividieron por partitura para evitar fugas: 90.079 clips de entrenamiento, 4.972 de validacion y 4.949 de test. La composicion incluye guitarras electrica (36%), de acero (28%) y nylon (16%), con fisica de cuerdas, pastillas, amplificadores, efectos, ruido y sala aleatorizados; el 55% es guitarra sola, el 25% guitarra en mezcla de banda y el 20% musica sin guitarra (el modelo inventa una parte de guitarra).
 
 ## Capacidades
 
-- Transcripción de audio de guitarra a tablatura ASCII, con cuerda, traste, tiempo de ataque y técnica por nota.
-- Detección de 13 técnicas de ejecución: hammer-on, pull-off, slide, slide-out, bends de medio tono, tono completo y tono y medio, release, vibrato, armónico, palm mute, ghost note y let ring.
-- Agrupación de notas en rasgueos (`strum_down`, `strum_up`) y marcado rítmico (`beat`, `downbeat`).
-- Salida estructurada en JSON además de la tablatura en texto, con lista de notas y metadatos por nota.
-- Procesamiento de grabaciones largas mediante ventanas deslizantes de 10 segundos.
+- Transcripcion de audio de guitarra a tablatura ASCII y a JSON estructurado con onset, cuerda, traste y tecnicas por nota.
+- Deteccion de altura (pitch) con F1 del 93,2% en test sintetico.
+- Asignacion de cuerda y traste con F1 del 89,9% en test sintetico (±50 ms).
+- Identificacion de 13 tecnicas de ejecucion: hammer-on, pull-off, slide, slide-out, bends de medio, entero y 1,5 tonos, release, vibrato, armonico, palm mute, ghost note y let ring.
+- Deteccion de rasgueos hacia abajo y hacia arriba, agrupando notas de acorde.
+- Marcado de pulsos y tiempos fuertes (`beat`, `downbeat`).
+- Procesamiento de grabaciones largas en ventanas de 10 segundos.
 - Acepta cualquier formato de audio legible por librosa.
-- Generación de una parte de guitarra para audio sin guitarra (capacidad entrenada explícitamente con el 20 % del corpus).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso en el sentido de los LLM de texto.
-- No soporta visión, audio general (voz, otros instrumentos) ni otros idiomas distintos del etiquetado nominal.
+- Generacion de una parte de guitarra para musica que no la contiene (capacidad derivada del 20% de datos sin guitarra).
+- No soporta tool calling, agentes, vision, audio generativo ni razonamiento multi-paso; es un modelo especializado de transcripcion.
 
 ## Casos de uso
 
-- Transcripción de riffs y solos para guitarristas: el modelo convierte una grabación de 10 segundos en tablatura ASCII con digitación y técnicas, útil para documentar ideas rápidamente sin transcribir a oído. La puntuación de Pitch F1 del 93,2 % en test sintético indica que la altura detectada es fiable, aunque la asignación de cuerda y traste es el punto débil en audio real.
-- Generación de tablaturas de referencia para docencia: a partir de grabaciones de ejercicios, el modelo produce una tablatura con marcas de técnica (bends, hammer-ons, vibrato) que sirve como material de partida para clases, con revisión humana dado el 50,4 % de clips transcritos perfectamente en test sintético.
-- Etiquetado automático de datasets de guitarra: la salida JSON con onset, cuerda, traste y técnicas permite anotar corpus de audio con un modelo de 35 MB ejecutable en local, reduciendo el coste frente a anotación manual, siempre con verificación posterior.
-- Prototipado de herramientas de práctica musical: integración en aplicaciones que muestran la tablatura en tiempo (casi) real de lo que toca el usuario, aprovechando la ventana de 10 segundos y el procesamiento por ventanas deslizantes; requiere hardware Apple Silicon para latencias aceptables.
-- Investigación en transcripción musical: el modelo y el sintetizador sirven como línea base reproducible (MIT, pesos de 35 MB, código incluido) para estudiar el gap entre datos sintéticos y audio real, un problema central en MIR (music information retrieval).
-- Análisis de técnica interpretativa: los tokens de técnica permiten agregar estadísticas sobre uso de bends, vibrato o palm mute en una grabación, útil para análisis estilístico o para sistemas de feedback automatizado a estudiantes.
-- Generación de partes de guitarra sobre mezclas sin guitarra: el 20 % del corpus entrena al modelo para escribir una parte plausible sobre audio que carece de ella, lo que abre un caso de uso creativo en producción musical asistida.
+- Transcripcion de riffs propios para guitarristas: el usuario graba una idea en su telefono o interfaz y obtiene la tablatura en ASCII o JSON, util para documentar composiciones rapidamente sin escribir la tablatura a mano.
+- Generacion de tablaturas para bibliotecas de ejercicios: con grabaciones de arpegios, escalas y acordes de potencia, el modelo produce tablatura etiquetada con tecnica, aprovechable en plataformas de aprendizaje de guitarra.
+- Analisis de tecnicas de ejecucion en grabaciones: al etiquetar hammer-ons, bends y vibrato, permite estudiar el estilo tecnico de un interprete o comparar ejecuciones.
+- Prototipado en produccion musical: transcribir una linea de guitarra a notacion estructurada para integrarla en un DAW o en un pipeline de notacion (MusicXML, MIDI) mediante postproceso del JSON de salida.
+- Investigacion en transcripcion automatica: el modelo y su dataset sintetico etiquetado sirven como linea base reproducible para comparar arquitecturas de transcripcion de tablatura, dado que el codigo y los pesos son abiertos (MIT).
+- Educacion musical asistida: un profesor puede grabar un fragmento y obtener la tablatura con marcas de tecnica para compartirla con el alumno, con la advertencia de que conviene revisar la asignacion de cuerdas.
+- Generacion de partes de guitarra sobre una mezcla: para musica sin guitarra, el modelo propone una parte, util en maquetas o ejercicios de arreglo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre 4.949 clips de test sintéticos cuyas partituras nunca aparecieron en entrenamiento:
-
-| Métrica | Resultado |
+| Metrica | Resultado |
 |---|---|
-| Tab F1 (cuerda + traste, tolerancia ±50 ms) | 89,9 % |
-| Pitch F1 | 93,2 % |
-| Clips transcritos perfectamente | 50,4 % |
+| Tab F1 (cuerda + traste, ±50 ms) | 89,9% |
+| Pitch F1 | 93,2% |
+| Clips transcritos perfectamente | 50% |
+| Pitch correcto en audio real (60 notas) | 55/60 (92%) |
+| Cuerda y traste exactos en audio real | 20/60 (54%) |
+| Una sola nota escrita en audio real | 41/60 |
 
-Prueba sobre audio real (60 grabaciones cortas de notas sueltas del propio autor, cubriendo las seis cuerdas y trastes 0 a 19; el modelo nunca entrenó con audio real):
-
-| Métrica | Resultado |
-|---|---|
-| Altura correcta | 55 de 60 (92 %) |
-| Cuerda y traste exactos | 20 de 60 (33 %) |
-| Exactamente una nota escrita | 41 de 60 |
-
-No se han publicado comparaciones con otros modelos de transcripción de guitarra en la información disponible.
+Los resultados de las tres primeras filas corresponden a 4.949 clips de test sintetico cuyas partituras nunca aparecieron en entrenamiento. Las tres ultimas filas provienen de 60 grabaciones cortas de nota suelta con la guitarra real del autor, cubriendo las seis cuerdas y trastes 0-19; el modelo nunca entreno con audio real. No se han publicado comparaciones con otros modelos de transcripcion en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Pesos en float32 de 35 MB; la VRAM necesaria para inferencia es marginal (muy por debajo de 1 GB), dominada por las activaciones del encoder y el decoder, no por los parámetros.
-- Entrenado y pensado para ejecutarse con MLX en Apple Silicon (GPU de Apple); el autor cita un Mac Studio con M2 Max para el entrenamiento de ~7 horas.
-- En CPU convencional el modelo funciona (instalación con `mlx[cpu]` en Linux) pero es lento: el autor estima de uno a varios minutos por cada 10 segundos de interpretación densa, porque la generación es greedy y no usa caché de clave-valor.
-- No requiere GPU de datacenter (A100, H100) ni tarjetas consumer NVIDIA; no hay soporte documentado para CUDA, vLLM, TGI, llama.cpp ni Ollama, al ser un modelo de audio con arquitectura y tokenizador propios.
-- El despliegue se hace mediante los scripts incluidos (`transcribe.py`, `model_mlx.py`, `tokenizer.py`) y las dependencias del repositorio (librosa, soundfile, MLX).
-- En Apple Silicon se recomienda `--fp16` para acelerar la inferencia.
-- No se han publicado cifras de latencia o throughput más allá de la estimación cualitativa en CPU.
+- VRAM estimada: inferior a 1 GB en float32 y aproximadamente 0,5 GB en float16, dado el tamano de 8,7 M de parametros; el cuello de botella es el procesamiento del espectrograma y la generacion secuencial, no la memoria.
+- GPU recomendadas: Apple Silicon (M1/M2/M3/M4) mediante MLX, que es la via nativa y la usada en entrenamiento. En Linux se puede instalar `mlx[cpu]` junto con librosa y soundfile, pero sin aceleracion GPU.
+- Cabe en cualquier GPU consumer, pero el modelo esta pensado para MLX; no se documenta soporte para CUDA, vLLM, llama.cpp, Ollama ni TGI.
+- Opciones de despliegue: script `transcribe.py` incluido en el repositorio, con flags `--json` para exportar notas y `--fp16` para acelerar en Apple Silicon. Uso desde Python mediante `load_model`, `transcribe` y `ascii_tab`.
+- Latencia y throughput: no se publican cifras exactas. El autor advierte que en CPU pura la generacion greedy sin cache de clave-valor tarda de uno a varios minutos por cada ventana de 10 segundos; en GPU de Apple es sensiblemente mas rapido.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables de transcripción de guitarra a tablatura en la información proporcionada. La comparación con alternativas de la misma categoría (por ejemplo, sistemas comerciales de transcripción o modelos de MIR de mayor tamaño) no está disponible, y el autor no incluye baseline alguno en la model card.
+No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada. Como referencia cualitativa, Basic Pitch (Spotify) y MT3 (Google) abordan la transcripcion multipista a MIDI, mientras que Harkn Orchestra se limita a guitarra de seis cuerdas en afinacion estandar y produce tablatura con tecnica, no solo MIDI. No se han publicado comparaciones directas de rendimiento entre estos sistemas y Harkn Orchestra.
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Harkn-Orchestra (Electro Mini) | 8,7 M | 10 s de audio / 1.024 tokens | MIT | Hugging Face, pesos safetensors |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Salida | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Harkn Orchestra | 8,7 M | ventanas de 10 s | tablatura con tecnica | MIT | Hugging Face, MLX |
+| Basic Pitch | no disponible | no disponible | MIDI multipista | no disponible | abierto |
+| MT3 | no disponible | no disponible | MIDI multipista | no disponible | abierto |
 
 ## Limitaciones y advertencias
 
-- Evaluación mayoritariamente sintética: las cifras principales (Tab F1 89,9 %, Pitch F1 93,2 %) provienen de clips generados por el propio sintetizador del autor; en audio real el rendimiento cae, como muestra la prueba con 60 notas (33 % de acierto exacto en cuerda y traste).
-- La asignación de cuerda y traste es ambigua en notas aisladas: sin contexto de notas vecinas, el modelo elige a menudo una posición alternativa igualmente válida en el mástil. Es la debilidad principal declarada por el autor.
-- Solo guitarra y solo afinación estándar: no hay soporte para bajo, piano, afinaciones alternativas ni cejilla.
+- La mayoria de las metricas publicadas provienen de audio sintetico; en grabaciones reales el rendimiento cae de forma notable (54% de acierto exacto en cuerda y traste frente al 89,9% sintetico).
+- La eleccion de cuerda es el punto debil: una nota aislada puede tocarse en varias posiciones del mastil y el modelo a menudo elige otra igualmente valida, o repite la nota o anade un acorde.
+- Solo guitarra de seis cuerdas en afinacion estandar; no soporta bajo, piano, afinaciones alternativas ni cejilla.
 - Ventanas de 10 segundos: una nota que suena a caballo entre dos ventanas puede cortarse o duplicarse.
-- Generación greedy sin caché de clave-valor: lenta en CPU (de uno a varios minutos por 10 segundos de interpretación densa).
-- Riesgo de sobreajuste: el checkpoint publicado corresponde a la época 33, el mínimo de validación; a partir de ahí la pérdida de validación empeoró.
-- Riesgo de alucinación en el sentido musical: en la prueba con audio real, cuando falló, el modelo tendió a repetir la nota o añadir un acorde no presente.
-- Sesgos de dominio: el corpus está desbalanceado hacia guitarra eléctrica (36 %) frente a acero (28 %) y nylon (16 %), lo que puede penalizar la transcripción de instrumentos acústicos.
-- Licencia MIT: permite uso comercial sin restricciones adicionales, pero no hay garantías ni soporte; el autor no documenta un proceso de validación en producción.
-- El etiquetado de idioma "en" es nominal: la salida es tablatura, no texto en lenguaje natural, por lo que la noción de cobertura multilingüe no aplica.
+- Generacion greedy sin cache de clave-valor, lo que la hace lenta en CPU (de uno a varios minutos por ventana de 10 s).
+- El modelo sobreajusto a partir de la epoca 33; el checkpoint publicado es el de validacion minima, no el de mas epocas.
+- Riesgo de alucinacion en el sentido de inventar notas o tecnicas cuando la senal es ambigua o contiene instrumentos distintos de la guitarra.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantias sobre la precision en produccion; conviene validar las transcripciones antes de usarlas en contextos criticos.
+- El modelo no procesa lenguaje natural ni instrucciones; su unica tarea es la transcripcion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DavidAkh/Harkn-Orchestra
-- Repositorio MLX (framework de entrenamiento e inferencia): https://github.com/ml-explore/mlx
-- No se han encontrado en la información disponible enlaces a papers, blogs, demos o repositorios adicionales del autor.
+- MLX (framework de Apple): https://github.com/ml-explore/mlx
+- Perfil del autor en Hugging Face: https://huggingface.co/DavidAkh

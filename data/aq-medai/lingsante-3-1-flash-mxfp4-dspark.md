@@ -2,76 +2,101 @@
 
 ## Resumen
 
-LingSante-3.1-flash-MXFP4-DSpark es un modelo publicado en Hugging Face por AQ-MedAI bajo licencia MIT. El repositorio se creó y actualizó el 25 de noviembre de 2026 y, según los metadatos disponibles, no registra descargas ni interacciones. La model card pública está prácticamente vacía: solo declara la licencia MIT, sin README técnico, sin descripción de arquitectura y sin datos de entrenamiento.
+LingSante-3.1-flash-MXFP4-DSpark es un conjunto de pesos draft (borrador) para decodificacion especulativa, publicado por AQ-MedAI, que acelera la inferencia del modelo base LingSante-3.1-flash-MXFP4 (alojado en la organizacion inclusionAI). No es un modelo autonomo de proposito general: es el componente "draft" de un esquema de speculative decoding denominado DSpark, que predice varios tokens por paso de verificacion para reducir el coste por token generado en el modelo objetivo.
 
-El nombre del repositorio sugiere varias cosas que no podemos confirmar con la información disponible: "3.1-flash" apunta a una variante ligera o de baja latencia dentro de una familia de modelos; "MXFP4" hace referencia al formato de cuantización de 4 bits con escala compartida por bloque (Microscaling Formats, definido en el estándar OCP MX); y "DSpark" podría ser un sufijo interno del autor o una variante de despliegue. Nada de esto está documentado en la ficha del modelo, por lo que debe tratarse como hipótesis y no como dato verificado.
+El artefacto contiene 3.413.421.825 parametros almacenados en safetensors (13,6 GB de repositorio). La variante INT4 emplea cuantizacion Humming W4A16 con group size 64 en los expertos enrutados, mientras que el resto de pesos y las activaciones del draft se mantienen en BF16; esto reduce el almacenamiento de 49,11 GB (draft BF16) a 13,62 GB. El modelo base es un transformer hibrido con arquitectura `bailing_hybrid` y soporte de contexto de 262.144 tokens segun la configuracion de ejemplo del autor.
 
-La relevancia de esta ficha es limitada por la ausencia de información técnica. Un desarrollador que quiera evaluar el modelo no dispone de especificaciones de arquitectura, número de parámetros, longitud de contexto, idiomas ni resultados de benchmarks. La única información fiable es el identificador, el autor, la licencia MIT y el formato de pesos implícito en el nombre (MXFP4). Cualquier uso en producción requeriría inspeccionar directamente los archivos del repositorio y ejecutar pruebas propias.
+Su relevancia es practica: permite desplegar aceleracion especulativa con una huella de memoria cuatro veces menor que el draft en BF16, manteniendo longitudes de aceptacion en torno a 3,35-3,78 tokens por paso de verificacion y multiplicando el throughput agregado respecto a la linea base MTP (hasta 2.384 tokens/s frente a 1.509 en DiagnosisArena-MCQ con concurrencia 64). La licencia es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
+| Arquitectura | `bailing_hybrid` (transformer hibrido, codigo personalizado); pesos draft para decodificacion especulativa DSpark |
+| Parametros totales | 3.413.421.825 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MXFP4 (según el nombre del repositorio; no confirmado en la model card) |
+| Longitud de contexto | 262.144 tokens (configuracion de servidor de ejemplo para el modelo base) |
+| Tipos de cuantizacion | INT4 W4A16 (Humming, group size 64) en expertos enrutados; BF16 en resto de pesos y activaciones del draft |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el sufijo MXFP4 sugiere pesos cuantizados a 4 bits en formato microscaling; no confirmado) |
+| Formato de pesos | safetensors (`custom_code`, requiere `--trust-remote-code`) |
 
 ## Arquitectura y entrenamiento
 
-No hay información publicada sobre la arquitectura del modelo. La model card no describe si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura híbrida o cualquier otra variante. Tampoco se indica el número de parámetros, la composición del dataset de entrenamiento, el volumen de tokens procesados ni si se aplicaron técnicas de alineación como RLHF, DPO o similares.
+El repositorio no documenta el proceso de entrenamiento del draft (datos, numero de tokens, objetivo de destilacion ni si hubo RLHF/DPO); esa informacion no esta disponible. Lo que si se describe es el mecanismo de despliegue: DSpark opera con block size 5 y una ventana de verificacion de 6, generando propuestas de tokens que el modelo objetivo valida en paralelo. La comparacion de la model card se establece frente a MTP con 4 pasos especulativos, top-k 1 y presupuesto de 5 tokens draft.
 
-El único indicio técnico es el sufijo "MXFP4" del nombre, que corresponde al formato de cuantización microscaling de 4 bits (bloques con escala compartida, habitualmente de 32 elementos). Este formato está pensado para reducir el tamaño de los pesos y acelerar la inferencia en hardware con soporte nativo, pero no aporta información sobre la arquitectura subyacente ni sobre el proceso de entrenamiento. Cualquier afirmación adicional sobre el diseño del modelo sería especulativa.
+La innovacion tecnica central es la cuantizacion del draft: los expertos enrutados se almacenan en INT4 (W4A16) mediante el backend Humming, mientras que las activaciones del draft se excluyen explicitamente del override global FP8. El autor advierte que, por esta razon, las filas INT4 no constituyen una ablacion controlada de cuantizacion solo de pesos. El modelo base presenta arquitectura hibrida con atencion FA3, GEMM FP8 en Triton y backend MoE Humming, y el stack requiere una implementacion especifica de SGLang (rama `dev/ling-dspark-int4-minimal`).
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la información disponible.
-- No hay confirmación de soporte de tool calling o function calling.
-- No hay confirmación de capacidades de agente o razonamiento multi-paso.
-- No hay confirmación de capacidades multilingües ni de idiomas soportados.
-- No hay confirmación de modo thinking, visión, audio ni otras capacidades especiales.
-- El nombre "flash" sugiere una orientación a baja latencia, pero no está verificado.
+- Aceleracion de inferencia mediante decodificacion especulativa DSpark sobre LingSante-3.1-flash-MXFP4.
+- Generacion de tokens candidatos con ventana de verificacion de 6 y block size 5.
+- Compatibilidad con el parser de tool calling `ling3` y el parser de razonamiento `ling3` del servidor SGLang.
+- Soporte de contexto largo (hasta 262.144 tokens) heredado de la configuracion del modelo base.
+- Capacidades multimodales, de vision o audio: no disponibles en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
+- Modo thinking: no disponible como capacidad documentada del draft.
 
 ## Casos de uso
 
-- Evaluación interna de modelos cuantizados: el formato MXFP4 permite probar el modelo en hardware con soporte de microscaling para medir calidad y latencia antes de adoptarlo en un pipeline, siempre que se validen previamente los archivos del repositorio.
-- Prototipado rápido con licencia permisiva: al estar bajo MIT, puede integrarse en experimentos internos sin fricción legal, aunque la falta de documentación obliga a caracterizar el modelo por cuenta propia.
-- Investigación sobre cuantización: útil como caso de estudio para comparar el impacto de MXFP4 frente a otras cuantizaciones (GPTQ, AWQ, GGUF Q4) sobre la misma familia de modelos, si se dispone de la versión original.
-- Despliegue en entornos con restricciones de memoria: si el modelo es realmente compacto, podría caber en GPUs de consumo, pero esto no está confirmado y requiere verificación empírica.
-- Base para fine-tuning: la licencia MIT facilita adaptaciones, aunque sin conocer la arquitectura ni el tamaño no se puede planificar el coste de entrenamiento.
-- Integración en pipelines de CI para pruebas de regresión: solo si se valida primero su comportamiento y se documentan sus salidas esperadas, dado que no hay benchmarks de referencia.
+- Despliegue de alta concurrencia en produccion: con 8 GPU H20 y TP8/EP8, el draft INT4 sostiene 2.107 tokens/s agregados en HealthBench Professional a concurrencia 64, frente a 1.937 del draft BF16, lo que lo hace adecuado para servir cargas con cola de peticiones.
+- Reduccion de huella de memoria en clusters limitados: al pasar de 49,11 GB a 13,62 GB de almacenamiento de pesos draft, libera VRAM para cache KV y permite contextos mas largos en el mismo hardware.
+- Evaluacion de dominio medico: los benchmarks de la model card usan HealthBench Professional (525 prompts) y DiagnosisArena-MCQ (915 prompts), escenarios donde el modelo base y su draft estan pensados para desplegarse.
+- Investigacion en decodificacion especulativa: sirve como referencia reproducible para comparar DSpark frente a MTP (NEXTN) con semilla fija 42, temperatura 0 y 2.048 tokens de salida.
+- Integracion en pipelines con function calling: el servidor de ejemplo habilita `--tool-call-parser ling3`, lo que permite usar el modelo acelerado en flujos de agentes que invocan herramientas.
+- Servicio de razonamiento multi-paso con contexto largo: la configuracion admite `--reasoning-parser ling3` y 262.144 tokens de contexto, util para analisis de documentos extensos o historiales clinicos largos.
+- Benchmarking interno de infraestructura: permite medir throughput y longitud de aceptacion por GPU antes de escalar un despliegue del modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Datos de la model card. Cada celda muestra longitud de aceptacion / throughput agregado (tokens/s). Configuracion: 8 x H20 (81.559 MiB por GPU), TP8/EP8/DP1, fraccion de memoria 0,80, FA3 + Triton FP8 GEMM + Humming MoE, temperatura 0, 2.048 tokens de salida, semilla 42.
+
+| Benchmark | Concurrencia | MTP 4/1/5 | DSpark BF16 | DSpark INT4 (W4A16) |
+|---|---:|---:|---:|---:|
+| HealthBench Professional | 16 | 1,8581 / 898,71 | 3,4010 / 1.358,14 | 3,3517 / 1.366,85 |
+| HealthBench Professional | 64 | 1,8639 / 1.341,51 | 3,3877 / 1.937,81 | 3,3716 / 2.107,57 |
+| DiagnosisArena-MCQ | 16 | 2,1183 / 1.014,83 | 3,7554 / 1.488,55 | 3,7771 / 1.521,57 |
+| DiagnosisArena-MCQ | 64 | 2,1106 / 1.509,37 | 3,7686 / 2.180,71 | 3,7707 / 2.384,45 |
+
+El autor indica que el re-test completo de INT4 sobre el commit `55d3afbf25` estaba en ejecucion y no se incluye. No se publican resultados de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del número de parámetros, que no se ha publicado).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue: no documentadas. El formato MXFP4 requiere soporte específico de kernels (por ejemplo, en librerías con backend para microscaling); no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM: el draft INT4 ocupa 13,62 GB en almacenamiento de pesos; el BF16, 49,11 GB. A esto se suma el modelo base MXFP4 y la cache KV, por lo que el despliegue de referencia usa 8 GPU.
+- GPU del setup medido: 8 x NVIDIA H20 de 81.559 MiB, con TP8/EP8/DP1 y fraccion de memoria estatica 0,80.
+- GPU consumer: no hay datos que confirmen viabilidad en RTX 4090 u otras consumer; el ejemplo distribuido en 8 GPU sugiere que no es un despliegue de una sola tarjeta.
+- Despliegue: SGLang con soporte Humming (rama/commit especificos), backend de atencion FA3, backend GEMM FP8 Triton y backend MoE Humming. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Throughput medido: hasta 2.384,45 tokens/s agregados (DiagnosisArena-MCQ, concurrencia 64) y 2.107,57 tokens/s (HealthBench Professional, concurrencia 64).
+- Limite de servidor: `--max-running-requests 32`; la concurrencia de cliente 64 incluye encolamiento.
 
 ## Comparativa con modelos similares
 
-No disponible. No se ha publicado información suficiente para identificar modelos comparables de la misma familia, tamaño o tarea.
+| Modelo | Parametros | Contexto | Rendimiento (aceptacion / tokens/s, DiagnosisArena-MCQ C64) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DSpark INT4 (este) | 3,41 B (draft) | 262.144 (base) | 3,7707 / 2.384,45 | MIT | Hugging Face |
+| DSpark BF16 | no disponible | 262.144 (base) | 3,7686 / 2.180,71 | MIT | Hugging Face |
+| MTP 4/1/5 (NEXTN) | no disponible | 262.144 (base) | 2,1106 / 1.509,37 | segun modelo base | integrado en SGLang |
+
+La comparativa se limita a las tres variantes de aceleracion medidas por el autor; no se dispone de datos de otros drafts o esquemas de decodificacion especulativa para establecer una comparacion externa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no se puede verificar arquitectura, tamaño, contexto ni idiomas.
-- Riesgo de alucinación y sesgos: desconocidos, al no haber información sobre datos de entrenamiento ni evaluaciones.
-- La cuantización MXFP4 puede degradar la calidad frente a los pesos originales; no hay datos que cuantifiquen esa pérdida.
-- El repositorio no registra descargas ni interacciones, lo que sugiere que no ha sido validado por la comunidad.
-- Aunque la licencia MIT permite uso comercial, la falta de especificaciones impide evaluar riesgos de producción (latencia, estabilidad, cobertura lingüística).
-- El nombre del modelo sugiere una variante "flash" de baja latencia, pero no hay confirmación de que sea adecuada para cargas de trabajo intensivas.
-- Se recomienda inspeccionar los archivos del repositorio (config.json, tokenizer, pesos) antes de cualquier uso.
+- No es un modelo autonomo: requiere el modelo base LingSante-3.1-flash-MXFP4 y una implementacion especifica de SGLang; no funciona como checkpoint independiente.
+- Las cifras INT4 no son una ablacion controlada: las activaciones del draft se excluyen del override FP8 global, segun advierte el autor.
+- Los resultados del re-test INT4 sobre el commit `55d3afbf25` no estaban incluidos en el momento de publicar la model card.
+- Solo se miden rendimiento (aceptacion y throughput), no calidad de respuesta; no hay benchmarks de exactitud.
+- Idiomas soportados no documentados; no se puede garantizar cobertura multilingue.
+- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible.
+- La licencia MIT permite uso comercial, pero el modelo base y el codigo SGLang pueden tener condiciones propias que deben verificarse por separado.
+- El despliegue exige `--trust-remote-code` y codigo personalizado (`bailing_hybrid`), lo que implica revisar el codigo antes de usarlo en produccion.
+- Requiere hardware de datacenter (8 x H20 en el setup medido); no hay evidencia de funcionamiento en GPU consumer.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AQ-MedAI/LingSante-3.1-flash-MXFP4-DSpark
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.
+- Repositorio Hugging Face: https://huggingface.co/AQ-MedAI/LingSante-3.1-flash-MXFP4-DSpark
+- Modelo base: https://huggingface.co/inclusionAI/LingSante-3.1-flash-MXFP4
+- Implementacion SGLang (commit): https://github.com/yefei12/sglang/commit/55d3afbf25b8b49aa920e307ca7a453ddbfae07a
+- Rama SGLang `dev/ling-dspark-int4-minimal`: https://github.com/yefei12/sglang/tree/dev/ling-dspark-int4-minimal
+- Revision de resultados MTP/BF16: https://github.com/yefei12/sglang/commit/a26f7db32c
+- Revision de resultados INT4: https://github.com/yefei12/sglang/commit/335e1ccf90
+- SpecForge (agradecimiento del autor): no disponible

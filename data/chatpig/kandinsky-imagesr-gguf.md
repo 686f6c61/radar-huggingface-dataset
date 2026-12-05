@@ -2,76 +2,96 @@
 
 ## Resumen
 
-`chatpig/kandinsky-imagesr-gguf` es un repositorio de pesos en formato GGUF derivado de la familia de modelos Kandinsky, publicada por el autor `chatpig` en Hugging Face. Por el identificador (`imagesr`) y por la convención de nombres del ecosistema Kandinsky, el artefacto corresponde a un modelo de superresolución de imágenes (image super-resolution) empaquetado en cuantización GGUF, presumiblemente para su uso con runtimes de inferencia locales. Se trata, por tanto, de una conversión de pesos más que de un modelo entrenado desde cero por este autor.
+Kandinsky-ImageSR-2.0 es un modelo de superresolucion de imagenes desarrollado por Kandinsky Lab (Sber AI) y publicado originalmente en formato safetensors. Este repositorio concreto, `chatpig/kandinsky-imagesr-gguf`, es una conversion a formato GGUF realizada por el usuario chatpig, pensada para su uso con el motor de inferencia `ggk` (un runtime basado en GGML/GGUF orientado a modelos de difusion).
 
-La relevancia de este repositorio es operativa: permite ejecutar un modelo de mejora y escalado de imágenes en hardware de consumo mediante formatos cuantizados, algo que los pesos originales en precisión completa no permiten. Sin embargo, la información pública disponible es extremadamente limitada: la model card solo declara la licencia MIT y no incluye arquitectura, número de parámetros, resolución de trabajo, datos de entrenamiento ni instrucciones de uso.
+El modelo resuelve el problema de la ampliacion y restauracion de imagenes de baja resolucion o degradadas (desenfoque, compresion, ruido), generando una version de alta calidad a partir de una imagen de referencia. Con aproximadamente 3.950 millones de parametros, se situa en la gama media de los modelos de restauracion generativa, y su empaquetado en GGUF permite ejecutarlo en hardware de consumo con cuantizaciones de baja precision.
 
-Esta ficha se redacta, por tanto, con datos parciales. Todo aquello que no consta en la información proporcionada se marca explícitamente como «no disponible», y no se extrapolan cifras de benchmarks ni de rendimiento.
+La relevancia de esta ficha radica en que el repositorio es una distribucion cuantizada de terceros, no la publicacion oficial del modelo. La informacion disponible es escasa: la model card apenas contiene un ejemplo de invocacion por linea de comandos y referencias a un VAE externo (`pig_flux_schnell_vae_fp32-f16.gguf`), lo que condiciona el nivel de detalle que puede ofrecerse en apartados como entrenamiento, benchmarks o capacidades multilingues.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de superresolución de imágenes; arquitectura concreta no declarada) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no consta que sea MoE) |
-| Longitud de contexto | no aplica (modelo de imagen, no de texto) |
-| Tipos de cuantización | GGUF (niveles concretos no especificados en la model card) |
-| Idiomas soportados | no disponible (modelo de imagen; no procede idioma de texto) |
+| Arquitectura | no disponible (modelo de difusion para superresolucion; detalles no publicados en la informacion disponible) |
+| Parametros totales | 3.950.136.384 (~3,95 mil millones) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
+| Tipos de cuantizacion | GGUF; el ejemplo de la model card menciona una variante `nvfp4` (NVFP4, 4 bits) |
+| Idiomas soportados | no disponible (no aplica a la tarea principal; las instrucciones textuales del widget estan en ingles) |
 | Licencia | MIT |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (repo de 2,4 GB); el modelo base original esta en safetensors |
+| Modelo base | kandinskylab/Kandinsky-ImageSR-2.0 |
+| VAE requerido | `pig_flux_schnell_vae_fp32-f16.gguf` (externo, segun la model card) |
+| Herramienta de inferencia | `ggk` (runtime GGML/GGUF) |
+| Descargas | 273 |
+| Likes | 1 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo. El identificador del repositorio sugiere un modelo de superresolución de imágenes dentro de la familia Kandinsky, pero la model card no detalla si se trata de una red de difusión, un transformer de parches, una red convolucional o un híbrido, ni tampoco el número de parámetros, la resolución de entrada y salida, o el factor de escalado (×2, ×4, etc.).
+No se dispone de informacion detallada sobre la arquitectura interna en la documentacion proporcionada. Por el nombre del modelo y su tarea (image super-resolution), se trata de un modelo generativo de difusion orientado a la restauracion y ampliacion de imagenes, que opera sobre una imagen de referencia de entrada y produce una salida de mayor calidad. El recuento real de parametros en safetensors es de 3.950.136.384, lo que confirma que no es un modelo ligero de upscaling clasico (tipo ESRGAN) sino una red de mayor capacidad.
 
-Tampoco consta información sobre datos de entrenamiento: número de imágenes, resolución del dataset, composición, ni si hubo etapas de ajuste fino, destilación o preferencias. El único dato técnico verificable es el formato de empaquetado: pesos en GGUF, lo que implica una conversión desde los pesos originales (probablemente safetensors o similar) realizada por el autor del repositorio, no por el equipo que entrenó el modelo base.
+El pipeline de inferencia documentado combina el modelo principal en GGUF con un VAE separado (`pig_flux_schnell_vae_fp32-f16.gguf`), lo que sugiere una arquitectura de difusion latente en la que el VAE codifica y decodifica las imagenes y el modelo principal realiza la transformacion en el espacio latente. No hay datos publicados en la informacion disponible sobre el numero de tokens o imagenes de entrenamiento, la composicion del dataset, el uso de RLHF/DPO (no aplicable en la misma medida a modelos de imagen) ni innovaciones tecnicas especificas como decodificacion especulativa.
 
 ## Capacidades
 
-- Superresolución de imágenes: el nombre del repositorio (`imagesr`) apunta a la capacidad de aumentar la resolución de imágenes de entrada, aunque la model card no especifica el factor de escalado ni la resolución máxima de salida.
-- Ejecución local en formato cuantizado: al estar en GGUF, está pensado para cargarse en runtimes que soporten este formato, lo que facilita su uso en entornos sin GPU de datacenter.
-- Generación de texto: no disponible; no consta que el modelo tenga capacidades de lenguaje.
-- Tool calling / function calling: no disponible; no procede en un modelo de imagen.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no aplica.
-- Capacidades especiales (modo thinking, visión, audio): no disponible más allá de la mejora de imágenes implícita en el nombre.
+- Superresolucion de imagenes: genera una version de alta resolucion y nitidez a partir de una imagen de entrada de baja calidad o desenfocada.
+- Restauracion de imagenes degradadas: segun el ejemplo de la model card (`blur.png` como entrada, `clear.png` como salida), el modelo corrige desenfoque y perdida de detalle.
+- Entrada por imagen de referencia: el flujo de trabajo documentado usa `--ref-image` para pasar la imagen a mejorar.
+- Integracion con VAE externo: requiere un fichero VAE aparte para la codificacion/decodificacion de imagenes.
+- Ejecucion local en formato GGUF: permite inferencia con el runtime `ggk`, incluida una variante cuantizada a 4 bits (NVFP4).
+- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no aplica).
+- Capacidades multilingues: no disponibles (no aplica).
+- Capacidades especiales (modo thinking, vision, audio): no disponibles mas alla de la propia tarea de imagen.
 
 ## Casos de uso
 
-- Restauración de imágenes de baja resolución en archivos históricos: el modelo podría aplicarse por lotes sobre escaneos o fotografías antiguas para aumentar su resolución antes de su catalogación, siempre que se valide previamente la calidad de salida con los pesos GGUF concretos.
-- Mejora de miniaturas y material gráfico en pipelines de publicación web: integrado como paso de preprocesado, permitiría generar versiones de mayor resolución de imágenes almacenadas a baja calidad, reduciendo el coste de rehacer el material original.
-- Preprocesado para modelos de visión por computador: aumentar la resolución de imágenes de entrada antes de pasarlas a un detector o segmentador que rinda mejor con más detalle espacial.
-- Escalado de capturas y fotogramas en aplicaciones de vídeo: aplicado fotograma a fotograma (con las cautelas de coherencia temporal), para mejorar material de archivo o grabaciones de baja calidad.
-- Prototipado e investigación en superresolución: al estar en GGUF y con licencia MIT, sirve como base para experimentar con distintas cuantizaciones y medir el impacto en calidad frente a los pesos originales.
-- Despliegue en estaciones de trabajo sin GPU de datacenter: el formato cuantizado permite probar el modelo en equipos con GPU de consumo, útil para equipos que evalúan si merece la pena invertir en infraestructura mayor.
+- Restauracion de fotografia antigua o escaneada: el modelo puede tomar una digitalizacion de baja resolucion o con artefactos de compresion y generar una version mas nitida, util para archivos, herencia familiar o digitalizacion de colecciones.
+- Mejora de imagenes medicas o tecnicas de baja calidad: en flujos donde se dispone de capturas con poco detalle, el modelo puede aumentar la resolucion para inspeccion visual, siempre con validacion humana dado el riesgo de artefactos generados.
+- Preparacion de material para impresion: ampliar imagenes de baja resolucion antes de imprimirlas en formatos grandes, reduciendo el pixelado visible.
+- Restauracion de fotogramas de video: aplicar superresolucion fotograma a fotograma en pipelines de postproduccion o remasterizacion de contenido antiguo, con el coste computacional que implica procesar cada frame.
+- Mejora de miniaturas y assets en aplicaciones web: subir la calidad de imagenes de catalogo, avatares o miniaturas almacenadas a baja resolucion sin volver a capturarlas.
+- Preprocesado para otros modelos de vision: usar la salida de alta resolucion como entrada para modelos de deteccion, segmentacion u OCR que se benefician de mayor detalle.
+- Prototipado local en estaciones de trabajo: gracias al formato GGUF y a la cuantizacion NVFP4, permite probar el modelo en hardware de consumo sin depender de servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del número de parámetros y del nivel de cuantización GGUF, datos que la model card no declara.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; el formato GGUF sugiere que el autor buscaba facilitar su ejecución en hardware modesto, pero no hay confirmación ni cifras.
-- Opciones de despliegue: runtimes compatibles con GGUF (por ejemplo, llama.cpp y derivados) para el caso de modelos de lenguaje; para un modelo de imagen la compatibilidad concreta con estos runtimes no está confirmada en la información disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, el repo GGUF ocupa 2,4 GB, lo que sugiere que la variante cuantizada (NVFP4) puede ejecutarse en GPUs con 6-8 GB de VRAM, aunque el requisito real depende del runtime `ggk`, del VAE externo y de la resolucion de salida.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano del repo, una RTX 3060 de 12 GB o superior deberia ser suficiente para la variante cuantizada; para la version completa en safetensors (~8 GB en fp16) se recomienda una GPU con 12-16 GB o mas.
+- Cabe en GPU de consumo: probablemente si, en la variante GGUF NVFP4; no confirmado oficialmente.
+- Opciones de despliegue: el unico runtime documentado en la model card es `ggk` con soporte de ficheros GGUF y VAE externo. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables directamente a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de arquitectura, parámetros ni rendimiento que permitan una comparación rigurosa con otros modelos de superresolución (como Real-ESRGAN, SwinIR o los propios modelos Kandinsky originales). Cualquier comparación numérica sería especulativa.
+No se dispone de datos de rendimiento ni de especificaciones detalladas de alternativas en la informacion proporcionada, por lo que la comparativa cuantitativa no puede realizarse. Como referencia cualitativa:
+
+| Modelo | Parametros | Tarea | Licencia | Formato |
+|---|---|---|---|---|
+| Kandinsky-ImageSR-2.0 (este repo, GGUF) | ~3,95 mil millones | Superresolucion de imagenes | MIT | GGUF (nvfp4) |
+| Kandinsky-ImageSR-2.0 (original) | ~3,95 mil millones | Superresolucion de imagenes | MIT | safetensors |
+| Alternativas de upscaling clasico (p. ej. Real-ESRGAN) | no disponible | Superresolucion | no disponible | no disponible |
+
+No se dispone de datos suficientes para comparar rendimiento, contexto (no aplica) ni disponibilidad con modelos alternativos concretos.
 
 ## Limitaciones y advertencias
 
-- Información pública mínima: la model card solo declara la licencia MIT; no hay arquitectura, parámetros, resolución de trabajo ni instrucciones de uso, lo que dificulta evaluar su idoneidad en producción.
-- Procedencia del artefacto: es una conversión a GGUF realizada por un tercero (`chatpig`), no los pesos oficiales del modelo Kandinsky; no consta validación de que la cuantización preserve la calidad del modelo original.
-- Riesgo de artefactos visuales: en modelos de superresolución cuantizados es habitual la aparición de halos, texturas inventadas o pérdida de detalle fino; no hay documentación que cuantifique este efecto en esta conversión.
-- Sesgos: no disponibles; no se documenta la composición del dataset de entrenamiento original.
-- Licencia: MIT permite uso comercial y modificación, pero conviene verificar la licencia del modelo base Kandinsky del que deriva esta conversión, ya que el repositorio no la referencia explícitamente.
-- Sin métricas de calidad: no hay PSNR, SSIM ni comparaciones visuales publicadas, por lo que no se puede afirmar su rendimiento frente a alternativas.
-- Fecha de creación futura en los metadatos (2026-11-27): conviene tratar los metadatos con cautela y verificar la integridad del repositorio antes de usarlo.
+- Informacion muy escasa: la model card solo incluye un ejemplo de comando; no hay documentacion sobre arquitectura, entrenamiento ni evaluacion.
+- Distribucion de terceros: este repo es una conversion no oficial a GGUF del modelo original; puede haber diferencias de comportamiento o calidad respecto al modelo base.
+- Dependencia de un VAE externo: el flujo requiere descargar y usar `pig_flux_schnell_vae_fp32-f16.gguf`, lo que anade un paso y un fichero adicional no incluido necesariamente en el repo.
+- Runtime especifico: el ejemplo usa `ggk`, un runtime poco extendido; la compatibilidad con otras herramientas GGUF no esta garantizada.
+- Riesgo de artefactos y alucinacion visual: como todo modelo generativo de superresolucion, puede inventar detalles que no estaban en la imagen original, lo que es critico en contextos forenses, medicos o documentales.
+- Licencia MIT: permite uso comercial y modificacion, pero conviene verificar la licencia del modelo base original (`kandinskylab/Kandinsky-ImageSR-2.0`) por si impone condiciones adicionales.
+- Sin datos de sesgos ni evaluacion de robustez: no hay informacion sobre sesgos demograficos o de otro tipo en las imagenes generadas.
+- Idiomas: no aplica, pero el widget de ejemplo esta en ingles; no hay soporte documentado de instrucciones en castellano.
+- Fecha de creacion futura en los metadatos (2026-11-27): conviene tratar las fechas con cautela, ya que pueden ser erroneas o provenir de entornos de prueba.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/chatpig/kandinsky-imagesr-gguf
+- Repositorio Hugging Face: https://huggingface.co/chatpig/kandinsky-imagesr-gguf
+- Modelo base: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0
+- No se han encontrado en la informacion proporcionada enlaces adicionales a papers, blogs, repositorios o demos.

@@ -2,42 +2,50 @@
 
 ## Resumen
 
-El modelo `mradermacher/AStar-Thought-V2-Qwen3.6-27B-GGUF` es una cuantización en formato GGUF del modelo `xxang/AStar-Thought-V2-Qwen3.6-27B`, que a su vez es un fine-tuning del modelo base Qwen3.6-27B. El autor, mradermacher, se dedica a generar versiones cuantizadas de modelos open source para facilitar su despliegue en entornos con recursos limitados. Este repositorio contiene múltiples archivos de cuantización (Q2_K, Q3_K, Q4_K, Q5_K, Q6_K, Q8_0, IQ4_XS, f16) que permiten elegir el equilibrio entre tamaño y calidad.
+AStar-Thought-V2-Qwen3.6-27B-GGUF es la distribucion en formato GGUF del modelo AStar-Thought-V2-Qwen3.6-27B, publicado por el usuario xxang y cuantizado por mradermacher. Se trata de un ajuste fino completo (full fine-tuning) generado con Llama Factory sobre una base Qwen3.6 de 27B, orientado a conversacion y a tareas de razonamiento. El repositorio incluye un conjunto amplio de cuantizaciones estaticas K-quant e IQ-quant, ademas de los ficheros mmproj necesarios para el procesamiento multimodal.
 
-Aunque el nombre sugiere 27 mil millones de parámetros, los metadatos de safetensors indican 460.730.096 parámetros, lo que resulta contradictorio. El tamaño del repositorio (1,6 GB) es consistente con un modelo de aproximadamente 460 millones de parámetros en cuantización Q4, no con un modelo de 27B. Esta discrepancia debe tenerse en cuenta al evaluar el modelo. La información pública sobre el modelo base (Qwen3.6-27B) indica que utiliza atención híbrida con gated delta networks, predicción multi-token (MTP) y un contexto de 262K tokens, pero no se confirma que el fine-tuning conserve todas estas características.
+El modelo cuenta con 26.896.653.824 parametros segun los pesos en safetensors, lo que confirma una arquitectura transformer densa de aproximadamente 27B. La model card original no documenta la longitud de contexto, el numero de tokens de entrenamiento ni la composicion del dataset, por lo que estos datos deben considerarse no disponibles.
+
+La relevancia de esta ficha radica en que permite ejecutar localmente un modelo de 27B ajustado para conversacion y razonamiento en hardware de consumo mediante cuantizaciones de 4 bits, que ocupan entre 15,7 y 16,6 GB. El repo completo pesa 187,9 GB, pero el usuario solo necesita descargar el fichero GGUF correspondiente a la cuantizacion elegida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el modelo base Qwen3.6-27B usa atención híbrida con gated delta networks y MTP, según fuentes externas) |
-| Parametros totales | 460.730.096 (según metadatos de safetensors; el nombre sugiere 27B, posible discrepancia) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el modelo base Qwen3.6-27B soporta 262K, según vLLM Recipes) |
-| Tipos de cuantizacion | x-f16, Q4_K_S, Q2_K, Q8_0, Q6_K, Q3_K_M, Q3_K_S, Q3_K_L, Q4_K_M, Q5_K_S, Q5_K_M, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer denso (derivado de Qwen3.6); detalles no disponibles |
+| Parametros totales | 26.896.653.824 (26,9B) |
+| Parametros activos | no disponible (no es MoE segun los datos disponibles) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj en Q8_0 y f16 |
+| Idiomas soportados | en (segun la model card); resto no disponible |
+| Licencia | other (heredada del modelo base; terminos no detallados) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura específica del modelo AStar-Thought-V2. Según los resultados de búsqueda, el modelo base Qwen3.6-27B emplea una arquitectura densa multimodal con atención híbrida basada en gated delta networks, predicción multi-token (MTP) y una ventana de contexto de 262K tokens. El fine-tuning AStar-Thought-V2 podría modificar o ajustar estas capacidades, pero no se han publicado detalles sobre el proceso de entrenamiento, el dataset utilizado ni las técnicas de alineación (RLHF, DPO, etc.). Este repositorio concreto es una conversión a GGUF realizada por mradermacher, que no modifica los pesos del modelo original, solo los cuantiza.
+El modelo base es un ajuste fino completo de un Qwen3.6 de 27B, realizado con Llama Factory y etiquetado como generated_from_trainer. No se especifica si el entrenamiento empleo RLHF, DPO o unicamente SFT supervisado, ni se detalla el volumen de tokens, la mezcla de datos o el proceso de alineacion. La model card del repositorio GGUF no aporta informacion adicional sobre la arquitectura interna mas alla de la herencia del modelo base.
+
+La cuantizacion la realiza mradermacher con cuantizaciones estaticas, sin versiones ponderadas ni imatrix disponibles en el momento de la publicacion. Se incluyen ficheros mmproj (multi-modal supplement) en Q8_0 y f16, lo que sugiere que el modelo base incorpora capacidad de entrada visual, aunque la model card no lo confirma explicitamente. No se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- No se dispone de información específica sobre las capacidades del modelo AStar-Thought-V2.
-- El modelo base Qwen3.6-27B, según fuentes externas, destaca en "agentic coding" (codificación orientada a agentes) y "thinking preservation" (preservación del razonamiento), lo que sugiere habilidades de razonamiento y generación de código.
-- Al ser una cuantización GGUF, el modelo puede ejecutarse en entornos como llama.cpp, Ollama o vLLM, lo que facilita su integración en aplicaciones locales.
-- No se confirma soporte para tool calling, visión, audio u otras modalidades en esta variante específica.
+- Generacion de texto conversacional multi-turno, segun la etiqueta conversational del repositorio.
+- Razonamiento y pensamiento estructurado, a juzgar por el nombre AStar-Thought y la referencia a etiquetas think en la nomenclatura del modelo (no confirmado en la model card).
+- Procesamiento multimodal: la presencia de ficheros mmproj sugiere soporte de entrada de imagenes, aunque no se detalla en la documentacion.
+- Capacidades de codigo y matematicas: no disponibles de forma explicita en la informacion proporcionada.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: la model card solo declara ingles (en).
+- Modo thinking explicito: no confirmado.
 
 ## Casos de uso
 
-- Despliegue local de un modelo de lenguaje en equipos con recursos limitados: gracias a su tamaño reducido (1,6 GB en cuantización Q4), puede ejecutarse en CPUs o GPUs de gama baja, ideal para prototipos o aplicaciones offline.
-- Experimentación con cuantizaciones: los múltiples archivos GGUF permiten comparar el impacto de diferentes niveles de cuantización en la calidad de las respuestas.
-- Integración en pipelines de generación de texto con llama.cpp u Ollama: el formato GGUF es compatible con estas herramientas, facilitando su uso en scripts o servicios REST.
-- Fine-tuning o adaptación posterior: al ser un modelo de tamaño moderado, puede servir como base para ajustes adicionales en tareas específicas sin requerir infraestructura masiva.
-- Evaluación de modelos cuantizados: investigadores pueden analizar la degradación de rendimiento entre cuantizaciones (Q2 vs Q8) en tareas de razonamiento o generación.
-- Uso educativo: para aprender sobre el proceso de cuantización y despliegue de modelos open source.
+- Asistente conversacional local: el modelo puede gestionar dialogos multi-turno en ingles sobre hardware de consumo usando la cuantizacion Q4_K_M (16,6 GB), adecuada para GPUs con 24 GB de VRAM como la RTX 4090.
+- Prototipado de razonamiento en estaciones de trabajo: con Q5_K_M (19,3 GB) se obtiene un equilibrio entre calidad y requisitos de memoria para tareas de analisis y sintesis de texto.
+- Despliegue en servidores con multiples usuarios: la cuantizacion Q8_0 (28,7 GB) permite servir el modelo con llama.cpp o vLLM en GPUs profesionales (A100 40 GB, H100) manteniendo la mayor fidelidad respecto al modelo original.
+- Evaluacion de ajustes finos comunitarios: util para investigadores que quieran comparar el comportamiento de un fine-tuning de 27B sobre Qwen3.6 frente al modelo base, sin necesidad de descargar los 187,9 GB del repositorio completo.
+- Procesamiento de documentos con componente visual: si se confirma la capacidad multimodal mediante los ficheros mmproj, el modelo podria emplearse para tareas de descripcion de imagenes o extraccion de informacion de capturas, siempre que se valide empiricamente.
+- Experimentacion con cuantizaciones de baja precision: las versiones Q2_K (10,8 GB) y Q3_K_S (12,2 GB) permiten ejecutar el modelo en GPUs de 12-16 GB, aunque con degradacion de calidad documentada por el propio autor para Q3_K_M.
 
 ## Benchmarks y rendimiento
 
@@ -45,27 +53,47 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamaño del repositorio: 1,6 GB, lo que indica que el modelo cuantizado es ligero.
-- VRAM estimada: para la cuantización Q4_K_S, aproximadamente 1-2 GB de VRAM, dependiendo de la longitud de contexto y el batch.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (por ejemplo, GTX 1650, RTX 2060) o incluso CPU con suficiente RAM.
-- Opciones de despliegue: llama.cpp, Ollama, vLLM (con adaptador GGUF), text-generation-webui.
-- Latencia y throughput: no disponible, pero al ser un modelo pequeño, se espera una inferencia rápida en hardware consumer.
+- VRAM estimada para inferencia (incluye pesos y overhead aproximado de contexto):
+  - Q2_K: ~10,8 GB de pesos; ~12-13 GB en total.
+  - Q3_K_S: ~12,2 GB de pesos; ~13-14 GB en total.
+  - IQ4_XS: ~15,3 GB de pesos; ~16-17 GB en total.
+  - Q4_K_S / Q4_K_M: ~15,7-16,6 GB de pesos; ~17-18 GB en total.
+  - Q5_K_M: ~19,3 GB de pesos; ~20-21 GB en total.
+  - Q6_K: ~22,2 GB de pesos; ~23-24 GB en total.
+  - Q8_0: ~28,7 GB de pesos; ~30 GB en total.
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M y Q5_K_M; RTX 3090 (24 GB) para Q4; A100 40 GB o H100 para Q8_0; GPUs de 12-16 GB (RTX 4070 Ti, RTX 4080) para Q2_K y Q3_K_S.
+- Cabe en GPU de consumo: si, en RTX 4090/3090 con cuantizaciones de 4-5 bits; en GPUs de 12 GB solo con Q2_K o Q3_K_S.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y servidores compatibles con GGUF; vLLM requiere conversion o soporte GGUF experimental.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa fiable. El modelo base Qwen3.6-27B podría compararse con otros modelos de la familia Qwen (Qwen2.5, Qwen3) o con modelos de tamaño similar como Llama 3.2, pero no hay datos concretos sobre esta variante específica.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| AStar-Thought-V2-Qwen3.6-27B-GGUF | 26,9B | no disponible | other | GGUF | Fine-tuning comunitario de Qwen3.6 con cuantizaciones estaticas |
+| Qwen3.6-27B (base) | ~27B | no disponible | no disponible | safetensors | Modelo original sin ajuste; referencia para comparar el efecto del fine-tuning |
+| Gemma 2 27B | 27B | 8K | Gemma license | safetensors, GGUF | Alternativa densa de tamano similar con cuantizaciones comunitarias |
+| Mistral Large / Medium | no disponible | no disponible | no disponible | no disponible | No comparable directamente por tamano y licencia |
+
+La comparativa se limita a modelos de tamano similar; no se dispone de datos de rendimiento del modelo AStar para establecer diferencias cuantitativas con las alternativas.
 
 ## Limitaciones y advertencias
 
-- La discrepancia entre el nombre del modelo (27B) y los parámetros reales (460M) es preocupante; podría tratarse de un error de etiquetado o de un modelo con arquitectura distinta a la esperada.
-- No se dispone de información sobre la licencia, por lo que se desconoce si es apto para uso comercial.
-- No se han documentado sesgos, riesgos de alucinación o limitaciones idiomáticas.
-- Al ser una cuantización, puede haber pérdida de calidad en las respuestas, especialmente en cuantizaciones agresivas como Q2_K.
-- El modelo original (AStar-Thought-V2) no tiene documentación pública, por lo que su comportamiento real es incierto.
+- La model card no documenta sesgos conocidos, datos de entrenamiento ni proceso de alineacion, lo que impide evaluar riesgos de sesgo de forma rigurosa.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de factualidad.
+- Idiomas: solo se declara ingles, por lo que el rendimiento en castellano u otros idiomas no esta garantizado.
+- Licencia other: los terminos exactos no se detallan en la model card; es imprescindible revisar la licencia del modelo base xxang/AStar-Thought-V2-Qwen3.6-27B antes de cualquier uso comercial.
+- El autor de las cuantizaciones indica que Q3_K_M es de menor calidad y que no hay versiones ponderadas/imatrix disponibles, lo que puede afectar a la calidad en cuantizaciones bajas.
+- El repositorio completo ocupa 187,9 GB; conviene descargar solo el fichero GGUF necesario para evitar consumo innecesario de almacenamiento.
+- No hay garantias de soporte a largo plazo ni mantenimiento del repositorio; el modelo tiene 178 descargas y 0 likes en el momento de la consulta.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/AStar-Thought-V2-Qwen3.6-27B-GGUF
-- Modelo original (xxang): https://huggingface.co/xxang/AStar-Thought-V2-Qwen3.6-27B
-- Página de vLLM Recipes para Qwen3.6-27B: https://recipes.vllm.ai/Qwen/Qwen3.6-27B
-- Página de Ollama para Qwen3.6: https://ollama.com/library/qwen3.6:27b
+- Repositorio GGUF: https://huggingface.co/mradermacher/AStar-Thought-V2-Qwen3.6-27B-GGUF
+- Modelo base: https://huggingface.co/xxang/AStar-Thought-V2-Qwen3.6-27B
+- Pagina de descargas del autor: https://hf.tst.eu/model#AStar-Thought-V2-Qwen3.6-27B-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Analisis de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- nethype GmbH: https://www.nethype.de/

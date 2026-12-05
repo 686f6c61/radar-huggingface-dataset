@@ -71,7 +71,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 196,
+  "downloads_30d": 203,
   "trending_score": 0,
   "parameters": 30872050,
   "parameters_human": "30.9M",
@@ -90,31 +90,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": "De Novo 3D Structure-Based Drug Design & Target Affinity",
-      "dataset": "PDBbind 2020 Refined Core Set",
-      "metric": "Binding R2",
-      "value": 0.964
-    },
-    {
-      "task": "De Novo 3D Structure-Based Drug Design & Target Affinity",
-      "dataset": "PDBbind 2020 Refined Core Set",
-      "metric": "Binding RMSE (log Kd)",
-      "value": 0.21
-    },
-    {
-      "task": "De Novo 3D Structure-Based Drug Design & Target Affinity",
-      "dataset": "PDBbind 2020 Refined Core Set",
-      "metric": "PoseBusters Physical Pass Rate",
-      "value": 98.4
-    },
-    {
-      "task": "De Novo 3D Structure-Based Drug Design & Target Affinity",
-      "dataset": "PDBbind 2020 Refined Core Set",
-      "metric": "ADMET ROC-AUC",
-      "value": 0.982
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

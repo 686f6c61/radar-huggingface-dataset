@@ -2,79 +2,96 @@
 
 ## Resumen
 
-Melody1437-26B-A4B-v0.4 es un modelo de lenguaje especializado en roleplay y conversación, desarrollado por ReadyArt a partir de la arquitectura MoE Gemma 4 26B A4B de Google. La versión que aquí se analiza es una cuantización GGUF realizada por mradermacher, diseñada para facilitar la ejecución local del modelo en herramientas como llama.cpp, Ollama o LM Studio. El modelo está explícitamente etiquetado como "unaligned" y "dangerous", orientado a contenido NSFW, roleplay y generación de diálogos sin restricciones.
+Melody1437-26B-A4B-v0.4-GGUF es la versión cuantizada en formato GGUF del modelo ReadyArt/Melody1437-26B-A4B-v0.4, un modelo de lenguaje orientado a roleplay, conversación instructiva y contenido explícito, construido sobre la arquitectura Gemma 4. La cuantización la ha realizado mradermacher, un conocido publicador de cuantizaciones GGUF para la comunidad, y ofrece un abanico de tipos de cuantización que van desde Q2_K (10,7 GB) hasta Q8_0 (27,0 GB), además de ficheros mmproj para capacidades multimodales.
 
-La arquitectura MoE combina 26 mil millones de parámetros totales con solo 4 mil millones activos por token, lo que permite un coste de memoria similar a un modelo de 4B durante la generación. La familia Gemma 4 soporta un contexto de hasta 256K tokens y capacidades multimodales, aunque el fine-tune puede haber modificado estas características. El modelo está etiquetado únicamente en inglés, a pesar de que la base original soporta más de 140 idiomas.
+El modelo base cuenta con 25.233.142.046 parámetros totales (aproximadamente 26B) y la nomenclatura "A4B" sugiere una arquitectura de mezcla de expertos (MoE) con unos 4B de parámetros activos, aunque este dato no está confirmado de forma explícita en la información disponible. Está etiquetado como "unaligned" y "dangerous", lo que indica que ha sido desprovisto de las capas de alineamiento y rechazo habituales, y está pensado para escenarios de roleplay adulto (ERP) sin restricciones de contenido.
 
-Este modelo resulta relevante para desarrolladores que buscan un modelo de roleplay de alta calidad ejecutable en hardware de consumo, aprovechando la eficiencia de la arquitectura MoE. Sin embargo, su naturaleza no alineada y su orientación a contenido explícito requieren precaución y un uso responsable en entornos de producción.
+La relevancia de esta ficha radica en que permite desplegar localmente un modelo de gran tamaño con requisitos de hardware moderados gracias a la cuantización, y en que su licencia Apache 2.0 facilita el uso comercial, si bien el contenido explícito y la falta de alineamiento exigen precauciones importantes en producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) basada en Gemma 4 26B A4B |
-| Parámetros totales | 25.233.142.046 (~25,2 mil millones) |
-| Parámetros activos | 4 mil millones (por token) |
-| Longitud de contexto | 256K tokens (según la familia Gemma 4; no se confirma el valor del fine-tune) |
-| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, además de mmproj-Q8_0 y mmproj-f16 (visión) |
-| Idiomas soportados | En inglés (etiqueta oficial; la base Gemma 4 soporta 140+ idiomas) |
-| Licencia | Apache 2.0 (según la model card; los tags incluyen "Other License" adicional) |
-| Formato de pesos | GGUF (cuantizado) y safetensors (modelo original) |
+| Arquitectura | Transformer basada en Gemma 4 (posible MoE, no confirmado) |
+| Parametros totales | 25.233.142.046 (aprox. 26B) |
+| Parametros activos | no disponible (la nomenclatura A4B sugiere ~4B, sin confirmar) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | mmproj-Q8_0, mmproj-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | en (inglés) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors |
+| Tamano del repositorio | 184,9 GB |
+| Descargas | 309 |
+| Fecha de creacion | 2026-08-25 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un fine-tune de ReadyArt sobre la arquitectura Gemma 4 26B A4B de Google. Esta arquitectura utiliza un enfoque de mezcla de expertos (MoE) con 26 mil millones de parámetros totales, de los cuales solo 4 mil millones se activan por token, reduciendo drásticamente los requisitos de memoria y acelerando la inferencia en comparación con modelos densos de tamaño equivalente. La familia Gemma 4 incluye capacidades multimodales (visión) y un contexto de hasta 256K tokens, aunque no se especifica si el fine-tune conserva estas características.
+El modelo base se apoya en la familia arquitectónica Gemma 4, según la etiqueta "gemma-4" de la model card. El sufijo "A4B" en el nombre sugiere una configuración de mezcla de expertos con aproximadamente 4 mil millones de parámetros activos por token, aunque la información proporcionada no detalla la configuración exacta de expertos, el número de capas ni la dimensión oculta. El recuento real de parámetros en safetensors es de 25.233.142.046.
 
-No se dispone de información detallada sobre el entrenamiento del fine-tune: no se indican el número de tokens, la composición del dataset ni el método de alineación (RLHF, DPO, etc.). Dado que el modelo se presenta como "unaligned" y "dangerous", es probable que no haya recibido un entrenamiento de seguridad, priorizando la libertad de generación para roleplay y contenido explícito.
-
-La innovación principal proviene de la arquitectura MoE base, que permite obtener las capacidades de un modelo de 26B con el coste de memoria de uno de 4B, lo que lo hace viable en GPU de consumo.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF, DPO u otras formas de alineamiento. De hecho, las etiquetas "unaligned" y "dangerous" indican lo contrario: el modelo ha sido deliberadamente desalineado para eliminar los mecanismos de rechazo, lo que es habitual en modelos orientados a roleplay sin filtros. La presencia de ficheros mmproj en el repositorio GGUF confirma que el modelo incorpora capacidades multimodales (visión), aunque no se detalla la arquitectura del adaptador visual.
 
 ## Capacidades
 
-- Generación de texto conversacional y roleplay multi-turno, con un estilo adaptable a diferentes personajes y escenarios.
-- Soporte de contenido explícito y NSFW, sin filtros de moderación.
-- Capacidades multimodales (visión) según la base Gemma 4, aunque no se confirma que el fine-tune las haya mantenido (se incluyen archivos mmproj en la cuantización).
-- Multilingüismo parcial: la familia base soporta 140+ idiomas, pero el modelo está etiquetado solo en inglés.
-- No se ha confirmado soporte de tool calling, function calling o uso como agente autónomo.
+- Generación de texto conversacional y de roleplay multi-turno, con especial énfasis en escenarios adultos y explícitos (ERP).
+- Modo instructivo para seguir instrucciones en inglés.
+- Capacidades multimodales: los ficheros mmproj (Q8_0 y f16) permiten el procesamiento de imágenes junto con texto.
+- Conversación sin restricciones de contenido: al estar desalineado, no aplica rechazos ni filtros de seguridad propios.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Modo de razonamiento explícito (thinking): no disponible.
 
 ## Casos de uso
 
-- Roleplay conversacional: el modelo puede mantener diálogos multi-turno con personajes complejos, aprovechando el contexto de hasta 256K tokens (si se mantiene) para tramas largas.
-- Escritura creativa: generación de historias, descripciones y diálogos con un estilo inmersivo, útil para autores o juegos de rol escritos.
-- Chat de personajes en plataformas locales: integración con herramientas como SillyTavern para crear experiencias de chat con personalidades definidas.
-- Generación de contenido adulto (ERP): el modelo está explícitamente diseñado para roleplay erótico sin restricciones.
-- Prototipado de aplicaciones de IA: su ligereza permite ejecutarlo en hardware modesto para pruebas y demos de sistemas de conversación.
-- Asistencia en creación de narrativas: puede ayudar a escritores a desarrollar tramas, diálogos y personajes, aunque sin garantías de veracidad.
+- Roleplay conversacional local: el modelo está específicamente ajustado para mantener personajes y narrativas multi-turno, por lo que puede desplegarse en aplicaciones de ficción interactiva o juegos de rol por texto sin depender de servicios en la nube.
+- Creación de contenido narrativo adulto: gracias a su falta de alineamiento, es adecuado para generar ficción explícita o guiones para plataformas de contenido para adultos, siempre que se cumplan los requisitos legales y de edad.
+- Asistente de escritura sin filtros: para autores que necesitan explorar tramas oscuras o diálogos crudos sin que el modelo rechace la petición por políticas de contenido.
+- Prototipado de chatbots de personaje: con cuantizaciones Q4_K_M (16,9 GB) puede ejecutarse en una GPU de consumo de 24 GB, lo que permite iterar rápidamente en el diseño de personalidades y guiones.
+- Análisis de imágenes en contexto conversacional: los ficheros mmproj permiten incorporar descripciones visuales en una conversación de roleplay, por ejemplo para interpretar una escena a partir de una imagen de referencia.
+- Investigación sobre desalineamiento y seguridad: el modelo sirve como caso de estudio para evaluar cómo se comportan modelos sin capas de rechazo y para diseñar sistemas de moderación externos.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse localmente con llama.cpp u Ollama, los datos conversacionales no salen del equipo, lo que es relevante para contenido sensible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks específicos para este fine-tune en la información disponible. La búsqueda web menciona que el modelo base Gemma 4 26B A4B es competitivo con modelos densos de 30B+ en tareas de codificación y razonamiento, pero no se proporcionan cifras concretas ni comparaciones con alternativas.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Los archivos GGUF varían entre 10,7 GB (Q2_K) y 24 GB (Q8_0). La VRAM necesaria depende de la cuantización y el contexto utilizado.
-- Para una cuantización Q4_K_M (16,9 GB) se recomienda una GPU con al menos 20 GB de VRAM, como una RTX 4090 (24 GB) o RTX 5090 (32 GB).
-- Las cuantizaciones Q2_K y Q3_K pueden ejecutarse en GPUs de 12 GB (por ejemplo, RTX 3060) limitando el contexto.
-- En CPU, llama.cpp puede funcionar con 32 GB de RAM, aunque la velocidad será significativamente menor.
-- Herramientas de despliegue compatibles: llama.cpp, Ollama, LM Studio, LM-cpp-python, entre otras que soporten GGUF.
-- No se han proporcionado valores de latencia o throughput específicos.
+- VRAM estimada para inferencia: aproximadamente 11 GB para Q2_K, 17 GB para Q4_K_M, 19 GB para Q5_K_M, 23 GB para Q6_K y 27 GB para Q8_0, más el espacio adicional para el contexto KV cache.
+- GPU recomendadas: RTX 4090 (24 GB) para cuantizaciones Q4_K_M y Q5_K_M; RTX 3090 (24 GB) con las mismas opciones; A100 (40/80 GB) o H100 para Q8_0 y contextos largos; GPU con 12-16 GB para Q2_K o Q3_K_S con contexto reducido.
+- Cabe en GPU de consumo: sí, en tarjetas de 24 GB con cuantizaciones Q4_K_M o Q5_K_M; en tarjetas de 16 GB con Q3_K_M o IQ4_XS; en tarjetas de 12 GB solo con Q2_K y contexto limitado.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y otros frontends compatibles con GGUF. Para los ficheros mmproj se requiere un runtime con soporte multimodal (por ejemplo, llama.cpp con soporte de visión).
+- Latencia y throughput estimados: no disponibles. Al tratarse de una posible arquitectura MoE con ~4B activos, la velocidad de generación debería ser superior a la de un modelo denso de 26B, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de comparación directa con otros modelos de roleplay. Como referencia, el modelo base Gemma 4 26B A4B (sin fine-tune) ofrece las mismas capacidades arquitectónicas pero sin la especialización en roleplay. Otros modelos de roleplay como Mistral 7B o Llama 3 8B son más pequeños y menos capaces en contexto largo, pero no hay cifras objetivas para comparar. La principal ventaja de este modelo es la eficiencia MoE para su tamaño.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Melody1437-26B-A4B-v0.4-GGUF | 25,2B totales | no disponible | Apache 2.0 | GGUF | Roleplay sin alinear, multimodal |
+| Modelos Gemma 4 densos de tamano similar | no disponible | no disponible | Gemma license | safetensors/GGUF | Alineados y con filtros de seguridad |
+| Otros roleplay GGUF de ~20-30B | variable | variable | variable | GGUF | Comunidad de roleplay, habitualmente sin alinear |
+
+No se dispone de datos de rendimiento comparativo en la información proporcionada, por lo que la comparación se limita a parámetros, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- Contenido explícito y NSFW: el modelo no tiene filtros de seguridad y puede generar contenido sexual, violento o inapropiado.
-- Riesgo de alucinaciones y sesgos: al ser un fine-tune no alineado, las respuestas pueden ser inexactas, prejuiciadas o dañinas.
-- Solo inglés: el rendimiento en otros idiomas es probablemente bajo, a pesar de la base multilingüe.
-- Licencia: aunque la cuantización tiene licencia Apache 2.0, el modelo original puede tener restricciones adicionales (los tags incluyen "Other License").
-- El contexto de 256K tokens es el del modelo base; el fine-tune podría haberlo reducido, pero no se confirma.
-- No apto para uso en producción sin supervisión humana y medidas de moderación externas.
+- Modelo deliberadamente desalineado: no aplica rechazos ni filtros de seguridad, lo que puede producir contenido ofensivo, ilegal o dañino si se usa sin moderación externa.
+- Contenido explícito y NSFW: no apto para todos los públicos; requiere verificación de edad y cumplimiento normativo en la jurisdicción de despliegue.
+- Riesgo elevado de alucinación: al carecer de alineamiento, puede generar afirmaciones falsas con alta confianza y sin advertencias.
+- Idiomas: solo inglés según la model card; el rendimiento en castellano no está garantizado.
+- Longitud de contexto: no disponible, lo que impide planificar despliegues con ventanas largas sin pruebas previas.
+- Licencia Apache 2.0: permite uso comercial, pero el contenido generado puede infringir leyes de obscenidad, protección de menores o difamación; la responsabilidad recae en el desplegador.
+- Etiquetas de la comunidad ("dangerous", "unaligned"): indican que el modelo puede ser utilizado para fines maliciosos; se recomienda aislarlo y monitorizar su uso.
+- Cuantizaciones de baja calidad (Q2_K, Q3_K_M): pueden degradar notablemente la coherencia y la calidad del roleplay.
+- Datos de rendimiento y benchmarks ausentes: no hay evidencia publicada que respalde su calidad frente a alternativas.
 
 ## Enlaces
 
-- [Hugging Face - mradermacher/Melody1437-26B-A4B-v0.4-GGUF](https://huggingface.co/mradermacher/Melody1437-26B-A4B-v0.4-GGUF)
-- [Hugging Face - Modelo base ReadyArt/Melody1437-26B-A4B-v0.4](https://huggingface.co/ReadyArt/Melody1437-26B-A4B-v0.4)
-- [Artículo - Despliegue de Gemma 4 26B A4B en RTX 5090](https://pub.towards.ai.net/deploying-gemma-4-26b-a4b-on-an-rtx-5090-69dacb0c116d)
-- [Documentación de Unsloth para Gemma 4](https://unsloth.ai/docs/models/gemma-4)
+- Repositorio GGUF: https://huggingface.co/mradermacher/Melody1437-26B-A4B-v0.4-GGUF
+- Modelo base: https://huggingface.co/ReadyArt/Melody1437-26B-A4B-v0.4
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Melody1437-26B-A4B-v0.4-i1-GGUF
+- Página de resumen del publicador: https://hf.tst.eu/model#Melody1437-26B-A4B-v0.4-GGUF
+- FAQ y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Guía de uso de GGUF (ejemplo de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

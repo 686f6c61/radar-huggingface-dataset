@@ -2,104 +2,104 @@
 
 ## Resumen
 
-NGARi Tool es un modelo de 1.500 millones de parametros especializado en function calling y tool use, desarrollado por NGARiAI como parte de su pipeline de "IA soberana" orientada a dispositivos edge. Se construye sobre Qwen2.5-1.5B-Instruct (Apache 2.0) mediante un adaptador LoRA de rango 32 y alpha 64 aplicado sobre todas las proyecciones lineales, y se distribuye tanto como modelo fusionado en safetensors como en formato GGUF (q4_K_M y f16) para su uso con Ollama y llama.cpp.
+NGARi Tool es un modelo de 1.500 millones de parámetros especializado en tool calling (function calling), desarrollado por NGARiAI como parte de su sistema operativo empresarial soberano. Se construye sobre Qwen2.5-1.5B-Instruct mediante un adaptador LoRA de rango 32 y alfa 64 aplicado sobre todas las proyecciones lineales, y su propósito es actuar como enrutador ligero que permite a agentes en dispositivo invocar herramientas, formatear llamadas a funciones y estructurar JSON sin dependencia de la nube.
 
-El modelo resuelve un problema concreto: los modelos pequenos fallan con frecuencia en la sintaxis rigida que exige el function calling (nombres de herramienta, estructura JSON, validacion de parametros). NGARi aborda esto con un pipeline profesor-alumno en el que un modelo mayor genera escenarios sinteticos de tool calling perfectamente estructurados y el modelo de 1.5B se ajusta sobre ellos. El autor reporta una tasa del 100% en deteccion de herramienta, acierto de nombre y validez de parametros sobre una evaluacion propia de 20 ejemplos.
+El modelo aborda un problema concreto: los modelos pequeños fallan de forma sistemática en la sintaxis rígida del function calling. NGARi resuelve esto con un pipeline profesor→alumno en el que un modelo mayor genera escenarios de tool calling multiturno (esquemas JSON simulados, consultas de usuario y llamadas API correctas) y el modelo de 1.5B se afina sobre esos ejemplos perfectamente estructurados. El resultado declarado es una precisión del 100 % en formato de herramienta a velocidad de borde, con ejecución validada en 8 GB de RAM sobre NVIDIA Jetson AGX Orin en entorno air-gap.
 
-Es relevante por su enfoque en despliegue local sin nube: el autor declara validacion sobre hardware aarch64 (NVIDIA Jetson AGX Orin) con 8 GB de RAM y aislamiento de red verificado. Conviene tratar las cifras de evaluacion con cautela, ya que el propio autor las describe como una prueba de humo de 20 ejemplos y no como un benchmark.
+La relevancia actual radica en su orientación a despliegue local y soberanía de datos: licencia Apache 2.0 en todos los artefactos, pesos en safetensors y GGUF, y compatibilidad con Ollama y llama.cpp. No es un modelo de chat general, sino una pieza de infraestructura para agentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) con adaptador LoRA fusionado |
+| Arquitectura | Transformer decoder-only (Qwen2), ajuste fino mediante LoRA |
 | Parametros totales | 1.543.714.304 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada de Qwen2.5-1.5B-Instruct; no confirmada en la informacion) |
-| Tipos de cuantizacion | GGUF q4_K_M y f16; safetensors en precision original |
-| Idiomas soportados | Ingles (declarado en la model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (modelo fusionado y adaptador PEFT), GGUF |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada de Qwen2.5-1.5B-Instruct, no declarada en la model card) |
+| Tipos de cuantizacion | GGUF q4_K_M y f16; safetensors en precision completa |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (modelo fusionado y adaptador PEFT), GGUF (Ollama / llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de la familia Qwen2, con 1.543.714.304 parametros, obtenido al fusionar un adaptador LoRA sobre Qwen2.5-1.5B-Instruct. El adaptador tiene rango 32, alpha 64, dropout 0.05 y se aplica sobre todas las proyecciones lineales. El repositorio incluye tanto el modelo fusionado completo como el adaptador PEFT por separado, ademas de las conversiones GGUF.
+El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only con atención causal estándar, y le aplica un adaptador LoRA de rango 32, alfa 64 y dropout 0.05 sobre todas las proyecciones lineales. El repositorio incluye tanto el modelo fusionado (pesos completos en safetensors) como el adaptador PEFT independiente, de modo que puede aplicarse sobre el modelo base original sin modificarlo.
 
-El entrenamiento sigue un esquema de destilacion profesor-alumno: un modelo profesor genera escenarios multi-turno de tool calling (esquemas JSON simulados, consultas de usuario y llamadas API correctas) y el modelo de 1.5B se ajusta sobre esos ejemplos sinteticos. La model card indica que el profesor usado en la version 1 fue `qwen3:8b`, con un profesor de clase 27B planificado para la version 2. El dataset de entrenamiento esta publicado en NGARiAI/ngari-datasets. No se especifican el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron etapas de RLHF o DPO. El autor afirma que todos los artefactos de entrenamiento derivan de la linea Qwen2.5 con licencia Apache 2.0 y que no se emplearon modelos Gemma en el entrenamiento.
+El entrenamiento se basa en datos sintéticos generados por un profesor: la model card indica `qwen3:8b` como profesor en la versión 1, con un profesor de clase 27B planificado para la versión 2. El conjunto de datos se publica en NGARiAI/ngari-datasets e incluye esquemas JSON simulados, consultas de usuario y llamadas API correctas en escenarios multiturno. No se especifica el número de tokens de entrenamiento ni si hubo RLHF o DPO. El ajuste se validó en hardware aarch64 (NVIDIA Jetson AGX Orin) con 8 GB de RAM y verificación de air-gap mediante monitorización de `/proc/net/dev`.
 
 ## Capacidades
 
-- Generacion de llamadas a herramientas en formato estructurado (function calling / tool use).
-- Deteccion de intencion de uso de herramienta a partir de lenguaje natural.
-- Seleccion del nombre de herramienta correcto entre un conjunto de esquemas proporcionados.
-- Generacion de parametros JSON validos segun el esquema de la funcion.
-- Conversacion multi-turno basica (heredada del modelo base instruct).
-- Generacion de texto general, aunque no es el objetivo principal del ajuste.
-- Soporte declarado de integracion con Ollama, llama.cpp y Transformers/PEFT.
-- Capacidades multilingues: solo ingles declarado; no se garantiza rendimiento en castellano.
-- No se declaran capacidades de vision, audio, modo thinking explicito ni agentes multi-paso autonomos.
+- Detección de intención de herramienta: identifica cuándo una consulta requiere invocar una función.
+- Selección de nombre de herramienta: elige la función correcta entre un conjunto de esquemas disponibles.
+- Generación de parámetros válidos: produce argumentos que cumplen el esquema JSON de la función.
+- Formateo estructurado de llamadas a funciones y salida JSON.
+- Soporte de conversación multiturno con contexto de herramientas (heredado del modelo base).
+- Capacidades generales de generación de texto y razonamiento básico del modelo base Qwen2.5-1.5B-Instruct.
+- Ejecución en dispositivo (edge) sin conexión a la nube, incluido entorno air-gap.
+- No se declaran capacidades de visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Enrutamiento de herramientas en asistentes locales: el modelo recibe la consulta del usuario y un catalogo de funciones, y devuelve la llamada concreta con parametros validos; encaja en dispositivos con 8 GB de RAM por su tamano y su version GGUF q4_K_M.
-- Agentes de escritorio o moviles sin conexion: al ejecutarse integramente en local (Ollama o llama.cpp), permite automatizar acciones como crear eventos de calendario o consultar el tiempo sin enviar datos a la nube.
-- Pasarela de clasificacion de intenciones: dado que el autor reporta 100% de deteccion de herramienta en su evaluacion, puede usarse como primer filtro que decide si una peticion requiere una API o puede responderse con texto.
-- Automatizacion de busquedas web: con un esquema de herramienta de busqueda, el modelo genera la consulta estructurada que un orquestador ejecuta posteriormente.
-- Prototipado rapido de integraciones API: al publicarse el adaptador LoRA y el dataset, sirve como base para ajustes adicionales sobre dominios de herramientas propios.
-- Sistemas con requisitos de soberania de datos: el autor valida el despliegue en hardware aislado (air-gap) sobre Jetson AGX Orin, lo que lo hace adecuado para entornos donde no se permite salida a Internet.
-- Formateo de salidas JSON en pipelines: puede emplearse como componente que transforma lenguaje natural en payloads estructurados para servicios internos.
+- Enrutador de herramientas en agentes locales: el modelo recibe la consulta del usuario y el catálogo de funciones disponibles, y devuelve la llamada correcta en JSON. Es adecuado porque su entrenamiento se centra exactamente en esa tarea y cabe en 8 GB de RAM.
+- Asistentes de voz o chat en dispositivo: integrado en aplicaciones de escritorio o móviles que necesitan invocar APIs locales (calendario, clima, búsqueda) sin enviar datos a la nube, gracias a su licencia Apache 2.0 y su huella reducida.
+- Automatización de flujos empresariales en intranet: en entornos con air-gap, el modelo puede traducir peticiones en lenguaje natural a llamadas a APIs internas, manteniendo los datos dentro de la organización.
+- Pasarela de function calling en pipelines de CI/CD: como paso previo ligero que valida y estructura las peticiones antes de enviarlas a un modelo mayor o a un servicio backend, reduciendo coste y latencia.
+- Prototipado rápido de agentes con Ollama: el GGUF q4_K_M permite levantar un agente funcional en un portátil o en una Jetson con un solo comando, útil para pruebas de concepto.
+- Filtrado y preprocesado de consultas: clasificar si una consulta requiere herramienta antes de derivarla a un modelo de mayor tamaño, actuando como router de bajo coste.
+- Educación y demostraciones de tool calling: servir de ejemplo reproducible de pipeline profesor→alumno con datos y evaluación publicados en el mismo repositorio.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son la evaluacion propia del autor sobre 20 ejemplos (`ngari-tool-stable_tool_eval.json`):
+La model card publica una evaluación propia de formato de herramienta sobre 20 ejemplos (`ngari-tool-stable_tool_eval.json`):
 
 | Metrica | Valor |
 |---|---|
 | Ejemplos evaluados | 20 |
 | Tasa de deteccion de herramienta | 1.0 (20/20) |
-| Precision en nombre de herramienta | 1.0 (20/20) |
+| Precision de nombre de herramienta | 1.0 (20/20) |
 | Tasa de validez de parametros | 1.0 (20/20) |
 | Latencia media por ejemplo | 3,17 s |
 | Tiempo total | 63,4 s |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, BFCL u otros) en la informacion disponible. El propio autor advierte que 20 ejemplos constituyen una prueba de humo y no un benchmark.
+El propio autor advierte que 20 ejemplos constituyen una prueba de humo, no un benchmark. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de evaluaciones estándar de function calling en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 3 GB en f16 para los 1.540 millones de parametros; en torno a 1 GB con cuantizacion q4_K_M (estimacion a partir del numero de parametros, no publicada por el autor).
-- Hardware validado por el autor: aarch64 / NVIDIA Jetson AGX Orin con 8 GB de RAM, con aislamiento de red verificado.
-- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas de VRAM (por ejemplo RTX 3050, RTX 4060, GTX 1660) usando la version GGUF q4_K_M.
-- Despliegue: Ollama (via Modelfile y GGUF), llama.cpp, Transformers con safetensors, PEFT para cargar el adaptador sobre el modelo base; tambien compatible con text-generation-inference segun los tags del repositorio.
-- Latencia: 3,17 s de media por ejemplo en la evaluacion del autor; no se especifica el hardware exacto de esa medicion. No hay datos de throughput.
+- VRAM estimada: aproximadamente 3 GB en f16 para los 1.543 millones de parámetros; en torno a 1 GB con cuantización q4_K_M.
+- Hardware validado por el autor: NVIDIA Jetson AGX Orin (aarch64) con 8 GB de RAM en entorno air-gap.
+- Cabe en GPU de consumo: cualquier tarjeta con 4 GB o más de VRAM puede ejecutar la versión cuantizada; la versión f16 requiere alrededor de 4 GB.
+- GPU recomendadas: no se especifican modelos concretos; por tamaño, RTX 3060/4060 en adelante son suficientes, y A100/H100 no aportan ventaja relevante para este tamaño.
+- Opciones de despliegue: Transformers (modelo fusionado), PEFT (adaptador sobre el base), Ollama y llama.cpp (GGUF), y text-generation-inference según las etiquetas del repositorio.
+- Latencia: 3,17 s de media por ejemplo en la evaluación del autor, sobre hardware no especificado en detalle. No se publica throughput.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NGARiAI/ngari-tool | 1,54 B | No disponible | Tool calling especializado (LoRA) | Apache 2.0 | Hugging Face, GGUF |
-| Qwen/Qwen2.5-1.5B-Instruct | 1,54 B | No disponible en esta ficha | Instruct generalista | Apache 2.0 | Hugging Face, amplia adopcion |
-| Modelos de tool calling de mayor tamano (clase 7B-30B) | 7 B-30 B | Variable | Tool calling generalista | Variable | Variable |
+| NGARi Tool | 1,5B | no disponible | Tool calling especializado | Apache 2.0 | Hugging Face, GGUF, Ollama |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 tokens (modelo base) | Chat general | Apache 2.0 | Hugging Face |
+| Hermes-2-Pro (variantes pequeñas) | 2,7B | no disponible | Function calling | Apache 2.0 | Hugging Face |
+| Functionary (variantes pequeñas) | ~7B | no disponible | Function calling | segun variante | Hugging Face |
 
-La comparacion cuantitativa con alternativas no esta disponible: no hay datos publicados de otros modelos evaluados con el mismo conjunto de prueba del autor. Frente a su modelo base, la diferencia declarada es el ajuste LoRA para formato de herramienta; frente a modelos mayores, el autor reconoce explicitamente que un modelo pequeno no sustituye a uno frontera.
+La comparación con Hermes-2-Pro y Functionary se ofrece como referencia de categoría; no se dispone de datos de benchmarks comparativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Evaluacion muy reducida: 20 ejemplos no permiten extrapolar el 100% de acierto a produccion; el propio autor lo califica de prueba de humo.
-- Solo ingles declarado: el rendimiento en castellano no esta verificado y probablemente sea inferior.
-- No es un modelo de conversacion general: el autor lo describe como modelo de modo herramienta, con un hermano (ngari-ft-distilled) para QA y seguridad.
-- Riesgo de alucinacion en nombres de herramienta o parametros fuera de los esquemas vistos en entrenamiento; no hay evaluacion con esquemas arbitrarios.
-- Datos de entrenamiento sinteticos generados por un profesor de 8B: pueden heredar sesgos y errores de formato del profesor.
-- Longitud de contexto no confirmada en la informacion disponible; no debe asumirse la del modelo base sin verificacion.
-- Trazabilidad limitada: 24 descargas y 1 like en el momento de la consulta; ecosistema y validacion externa practicamente inexistentes.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la procedencia del dataset sintetico publicado en ngari-datasets.
-- El repositorio ocupa 10,4 GB, lo que incluye pesos duplicados (fusionado, adaptador y GGUF).
+- La evaluación de 100 % se basa en solo 20 ejemplos; no debe interpretarse como un benchmark representativo.
+- No es un modelo de chat general: la conversación abierta corresponde al modelo hermano ngari-ft-distilled.
+- Solo declara soporte de inglés; el rendimiento en castellano u otros idiomas no está verificado.
+- Riesgo de alucinación en la selección de herramientas o en la generación de parámetros cuando el esquema es ambiguo o el catálogo es grande; no se documenta el comportamiento fuera de distribución.
+- La longitud de contexto efectiva no se declara en la model card; conviene verificar la del modelo base antes de usarlo con contextos largos.
+- Sesgos: no se documentan sesgos específicos; al derivar de Qwen2.5-1.5B-Instruct, hereda los del modelo base.
+- Licencia Apache 2.0 permite uso comercial, pero el usuario debe cumplir también las condiciones del modelo base.
+- El pipeline profesor→alumno con datos sintéticos puede introducir artefactos de formato del profesor; la versión 2 con profesor de 27B está anunciada pero no disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/NGARiAI/ngari-tool
 - Modelo hermano (QA y seguridad): https://huggingface.co/NGARiAI/ngari-ft-distilled
-- Dataset de entrenamiento: https://huggingface.co/datasets/NGARiAI/ngari-datasets
+- Conjunto de datos: https://huggingface.co/datasets/NGARiAI/ngari-datasets
 - Repositorio del kernel: https://github.com/NGARiAI/ns-bos-kernel
-- Pagina Open Source Friday: https://ngari.ai/open-source-friday
-- Coleccion Open Source Friday: https://huggingface.co/collections/NGARiAI/open-source-friday-6b0a5e2732568212b40439a4
+- Open Source Saturday: https://ngari.ai/open-source-saturday
+- Colección Open Source Saturday: https://huggingface.co/collections/NGARiAI/open-source-saturday-6b0a5e2732568212b40439a4
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct

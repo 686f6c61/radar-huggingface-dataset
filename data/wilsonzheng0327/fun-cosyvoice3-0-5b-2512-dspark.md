@@ -2,94 +2,111 @@
 
 ## Resumen
 
-Fun-CosyVoice3-0.5B-2512-dspark es un modelo borrador (*draft*) de decodificación especulativa en formato `speculators` para el LLM de tokens de habla de FunAudioLLM/Fun-CosyVoice3-0.5B-2512, un sistema de síntesis de voz (TTS) con clonación de voz. Lo publica el usuario wilsonzheng0327 y está diseñado específicamente para el motor `sglang-omni` (SGLang 0.5.23), que lo verifica exactamente contra el muestreador de CosyVoice3, de modo que la distribución de tokens de habla generados se mantiene idéntica a la del modelo objetivo sin borrador.
+Fun-CosyVoice3-0.5B-2512-dspark es un modelo borrador (draft) de decodificación especulativa en formato speculators, diseñado para acelerar la etapa LLM de generación de tokens de voz del modelo de síntesis de voz Fun-CosyVoice3-0.5B-2512 de FunAudioLLM. Lo publica el usuario wilsonzheng0327 y no es un modelo de TTS autónomo: es un componente auxiliar que propone tokens de voz que el modelo objetivo verifica de forma exacta contra su sampler, de modo que la distribución de salida no cambia. Está pensado para servirse con sglang-omni (SGLang 0.5.23) en tareas de clonación de voz en inglés y chino.
 
-El modelo no genera audio por sí mismo: es un acelerador de inferencia. Su función es proponer bloques de tokens de habla que el modelo objetivo valida en paralelo, reduciendo el número de pasos de decodificación secuencial. Con 237.943.913 parámetros (0,5 GB en safetensors), emplea una arquitectura DSpark de tres capas Qwen3 con cabeza de sesgo logit de Markov, y se entrena sobre las salidas del propio modelo objetivo (*on-policy*) en inglés y chino.
+La arquitectura es DSpark: tres capas Qwen3 con anchura oculta de 896 (la misma del objetivo), una cabeza de sesgo logit de Markov de rango 256 y una cabeza de confianza que solo se usa en entrenamiento. El checkpoint contiene 237.943.913 parámetros y ocupa 0,5 GB en el repositorio, con pesos en safetensors y código personalizado. Trabaja sobre el vocabulario unificado de 6.760 identificadores de voz y control del objetivo (ids 151.924 a 158.683), con embedding y cabeza congelados procedentes del modelo base.
 
-Su relevancia es práctica: en las pruebas publicadas por el autor, alcanza ganancias de throughput de hasta 1,52x en chino y 1,41x en inglés con concurrencia 1, manteniendo la precisión (WER y CER sin cambios) y reduciendo la latencia p95 del primer audio entre un 13 % y un 31 % en la mayoría de cargas. Está bajo licencia Apache 2.0.
+Su relevancia es práctica: mide ganancias de throughput de hasta 1,52x en chino y 1,41x en inglés a concurrencia 1, con ratios de aceptación de 2,93 y 3,09 tokens de voz por verificación, manteniendo el WER en 1,27% (inglés) y el CER en 0,23% (chino). Es una pieza de infraestructura para despliegues de TTS a escala, no un modelo para usar de forma aislada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DSpark: 3 capas Qwen3 (hidden 896, ancho del objetivo), cabeza de sesgo logit de Markov de rango 256, cabeza de confianza (solo en entrenamiento) |
+| Arquitectura | DSpark: 3 capas Qwen3 (hidden 896), cabeza de sesgo logit de Markov de rango 256, cabeza de confianza solo en entrenamiento |
 | Parametros totales | 237.943.913 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (repo en safetensors sin variantes GGUF publicadas) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en, zh |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (librería `speculators`, requiere `custom_code`) |
+| Formato de pesos | safetensors (libreria speculators, custom_code) |
+| Modelo base | FunAudioLLM/Fun-CosyVoice3-0.5B-2512 |
+| Tamano del repositorio | 0,5 GB |
+| Bloque especulativo | 8 (ancla + 7 propuestas por verificacion) |
+| Vocabulario | 6.760 ids de voz y control del objetivo (unificados 151.924 a 158.683) |
+| Estados ocultos objetivo | residual de entrada a capas 2, 12 y 21 de 24, mas la salida de la ultima capa |
 
 ## Arquitectura y entrenamiento
 
-El borrador es un transformer ligero de tres capas Qwen3 con anchura oculta 896 (la misma del modelo objetivo). Recibe como entrada los estados ocultos del objetivo correspondientes al flujo residual que entra en las capas 2, 12 y 21 de 24, más la salida de la última capa. La predicción se realiza mediante una cabeza de sesgo logit de Markov de rango 256 sobre el vocabulario de 6.760 identificadores de habla y control del objetivo (ids unificados 151.924 a 158.683); el *embedding* y la cabeza están congelados y provienen del modelo objetivo. El bloque de decodificación especulativa es de 8 tokens: el ancla más 7 propuestas por verificación, con `sample_from_anchor` desactivado tal como lo sirve sglang-omni.
+El borrador es un modelo DSpark de tres capas Qwen3 con anchura oculta de 896, igual que la del objetivo, al que se añaden una cabeza de sesgo logit de Markov de rango 256 y una cabeza de confianza que solo interviene durante el entrenamiento. El embedding y la cabeza están congelados y se toman del modelo objetivo. El borrador consume los estados ocultos del objetivo en cuatro puntos: el flujo residual que entra en las capas 2, 12 y 21 (de 24) y la salida de la última capa. Opera con un bloque de 8 (el ancla más 7 propuestas por verificación, con `sample_from_anchor` desactivado tal como lo sirve sglang-omni) y restringe la generación a los 6.760 ids de voz y control del objetivo. El checkpoint indexa el vocabulario unificado de texto y voz de yuekai/Fun-CosyVoice3-0.5B-2512-LLM-HF, una exportación a Hugging Face del LLM de CosyVoice3, y sglang-omni lo remapea a los ids de voz de la etapa al cargarlo.
 
-El entrenamiento es *on-policy*: cada secuencia es una salida real del servidor Fun-CosyVoice3 con su muestreo por defecto (temperatura 0,7, top-p 0,8, top-k 20, redibujado con conciencia de repetición). Se usaron cuatro rondas con textos de LibriTTS-R, AISHELL-1, Common Voice zh-CN y YODAS2 zh000, con referencias de voz de LibriTTS-R y AISHELL-1; en total 764.237 secuencias generadas, de las que 756.620 (222M tokens, incluidos prompts) se usan para entrenar y el 1 % se reserva como validación. La pérdida combina 0,1 de entropía cruzada y 0,9 de variación total contra la distribución del objetivo sobre los 6.760 ids, con decaimiento posicional exponencial fijo (gamma 4) y peso 1 para la cabeza de confianza. Se optimizó con AdamW (lr 3e-4, weight decay 0, warmup 2 %, coseno hasta 0, clip de gradiente 1), lotes empaquetados a 16.384 tokens por GPU y 3.072 anclas por secuencia, durante 8 épocas y 55.808 pasos por GPU en 2 H200 (1 h 36 min).
+El entrenamiento es on-policy: cada secuencia es salida del propio objetivo, generada por el servidor Fun-CosyVoice3 de sglang-omni con su muestreo por defecto (temperatura 0,7, top-p 0,8, top-k 20, redibujado con conciencia de repetición). Cada petición clona una voz de referencia como en el benchmark SeedTTS: el 80% envía la transcripción de referencia (el prompt del LLM lleva los tokens de voz de referencia), el 20% no la envía (prompt solo de texto) y el 5% clona una referencia en el otro idioma. Solo se conservan las peticiones que terminaron en el token de parada, y la pérdida cubre los tokens de voz generados y el token de parada. Se emplearon cuatro rondas con LibriTTS-R (train.clean.360 y train.other.500), transcripciones de AISHELL-1, el corpus de frases Common Voice zh-CN y subtítulos YODAS2 zh000 convertidos a escritura simplificada: 764.237 secuencias en total, de las que 756.620 (222 millones de tokens, prompts incluidos) se usan en entrenamiento y el 1% queda reservado. Se eliminaron de las rondas 3 y 4 las frases presentes en el conjunto de test de SeedTTS. El entrenamiento usó speculators en el commit 7ed657f, con `DSparkDraftModel` y su función de pérdida, sobre el objetivo congelado.
 
 ## Capacidades
 
-- Decodificación especulativa de tokens de habla para el LLM de Fun-CosyVoice3-0.5B-2512 en sglang-omni.
-- Aceleración de TTS con clonación de voz en inglés y chino, con verificación exacta contra el muestreador del objetivo.
-- Soporte de prompts con tokens de habla de referencia (clonación con transcripción) y de prompts solo texto (sin referencia).
-- Soporte de referencias en el otro idioma (5 % de las peticiones de entrenamiento clonan una voz en el idioma opuesto).
-- Predicción del token de parada además de los tokens de habla.
-- No realiza generación de texto, razonamiento, código, matemáticas, visión ni tool calling: su única función es proponer tokens para el modelo objetivo.
+- Decodificación especulativa para la etapa LLM de generación de tokens de voz de Fun-CosyVoice3-0.5B-2512, con verificación exacta contra el sampler del objetivo.
+- Aceleración de la síntesis de voz en inglés y chino, incluyendo clonación de voz con y sin transcripción de referencia.
+- Soporte de clonación de voz cruzada entre idiomas en el 5% de los casos de entrenamiento (referencia en el otro idioma).
+- Generación en streaming compatible con el servidor sglang-omni.
+- Propuesta de tokens de voz y del token de parada dentro de un bloque de 8.
+- No soporta tool calling, function calling, agentes, visión ni audio de entrada: su única función es proponer tokens de voz para el modelo objetivo.
 
 ## Casos de uso
 
-- Servicio de TTS en producción con sglang-omni: se despliega junto al modelo objetivo mediante `sgl-omni serve` con `--tts_engine.engine.speculative_algorithm DSPARK`, y acelera la síntesis de voz en inglés y chino sin alterar la salida (WER y CER idénticos en las pruebas del autor).
-- Clonación de voz interactiva de baja latencia: con concurrencia 16, el primer audio en chino llega un 2,7 % antes que sin borrador y la latencia p95 baja entre un 13 % y un 31 % en la mayoría de cargas, lo que mejora la experiencia en asistentes conversacionales.
-- Generación por lotes de audiolibros o locuciones largas: el throughput de 1,41x en inglés y 1,52x en chino a concurrencia 1 reduce el coste por hora de audio sintetizado en pipelines offline.
-- Integración en agentes de voz o IVR: al mantener la distribución del objetivo, se puede insertar en un servidor TTS existente sin recalibrar la calidad ni el reconocimiento posterior.
-- Evaluación comparativa de técnicas de decodificación especulativa: sirve como referencia DSpark frente a otros borradores (SpeechSpec) sobre el mismo objetivo, con métricas reproducibles del script `benchmarks.eval.speculative_sweep`.
-- Despliegue multi-GPU por nodo: el autor ejecuta dos borradores simultáneos en dos GPUs de un mismo nodo con una H200 por borrador, lo que permite servir varias instancias de TTS en paralelo.
+- Servicio de TTS en producción con sglang-omni: desplegar el borrador junto al modelo Fun-CosyVoice3-0.5B-2512 mediante `sgl-omni serve` con `speculative_algorithm DSPARK` para elevar el throughput de generación de voz hasta 1,52x en chino y 1,41x en inglés a concurrencia 1, sin alterar la distribución de los tokens de voz.
+- Clonación de voz en inglés para aplicaciones de locución: el borrador acepta prompts con los tokens de voz de referencia y mantiene el WER en 1,27%, idéntico al del servidor sin borrador, por lo que es adecuado para doblaje y audiolibros automatizados.
+- Clonación de voz en chino mandarín: con un CER de 0,23% y una ganancia de 1,52x a concurrencia 1, encaja en asistentes de voz y atención al cliente en chino donde el coste por petición es crítico.
+- Despliegue con varios borradores por nodo: la model card valida dos borradores simultáneos en dos GPU de un mismo nodo con una H200 por borrador, lo que permite escalar horizontalmente el servicio de TTS manteniendo la latencia del primer audio por debajo de la del servidor sin borrador en la mayoría de cargas.
+- Reducción de latencia en streaming: el p95 del primer audio mejora entre un 13% y un 31% en las cargas medidas, útil para interfaces conversacionales donde el tiempo hasta el primer fragmento audible es determinante.
+- Evaluación comparativa de técnicas de decodificación especulativa: al publicar los scripts de barrido (`benchmarks.eval.speculative_sweep`), los ficheros `summary.md`, `sweep.json` y las configuraciones de servidor en `evals/`, sirve como referencia reproducible frente a otros borradores como SpeechSpec.
+- Investigación sobre borradores on-policy para modelos de voz: el detalle del pipeline de datos (LibriTTS-R, AISHELL-1, Common Voice, YODAS2) y de la pérdida permite reutilizar la receta para otros modelos de tokens de voz.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en sglang-omni (SGLang 0.5.23) sobre una H200 por borrador, 400 clips de test SeedTTS por idioma, clonación con transcripción de referencia, streaming y muestreo por defecto. La ganancia es throughput respecto a la ejecución sin borrador.
+Resultados medidos con sglang-omni (SGLang 0.5.23) en una H200 por borrador, dos borradores simultáneos en dos GPU de un mismo nodo, 400 clips de test de SeedTTS por idioma, clonación con transcripción de referencia, streaming y muestreo por defecto. La ganancia es throughput respecto al servidor sin borrador; «Accept» son tokens de voz por verificación.
 
-| Workload | Draft | Accept | c1 | c2 | c4 | c8 | c16 | Primer audio p95 a c16 | Precision sin borrador → con borrador |
+| Workload | Draft | Accept | c1 | c2 | c4 | c8 | c16 | Primer audio p95 a c16 | Precision |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| SeedTTS EN | este borrador | 2,93 | 1,41x | 1,40x | 1,34x | 1,28x | 1,17x | +6,0 % | WER 1,27 % → 1,27 % |
-| SeedTTS EN | SpeechSpec `yuekai/cosyvoice3_llm_dspark` | 2,20 | 1,14x | 1,14x | 1,12x | 1,11x | 1,08x | +1,2 % | WER 1,30 % → 1,26 % |
-| SeedTTS ZH | este borrador | 3,09 | 1,52x | 1,50x | 1,42x | 1,34x | 1,21x | +2,7 % | CER 0,23 % → 0,23 % |
-| SeedTTS ZH | SpeechSpec `yuekai/cosyvoice3_llm_dspark` | 2,99 | 1,49x | 1,46x | 1,39x | 1,34x | 1,21x | +5,4 % | CER 0,24 % → 0,24 % |
+| SeedTTS EN | este borrador | 2,93 | 1,41x | 1,40x | 1,34x | 1,28x | 1,17x | +6,0% | WER 1,27% → 1,27% |
+| SeedTTS EN | SpeechSpec yuekai/cosyvoice3_llm_dspark | 2,20 | 1,14x | 1,14x | 1,12x | 1,11x | 1,08x | +1,2% | WER 1,30% → 1,26% |
+| SeedTTS ZH | este borrador | 3,09 | 1,52x | 1,50x | 1,42x | 1,34x | 1,21x | +2,7% | CER 0,23% → 0,23% |
+| SeedTTS ZH | SpeechSpec yuekai/cosyvoice3_llm_dspark | 2,99 | 1,49x | 1,46x | 1,39x | 1,34x | 1,21x | +5,4% | CER 0,24% → 0,24% |
 
-El valor "Accept" es el número de tokens de habla aceptados por verificación según los logs del planificador. La latencia p95 del primer audio es inferior a la de sin borrador en todas las cargas para ambos borradores (este borrador, entre un 13 % y un 31 %; el de SpeechSpec, entre un 6 % y un 30 %), y no falló ninguna petición. La única carga en la que el primer audio en streaming de este borrador llega más de un 5 % más tarde que sin borrador es inglés con 16 peticiones concurrentes (284 a 301 ms).
+Repetición del barrido el 2026-11-16 sirviendo el borrador desde este repositorio, con ganancias que coinciden dentro de 0,03x en todas las cargas; el p95 del primer audio a c16 queda a ambos lados del 5% según la ejecución:
+
+| SeedTTS, primer audio p95 a c16 | 2026-11-14 | 2026-11-16 |
+|---|---:|---:|
+| EN, este borrador | +6,0% | +1,9% |
+| EN, SpeechSpec | +1,2% | -0,4% |
+| ZH, este borrador | +2,7% | +4,2% |
+| ZH, SpeechSpec | +5,4% | +3,3% |
+
+Entre 1 y 8 peticiones, el primer audio es como máximo un 1,8% más tardío que sin borrador en ambos barridos. No falló ninguna petición. La única carga en la que el primer audio en streaming de este borrador supera en más de un 5% al servidor sin borrador es inglés con 16 peticiones concurrentes (284 a 301 ms).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint ocupa 0,5 GB en safetensors; requiere además el modelo objetivo Fun-CosyVoice3-0.5B-2512 en memoria, por lo que el consumo total depende de este.
-- GPU recomendadas: el autor valida con una H200 por borrador y dos borradores simultáneos en dos GPUs de un mismo nodo.
-- GPU de consumo: no hay datos publicados sobre ejecución en RTX 4090 u otras GPU consumer; el despliegue validado es en H200.
-- Opciones de despliegue: sglang-omni (SGLang 0.5.23) con `sgl-omni serve` y los flags `--tts_engine.engine.speculative_algorithm DSPARK` y `--tts_engine.engine.speculative_draft_model_path`. No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ganancias de 1,41x (EN) y 1,52x (ZH) a concurrencia 1, con 2,93 y 3,09 tokens aceptados por verificación respectivamente; la latencia p95 del primer audio baja entre un 13 % y un 31 % en la mayoría de cargas.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0,5 GB y el checkpoint tiene 237,9 millones de parámetros, por lo que el peso en precisión completa ronda 1 GB y menos de 0,5 GB en cuantización de 8 bits.
+- GPU validadas en la model card: una H200 por borrador, con dos borradores simultáneos en dos GPU de un mismo nodo.
+- GPU consumer: no se documenta su funcionamiento en GPU de consumo; dado el tamaño del borrador (237,9 millones de parámetros) cabría en tarjetas con suficiente VRAM para alojar también el modelo objetivo, pero no hay datos publicados.
+- Opciones de despliegue: sglang-omni (SGLang 0.5.23) con `--tts_engine.engine.speculative_algorithm DSPARK` y `--tts_engine.engine.speculative_draft_model_path`. No se documentan vLLM, llama.cpp, Ollama ni TGI para este borrador.
+- Latencia y throughput: ganancias de 1,41x en inglés y 1,52x en chino a concurrencia 1; 1,17x y 1,21x a concurrencia 16; p95 del primer audio entre un 13% y un 31% mejor en la mayoría de cargas; a 16 peticiones concurrentes en inglés el primer audio puede llegar a 301 ms frente a 284 ms sin borrador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Accept (EN/ZH) | Throughput a c1 (EN/ZH) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Accept (EN/ZH) | Throughput c1 (EN/ZH) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| wilsonzheng0327/Fun-CosyVoice3-0.5B-2512-dspark | 237.943.913 | no disponible | 2,93 / 3,09 | 1,41x / 1,52x | apache-2.0 | Hugging Face (0 descargas, 0 likes) |
-| yuekai/cosyvoice3_llm_dspark (SpeechSpec) | no disponible | no disponible | 2,20 / 2,99 | 1,14x / 1,49x | no disponible | Hugging Face |
-| FunAudioLLM/Fun-CosyVoice3-0.5B-2512 (objetivo, sin borrador) | 0,5B (según nombre) | no disponible | no aplica | 1,00x (referencia) | no disponible | Hugging Face |
+| Este borrador (wilsonzheng0327/Fun-CosyVoice3-0.5B-2512-dspark) | 237,9 M | no disponible | 2,93 / 3,09 | 1,41x / 1,52x | apache-2.0 | Hugging Face, 176 descargas, 1 like |
+| SpeechSpec yuekai/cosyvoice3_llm_dspark | no disponible | no disponible | 2,20 / 2,99 | 1,14x / 1,49x | no disponible | Hugging Face |
+| FunAudioLLM/Fun-CosyVoice3-0.5B-2512 (objetivo, sin borrador) | 0,5 B (nominal) | no disponible | no aplica | 1,00x | no disponible en la informacion | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Solo funciona como borrador de decodificación especulativa para Fun-CosyVoice3-0.5B-2512 en sglang-omni; no es un modelo TTS autónomo ni sirve para otras tareas.
-- El vocabulario está restringido a los 6.760 ids de habla y control del objetivo; no puede generar texto libre.
-- Idiomas limitados a inglés y chino; no hay soporte documentado de otros idiomas.
-- El checkpoint indexa el vocabulario unificado de `yuekai/Fun-CosyVoice3-0.5B-2512-LLM-HF` y sglang-omni lo remapea en tiempo de carga; usarlo fuera de ese motor requiere ese remapeo.
-- Las referencias chinas de entrenamiento provienen solo de 100 hablantes de AISHELL-1 (el resto no tiene audio en la copia del Hub), lo que puede limitar la diversidad de voces clonadas en chino.
-- En inglés con 16 peticiones concurrentes el primer audio en streaming llega entre un 5 % y un 6 % más tarde que sin borrador (284 a 301 ms).
-- No se han publicado datos sobre sesgos, tasas de alucinación ni comportamiento fuera de las condiciones de benchmark; el modelo tiene 0 descargas y 0 likes, por lo que no hay validación externa.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo objetivo y los datasets de entrenamiento pueden tener condiciones adicionales que deben verificarse por separado.
+- No es un modelo de TTS autónomo: requiere el modelo objetivo Fun-CosyVoice3-0.5B-2512 y el servidor sglang-omni para funcionar; no puede usarse de forma aislada.
+- Solo cubre inglés y chino; no hay soporte documentado de otros idiomas.
+- El 5% de los datos de entrenamiento clona referencias en el otro idioma, por lo que la clonación cruzada entre idiomas es limitada y no está evaluada de forma específica.
+- Dependencia estricta de la versión del servidor: los resultados se midieron con SGLang 0.5.23 y el commit 7ed657f de speculators; otras versiones pueden alterar el remapeo de ids o el comportamiento del sampler.
+- El p95 del primer audio a 16 peticiones concurrentes en inglés puede superar en más de un 5% al del servidor sin borrador (284 a 301 ms), y la variación entre ejecuciones es de varios puntos porcentuales.
+- El checkpoint indexa el vocabulario unificado de una exportación de terceros (yuekai/Fun-CosyVoice3-0.5B-2512-LLM-HF); cambios en esa exportación o en el remapeo de sglang-omni pueden romper la correspondencia de ids.
+- Riesgo de alucinación no aplica en el sentido habitual, pero el borrador puede proponer tokens que el objetivo rechace; la verificación exacta garantiza que la distribución final no cambie, a costa de descartar propuestas.
+- Licencia apache-2.0 en el borrador, pero el uso comercial depende también de la licencia del modelo base Fun-CosyVoice3-0.5B-2512, no disponible en la información proporcionada.
+- El repositorio tiene un uso muy bajo (176 descargas, 1 like) y fue creado en noviembre de 2026; no hay evidencia de validación independiente más allá de la model card.
+- No se documentan sesgos demográficos ni lingüísticos específicos; los datos de referencia en chino provienen solo de 100 hablantes de AISHELL-1 con audio disponible en el Hub, lo que puede limitar la diversidad de voces clonadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wilsonzheng0327/Fun-CosyVoice3-0.5B-2512-dspark
 - Modelo base: https://huggingface.co/FunAudioLLM/Fun-CosyVoice3-0.5B-2512
-- Exportación HF del LLM de CosyVoice3: https://huggingface.co/yuekai/Fun-CosyVoice3-0.5B-2512-LLM-HF
-- Borrador SpeechSpec comparable: https://huggingface.co/yuekai/cosyvoice3_llm_dspark
+- Exportación del LLM de CosyVoice3 usada para el vocabulario: https://huggingface.co/yuekai/Fun-CosyVoice3-0.5B-2512-LLM-HF
 - Repositorio speculators: https://github.com/vllm-project/speculators
 - Repositorio sglang-omni: https://github.com/sgl-project/sglang-omni
+- Borrador SpeechSpec comparable: https://huggingface.co/yuekai/cosyvoice3_llm_dspark

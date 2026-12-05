@@ -2,101 +2,105 @@
 
 ## Resumen
 
-GLiClass-Edge v3.0 LiteRT es la conversión al formato LiteRT (el runtime de Google AI Edge para despliegue en dispositivos) del clasificador de texto zero-shot `knowledgator/gliclass-edge-v3.0`. Se trata de un encoder ModernBERT de 32,7 millones de parámetros que clasifica un texto contra hasta 25 etiquetas candidatas en una sola pasada forward, sin necesidad de reentrenamiento. El modelo original lo desarrolla Knowledgator y esta variante la publica el colectivo `litert-community`.
+GLiClass-Edge-v3.0-LiteRT es la conversion al formato LiteRT (antes TensorFlow Lite) del clasificador de texto zero-shot `knowledgator/gliclass-edge-v3.0`, un modelo de 32,7 millones de parametros construido sobre un encoder ModernBERT. El modelo original lo desarrolla Knowledgator, mientras que esta version la publica la comunidad litert-community, orientada a despliegue en dispositivos. Resuelve el problema de clasificar texto en etiquetas arbitrarias sin reentrenamiento: recibe un texto y hasta 25 etiquetas candidatas como una unica secuencia y puntua cada etiqueta en una sola pasada hacia delante.
 
-La relevancia de esta ficha radica en el empaquetado: los grafos `.tflite` incluyen el encoder de 10 capas, la lectura en `[CLS]` y en cada token `<<LABEL>>`, los proyectores y el scorer, de modo que el host solo debe construir la cadena de petición, tokenizar, hacer la búsqueda de embeddings y aplicar softmax o sigmoid. Esto permite clasificación zero-shot en CPU de escritorio, GPU Metal y dispositivos Android (probado en Galaxy S26) con latencias de milisegundos.
+La relevancia de esta version concreta esta en el empaquetado: los grafos `.tflite` incluyen el encoder de 10 capas, la lectura en el token `[CLS]` y en cada token de etiqueta, los proyectores y el scorer, mientras que el host se encarga de construir la peticion, tokenizar, hacer la busqueda de embeddings y aplicar softmax o sigmoid. El repositorio ocupa 0,2 GB e incluye variantes fp32 y con pesos float16, ademas de un host Python y una app de ejemplo en Android (Kotlin).
 
-El modelo está pensado para escenarios de edge computing donde no se quiere depender de un servicio en la nube: enrutado de tickets, moderación de contenido, etiquetado de documentos o triaje de correo. La licencia Apache 2.0 y el tamaño reducido (27 MB en la variante con pesos float16) lo hacen apto para integración en aplicaciones móviles y de escritorio.
+La verificacion publicada por el autor compara los grafos con la pipeline oficial `gliclass` 0.1.20 en 552 peticiones de prueba, con coincidencia total en modo monoetiqueta y multietiqueta y diferencias de logit inferiores a 0,009. El modelo esta pensado para clasificacion en el borde (edge), con latencias de milisegundos en movil.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder ModernBERT (10 capas), clasificación zero-shot con lectura en `[CLS]` y tokens `<<LABEL>>` |
-| Parametros totales | 32,7 M (modelo base) |
+| Arquitectura | Transformer encoder ModernBERT (10 capas), con read-out en `[CLS]` y en tokens de etiqueta |
+| Parametros totales | 32,7 M |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 128 o 256 tokens segun grafo (etiquetas, prompt y texto combinados) |
-| Tipos de cuantizacion | FP32 (grafos completos) y pesos float16 con activaciones FP32 (variantes `wfp16`); export ONNX int8 disponible en repo externo |
+| Tipos de cuantizacion | fp32 y pesos float16 (wfp16); export ONNX int8 disponible en repo externo |
 | Idiomas soportados | en (ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | LiteRT `.tflite`; tabla de embeddings en float16 little-endian (`tok_embeddings_fp16.bin`); tokenizer.json |
+| Licencia | apache-2.0 |
+| Formato de pesos | `.tflite` (LiteRT), tabla de embeddings float16 en `.bin`, `tokenizer.json` |
+| Tamano de los grafos | 53,7 MB (s128 fp32), 54,0 MB (s256 fp32), 27,0 MB (s128 wfp16), 27,3 MB (s256 wfp16) |
+| Etiquetas maximas por peticion | 25 |
+| Libreria | litert (ai-edge-litert 2.1.6 en Python; LiteRT 2.2.0 en Android) |
+| Conversion | litert-torch 0.9.3 |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un encoder ModernBERT de 10 capas y 384 dimensiones de ocultación, con 32,7 millones de parámetros. La innovación de GLiClass consiste en concatenar el texto de entrada con hasta 25 etiquetas candidatas en una única secuencia, marcando cada etiqueta con tokens especiales `<<LABEL>>`, y puntuar todas ellas en una sola pasada forward. La cabeza de clasificación lee la representación en `[CLS]` y en cada posición `<<LABEL>>`, aplica dos proyectores y un scorer que devuelve un logit por etiqueta. El host decide entre softmax (modo single-label) o sigmoid con umbral 0,5 (modo multi-label).
+El modelo base es un encoder ModernBERT de 10 capas y 384 dimensiones de representacion (deducido del tamano de la tabla de embeddings `[50370, 384]`), con 32,7 M de parametros. La innovacion de GLiClass respecto a un clasificador clasico es que trata la clasificacion como una tarea de lectura: construye una secuencia que combina las etiquetas candidatas, un prompt y el texto de entrada, y el modelo produce un logit por cada slot de etiqueta en una sola pasada. El read-out se toma en el token `[CLS]` y en cada token `<<LABEL>>`, y dos proyectores mas un scorer convierten esas representaciones en puntuaciones por etiqueta. El host aplica softmax (monoetiqueta) o sigmoid (multietiqueta) sobre esos logits.
 
-La conversión a LiteRT se realizó con litert-torch 0.9.3. Los grafos incluyen el encoder, la lectura, los proyectores y el scorer; el host se encarga de la construcción de la cadena de petición, la tokenización, la búsqueda de filas en la tabla de embeddings y la aplicación de softmax o sigmoid. No se detallan en la información disponible los datos de entrenamiento del modelo original (número de tokens, composición del dataset, uso de RLHF o DPO). Las variantes `wfp16` almacenan las 78 capas FULLY_CONNECTED en float16, cada una detrás de un operador DEQUANTIZE, manteniendo las activaciones en float32.
+El grafo LiteRT contiene el encoder, el read-out, los proyectores y el scorer; el host externo se encarga de la tokenizacion, la busqueda de filas en la tabla de embeddings y el enrutado de etiquetas. Las variantes wfp16 almacenan los 78 pesos `FULLY_CONNECTED` en float16, cada uno detras de un operador `DEQUANTIZE`, y mantienen las activaciones en float32. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Clasificación de texto zero-shot: asigna un texto a una o varias etiquetas candidatas sin entrenamiento previo.
-- Modo single-label: devuelve una distribución softmax sobre las etiquetas.
-- Modo multi-label: devuelve probabilidades sigmoid independientes por etiqueta con umbral configurable.
-- Hasta 25 etiquetas candidatas por petición.
-- Ejecución en CPU de escritorio (API Python CompiledModel) y en GPU Metal con cómputo FP32 explícito.
-- Ejecución en dispositivos Android mediante la API Kotlin CompiledModel (GPU o CPU).
-- No soporta tool calling ni function calling (es un clasificador, no un modelo generativo).
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidad multilingüe limitada al inglés.
-- No dispone de modo thinking, visión ni audio.
+- Clasificacion de texto zero-shot con hasta 25 etiquetas candidatas por peticion.
+- Modo monoetiqueta (softmax) y modo multietiqueta (sigmoid con umbral 0,5).
+- Puntuacion de todas las etiquetas en una sola pasada hacia delante.
+- Funciona sin PyTorch, transformers ni el paquete `gliclass`: solo requiere numpy, tokenizers, ai-edge-litert y ml_dtypes.
+- Despliegue en CPU de escritorio, GPU Metal en escritorio (grafo de 128 tokens con computo FP32 explicito) y GPU o CPU de movil Android.
+- Host Android en Kotlin puro con tokenizador, constructor de peticion, busqueda en tabla float16, llamada LiteRT, softmax y sigmoid.
+- No soporta tool calling, agentes, vision, audio ni modo thinking.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Enrutado de tickets de soporte: el modelo clasifica el texto de un ticket contra etiquetas como "problema de conectividad", "defecto de hardware", "facturación" o "petición de funcionalidad", y el sistema lo asigna al equipo correspondiente. Es adecuado por su latencia de milisegundos y su ejecución local sin coste de API.
-- Moderación de contenido en aplicaciones móviles: clasificación en el propio dispositivo de comentarios o mensajes contra categorías de toxicidad o spam, sin enviar datos a un servidor, lo que reduce la latencia y preserva la privacidad.
-- Triaje de correo electrónico: etiquetado automático de mensajes entrantes en categorías definidas por el usuario, ejecutado en el cliente de correo de escritorio con el grafo de 128 tokens.
-- Etiquetado de documentos en pipelines de procesamiento: clasificación de fragmentos de texto extraídos de PDFs o páginas web contra taxonomías configurables, integrándose en flujos batch mediante el host Python.
-- Clasificación de reseñas de producto: asignación de reseñas a aspectos concretos (calidad, envío, atención al cliente) en modo multi-label, con umbral ajustable por el desarrollador.
-- Enrutado de consultas en asistentes conversacionales: determinación de la intención del usuario antes de derivar la consulta a un modelo generativo mayor, reduciendo el coste computacional del sistema global.
-- Filtrado previo en sistemas de recomendación: clasificación de artículos o publicaciones contra categorías temáticas para construir índices de contenido en tiempo real.
+- Enrutado de tickets de soporte: el ejemplo de la model card clasifica una incidencia de router entre etiquetas como "connectivity problem", "hardware defect" o "billing issue", con puntuaciones de 0,856 en monoetiqueta y varias etiquetas por encima de 0,95 en multietiqueta. Adecuado por su latencia de milisegundos y su capacidad de trabajar con etiquetas definidas en tiempo de ejecucion.
+- Moderacion de contenido en el dispositivo: clasificar comentarios o mensajes en categorias configurables sin enviar datos a un servidor, gracias a los grafos de 27 MB con pesos float16 que caben en movil.
+- Clasificacion de correo entrante en apps de correo moviles: asignar etiquetas como "factura", "soporte" o "personal" en el propio telefono usando el host Kotlin incluido.
+- Etiquetado de datos para pipelines de ML: preetiquetar grandes volumenes de texto con un conjunto de clases provisional, reduciendo el trabajo de anotacion manual antes de un ajuste fino supervisado.
+- Filtrado y triaje en aplicaciones de campo sin conectividad: clasificar notas o formularios en dispositivos Android con CPU o GPU, sin depender de la nube.
+- Deteccion de intencion en asistentes de voz o chat embebidos: puntuar la intencion del usuario contra un catalogo cerrado de acciones antes de derivar a un sistema mayor.
+- Clasificacion por lotes en servidores de bajo coste: el grafo s256 fp32 de 54 MB se ejecuta en CPU de escritorio con la API CompiledModel de Python, sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-La model card sí reporta verificaciones de equivalencia y latencia:
+No se han publicado resultados de benchmarks estandar (MMLU, GLUE, etc.) en la informacion disponible. Los unicos datos de rendimiento publicados son de equivalencia y latencia:
 
 | Prueba | Resultado |
 |---|---|
-| Equivalencia con pipeline oficial `gliclass` 0.1.20 (CPU FP32) | 552 peticiones, diferencias de logit máximas de 0,009 |
-| Equivalencia en Galaxy S26 GPU (FP32 explícito) | 552 peticiones, respuestas idénticas al pipeline oficial |
-| Latencia en Galaxy S26 GPU, 128 tokens | mediana de 5,86 ms |
-| Latencia en Galaxy S26 GPU, 256 tokens | mediana de 8,23 ms |
-| Variantes `wfp16` frente a FP32 | 2 respuestas distintas de 552, ambas en empates cercanos |
+| Equivalencia con pipeline oficial `gliclass` 0.1.20 (CPU escritorio, 552 peticiones, monoetiqueta y multietiqueta) | Coincidencia total; ningun logit difiere mas de 0,009 |
+| Equivalencia en Galaxy S26 GPU con FP32 explicito (552 peticiones) | Coincidencia total con las respuestas oficiales |
+| Latencia en Galaxy S26 GPU, grafo 128 tokens | Mediana de 5,86 ms |
+| Latencia en Galaxy S26 GPU, grafo 256 tokens | Mediana de 8,23 ms |
+| Efecto de pesos float16 sobre 552 peticiones | Cambia 2 respuestas, ambas en empates cercanos |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el grafo FP32 ocupa 53,7 MB (128 tokens) y 54,0 MB (256 tokens); las variantes `wfp16` ocupan 27,0 MB y 27,3 MB respectivamente. La tabla de embeddings del host añade 38,7 MB.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU de escritorio y en GPU Metal (probado en Apple M4 Max).
-- Cabe en cualquier GPU consumer e incluso en dispositivos móviles; no se necesita A100 ni H100.
-- Opciones de despliegue: LiteRT CompiledModel Python API (escritorio), LiteRT Kotlin API (Android), con `ai-edge-litert` 2.1.6 en escritorio y LiteRT 2.2.0 en Android. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
-- Latencia y throughput: mediana de 5,86 ms por llamada a 128 tokens y 8,23 ms a 256 tokens en Galaxy S26 GPU; no se reportan cifras de throughput para CPU de escritorio.
+- VRAM/RAM: los grafos fp32 ocupan unos 54 MB y los wfp16 unos 27 MB; la tabla de embeddings float16 anade 38,7 MB. En total, menos de 150 MB para los grafos fp32 mas los host assets.
+- Cabe en cualquier GPU de consumo y en telefonos moviles; no requiere GPU dedicada.
+- GPU recomendadas: no aplica para escritorio; el autor verifico Metal GPU en Apple M4 Max y GPU de Galaxy S26. Cualquier GPU moderna es suficiente.
+- Despliegue: API CompiledModel de LiteRT en Python (CPU y Metal GPU), API CompiledModel de Kotlin en Android (GPU y CPU). Tambien existe export ONNX en `cnmoro/gliclass-edge-v3.0-onnx` y paquetes Core ML en `FluidInference/gliclass-edge-apps-coreml`.
+- No se mencionan vLLM, llama.cpp, Ollama ni TGI; no son aplicables a este formato.
+- Latencia medida: 5,86 ms (128 tokens) y 8,23 ms (256 tokens) en GPU de movil. No se publica throughput por lotes.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| GLiClass-Edge v3.0 LiteRT (este) | 32,7 M | 128/256 tokens | LiteRT `.tflite` | Apache 2.0 | Optimizado para edge; verificado contra pipeline oficial |
-| knowledgator/gliclass-edge-v3.0 | 32,7 M | no disponible | PyTorch/safetensors | Apache 2.0 | Modelo base; requiere PyTorch y transformers |
+| GLiClass-Edge-v3.0-LiteRT (este) | 32,7 M | 128/256 tokens | tflite | apache-2.0 | Version edge en LiteRT, verificada contra la pipeline oficial |
+| knowledgator/gliclass-edge-v3.0 | 32,7 M | no disponible | safetensors (PyTorch) | apache-2.0 | Modelo base; requiere PyTorch y transformers |
 | cnmoro/gliclass-edge-v3.0-onnx | 32,7 M | no disponible | ONNX e int8 | no disponible | Export ONNX del mismo checkpoint |
-| FluidInference/gliclass-edge-apps-coreml | no disponible | no disponible | Core ML | no disponible | Fine-tune adicional con pesos distintos; orientado a aplicaciones Apple |
+| FluidInference/gliclass-edge-apps-coreml | no disponible | no disponible | Core ML | no disponible | Ajuste fino adicional del modelo antes de convertir; pesos distintos |
+
+No se dispone de datos de benchmarks comparativos con otros clasificadores zero-shot en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; el rendimiento en otros idiomas no está garantizado.
-- Ventana de contexto muy reducida (128 o 256 tokens incluyendo etiquetas y prompt), lo que limita la clasificación de documentos largos sin truncado o fragmentación.
-- Máximo de 25 etiquetas candidatas por petición.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí puede asignar etiquetas incorrectas cuando el texto es ambiguo o las etiquetas se solapan semánticamente.
-- Las variantes `wfp16` pueden cambiar respuestas en empates cercanos (2 de 552 peticiones en las pruebas).
-- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
-- La licencia Apache 2.0 permite uso comercial, pero se debe conservar el archivo NOTICE y las licencias upstream incluidas en el repositorio.
-- El modelo no ha sido evaluado en la información disponible con benchmarks estándar (MMLU, GLUE, etc.), por lo que su calidad relativa frente a alternativas no está cuantificada.
-- La conversión se verificó en plataformas concretas (Apple M4 Max y Galaxy S26); el comportamiento en otros hardware no está documentado.
+- Solo soporta ingles; el rendimiento en otros idiomas no esta verificado.
+- Ventana de contexto muy corta: 128 o 256 tokens en total, incluyendo etiquetas, prompt y texto. Textos largos deben truncarse o dividirse.
+- Limite de 25 etiquetas candidatas por peticion.
+- Las variantes con pesos float16 pueden alterar respuestas en empates cercanos (2 de 552 peticiones en las pruebas del autor).
+- El host es responsabilidad del usuario: tokenizacion, busqueda de embeddings y aplicacion de softmax o sigmoid no estan dentro del grafo. Un host incorrecto produce resultados incorrectos.
+- No se detallan sesgos conocidos ni tasas de alucinacion en la informacion disponible; al ser un clasificador, el riesgo principal es la asignacion erronea de etiquetas en entradas ambiguas.
+- La licencia apache-2.0 permite uso comercial, pero deben conservarse los avisos de atribucion incluidos (`NOTICE`, `licenses/`).
+- La version Core ML de FluidInference usa pesos ajustados adicionalmente y no es equivalente a este checkpoint.
+- Las verificaciones se realizaron el 2026-10-02 con versiones concretas de ai-edge-litert (2.1.6 en Python, 2.2.0 en Android); otras versiones pueden cambiar el comportamiento.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/litert-community/GLiClass-Edge-v3.0-LiteRT
 - Modelo base: https://huggingface.co/knowledgator/gliclass-edge-v3.0
+- LiteRT (GitHub): https://github.com/google-ai-edge/litert
 - Export ONNX: https://huggingface.co/cnmoro/gliclass-edge-v3.0-onnx
 - Paquetes Core ML: https://huggingface.co/FluidInference/gliclass-edge-apps-coreml
-- Repositorio LiteRT: https://github.com/google-ai-edge/litert
+- Reproduccion de artefactos y comprobaciones: archivo `REPRODUCE.md` dentro del repositorio

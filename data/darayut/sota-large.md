@@ -1,111 +1,94 @@
 # Darayut/sota-large
 
 ## Resumen
+karna-large (publicado en Hugging Face como Darayut/sota-large) es un reconocedor de voz CTC de 217 millones de parámetros para jemer y inglés, desarrollado por Netra Lab. Se obtiene podando estructuradamente el modelo Omnilingual ASR `omniASR_CTC_1B` de Meta hasta una dispersión de aproximadamente el 80% en el codificador, conservando el extractor convolucional y la cabeza CTC. El resultado es un modelo que corre en ONNX Runtime sobre CPU, sin necesidad de PyTorch, con un coste computacional de 12,9 GMAC por segundo de audio frente a los 50,3 del modelo original.
 
-sota-large es un reconocedor de voz CTC de 203,6 millones de parámetros para jemer (km) e inglés (en), publicado por el usuario Darayut en Hugging Face. No es un modelo entrenado desde cero: se obtiene aplicando poda estructurada al modelo `omniASR_CTC_1B` de Meta (975M parámetros, licencia Apache 2.0), del que se elimina el 80% de las unidades de los mecanismos de atención y de las capas feed-forward del encoder. El resultado conserva la arquitectura de encoder CTC estilo wav2vec2, el extractor convolucional de características y la capa de salida del modelo original, pero con anchos distintos en cada capa.
+La relevancia del modelo está en la relación entre precisión y eficiencia: en jemer iguala prácticamente a su profesor afinado (1,33% de CER en DDD frente a 1,22%) con menos de una cuarta parte de los parámetros, mientras que en inglés pierde bastante precisión (18,15% de WER en FLEURS-en frente a 12,01% del profesor). Es, por tanto, una elección orientada a despliegue ligero en jemer, no un sustituto generalista del modelo base.
 
-El interés del modelo está en la relación entre tamaño y precisión en un idioma de bajos recursos: con una quinta parte de los parámetros del profesor original, mejora el CER en jemer sobre el conjunto DDD-Test (1,77% frente a 5,95% del modelo de Meta y 2,47% del profesor afinado). El coste computacional cae de 50,3 a 12,3 GMAC por segundo de audio. En inglés, en cambio, la poda degrada claramente el rendimiento: el WER en LibriSpeech test-other pasa de 8,21% a 16,73%. Es, por tanto, un modelo especializado en jemer con capacidad secundaria de transcripción en inglés.
-
-Forma pareja con `Darayut/sota-base`, la variante de menor tamaño, y su nombre sigue la convención de los modelos WavLM podados de DiariZen (Base-s80 / Large-s80). La receta de poda y destilación está documentada paso a paso en la model card, pero el modelo todavía no tiene descargas ni validación independiente en el momento de la ficha.
+La arquitectura es un codificador estilo wav2vec2 con 48 capas transformer de anchura 1.280, vocabulario de 9.812 caracteres que cubre escritura jemer y latina, y anchuras por capa no uniformes tras la poda. La licencia es Apache 2.0 y el repositorio ocupa 2,8 GB con pesos en safetensors y ONNX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder CTC estilo wav2vec2 (extractor convolucional + transformer) con poda estructurada por capas; cada capa tiene su propio `num_heads` y `ffn_dim` |
-| Parametros totales | 203.593.631 (de ellos, 191M en el encoder) |
-| Parametros activos | No aplica: no es un modelo MoE |
-| Longitud de contexto | No disponible (modelo CTC sobre tramas de audio; no se documenta una ventana máxima de entrada) |
-| Tipos de cuantizacion | No disponible: el repositorio solo publica `model.safetensors`; no se ofrecen variantes GGUF, INT8 ni ONNX |
+| Arquitectura | Codificador transformer CTC estilo wav2vec2 (48 capas, anchura 1.280, pre-LayerNorm) con extractor convolucional de 7 capas y cabeza CTC |
+| Parametros totales | 217.181.897 (217M); codificador de 205M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de ASR; procesa audio en ventanas, un frame cada 20 ms) |
+| Tipos de cuantizacion | No disponible de forma explícita; se distribuye en ONNX y safetensors, ejecutable en bf16 |
 | Idiomas soportados | Jemer (km) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors + código PyTorch propio en el directorio `omniprune/` |
-| Vocabulario | 9.812 entradas de caracteres del vocabulario Omnilingual (cubre escritura jemer y latina) |
-| Coste computacional | 12,3 GMAC por segundo de audio (frente a 50,3 del modelo de 975M) |
-| Entrada de audio | Cualquier frecuencia de muestreo; se convierte a mono y se remuestrea a 16 kHz |
-| Formato de salida | Texto en minúsculas, sin puntuación jemer |
-| Tamano del repositorio | 0,8 GB |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | ONNX y safetensors |
 
 ## Arquitectura y entrenamiento
+El modelo parte de `omniASR_CTC_1B` de Meta, un codificador CTC con vocabulario de 9.812 caracteres. La entrada es audio a 16 kHz que pasa por un extractor de 7 capas convolucionales que produce un frame cada 20 ms; se suma un codificador posicional convolucional y le siguen 48 capas transformer de anchura 1.280 con pre-LayerNorm, una LayerNorm final y la cabeza CTC. Tras la poda, cada capa tiene su propia anchura: por ejemplo, la capa 12 conserva 11 de 16 cabezas de atención y 3.788 de 5.120 unidades FFN. El extractor convolucional y la capa de salida quedan intactos.
 
-La base es `omniASR_CTC_1B` de Meta: un encoder CTC de estilo wav2vec2 con vocabulario de caracteres de 9.812 entradas que cubre jemer y alfabeto latino. La poda actúa sobre cabezas de atención y unidades feed-forward de forma independiente por capa, de modo que cada capa resultante tiene un ancho distinto; `config.json` documenta los valores exactos de `num_heads` y `ffn_dims`. El extractor convolucional de características y la capa de salida quedan intactos. Esta anchura no uniforme impide cargar el modelo con fairseq2 u `omnilingual-asr`, por lo que es obligatorio usar el código `omniprune/` incluido en el repositorio.
-
-El proceso sigue la receta de *Fine-tune Before Structured Pruning* (arXiv 2505.24111) con el método de poda de DPHuBERT (arXiv 2305.17651) tal como se aplica en DiariZen. Primero se afina `omniASR_CTC_1B` con CTC sobre la mezcla de entrenamiento para obtener el profesor `omniASR-CTC-1B-km-en`. Después se poda durante 12.000 pasos con compuertas Hard Concrete L0 sobre cabezas y unidades FFN, usando una restricción de Lagrange aumentada que escala la densidad objetivo hasta el 80% de sparsity, destilando con pérdida L1 − coseno sobre estados ocultos en las capas 12, 24, 36 y 48. Se eliminan las unidades podadas, se congela la máscara y se continúa la destilación 5.000 pasos más; finalmente se recupera precisión durante 16.000 pasos con CTC más divergencia KL a nivel de trama frente a la distribución de salida del profesor (temperatura 1, peso 1).
-
-La mezcla de entrenamiento es 50/50 por idioma: jemer con DDD train y FLEURS-km train; inglés con LibriSpeech train-clean-100 + train-clean-360 y FLEURS-en train. FLEURS se fija en el 20% del audio de cada idioma. Los ficheros publicados reproducen exactamente los logits del checkpoint de entrenamiento (diferencia máxima 0).
+El procedimiento sigue la receta de "Fine-tune Before Structured Pruning" (arXiv 2505.24111) con el método de poda de DPHuBERT (arXiv 2305.17651): primero se afina el modelo de 1B con CTC durante 62.000 pasos (el profesor); después se poda durante 12.000 pasos con compuertas Hard Concrete L0 sobre cabezas y unidades FFN, con una restricción de Lagrange aumentada que eleva la dispersión objetivo al 80% en los primeros 6.000 pasos, destilando del profesor con pérdida L1 − coseno en las capas 12, 24, 36 y 48; se eliminan definitivamente las unidades podadas; se destila otros 5.000 pasos con la máscara congelada; y finalmente se recupera durante 24.000 pasos con CTC más divergencia KL a nivel de frame respecto a la distribución del profesor. La mezcla de entrenamiento es 50/50 por idioma: jemer (DDD train y FLEURS-km train) e inglés (FLEURS-en train y LibriSpeech).
 
 ## Capacidades
-
-- Transcripción de voz a texto en jemer e inglés con decodificación CTC voraz (greedy), sin modelo de lenguaje externo.
-- Reconocimiento sobre audio de cualquier frecuencia de muestreo, con conversión automática a mono y remuestreo a 16 kHz.
-- Manejo del alfabeto jemer completo (sin diacríticos latinos de transliteración) a través del vocabulario Omnilingual de 9.812 caracteres.
-- Inferencia por lotes: la función `transcribe` acepta una lista de ficheros de audio.
-- Ejecución en CPU o GPU mediante PyTorch y torchaudio, sin dependencias de fairseq2.
-- Capacidad bilingüe dentro de una misma mezcla de entrenamiento (no se documenta detección de idioma ni conmutación de código explícita).
-- No se documentan soporte de tool calling, modo thinking, agentes, visión, audio en streaming ni marcas de tiempo.
+- Reconocimiento de voz a texto en jemer e inglés con decodificación CTC voraz, sin modelo de lenguaje.
+- Transcripción de audio a 16 kHz con resolución temporal de 20 ms por frame.
+- Ejecución en CPU mediante ONNX Runtime con el paquete `netra-karna`, sin dependencia de PyTorch.
+- Salida a nivel de carácter sobre un vocabulario de 9.812 entradas que cubre escritura jemer y latina.
+- No soporta tool calling, function calling, razonamiento multi-paso ni agentes: es un modelo puramente ASR.
+- No dispone de modo thinking, visión ni audio generativo.
+- Capacidad multilingüe limitada a los dos idiomas entrenados.
 
 ## Casos de uso
-
-- Subtitulado de contenido audiovisual en jemer: el modelo transcribe audio a texto en minúsculas sin puntuación, adecuado como paso previo a un segmentador y a un modelo de restauración de puntuación; su CER de 1,77% en DDD-Test lo hace competitivo frente a modelos cinco veces mayores en ese dominio.
-- Transcripción de archivos de audio en centros de atención telefónica en jemer: al ejecutarse en una GPU de gama media o incluso en CPU, permite procesar lotes completos en infraestructura propia sin enviar datos a terceros.
-- Digitalización de corpus orales para lingüística: con 12,3 GMAC por segundo de audio, transcribir horas de grabaciones de campo resulta viable en un portátil, lo que facilita la creación de corpus alineados para entrenar modelos de mayor tamaño.
-- Búsqueda por voz en aplicaciones para el mercado camboyano: el reducido tamaño del modelo (0,8 GB de repositorio) permite incluirlo en despliegues con recursos limitados o en servidores modestos con latencia baja.
-- Preetiquetado de datasets de ASR: transcripción automática masiva de audio en jemer e inglés que después se revisa manualmente, reduciendo el coste de anotación.
-- Análisis de reuniones bilingües jemer-inglés: transcripción de las dos lenguas con un único modelo, útil para extracción de acciones o resúmenes posteriores con un LLM.
-- Moderación y clasificación de contenido hablado: la transcripción sirve de entrada a pipelines de filtrado de audio en centros de soporte o plataformas de contenido.
+- Transcripción de audio jemer en producción: el modelo ofrece un CER de 1,33% en DDD con solo 12,9 GMAC por segundo de audio, lo que permite procesar horas de audio en CPU sin GPU dedicada.
+- Subtitulado y archivado de contenido en jemer: su resolución de 20 ms por frame y su vocabulario de 9.812 caracteres permiten alinear transcripciones con marcas temporales para vídeo y audio largo.
+- Despliegue en dispositivos sin acelerador: al ejecutarse en ONNX Runtime sobre CPU, encaja en servidores modestos, contenedores o entornos edge donde no se puede instalar PyTorch ni reservar VRAM.
+- Procesamiento por lotes de corpus de voz: la reducción de coste computacional frente al modelo de 1B (12,9 frente a 50,3 GMAC/s) abarata la transcripción masiva de conjuntos de datos jemer.
+- Reconocimiento de voz bilingüe jemer-inglés en aplicaciones de atención al cliente o asistentes de voz, siempre que el dominio sea similar al de entrenamiento.
+- Investigación en poda estructurada: sirve como referencia reproducible de la receta fine-tune-prune-distil para estudiar el equilibrio entre dispersión y precisión en ASR.
 
 ## Benchmarks y rendimiento
+Decodificación CTC voraz, sin modelo de lenguaje. CER para jemer y WER para inglés, en porcentaje; menor es mejor.
 
-Decodificación CTC voraz sin modelo de lenguaje. CER para jemer, WER para inglés, en porcentaje; menor es mejor.
-
-| Modelo | Parametros | GMAC / s audio | DDD-Test (km) | FLEURS-km | FLEURS-en | LibriSpeech test-clean | LibriSpeech test-other |
+| Modelo | Parametros | GMAC/s audio | DDD (km) | FLEURS-km | FLEURS-en | LibriSpeech test-clean | LibriSpeech test-other |
 |---|---|---|---|---|---|---|---|
 | `omniASR_CTC_1B` (original) | 975M | 50,3 | 5,95 | 11,26 | 12,38 | 4,40 | 8,87 |
-| `omniASR-CTC-1B-km-en` (profesor afinado) | 975M | 50,3 | 2,47 | 9,44 | 11,94 | 3,61 | 8,21 |
-| sota-large | 204M | 12,3 | 1,77 | 11,40 | 19,25 | 6,07 | 16,73 |
+| 1B afinado (profesor) | 975M | 50,3 | 1,22 | 7,77 | 12,01 | 3,54 | 7,96 |
+| karna-large | 217M | 12,9 | 1,33 | 10,20 | 18,15 | 5,44 | 12,98 |
 
-Observaciones publicadas por el autor: en jemer supera tanto al profesor sin podar como al modelo original de Meta en DDD-Test; en inglés conserva mucho menos rendimiento, con un WER entre 1,5 y 2 veces el del profesor. FLEURS-km y FLEURS-en son conjuntos dentro del dominio, ya que sus particiones de entrenamiento forman parte de la mezcla.
+En jemer, karna-large queda a 0,11 puntos de su profesor sin podar en DDD y reduce el error a menos de la cuarta parte del modelo original. En inglés conserva mucha menos precisión, con entre 1,5 y 2 veces el WER del profesor y por detrás del modelo original. FLEURS-km y FLEURS-en son conjuntos dentro del dominio porque sus particiones de entrenamiento forman parte de la mezcla. La versión v2 mejora todos los conjuntos respecto a la primera publicación (204M; DDD 1,77, test-clean 6,07).
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 0,81 GB de pesos en fp32 (203,6M × 4 bytes) y 0,41 GB en fp16. Con activaciones y el sobrecoste de PyTorch, un presupuesto realista es de 1-2 GB en fp32 y por debajo de 1 GB en fp16 (estimación aritmética a partir del número de parámetros, no medida publicada).
-- GPU recomendadas: cualquier GPU con 2 GB o más de memoria. Una RTX 4090, RTX 3090 o RTX 4060 Ti ejecutan el modelo con holgura; también es viable en GPUs de portátil y en instancias T4 o L4.
-- Cabe en GPU de consumo: sí, en cualquier GPU de consumo de los últimos años; también en CPU, dado el bajo coste de 12,3 GMAC por segundo de audio.
-- Opciones de despliegue: únicamente el código `omniprune/` incluido (PyTorch + torchaudio + safetensors). No hay soporte para vLLM, llama.cpp, Ollama ni TGI, y las herramientas basadas en fairseq2 u `omnilingual-asr` no pueden cargar el modelo por la anchura no uniforme de las capas.
-- Latencia y throughput: no disponibles como medidas publicadas. Como referencia teórica, 12,3 GMAC por segundo de audio equivalen a unos 24,6 GFLOP por segundo de audio (estimación derivada multiplicando por 2 el dato del autor).
+- VRAM estimada: no disponible de forma explícita; con 217M parámetros, en bf16 los pesos ocupan aproximadamente 0,4 GB y en fp32 unos 0,9 GB, sin contar activaciones.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria es suficiente; A100, H100 y RTX 4090 quedan sobredimensionadas para este modelo.
+- Cabe en GPU de consumo: sí, en cualquier RTX o GTX con memoria suficiente, e incluso en CPU.
+- Opciones de despliegue: ONNX Runtime mediante el paquete `netra-karna` (vía recomendada), imagen Docker del proyecto, código PyTorch incluido en el repositorio. No es cargable con fairseq2 ni `omnilingual-asr` debido a las anchuras no uniformes por capa.
+- Latencia y throughput: el modelo card incluye una gráfica de tiempo de inferencia para una locución de 60 s (batch 1, bf16, mediana de 20 ejecuciones) comparando 0% y 80% de dispersión, pero no se proporcionan cifras numéricas en el texto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | GMAC / s audio | CER DDD-Test (km) | WER LibriSpeech test-other | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| sota-large | 204M | 12,3 | 1,77 | 16,73 | Apache 2.0 | Hugging Face, código propio |
-| `omniASR-CTC-1B-km-en` (profesor) | 975M | 50,3 | 2,47 | 8,21 | Apache 2.0 | Hugging Face |
-| `omniASR_CTC_1B` (original de Meta) | 975M | 50,3 | 5,95 | 8,87 | Apache 2.0 | Hugging Face |
-| `Darayut/sota-base` (variante pequena) | No disponible | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face |
-
-La comparación relevante es interna a la familia: sota-large ofrece entre 4 y 5 veces menos coste computacional que el modelo de 975M a cambio de perder precisión en inglés y ganarla en jemer. `sota-base` se menciona como la otra talla de la pareja, pero no se han proporcionado sus especificaciones ni resultados.
+| Modelo | Parametros | Contexto/audio | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| karna-large | 217M | frames de 20 ms | DDD 1,33; FLEURS-en 18,15 | Apache 2.0 | Hugging Face, ONNX |
+| `omniASR_CTC_1B` | 975M | frames de 20 ms | DDD 5,95; FLEURS-en 12,38 | No disponible | Hugging Face (Meta) |
+| 1B afinado (profesor) | 975M | frames de 20 ms | DDD 1,22; FLEURS-en 12,01 | No disponible | Hugging Face |
+| karna-base | No disponible | frames de 20 ms | No disponible | Apache 2.0 | Hugging Face (Netra-Lab) |
 
 ## Limitaciones y advertencias
-
-- Rendimiento en inglés notablemente degradado: el WER en LibriSpeech test-other es de 16,73% frente al 8,21% del profesor, y en FLEURS-en de 19,25% frente a 11,94%. No es recomendable como ASR principal en inglés.
-- FLEURS-km y FLEURS-en son conjuntos dentro del dominio porque sus particiones de entrenamiento están en la mezcla; sus cifras no reflejan el rendimiento en audio fuera de distribución.
-- Decodificación voraz sin modelo de lenguaje: no hay corrección contextual, puntuación, mayúsculas ni normalización de números.
-- Salida siempre en minúsculas y sin puntuación jemer, lo que exige un postprocesado para generar subtítulos o texto publicable.
-- Solo cubre jemer e inglés; no se documenta comportamiento en otras lenguas ni detección automática de idioma.
-- El modelo no se puede cargar con fairseq2 ni con la librería `omnilingual-asr`; integrarlo requiere el código `omniprune/` del repositorio, lo que añade mantenimiento propio.
-- Riesgo de alucinación: en CTC, ante audio ruidoso o silencioso puede emitir secuencias repetitivas o texto espurio; no se documentan umbrales de confianza ni mecanismos de filtrado.
-- Sesgos: no se documenta la composición demográfica ni la procedencia de DDD y LibriSpeech, por lo que se desconoce el sesgo por acento, género o dialecto del jemer.
-- Licencia Apache 2.0 en los pesos, derivados de `omniASR_CTC_1B` (también Apache 2.0): permite uso comercial con atribución. `omniprune/hardconcrete.py` está portado de DiariZen (MIT), derivado a su vez de DPHuBERT y FLOP, por lo que conviene conservar los avisos de atribución.
-- Falta de validación externa: cero descargas y cero likes en el momento de la ficha, sin evaluaciones independientes ni auditoría de terceros.
-- No se documentan marcas de tiempo, diarización, streaming ni detección de actividad de voz.
+- El rendimiento en inglés es claramente inferior al del modelo original y al del profesor; no es adecuado como ASR generalista en inglés.
+- Solo cubre jemer e inglés; no hay soporte para otros idiomas pese al origen multilingüe del modelo base.
+- No es cargable con fairseq2 ni con `omnilingual-asr` por las anchuras no uniformes; obliga a usar el paquete `karna` o el código PyTorch del repositorio.
+- Riesgo de alucinación y errores en audio con ruido, acentos o dominios alejados de la mezcla de entrenamiento (DDD, FLEURS y LibriSpeech).
+- Los conjuntos FLEURS-km y FLEURS-en son parcialmente dentro del dominio, lo que puede inflar las métricas reportadas.
+- No se documentan sesgos específicos ni análisis de robustez por género, edad o dialecto.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base de Meta del que deriva.
+- El repositorio tiene pocas descargas (181) y un solo like, por lo que la validación por la comunidad es escasa.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/Darayut/sota-large
-- Variante de menor tamano: https://huggingface.co/Darayut/sota-base
-- Profesor afinado: https://huggingface.co/Darayut/omniASR-CTC-1B-km-en
-- Paper de la receta de poda (*Fine-tune Before Structured Pruning*): https://arxiv.org/abs/2505.24111
-- Paper del metodo de poda DPHuBERT: https://arxiv.org/abs/2305.17651
-- Modelo base de Meta (Omnilingual ASR `omniASR_CTC_1B`): no se proporciona enlace directo en la informacion disponible
-- DiariZen (origen de `hardconcrete.py`): no se proporciona enlace directo en la informacion disponible
+- Modelo base: https://huggingface.co/facebook/omniASR-CTC-1B
+- Profesor afinado de la primera versión: https://huggingface.co/Darayut/omniASR-CTC-1B-km-en
+- Modelo hermano: https://huggingface.co/Netra-Lab/karna-base
+- Repositorio GitHub: https://github.com/netra-ai-lab/Karna
+- Imagen Docker: https://github.com/netra-ai-lab/Karna/pkgs/container/karna
+- Paquete PyPI: https://pypi.org/project/netra-karna/
+- Paper de la receta de poda: https://arxiv.org/abs/2505.24111
+- Paper del método de poda: https://arxiv.org/abs/2305.17651
+- Dataset DDD: https://huggingface.co/datasets/Digital-Divide-Data/khmer-speech-dataset
+- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
+- Dataset LibriSpeech: https://huggingface.co/datasets/openslr/librispeech_asr

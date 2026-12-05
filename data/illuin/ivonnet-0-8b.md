@@ -2,96 +2,108 @@
 
 ## Resumen
 
-Ivonnet-0.8B es un modelo de decisión tipado ("typed decision model") desarrollado por Illuin Technology. No es un modelo generativo al uso: recibe un estado (`state`) en texto o JSON, opcionalmente acompañado de imágenes, junto con una o varias preguntas de opción múltiple (`choice`) o de sí/no (`noul`), y devuelve en una única pasada forward una probabilidad calibrada para cada opción, sin generar texto. El formato de petición y respuesta sigue el protocolo `/v1/systemone` del proyecto Decision Index.
+Ivonnet-0.8B es un modelo de decisión tipado (typed decision model) desarrollado por Illuin Technology, un fine-tune de Qwen/Qwen3.5-0.8B orientado a clasificación y toma de decisiones estructurada. A diferencia de un modelo generativo convencional, no produce texto libre: recibe un estado (texto o JSON, opcionalmente con imágenes) y una o varias preguntas de tipo opción múltiple o sí/no, y devuelve en una sola pasada forward una probabilidad calibrada para cada opción. Esto lo convierte en una pieza de infraestructura para pipelines documentales, no en un chatbot.
 
-El modelo es un fine-tuning de Qwen/Qwen3.5-0.8B (revisión `2fc06364715b967f1860aea9cf38778875588b17`), obtenido por destilación desde IVE-4B. Cuenta con 852.985.920 parámetros (aproximadamente 0,85 B, incluyendo el codificador de visión) y un tamaño de repositorio de 1,7 GB en bf16. Su enfoque declarado son las decisiones de visión en entornos de pocos recursos.
+El modelo se ha destilado a partir de IVE-4B, del mismo autor, con el objetivo de igualar sus probabilidades sobre las opciones manteniendo un tamaño reducido. Con 852.985.920 parámetros totales (lenguaje más codificador visual) y aproximadamente 1,7 GB en bf16, está pensado para desplegarse en una sola GPU con latencias de decenas de milisegundos por pregunta de texto.
 
-Su relevancia radica en la arquitectura de lectura de decisión: en lugar de generar tokens hasta obtener una respuesta, aplica un readout lineal sobre 255 códigos de respuesta de un solo token (A-Z, AA, AB, etc.) y convierte los logits en probabilidades mediante una temperatura de calibración ajustada (1,4467). Esto lo hace adecuado para tareas de clasificación y enrutamiento donde se necesita una distribución de probabilidad calibrada y no una salida de texto libre.
+Su relevancia actual radica en dos factores: por un lado, ocupa el segundo puesto entre 10 modelos de hasta 1B en los benchmarks de visión del Decision Index (índice 47,6), y por otro presenta un error de calibración esperado (ECE) del 2,3%, el cuarto más bajo de 73 modelos de hasta 1B. Es decir, sus probabilidades son utilizables directamente para enrutado, triaje o umbrales de confianza sin recalibración posterior.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen3.5: 24 capas (6 de atención completa, 18 Gated DeltaNet), codificador de visión, readout de decisión de 255 códigos |
-| Parametros totales | 852.985.920 (0,85 B, incluye modelo de lenguaje y codificador de visión) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | hasta 32.768 tokens por fila de pregunta; las filas de entrenamiento fueron de 16.384 tokens como máximo |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16 y readout en float32) |
-| Idiomas soportados | no disponible; evaluado principalmente en benchmarks en inglés |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors` en bf16, `readout.safetensors` en float32) |
+| Arquitectura | Qwen3.5: 24 capas (6 de atención completa, 18 Gated DeltaNet), codificador visual, readout de decisión de 255 códigos |
+| Parámetros totales | 852.985.920 (modelo de lenguaje y codificador visual) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | hasta 32.768 tokens por fila de pregunta; hasta 4 imágenes por petición en evaluación, con tope de 1,6 MP por imagen |
+| Tipos de cuantización | no disponible (los pesos publicados son bf16; el repo ocupa 1,7 GB) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (librería pytorch, con código personalizado) |
 
 ## Arquitectura y entrenamiento
 
-El backbone es `Qwen3_5Model` sin cabeza de modelo de lenguaje, en bf16. La particularidad arquitectónica más relevante es que las 6 capas de atención completa se ejecutan de forma **no causal**: cada token ve toda la fila de la pregunta (salvo el padding), mientras que las capas Gated DeltaNet mantienen su recurrencia causal. Por ello, la inferencia causal estándar no reproduce el modelo; es necesario usar el código de `source/`, que verifica en tiempo de carga que la atención ejecutada es la correcta. La salida se obtiene tomando el estado oculto final en la posición de generación y aplicándole un readout lineal de `[255, 1024]` sobre los códigos de respuesta de un solo token.
+Ivonnet-0.8B hereda la arquitectura Qwen3.5, un transformer híbrido de 24 capas en el que solo 6 usan atención completa y las 18 restantes emplean Gated DeltaNet, un mecanismo de atención lineal recurrente que reduce el coste computacional en secuencias largas. Incorpora además un codificador visual que permite adjuntar imágenes al estado. La cabeza de salida no es un vocabulario generativo: el estado oculto final en la posición de generación pasa por un readout lineal sobre 255 códigos de respuesta de un solo token (A a Z, luego AA, AB, etc.), y los logits de las opciones de la pregunta se normalizan para obtener probabilidades.
 
-El entrenamiento consistió en un fine-tuning por destilación desde IVE-4B (modelo de 4 B de Illuin). No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. Las filas de entrenamiento tuvieron como máximo 16.384 tokens, de modo que las entradas más largas quedan fuera de la distribución de entrenamiento. Las imágenes se mantienen a resolución nativa con un tope de píxeles de aproximadamente 2,1 MP durante el entrenamiento (1,6 MP en la Decision Index).
+El entrenamiento se basa en destilación desde IVE-4B: el modelo pequeño se ajusta para reproducir las probabilidades que el modelo grande asigna a cada opción, en lugar de aprender de etiquetas duras. El modelo base es Qwen/Qwen3.5-0.8B en la revisión `2fc06364715b967f1860aea9cf38778875588b17`. La temperatura de calibración ajustada es 1,4467 y se aplica a la salida. El número de tokens de entrenamiento, la composición del dataset y si hubo RLHF o DPO no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Clasificación de decisión tipada: preguntas `choice` con entre 2 y 255 opciones con nombre, y preguntas `noul` (sí/no).
-- Soporte de preguntas `score` (niveles ordenados) en el código, aunque no evaluadas.
-- Entrada multimodal: estado en texto o JSON con hasta 4 imágenes por petición en evaluación, en rutas, bytes, objetos PIL o URLs `data:`.
-- Salida de probabilidad calibrada por opción en una sola pasada forward, sin generación de texto.
-- Procesamiento de contexto largo por fila de pregunta, hasta 32.768 tokens.
-- Servidor HTTP integrado con los endpoints `POST /v1/systemone` (protocolo de texto de Decision Index) y `POST /v1/decisions` (protocolo de visión).
-- Integración con el kit de evaluación Decision Index mediante `DecisionModelEngine` y `DecisionModelVisionEngine`.
-- No dispone de tool calling, razonamiento multi-paso generativo ni modo "thinking": el chat template se aplica con thinking desactivado.
+- Clasificación de decisión tipada: preguntas `choice` con entre 2 y 255 opciones con nombre, y preguntas `noul` (sí/no), con una probabilidad calibrada por opción.
+- Modo `score` (niveles ordenados) soportado por el código pero no evaluado en el leaderboard.
+- Entrada multimodal: estado en texto o JSON, con hasta 4 imágenes por petición en evaluación (rutas, bytes, objetos PIL o URLs `data:`).
+- Lectura en una sola pasada forward sin generación de texto, lo que elimina el riesgo de divagación y reduce la latencia.
+- Protocolo de servicio `/v1/systemone` (texto) y `/v1/decisions` (visión) mediante `python -m decision_model.server`.
+- Instrucción de sistema que trata el contenido del estado como datos y no como instrucciones, orientada a mitigar inyección de prompt en documentos.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling, agentes multi-paso y modo thinking: no disponibles; el modelo se ejecuta con thinking desactivado por diseño.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: el ejemplo de la model card asigna un ticket con error 401 a un equipo (`billing`, `support` o `sales`) mediante una pregunta `choice` con criterios descritos, y determina en paralelo si el cliente está bloqueado con una pregunta `noul`. La probabilidad calibrada permite fijar umbrales de derivación.
-- Triaje de documentación con imágenes: al aceptar hasta 4 imágenes por petición y mantener resolución nativa hasta 1,6 MP, puede clasificar capturas de pantalla, formularios escaneados o fotos de producto en categorías predefinidas sin pipeline OCR separado.
-- Moderación y clasificación de contenido: las preguntas `choice` de hasta 255 opciones permiten taxonomías amplias en una sola llamada, con distribución de probabilidad por categoría en lugar de una etiqueta única.
-- Evaluación automática de respuestas: usar preguntas `noul` para veredictos binarios (correcto/incorrecto, relevante/irrelevante) sobre pares estado-pregunta, aprovechando la calibración a temperatura fija para comparar puntuaciones entre ítems.
-- Extracción de decisiones en pipelines JSON: al aceptar estado en JSON, puede insertarse como paso de decisión dentro de flujos existentes que ya serializan su contexto en JSON, devolviendo probabilidades consumibles por código posterior.
-- Decisión visual en entornos con recursos limitados: con 0,85 B de parámetros y aproximadamente 1,7 GB de VRAM en bf16, es viable en una única GPU para clasificación de imágenes a gran escala donde un modelo generativo multimodal sería inviable por coste.
-- Servicio de decisión interno: el servidor `python -m decision_model.server` expone los protocolos de Decision Index, lo que permite desplegarlo como microservicio de clasificación detrás de una API HTTP.
+- Triaje de tickets de soporte: el modelo recibe el texto del ticket como estado y una pregunta `choice` con equipos como opciones (facturación, soporte técnico, ventas), devolviendo una distribución de probabilidad que permite enrutar automáticamente y derivar a revisión humana los casos con confianza baja.
+- Clasificación de documentos escaneados: combinando el estado textual con imágenes de facturas o formularios, puede decidir el tipo de documento o si requiere revisión, con el límite de 1,6 MP por imagen y 4 imágenes por petición.
+- Extracción de señales de bloqueo en atención al cliente: una pregunta `noul` como "¿el cliente está bloqueado?" sobre el historial de conversación permite activar flujos de escalado con una probabilidad calibrada en lugar de una respuesta binaria opaca.
+- Moderación y policy checks: evaluar contenido frente a un conjunto de políticas nombradas como opciones, usando el ECE del 2,3% para fijar umbrales de auto-aprobación y auto-rechazo con garantías estadísticas razonables.
+- Enrutado en pipelines RAG: decidir a qué índice o colección debe dirigirse una consulta antes de recuperar, con latencia de 38 ms por pregunta de texto en una GPU, lo que permite encadenarlo en serie sin dominar el coste total.
+- Verificación de calidad en pipelines de datos: puntuar pares pregunta-respuesta o fragmentos de documento con opciones ordenadas (modo `score`) para filtrar por calidad antes de indexar.
+- Automatización de back-office con JSON: pasar un objeto JSON estructurado como estado y obtener decisiones sobre campos concretos, integrándolo como servicio HTTP en flujos existentes.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre Decision Index edición 0.3, suites públicas completas (140.620 peticiones de texto, HLE incluido; 12.210 filas de visión, Winoground incluido), ejecutadas en una NVIDIA RTX PRO 6000 con torch 2.11.0, transformers 5.22.1 y flash-linear-attention 0.5.2. Las puntuaciones son habilidad corregida por azar: 0 es adivinar al azar y 100 es perfecto.
+Resultados publicados en el leaderboard público Jev Decision Index, edición 0.4.1 (datos del 21 de noviembre de 2026). El índice solo contabiliza tareas privadas; las públicas se listan como referencia.
 
-| Benchmark | Resultado |
-|---|---|
-| Decision Index 0.3, índice de texto público | 41,27 |
-| Decision Index 0.3, índice de visión público | 55,99 |
+| Decision Index 0.4.1 | Ivonnet-0.8B | Valen-Decision 1.5 0.8B | d3-lite |
+|---|---:|---:|---:|
+| Índice de visión | 47,6 | **49,3** | 42,1 |
+| Visión, benchmarks públicos | 55,8 | **58,9** | 47,9 |
+| Visión, benchmarks privados | 39,5 | **39,7** | 36,3 |
+| Índice de texto | 26,6 | **27,6** | 26,2 |
+| Texto, benchmarks públicos | 41,3 | **54,7** | 36,9 |
+| Texto, privados, mismas habilidades | 35,8 | **39,7** | 34,8 |
+| Texto, privados, dominios nuevos | 9,0 | 6,3 | **9,3** |
+| Error de calibración (ECE) | **2,3%** | 5,9% | 9,4% |
 
-No se han publicado en la información disponible resultados de benchmarks convencionales (MMLU, HumanEval, GSM8K) ni comparaciones numéricas con modelos alternativos.
+Entre modelos de hasta 1B, Ivonnet-0.8B ocupa el puesto 2 de 10 en visión y el 14 de 73 en el índice de texto, y tiene el cuarto ECE más bajo de 73 modelos. No se han publicado resultados de benchmarks convencionales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1,7 GB para los pesos en bf16, según la model card.
-- GPU recomendadas: la evaluación se realizó en una NVIDIA RTX PRO 6000; no se especifican otras GPU recomendadas.
-- GPU de consumo: por el tamaño de pesos (1,7 GB), cabe en GPU de consumo con suficiente VRAM, aunque la información no confirma modelos concretos.
-- Software: Python ≥ 3.10, PyTorch con CUDA, `transformers>=5.7,<6` (probado con 5.7.0, 5.13.1 y 5.22.1) y `flash-linear-attention` 0.5.2. Sin esta última, las capas Gated DeltaNet usan un fallback de PyTorch mucho más lento.
-- Despliegue: paquete `decision_model` instalable desde `source/` con extras `[fast,server]`; servidor HTTP propio en el puerto configurado. No se mencionan vLLM, llama.cpp, Ollama ni TGI, y la inferencia causal estándar no reproduce el modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: aproximadamente 1,7 GB en bf16 para los pesos; el consumo total en inferencia debe sumar activaciones y caché, no cuantificado en la información disponible.
+- GPU recomendadas: cualquier GPU con soporte CUDA y suficiente memoria para bf16; el modelo está pensado para una sola GPU. Modelos concretos como A100, H100 o RTX 4090 no se especifican en la documentación, pero por tamaño cabe holgadamente en GPUs de consumo con 8 GB o más.
+- Cabe en GPU de consumo: sí, dado el tamaño de pesos de 1,7 GB, aunque no se detallan modelos validados.
+- Opciones de despliegue: servidor propio incluido en el paquete (`python -m decision_model.server`), con endpoints `/v1/systemone` y `/v1/decisions`. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI; el modelo requiere código personalizado (`custom-code`) y no es un modelo generativo estándar.
+- Dependencias: Python ≥ 3.10, PyTorch con CUDA, `transformers>=5.7,<6` (probado con 5.7.0, 5.13.1 y 5.22.1) y `flash-linear-attention` 0.5.2; sin esta última, las capas Gated DeltaNet usan un fallback de PyTorch mucho más lento.
+- Latencia: 38 ms por pregunta de texto en una GPU (modelo no especificado en la documentación). Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ivonnet-0.8B | 0,85 B | 32.768 tokens por fila de pregunta | Modelo de decisión tipado con readout de 255 códigos, multimodal | Apache 2.0 | Hugging Face (illuin/Ivonnet-0.8B) |
-| IVE-4B | 4 B (según denominación) | no disponible | Modelo de decisión del que se destila Ivonnet | no disponible | Hugging Face (illuin/IVE-4B) |
-| Qwen/Qwen3.5-0.8B | 0,8 B (según denominación) | no disponible | Modelo base generativo | no disponible | Hugging Face (Qwen/Qwen3.5-0.8B) |
+| Modelo | Parámetros | Contexto | Índice visión | Índice texto | ECE | Licencia |
+|---|---:|---|---:|---:|---:|---|
+| Ivonnet-0.8B | 0,85 B | 32.768 tokens por pregunta | 47,6 | 26,6 | **2,3%** | apache-2.0 |
+| Valen-Decision 1.5 0.8B | 0,8 B | no disponible | **49,3** | **27,6** | 5,9% | no disponible |
+| d3-lite | no disponible | no disponible | 42,1 | 26,2 | 9,4% | no disponible |
+| IVE-4B (modelo profesor) | 4 B (aproximado) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada, por lo que la comparativa se limita a parámetros, licencia y disponibilidad.
+Ivonnet-0.8B destaca frente a sus competidores directos por la calibración (2,3% frente a 5,9% y 9,4%) y por el rendimiento en dominios nuevos de texto (9,0 frente a 6,3 de Valen, aunque por debajo del 9,3 de d3-lite). Valen-Decision 1.5 0.8B supera a Ivonnet en los índices agregados de visión y texto. IVE-4B es el modelo profesor del que se destila, con mayor tamaño pero sin resultados publicados en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Una fila de pregunta de más de 32.768 tokens o con más de 255 opciones se rechaza, nunca se trunca.
-- Las filas de entrenamiento no superaron los 16.384 tokens, por lo que entradas más largas quedan fuera de la distribución de entrenamiento.
-- La inferencia causal estándar no reproduce el modelo; es obligatorio usar el código de `source/`, que valida el modo de atención en tiempo de carga.
-- Evaluado principalmente en benchmarks en inglés; el soporte multilingüe no está documentado.
-- Las preguntas de tipo `score` están implementadas en el código pero no fueron evaluadas.
-- No se han publicado datos sobre sesgos, tasas de alucinación ni comportamiento fuera de la Decision Index.
-- Licencia Apache 2.0: permite uso comercial, pero debe conservarse el archivo `NOTICE` con la atribución y los cambios realizados sobre el modelo base.
-- El modelo no genera texto: no es adecuado para tareas generativas, de razonamiento multi-paso ni de tool calling.
+- No es un modelo generativo: no produce texto libre ni conversación; solo devuelve probabilidades sobre opciones predefinidas. No sirve para tareas de generación, resumen o diálogo abierto.
+- El modo `score` (niveles ordenados) está implementado pero no evaluado; su fiabilidad en producción no está validada.
+- El rendimiento en dominios nuevos de texto es bajo en términos absolutos (9,0 sobre el índice), lo que sugiere poca generalización fuera de las habilidades entrenadas.
+- El límite de 4 imágenes por petición y 1,6 MP por imagen en evaluación puede ser insuficiente para documentos de muchas páginas o imágenes de alta resolución.
+- La ventana de 32.768 tokens por fila de pregunta limita el tamaño del estado en documentos muy largos.
+- Riesgo de inyección de prompt: aunque el template de sistema indica tratar el estado como datos, no hay garantía formal de que el modelo ignore instrucciones embebidas en el contenido.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Idiomas soportados: no disponibles; no se garantiza un comportamiento uniforme fuera del inglés.
+- Licencia apache-2.0, permisiva para uso comercial, pero el modelo depende de código personalizado (`decision_model`) cuyo mantenimiento y compatibilidad con futuras versiones de `transformers` no están garantizados.
+- Requiere `flash-linear-attention` 0.5.2 para un rendimiento adecuado; sin ella, la latencia se degrada sustancialmente por el fallback en PyTorch.
+- El ECE del 2,3% está medido en los benchmarks del Decision Index; puede degradarse en distribuciones de datos distintas de las evaluadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/illuin/Ivonnet-0.8B
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Modelo del que se destila: https://huggingface.co/illuin/IVE-4B
-- Decision Index: https://github.com/apolinario/decision-index
+- Blog de lanzamiento: https://huggingface.co/blog/QuentinJG/ive-release
+- Modelo profesor IVE-4B: https://huggingface.co/illuin/IVE-4B
+- Leaderboard Jev Decision Index: https://huggingface.co/spaces/multimodalart/jev-decision-index
+- Repositorio Decision Index: https://github.com/apolinario/decision-index
+- Modelo base Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B

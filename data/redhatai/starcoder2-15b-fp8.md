@@ -2,89 +2,96 @@
 
 ## Resumen
 
-RedHatAI/starcoder2-15b-FP8 es una versión cuantizada del modelo de generación de código StarCoder2-15B, desarrollada por Neural Magic y publicada por Red Hat AI. El objetivo principal es reducir el consumo de memoria y acelerar la inferencia en producción mediante cuantización de pesos y activaciones a FP8, manteniendo un rendimiento prácticamente idéntico al original. La cuantización reduce el tamaño del modelo de 16 bits a 8 bits por parámetro, lo que implica aproximadamente un 50% menos de memoria y espacio en disco. El modelo está optimizado para su uso con vLLM (>=0.5.2) y es compatible con la API de Hugging Face para despliegue en entornos de inferencia.
+RedHatAI/starcoder2-15b-FP8 es una version cuantizada a FP8 del modelo bigcode/starcoder2-15b, un modelo de lenguaje especializado en generacion de codigo desarrollado originalmente por BigCode. La cuantizacion fue realizada por Neural Magic (ahora parte de Red Hat) mediante AutoFP8 y LLM Compressor, y reduce el peso de los parametros de 16 a 8 bits, disminuyendo aproximadamente a la mitad el espacio en disco y los requisitos de memoria GPU respecto al modelo original.
 
-Este modelo es relevante para desarrolladores que necesitan ejecutar un modelo de código de 15B parámetros en GPUs con recursos limitados, sin sacrificar la calidad de las respuestas. Su licencia bigcode-openrail-m permite uso comercial con ciertas restricciones, lo que facilita su adopción en aplicaciones empresariales. La cuantización fue realizada con AutoFP8 y LLM Compressor, utilizando 512 secuencias de UltraChat para calibración.
+El modelo base StarCoder2-15b emplea una arquitectura transformer decoder-only con 15.957.889.024 parametros y una ventana de contexto de 16.384 tokens. Esta pensado para tareas de generacion y completado de codigo, y su licencia bigcode-openrail-m permite uso comercial con ciertas condiciones.
 
-## Especificaciones técnicas
+Esta version FP8 esta optimizada para inferencia con vLLM >= 0.5.2 y mantiene un rendimiento practicamente identico al modelo sin cuantizar en HumanEval+ (50,70 frente a 50,25), lo que la hace relevante para despliegues en produccion donde el ahorro de memoria y el throughput son criticos. El uso previsto declarado es comercial y de investigacion en ingles.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (StarCoder2-15B) |
-| Parametros totales | 15.957.889.024 |
-| Parametros activos | 15.957.889.024 (modelo denso, no MoE) |
-| Longitud de contexto | no disponible (el modelo base StarCoder2-15B soporta 16K tokens, pero no se especifica en la model card) |
-| Tipos de cuantizacion | FP8 (pesos y activaciones, simétrica por tensor) |
-| Idiomas soportados | Inglés (según la model card) |
-| Licencia | bigcode-openrail-m |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only (StarCoder2) |
+| Parametros totales | 15.957.889.024 (~15,96 mil millones) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 16.384 tokens (modelo base); la model card del modelo cuantizado usa max_model_len=4096 en el ejemplo de despliegue |
+| Tipos de cuantizacion | FP8 (pesos y activaciones, simetrica per-tensor); solo operadores lineales dentro de los bloques transformer, ignorando lm_head |
+| Idiomas soportados | Ingles (unico idioma declarado como uso previsto) |
+| Licencia | bigcode-openrail-m (other) |
+| Formato de pesos | safetensors (compressed-tensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una versión cuantizada de StarCoder2-15B, un modelo de lenguaje de código abierto de la familia StarCoder2. La arquitectura base es un transformer decoder-only con 15.000 millones de parámetros, entrenado con un dataset masivo de código y texto técnico (The Stack v2). El modelo original fue desarrollado por BigCode y luego cuantizado por Neural Magic en colaboración con Red Hat.
+El modelo base StarCoder2-15b es un transformer decoder-only entrenado por BigCode sobre un corpus masivo de codigo fuente. La version FP8 no modifica la arquitectura: unicamente cuantiza los pesos y las activaciones de los operadores lineales de los bloques transformer a FP8, aplicando cuantizacion simetrica per-tensor con una unica escala lineal. La capa lm_head se excluye de la cuantizacion.
 
-La cuantización se realizó con AutoFP8 y LLM Compressor, aplicando una cuantización simétrica por tensor (tensor-wise) sobre los pesos y las activaciones de los operadores lineales dentro de los bloques transformer. Se usaron 512 secuencias de UltraChat para calibración. Esta técnica reduce el tamaño del modelo a la mitad, pasando de 16 bits a 8 bits por parámetro, lo que permite una inferencia más rápida y con menor consumo de VRAM. No se aplicó ningún entrenamiento posterior; la cuantización es una conversión directa que preserva la funcionalidad del modelo original.
+El proceso de cuantizacion se realizo con AutoFP8 y LLM Compressor usando 512 secuencias de calibracion del dataset UltraChat (split train_sft), con una longitud maxima de secuencia de 4096 tokens. La calibracion requirio 8 GPUs con offloading de modelo. No se dispone de informacion sobre el numero exacto de tokens de entrenamiento del modelo base ni sobre el uso de RLHF/DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de código en múltiples lenguajes de programación (Python, Java, C++, JavaScript, etc.), gracias al entrenamiento del modelo base en The Stack v2.
-- Autocompletado de código y generación de funciones completas a partir de comentarios o descripciones.
-- Soporte para razonamiento lógico y resolución de problemas de programación, aunque el modelo está enfocado principalmente a tareas de código.
-- Capacidad de procesamiento de texto técnico y documentación de código.
-- Compatibilidad con vLLM para inferencia de alta eficiencia y despliegue en producción.
-- No incluye soporte explícito para tool calling o agentes en la documentación disponible.
+- Generacion y completado de codigo en multiples lenguajes de programacion (capacidad heredada del modelo base StarCoder2).
+- Razonamiento sobre codigo: explicacion, refactorizacion y depuracion.
+- Generacion de texto general en ingles.
+- Relleno de codigo (fill-in-the-middle) segun las capacidades del modelo base.
+- Inferencia optimizada con vLLM >= 0.5.2, incluyendo serving compatible con la API de OpenAI.
+- No se documenta soporte de tool calling, function calling ni capacidades de agente en la informacion disponible.
+- No se documentan capacidades de vision ni audio.
+- Capacidades multilingues limitadas al ingles segun el uso previsto declarado.
 
 ## Casos de uso
 
-- Autocompletado de código en IDE: el modelo puede integrarse en editores como VS Code o JetBrains para sugerir líneas o bloques de código en tiempo real, reduciendo el tiempo de escritura.
-- Generación de documentación técnica: dado un fragmento de código, el modelo puede generar explicaciones, comentarios y documentación de API.
-- Refactorización asistida: puede proponer alternativas de código más eficientes o legibles, aunque no tiene un modo de razonamiento explícito.
-- Creación de asistentes de programación: puede ser el núcleo de un chat especializado en preguntas y respuestas sobre código, con la ventaja de tener un tamaño reducido para desplegar en GPU de consumo.
-- Generación de pruebas unitarias: a partir de una función, puede generar casos de prueba básicos.
-- Traducción entre lenguajes de programación: puede convertir código de un lenguaje a otro, aunque la precisión puede variar según el par de lenguajes.
+- Autocompletado de codigo en IDE: el modelo puede integrarse en extensiones de editor para sugerir lineas y bloques de codigo en tiempo real; la cuantizacion FP8 reduce la memoria necesaria y permite servir la inferencia con menor coste por peticion en vLLM.
+- Generacion de tests unitarios: dado un fragmento de codigo, el modelo puede producir casos de prueba; su especializacion en codigo y su ventana de contexto permiten incluir el modulo completo como entrada.
+- Revision de codigo automatizada: el modelo puede analizar diffs o pull requests y generar comentarios sobre posibles errores, aprovechando el contexto de hasta 16.384 tokens del modelo base.
+- Documentacion tecnica: generacion de docstrings y comentarios a partir del codigo fuente, en pipelines de CI/CD que invocan el endpoint compatible con OpenAI de vLLM.
+- Migracion y traduccion entre lenguajes: el modelo puede transformar fragmentos de codigo de un lenguaje a otro, util en tareas de modernizacion de bases de codigo.
+- Asistente de codigo en entornos con GPU limitada: gracias a la cuantizacion FP8, el modelo ocupa aproximadamente la mitad que la version FP16, lo que permite desplegarlo en infraestructura con menos memoria por GPU o servir mas replicas en el mismo hardware.
+- Generacion de snippets en herramientas de documentacion o tutoriales: el modelo puede producir ejemplos de codigo funcionales en ingles para guias tecnicas.
 
 ## Benchmarks y rendimiento
 
-El modelo fue evaluado en HumanEval+, un benchmark que mide la capacidad de generar código correcto funcionalmente. La siguiente tabla compara el modelo cuantizado con el modelo original sin cuantizar:
+| Benchmark | starcoder2-15b-FP8 | starcoder2-15b (sin cuantizar) |
+|---|---|---|
+| HumanEval+ (average score) | 50,70 | 50,25 |
 
-| Modelo | HumanEval+ (pass@1) |
-|---|---|
-| starcoder2-15b-FP8 (cuantizado) | 50.70 |
-| starcoder2-15b (sin cuantizar) | 50.25 |
-
-La diferencia de rendimiento es mínima (0.45 puntos), lo que demuestra que la cuantización FP8 apenas degrada la calidad de las respuestas. No se han publicado otros benchmarks en la información disponible.
+No se han publicado en la informacion disponible resultados adicionales de benchmarks (MMLU, GSM8K, etc.) para esta version cuantizada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos en FP8 ocupan aproximadamente 16 GB (15.9B parámetros × 8 bits). Además, se necesita memoria para activaciones y KV cache, por lo que se recomienda al menos 20 GB de VRAM para una ventana de contexto razonable.
-- GPU recomendadas: GPU con 20 GB o más de VRAM, como NVIDIA RTX 4090 (24 GB), A100 40GB, o H100 (80 GB). En GPUs de menor VRAM (16 GB) podría funcionar con ventanas de contexto cortas.
-- Despliegue: vLLM >= 0.5.2 es el backend recomendado, también compatible con Hugging Face Inference Endpoints y TGI (Text Generation Inference).
-- Latencia y throughput: no se proporcionan datos exactos, pero al ser FP8 se espera un throughput mayor que el modelo de 16 bits, especialmente con batchs grandes y vLLM.
+- VRAM estimada para inferencia: aproximadamente 16 GB para los pesos en FP8 (16.597 millones de parametros a 8 bits), mas memoria para activaciones y cache KV; en la practica se recomienda al menos 24 GB de VRAM para contextos moderados.
+- GPU recomendadas: H100, A100 (40/80 GB) para produccion; L40S o RTX 4090 (24 GB) para despliegues de una sola GPU con contextos moderados.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) y GPUs con 24 GB o mas, siempre que se ajuste la longitud de contexto; en GPUs de 16 GB puede requerir reducir el contexto o el tamano de lote.
+- Opciones de despliegue: vLLM >= 0.5.2 (recomendado y unico backend documentado), con soporte de serving compatible con OpenAI; no se documenta soporte de llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada; la cuantizacion FP8 reduce el uso de memoria aproximadamente un 50 % respecto a FP16, lo que previsiblemente mejora el throughput por GPU, pero no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-El modelo se compara principalmente con su versión sin cuantizar y con otras cuantizaciones de modelos de código de tamaño similar. No se dispone de datos de benchmarks de otros modelos comparables en la información proporcionada.
+| Modelo | Parametros | Contexto | HumanEval+ | Licencia | Formato |
+|---|---|---|---|---|---|
+| RedHatAI/starcoder2-15b-FP8 | ~15,96 B | 16.384 (base) | 50,70 | bigcode-openrail-m | safetensors FP8 |
+| bigcode/starcoder2-15b | ~15,96 B | 16.384 | 50,25 | bigcode-openrail-m | safetensors FP16/BF16 |
+| Modelos comparables de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parámetros | Cuantización | HumanEval+ | Contexto | Licencia |
-|-------|------------|--------------|------------|----------|----------|
-| starcoder2-15b-FP8 | 15.9B | FP8 | 50.70 | no disponible | bigcode-openrail-m |
-| starcoder2-15b | 15.9B | FP16/BF16 | 50.25 | 16K (no confirmado) | bigcode-openrail-m |
-| starcoder2-15b-quantized.w8a8 | 15.9B | W8A8 | no disponible | no disponible | bigcode-openrail-m |
-
-No hay información suficiente para comparar con modelos de otros desarrolladores (como CodeLlama o DeepSeek-Coder) en esta ficha.
+No se dispone en la informacion proporcionada de datos de otros modelos comparables (por ejemplo, otras variantes cuantizadas de StarCoder2 o modelos de codigo de tamano similar) para completar la comparativa.
 
 ## Limitaciones y advertencias
 
-- La model card indica que el modelo está pensado para uso en inglés, por lo que el rendimiento en otros idiomas puede ser degradado o no estar soportado.
-- No se recomienda su uso en contextos legales o regulatorios, como se indica en la sección "Out-of-scope".
-- La cuantización FP8 puede introducir errores numéricos en tareas de precisión muy alta, aunque el benchmark HumanEval+ no muestra una degradación significativa.
-- El modelo puede generar código incorrecto o inseguro, por lo que debe supervisarse en entornos de producción.
-- No se documenta soporte para tool calling o agentes, por lo que si se necesita esa funcionalidad, habría que añadir capas adicionales.
-- La licencia bigcode-openrail-m permite uso comercial, pero es necesario revisar sus condiciones específicas (por ejemplo, restricciones sobre uso militar).
+- Uso previsto limitado al ingles: la model card declara explicitamente que el uso en idiomas distintos del ingles queda fuera del alcance.
+- Riesgo de alucinacion: como todo modelo generativo de codigo, puede producir APIs, funciones o sintaxis inexistentes; requiere validacion en produccion.
+- Sesgos: no se documentan evaluaciones de sesgo en la informacion disponible; el modelo base puede reflejar sesgos presentes en el corpus de codigo de entrenamiento.
+- Licencia bigcode-openrail-m: permite uso comercial pero con condiciones (aceptacion del acuerdo de licencia y posibles restricciones de uso); es necesario revisar el acuerdo antes de desplegar en produccion.
+- Compatibilidad limitada: la cuantizacion esta disenada para vLLM >= 0.5.2; otros backends pueden no soportar el formato compressed-tensors FP8.
+- La model card del modelo cuantizado usa max_model_len=4096 en su ejemplo de despliegue, inferior al contexto maximo del modelo base; conviene verificar el comportamiento con contextos largos.
+- El repositorio tiene un numero bajo de descargas (187) y ningun like, lo que sugiere una adopcion limitada y menor validacion por parte de la comunidad.
+- No se documentan evaluaciones de seguridad ni filtros de contenido.
 
 ## Enlaces
 
-- [Hugging Face - RedHatAI/starcoder2-15b-FP8](https://huggingface.co/RedHatAI/starcoder2-15b-FP8)
-- [Friendli.ai - RedHatAI/starcoder2-15b-FP8](https://friendli.ai/models/RedHatAI/starcoder2-15b-FP8)
-- [Hugging Face - RedHatAI/starcoder2-15b-quantized.w8a8](https://huggingface.co/RedHatAI/starcoder2-15b-quantized.w8a8)
-- [Hugging Face - BigCode/starcoder2-15b (modelo original)](https://huggingface.co/bigcode/starcoder2-15b)
+- Modelo en Hugging Face: https://huggingface.co/RedHatAI/starcoder2-15b-FP8
+- Modelo base: https://huggingface.co/bigcode/starcoder2-15b
+- Acuerdo de licencia bigcode-openrail-m: https://huggingface.co/spaces/bigcode/bigcode-model-license-agreement
+- AutoFP8 (herramienta de cuantizacion): https://github.com/neuralmagic/AutoFP8
+- LLM Compressor: https://github.com/vllm-project/llm-compressor
+- vLLM (documentacion): https://docs.vllm.ai/en/latest/
+- HumanEval+: https://github.com/openai/human-eval
+- Fork de EvalPlus de Neural Magic: https://github.com/neuralmagic/evalplus

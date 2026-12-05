@@ -2,49 +2,51 @@
 
 ## Resumen
 
-chroma-Semi-Anime es un adaptador LoRA de estilo para el modelo de difusión text-to-image Chroma (lodestones/Chroma), desarrollado por el usuario SeeSee21 (también conocido como SeeSeeLP en Civitai). Su función es desplazar las generaciones del modelo base hacia una estética semi-anime estilizada, manteniendo la capacidad de composición del modelo original. No es un modelo completo, sino un conjunto de pesos adicionales que se cargan sobre el checkpoint base.
+Chroma Semi-Anime es un LoRA de estilo para el modelo de difusion Chroma (lodestones/Chroma), desarrollado por el usuario SeeSee21. Su funcion es empujar las generaciones del modelo base hacia una estetica semi-anime con detalle fotorrealista, manteniendo la capacidad de composicion del modelo subyacente. No es un modelo completo, sino un adaptador de bajo rango que se aplica sobre Chroma.
 
-El adaptador se distribuye en formato safetensors y está pensado para su uso en flujos de trabajo de ComfyUI con el pipeline de diffusers. La versión publicada en Hugging Face corresponde al archivo `chroma-Anime.safetensors`, idéntico a la V1 disponible en Civitai. Con cero descargas y cero likes en el momento de la consulta, se trata de un artefacto reciente y de nicho.
+El adaptador esta pensado para generar personajes femeninos de estilo anime con acabado realista, con enfasis en iluminacion, perspectiva y detalle, y cubre cuerpos diversos, ropa variada y escenas de fantasia. Se distribuye como un unico archivo safetensors de 13,44 MB y se integra en flujos de trabajo de ComfyUI mediante un cargador de LoRA.
 
-Su relevancia es limitada y acotada: resulta útil para quienes ya trabajan con Chroma y quieren un sesgo estilístico concreto sin cambiar de modelo base. La licencia Apache-2.0, heredada del modelo base, permite uso comercial con atribución.
+Es relevante para quienes ya trabajan con Chroma y quieren un sesgo estilistico concreto sin cambiar de modelo base. Su licencia Apache-2.0 y su tamano reducido lo hacen facil de probar, aunque la informacion publica sobre entrenamiento y evaluacion es muy limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusión Chroma |
-| Parametros totales | no disponible |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion Chroma |
+| Parametros totales | no disponible (adaptador LoRA; el modelo base Chroma no reporta cifra en la informacion) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (prompts en inglés) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Longitud de contexto | no aplica (modelo text-to-image) |
+| Tipos de cuantizacion | no disponible (se distribuye en safetensors; el modelo base admite las cuantizaciones habituales de difusion) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (chroma-Anime.safetensors, 13,44 MB) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un LoRA, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas del modelo base Chroma para modificar su comportamiento generativo sin reentrenar los pesos completos. El modelo base, lodestones/Chroma, es un modelo de difusión text-to-image de licencia Apache-2.0; la model card no detalla su arquitectura interna (tipo de backbone, número de parámetros ni variante de scheduler).
+Se trata de un LoRA de estilo, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas del modelo base Chroma (un modelo de difusion texto-a-imagen). El adaptador no modifica la arquitectura del modelo base; solo ajusta sus pesos en inferencia mediante un factor de escala configurable.
 
-No se dispone de información sobre el dataset de entrenamiento del LoRA, el número de pasos, la tasa de aprendizaje, la resolución de entrenamiento ni si se aplicaron técnicas de regularización. La model card únicamente indica que el adaptador empuja las generaciones hacia un aspecto semi-anime limpio y estilizado, y que conserva la fuerza de composición de Chroma. No se documentan innovaciones técnicas adicionales.
+Segun la model card, el entrenamiento consistio en 10 epocas y 575 pasos sobre 371 MB de imagenes de entrenamiento, con fecha de subida el 26 de septiembre de 2025. No se detalla la composicion del dataset, la resolucion de las imagenes, el optimizador, la tasa de aprendizaje ni si se aplicaron tecnicas como regularizacion o captions automaticos. Tampoco se documenta ninguna innovacion tecnica adicional mas alla del propio ajuste LoRA.
 
 ## Capacidades
 
-- Generación de imágenes text-to-image con estética semi-anime estilizada sobre el modelo base Chroma.
-- Control de intensidad del efecto de estilo mediante el strength del LoRA (rango sugerido de 0,6 a 1,0).
-- Compatibilidad con prompts en lenguaje natural, formato que la model card señala como especialmente adecuado para Chroma.
-- Soporte de prompts negativos para filtrar contenido no deseado (la model card propone un negativo SFW por defecto).
-- Integración en flujos de ComfyUI mediante nodo de carga de LoRA.
-- Producción de personajes con detalles fotorrealistas dentro de la estética semi-anime, según la descripción del autor en Civitai.
-- No dispone de tool calling, razonamiento multi-paso, capacidades de agente ni procesamiento de audio o vídeo: es exclusivamente un adaptador de imagen.
+- Generacion de imagenes texto-a-imagen de personajes femeninos en estilo semi-anime con acabado fotorrealista.
+- Control de estilo mediante la palabra de activacion `hanime`, que debe colocarse al inicio del prompt.
+- Ajuste de intensidad del efecto mediante el factor de fuerza del LoRA (recomendado 0,8; rango 0,6-1,0).
+- Representacion de tipos corporales diversos (curvilineo, delgado, petite, atletico) y de ropa y accesorios variados.
+- Soporte de multiples angulos de camara, poses y composiciones.
+- Adecuado para escenas de fantasia, moda casual y retratos de personaje.
+- Sin soporte de tool calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- Capacidad multilingue limitada al ingles en los prompts.
 
 ## Casos de uso
 
-- Ilustración de personajes para proyectos de anime o manga: el LoRA aplica un sesgo estilístico coherente sobre Chroma, lo que permite generar un elenco de personajes con una estética uniforme cargando el adaptador con strength entre 0,6 y 1,0.
-- Concept art de moda y vestuario: la descripción del autor en Civitai destaca la variedad de atuendos y accesorios, útil para explorar variantes de diseño de ropa sobre un mismo personaje.
-- Escenarios de fantasía y magia: el adaptador está orientado a settings fantásticos, por lo que sirve para generar ilustraciones de ambientación mágica con personajes estilizados.
-- Prototipado rápido de key visuals para pitching: al integrarse en ComfyUI, permite iterar variaciones de una misma idea en minutos sin salir del flujo de trabajo del estudio.
-- Creación de avatares y retratos estilizados: la combinación de semi-anime con detalle fotorrealista encaja en la generación de avatares para comunidades o perfiles.
-- Pruebas de estilo comparativas: al ser un adaptador ligero sobre Chroma, permite evaluar el efecto de un sesgo estilístico concreto frente al modelo base sin cambiar de checkpoint, útil en tareas de investigación sobre control de estilo en difusión.
+- Ilustracion de personajes para juegos y comics: el LoRA genera retratos semi-anime con detalle realista, util para bocetos de concepto y fichas de personaje con poses y angulos variados.
+- Creacion de arte de fantasia: escenas con ambientacion magica y personajes caracterizados se benefician del sesgo estilistico del adaptador y de la composicion del modelo base Chroma.
+- Prototipado rapido de direccion de arte: permite comparar variantes de estilo (fuerza 0,6 frente a 1,0) sobre un mismo prompt para decidir la linea visual de un proyecto.
+- Generacion de material para redes sociales y portadas: el acabado semi-realista y la atencion a la iluminacion encajan en ilustraciones promocionales de tematica anime.
+- Exploracion de diseno de moda y vestuario: el adaptador cubre ropa variada y tipos corporales diversos, lo que facilita iterar sobre propuestas de vestuario.
+- Integracion en pipelines de ComfyUI: al ser un safetensors de 13,44 MB, se puede encadenar con otros nodos (upscalers, controlnet, etc.) en flujos de produccion de imagen por lotes.
+- Experimentacion e investigacion de estilo: sirve como caso de estudio de como un LoRA pequeno modifica la distribucion de salida de un modelo de difusion sin reentrenarlo.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +54,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; depende enteramente del checkpoint base Chroma, no del LoRA, que añade una sobrecarga mínima.
-- GPU recomendadas: no disponible. La model card no especifica requisitos de GPU para el modelo base ni para el adaptador.
-- Compatibilidad con GPU de consumo: no disponible. Al desconocerse el tamaño y la arquitectura de Chroma, no puede confirmarse si cabe en tarjetas como RTX 4090 o RTX 3060.
-- Opciones de despliegue: ComfyUI es el flujo documentado por el autor (carga del checkpoint Chroma más un nodo de carga de LoRA). También es compatible con la librería diffusers, según los metadatos del repositorio. No se documentan opciones como vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusión de imagen.
-- Latencia y throughput estimados: no disponible.
+- El LoRA en si ocupa 13,44 MB, por lo que el requisito real lo determina el modelo base Chroma, no el adaptador.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende enteramente del checkpoint Chroma y de la resolucion de generacion.
+- GPU recomendadas: no disponible para el modelo base en la informacion; el adaptador no impone requisitos adicionales relevantes.
+- Compatibilidad con GPU de consumo: no disponible; condicionada por el modelo base.
+- Opciones de despliegue: ComfyUI (flujo recomendado por el autor, con un nodo de carga de LoRA tras el checkpoint de Chroma); la libreria declarada es diffusers, por lo que tambien es integrable en pipelines de Python con diffusers.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Modelo base | Contexto / resolucion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| chroma-Semi-Anime (SeeSee21) | LoRA de estilo | lodestones/Chroma | no disponible | Apache-2.0 | Hugging Face y Civitai |
-| lodestones/Chroma | Modelo de difusión text-to-image | — | no disponible | Apache-2.0 | Hugging Face |
-| LoRA de estilo alternativos para Chroma | LoRA de estilo | lodestones/Chroma | no disponible | variable | Civitai (no se han identificado alternativas concretas en la busqueda) |
+| Chroma Semi-Anime (SeeSee21) | LoRA de estilo | lodestones/Chroma | no aplica | apache-2.0 | Hugging Face, Civitai |
+| Modelo base Chroma (lodestones/Chroma) | Modelo de difusion completo | no aplica | no disponible en la informacion | no disponible en la informacion | Hugging Face |
+| Otros LoRA de anime para Chroma | LoRA de estilo | lodestones/Chroma | no aplica | variable | no disponible en la informacion |
 
-No se dispone de datos de rendimiento comparativo entre este adaptador y otras alternativas de la misma categoría.
+No se dispone de datos de rendimiento ni de comparativas cuantitativas con otros adaptadores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor. Al ser un LoRA de estilo entrenado sobre un modelo base de difusión, puede heredar los sesgos demográficos y estéticos de Chroma y de su dataset de entrenamiento.
-- Riesgo de alucinación visual: como todo modelo generativo de imagen, puede producir anatomía incorrecta, artefactos, texto ilegible o composiciones incoherentes, especialmente con strengths altos o prompts ambiguos.
-- Contenido para adultos: la model card advierte explícitamente de que el adaptador puede producir personajes con apariencia adulta estilizada. El autor recomienda un prompt negativo SFW por defecto; su retirada queda bajo responsabilidad del usuario.
-- Limitación de idioma: los prompts deben formularse en inglés según los metadatos del repositorio; no se garantiza un comportamiento correcto con otros idiomas.
-- Restricciones de licencia: Apache-2.0 permite uso comercial y modificación, pero exige conservar el aviso de licencia y la atribución. Debe respetarse también la licencia del modelo base Chroma.
-- Caveat de producción: el adaptador tiene cero descargas y cero likes en el momento de la consulta, sin benchmarks ni validación independiente. No se recomienda su uso en producción sin una evaluación previa propia.
-- Dependencia del modelo base: el LoRA no funciona de forma autónoma; requiere cargar lodestones/Chroma, cuyos requisitos de hardware y limitaciones no se detallan en esta ficha por falta de información.
+- La informacion publica es escasa: no hay dataset detallado, metricas ni evaluacion objetiva de calidad.
+- Riesgo de sobreajuste al estilo del dataset de entrenamiento (371 MB de imagenes, 575 pasos), lo que puede reducir la diversidad de resultados.
+- El sesgo estilistico esta orientado a personajes femeninos de estilo anime; el rendimiento en otros sujetos no esta documentado.
+- Los prompts deben formularse en ingles; no se garantiza buen comportamiento en castellano.
+- La model card original incluye contenido para adultos que no se reproduce aqui; el adaptador puede generar contenido no apto para todos los publicos y requiere prompts negativos explicitos si se busca salida SFW.
+- Licencia Apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Chroma y de las imagenes de entrenamiento, no documentadas en esta ficha.
+- No hay workflow publicado en Civitai; el autor remite al flujo habitual de Chroma con un cargador de LoRA.
+- El repositorio figura con tamano 0.0 GB en los metadatos, lo que puede indicar que el archivo se sirve por separado; conviene comprobar la integridad de la descarga.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SeeSee21/chroma-Semi-Anime
+- Archivo de pesos: https://huggingface.co/SeeSee21/Chroma-Semi-Anime/resolve/main/chroma-Anime.safetensors
 - Modelo base: https://huggingface.co/lodestones/Chroma
-- Civitai (modelo): https://civitai.red/models/1992501
-- Civitai (versión V1): https://civitai.red/models/1992501/chroma-semi-anime?modelVersionId=2255319
 - Perfil del autor en Hugging Face: https://huggingface.co/SeeSee21
-- Perfil del autor en Civitai: https://civitai.red/user/SeeSeeLP
+- Civitai: https://civitai.red/models/1992501
+- YouTube del autor: https://www.youtube.com/@SeeSee-AI
+- GitHub del autor: https://github.com/seesee75-commits
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

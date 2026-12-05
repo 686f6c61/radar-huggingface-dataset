@@ -2,87 +2,92 @@
 
 ## Resumen
 
-GPT-2 Reuters Scratch es un modelo de lenguaje causal de arquitectura tipo GPT-2 entrenado desde inicialización aleatoria (sin pesos preentrenados) por el usuario kl-chathu. Se trata de un experimento de escala muy reducida: 16.537.088 parámetros totales, 4 capas, 4 cabezas de atención y una dimensión de embedding de 256, con una longitud de contexto de solo 256 tokens. El modelo se ha entrenado durante 5 épocas sobre el dataset `ingeniumacademy/reuters_articles`, con una tasa de aprendizaje de 0.0005, y utiliza un tokenizador específico del mismo dominio (`ingeniumacademy/gpt2-reuters-tokenizer`).
+GPT-2 Reuters scratch es un modelo de lenguaje causal de tipo GPT-2 entrenado desde cero (sin pesos preentrenados) por el autor kl-chathu sobre un corpus de articulos de Reuters. Se trata de un experimento de escala reducida: 4 capas, 4 cabezas de atencion y una dimension de embedding de 256, lo que da un total de 16.537.088 parametros. El objetivo declarado es disponer de un modelo pequeno y reproducible que genere texto con el estilo y la estructura de las noticias de agencia.
 
-Su relevancia es fundamentalmente educativa y de investigación: sirve como ejemplo reproducible de entrenamiento from scratch sobre un corpus especializado (artículos de Reuters), y permite estudiar el comportamiento de un transformer causal pequeño en tareas de modelado de lenguaje restringidas al dominio periodístico en inglés. No está pensado para uso en producción ni para competición con modelos preentrenados de gran escala.
+El modelo se entrena sobre el dataset `ingeniumacademy/reuters_articles` durante 5 epocas con una tasa de aprendizaje de 0.0005, empleando un tokenizador especifico (`ingeniumacademy/gpt2-reuters-tokenizer`). La ventana de contexto es de solo 256 tokens, lo que limita su uso a fragmentos cortos de texto. El autor reporta una perdida de validacion de 4.4300 (perplejidad 83.93) y una perdida de test de 4.2147 (perplejidad 67.67), cifras coherentes con un modelo de juguete entrenado sobre un dominio muy concreto.
 
-La pérdida de test reportada por el autor es de 4.4572, un valor alto que refleja tanto la escasez de datos/épocas como el tamaño reducido del modelo. La licencia MIT facilita su reutilización y modificación con fines académicos.
+Su relevancia es principalmente didactica y de investigacion: sirve como ejemplo de entrenamiento completo de un transformer causal desde cero, con logs de entrenamiento y ejecuciones comparativas en cuantizacion Q4 incluidas. No compite con modelos de proposito general y su utilidad practica queda acotada a la generacion de texto periodistico en ingles dentro de su dominio de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal tipo GPT-2 (decoder-only) |
+| Arquitectura | Transformer causal estilo GPT-2 (decoder-only) |
 | Parametros totales | 16.537.088 |
-| Parametros activos | No aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 256 tokens (n_positions=256) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizaciones publicadas no disponibles) |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | Q4 disponible en el repo (`q4_runs/`); otras no disponibles |
+| Idiomas soportados | ingles (en) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura GPT-2 estándar con 4 capas de transformer, 4 cabezas de atención y una dimensión de embedding de 256. La longitud máxima de posición es de 256 tokens. Se entrenó desde inicialización aleatoria, sin inicialización con pesos preentrenados, durante 5 épocas con una tasa de aprendizaje de 0.0005. El corpus de entrenamiento es el dataset `ingeniumacademy/reuters_articles`, compuesto por artículos de Reuters en inglés, y el tokenizador asociado es `ingeniumacademy/gpt2-reuters-tokenizer`.
+El modelo sigue la arquitectura GPT-2 clasica con 4 capas de transformer, 4 cabezas de atencion y una dimension de embedding de 256. La configuracion es deliberadamente pequena y se entrena desde inicializacion aleatoria, sin reutilizar pesos de GPT-2 original. El tokenizador es propio, entrenado sobre el mismo corpus de Reuters (`ingeniumacademy/gpt2-reuters-tokenizer`), lo que adapta el vocabulario al dominio periodistico.
 
-No se dispone de información sobre el número total de tokens de entrenamiento, la composición exacta del dataset, ni sobre si se aplicaron técnicas de RLHF, DPO o ajuste fino supervisado. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal. La pérdida de test reportada es 4.4572, lo que indica un ajuste limitado al corpus.
+El entrenamiento se realizo durante 5 epocas con una tasa de aprendizaje de 0.0005 sobre el dataset `ingeniumacademy/reuters_articles`. No se menciona en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. El autor incluye `training_log.csv` con los registros de entrenamiento y una carpeta `q4_runs/` con ejecuciones comparativas en cuantizacion Q4, lo que facilita la reproducibilidad del experimento.
 
 ## Capacidades
 
-- Generación de texto causal en inglés, limitada a continuaciones de hasta 256 tokens.
-- Modelado de lenguaje especializado en el dominio de noticias de Reuters (estilo periodístico).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidad multilingüe no disponible: solo inglés.
-- No dispone de modo thinking, visión, audio ni otras capacidades especiales.
-- No se documenta ajuste por instrucciones (instruction tuning); es un modelo base de modelado de lenguaje.
+- Generacion de texto causal en ingles, orientada al estilo de articulos de agencia de noticias.
+- Continuacion de fragmentos de texto dentro de una ventana de 256 tokens.
+- Modelado de lenguaje de dominio especifico (Reuters), util para estudiar la adaptacion al estilo periodistico.
+- No dispone de soporte documentado de tool calling ni function calling.
+- No dispone de soporte documentado de agentes ni razonamiento multi-paso.
+- Capacidad multilingue limitada al ingles; no se reportan otros idiomas.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Experimentación académica sobre entrenamiento from scratch: sirve para reproducir y estudiar el pipeline completo de entrenamiento de un GPT-2 pequeño sobre un corpus concreto, incluyendo tokenizador y dataset.
-- Generación de titulares o continuaciones de noticias en inglés: el modelo puede producir texto con estilo periodístico limitado al dominio Reuters, aunque con coherencia y calidad limitadas por su tamaño y pérdida de test.
-- Pruebas de infraestructura de inferencia: al ser un modelo de 16,5 M de parámetros y 0,1 GB, es útil para validar pipelines de despliegue (llama.cpp, Transformers) en entornos con recursos mínimos.
-- Investigación sobre tokenizadores de dominio: permite evaluar el impacto del tokenizador `gpt2-reuters-tokenizer` en la calidad de la generación frente a tokenizadores generalistas.
-- Educación en arquitecturas transformer: adecuado para talleres y cursos donde se explica la arquitectura GPT-2 con un ejemplo real y de tamaño manejable.
-- Análisis de sesgos y limitaciones en modelos pequeños: útil como caso de estudio de cómo un corpus reducido y un modelo pequeño afectan a la calidad y diversidad del texto generado.
+- Generacion de texto sintetico de noticias: el modelo puede producir fragmentos con estructura y vocabulario propios de Reuters, util para aumentar datos de entrenamiento en tareas de clasificacion de noticias.
+- Estudio de entrenamiento desde cero: sirve como referencia reproducible para analizar curvas de perdida y perplejidad en modelos pequenos, gracias a los logs incluidos en `training_log.csv`.
+- Experimentos de cuantizacion: la carpeta `q4_runs/` permite comparar el comportamiento del modelo en Q4 frente a precision completa, util para investigar el impacto de la cuantizacion en modelos pequenos.
+- Prototipado rapido en entornos con recursos limitados: con 16,5 millones de parametros cabe en cualquier GPU consumer e incluso en CPU, lo que facilita pruebas de pipelines de generacion.
+- Educacion y docencia: ejemplo completo de entrenamiento de un transformer causal desde cero, con tokenizador propio y dataset de dominio, apropiado para cursos de NLP.
+- Analisis de dominio: estudiar como un modelo pequeno captura el estilo de un corpus periodistico concreto y que sesgos o patrones reproduce.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento reportado por el autor es la pérdida de test: 4.4572.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor unicamente reporta metricas de perdida y perplejidad:
+
+| Metrica | Valor |
+|---|---|
+| Perdida de validacion | 4.4300 |
+| Perplejidad de validacion | 83.93 |
+| Perdida de test | 4.2147 |
+| Perplejidad de test | 67.67 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precisión completa (16,5 M de parámetros, ~66 MB en fp32; ~33 MB en fp16; ~17 MB en int8). El repo ocupa 0,1 GB.
-- GPU recomendadas: cualquier GPU consumer moderna (GTX 1060, RTX 2060, RTX 3060, RTX 4090) e incluso CPU es suficiente.
-- Cabe en cualquier GPU consumer y en la mayoría de entornos integrados; también es viable en CPU.
-- Opciones de despliegue: Transformers (PyTorch), llama.cpp (previa conversión a GGUF), y cualquier framework compatible con safetensors.
-- Latencia y throughput estimados: no disponibles; por el tamaño, la latencia será muy baja en GPU y aceptable en CPU, pero no se han publicado mediciones.
+- VRAM estimada para inferencia en precision completa: inferior a 1 GB (16,5 millones de parametros en fp32 ocupan aproximadamente 66 MB, mas overhead de activaciones y tokenizador).
+- Cabe holgadamente en cualquier GPU consumer (GTX 1060, RTX 3060, RTX 4090) e incluso en CPU.
+- GPU recomendadas: no requiere GPU dedicada; cualquier GPU moderna es suficiente. Para entrenamiento, una GPU consumer basica basta.
+- Opciones de despliegue: transformers (PyTorch) de forma nativa; llama.cpp u Ollama requeririan conversion a GGUF, no documentada en la informacion disponible. vLLM y TGI no estan documentados para este modelo.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo se espera una latencia muy baja en cualquier hardware moderno.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| GPT-2 Reuters Scratch (este modelo) | 16,5 M | 256 | MIT | Hugging Face |
-| GPT-2 small (OpenAI) | 124 M | 1024 | MIT | Hugging Face |
-| DistilGPT-2 | 82 M | 1024 | Apache 2.0 | Hugging Face |
+| GPT-2 Reuters scratch (este modelo) | 16,5 M | 256 | MIT | Hugging Face |
+| GPT-2 small original | 124 M | 1024 | MIT | Hugging Face |
+| DistilGPT-2 | 82 M | 1024 | MIT | Hugging Face |
 | GPT-2 medium | 355 M | 1024 | MIT | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos para este modelo. Frente a GPT-2 small, este modelo tiene aproximadamente 7,5 veces menos parámetros y un contexto 4 veces menor, por lo que su capacidad de generación es sustancialmente inferior; su interés es experimental y de dominio específico.
+Frente a GPT-2 small, este modelo tiene aproximadamente un 13 % de los parametros y una ventana de contexto cuatro veces menor, pero esta especializado en el dominio de Reuters y se entrena desde cero, lo que lo hace mas adecuado para experimentos controlados que para uso general. No se dispone de datos de rendimiento comparativo en benchmarks estandar.
 
 ## Limitaciones y advertencias
 
-- Calidad de generación limitada: con 16,5 M de parámetros y una pérdida de test de 4.4572, el texto generado será con frecuencia incoherente o repetitivo.
-- Contexto muy corto: 256 tokens, insuficiente para documentos largos o conversaciones multi-turno.
-- Solo inglés; no soporta otros idiomas.
-- Entrenado únicamente sobre artículos de Reuters, por lo que el dominio y el estilo están muy restringidos y puede presentar sesgos del corpus periodístico.
-- Riesgo de alucinación y de generar afirmaciones falsas presentadas como noticias.
-- No es un modelo ajustado por instrucciones; no debe usarse como asistente conversacional sin ajuste adicional.
-- Aunque la licencia es MIT y permite uso comercial, la calidad y fiabilidad del modelo hacen desaconsejable su uso en producción sin validación exhaustiva.
-- No se documentan evaluaciones de sesgo, seguridad ni robustez.
+- Modelo de muy baja capacidad (16,5 millones de parametros): la calidad de generacion sera limitada y propensa a incoherencias fuera de su dominio.
+- Ventana de contexto de solo 256 tokens, insuficiente para conversaciones multi-turno o documentos largos.
+- Entrenado exclusivamente en ingles y sobre un corpus periodistico concreto; el vocabulario y el estilo estan sesgados hacia Reuters.
+- Riesgo elevado de alucinacion: el modelo no tiene conocimiento factual fiable y puede generar afirmaciones plausibles pero falsas.
+- Posibles sesgos heredados del corpus de Reuters (sesgo editorial, geografico y tematico) que no se documentan ni mitigan en la informacion disponible.
+- Licencia MIT permite uso comercial, pero la calidad y fiabilidad del modelo no lo hacen recomendable para produccion sin validacion exhaustiva.
+- No se documentan medidas de seguridad, filtrado ni evaluaciones de alineacion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kl-chathu/gpt2-reuters-scratch
-- Dataset: https://huggingface.co/datasets/ingeniumacademy/reuters_articles
+- Modelo en Hugging Face: https://huggingface.co/kl-chathu/gpt2-reuters-scratch
+- Dataset de entrenamiento: https://huggingface.co/datasets/ingeniumacademy/reuters_articles
 - Tokenizador: https://huggingface.co/ingeniumacademy/gpt2-reuters-tokenizer
-- Paper de referencia GPT-2 (no específico del modelo): https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf

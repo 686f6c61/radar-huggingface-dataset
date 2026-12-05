@@ -2,92 +2,93 @@
 
 ## Resumen
 
-Sakura es una cuantización GGUF de la comunidad del modelo Nanbeige4.3-33B, desarrollado originalmente por Nanbeige. El modelo base es un transformer denso de arquitectura `llama` con 33.118.977.024 parámetros (aproximadamente 33,1 mil millones) en formato bfloat16, publicado bajo licencia Apache 2.0. Esta versión GGUF la firma el usuario webmp3 y no constituye una release oficial del autor original.
+Sakura-Nanbeige4.3-33B-GGUF es una cuantización comunitaria en formato GGUF del modelo Nanbeige4.3-33B, publicado por el usuario webmp3 en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una conversión a cuantización de un checkpoint existente: el autor parte de un GGUF BF16 intermedio generado por bartowski a partir de los safetensors originales de Nanbeige, y lo recuantiza con los presets estándar de llama.cpp (Q2_K, Q3_K_M, Q4_K_M y Q5_K_M).
 
-El interés de esta ficha radica en que permite ejecutar un modelo de 33B en hardware de consumo mediante cuantizaciones de 2 a 5 bits, con ficheros que van de 12,7 GB (Q2_K) a 23,5 GB (Q5_K_M). El proceso de cuantización se realizó por re-cuantización de un GGUF BF16 intermedio de bartowski, no directamente desde los safetensors originales, y sin calibración mediante matriz de importancia (imatrix).
+El modelo subyacente, Nanbeige4.3-33B, es un transformer de arquitectura `llama` con 33.118.977.024 parámetros (aproximadamente 33,1 mil millones), afinado a partir de Nanbeige4.3-33B-Base. Está orientado a conversación y declara soporte para inglés y chino. Esta cuantización resulta relevante porque reduce el peso del modelo desde los 66,2 GB del BF16 hasta los 12,7 GB de la variante Q2_K, lo que permite ejecutarlo en hardware de consumo y en entornos con VRAM limitada.
 
-La relevancia práctica es doble: por un lado, ofrece una vía de despliegue local de un modelo de 33B en inglés y chino; por otro, la model card es transparente sobre el método y las limitaciones, incluyendo hashes SHA-256 de cada fichero y verificación de inferencia real con llama.cpp, lo que facilita la auditoría antes de usarlo en producción.
+La ficha del repositorio es transparente sobre el proceso: no se ejecutó calibración con matriz de importancia, se conservan ciertos tensores (normalización) en F32 y se verificó la validez estructural de cada archivo GGUF junto con una prueba real de inferencia en llama.cpp. La licencia declarada es Apache 2.0, heredada del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | llama (transformer denso) |
+| Arquitectura | llama (transformer decoder-only) |
 | Parametros totales | 33.118.977.024 (~33,1 B) |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_M, Q4_K_M, Q5_K_M (GGUF); origen BF16 |
+| Tipos de cuantizacion | Q2_K, Q3_K_M, Q4_K_M, Q5_K_M (GGUF) |
 | Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (origen: safetensors, bfloat16) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (origen en safetensors, bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Nanbeige4.3-33B es un transformer denso de arquitectura `llama` con 33,1 mil millones de parámetros, según declara la model card de esta cuantización. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF, DPO u otras técnicas de alineación, ya que esos detalles pertenecen a la model card del modelo original y no se incluyen en la información proporcionada.
+La arquitectura del modelo base es `llama`, un transformer decoder-only de aproximadamente 33,1 mil millones de parámetros. El checkpoint original se distribuye en safetensors en bfloat16 y fue afinado (relación `finetune`) a partir de Nanbeige4.3-33B-Base. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO.
 
-La innovación técnica relevante en esta ficha es el proceso de cuantización. Los ficheros se generaron por re-cuantización de un GGUF BF16 intermedio (procedente de bartowski, con SHA-256 verificado), no por conversión directa desde los safetensors upstream. No se ejecutó calibración con matriz de importancia. Las etiquetas Q2_K, Q3_K_M, Q4_K_M y Q5_K_M corresponden a presets de llama.cpp, que mantiene ciertos tensores (por ejemplo, pesos de normalización) en mayor precisión: en Q4_K_M, por ejemplo, hay 105 tensores F32, 313 Q4_K y 53 Q6_K. Todos los ficheros fueron validados estructuralmente y probados con inferencia real en llama.cpp build `b11669-620d2225c`.
+Esta publicación concreta no entrena ni modifica los pesos semánticamente: realiza una recuantización a partir de un GGUF BF16 intermedio (producido por bartowski, con SHA-256 verificado). El proceso emplea los presets de llama.cpp sin calibración con matriz de importancia, por lo que algunos tensores (por ejemplo, los pesos de normalización) se mantienen en F32 y otros se almacenan en tipos superiores al nominal. Por ejemplo, el archivo Q4_K_M contiene 313 tensores en Q4_K y 53 en Q6_K, además de 105 en F32. Cada archivo fue validado estructuralmente y probado con una generación real de texto en llama.cpp build b11669.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino, según los idiomas declarados en la model card.
-- Razonamiento y generación de texto general propia de un modelo base afinado para uso conversacional (tag `conversational`).
-- Soporte de endpoints compatibles (tag `endpoints_compatible`), lo que sugiere integración con APIs tipo OpenAI.
-- Capacidades de tool calling, function calling o agentes: no disponible en la información proporcionada.
-- Capacidades multimodales (visión, audio): no disponible.
-- Modo thinking o razonamiento extendido: no disponible.
-- Capacidades multilingües más allá de inglés y chino: no disponible.
+- Generación de texto conversacional en inglés y chino, según los idiomas declarados.
+- Conversación multi-turno (etiqueta `conversational` en el repositorio).
+- Compatibilidad con endpoints de API compatibles con OpenAI a través de llama-server.
+- Ejecución local mediante llama.cpp, LM Studio y Ollama.
+- Razonamiento y código: no se documentan capacidades específicas ni benchmarks que las respalden en la información disponible.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente o razonamiento multi-paso: no disponible.
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Despliegue local de un modelo de 33B en estaciones de trabajo con GPU de consumo: la cuantización Q4_K_M (20,1 GB) permite cargar el modelo en una RTX 4090 de 24 GB, dejando margen para el contexto y el runtime de llama.cpp.
-- Asistente conversacional en inglés o chino para entornos con requisitos de privacidad: al ejecutarse íntegramente en local con llama.cpp, los datos no salen del equipo, lo que encaja en escenarios con datos sensibles.
-- Prototipado de aplicaciones con API compatible con endpoints: el tag `endpoints_compatible` permite integrar el modelo en servidores que emulan la API de OpenAI, útil para probar pipelines antes de migrar a un modelo mayor.
-- Evaluación comparativa de cuantizaciones: al ofrecer cuatro niveles (Q2_K a Q5_K_M) del mismo modelo base, sirve para medir la degradación de calidad frente al ahorro de memoria en tareas concretas del usuario.
-- Generación de texto en chino para equipos hispanohablantes que necesitan procesar documentación en ese idioma sin depender de servicios en la nube.
-- Investigación sobre cuantización: la model card documenta el recuento de tensores por tipo y los hashes, lo que facilita reproducir y auditar el proceso de re-cuantización en estudios sobre el impacto de presets de llama.cpp.
-- Base para fine-tuning ligero sobre GGUF: aunque el formato GGUF no es el ideal para entrenamiento, sirve como referencia para comparar con el modelo original en safetensors.
+- Despliegue local en estaciones de trabajo con GPU de consumo: la variante Q4_K_M (20,1 GB) o Q3_K_M (16,3 GB) permite ejecutar un modelo de 33 B en GPUs con 24 GB de VRAM, útil para prototipado sin depender de servicios en la nube.
+- Chat conversacional en inglés y chino: el modelo está etiquetado como conversacional y soporta ambos idiomas, por lo que encaja en asistentes bilingües para equipos que trabajan con documentación en chino e inglés.
+- Servicio de inferencia compatible con OpenAI: mediante `llama-server -hf webmp3/Sakura-Nanbeige4.3-33B-GGUF:Q4_K_M` se expone una API en `/v1`, lo que permite integrarlo en aplicaciones existentes que ya consumen la interfaz de OpenAI sin cambios de código.
+- Entornos con recursos muy limitados: la variante Q2_K (12,7 GB) posibilita cargar el modelo en equipos con 16 GB de VRAM o incluso en configuraciones con offload parcial a CPU, a costa de una pérdida de calidad no medida.
+- Evaluación comparativa de cuantizaciones: al ofrecer cuatro niveles con hashes verificados y tipos de tensor documentados, sirve para estudiar el impacto de la cuantización en la calidad de salida de un modelo de 33 B.
+- Experimentación académica y reproducibilidad: los SHA-256 de los archivos y del binario de llama.cpp empleado permiten reproducir exactamente las pruebas de inferencia declaradas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se reclama ningún benchmark de código, perplejidad ni puntuación de calidad, salvo los valores medidos que figuran en ella (tamaños de fichero, hashes y verificación de inferencia).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se reclama ningún benchmark de código, perplejidad ni puntuación de calidad, salvo los valores medidos que figuran en la propia ficha (tamaños de archivo y verificación de inferencia).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo pesos, sin contexto): Q2_K ~12,7 GB; Q3_K_M ~16,3 GB; Q4_K_M ~20,1 GB; Q5_K_M ~23,5 GB. Hay que sumar la memoria del contexto KV, que depende de la longitud de contexto configurada y no se especifica en la información disponible.
-- GPU recomendadas: para Q4_K_M y Q5_K_M, GPU de 24 GB o más (RTX 4090, RTX 3090, A100 40 GB, H100). Para Q2_K y Q3_K_M, GPU de 16-24 GB; también es viable la descarga parcial a CPU con llama.cpp.
-- ¿Cabe en GPU de consumo? Sí: Q4_K_M cabe en una RTX 4090 de 24 GB; Q2_K y Q3_K_M caben en GPUs de 16 GB como la RTX 4080 o la RTX 4060 Ti de 16 GB, con margen limitado para contexto.
-- Opciones de despliegue: llama.cpp (build `b11669-620d2225c` o superior, obligatorio por la arquitectura); Ollama y otros frontends basados en llama.cpp son compatibles en la medida en que usen una versión de llama.cpp que soporte la arquitectura. vLLM y TGI no se mencionan en la información disponible para formato GGUF.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia (incluye overhead de contexto, orientativo):
+  - Q2_K: ~12,7 GB de pesos; requiere alrededor de 14-16 GB de VRAM para contexto moderado.
+  - Q3_K_M: ~16,3 GB de pesos; requiere alrededor de 18-20 GB de VRAM.
+  - Q4_K_M: ~20,1 GB de pesos; requiere alrededor de 22-24 GB de VRAM.
+  - Q5_K_M: ~23,5 GB de pesos; requiere alrededor de 26-28 GB de VRAM.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para las variantes mayores con contexto amplio; RTX 4090 (24 GB) para Q3_K_M y Q4_K_M con contexto contenido.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) para Q3_K_M y Q4_K_M; en GPUs de 16 GB solo con Q2_K o con offload parcial a CPU.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), LM Studio, Ollama. vLLM y TGI no están documentados para este repositorio GGUF en la información disponible.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato disponible | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Sakura-Nanbeige4.3-33B-GGUF (esta ficha) | 33,1 B | no disponible | Apache 2.0 | GGUF Q2_K–Q5_K_M | Cuantización comunitaria sin imatrix |
-| Nanbeige/Nanbeige4.3-33B (original) | 33,1 B | no disponible | Apache 2.0 | safetensors, BF16 | Modelo base de referencia |
-| bartowski/Nanbeige_Nanbeige4.3-33B-GGUF | 33,1 B | no disponible | Apache 2.0 | GGUF (incluye BF16) | Fuente del GGUF re-cuantizado |
-| Nanbeige/Nanbeige4.3-33B-Base | 33,1 B | no disponible | no disponible | safetensors | Modelo base declarado (relación finetune) |
+| Sakura-Nanbeige4.3-33B-GGUF (esta ficha) | ~33,1 B | no disponible | GGUF (Q2_K a Q5_K_M) | Apache 2.0 | Cuantización comunitaria de Nanbeige4.3-33B; sin benchmarks publicados |
+| Nanbeige/Nanbeige4.3-33B | ~33,1 B | no disponible | safetensors (BF16) | Apache 2.0 | Modelo original; referencia de calidad frente a las cuantizaciones |
+| bartowski/Nanbeige_Nanbeige4.3-33B-GGUF | ~33,1 B | no disponible | GGUF (BF16 y otras) | Apache 2.0 | Fuente directa de esta recuantización; incluye el BF16 de partida |
 
-No se dispone de datos de rendimiento comparado entre estas variantes en la información proporcionada, por lo que la comparativa se limita a parámetros, formato y licencia.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es una release oficial: la cuantización la firma un tercero (webmp3) y los autores upstream no la han validado.
-- Sin calibración imatrix: la calidad de las cuantizaciones de baja precisión (especialmente Q2_K y Q3_K_M) puede ser inferior a la de cuantizaciones calibradas del mismo modelo.
-- Re-cuantización desde GGUF BF16, no desde safetensors: se añade una generación de pérdida respecto a convertir directamente desde el checkpoint original.
-- Sin benchmarks publicados: no hay evidencia medida de perplejidad, MMLU, HumanEval ni calidad conversacional; el autor lo declara explícitamente.
-- Idiomas limitados a inglés y chino: no hay soporte declarado de castellano, lo que limita su uso en producción en español.
-- Longitud de contexto no disponible: no se puede planificar el dimensionamiento de memoria KV sin consultar el modelo original.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no hay datos específicos de mitigación en la información disponible.
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Licencia Apache 2.0: permite uso comercial y redistribución con atribución; hay que conservar la atribución a Nanbeige y al cuantizador, y revisar la licencia del modelo base por si impone condiciones adicionales.
-- Compatibilidad de runtime: requiere una build de llama.cpp que soporte la arquitectura; versiones antiguas pueden fallar al cargar el fichero.
-- Repo de 145 GB: la descarga completa incluye las cuatro cuantizaciones; conviene descargar solo el fichero necesario.
+- No se han publicado benchmarks, perplejidad ni evaluaciones de calidad para ninguna de las cuantizaciones; el degradado de calidad respecto al BF16 es desconocido.
+- La cuantización se realizó sin calibración con matriz de importancia, lo que puede afectar más a la calidad que las cuantizaciones calibradas.
+- Idiomas limitados a inglés y chino; no se declara soporte de castellano ni de otros idiomas.
+- Longitud de contexto no documentada; el ejemplo de llama-server emplea `-c 8192`, pero no se confirma el máximo soportado por el modelo base.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad.
+- Sesgos conocidos: no documentados en la información disponible.
+- Licencia Apache 2.0: permite uso comercial y redistribución con atribución; debe conservarse la atribución a Nanbeige y a los autores intermedios de la cadena de cuantización.
+- Esta es una publicación comunitaria no oficial; el autor original no la respalda.
+- LM Studio y Ollama no fueron probados por el autor de la cuantización; requieren versiones cuyo llama.cpp incluya la arquitectura `llama`.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta cuantización: https://huggingface.co/webmp3/Sakura-Nanbeige4.3-33B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/webmp3/Sakura-Nanbeige4.3-33B-GGUF
 - Modelo original: https://huggingface.co/Nanbeige/Nanbeige4.3-33B
-- Model card del modelo original en el commit referenciado: https://huggingface.co/Nanbeige/Nanbeige4.3-33B/blob/c1093c501cc6460427c0ac634db7223d0450c0ee/README.md
+- Model card del original en el commit referenciado: https://huggingface.co/Nanbeige/Nanbeige4.3-33B/blob/c1093c501cc6460427c0ac634db7223d0450c0ee/README.md
 - Modelo base declarado: https://huggingface.co/Nanbeige/Nanbeige4.3-33B-Base
-- GGUF BF16 de origen (bartowski): https://huggingface.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF
+- GGUF de origen (bartowski): https://huggingface.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF

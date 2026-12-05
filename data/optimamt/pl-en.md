@@ -2,97 +2,102 @@
 
 ## Resumen
 
-OptimaMT/pl-en es una conversión a ONNX del modelo de traducción automática Xenova/opus-mt-pl-en, que a su vez deriva del modelo OPUS-MT pl-en de la Universidad de Helsinki. El modelo original es un transformer encoder-decoder de arquitectura Marian, especializado en la traducción de polaco a inglés. Esta versión concreta, publicada por OptimaMT, no reentrena ni modifica los pesos, sino que reestructura el grafo ONNX del decoder fusionado para reducir el consumo de memoria en inferencia.
+OptimaMT/pl-en es una reexportación optimizada del modelo de traducción automática Xenova/opus-mt-pl-en, que a su vez deriva del OPUS-MT pl-en de la Universidad de Helsinki. Se trata de un modelo Marian (transformer encoder-decoder) especializado en traducción de polaco a inglés, distribuido en formato ONNX para su uso con ONNX Runtime y con la librería transformers.js, lo que permite ejecutarlo tanto en Node.js como en el navegador sin dependencias de Python.
 
-La aportación principal es una optimización de memoria: al mover la proyección de salida del decoder fuera de sus dos ramas (un cambio exclusivamente en el grafo), el modelo reduce el uso de memoria entre un 16 % y un 49 % según la configuración de ONNX Runtime y la plataforma, manteniendo exactamente los mismos tokens de salida. Esto lo hace relevante para despliegues en navegador o en entornos con recursos limitados mediante transformers.js.
+La aportación concreta de esta versión es la reconstrucción del decoder fusionado en modo rápido de ONNX Runtime (con `disable_quant_qdq = 1`), que según el autor reduce el consumo de memoria entre un 46 % y un 49 % en Linux y Windows respectivamente, y acelera la inferencia entre 2,3 y 2,5 veces, manteniendo exactamente los mismos tokens de salida que el modelo original. El resto de ficheros son copia byte a byte del export de Xenova en la revisión `aeaf0e003b04`.
 
-Forma parte del proyecto OptimaMT, que agrupa 49 pares de idiomas bajo el patrón `OptimaMT/<src>-<tgt>`. El modelo está pensado como un reemplazo directo (drop-in) del modelo base de Xenova, con la misma licencia CC BY 4.0 y el mismo vocabulario de 63.430 tokens.
+El modelo forma parte del proyecto OptimaMT, que publica 51 pares de traducción con el esquema de nombres `OptimaMT/<src>-<tgt>`. Está pensado para despliegues ligeros en cliente (escritorio, navegador) donde el espacio en memoria y la latencia importan más que la calidad bruta de traducción. El vocabulario es de 63.430 tokens y el tamaño total del repositorio es de aproximadamente 0,1 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Marian / OPUS-MT) |
+| Arquitectura | Marian (transformer encoder-decoder) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ONNX cuantizado (q8 en el ejemplo de uso); decoder fusionado cuantizado |
-| Idiomas soportados | polaco (pl) como origen, inglés (en) como destino |
+| Tipos de cuantizacion | INT8 (q8) en el decoder fusionado; pesos ONNX cuantizados |
+| Idiomas soportados | polaco (pl) → inglés (en) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | ONNX (`onnx/decoder_model_merged_quantized.onnx` y resto de ficheros originales) |
+| Formato de pesos | ONNX (`onnx/decoder_model_merged_quantized.onnx` y resto de ficheros del export original) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder-decoder de la familia Marian, la arquitectura empleada por los modelos OPUS-MT de la Universidad de Helsinki para traducción automática neuronal. El modelo original fue entrenado por Helsinki-NLP sobre datos paralelos de OPUS; esta versión no incluye información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO, por lo que esos datos no están disponibles en la información proporcionada.
+El modelo es un Marian de traducción, la arquitectura estándar de la familia OPUS-MT de Helsinki-NLP: un transformer encoder-decoder con atención multi-cabeza convencional, entrenado originalmente por la Universidad de Helsinki sobre datos paralelos de OPUS. No se dispone de información en la documentación proporcionada sobre el número exacto de tokens de entrenamiento, la composición del corpus ni si hubo fases de fine-tuning con RLHF o DPO; estos detalles corresponden al modelo original de Helsinki-NLP y no se detallan aquí.
 
-La innovación técnica de esta ficha no está en el entrenamiento, sino en la exportación: el decoder fusionado (`decoder_model_merged_quantized.onnx`) ha sido reconstruido moviendo la proyección de salida fuera de sus dos ramas, lo que es un cambio únicamente de grafo. El resto de ficheros son idénticos byte a byte al modelo base Xenova/opus-mt-pl-en en la revisión `aeaf0e003b04`. El resultado son los mismos tokens de salida con menor consumo de memoria. Las mediciones del autor, con ONNX Runtime 1.31.1, CPU y 4 hilos, muestran una reducción de 534 a 286 MiB (-46 %) en Linux y de 509 a 261 MiB (-49 %) en Windows con `disable_quant_qdq = 1`, y de 285 a 224 MiB (-22 %) en Linux y de 200 a 169 MiB (-16 %) en Windows con los valores por defecto de ONNX Runtime.
+La innovación técnica de esta reexportación es puramente de despliegue: se reconstruye únicamente el decoder fusionado (`decoder_model_merged_quantized.onnx`) moviendo la proyección de salida fuera de sus dos ramas (cambio exclusivamente de grafo) y activando el modo rápido de ONNX Runtime mediante `disable_quant_qdq = 1`. Esto permite que el runtime evite las operaciones de cuantización/decuantización intermedias, con la consiguiente reducción de memoria y ganancia de velocidad, sin alterar los pesos ni los tokens generados. El vocabulario es de 63.430 tokens.
 
 ## Capacidades
 
-- Traducción de texto de polaco a inglés, tarea única para la que está entrenado el modelo.
-- Generación de texto seq2seq mediante el pipeline `translation` de transformers.js.
-- Ejecución en navegador y en Node.js gracias al formato ONNX y a la librería transformers.js.
-- Inferencia en CPU con ONNX Runtime, incluyendo la opción de desactivar QDQ (`disable_quant_qdq = 1`) para reducir memoria.
-- Compatibilidad con scripts en Python basados en onnxruntime, sentencepiece y numpy.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
-- Capacidad multilingüe limitada al par pl-en; no cubre otros idiomas.
+- Traducción de texto de polaco a inglés, en modo texto a texto (pipeline `translation`).
+- Decodificación greedy determinista: el autor reporta tokens idénticos a los del modelo original.
+- Ejecución en navegador y en Node.js mediante transformers.js, y en Python mediante onnxruntime + sentencepiece + numpy.
+- Inferencia en CPU con 4 hilos (resultados reportados en Linux nativo y Windows en máquina virtual).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni modo thinking.
+- No dispone de capacidades de visión, audio ni multimodalidad.
+- Multilingüismo limitado al par pl → en; no traduce otros pares.
 
 ## Casos de uso
 
-- Traducción de documentación técnica del polaco al inglés: el modelo puede integrarse en un pipeline de preprocesado que traduzca READMEs, manuales o notas de versión antes de su publicación, aprovechando su bajo consumo de memoria para ejecutarse en el mismo servidor que el resto del pipeline.
-- Traducción en el navegador sin backend: gracias a transformers.js y al formato ONNX, se puede cargar el modelo en una aplicación web para traducir texto introducido por el usuario sin enviar datos a un servidor, lo que resulta útil por privacidad y latencia.
-- Localización de contenidos de comercio electrónico: traducción de descripciones de producto y fichas técnicas del polaco al inglés en lotes, con un coste de memoria de aproximadamente 286 MiB en Linux con la configuración optimizada.
-- Preprocesado para pipelines de NLP: traducción previa de corpus polacos a inglés para alimentar modelos de análisis de sentimiento, clasificación o extracción de entidades entrenados en inglés.
-- Atención al cliente en mercados polacos: traducción de mensajes entrantes en polaco a inglés para que un agente o un sistema de ticketing en inglés los procese, con la ventaja de que el modelo cabe en entornos de recursos limitados.
-- Herramientas de escritorio y extensiones: integración en aplicaciones de escritorio o extensiones de navegador que necesiten traducción local sin conexión, dado el reducido tamaño del repositorio (0,1 GB) y el bajo uso de memoria.
-- Investigación en eficiencia de inferencia: uso como caso de estudio reproducible para medir el impacto de reestructurar el grafo ONNX del decoder en el consumo de memoria, con resultados publicados y comparables entre Linux y Windows.
+- Traducción de pantalla en escritorio: el modelo se integra en OpenCircle, un traductor de pantalla para Windows y Linux que lo usa desde la versión v0.1.4; su bajo consumo de memoria (261–286 MiB tras la carga) lo hace adecuado para ejecutarse en segundo plano junto a otras aplicaciones.
+- Traducción en el navegador sin backend: al estar exportado a ONNX y consumible con transformers.js, puede ejecutarse íntegramente en el cliente, evitando enviar texto del usuario a un servidor y reduciendo costes de infraestructura.
+- Preprocesado de documentación técnica polaca: traducción por lotes de manuales, README o documentación de proyectos antes de su revisión humana, aprovechando el modo rápido de ONNX Runtime para procesar volumen en CPU.
+- Localización de interfaces de usuario: traducción de cadenas cortas y etiquetas de UI en pipelines de build, donde la latencia baja y el determinismo de la decodificación greedy facilitan pruebas reproducibles.
+- Traducción de correspondencia y correo electrónico: integración en clientes de correo o herramientas de escritorio para traducir mensajes entrantes en polaco, con un modelo de 0,1 GB que cabe en cualquier instalación.
+- Herramientas de accesibilidad y lectura: subtitulado o lectura asistida de contenido polaco en aplicaciones de escritorio, donde el reducido uso de memoria permite mantener el modelo cargado de forma permanente.
+- Prototipado e investigación en traducción automática: como baseline ligero y reproducible para comparar variantes de exportación ONNX o técnicas de cuantización, dado que el autor publica el método y los resultados en un repositorio abierto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta métricas de memoria tras la carga, no métricas de calidad de traducción (BLEU, COMET u otras):
+| Metrica | Valor |
+|---|---|
+| FLORES-200 devtest (1.012 frases), BLEU | 23,7 |
+| FLORES-200 devtest, chrF | 53,09 |
+| Modo de decodificacion | greedy |
+| Memoria tras carga, Linux, `disable_quant_qdq = 1` | 534 → 286 MiB (−46 %) |
+| Memoria tras carga, Windows, `disable_quant_qdq = 1` | 509 → 261 MiB (−49 %) |
+| Memoria tras carga, Linux, valores por defecto de ONNX Runtime | 285 → 224 MiB (−22 %) |
+| Memoria tras carga, Windows, valores por defecto de ONNX Runtime | 200 → 169 MiB (−16 %) |
+| Aceleracion reportada | 2,3–2,5× |
+| Tokens de salida | idénticos al modelo original |
 
-| Configuracion | Linux (MiB) | Windows (MiB) | Tokens identicos |
-|---|---:|---:|---|
-| `disable_quant_qdq = 1` | 534 → 286 (-46 %) | 509 → 261 (-49 %) | si |
-| Valores por defecto de ONNX Runtime | 285 → 224 (-22 %) | 200 → 169 (-16 %) | si |
-
-Mediciones realizadas con ONNX Runtime 1.31.1, CPU y 4 hilos (Windows en una máquina virtual).
+Entorno de medida: ONNX Runtime 1.31.1, CPU, 4 hilos (Linux nativo; Windows en máquina virtual). No se han publicado comparaciones con otros modelos de traducción en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica GPU; el modelo está pensado para CPU. El consumo de memoria en RAM tras la carga es de aproximadamente 169-286 MiB según plataforma y configuración.
-- GPU recomendadas: no disponible; no se documenta uso de GPU.
-- Cabe en cualquier equipo de consumo: el repositorio ocupa 0,1 GB y el modelo cargado en memoria no supera los 286 MiB en las mediciones publicadas.
-- Opciones de despliegue: transformers.js (`@huggingface/transformers`) con `dtype: "q8"`, ONNX Runtime (incluido el script `translate.py` con onnxruntime, sentencepiece y numpy). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible; la model card no reporta tiempos de inferencia, solo memoria.
+- VRAM/RAM estimada para inferencia: 261–286 MiB tras la carga con `disable_quant_qdq = 1`; 169–224 MiB con los valores por defecto de ONNX Runtime.
+- GPU: no se requiere GPU; el modelo está pensado para CPU. No se documentan requisitos de GPU.
+- Cabe holgadamente en cualquier GPU de consumo e incluso en entornos sin GPU dedicada, dado su tamaño de repositorio de 0,1 GB.
+- Opciones de despliegue: ONNX Runtime (Python, vía `onnxruntime` + `sentencepiece` + `numpy`), transformers.js en Node.js y navegador; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: el autor reporta una aceleración de 2,3–2,5× frente al export original, pero no publica cifras absolutas de latencia ni de tokens por segundo en la información disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
 |---|---|---|---|---|---|---|
-| OptimaMT/pl-en | no disponible | no disponible | pl → en | CC BY 4.0 | ONNX | Decoder fusionado optimizado en memoria; mismos tokens que el base |
-| Xenova/opus-mt-pl-en | no disponible | no disponible | pl → en | CC BY 4.0 | ONNX | Modelo base del que deriva; mayor consumo de memoria |
-| Helsinki-NLP/opus-mt-pl-en | no disponible | no disponible | pl → en | CC BY 4.0 | safetensors (formato original de OPUS-MT) | Modelo original de la Universidad de Helsinki; pesos sin conversión ONNX |
-
-No se dispone de datos de rendimiento (BLEU, COMET) para ninguno de los tres modelos en la información proporcionada, por lo que la comparativa se limita a licencia, formato y disponibilidad.
+| OptimaMT/pl-en | no disponible | no disponible | pl → en | CC BY 4.0 | ONNX | Decoder fusionado optimizado; BLEU 23,7 en FLORES-200 |
+| Xenova/opus-mt-pl-en | no disponible | no disponible | pl → en | CC BY 4.0 | ONNX | Modelo base del que deriva; mismos tokens, mayor memoria |
+| Helsinki-NLP/opus-mt-pl-en | no disponible | no disponible | pl → en | CC BY 4.0 | PyTorch (safetensors/bin) | Pesos originales de OPUS-MT; requiere stack Python |
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en traducción pl → en; no debe usarse para otras tareas ni para la dirección inversa.
-- No hay información publicada sobre sesgos del modelo original ni sobre su comportamiento en dominios específicos (legal, médico, técnico).
-- Riesgo de alucinación inherente a los modelos de traducción neuronal, especialmente en frases ambiguas, nombres propios o terminología muy especializada.
-- La longitud de contexto no está documentada; no se debe asumir una ventana amplia para documentos largos sin verificación previa.
-- La licencia CC BY 4.0 permite uso comercial siempre que se atribuya la autoría; es necesario conservar la atribución a OPUS-MT (Universidad de Helsinki), a Xenova por la exportación ONNX y a OptimaMT por la modificación del grafo.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face, por lo que no cuenta con validación de la comunidad; conviene evaluar la calidad de traducción en el dominio propio antes de usarlo en producción.
-- La optimización de memoria se ha medido únicamente con ONNX Runtime 1.31.1 en CPU con 4 hilos; el comportamiento en otras versiones o configuraciones puede variar.
-- Solo se ha reconstruido `onnx/decoder_model_merged_quantized.onnx`; el resto de ficheros son idénticos al modelo base, por lo que las limitaciones del modelo original se mantienen íntegras.
+- Modelo unidireccional: solo traduce de polaco a inglés; no soporta el par inverso ni otros idiomas.
+- Sesgos: al derivar de OPUS-MT, hereda los sesgos y la distribución del corpus OPUS original, que no se documenta en esta ficha.
+- Riesgo de alucinación y errores en dominios especializados (legal, médico, técnico) no evaluados en los benchmarks publicados.
+- Calidad medida únicamente con BLEU 23,7 y chrF 53,09 en FLORES-200 devtest con decodificación greedy; no hay evaluación en otros conjuntos ni con decodificación por búsqueda.
+- No se documentan la longitud máxima de contexto ni el comportamiento con secuencias largas.
+- Licencia CC BY 4.0: permite uso comercial con atribución; es necesario citar a los autores originales (Universidad de Helsinki) y al export de Xenova.
+- La optimización depende de ONNX Runtime 1.31.1 y de la opción `disable_quant_qdq`; versiones distintas del runtime pueden no ofrecer las mismas ganancias de memoria y velocidad.
+- Solo se reconstruye el decoder fusionado; el resto de ficheros son copia byte a byte del export de Xenova, por lo que cualquier limitación del export original se mantiene.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OptimaMT/pl-en
-- Modelo base en Hugging Face: https://huggingface.co/Xenova/opus-mt-pl-en
-- Modelo original OPUS-MT: https://huggingface.co/Helsinki-NLP/opus-mt-pl-en
+- Modelo base (export ONNX): https://huggingface.co/Xenova/opus-mt-pl-en
+- Pesos originales OPUS-MT: https://huggingface.co/Helsinki-NLP/opus-mt-pl-en
 - Repositorio del proyecto OptimaMT: https://github.com/AmerAlreyahi/OptimaMT
-- Informe metodológico (REPORT.md): https://github.com/AmerAlreyahi/OptimaMT/blob/main/REPORT.md
+- Informe del método: https://github.com/AmerAlreyahi/OptimaMT/blob/main/REPORT.md
 - Script de traducción en Python: https://github.com/AmerAlreyahi/OptimaMT/blob/main/scripts/translate.py
-- Resultados interactivos (Space): https://huggingface.co/spaces/OptimaMT/results
+- Resultados interactivos: https://huggingface.co/spaces/OptimaMT/results
+- Colección de los 51 pares: https://huggingface.co/collections/OptimaMT/optimamt-lighter-opus-mt-onnx-models-6af228dc9cd91f015e56e869
+- Aplicación OpenCircle: https://github.com/AmerAlreyahi/OpenCircle

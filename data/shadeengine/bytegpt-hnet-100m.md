@@ -2,102 +2,113 @@
 
 ## Resumen
 
-H-Net 100M es un modelo de lenguaje experimental desarrollado por ShadeEngine que elimina por completo el tokenizador: lee texto como bytes crudos y aprende por sí mismo dónde cortar la secuencia en fragmentos (chunks) sobre los que opera una red principal. La arquitectura sigue el diseño H-Net del paper arXiv:2507.07955 y se compone de tres piezas: un codificador de 4 capas Mamba-2 que procesa cada byte, un Transformer de 12 capas y anchura 768 que se ejecuta una vez por chunk, y un decodificador de 4 capas Mamba-2 que vuelve a predecir bytes. El resultado es un modelo de 99.765.120 parámetros con vocabulario de 256 valores (un byte por símbolo).
+H-Net 100M es un modelo de lenguaje experimental desarrollado por ShadeEngine que elimina por completo el tokenizador: opera directamente sobre bytes UTF-8 en bruto y aprende por sí mismo dónde cortar la secuencia en fragmentos (chunks) de longitud variable. La arquitectura combina una red pequeña de tipo Mamba-2 que procesa cada byte individualmente con un Transformer de 12 capas que se ejecuta una sola vez por chunk, más un decodificador Mamba-2 que vuelve a proyectar la representación a predicciones de byte. El modelo tiene 99.765.120 parámetros y se distribuye en safetensors con un tamaño de repositorio de 0,4 GB.
 
-El interés del modelo es comparativo y de investigación: forma parte de un experimento controlado que entrena tres modelos con el mismo presupuesto de cómputo (aproximadamente 1,0e19 FLOPs) y los mismos documentos: un Transformer a nivel de byte, un Transformer con tokenizador BPE de 32k y este H-Net. Sobre FineWeb-Edu, el H-Net obtiene 0,913 bits por byte frente a 0,922 del BPE y 1,036 del modelo de byte, lo que sugiere que el chunking aprendido puede igualar o superar ligeramente a BPE en eficiencia de modelado a igual cómputo.
+Su relevancia es fundamentalmente de investigación: forma parte de un experimento controlado que compara, con el mismo presupuesto de cómputo (aproximadamente 1,0e19 FLOPs) y los mismos documentos, tres enfoques de modelado (Byte Transformer, BPE Transformer y H-Net). Los resultados muestran que el chunking aprendido iguala o supera ligeramente al BPE en bits por byte sobre FineWeb-Edu (0,913 frente a 0,922) y en HellaSwag (38,8 % frente a 38,7 %), aunque queda por detrás en código Python y en Wikipedia en francés.
 
-Es un modelo pequeño, entrenado en dos RTX 3090 durante unos dos días y medio, pensado exclusivamente para estudiar el comportamiento de arquitecturas sin tokenizador. No está destinado a uso en producción.
+Se entrenó sobre FineWeb-Edu `sample-10BT` en crudo, en ventanas de 8.192 bytes, durante 72.800 pasos con dos RTX 3090 en aproximadamente dos días y medio. No está pensado para uso en producción: el propio autor lo describe como un modelo pequeño de investigación que escribe inglés fluido pero a menudo factualmente incorrecto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | H-Net de una etapa: codificador Mamba-2 (4 capas) + Transformer (12 capas) + decodificador Mamba-2 (4 capas); layout `["m4", ["T12"], "m4"]` |
+| Arquitectura | H-Net de una etapa: layout `["m4", ["T12"], "m4"]` (encoder Mamba-2 de 4 capas, Transformer de 12 capas, decoder Mamba-2 de 4 capas) |
 | Parametros totales | 99.765.120 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | ventanas de entrenamiento de 8.192 bytes (no se documenta contexto de inferencia distinto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés; evaluado también en francés y código Python) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (model.safetensors, repo de 0,4 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Ventanas de entrenamiento de 8.192 bytes; contexto maximo de inferencia no disponible |
+| Tipos de cuantizacion | No disponible (solo se publican pesos en bfloat16/safetensors) |
+| Idiomas soportados | Ingles (entrenado en FineWeb-Edu en ingles); evaluado tambien en frances y codigo Python |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (`model.safetensors`) mas `config.json` |
+| Vocabulario | 256 valores de byte; el byte 254 marca el inicio de documento |
+| Anchura del encoder/decoder | d_model 512 (Mamba-2, un paso por byte) |
+| Anchura del Transformer principal | 768 (un paso por chunk) |
+| Tamano de chunk aprendido | 3,8 bytes en la distribucion de entrenamiento; 2,3 en frances; 1,8 en codigo Python |
 
 ## Arquitectura y entrenamiento
 
-El modelo implementa un H-Net de una sola etapa. Un codificador de 4 capas Mamba-2 con anchura 512 procesa cada byte de entrada y produce una predicción de frontera de chunk; una red principal Transformer de 12 capas y anchura 768 se ejecuta una sola vez por chunk; y un decodificador de 4 capas Mamba-2 convierte la representación del chunk en predicciones de byte. El vocabulario es de 256 valores y el byte 254 marca el inicio de cada documento. El tamaño de chunk es aprendido: 3,8 bytes en la distribución de entrenamiento, 2,3 en francés y 1,8 en código Python.
+El modelo implementa el esquema H-Net descrito en el paper arXiv 2507.07955. Una red Mamba-2 de 4 capas y anchura 512 lee cada byte de la entrada y emite una máscara de fronteras que segmenta la secuencia en chunks. El Transformer principal, de 12 capas y anchura 768, se ejecuta una sola vez por chunk, lo que reduce el coste computacional frente a un Transformer puro sobre bytes. Finalmente, un decoder Mamba-2 de 4 capas y anchura 512 convierte la representación de vuelta a predicciones de byte. El vocabulario es de 256 valores y el byte 254 señala el inicio de documento.
 
-El entrenamiento usó FineWeb-Edu `sample-10BT` como bytes crudos en ventanas de 8.192 bytes, con 72.800 pasos de 524.288 bytes cada uno (38,2 GB de texto, aproximadamente 1,0e19 FLOPs). La función de pérdida es entropía cruzada de siguiente byte más 0,03 veces la "ratio loss" del paper, con objetivo de 4,6 bytes por chunk. Optimizador AdamW con learning rate máximo 6e-4 (duplicado para las redes a nivel de byte), 2.000 pasos de warmup, decaimiento coseno, weight decay 0,1, gradient clipping 1,0 y bfloat16. El entrenamiento se realizó en dos RTX 3090 durante aproximadamente dos días y medio. La lista completa de argumentos está en `config.json`.
+El entrenamiento usó FineWeb-Edu `sample-10BT` como bytes en crudo, en ventanas de 8.192 bytes, durante 72.800 pasos de 524.288 bytes cada uno: 38,2 GB de texto y aproximadamente 1,0e19 FLOPs. La función de pérdida es entropía cruzada de siguiente byte más 0,03 veces la ratio loss del paper, con objetivo de 4,6 bytes por chunk. Se optimizó con AdamW, learning rate pico de 6e-4 (duplicado para las redes a nivel de byte), 2.000 pasos de warmup, decaimiento coseno, weight decay 0,1, clipping de gradiente 1,0 y bfloat16, sobre dos RTX 3090 durante unos dos días y medio.
+
+La innovación destacable es el chunking aprendido: el modelo decide dinámicamente la granularidad de procesamiento (3,8 bytes por chunk en la distribución de entrenamiento, 2,3 en francés y 1,8 en Python), lo que le permite adaptar el coste por byte según la entropía del texto. El chunking resultante quedó más corto que el del tokenizador BPE de referencia (4,6 bytes), de modo que su red principal ejecutó más pasos por byte y vio menos texto (38 GB frente a 60 GB del modelo BPE) con el mismo cómputo.
 
 ## Capacidades
 
-- Generación de texto a nivel de byte, sin tokenizador, en inglés.
-- Modelado de lenguaje autorregresivo con predicción del siguiente byte.
-- Segmentación aprendida de la secuencia en chunks, con máscara de fronteras accesible en la salida (`bpred_output.boundary_mask`).
-- Robustez relativa a errores tipográficos: penalización de 1,241 (pérdida con 1 % de typos dividida por la pérdida limpia), la mejor de los tres modelos comparados.
-- Evaluado en inglés, francés y código Python; el rendimiento en francés y Python es inferior al del modelo BPE.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Generación de texto a nivel de byte en inglés, sin tokenizador externo.
+- Modelado de lenguaje autorregresivo con predicción de siguiente byte.
+- Segmentación aprendida de la entrada en chunks, expuesta como `boundary_mask` en la salida del modelo.
+- Robustez relativa a errores tipográficos: penalización de 1,241 con un 1 % de typos frente a 1,280 del BPE.
+- Manejo nativo de texto arbitrario UTF-8 sin problemas de vocabulario fuera de rango.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitadas; entrenado solo en inglés, con degradación notable en francés.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Investigación sobre tokenización: comparar el chunking aprendido con BPE y con modelado a nivel de byte bajo el mismo presupuesto de cómputo, usando los tres modelos del experimento y sus datasets asociados.
-- Estudio de robustez a ruido: analizar cómo afectan los errores tipográficos y las secuencias malformadas a un modelo sin tokenizador, gracias a su menor penalización por typos (1,241).
-- Experimentos con idiomas de escritura no latina o sin tokenizador maduro: el enfoque a nivel de byte evita el vocabulario sesgado hacia inglés, aunque el modelo solo se entrenó con datos en inglés.
-- Análisis de segmentación lingüística: inspeccionar la máscara de fronteras para estudiar qué unidades aprende a delimitar el modelo en distintos dominios (texto educativo, francés, Python).
-- Reproducción de resultados académicos: reentrenar o evaluar variantes del H-Net sobre FineWeb-Edu con el código oficial y los datasets publicados.
-- Docencia y divulgación: ejemplo ejecutable de arquitectura híbrida SSM + Transformer con decodificación a nivel de byte en GPUs de consumo.
+- Investigación sobre tokenización: comparar el comportamiento de modelos byte-level, BPE y H-Net bajo el mismo presupuesto de cómputo, usando este checkpoint como referencia reproducible del enfoque de chunking aprendido.
+- Estudio de segmentación aprendida: analizar la `boundary_mask` que emite el modelo para entender qué unidades lingüísticas descubre sin supervisión (palabras, morfemas, signos de puntuación) en distintos dominios.
+- Evaluación de robustez ante ruido: reproducir el experimento de penalización por typos para medir la resistencia de arquitecturas byte-level frente a BPE en entradas corruptas.
+- Prototipado de pipelines sin tokenizador: experimentar con flujos de preprocesado que eliminen la dependencia de vocabularios fijos, útil en dominios con alfabetos o símbolos poco frecuentes.
+- Análisis de eficiencia computacional: medir el coste real por byte de un esquema de dos niveles (red pequeña por byte, Transformer por chunk) frente a un Transformer denso sobre bytes.
+- Docencia y divulgación: ilustrar de forma práctica cómo un modelo puede aprender su propia granularidad de representación, con código de inferencia mínimo y pesos de 0,4 GB que caben en una GPU de consumo.
+- Estudio de multilingüismo emergente: evaluar la caída de rendimiento en francés y en código Python para caracterizar los límites de un modelo entrenado solo en inglés educativo.
 
 ## Benchmarks y rendimiento
 
-Los tres modelos se entrenaron con el mismo presupuesto de cómputo (aproximadamente 1,0e19 FLOPs) y los mismos documentos. Menos es mejor en todas las filas excepto HellaSwag.
+Resultados publicados por el autor. Los tres modelos se entrenaron con el mismo presupuesto de cómputo (aproximadamente 1,0e19 FLOPs) y los mismos documentos. En todas las filas salvo HellaSwag, menor es mejor.
 
 | Metrica | Byte Transformer (85M) | BPE Transformer (110M) | H-Net 100M (este modelo) |
 |---|---:|---:|---:|
-| FineWeb-Edu validación, bits por byte | 1,036 | 0,922 | 0,913 |
-| Wikipedia en inglés, bits por byte | 1,118 | 0,988 | 1,034 |
-| Wikipedia en francés, bits por byte | 1,944 | 1,836 | 1,865 |
-| Código Python, bits por byte | 1,329 | 1,382 | 1,521 |
-| HellaSwag accuracy (1.000 preguntas, azar 25 %) | 35,7 % | 38,7 % | 38,8 % |
-| Penalización por typos (pérdida con 1 % typos / pérdida limpia) | 1,240 | 1,280 | 1,241 |
+| FineWeb-Edu validacion, bits por byte | 1,036 | 0,922 | **0,913** |
+| Wikipedia en ingles, bits por byte | 1,118 | 0,988 | **1,034** |
+| Wikipedia en frances, bits por byte | 1,944 | 1,836 | **1,865** |
+| Codigo Python, bits por byte | 1,329 | **1,382** | 1,521 |
+| HellaSwag accuracy (1.000 preguntas, azar 25 %) | 35,7 % | 38,7 % | **38,8 %** |
+| Penalizacion por typos (loss con 1 % typos / loss limpia) | 1,240 | 1,280 | **1,241** |
 
-Cada conjunto de test son 5 MB de texto no visto durante el entrenamiento. Los bits por byte normalizan la pérdida por los bytes cubiertos, lo que permite comparar modelos con tokenizadores distintos.
+Cada conjunto de prueba son 5 MB de texto no visto en entrenamiento. Los bits por byte normalizan la pérdida por el número de bytes cubiertos, lo que permite comparar modelos con tokenizadores distintos en una misma escala.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo pesa 0,4 GB en safetensors; en bfloat16 el modelo ocupa aproximadamente 0,2 GB de pesos, por lo que cabe holgadamente en cualquier GPU consumer con al menos 4-6 GB considerando activaciones y el entorno de `mamba-ssm`/`flash-attn`.
-- GPU recomendadas: el autor indica que requiere una GPU CUDA; el entrenamiento se hizo en dos RTX 3090.
-- Cabe en GPU consumer: sí, en RTX 3090 y previsiblemente en tarjetas con suficiente VRAM para las dependencias de CUDA y kernels compilados.
-- Opciones de despliegue: únicamente el código oficial de H-Net (`github.com/goombalab/hnet`, commit `3673fe1`), instalado con `pip install -e .`; requiere `mamba-ssm` y `flash-attn`. No está en PyPI y no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: inferior a 1 GB en bfloat16 para los 99,8M de parámetros (el repositorio completo ocupa 0,4 GB); el pico real depende del estado de Mamba-2 y de la caché de atención.
+- GPU recomendadas: cualquier GPU CUDA con soporte de `flash-attn` y `mamba-ssm`; el autor entrenó con dos RTX 3090.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3090, RTX 4090 y tarjetas con al menos 8 GB, aunque no se han publicado mediciones específicas.
+- Opciones de despliegue: exclusivamente el código oficial de H-Net (`github.com/goombalab/hnet`, commit `3673fe1`), instalado con `pip install -e .`; requiere `mamba-ssm`, `flash-attn`, `safetensors` y `huggingface_hub`. No hay soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | FineWeb-Edu (bits/byte) | HellaSwag | Licencia |
-|---|---:|---|---:|---:|---|
-| H-Net 100M (este modelo) | 99,8M | Chunking aprendido, sin tokenizador | 0,913 | 38,8 % | no disponible |
-| Byte Transformer 85M (ShadeEngine) | ~85M | Transformer a nivel de byte | 1,036 | 35,7 % | no disponible |
-| BPE Transformer 110M (ShadeEngine) | ~110M | Transformer con tokenizador BPE 32k | 0,922 | 38,7 % | no disponible |
+| Modelo | Parametros | Contexto | FineWeb-Edu (bits/byte) | HellaSwag | Licencia | Disponibilidad |
+|---|---:|---|---:|---:|---|---|
+| H-Net 100M (este modelo) | 99,8M | 8.192 bytes (entrenamiento) | 0,913 | 38,8 % | No disponible | Hugging Face, codigo oficial H-Net |
+| Byte Transformer 85M | 85M (aprox.) | 8.192 bytes (entrenamiento) | 1,036 | 35,7 % | No disponible | Hugging Face (`ShadeEngine/bytegpt-byte-85M`) |
+| BPE Transformer 110M | 110M (aprox.) | 8.192 bytes (entrenamiento) | 0,922 | 38,7 % | No disponible | Hugging Face (`ShadeEngine/bytegpt-bpe32k-110M`) |
 
-Los tres modelos pertenecen al mismo experimento controlado del mismo autor, con igual cómputo y datos, por lo que la comparación es directa. No se dispone de datos de otros modelos externos comparables en la información proporcionada.
+Los tres modelos forman parte del mismo experimento controlado del autor, por lo que la comparación es directa en cómputo y datos. No se dispone de comparación con modelos de producción de tamaño similar en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Una sola ejecución de entrenamiento por modelo: diferencias de un 1-2 % podrían ser ruido estadístico.
-- Modelo de investigación pequeño entrenado con texto web educativo; escribe inglés fluido pero a menudo factualmente incorrecto. El propio autor desaconseja usarlo más allá del estudio de su comportamiento.
-- El H-Net se estabilizó en 3,7 bytes por chunk (frente a 4,6 del tokenizador), por lo que su red principal ejecutó más pasos por byte y vio menos texto (38 GB frente a 60 GB del modelo BPE) con el mismo cómputo.
-- Rendimiento claramente peor en código Python (1,521 bits por byte frente a 1,329 del modelo de byte y 1,382 del BPE).
-- Solo entrenado en inglés; el rendimiento en francés es inferior al del modelo BPE.
-- Licencia no disponible: no se puede confirmar el uso comercial.
-- Requiere GPU CUDA y dependencias frágiles (`mamba-ssm`, `flash-attn`) con código no publicado en PyPI.
-- Riesgo de alucinación alto dado el tamaño y la naturaleza del corpus de entrenamiento.
-- Sin soporte documentado de tool calling, agentes, visión ni cuantización.
+- Una sola ejecución de entrenamiento por modelo: diferencias de uno o dos puntos porcentuales podrían ser ruido estadístico.
+- Modelo pequeño de investigación entrenado con texto web educativo; escribe inglés fluido pero a menudo factualmente incorrecto. El autor desaconseja explícitamente su uso más allá del estudio del comportamiento de este tipo de modelos.
+- El chunking aprendido se quedó en 3,7 bytes por chunk, por debajo de los 4,6 del tokenizador BPE; su red principal ejecutó más pasos por byte y vio menos texto (38 GB frente a 60 GB) con el mismo cómputo.
+- Rendimiento notablemente peor en código Python (1,521 bits por byte frente a 1,329 del Byte Transformer) y en francés (1,865 frente a 1,836 del BPE).
+- Entrenado solo en inglés; el multilingüismo no está soportado de forma fiable.
+- Licencia no especificada: no hay garantía de uso comercial y conviene contactar con el autor antes de cualquier despliegue.
+- Dependencia de código no publicado en PyPI y de extensiones CUDA (`mamba-ssm`, `flash-attn`), lo que complica la reproducibilidad y el despliegue.
+- Riesgo de alucinación alto por tamaño y dominio de entrenamiento; sin ajuste por RLHF ni DPO documentado.
+- Sesgos conocidos: no documentados por el autor, pero heredados de FineWeb-Edu (texto web educativo en inglés).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ShadeEngine/bytegpt-hnet-100M
-- Modelo Byte Transformer: https://huggingface.co/ShadeEngine/bytegpt-byte-85M
-- Modelo BPE Transformer: https://huggingface.co/ShadeEngine/bytegpt-bpe32k-110M
-- Dataset de bytes: https://huggingface.co/datasets/ShadeEngine/fineweb-edu-bytes-10BT
-- Dataset BPE: https://huggingface.co/datasets/ShadeEngine/fineweb-edu-bpe32k-10BT
+- Byte Transformer de referencia: https://huggingface.co/ShadeEngine/bytegpt-byte-85M
+- BPE Transformer de referencia: https://huggingface.co/ShadeEngine/bytegpt-bpe32k-110M
 - Paper H-Net: https://arxiv.org/abs/2507.07955
-- Código oficial: https://github.com/goombalab/hnet
-- Artículo del autor: https://claude.ai/artifact/AamTLQSJGp6uYueALTKjtm
+- Codigo de entrenamiento y evaluacion: https://github.com/Ganryuu/bytegpt
+- Codigo oficial de H-Net: https://github.com/goombalab/hnet
+- Dataset de entrenamiento (bytes): https://huggingface.co/datasets/ShadeEngine/fineweb-edu-bytes-10BT
+- Dataset de entrenamiento (BPE 32k): https://huggingface.co/datasets/ShadeEngine/fineweb-edu-bpe32k-10BT
+- Articulo divulgativo: https://claude.ai/artifact/AamTLQSJGp6uYueALTKjtm
 - Posts de Cartesia "From Tokens to Bytes": https://www.cartesia.ai/blog/from-tokens-to-bytes-part-1

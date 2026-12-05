@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Reza2kn/Shenava-Rizeh-v1.6-Diarization",
+  "slug": "reza2kn-shenava-rizeh-v1-6-diarization",
+  "author": "Reza2kn",
+  "url": "https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.6-Diarization",
+  "created_at": "2026-12-04T18:37:54.000Z",
+  "updated_at": "2026-12-04T18:38:28.000Z",
+  "license": "gpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "voice-activity-detection",
+  "library": "onnx",
+  "languages": [
+    "fa"
+  ],
+  "tags": [
+    "onnx",
+    "coreml",
+    "persian",
+    "farsi",
+    "speaker-diarization",
+    "shenava",
+    "zipformer",
+    "voice-activity-detection",
+    "fa",
+    "base_model:Reza2kn/Shenava-Rizeh-v1.6",
+    "base_model:quantized:Reza2kn/Shenava-Rizeh-v1.6",
+    "license:gpl-3.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 567274977,
+  "storage_human": "567 MB",
+  "context_length": null,
+  "base_model": "Reza2kn/Shenava-Rizeh-v1.6",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

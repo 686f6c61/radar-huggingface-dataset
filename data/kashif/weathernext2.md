@@ -2,105 +2,96 @@
 
 ## Resumen
 
-WeatherNext 2 es un modelo global de predicción meteorológica a medio plazo desarrollado por Google DeepMind y Google Research, distribuido en Hugging Face por el usuario kashif. El modelo realiza una pasada forward para avanzar el estado de la atmósfera 6 horas sobre una rejilla de 0,25° de latitud/longitud (721×1440), prediciendo 13 niveles de presión de temperatura, geopotencial, viento y humedad, junto con campos de superficie, precipitación, vientos a 100 m y un conjunto de diagnósticos de ciclones tropicales.
+WeatherNext 2 es un modelo global de predicción meteorológica a medio plazo desarrollado por Google DeepMind y Google Research. Un único pase hacia delante avanza el estado de la atmósfera 6 horas sobre una rejilla de 0,25° de latitud/longitud, prediciendo 13 niveles de presión de temperatura, geopotencial, viento y humedad, junto con campos de superficie, precipitación, vientos a 100 m y un conjunto de diagnósticos de ciclones tropicales.
 
-Técnicamente se trata de una Functional Generative Network (FGN): en lugar de inyectar un campo de ruido en la entrada o ejecutar un muestreador de difusión, el modelo extrae un único vector de ruido de 32 dimensiones por miembro del ensemble y lo utiliza para modular la escala y el offset de todas las capas de normalización. Una extracción produce un pronóstico autoconsistente, y un ensemble es simplemente varias extracciones, lo que en la práctica se reduce a la dimensión de batch.
+A diferencia de los modelos meteorológicos generativos basados en difusión, WeatherNext 2 es una Functional Generative Network (FGN): en lugar de inyectar un campo de ruido en la entrada o ejecutar un muestreador de difusión, el modelo extrae un único vector de ruido de 32 dimensiones por miembro del ensemble y lo usa para modular la escala y el desplazamiento de cada capa de normalización. Una extracción produce una predicción autoconsistente, y un ensemble son simplemente varias extracciones, que aquí se corresponden con la dimensión de lote.
 
-Los pesos corresponden a la variante `WeatherNext2_<2025_model1`, entrenada con datos hasta 2024 y ajustada finamente para inicialización desde análisis operativos ECMWF HRES. Es relevante ahora porque introduce un paradigma generativo distinto al de los modelos de difusión meteorológicos habituales (GraphCast, GenCast) y porque su arquitectura de red neuronal de grafos sobre malla icosaédrica con 40.962 nodos ofrece una alternativa eficiente en parámetros (215,4 M totales) para predicción operativa.
+El checkpoint publicado en este repositorio (kashif/weathernext2) corresponde a la variante WeatherNext2 con 183,8M de parámetros según la model card, aunque el recuento real de safetensors indica 215,4M de parámetros totales. Está entrenado con datos hasta 2024 y ajustado para inicialización desde análisis operativos ECMWF HRES. Es relevante porque ofrece predicción probabilística global de alta resolución con un coste computacional muy inferior al de los ensembles numéricos tradicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Graph Neural Network (Functional Generative Network, FGN) sobre malla icosaédrica de 40.962 nodos |
-| Parametros totales | 215.424.547 |
+| Arquitectura | Functional Generative Network (FGN) sobre grafo neuronal (graph-neural-network); no es un transformer de lenguaje |
+| Parametros totales | 215.424.547 (según safetensors); 183,8M según la model card |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de predicción meteorológica, no de lenguaje); ventana de 2 pasos temporales de 6 h como condición inicial |
+| Longitud de contexto | no disponible (no aplica; ventana temporal de 2 marcos de análisis HRES separados 6 horas) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo lingüístico) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | cc-by-4.0 |
-| Formato de pesos | safetensors |
-| Resolucion espacial | 0,25° (rejilla 721×1440) |
-| Paso temporal | 6 horas por pasada forward |
-| Niveles de presión | 13 |
-| Dimension de ruido latente | 32 |
-| Tamano del repositorio | 34,0 GB |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-WeatherNext 2 es una red neuronal de grafos (GNN) que opera sobre una malla icosaédrica de 40.962 nodos, lo que permite un procesamiento jerárquico multi-escala de la atmósfera global. La innovación principal es su naturaleza de Functional Generative Network: el ruido no se inyecta en la entrada ni se emplea un muestreador de difusión iterativo, sino que un vector de 32 dimensiones por miembro del ensemble modula la escala y el offset de todas las capas de normalización del modelo. Esto permite generar un ensemble completo en una sola pasada forward (el ensemble ocupa la dimensión de batch), reduciendo drásticamente el coste computacional frente a los métodos de difusión.
+WeatherNext 2 es una Functional Generative Network que opera sobre una malla de grafo con 40.962 nodos que cubre la rejilla global de 0,25° (721×1440 celdas). El modelo procesa dos marcos cronológicos de análisis HRES separados 6 horas como condición inicial y genera el estado atmosférico 6 horas después. La innovación central es el mecanismo generativo: cada miembro del ensemble recibe un vector de ruido de 32 dimensiones que modula la escala y el desplazamiento de todas las capas de normalización, en lugar de emplear difusión o inyección de ruido en la entrada. Esto permite generar ensembles de forma trivial, ya que cada miembro es simplemente una fila adicional del lote.
 
-El checkpoint distribuido corresponde a la variante `WeatherNext2_<2025_model1`, entrenada con datos hasta 2024 y ajustada finamente para inicialización desde análisis operativos ECMWF HRES. Existen cuatro checkpoints entrenados de forma independiente (model1 a model4) que pueden combinarse en un ensemble multi-modelo. El modelo predice campos normalizados; el `WeatherNext2FeatureExtractor` se encarga de la normalización, los forzamientos de reloj y la conversión de vuelta a unidades físicas. No se especifican en la información disponible el número exacto de tokens de entrenamiento ni la composición detallada del dataset, más allá de que se emplearon datos hasta 2024 y análisis HRES del ECMWF.
+El checkpoint corresponde al entrenamiento `model1` (de cuatro ejecuciones independientes: model1, model2, model3 y model4), entrenado con datos hasta 2024 y ajustado para inicialización desde análisis operativos ECMWF HRES. La model card no detalla el número exacto de tokens ni la composición completa del dataset de entrenamiento. El modelo predice campos normalizados y requiere el `WeatherNext2FeatureExtractor` para la normalización, los forzamientos de reloj y la conversión a unidades físicas. Requiere Transformers 5.26.0 o superior.
 
 ## Capacidades
 
-- Predicción meteorológica global a medio plazo con paso temporal de 6 horas y resolución de 0,25°.
+- Predicción meteorológica global a medio plazo con paso temporal de 6 horas sobre rejilla de 0,25°.
 - Predicción de 13 niveles de presión de temperatura, geopotencial, viento y humedad.
-- Predicción de campos de superficie, incluida temperatura a 2 m.
-- Predicción de precipitación.
-- Predicción de vientos a 100 m (requiere entradas de viento a 100 m, ausentes en los datasets de muestra publicados).
-- Diagnósticos de ciclones tropicales.
-- Generación de ensembles mediante ruido: `generate(num_members=8)` produce 8 miembros con pesos compartidos y ruido independiente.
-- Rollout autorregresivo multi-paso mediante `generate()` con `num_steps`, que avanza cada miembro con su propio estado predicho y muestrea ruido nuevo en cada paso de 6 horas.
-- Ensemble multi-modelo combinando los cuatro checkpoints independientes (model1 a model4).
-- Inicialización desde dos fotogramas cronológicos de análisis HRES separados 6 horas, con latitud ascendente, los niveles de presión del checkpoint y todos los campos de entrada configurados, incluidos los estáticos.
-- No soporta tool calling, agentes, razonamiento multi-step en sentido lingüístico ni capacidades multilingües: es un modelo específico de predicción meteorológica.
+- Predicción de campos de superficie, precipitación y vientos a 100 m.
+- Diagnósticos de ciclones tropicales (variante WeatherNextCyclones sin vientos a 100 m).
+- Generación de ensembles probabilísticos mediante ruido independiente por miembro (dimensión de lote).
+- Rollout autorregresivo multi-paso mediante `generate()`, con muestreo de ruido fresco en cada paso de 6 horas.
+- Ensembles multi-modelo combinando los cuatro checkpoints entrenados de forma independiente (model1 a model4).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Predicción operativa a medio plazo: el modelo genera pronósticos globales cada 6 horas con resolución de 0,25°, adecuado para centros meteorológicos que necesitan actualizaciones frecuentes con un coste computacional contenido gracias a su naturaleza de una sola pasada forward.
-- Generación de ensembles probabilísticos: con `num_members=8` o más, se obtiene un ensemble completo en una única pasada (el ensemble ocupa la dimensión de batch), lo que permite estimar incertidumbre en temperatura a 2 m, precipitación y vientos sin ejecutar un muestreador de difusión iterativo.
-- Predicción de ciclones tropicales: los diagnósticos de ciclones incluidos permiten monitorizar trayectorias e intensidad, y la variante WeatherNextCyclones está específicamente orientada a este fin.
-- Predicción de vientos para energía eólica: los campos de viento a 100 m permiten estimar producción eólica a escala global, aunque requieren entradas de viento a 100 m que no están en los datasets de muestra publicados.
-- Investigación climática y meteorológica: la arquitectura FGN y la posibilidad de combinar cuatro checkpoints independientes permiten estudiar la dispersión del ensemble y comparar con modelos de difusión como GenCast.
-- Rollouts de 5 días: con `num_steps=20` se generan pronósticos de 5 días avanzando cada miembro con su propio estado predicho, útil para evaluación de habilidad predictiva a medio plazo.
-- Integración en pipelines de investigación con Transformers: al estar implementado en la librería Transformers (rama pendiente de fusión), se integra con `from_pretrained`, `device_map="auto"` y el ecosistema de Hugging Face.
+- Predicción operativa a medio plazo: el modelo genera un pase de 6 horas sobre rejilla global de 0,25°, adecuado para producir pronósticos de temperatura, viento y precipitación con resolución suficiente para servicios meteorológicos regionales.
+- Generación de ensembles probabilísticos: con `generate(num_members=8)` se obtienen 8 predicciones autoconsistentes compartiendo pesos pero con ruido independiente, lo que permite estimar la incertidumbre del pronóstico a coste de una sola pasada por miembro.
+- Rollout de 5 días: con `num_steps=20` el modelo avanza el estado atmosférico 20 pasos de 6 horas, útil para pronósticos extendidos con muestreo de ruido en cada paso.
+- Diagnóstico de ciclones tropicales: la variante WeatherNextCyclones proporciona diagnósticos específicos de ciclones, adecuada para seguimiento de trayectorias e intensidad.
+- Investigación climática y meteorológica: la licencia CC-BY-4.0 y la integración en Transformers facilitan la reproducibilidad y la comparación con modelos numéricos como ECMWF HRES.
+- Ensembles multi-modelo: combinando model1 a model4 se agrupan las incertidumbres de ejecuciones independientes, útil para sistemas de predicción por conjuntos de mayor cobertura.
+- Evaluación de modelos generativos meteorológicos: la arquitectura FGN permite estudiar el efecto de la modulación de normalización por ruido frente a enfoques de difusión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 34,0 GB en safetensors, aunque el número de parámetros (215,4 M) sugiere que el grueso del tamaño corresponde a otros artefactos del repositorio (posiblemente múltiples checkpoints o datos auxiliares). Los pesos en sí, en fp32, ocuparían aproximadamente 0,86 GB; en fp16, unos 0,43 GB.
-- GPU recomendadas: no disponible en la información proporcionada. El ejemplo de la model card usa `device_map="auto"`, lo que permite repartir el modelo entre dispositivos disponibles.
-- Compatibilidad con GPU de consumo: no confirmada explícitamente, pero dado el número de parámetros (215,4 M) es plausible que quepa en GPU de consumo; no se dispone de confirmación en la información.
-- Opciones de despliegue: Transformers (rama `add-weathernext2` de kashif, pendiente de fusión en huggingface/transformers#47874), con `torch` y `accelerate`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el checkpoint tiene 215,4M de parámetros; en precisión nativa (probablemente fp32) ocuparía aproximadamente 0,86 GB de pesos, más las activaciones de la malla de 40.962 nodos y la rejilla de 721×1440. El tamaño del repo es de 34,0 GB, lo que sugiere pesos en fp32 junto con artefactos adicionales.
+- GPU recomendadas: una GPU consumer con 8-16 GB de VRAM debería ser suficiente para inferencia de un miembro; para ensembles de 8 miembros o rollouts largos se recomienda 24 GB o más (RTX 3090/4090, A100, H100).
+- Cabe en GPU consumer: sí, previsiblemente en RTX 3060 12 GB o superiores para un solo miembro; el tamaño del repo (34 GB) requiere espacio en disco suficiente.
+- Opciones de despliegue: transformers (>=5.26.0) con `WeatherNext2ForWeatherForecasting` y `WeatherNext2FeatureExtractor`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Desarrollador | Parametros | Resolucion | Enfoque generativo | Licencia |
+| Modelo | Parámetros | Resolución | Contexto temporal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WeatherNext 2 | Google DeepMind / Google Research | 215,4 M | 0,25° (721×1440) | FGN (modulación de normalización con ruido de 32 dim) | cc-by-4.0 |
-| WeatherNextCyclones | Google DeepMind / Google Research | 183,8 M | 0,25° (721×1440) | FGN | cc-by-4.0 (según repo) |
-| GenCast | Google DeepMind | no disponible en la información | no disponible | Difusión | no disponible en la información |
-| GraphCast | Google DeepMind | no disponible en la información | 0,25° | Determinista (GNN) | no disponible en la información |
+| WeatherNext 2 (este) | 215,4M (safetensors) | 0,25° (721×1440) | 2 marcos HRES a 6 h | cc-by-4.0 | Hugging Face (kashif/weathernext2) |
+| WeatherNextCyclones | 183,8M | 0,25° (721×1440) | 2 marcos HRES a 6 h | no disponible | Hugging Face (weathernext-community/weathernext-cyclones) |
+| WeatherNext2 (original) | 183,8M | 0,25° (721×1440) | 2 marcos HRES a 6 h | no disponible | Hugging Face (weathernext-community/weathernext2) |
 
-Nota: los datos de GenCast y GraphCast no proceden de la información proporcionada y se incluyen solo como referencia de categoría; no se dispone de sus especificaciones exactas en este contexto.
+No se dispone de datos de benchmarks comparativos con modelos numéricos como ECMWF HRES ni con otros modelos generativos meteorológicos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El soporte de WeatherNext 2 no está en una versión publicada de Transformers; requiere instalar la rama `add-weathernext2` desde el repositorio de kashif hasta que se fusione huggingface/transformers#47874, lo que implica riesgo de cambios en la API.
-- El checkpoint requiere entradas de viento a 100 m que están ausentes en los datasets de muestra publicados, lo que complica la reproducción directa del ejemplo.
-- El modelo predice campos normalizados; es imprescindible usar `WeatherNext2FeatureExtractor` para normalización, forzamientos de reloj y conversión a unidades físicas. Un uso incorrecto produce resultados sin sentido físico.
+- El modelo predice campos normalizados; es imprescindible usar `WeatherNext2FeatureExtractor` para normalización, forzamientos de reloj y conversión a unidades físicas.
+- Requiere dos marcos cronológicos de análisis HRES separados 6 horas con latitud ascendente, los niveles de presión del checkpoint y todos los campos de entrada configurados, incluidos campos estáticos.
+- Este checkpoint requiere entradas de viento a 100 m, que no están presentes en los conjuntos de datos de muestra publicados.
 - El ruido lo muestrea el procesador, no el forward del modelo; no debe pasarse un segundo argumento `noise` ni repetir la máscara de atención sobre los miembros del ensemble.
-- En `generate()`, `seconds_since_epoch` debe ser el tiempo válido del primer pronóstico, no el del último fotograma de condicionamiento; confundirlos produce rollouts incorrectos.
-- La inicialización requiere dos fotogramas cronológicos de análisis HRES separados 6 horas, con latitud ascendente, los niveles de presión del checkpoint y todos los campos configurados, incluidos los estáticos.
-- No se dispone de información sobre sesgos conocidos, riesgo de alucinación (no aplica en sentido lingüístico, pero sí riesgo de pronósticos erróneos), ni restricciones adicionales de la licencia cc-by-4.0 más allá de la atribución.
-- Los pesos corresponden a datos hasta 2024; el rendimiento en regímenes climáticos posteriores o eventos extremos no documentados no está garantizado.
-- No se han publicado benchmarks en la información disponible, por lo que no es posible evaluar su habilidad predictiva frente a alternativas con datos objetivos.
+- En `generate()`, `seconds_since_epoch` es el tiempo válido del primer pronóstico, no el del último marco de condicionamiento.
+- Para múltiples condiciones iniciales, el miembro m de la condición i es la fila i * num_members + m.
+- No es un modelo de lenguaje: no soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- No se han publicado datos de sesgos, riesgo de alucinación ni limitaciones idiomáticas en la información disponible.
+- La licencia CC-BY-4.0 permite uso comercial con atribución, pero debe verificarse el cumplimiento de los términos de los datos HRES de ECMWF empleados en la inicialización.
+- El recuento de parámetros difiere entre la model card (183,8M) y los safetensors (215,4M); conviene verificar la variante exacta antes de producción.
+- El tamaño del repo (34,0 GB) implica requisitos de almacenamiento y transferencia considerables.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kashif/weathernext2
-- Variante WeatherNextCyclones: https://huggingface.co/kashif/weathernext-cyclones
-- Checkpoint model2: https://huggingface.co/kashif/weathernext2-model2
-- Checkpoint model3: https://huggingface.co/kashif/weathernext2-model3
-- Checkpoint model4: https://huggingface.co/kashif/weathernext2-model4
-- Pull request de Transformers: https://github.com/huggingface/transformers/pull/47874
-- Rama de Transformers con soporte: https://github.com/kashif/transformers.git@add-weathernext2
-- Documentación del modelo en la rama: https://github.com/kashif/transformers/blob/add-weathernext2/docs/source/en/model_doc/weathernext2.md
+- Hugging Face: https://huggingface.co/kashif/weathernext2
+- WeatherNext2 original: https://huggingface.co/weathernext-community/weathernext2
+- WeatherNextCyclones: https://huggingface.co/weathernext-community/weathernext-cyclones
+- WeatherNext2 model2: https://huggingface.co/weathernext-community/weathernext2-model2
+- WeatherNext2 model3: https://huggingface.co/weathernext-community/weathernext2-model3
+- WeatherNext2 model4: https://huggingface.co/weathernext-community/weathernext2-model4
 - Demo oficial: https://github.com/google-deepmind/weathernext/blob/main/docs/weathernext2/wn2_demo.ipynb
-- Repositorio oficial de Google DeepMind: https://github.com/google-deepmind/weathernext
-- Paper (arXiv:2506.10772): https://arxiv.org/abs/2506.10772
+- Documentación del modelo en Transformers: https://huggingface.co/docs/transformers/main/en/model_doc/weathernext2
+- Paper: https://arxiv.org/abs/2506.10772

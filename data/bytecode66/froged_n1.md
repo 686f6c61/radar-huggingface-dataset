@@ -2,107 +2,89 @@
 
 ## Resumen
 
-Froged_N1 es un ajuste fino (fine-tuning) del modelo base Qwen2.5-0.5B-Instruct, publicado por el usuario bytecode66 en Hugging Face. El modelo está orientado a tareas de ingeniería de software y operaciones: desarrollo de API (REST, FastAPI, Flask, Express, GraphQL, gRPC), programación en Python, JavaScript, TypeScript, SQL, administración de servidores Linux, contenedores y orquestación (Docker, Kubernetes), CI/CD, monitorización, bases de datos y seguridad defensiva. Incluye también contenido de seguridad ofensiva limitado explícitamente a entornos de laboratorio o pentests con autorización por escrito.
+Froged_N1 es un modelo de lenguaje de tipo transformer decoder-only derivado de Qwen2.5-0.5B-Instruct mediante fine-tuning QLoRA, publicado por el usuario bytecode66 bajo el identificador `bytecode66/Froged_N1`. El repositorio no es solo un conjunto de pesos: empaqueta un "NeuroN Engine" orientado a privacidad, con un fichero `privacy.json` como fuente unica de reglas, un dataset sanitizado de 1.000 ejemplos (900 de entrenamiento y 100 de validacion), scripts de validacion, construccion de dataset, entrenamiento y fusion de adaptadores, y utilidades de RAG.
 
-El modelo se distribuye principalmente en formato GGUF (aproximadamente 491 MB según la model card), lo que lo hace apto para inferencia en CPU o en GPU de gama baja mediante llama.cpp u Ollama. El repositorio tiene un tamaño total de 28,3 GB, lo que sugiere que incluye artefactos adicionales más allá de los pesos del modelo, presumiblemente el índice de recuperación (RAG) en SQLite FTS5 de unos 474 MB con 109.817 fragmentos de documentación oficial, y posiblemente corpus o scripts auxiliares.
+El modelo resuelve un problema acotado: servir como base conversacional para un pipeline de datos con guardrails de privacidad centralizados, de modo que chat, dataset, entrenamiento y RAG lean las mismas reglas desde un unico punto. Por su tamano (630.167.424 parametros) y su contexto heredado de Qwen2.5, esta pensado para despliegues ligeros, entornos con recursos limitados y escenarios donde la trazabilidad de las reglas de privacidad importa mas que el rendimiento bruto.
 
-La relevancia del modelo es limitada pero concreta: se trata de un modelo muy pequeño (630 millones de parámetros) especializado en dominios técnicos de DevOps y seguridad, con licencia no declarada y un volumen de descargas muy bajo (30 descargas, 0 likes en el momento de la consulta), lo que indica que no ha sido validado por la comunidad. Su utilidad principal es como base para experimentación con QLoRA y para despliegues ligeros con recuperación aumentada (RAG) sobre documentación técnica.
+Es relevante ahora como ejemplo de publicacion de "modelo + tooling" en Hugging Face: el autor no solo sube pesos, sino todo el flujo reproducible de QLoRA y un conjunto de artefactos de configuracion. Conviene tratarlo con cautela, ya que la model card esta mayoritariamente en indonesio, no documenta benchmarks ni idiomas soportados, y el propio autor advierte de que el indice RAG de 109.817 fragmentos referenciado no se incluye.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de Qwen2.5-0.5B-Instruct) |
+| Arquitectura | Transformer decoder-only (derivado de Qwen2.5-0.5B-Instruct, fine-tuning QLoRA) |
 | Parametros totales | 630.167.424 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el modelo base Qwen2.5-0.5B-Instruct soporta 32.768 tokens, pero no se confirma para este ajuste) |
-| Tipos de cuantizacion | GGUF; la model card menciona Q4_K_M y F16 en el pipeline de conversión |
-| Idiomas soportados | No disponible (la model card está redactada en indonesio; no se declaran idiomas del modelo) |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (modelo de inferencia de ~491 MB); el repositorio incluye además el índice RAG SQLite FTS5 |
-| Tamano del repositorio | 28,3 GB |
-| Dataset de entrenamiento | 1.000 ejemplos únicos (900 train / 100 validación), según la model card |
-| Metodo de ajuste | QLoRA sobre Qwen/Qwen2.5-0.5B-Instruct, 3 épocas configuradas |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada de la base Qwen2.5, sin confirmar en la model card) |
+| Tipos de cuantizacion | no disponible (el repo incluye tag `gguf`, pero no se detallan variantes) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers) y tag `gguf` en el repo |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-0.5B-Instruct, un transformer decoder-only de 0,5 mil millones de parámetros con atención causal estándar. Sobre esa base se aplica un ajuste QLoRA (cuantización de 4 bits del modelo base más adaptadores de bajo rango entrenables) según el script `train_qlora.py` descrito en la model card. La configuración indicada es de 3 épocas sobre 900 ejemplos de entrenamiento y 100 de validación, con evaluación sobre el conjunto de validación.
+La arquitectura es la de Qwen2.5-0.5B-Instruct: un transformer decoder-only con atencion causal estandar, sin mezcla de expertos ni mecanismos hibridos. El autor aplica fine-tuning QLoRA sobre esa base con un dataset propio de 900 ejemplos de entrenamiento y 100 de evaluacion, generado a partir de un corpus fuente filtrado por `privacy.json`. El flujo documentado incluye `validate_dataset.py` (comprobacion de JSON, duplicados y terminos bloqueados), `build_full_dataset.py` (construccion y filtrado), `train_qlora.py` (entrenamiento con una epoca) y `merge_lora.py` (fusion del adaptador en el modelo base).
 
-El dataset cubre un espectro amplio de temas técnicos: APIs REST con FastAPI, Flask, Express, GraphQL y gRPC; autenticación OAuth; webhooks; paginación; colas; testing; lenguajes Python, JavaScript, TypeScript, HTML, CSS y SQL; depuración; Git; Docker; Linux, SSH, systemd y Nginx; DNS y TLS; bases de datos; CI/CD; cloud; Kubernetes; monitorización; copias de seguridad; modelado de amenazas; pentesting autorizado; detección; informes y retest. La seguridad ofensiva se restringe explícitamente a objetivos de laboratorio o con autorización escrita, y el dataset excluye robo de credenciales, malware, persistencia, bypass de acceso y extracción de datos.
-
-Un punto crítico: la propia model card reconoce que el entrenamiento final no se ejecutó en el entorno del autor por falta de GPU NVIDIA, y que el pipeline está preparado pero no validado de extremo a extremo. Esto implica que el modelo publicado podría no reflejar un ajuste efectivo, o reflejar solo una parte del proceso. Adicionalmente, el repositorio incluye un índice RAG independiente (SQLite FTS5, ~474 MB, 109.817 fragmentos de documentación de FastAPI, Docker, Kubernetes, OWASP WSTG, OWASP Cheat Sheets, MDN, Node.js, Nginx y Terraform) que se consulta en tiempo de inferencia mediante un recuperador; el modelo y el índice son componentes separados.
+No se documentan el numero total de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF, DPO u otra fase de alineamiento posterior. Tampoco se detallan innovaciones tecnicas como decodificacion especulativa o atencion lineal. La innovacion declarada es de proceso, no de arquitectura: centralizar las reglas de privacidad en un unico fichero `privacy.json` en modo publico `STRICT`, consumido por los componentes de chat, dataset, training y RAG, con `features/features.json` deliberadamente vacio para evitar duplicar la logica de privacidad.
 
 ## Capacidades
 
-- Generación de texto conversacional en el dominio técnico de desarrollo de software y operaciones.
-- Asistencia en programación: Python, JavaScript, TypeScript, HTML, CSS y SQL, con ejemplos de depuración y testing.
-- Desarrollo y documentación de APIs: REST, FastAPI, Flask, Express, GraphQL y gRPC; autenticación OAuth; webhooks; paginación; colas.
-- Operaciones de sistemas: Linux, SSH, systemd, Nginx, DNS, TLS, Docker, Kubernetes, CI/CD, monitorización y copias de seguridad.
-- Seguridad defensiva: modelado de amenazas, detección, informes y retest.
-- Seguridad ofensiva acotada a laboratorio o pentest con autorización escrita (sin persistencia, malware, robo de credenciales ni bypass de acceso).
-- Integración con recuperación aumentada (RAG) mediante el índice SQLite FTS5 incluido, consultable con `query.py`.
-- Soporte de tool calling / function calling: no disponible (no se declara en la información proporcionada).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no se declara).
-- Capacidades multilingües: no disponible (no se declaran idiomas).
-- Modo thinking, visión o audio: no disponible (no se declaran).
+- Generacion de texto conversacional multi-turno, heredada de la base Qwen2.5-0.5B-Instruct.
+- Razonamiento basico y respuesta a instrucciones, limitado por el tamano de 0,5B parametros.
+- Generacion de codigo y matematicas sencillas, sin garantias de robustez en tareas complejas.
+- Soporte de tool calling / function calling: no documentado en la model card; probablemente heredado de la base, pero no confirmado.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: no documentadas; la model card esta en indonesio, pero no se declaran idiomas soportados.
+- Capacidades especiales: no se declaran modos de pensamiento, vision ni audio.
+- Integracion con un pipeline RAG con filtrado de resultados por `privacy.json` (codigo de consulta incluido, indice no incluido).
 
 ## Casos de uso
 
-- Asistente de documentación técnica con RAG: el modelo puede combinarse con el índice FTS5 incluido para responder consultas sobre FastAPI, Docker, Kubernetes, Nginx o Terraform, recuperando fragmentos relevantes y generando respuestas contextualizadas. Es adecuado porque el índice ya está empaquetado y el modelo es lo bastante pequeño para ejecutarse junto al recuperador en el mismo host.
-- Soporte a desarrolladores en tareas de API: generación de esqueletos de endpoints REST con FastAPI o Express, ejemplos de autenticación OAuth y esquemas de paginación, aprovechando el corpus de entrenamiento centrado en estos temas.
-- Automatización de tareas de administración Linux: generación de comandos de systemd, configuración de Nginx o scripts de copia de seguridad, con la ventaja de que el modelo cabe en CPU y puede desplegarse en el propio servidor administrado.
-- Asistencia en pipelines CI/CD: redacción de ficheros de configuración y scripts de despliegue para Docker y Kubernetes, como borrador sujeto a revisión humana antes de aplicarse en producción.
-- Formación y concienciación en seguridad: generación de escenarios de modelado de amenazas y explicaciones de detección sobre entornos de laboratorio, dado el sesgo explícito del dataset hacia seguridad defensiva y pentesting autorizado.
-- Base para experimentación con QLoRA: al ser un ajuste de 0,5B con scripts de entrenamiento, validación, merge y conversión a GGUF incluidos, sirve como plantilla reproducible para que otros equipos adapten el pipeline a sus propios dominios.
-- Despliegue en entornos con recursos limitados: al distribuirse en GGUF de ~491 MB, puede ejecutarse en máquinas sin GPU mediante llama.cpp u Ollama, útil para prototipos o herramientas internas de baja concurrencia.
+- Asistente conversacional con guardrails de privacidad: el modelo se usaria como capa de respuesta en un chat cuyo filtrado de entradas y salidas se delega en `privacy.json`, garantizando que las reglas no se dupliquen entre componentes.
+- Prototipado rapido de pipelines QLoRA: los scripts `train_qlora.py` y `merge_lora.py` permiten reproducir el fine-tuning sobre una GPU NVIDIA con CUDA en una sola epoca, util para validar flujos antes de escalar a modelos mayores.
+- Generacion aumentada por recuperacion (RAG) con filtrado estricto: el codigo de consulta incluido en `rag/` filtra los resultados contra `privacy.json`, adecuado para bases documentales donde ciertos terminos no deben aparecer en la respuesta.
+- Despliegue en entornos con recursos limitados: con 630 millones de parametros, el modelo cabe en GPUs de consumo y en CPU con cuantizacion, lo que permite ejecutarlo en estaciones de trabajo sin aceleradores dedicados.
+- Validacion y curado de datasets: `validate_dataset.py` y `build_full_dataset.py` sirven para auditar JSONL, detectar duplicados y bloquear terminos antes de incorporar datos a un entrenamiento.
+- Base para experimentos academicos de privacidad en LLM: el diseno de fuente unica de reglas facilita estudiar como se propaga el filtrado a traves de chat, dataset, training y RAG en un sistema pequeno y reproducible.
+- Chatbot de soporte interno con contexto acotado: para preguntas frecuentes y flujos guiados donde la latencia y el coste importan mas que la profundidad de razonamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; por el tamaño del modelo (630M parámetros) y el GGUF de ~491 MB, una cuantización Q4_K_M requiere del orden de 0,5-1 GB de memoria, y F16 alrededor de 1,3 GB (estimación basada en el tamaño de parámetros, no confirmada por el autor).
-- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, cualquier GPU consumer con al menos 2-4 GB de VRAM libre debería poder alojarlo en cuantización Q4_K_M; no se confirma compatibilidad con modelos concretos.
-- Cabe en GPU consumer: previsiblemente sí en la mayoría de GPU modernas con 4 GB o más de VRAM, aunque no está verificado por el autor.
-- Opciones de despliegue: llama.cpp y Ollama son las vías naturales dado el formato GGUF; la model card menciona `llama.cpp/convert_hf_to_gguf.py` y `llama-quantize`. No se mencionan vLLM ni TGI.
-- Latencia y throughput: no disponibles.
-- Requisitos de entrenamiento: la model card indica GPU NVIDIA con CUDA; para QLoRA sobre 0,5B con batches pequeños se recomienda ajustar `per_device_train_batch_size` y `max_seq_length` en función de la VRAM disponible.
+- VRAM estimada para inferencia en FP16: aproximadamente 1,3 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, entre 2 y 3 GB.
+- VRAM estimada en cuantizacion de 8 bits: en torno a 0,7 GB para pesos; en 4 bits, alrededor de 0,4 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para FP16; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son sobredimensionadas para este tamano y permitiran lotes grandes o mayor throughput.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 4 GB o mas; tambien en CPU con cuantizacion.
+- Opciones de despliegue: transformers (libreria declarada), llama.cpp y Ollama si se generan pesos GGUF (el repo incluye el tag `gguf`, pero no se detallan las variantes), vLLM y TGI para servir en GPU.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano, se espera baja latencia en GPU de consumo, pero no hay cifras publicadas.
+- Entrenamiento: el autor indica que el fine-tuning QLoRA requiere GPU NVIDIA con CUDA para ser practico.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Froged_N1 (bytecode66) | 630M | No disponible | No disponible | GGUF | Ajuste QLoRA de Qwen2.5-0.5B-Instruct especializado en DevOps y seguridad; sin benchmarks publicados |
-| Qwen2.5-0.5B-Instruct (Alibaba) | 0,5B | 32.768 tokens | Apache 2.0 (según la ficha pública de Qwen) | Safetensors, GGUF | Modelo base generalista; licencia permisiva y ampliamente validado por la comunidad |
-| Qwen2.5-Coder-0.5B-Instruct (Alibaba) | 0,5B | 32.768 tokens | Apache 2.0 (según la ficha pública de Qwen) | Safetensors, GGUF | Variante orientada a código del mismo tamaño; alternativa directa para tareas de programación |
-| SmolLM2-360M-Instruct (Hugging Face) | 360M | 8.192 tokens | Apache 2.0 | Safetensors, GGUF | Modelo pequeño generalista; menor tamaño y contexto más corto |
+| Froged_N1 | 630.167.424 | no disponible | Apache 2.0 | Hugging Face (250 descargas, 1 like) | Fine-tuning QLoRA de Qwen2.5-0.5B-Instruct con tooling de privacidad |
+| Qwen2.5-0.5B-Instruct | 0,49B aprox. | 32.768 tokens (segun documentacion de Qwen) | Apache 2.0 | Hugging Face, ampliamente distribuido | Modelo base; Froged_N1 hereda su arquitectura |
+| Qwen2.5-1.5B-Instruct | 1,5B aprox. | 32.768 tokens (segun documentacion de Qwen) | Apache 2.0 | Hugging Face | Alternativa de mayor capacidad dentro de la misma familia |
+| SmolLM2-360M-Instruct | 360M aprox. | 8.192 tokens (segun documentacion de Hugging Face) | Apache 2.0 | Hugging Face | Alternativa de tamano comparable orientada a dispositivos |
 
-La comparación se basa en datos públicos de los modelos alternativos; los datos de Froged_N1 sobre contexto y licencia no están disponibles, lo que impide una comparación completa en esos ejes.
+Los datos de contexto y parametros de los modelos comparables provienen de su documentacion publica; los de Froged_N1 no estan confirmados en la model card. No hay benchmarks publicados de Froged_N1 que permitan comparar rendimiento de forma cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El autor reconoce que el entrenamiento final no se ejecutó en su entorno por falta de GPU NVIDIA; el modelo publicado podría no incorporar el ajuste completo o no haber sido validado de extremo a extremo.
-- No se declara licencia, lo que impide determinar si el uso comercial está permitido; debe contactarse con el autor o asumirse riesgo legal.
-- No se declaran idiomas soportados; la model card está en indonesio, pero el dataset mezcla contenido técnico en varios idiomas sin especificar proporciones.
-- No hay benchmarks publicados ni validación independiente; el volumen de descargas (30) y likes (0) indica ausencia de adopción comunitaria.
-- Riesgo de alucinación elevado en un modelo de 0,5B ajustado con solo 1.000 ejemplos; las respuestas técnicas deben revisarse antes de usarse en producción.
-- El contenido de seguridad ofensiva está acotado por el autor a laboratorio o autorización escrita, pero un modelo pequeño puede generar instrucciones imprecisas o fuera de alcance; no debe confiarse en él para decisiones de seguridad.
-- El repositorio de 28,3 GB incluye artefactos (RAG, corpus, scripts) que no forman parte del modelo; conviene revisar qué se descarga antes de consumir espacio.
-- El índice RAG y el modelo son componentes separados; el modelo por sí solo no incorpora el conocimiento de la base documental.
-- No se declara soporte de tool calling ni de razonamiento multi-paso, lo que limita su uso en pipelines de agentes.
+- No se documentan sesgos conocidos; al derivar de Qwen2.5-0.5B-Instruct, hereda los sesgos de su base y de los 900 ejemplos de fine-tuning, cuya composicion no se detalla.
+- Riesgo de alucinacion elevado por el tamano reducido (0,5B) y por un entrenamiento de una sola epoca sobre un dataset pequeno.
+- Longitud de contexto e idiomas soportados no estan declarados; no se debe asumir el contexto nativo de Qwen2.5 sin verificacion empirica.
+- La model card esta mayoritariamente en indonesio y no incluye informacion de evaluacion, lo que dificulta la validacion previa a produccion.
+- El indice RAG SQLite de 109.817 fragmentos referenciado no se incluye en el repo; el codigo de consulta existe, pero sin corpus no es funcional de serie.
+- La licencia Apache 2.0 permite uso comercial, pero el autor advierte de que solo se usen datos y objetivos propios o explicitamente autorizados; la responsabilidad sobre el cumplimiento de privacidad recae en el usuario.
+- El repo ocupa 29 GB, desproporcionado para un modelo de 630M parametros, lo que sugiere artefactos adicionales no documentados; conviene revisar el contenido antes de descargarlo completo.
+- No hay garantias de soporte, mantenimiento ni actualizaciones; el numero de descargas (250) y likes (1) indica una adopcion muy baja.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bytecode66/Froged_N1
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Repositorio llama.cpp (conversión y cuantización): https://github.com/ggerganov/llama.cpp
-- Documentación de FastAPI: https://fastapi.tiangolo.com/
-- Documentación de Docker: https://docs.docker.com/
-- Documentación de Kubernetes: https://kubernetes.io/docs/
-- OWASP Web Security Testing Guide: https://owasp.org/www-project-web-security-testing-guide/
-- OWASP Cheat Sheet Series: https://cheatsheetseries.owasp.org/
-- MDN Web Docs: https://developer.mozilla.org/
-- Documentación de Node.js: https://nodejs.org/docs/
-- Documentación de Nginx: https://nginx.org/en/docs/
-- Documentación de Terraform: https://developer.hashicorp.com/terraform/docs
+- Modelo base referenciado: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct

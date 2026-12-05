@@ -2,86 +2,97 @@
 
 ## Resumen
 
-LingSante-3.1-flash-EXL3-SAGE-1.51bpw es una cuantización EXL3 del modelo LingSante-3.1-flash, publicado por el usuario vcruz305 en Hugging Face. Se trata de una versión comprimida a 1,51 bits por peso (bpw) mediante el formato EXL3 de ExLlamaV3, pensada para reducir drásticamente el espacio en VRAM de un modelo de aproximadamente 57.700 millones de parámetros. El modelo base, LingSante-3.1-flash, lo desarrolla inclusionAI y pertenece a la familia Ling, con arquitectura híbrida de mezcla de expertos (MoE) orientada al ámbito médico según las etiquetas del repositorio.
+LingSante-3.1-flash-EXL3-SAGE-1.51bpw es una cuantización de precisión mixta del modelo inclusionAI/LingSante-3.1-flash, un Mixture-of-Experts (MoE) orientado a razonamiento médico complejo, comunicación sanitaria profesional e investigación basada en evidencia. El pack lo publica el usuario vcruz305 mediante SAGE, un método de cuantización mixta propio para el formato REXL3 cuyo algoritmo no está publicado. El resultado es un checkpoint de 57.685.896.000 parámetros almacenados a 1,51 bits por peso, pensado para caber en un único dispositivo de memoria unificada de clase 128 GB.
 
-La relevancia de esta ficha no reside en el modelo original, sino en la cuantización extrema: 1,51 bpw es un nivel agresivo que permite cargar un MoE de gran tamaño en hardware de gama alta para consumidor, a costa de una pérdida de calidad que debe evaluarse caso por caso. El repositorio ocupa 115,5 GB, lo que indica que los pesos se distribuyen en múltiples ficheros safetensors y que la cuantización no reduce el tamaño tanto como cabría esperar de 1,51 bpw, presumiblemente por los expertos y capas no cuantizadas al mismo nivel.
+El modelo base, desarrollado por inclusionAI, declara 560.000 millones de parámetros totales con 25.000 millones activos por token y una ventana de contexto de 1 millón de tokens. Se construye sobre Ling-3.1-flash y combina preentrenamiento médico mixto nativo, mid-training, ajuste supervisado, aprendizaje por refuerzo específico de tarea y destilación on-policy multi-profesor. La relevancia de este pack concreto es práctica: permite ejecutar localmente un MoE médico de gran tamaño con una huella GPU de 106,25 GiB, dejando espacio para la caché KV Gated MLA de contexto completo y los estados recurrentes KDA de 63 capas.
 
-Cabe señalar que el acceso al repositorio está restringido (gated) y que el número de descargas y likes es cero en la fecha de consulta, lo que sugiere una publicación muy reciente y sin validación comunitaria. La licencia declarada es MIT, heredada del modelo base, pero conviene verificar las condiciones del modelo original antes de un uso comercial.
+La ficha describe tanto el pack cuantizado como el modelo fuente, ya que las capacidades, benchmarks y advertencias proceden del checkpoint original sin cuantizar. Cualquier evaluación de rendimiento debe interpretarse con la pérdida de fidelidad introducida por la cuantización: 88,68 % de acuerdo top-1 y KLD media de 0,1662 frente a la referencia en float64.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE (etiqueta `bailing_hybrid`), código personalizado (`custom_code`) |
-| Parametros totales | 57.685.896.000 (≈57,7 mil millones) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 a 1,51 bpw (ExLlamaV3); otros formatos no disponibles |
+| Arquitectura | MoE híbrida (attention Gated MLA + KDA recurrente), tag `bailing_hybrid` |
+| Parametros totales | 560.000 millones (modelo base); 57.685.896.000 almacenados en el pack cuantizado |
+| Parametros activos | 25.000 millones por token |
+| Longitud de contexto | 1.000.000 tokens (262K declarados en el pack para caché KV) |
+| Tipos de cuantizacion | REXL3, perfil SAGE de 1,51 bpw (precisión mixta) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors con EXL3 (librería `exllamav3`) |
+| Formato de pesos | safetensors (REXL3), 24 shards + `model.safetensors.index.json`; librería exllamav3 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base LingSante-3.1-flash se etiqueta como `bailing_hybrid`, lo que apunta a una arquitectura híbrida que combina atención transformer con componentes de mezcla de expertos; la etiqueta `moe` confirma la presencia de expertos. Sin embargo, la información disponible no detalla el número de expertos, la proporción de parámetros activos por token ni la composición exacta de las capas híbridas. Tampoco se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF, DPO o ajuste específico para dominio médico, más allá de la etiqueta `medical`.
+El modelo base es un transformer MoE con 560.000 millones de parámetros totales y 25.000 millones activos por token. La arquitectura combina atención Gated MLA (Multi-head Latent Attention) con capas KDA (Kimi Delta Attention) de tipo recurrente, lo que da lugar a una topología híbrida identificada en los tags como `bailing_hybrid`. El pack incluye la capa MTP `NextN` en `model.layers.72`, lo que habilita decodificación especulativa multi-token. El entrenamiento del modelo fuente se organiza en cinco fases: preentrenamiento médico mixto nativo, mid-training, ajuste supervisado, aprendizaje por refuerzo específico de tarea y destilación on-policy multi-profesor, con marcos dedicados de alineación evidencia-razonamiento, tareas médicas de horizonte largo y comportamiento profesional sanitario.
 
-La innovación técnica de esta publicación es la cuantización EXL3 a 1,51 bpw mediante ExLlamaV3. EXL3 es un formato de cuantización de pesos por bloques que busca maximizar la compresión manteniendo la fidelidad numérica; a 1,51 bpw se sitúa en el extremo bajo del rango habitual (2–4 bpw), lo que implica una degradación esperada de la calidad de generación que no está documentada en la ficha del repositorio. No se han publicado detalles sobre el proceso de calibración, el dataset usado para la cuantización ni las métricas de perplexity resultantes.
+El pack cuantizado aplica SAGE, un método de precisión mixta para REXL3 no publicado, que reduce los pesos a 1,51 bits por peso. La fidelidad se midió con comparación teacher-forced sobre vocabulario completo (157.184 tokens) en float64 contra el checkpoint original, sobre una partición independiente de 15.680 predicciones de turno de asistente: 88,68 % de acuerdo top-1 y KLD media de 0,1662. El repo ocupa 115,37 GB en disco y 106,25 GiB residentes en GPU.
 
 ## Capacidades
 
-- Generación de texto conversacional, según la pipeline declarada (`text-generation` y etiqueta `conversational`).
-- Orientación al dominio médico, indicada por la etiqueta `medical` del repositorio.
-- Arquitectura MoE con capacidad de activar subconjuntos de expertos por token (número de expertos y patrón de activación no disponibles).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; el campo de idiomas está vacío.
-- Modos especiales (thinking, visión, audio): no disponible en la información proporcionada.
+- Razonamiento médico complejo: identificación de factores clave en decisiones clínicas, validación de evidencia de soporte y resolución de conflictos entre fuentes.
+- Tareas médicas de horizonte largo: ejecución de flujos de trabajo multi-etapa con coordinación de herramientas y replanificación ante información nueva.
+- Comportamiento profesional sanitario: respuestas contextualizadas, profesionales y accionables ante información incompleta o contexto cambiante.
+- Investigación profunda basada en evidencia (deep research) sobre documentación clínica y científica.
+- Generación de texto conversacional multi-turno con ventana de 1 millón de tokens.
+- Soporte de tool calling y function calling dentro de entornos interactivos de tareas médicas.
+- Razonamiento multi-paso y uso de agentes en escenarios clínicos estructurados.
+- Decodificación especulativa mediante capa MTP NextN incluida en el pack.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue de un modelo médico de gran tamaño en una GPU de consumo: gracias a la cuantización a 1,51 bpw, un MoE de 57,7 mil millones de parámetros puede intentar cargarse en tarjetas con 24–48 GB de VRAM, algo inviable con pesos en FP16 (que requerirían más de 115 GB). Adecuado para prototipos y entornos de investigación con hardware limitado.
-- Asistencia a la redacción de informes clínicos: el modelo, etiquetado como médico, puede emplearse para generar borradores de resúmenes de historiales o notas de evolución, siempre con revisión humana obligatoria dada la cuantización agresiva.
-- Experimentación con ExLlamaV3: útil como banco de pruebas para evaluar el rendimiento de EXL3 a 1,51 bpw en arquitecturas MoE híbridas, comparando latencia y calidad frente a cuantizaciones a 3–4 bpw.
-- Preguntas y respuestas sobre literatura médica: el modelo puede responder consultas de dominio acotado en un pipeline RAG, donde el contexto se inyecta externamente y el modelo se limita a sintetizar la respuesta.
-- Investigación sobre degradación por cuantización: permite estudiar cómo afecta la compresión extrema a la coherencia y a la fidelidad factual en modelos de gran tamaño, un tema relevante para la comunidad de eficiencia de inferencia.
-- Entornos educativos y demos offline: al poder ejecutarse en una sola GPU de gama alta para consumidor, facilita demostraciones locales de un modelo médico sin depender de infraestructura en la nube.
+- Triaje clínico asistido: el modelo puede procesar historiales completos de pacientes con múltiples episodios dentro de su ventana de 1 millón de tokens y generar una evaluación estructurada de prioridad, apoyándose en su entrenamiento en razonamiento evidencia-razonamiento.
+- Revisión de literatura médica: con contexto largo puede ingerir decenas de artículos y guías clínicas en una sola pasada y producir síntesis con trazabilidad de fuentes, adecuado por su especialización en deep research basado en evidencia.
+- Soporte a codificación clínica: extracción de diagnósticos, procedimientos y justificaciones a partir de notas médicas, usando tool calling para consultar catálogos CIE y validar la codificación resultante.
+- Automatización de flujos administrativos sanitarios: gestión de autorizaciones, derivaciones y verificaciones multi-etapa mediante agentes que coordinan herramientas y actualizan el plan ante nueva información.
+- Formación médica y simulación: generación de casos clínicos, preguntas de razonamiento y explicaciones paso a paso, aprovechando la alineación de comportamiento profesional.
+- Asistente de investigación clínica: análisis de protocolos, criterios de elegibilidad y datos de seguimiento en contextos extensos, con verificación cruzada de evidencia entre documentos.
+- Despliegue local en hardware de memoria unificada: el perfil de 1,51 bpw y 106,25 GiB residentes permite ejecutar el modelo en una única máquina de clase 128 GB sin infraestructura multi-GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye métricas de MMLU, HumanEval, GSM8K ni evaluaciones específicas de dominio médico, ni comparaciones con el modelo base sin cuantizar.
+No se han publicado resultados de benchmarks en la información disponible. La model card del modelo fuente incluye una imagen de resumen de benchmarks sin cifras textuales, y el pack cuantizado solo reporta métricas de fidelidad frente al original:
+
+| Metrica | Valor |
+|---|---:|
+| Acuerdo top-1 (teacher-forced, vocab completo) | 88,68 % |
+| KLD media (float64) | 0,1662 |
+| Predicciones evaluadas | 15.680 turnos de asistente |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 115,5 GB en disco; con EXL3 a 1,51 bpw, la carga en VRAM depende de cuántas capas y expertos se cuantizan realmente a ese nivel. Como referencia, una cuantización completa a 1,51 bpw de 57,7 mil millones de parámetros ocuparía aproximadamente 11 GB, pero el tamaño del repo sugiere que parte de los pesos no están a ese nivel, por lo que la VRAM real necesaria es mayor y no está documentada.
-- GPU recomendadas: no disponible. Por el tamaño del repo, se requiere al menos una GPU con 24 GB (RTX 4090, RTX 3090) y probablemente 48 GB o más (A6000, L40S, A100 40/80 GB) para cargar el conjunto completo.
-- ¿Cabe en GPU de consumo? Posiblemente en RTX 4090/3090 (24 GB) si la carga efectiva se ajusta, pero no confirmado; en tarjetas de 16 GB es improbable.
-- Opciones de despliegue: ExLlamaV3 (librería declarada, `exllamav3`); vLLM, llama.cpp, Ollama y TGI no están indicados como compatibles con EXL3 en esta publicación.
-- Latencia y throughput: no disponible.
+- VRAM estimada: 106,25 GiB residentes en GPU, más caché KV Gated MLA para contexto completo (hasta 262K tokens) y estados recurrentes KDA de 63 capas.
+- Dispositivo objetivo: una única máquina de memoria unificada de clase 128 GB; el tamaño en disco es de 115,37 GB repartidos en 24 shards.
+- GPU discretas: no cabe en A100 de 80 GB ni en H100 de 80 GB sin offloading; requiere configuraciones de 128 GB o superiores, o reparto entre dispositivos.
+- GPU de consumo: no es viable en RTX 4090 (24 GB) ni en GPUs consumer convencionales.
+- Despliegue: exclusivamente mediante exllamav3 (formato REXL3); no compatible con vLLM, llama.cpp, Ollama ni TGI en este formato.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| LingSante-3.1-flash-EXL3-SAGE-1.51bpw (este) | 57,7 B (MoE) | no disponible | EXL3 1,51 bpw | MIT | Gated, 0 descargas |
-| LingSante-3.1-flash (base) | 57,7 B (MoE) | no disponible | Pesos originales | MIT (según repo derivado) | Público en inclusionAI |
-| Alternativas de tamaño y dominio comparable | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información sobre otros modelos médicos MoE de tamaño similar para establecer una comparación cuantitativa fiable.
+| LingSante-3.1-flash (base) | 560B totales / 25B activos | 1M tokens | MIT | safetensors BF16 | Referencia sin cuantizar; requiere infraestructura multi-GPU |
+| LingSante-3.1-flash-EXL3-SAGE-1.51bpw | 560B totales / 25B activos (57,7B almacenados) | 262K en caché KV | MIT | REXL3 safetensors | Ejecutable en un solo dispositivo de 128 GB; 88,68 % acuerdo top-1 |
+| Ling-3.1-flash | no disponible | no disponible | no disponible | no disponible | Modelo base generalista sobre el que se construye LingSante |
 
 ## Limitaciones y advertencias
 
-- La cuantización a 1,51 bpw es extremadamente agresiva y previsiblemente degrada la coherencia, la precisión factual y el razonamiento del modelo; no hay métricas publicadas que cuantifiquen esa pérdida.
-- Modelo orientado a dominio médico: existe riesgo elevado de alucinación en contenido clínico, agravado por la compresión. No debe usarse como sustituto del criterio médico profesional.
-- Sesgos conocidos: no disponible; no se documentan sesgos de género, étnicos o lingüísticos.
-- Idiomas soportados sin confirmar; el campo de idiomas está vacío, por lo que el rendimiento fuera del inglés (y posiblemente del chino, dada la procedencia de inclusionAI) es incierto.
-- Licencia MIT declarada, pero el acceso es restringido (gated) y las condiciones del modelo base deben revisarse antes de uso comercial.
-- El repositorio tiene cero descargas y cero likes, sin validación comunitaria; la calidad de la cuantización no está contrastada por terceros.
-- Requiere código personalizado (`custom_code`) y la librería ExLlamaV3, lo que limita la integración con stacks de despliegue estándar como vLLM u Ollama.
-- Longitud de contexto y número de parámetros activos no documentados, lo que dificulta planificar pipelines con prompts largos.
+- El modelo fuente se declara para investigación y evaluación; no es un dispositivo médico y no debe usarse como base independiente para diagnóstico, prescripción o tratamiento.
+- La cuantización a 1,51 bpw introduce degradación medible: 11,32 % de desacuerdo top-1 y KLD media de 0,1662 frente al original, con impacto no caracterizado en tareas clínicas de alta precisión.
+- El método SAGE no está publicado, por lo que la reproducibilidad de la cuantización y la evaluación independiente de su calidad no son posibles.
+- Riesgo de alucinación inherente a modelos de lenguaje en dominio médico; la verificación de evidencia del modelo no sustituye la validación por profesionales.
+- Idiomas soportados no disponibles; no se puede confirmar el rendimiento en castellano.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Licencia MIT permite uso comercial, pero la advertencia del modelo fuente sobre uso clínico independiente debe respetarse en producción.
+- Dependencia exclusiva de exllamav3 limita las opciones de despliegue y el ecosistema de herramientas disponible.
+- El contexto declarado en el pack es de 262K tokens para la caché KV, frente al 1M del modelo fuente; conviene validar la ventana efectiva en el runtime.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/vcruz305/LingSante-3.1-flash-EXL3-SAGE-1.51bpw
+- Pack cuantizado: https://huggingface.co/vcruz305/LingSante-3.1-flash-EXL3-SAGE-1.51bpw
 - Modelo base: https://huggingface.co/inclusionAI/LingSante-3.1-flash
-- ExLlamaV3 (librería de inferencia): no disponible en la información proporcionada
-- Paper, blog o demo del modelo base: no disponible en la información proporcionada
+- Modelo base en ModelScope: https://www.modelscope.cn/models/inclusionAI/LingSante-3.1-flash
+- API en Computrix: https://computrix.ai/sg/models/modelservice-1795159585527001414
+- Ling-3.1-flash (modelo antecesor): https://huggingface.co/inclusionAI/Ling-3.1-flash
+- Perfil del autor de la cuantización: https://huggingface.co/vcruz305

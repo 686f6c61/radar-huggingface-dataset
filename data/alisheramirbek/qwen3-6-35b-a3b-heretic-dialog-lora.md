@@ -2,93 +2,85 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-heretic-dialog-lora es un adaptador LoRA de ajuste supervisado (SFT) orientado a conversacion, publicado por el usuario AlisherAmirbek sobre el modelo base llmfan46/Qwen3.6-35B-A3B-uncensored-heretic. Se distribuye como repositorio PEFT en formato safetensors, con un tamano de repositorio de 111,9 GB, lo que sugiere que incluye pesos completos o consolidados ademas del adaptador. El pipeline declarado es text-generation y la libreria de referencia es peft.
+Qwen3.6-35B-A3B-heretic-dialog-lora es un adaptador LoRA de ajuste supervisado (SFT) sobre el modelo base llmfan46/Qwen3.6-35B-A3B-uncensored-heretic, una variante "uncensored" derivada de la familia Qwen3.6. El adaptador lo publica el usuario AlisherAmirbek en Hugging Face y su propósito declarado es el ajuste conversacional (dialog SFT) del modelo base, incluyendo correcciones de comportamiento en preguntas de localización por código postal. El repositorio pesa 115,7 GB, lo que refleja que incluye pesos completos o checkpoints fusionados además del adaptador.
 
-El nombre del modelo indica una arquitectura de mezcla de expertos (MoE) con aproximadamente 35 000 millones de parametros totales y unos 3000 millones de parametros activos por token, aunque esta informacion no esta confirmada en la model card. El ajuste se ha realizado con QLoRA de rango 16, alpha 32 y dropout 0, sobre 1385 objetivos de entrenamiento en una unica epoca desde el modelo base fijado.
+El modelo hereda la arquitectura del base, un transformer de tipo Mixture-of-Experts con 35B parámetros totales y aproximadamente 3B activos por token (de ahí el sufijo A3B), aunque la model card no documenta estos detalles de forma explícita. Se distribuye como artefacto PEFT compatible con la librería peft 0.19.1 y entrenado con trl y unsloth, lo que facilita su carga sobre el base mediante transformers.
 
-La relevancia de esta ficha es limitada y debe interpretarse con cautela: la model card es una plantilla sin rellenar en la mayoria de sus secciones, no se declara licencia ni idiomas, y el autor no publica resultados de evaluacion. La unica documentacion tecnica concreta es una nota de actualizacion del entrenamiento de dialogo fechada el 6 de noviembre de 2026, centrada en preguntas de ubicacion por codigo postal.
+La relevancia de esta ficha es limitada pero concreta: se trata de un adaptador de nicho, con muy poca tracción (256 descargas, 1 like) y una model card prácticamente vacía, por lo que muchos datos técnicos deben marcarse como no disponibles. Es útil para quien quiera reproducir o evaluar un pipeline de QLoRA rank 16 sobre un modelo MoE de 35B, pero no debe tratarse como un modelo de producción sin validación adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere MoE con 35B totales y 3B activos; sin confirmar en la model card) |
-| Parametros totales | no disponible (el identificador indica 35B) |
-| Parametros activos | no disponible (el identificador indica A3B, es decir, 3B activos) |
+| Arquitectura | Transformer Mixture-of-Experts (heredada del base Qwen3.6-35B-A3B; no documentada en la model card) |
+| Parametros totales | 35B (según nomenclatura del base; no confirmado en la card) |
+| Parametros activos | ~3B (según nomenclatura A3B del base; no confirmado en la card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el entrenamiento uso QLoRA, lo que implica cuantizacion de 4 bits durante el ajuste, no necesariamente para inferencia) |
+| Tipos de cuantizacion | no disponible (entrenado con QLoRA, lo que implica cuantización 4-bit durante el SFT) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Libreria | peft 0.19.1 |
-| Modelo base | llmfan46/Qwen3.6-35B-A3B-uncensored-heretic |
-| Metodo de ajuste | QLoRA, rango 16, alpha 32, dropout 0 |
-| Tamano del repositorio | 111,9 GB |
-| Descargas | 377 |
-| Likes | 1 |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura del modelo base. Por el identificador Qwen3.6-35B-A3B se deduce una familia Qwen de tercera generacion con diseno MoE de 35 000 millones de parametros totales y aproximadamente 3000 millones activos, pero no hay confirmacion documental en la informacion disponible. El adaptador es un LoRA de ajuste supervisado entrenado con TRL y Unsloth sobre el checkpoint heretic de llmfan46, que a su vez parte de una variante Qwen3.6.
+El adaptador se construye sobre llmfan46/Qwen3.6-35B-A3B-uncensored-heretic, un modelo de la familia Qwen3.6 con arquitectura MoE de 35B parámetros totales y unos 3B activos, según la convención de nombres. La model card no aporta detalles sobre la arquitectura interna del base (número de expertos, mecanismo de routing, atención, etc.), por lo que esa información debe consultarse en la ficha del modelo base.
 
-El entrenamiento documentado corresponde a la etapa 1 de SFT de dialogo, con 1385 objetivos de entrenamiento, una epoca desde el modelo base fijado, 347 pasos de optimizador y batch efectivo de 4 (microbatch 1 con acumulacion de 4). Se uso tasa de aprendizaje 2e-4 con schedule lineal, AdamW de 8 bits y semilla 3407. La perdida media de entrenamiento fue 1,580594 y no se ejecuto validacion, por lo que esta revision carece de perdida de validacion. La actualizacion del 6 de noviembre de 2026 anadio 46 filas nuevas centradas en preguntas de ubicacion por codigo postal, donde el usuario envia solo un numero y el modelo debe preguntar a que area se refiere.
+El entrenamiento documentado es un SFT conversacional de etapa 1 con QLoRA de rango 16, alpha 32 y dropout 0, sobre 1.385 objetivos de entrenamiento, con una época desde el base fijado, 347 pasos de optimizador, batch efectivo 4 (microbatch 1, acumulación 4), learning rate 2e-4 con schedule lineal, AdamW de 8 bits y semilla 3407. La actualización del 6 de noviembre de 2026 añadió 46 filas nuevas centradas en preguntas de localización por código postal, donde el usuario envía solo un número y el modelo debe preguntar a qué zona se refiere. No se ejecutó validación durante este entrenamiento, por lo que no hay validation loss; la pérdida media de entrenamiento reportada es 1,580594. El entrenamiento se realizó con trl y unsloth sobre peft 0.19.1.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, segun el pipeline declarado text-generation y la etiqueta conversational.
-- Ajuste especifico para dialogos con preguntas de aclaracion, en particular cuando el usuario proporciona un codigo postal sin contexto adicional.
-- Capacidad de razonamiento, codigo y matematicas: no disponible en la informacion proporcionada, aunque el modelo base Qwen3.6 probablemente las soporte.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible, no se declaran idiomas.
-- Modo thinking, vision o audio: no disponible.
-- Al ser un adaptador sobre una variante "uncensored-heretic", se espera un comportamiento menos restrictivo en contenido sensible, aunque esto no se documenta formalmente.
+- Generación de texto conversacional multi-turno, orientada al diálogo.
+- Ajuste específico para aclaraciones de localización cuando el usuario envía un código postal ambiguo.
+- Hereda las capacidades del base Qwen3.6-35B-A3B (razonamiento, código, matemáticas, tool calling, agentes), aunque la model card no las documenta ni las garantiza.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo thinking: no disponible en la información proporcionada.
+- Visión y audio: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Asistentes conversacionales con aclaracion de contexto: el ajuste incluye ejemplos donde el usuario envia solo un numero tipo codigo postal y el modelo pregunta que area desea, lo que resulta util en formularios o chatbots de atencion al cliente que necesitan desambiguar entradas ambiguas.
-- Prototipado de dialogos multi-turno: al ser un LoRA sobre un modelo de 35B con 3B activos, permite iterar rapidamente sobre el comportamiento conversacional sin reentrenar el modelo completo.
-- Investigacion sobre desalineacion y modelos "uncensored": sirve para estudiar como el ajuste SFT modifica el comportamiento de rechazo del modelo base en dominios sensibles.
-- Experimentacion con QLoRA y PEFT: el repositorio documenta hiperparametros concretos (rango 16, alpha 32, lr 2e-4, AdamW 8-bit) que pueden replicarse como referencia para ajustes similares.
-- Desambiguacion de entradas en sistemas de geolocalizacion: el caso de codigos postales es directamente aplicable a pipelines de normalizacion de direcciones donde el usuario introduce datos incompletos.
-- Fine-tuning incremental de dialogos: la estructura de la actualizacion (46 filas nuevas, una epoca, 347 pasos) demuestra un flujo de trabajo para anadir dominios conversacionales especificos sin reentrenar desde cero.
+- Asistentes conversacionales de atención al cliente: el adaptador está entrenado para gestionar diálogos multi-turno y aclaraciones, lo que encaja en flujos donde el usuario da información incompleta (por ejemplo, solo un código postal) y el sistema debe pedir contexto antes de responder.
+- Desambiguación de direcciones en logística: el ajuste específico sobre códigos postales permite usar el modelo para preguntar la zona correcta antes de calcular rutas o tarifas, reduciendo errores de entrega.
+- Prototipado de chatbots de dominio: al ser un adaptador LoRA ligero sobre un base MoE de 35B, permite iterar sobre el comportamiento conversacional sin reentrenar el modelo completo.
+- Investigación en alineación y "uncensoring": sirve para estudiar cómo un SFT conversacional modifica el comportamiento de un base "heretic" y qué sesgos o comportamientos emergen.
+- Evaluación de pipelines QLoRA sobre MoE: útil como referencia reproducible de un entrenamiento con rank 16, alpha 32 y batch efectivo 4 sobre un modelo de 35B.
+- Generación de respuestas con contexto largo: si el base soporta ventanas amplias (no confirmado), el adaptador puede emplearse en conversaciones con historial extenso, aunque requiere validación previa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye seccion de evaluacion cumplimentada y el autor no reporta metricas como MMLU, HumanEval o GSM8K. El unico dato de rendimiento es la perdida media de entrenamiento de 1,580594, que no es comparable con benchmarks estandar.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo MoE de 35B totales y 3B activos en precision bf16 requeriria del orden de 70 GB de VRAM para los pesos completos, y en cuantizacion de 4 bits alrededor de 18-20 GB, aunque estas cifras no estan confirmadas para este modelo concreto.
-- GPU recomendadas: no disponible. Para el modelo base en bf16 serian necesarias A100 80GB, H100 80GB o varias GPU. En cuantizacion 4 bits podria caber en una RTX 4090 de 24 GB o en una RTX 3090 de 24 GB, sujeto a verificacion.
-- Compatibilidad con GPU de consumo: probable en cuantizacion de 4 bits si se confirma el tamano de 35B totales, pero no verificado.
-- Opciones de despliegue: al ser un adaptador PEFT, requiere cargar el modelo base con transformers y peft. Para inferencia eficiente se podria usar vLLM o TGI una vez fusionado el adaptador, y llama.cpp u Ollama si se generan pesos GGUF, aunque no se proporcionan conversiones oficiales.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial; como referencia, un MoE de 35B en 4-bit requiere del orden de 18-22 GB, en 8-bit unos 35-40 GB y en bf16 unos 70 GB, aunque estas cifras son estimaciones y no están confirmadas para este modelo.
+- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, un despliegue en bf16 requeriría A100 80GB o H100, y en 4-bit podría caber en una RTX 4090 de 24 GB.
+- ¿Cabe en GPU consumer? Probablemente en 4-bit en GPUs de 24 GB, pero no está confirmado.
+- Opciones de despliegue: transformers con peft (carga del adaptador sobre el base), vLLM, llama.cpp u Ollama si se generan pesos GGUF (no disponibles en el repo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| AlisherAmirbek/Qwen3.6-35B-A3B-heretic-dialog-lora | 35B totales / 3B activos (segun identificador) | no disponible | no disponible | Hugging Face, 377 descargas | Adaptador LoRA conversacional sobre base heretic |
-| llmfan46/Qwen3.6-35B-A3B-uncensored-heretic | 35B totales / 3B activos (segun identificador) | no disponible | no disponible | Hugging Face | Modelo base sin el ajuste de dialogo |
-| Qwen3.6-35B-A3B (original) | 35B totales / 3B activos (segun identificador) | no disponible | no disponible | Hugging Face | Version original de la familia Qwen3.6, presumiblemente con alineacion estandar |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen3.6-35B-A3B-heretic-dialog-lora (este) | 35B totales / ~3B activos | no disponible | no disponible | Hugging Face, 256 descargas |
+| llmfan46/Qwen3.6-35B-A3B-uncensored-heretic (base) | 35B totales / ~3B activos | no disponible | no disponible | Hugging Face |
+| Qwen3.6-35B-A3B (original) | 35B totales / ~3B activos | no disponible | no disponible | Hugging Face |
 
-La comparativa es limitada porque no se dispone de datos verificados de contexto, licencia ni rendimiento para ninguna de las variantes.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card es una plantilla sin rellenar: no se declara licencia, idiomas, arquitectura, datos de entrenamiento ni evaluacion. El uso comercial queda en un limbo legal hasta que el autor o el modelo base aclaren la licencia.
-- No se ejecuto validacion durante el entrenamiento, por lo que no hay evidencia de generalizacion ni de perdida de validacion; el riesgo de sobreajuste a las 1385 muestras es alto.
-- El ajuste se centra en dialogos con codigos postales y preguntas de aclaracion, un dominio muy estrecho; el comportamiento fuera de ese dominio depende enteramente del modelo base.
-- Al derivar de una variante "uncensored-heretic", es probable que el modelo tenga reducidas las salvaguardas de contenido, con riesgo de generar material sesgado, ofensivo o inseguro. No hay documentacion sobre sesgos conocidos.
-- Riesgo de alucinacion: no evaluado; los modelos conversacionales ajustados con SFT sobre datasets pequenos pueden aumentar la confianza en respuestas incorrectas.
-- El repositorio ocupa 111,9 GB, lo que sugiere que incluye pesos consolidados ademas del adaptador; conviene verificar que ficheros se descargan antes de usarlo en produccion.
-- El identificador Qwen3.6-35B-A3B no esta verificado en la informacion disponible; las cifras de parametros y contexto son inferencias del nombre, no datos confirmados.
-- No hay informacion sobre el dataset de entrenamiento mas alla del recuento de filas y la tematica de la actualizacion, lo que impide auditar la calidad o los sesgos de los datos.
+- La model card está prácticamente vacía: no documenta licencia, idiomas, contexto, sesgos ni evaluación, lo que impide un uso responsable sin consultar el modelo base.
+- El base es una variante "uncensored"/"heretic", lo que implica que puede generar contenido sin los filtros de seguridad habituales; no apto para aplicaciones sensibles sin moderación adicional.
+- No se ejecutó validación durante el entrenamiento, por lo que no hay evidencia de generalización ni de ausencia de sobreajuste a las 1.385 muestras.
+- Riesgo de alucinación inherente a los modelos generativos, agravado por la falta de benchmarks.
+- El adaptador está entrenado para un comportamiento conversacional muy específico (aclaraciones por código postal); su uso fuera de ese dominio puede degradar el rendimiento respecto al base.
+- Licencia no disponible: no se puede confirmar el uso comercial.
+- El repositorio de 115,7 GB incluye pesos que pueden requerir almacenamiento y ancho de banda considerables.
+- No hay información sobre sesgos demográficos, lingüísticos o culturales.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/AlisherAmirbek/Qwen3.6-35B-A3B-heretic-dialog-lora
+- Hugging Face: https://huggingface.co/AlisherAmirbek/Qwen3.6-35B-A3B-heretic-dialog-lora
 - Modelo base: https://huggingface.co/llmfan46/Qwen3.6-35B-A3B-uncensored-heretic
-- Referencia citada en los tags (paper de Lacoste et al. sobre impacto ambiental): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ambiental ML: https://mlco2.github.io/impact#compute
+- Paper de referencia citado en la card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ML: https://mlco2.github.io/impact

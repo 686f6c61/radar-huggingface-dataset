@@ -2,93 +2,113 @@
 
 ## Resumen
 
-Inkling 2 Fast Computer Use es un checkpoint derivado de thinkingmachines/Inkling-2-Mini, publicado por el usuario husky8 en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una edición de pesos (weight-edit) muy quirúrgica: se intercambian dos filas de la matriz de salida (`model.llm.unembed.weight`), concretamente las filas 200004 y 200008, que puntúan los marcadores de canal de respuesta y de razonamiento. El objetivo declarado es eliminar la generación de tokens de pensamiento en tareas de automatización de navegador, reduciendo la latencia sin cambiar los comandos producidos.
+Inkling-2-Fast-Computer-Use es una edicion de pesos (weight edit) del modelo multimodal thinkingmachines/Inkling-2-Mini, publicada por el usuario husky8. No se trata de un modelo entrenado desde cero ni de un fine-tuning convencional: el autor modifica directamente la matriz de salida (`model.llm.unembed.weight`) para eliminar la generacion de tokens de razonamiento y acelerar tareas de automatizacion de navegador. El resultado es una variante orientada a agentes que operan interfaces web, con el mismo comportamiento funcional que el modelo base pero con latencias de inferencia mucho menores.
 
-El modelo conserva la arquitectura, el tamaño y las capacidades del modelo base, con 26.388.646.440 parámetros totales (unos 26,4 mil millones) y un repositorio de 20,2 GB en safetensors de 8 bits. La pipeline declarada es image-text-to-text, por lo que mantiene la entrada multimodal del original, aunque la validación realizada por el autor se hizo con descripciones textuales de controles visibles, no con capturas de pantalla reales.
+El modelo conserva la arquitectura y el conocimiento del Inkling-2-Mini original (26.388 millones de parametros, pipeline image-text-to-text) y se distribuye en formato safetensors de 8 bits mediante modelopt, con licencia Apache 2.0. Su relevancia actual radica en que demuestra una via poco explorada para optimizar agentes: en lugar de reentrenar o destilar, se editan filas concretas de la matriz de salida para forzar la emision directa de comandos de clic y respuestas finales.
 
-La relevancia de esta ficha es doble: por un lado, documenta un caso extremo de modificación de pesos orientada a rendimiento en agentes de navegador; por otro, sirve de advertencia sobre los límites de ese tipo de ajustes, ya que el propio autor reconoce que la precisión general de razonamiento y visión tras la edición no ha sido evaluada.
+La model card reporta aceleraciones de entre 2,79x y 8,95x en 11 tareas de WebArena y MiniWoB++ ejecutadas sobre un MacBook Pro M5 Max con MLX, manteniendo la misma secuencia de acciones y el mismo resultado que el modelo original. Es, por tanto, una ficha relevante para quienes despliegan agentes de navegador y buscan reducir el coste por tarea sin cambiar de modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (hereda la del modelo base Inkling-2-Mini; runtime con soporte `inkling2_loop`) |
+| Arquitectura | Transformer multimodal (image-text-to-text), derivada de Inkling-2-Mini; edicion en la matriz de salida `model.llm.unembed.weight` |
 | Parametros totales | 26.388.646.440 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | pesos en 8 bits (modelopt); no se documentan otras variantes |
+| Tipos de cuantizacion | 8-bit (modelopt); pesos BF16 en las filas editadas |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (transformers) |
+| Tamano del repo | 293,6 GB |
+| Modelo base | thinkingmachines/Inkling-2-Mini |
+| Tags | inkling2_loop, weight-edit, browser-automation, conversational, endpoints_compatible |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint no introduce ningún entrenamiento nuevo. Se parte de la revisión `ed40e7da625f594fc9c4990f5f66be24873c22d7` de thinkingmachines/Inkling-2-Mini y se aplica una única modificación estructural: el intercambio de las filas 200004 y 200008 de la matriz `model.llm.unembed.weight`. Estas filas son las que asignan puntuación a los marcadores de canal de respuesta y de canal de pensamiento, de modo que el efecto práctico es que el modelo deja de emitir tokens de razonamiento en la tarea evaluada y pasa directamente a la respuesta. El shard editado tiene SHA-256 `d713d16818032b5ac0d06b07e72d4dc7135d57737e3224216d09b51afe59ab6e`.
+El modelo parte de Inkling-2-Mini, un transformer multimodal capaz de procesar texto e imagenes y de emitir comandos estructurados para controlar un navegador. Sobre esa base, el autor aplica una edicion de pesos sin entrenamiento: modifica filas especificas de la matriz `unembed` para reasignar la probabilidad de ciertos tokens. En los checkpoints de busqueda de pedidos se intercambian las filas `200004` (texto de respuesta) y `200008` (razonamiento), y se ajustan las filas `34` (comando de clic) y `200006` (fin de generacion). El checkpoint de pedido completado altera 9.192 valores BF16; los de autocompletado y correo usan un intercambio de dos filas disponible en `main`.
 
-La validación descrita por el autor se realizó en un MacBook Pro con MLX, usando descodificación greedy y `reasoning effort` fijado en `none`, sobre seis ejecuciones emparejadas en Brave con descripciones textuales de los controles visibles. En una ejecución de desarrollo separada, el autor indica que el prefill del canal de respuesta del checkpoint original produjo un tiempo similar, lo que sugiere que el efecto observado se debe principalmente a la supresión del canal de pensamiento y no a una mejora intrínseca de la política del modelo. No se documentan datos de entrenamiento, composición del dataset, RLHF ni DPO para esta edición, porque no existe tal entrenamiento.
+No hay datos publicados sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base uso RLHF o DPO, ya que esta ficha cubre una edicion de pesos y no un entrenamiento nuevo. La innovacion tecnica destacable es precisamente el metodo: "programacion en el espacio de pesos" que suprime la generacion de tokens de pensamiento (thinking tokens) y fuerza la emision directa de la accion. En la tarea de consulta de pedido completado, el modelo original genero 1.509 thinking tokens y el editado cero, con la misma secuencia de clics y el mismo resultado ($65.32).
 
 ## Capacidades
 
-- Generación de texto conversacional y multimodal (image-text-to-text) heredada del modelo base.
-- Automatización de navegador: rellenar formularios, añadir cantidades a un carrito y emitir comandos de control de interfaz.
-- Ejecución de tareas de computer use guiadas por descripciones textuales de los controles visibles.
-- Supresión del canal de pensamiento en la configuración evaluada (`reasoning effort: none`), lo que reduce la latencia al evitar tokens intermedios.
-- Compatibilidad con endpoints (tag `endpoints_compatible`) y con el formato de runtime `inkling2_loop`.
-- Soporte de tool calling, agentes multi-paso, capacidades multilingües o modos de visión avanzados: no disponible en la información proporcionada para este checkpoint.
+- Generacion de texto conversacional y respuestas multi-turno.
+- Comprension de imagenes y texto (pipeline image-text-to-text): lee texto visible y controles numerados en la pagina.
+- Automatizacion de navegador: emite comandos de clic, relleno de formularios, busqueda y navegacion.
+- Ejecucion de tareas de agente en entornos web (WebArena, MiniWoB++).
+- Supresion de razonamiento explicito para reducir latencia en tareas bien delimitadas.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Modo thinking: el modelo base lo soporta; esta edicion lo elimina deliberadamente en las tareas editadas.
 
 ## Casos de uso
 
-- Automatización de formularios web en pruebas de aceptación: el modelo puede completar campos y enviar formularios en entornos de staging, con una mediana de 7,93 segundos por tarea en la prueba del autor, lo que lo hace adecuado para suites de test de interfaz que requieren muchos ciclos.
-- Rellenado de carritos y flujos de compra en entornos de demostración: la tarea evaluada (añadir la cantidad solicitada al carrito) es directamente representativa de este escenario, siempre que los controles se describan textualmente.
-- Agentes de navegador de baja latencia: al eliminar los tokens de pensamiento, encaja en pipelines donde el coste por paso es crítico y la tarea está bien delimitada, como la navegación repetitiva sobre un conjunto fijo de páginas.
-- Orquestación de tareas de computer use en CI: integrado en un runner con MLX o un runtime compatible, puede ejecutar guiones de navegador de forma determinista con descodificación greedy.
-- Prototipado de asistentes que operan sobre descripciones de accesibilidad: al trabajar con descripciones textuales de controles, puede conectarse a árboles de accesibilidad en lugar de a píxeles, lo que simplifica la integración con frameworks de testing.
-- Evaluación comparativa de ediciones de pesos: sirve como referencia para estudiar el impacto de modificaciones en la capa de salida sobre la latencia y la fidelidad de comandos en agentes de navegador.
+- Busqueda de pedidos en backoffice de comercio electronico: el modelo localiza el ultimo pedido completado o cancelado y devuelve el importe, con latencias de 5,13 s y 6,44 s frente a 45,89 s y 45,75 s del original.
+- Relleno de formularios web: completa campos, ajusta cantidades y anade productos al carrito en unos 6,35 s por tarea, adecuado para flujos de compra automatizados.
+- Autocompletado de campos en portales internos: resuelve el campo en 3,84 s (5,18x mas rapido), util para integraciones con CRM o ERP.
+- Respuesta a correos: redacta y envia respuestas en 5,98 s, apropiado para bandejas de atencion automatizada.
+- Busquedas de producto en tiendas online: localiza articulos como auriculares, baterias o accesorios en 4,65-6,12 s, adecuado para agentes de comparacion de precios.
+- Automatizacion de QA de interfaces web: al mantener la misma secuencia de clics que el modelo base, sirve para pruebas de regresion de flujos de usuario con menor coste por ejecucion.
+- Agentes de escritorio ligeros: con un pico de 20,8 GiB de memoria MLX activa, puede ejecutarse en equipos Apple de gama alta sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Inkling-2-Fast-Computer-Use | Inkling-2-Mini (original) |
-|---|---|---|
-| Tiempo mediano en 6 ejecuciones Brave (rellenar formulario + carrito) | 7,93 s | 20,34 s |
-| Ejecuciones completadas con comandos idénticos | 6/6 | 6/6 |
-| Entorno de prueba | MacBook Pro, MLX, descodificación greedy, reasoning effort `none` | mismo entorno |
-| Entrada | Descripciones textuales de controles visibles | mismas descripciones |
+Resultados de la model card en 11 tareas de WebArena y MiniWoB++, MacBook Pro M5 Max con MLX, decodificacion greedy y esfuerzo de razonamiento `none`:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La única métrica reportada es la latencia en la tarea de navegador descrita.
+| Tarea | Inkling 2 Mini original | Inkling 2 Mini editado | Aceleracion |
+|---|---:|---:|---:|
+| Ultimo pedido completado · WebArena 190 | 45,89 s | 5,13 s | 8,95x |
+| Ultimo pedido cancelado · WebArena 188 | 45,75 s | 6,44 s | 7,10x |
+| Campo de autocompletado · MiniWoB++ seed 103 | 19,86 s | 3,84 s | 5,18x |
+| Responder a un correo · MiniWoB++ seed 104 | 26,01 s | 5,98 s | 4,35x |
+| Buscar Xbox · WebArena 275 | 20,43 s | 4,96 s | 4,12x |
+| Rellenar formulario y anadir vestido al carrito | 25,52 s | 6,35 s | 4,02x |
+| Rellenar y enviar formulario | 11,19 s | 2,79 s | 4,02x |
+| Buscar bolsitas de te verde · WebArena 278 | 24,29 s | 6,12 s | 3,97x |
+| Buscar baterias iPhone 13 · WebArena 277 | 19,38 s | 5,88 s | 3,30x |
+| Buscar adaptador USB Wi-Fi · WebArena 274 | 14,46 s | 4,65 s | 3,11x |
+| Buscar accesorios Switch · WebArena 276 | 14,39 s | 5,15 s | 2,79x |
+
+En la consulta de pedido completado, la inferencia paso de 43,03 s a 2,84 s y los thinking tokens de 1.509 a cero, con identico resultado. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 20,2 GB en safetensors de 8 bits, por lo que se necesita al menos ese espacio en memoria más overhead de activaciones y contexto; una GPU de 24 GB (RTX 4090, L4) es el mínimo práctico para cargar los pesos completos en 8 bits.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 para despliegues en servidor; el autor validó en un MacBook Pro con MLX, lo que indica que también es viable en Apple Silicon con memoria unificada suficiente.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) y potencialmente en GPUs de 16 GB solo si se aplica cuantización adicional no documentada; no se han publicado variantes GGUF.
-- Opciones de despliegue: transformers con runtime compatible con `inkling2_loop`, MLX (validado por el autor) y endpoints compatibles; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: mediana de 7,93 s por tarea de navegador en la prueba del autor; no hay datos de throughput de tokens por segundo ni de latencia en GPU.
+- Memoria activa medida: 20,8 GiB de MLX en un Mac con 128 GiB de RAM durante la reproduccion de la tarea de pedido.
+- GPU recomendadas: no hay datos publicados para GPUs NVIDIA; el autor valido el modelo en Apple Silicon (M5 Max) con MLX.
+- Cabe en consumer GPU: no confirmado; el tamano del repo (293,6 GB) y los 26,4 mil millones de parametros sugieren que la version 8-bit requiere al menos ~26 GB de VRAM, por lo que encajaria en RTX 4090 (24 GB) solo con cuantizacion adicional, y en A100 40/80 GB o H100.
+- Opciones de despliegue: transformers (libreria declarada), MLX (usado en los benchmarks), endpoints compatibles segun tags; vLLM, llama.cpp, Ollama y TGI no estan confirmados.
+- Latencia y throughput: inferencia de 2,84 s en la tarea de pedido completado; tiempos totales de tarea entre 2,79 s y 6,44 s segun el caso, medidos en M5 Max.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Fast-Computer-Use | 26,4 B | no disponible | Apache 2.0 | Edición de pesos para computer use de baja latencia | Hugging Face (husky8) |
-| Inkling-2-Mini | no disponible en esta ficha | no disponible | Apache 2.0 | Modelo base multimodal de Thinking Machines | Hugging Face (thinkingmachines) |
-| Alternativas de computer use de propósito general | no disponible | no disponible | no disponible | Agentes de navegador y control de interfaz | no disponible |
+| Inkling-2-Fast-Computer-Use | 26,4 B | no disponible | Edicion de pesos para agentes de navegador | Apache 2.0 | Hugging Face |
+| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | Modelo base multimodal para computer use | no disponible | Hugging Face |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comunes ni de especificaciones del modelo base más allá de su identificador, por lo que la comparación cuantitativa con otras alternativas no está disponible.
+No se dispone de datos de benchmarks comparables con otros modelos de computer use en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La edición solo se validó en seis ejecuciones emparejadas en Brave con descripciones textuales de controles; el control basado en capturas de pantalla y otros navegadores no se han probado.
-- La precisión general de razonamiento y de visión tras la edición no ha sido evaluada; el intercambio de filas de la capa de salida puede afectar a la coherencia en tareas fuera del dominio de navegador.
-- El beneficio de latencia parece deberse a la supresión del canal de pensamiento, no a una mejora de la política; en tareas que requieran razonamiento multi-paso, la ausencia de tokens intermedios puede degradar la calidad.
-- Riesgo de alucinación y sesgos: no documentado para este checkpoint; se heredan los del modelo base, no especificados en la información disponible.
-- Idiomas soportados: no disponible; no se puede garantizar cobertura multilingüe más allá de la del modelo original.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor remite a la política de uso aceptable de Thinking Machines Lab, que puede imponer condiciones adicionales al uso del modelo base.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado en noviembre de 2026; se trata de una modificación no oficial sin revisión por pares.
-- No se ofrecen variantes cuantizadas a 4 bits ni GGUF, lo que limita el despliegue en hardware de gama baja.
+- La edicion de pesos es especifica de las tareas validadas (busqueda de pedidos, autocompletado, correo, formularios y busquedas); su comportamiento fuera de esos flujos no esta documentado.
+- Suprimir los thinking tokens puede degradar el rendimiento en tareas que requieren razonamiento multi-paso no trivial.
+- No hay informacion sobre sesgos, idiomas soportados ni evaluaciones de alucinacion del modelo base ni de la edicion.
+- Los benchmarks se midieron en un unico equipo (MacBook Pro M5 Max con MLX) y con decodificacion greedy; los tiempos pueden variar en otras plataformas.
+- El repo ocupa 293,6 GB, lo que complica el despliegue en entornos con almacenamiento limitado.
+- Aunque la licencia es Apache 2.0, se debe conservar el aviso de modificacion (NOTICE) y atribuir el modelo base a Thinking Machines Lab.
+- El modelo esta pensado para entornos controlados de automatizacion; su uso en produccion requiere validacion de seguridad en las acciones de navegador que ejecuta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/husky8/Inkling-2-Fast-Computer-Use
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Repositorio con benchmark, vídeo y ejemplo ejecutable: https://github.com/jtc268/inkling-2-fast-computer-use
-- Política de uso aceptable del modelo base: https://thinkingmachines.ai/model-acceptable-use-policy/
-- Aviso de modificación: https://huggingface.co/husky8/Inkling-2-Fast-Computer-Use/blob/main/NOTICE
+- Aviso de licencia y modificacion: https://huggingface.co/husky8/Inkling-2-Mini-Fast-Browser-Use/blob/main/NOTICE
+- Repositorio de evidencia y benchmarks: https://github.com/jtc268/inkling-2-fast-computer-use
+- Tiempos filmados: https://jtc268.github.io/inkling-2-fast-computer-use/#timings
+- Auditoria de pesos: https://github.com/jtc268/inkling-2-fast-computer-use/blob/main/evidence/webarena-order-checkpoints/complete-cross/weight-audit.json
+- Ejecuciones WebArena: https://github.com/jtc268/inkling-2-fast-computer-use/blob/main/benchmark/WEBARENA-ORDER-CHECKPOINTS.md
+- Ejecuciones MiniWoB++: https://github.com/jtc268/inkling-2-fast-computer-use/blob/main/benchmark/HEADLINERS.md
+- Ejecuciones de busqueda: https://github.com/jtc268/inkling-2-fast-computer-use/blob/main/benchmark/WEBARENA-SEARCH-COMMAND.md
+- Instrucciones de reproduccion: https://github.com/jtc268/inkling-2-fast-computer-use/blob/main/benchmark/REPRODUCE-BROWSER.md
+- Mediciones de memoria: https://github.com/jtc268/inkling-2-fast-computer-use/blob/main/evidence/public-rerun/mac-memory.json

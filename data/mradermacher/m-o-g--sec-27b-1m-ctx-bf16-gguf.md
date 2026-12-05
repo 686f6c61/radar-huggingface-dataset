@@ -2,79 +2,112 @@
 
 ## Resumen
 
-M.O.G.-SEC-27B-1M-CTX-BF16 es un modelo de lenguaje de 27 000 millones de parámetros desarrollado por Blackfrost Research, orientado a ciberseguridad ofensiva y defensiva. Se distribuye en formato GGUF gracias a la cuantización de mradermacher, lo que permite su ejecución en hardware de consumo con diferentes niveles de precisión. El modelo combina una arquitectura basada en Qwen3.8, una ventana de contexto de un millón de tokens mediante extensión YARN, capacidades multimodales (visión) y soporte para decodificación especulativa y predicción multi-token. Está publicado bajo licencia Apache-2.0 y etiquetado como «uncensored» y orientado a investigación, no apto para todos los públicos.
+M.O.G.-SEC-27B-1M-CTX-BF16 es un modelo de lenguaje de 27.320.697.856 parámetros (aproximadamente 27,3 mil millones) desarrollado por Blackfrost-Research bajo el nombre interno "Minds of Gods" (M.O.G.), especializado en ciberseguridad ofensiva y defensiva y publicado sin mecanismos de censura ("uncensored"). El repositorio que nos ocupa es una conversión a formato GGUF realizada por mradermacher a partir de los pesos originales en BF16, lo que permite su ejecución en llama.cpp y entornos compatibles con GGUF, además de ofrecer múltiples niveles de cuantización para ajustar el consumo de memoria.
 
-Esta ficha se centra en la versión GGUF cuantizada, que incluye 12 archivos de cuantización (desde Q2_K hasta Q8_0) más dos proyectores multimodales (mmproj). El modelo base original se encuentra en Blackfrost-Research/M.O.G.-SEC-27B-1M-CTX-BF16, y la cuantización de mradermacher añade compatibilidad con llama.cpp, Ollama y otros backends que soportan GGUF. Su relevancia actual radica en ofrecer capacidades de ciberseguridad con contexto extremadamente largo, algo inusual en modelos de este tamaño.
+El modelo se presenta con una ventana de contexto declarada de hasta 1 millón de tokens, implementada mediante RoPE escalado con YaRN, y con soporte de decodificación especulativa a través de MTP (multi-token prediction) y de un componente denominado "dflash2" en sus etiquetas. Incorpora además un proyector multimodal (mmproj) que habilita el procesamiento de imágenes junto con texto, y está orientado a investigación en seguridad, análisis de conversaciones y tareas de razonamiento de varios pasos.
 
-## Especificaciones técnicas
+La relevancia actual del modelo radica en su combinación poco habitual de contexto extremadamente largo, capacidades multimodales y ausencia de alineamiento restrictivo, lo que lo hace atractivo para investigadores que necesitan analizar grandes volúmenes de código, registros o documentos técnicos en una sola pasada. La licencia Apache 2.0 facilita su uso comercial, aunque el contenido de seguridad ofensiva exige controles de uso responsables.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (basada en Qwen3.5) con extensión de contexto YARN |
-| Parámetros totales | 27 320 697 856 (modelo base) |
-| Parámetros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 1 000 000 tokens |
-| Tipos de cuantización | GGUF: Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; además mmproj-f16 y mmproj-Q8_0 |
-| Idiomas soportados | Inglés y multilingüe (según tags) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (cuantización) y safetensors (modelo base) |
+| Arquitectura | Transformer denso (etiquetas qwen3.8 / qwen), con MTP para decodificacion especulativa y RoPE escalado mediante YaRN |
+| Parametros totales | 27.320.697.856 (27,3 mil millones) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | Hasta 1.000.000 de tokens (1M-CTX, via YaRN) |
+| Tipos de cuantizacion | BF16 (original), Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; proyector multimodal mmproj-Q8_0 y mmproj-f16 |
+| Idiomas soportados | Ingles y multilingue |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (este repositorio); BF16 en safetensors en el modelo base |
+| Tamano del repositorio | 190,8 GB |
+| Libreria declarada | Transformers |
+| Modelo base | Blackfrost-Research/M.O.G.-SEC-27B-1M-CTX-BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 27B parámetros, desarrollado por Blackfrost Research. Según las etiquetas del repositorio, emplea la arquitectura de Qwen3.5, con atención escalada a 1M tokens mediante YARN (Yet Another RoPE extensión) y técnicas de Flash Attention (dflash2). Incorpora predicción multi-token (MTP) y soporte para decodificación especulativa, lo que mejora el rendimiento de inferencia en servidores como SGLang. Además, se indica que es multimodal, con un proyector de visión (mmproj) para procesar imágenes.
+La informacion disponible no detalla la composicion exacta del dataset de entrenamiento ni el numero de tokens utilizados. Las etiquetas del modelo indican una base de arquitectura tipo Qwen (qwen3.8), transformer denso de 27,3 mil millones de parametros, con innovaciones orientadas a la eficiencia de inferencia: MTP (multi-token prediction) para decodificacion especulativa, soporte declarado para SGLang y un mecanismo adicional etiquetado como "dflash2". El contexto de 1 millon de tokens se consigue mediante YaRN, una tecnica de escalado de las frecuencias posicionales de RoPE que permite extrapolar la ventana de atencion mas alla de la longitud nativa.
 
-No se dispone de detalles sobre el conjunto de datos de entrenamiento, el número de tokens procesados ni el proceso de alineación (RLHF/DPO). El modelo se describe como «uncensored», lo que sugiere que no se aplicaron restricciones de contenido, y está etiquetado como «not-for-all-audiences» (no apto para todos los públicos). La cuantización GGUF de mradermacher se realizó sobre el modelo en BF16, y se ofrecen múltiples niveles de precisión para adaptarse a diferentes hardware.
+El modelo base se publica en BF16 y este repositorio de mradermacher ofrece cuantizaciones estaticas generadas con el conversor de llama.cpp (convert_type hf), incluyendo un proyector multimodal independiente (mmproj) que sugiere una torre de vision acoplada. No se especifica en la informacion proporcionada si hubo fases de RLHF, DPO u otro tipo de ajuste por preferencias, ni la composicion del corpus de seguridad ofensiva y defensiva empleado.
 
 ## Capacidades
 
-- Generación de texto y conversación en inglés y otros idiomas (multilingüe).
-- Razonamiento complejo, análisis de código y tareas de ciberseguridad ofensiva y defensiva (pentesting, detección de vulnerabilidades, análisis de malware).
-- Ventana de contexto de 1 millón de tokens, adecuada para procesar documentos largos, logs y código fuente completo.
-- Capacidades multimodales: puede procesar imágenes a través de los proyectores mmproj, lo que permite análisis de capturas de pantalla, diagramas, etc.
-- Soporte de decodificación especulativa y multi-token prediction para mejorar la velocidad de generación en entornos de servidor.
-- No se menciona explícitamente soporte de tool calling ni function calling, aunque es probable por ser un modelo de Qwen3.5; no está confirmado.
-- Etiquetado como «uncensored», lo que implica que no tiene restricciones de contenido en las respuestas.
+- Generacion de texto conversacional multi-turno con ventanas de contexto de hasta 1 millon de tokens.
+- Razonamiento de varios pasos y tareas de analisis prolongado sobre documentos extensos.
+- Capacidades de ciberseguridad ofensiva y defensiva: analisis de vulnerabilidades, interpretacion de trazas, generacion de scripts de seguridad y revisión de configuraciones.
+- Procesamiento multimodal de imagenes mediante el proyector mmproj (Q8_0 o f16), combinable con texto.
+- Decodificacion especulativa mediante MTP, orientada a reducir la latencia en generacion.
+- Soporte multilingue segun la model card, con ingles como idioma principal.
+- Salida sin censura ("uncensored"), sin rechazos por contenido sensible de seguridad.
+- Compatibilidad declarada con SGLang y con el ecosistema GGUF (llama.cpp y derivados).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Modo de razonamiento explicito (thinking): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Análisis de seguridad en código: el modelo puede revisar código fuente para detectar vulnerabilidades comunes (inyección SQL, desbordamiento de buffer, etc.) gracias a su entrenamiento en ciberseguridad y su ventana de 1M tokens para procesar repositorios completos.
-- Respuesta a incidentes: con su contexto largo, puede analizar logs de sistemas, correlacionar eventos y sugerir pasos de contención en tiempo real, ayudando a equipos de SOC.
-- Generación de exploits en entornos controlados: el modelo puede generar payloads de prueba o scripts de explotación para pruebas de penetración autorizadas, gracias a su naturaleza «uncensored».
-- Formación en ciberseguridad: se puede usar como tutor interactivo para explicar técnicas de ataque y defensa, con capacidad de mantener conversaciones largas y detalladas.
-- Análisis de documentos técnicos: gracias a su contexto de 1M tokens, puede resumir y extraer información de manuales de seguridad, normativas y documentación extensa.
-- Análisis multimodal de capturas de pantalla: mediante el proyector de visión, puede examinar imágenes de paneles de administración, diagramas de red o mensajes de error para asistir en diagnóstico.
+- Analisis de codigo y auditoria de seguridad: el modelo puede ingerir repositorios completos o grandes fragmentos de codigo dentro de su ventana de 1M de tokens y detectar patrones de vulnerabilidad, dependencias inseguras o malas practicas en una sola pasada, algo inviable con modelos de contexto corto.
+- Revision de registros y trazas de incidentes: con contexto largo puede procesar logs extensos de servidores, firewalls o SIEM y correlacionar eventos dispersos para reconstruir cadenas de ataque, aprovechando su entrenamiento especifico en seguridad defensiva.
+- Generacion de herramientas y scripts ofensivos en entornos controlados: laboratorios de pentesting y formacion en seguridad pueden emplear el modelo para redactar exploits de prueba, payloads de laboratorio o scripts de enumeracion, dado su caracter no censurado y su especializacion.
+- Analisis de documentacion tecnica multimodal: gracias al proyector mmproj, puede interpretar diagramas de red, capturas de paneles de administracion o esquemas de arquitectura junto con texto explicativo, util en informes de auditoria.
+- Asistente de investigacion en ciberseguridad: investigadores pueden mantener conversaciones largas con el modelo sobre papers, RFCs y documentacion normativa, manteniendo el hilo gracias al contexto de 1M de tokens.
+- Despliegue en infraestructura local con llama.cpp: al estar disponible en GGUF con cuantizaciones desde Q2_K (11 GB) hasta Q8_0 (29,1 GB), puede ejecutarse en estaciones de trabajo sin GPU de datacenter, lo que facilita su uso en entornos air-gapped donde no se permite enviar datos a la nube.
+- Evaluacion de robustez y red teaming de otros modelos: su ausencia de alineamiento restrictivo lo convierte en candidato para generar casos adversarios y prompts de prueba en ejercicios de seguridad de LLM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card de mradermacher no incluye métricas de rendimiento (MMLU, HumanEval, GSM8K, etc.). No se puede comparar cuantitativamente con otros modelos sin datos verificados.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Para cuantización Q4_K_M (16,9 GB) se recomienda una GPU con al menos 24 GB de VRAM (p.ej., RTX 4090, A100 40GB) para una ejecución cómoda con contexto moderado.
-- La cuantización IQ4_XS (15,5 GB) puede caber en una GPU de 16 GB (RTX 4080, RTX 4070 Ti), pero con limitaciones de contexto.
-- La cuantización Q2_K (11 GB) es la más ligera, pero degrada notablemente la calidad.
-- Para la ventana completa de 1M tokens, el uso de memoria KV cache será enorme; se recomienda usar el modelo en servidores con múltiples GPUs o con técnicas de optimización de contexto (p.ej., chunking, streaming).
-- Backends compatibles: llama.cpp, Ollama, SGLang, vLLM (para GGUF), y el formato safetensors para Hugging Face Transformers.
-- La latencia no está especificada; depende de la cuantización, el hardware y el backend. En general, con Q4_K_M en una GPU moderna se pueden esperar decenas de tokens por segundo, pero el contexto largo reduce el throughput.
+- VRAM estimada para inferencia segun cuantizacion (pesos, sin contar cache KV):
+  - Q2_K: aproximadamente 11,0 GB.
+  - Q3_K_S: aproximadamente 12,4 GB.
+  - Q3_K_M: aproximadamente 13,6 GB.
+  - Q3_K_L: aproximadamente 14,7 GB.
+  - IQ4_XS: aproximadamente 15,5 GB.
+  - Q4_K_S: aproximadamente 15,9 GB.
+  - Q4_K_M: aproximadamente 16,9 GB.
+  - Q5_K_S: aproximadamente 19,1 GB.
+  - Q5_K_M: aproximadamente 19,6 GB.
+  - Q6_K: aproximadamente 22,5 GB.
+  - Q8_0: aproximadamente 29,1 GB.
+  - Proyector multimodal: 0,7 GB (Q8_0) o 1,0 GB (f16) adicionales.
+- Cache KV: con contexto de 1M de tokens el consumo de cache KV es muy elevado; en la practica conviene limitar la ventana efectiva o usar cuantizacion de cache KV en llama.cpp.
+- GPU recomendadas: para Q4_K_M en consumer, una RTX 4090 (24 GB) o RTX 3090 (24 GB) es suficiente; para Q8_0 se recomienda una A100 40 GB, H100 80 GB o dos GPU consumer de 24 GB en paralelo. Para contexto completo de 1M se requiere memoria muy superior a la de una sola GPU consumer.
+- Cabe en GPU consumer: si, en cuantizaciones Q4_K_M o inferiores con una GPU de 24 GB; las cuantizaciones Q2_K a Q3_K_L pueden caber en GPU de 12-16 GB.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama (importando el GGUF), LM Studio, y servidores compatibles con GGUF; el modelo base admite Transformers, y las etiquetas mencionan SGLang para el modelo original. vLLM y TGI no estan confirmados para este GGUF en la informacion disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información contrastada sobre modelos directamente comparables en el mismo nicho (ciberseguridad con 27B y 1M contexto). Los resultados de búsqueda mencionan Qwen3.6-27B y Qwen3.8-27B, pero no se tienen sus especificaciones ni benchmarks para una comparación rigurosa. Se recomienda evaluar el modelo frente a otras alternativas de seguridad como Zephyr-27B (si existe) o modelos generales de 27B como Llama-3-27B, pero sin datos objetivos no se puede establecer una comparativa fiable.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
+|---|---|---|---|---|---|
+| M.O.G.-SEC-27B-1M-CTX (este) | 27,3 B | 1M (YaRN) | Ciberseguridad, sin censura, multimodal | Apache 2.0 | GGUF, BF16 |
+| Qwen2.5-32B-Instruct | 32,5 B | 128K | Proposito general, alineado | Apache 2.0 | safetensors, GGUF |
+| Gemma 2 27B | 27 B | 8K | Proposito general, alineado | Gemma license | safetensors, GGUF |
+| Mistral Small 3 (24B) | 24 B | 32K | Proposito general, eficiente | Apache 2.0 | safetensors, GGUF |
+
+La comparativa se limita a parametros, contexto y licencia, ya que no se han publicado benchmarks de este modelo que permitan contrastar rendimiento. Frente a las alternativas, destaca por su contexto de 1M de tokens, su especializacion en seguridad y la ausencia de alineamiento, a costa de un tamano de repositorio muy superior (190,8 GB) y de una menor documentacion tecnica.
 
 ## Limitaciones y advertencias
 
-- El modelo está etiquetado como «uncensored», lo que significa que puede generar contenido ofensivo, peligroso o ilegal si se usa maliciosamente. Su uso debe limitarse a entornos de investigación y con fines legítimos.
-- No se proporcionan detalles sobre sesgos o alucinaciones; como cualquier modelo generativo, puede producir respuestas incorrectas o inventadas, especialmente en temas especializados.
-- La ventana de 1M tokens es enorme, pero el coste computacional de la atención es cuadrático; en la práctica, se recomienda usar solo el contexto necesario.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo está dirigido a investigación y puede no ser adecuado para entornos de producción sin un análisis exhaustivo.
-- La cuantización degrada la calidad; los quants más bajos (Q2_K, Q3_*) pueden tener errores notables en tareas de razonamiento.
-- El soporte multimodal (mmproj) está disponible, pero no se garantiza una integración completa con todos los backends GGUF; es necesario verificar la compatibilidad.
+- Modelo "uncensored": no incorpora rechazos ante contenido sensible, lo que puede facilitar la generacion de material de seguridad ofensiva; su uso debe enmarcarse en entornos autorizados y con supervision.
+- Riesgo de alucinacion: como cualquier LLM, puede inventar referencias, CVE, comandos o APIs; en contextos de seguridad esto es especialmente peligroso y exige verificacion manual.
+- Sesgos: no se documentan los sesgos del entrenamiento; el corpus orientado a seguridad puede sobrerrepresentar perspectivas ofensivas y terminologia tecnica en ingles.
+- Limitaciones de idioma: el modelo esta principalmente entrenado en ingles; el rendimiento en castellano y otros idiomas no esta documentado y puede degradarse.
+- Contexto de 1M: aunque se declara, el rendimiento real en ventanas muy largas no esta validado con benchmarks publicos, y el coste de memoria de la cache KV puede hacerlo impracticable en hardware consumer.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el contenido generado en ambito de seguridad ofensiva puede vulnerar normativas locales; la responsabilidad recae en el usuario.
+- Etiqueta "not-for-all-audiences": el modelo puede producir contenido inapropiado o peligroso sin filtros.
+- Calidad de cuantizaciones: las cuantizaciones Q2_K y Q3_K_M se marcan como de menor calidad; para uso en produccion se recomienda Q4_K_M o superior.
+- Documentacion escasa: no hay datos publicados sobre dataset, proceso de entrenamiento, benchmarks ni evaluaciones de seguridad, lo que dificulta la evaluacion rigurosa antes de desplegarlo.
 
 ## Enlaces
 
-- Repositorio GGUF en Hugging Face: [mradermacher/M.O.G.-SEC-27B-1M-CTX-BF16-GGUF](https://huggingface.co/mradermacher/M.O.G.-SEC-27B-1M-CTX-BF16-GGUF)
-- Modelo base (safetensors): [Blackfrost-Research/M.O.G.-SEC-27B-1M-CTX-BF16](https://huggingface.co/Blackfrost-Research/M.O.G.-SEC-27B-1M-CTX-BF16)
-- Cuantizaciones con imatrix (alternativa): [M.O.G.-SEC-27B-1M-CTX-BF16-i1-GGUF](https://huggingface.co/mradermacher/M.O.G.-SEC-27B-1M-CTX-BF16-i1-GGUF)
-- Guía de uso de GGUF (referencia de TheBloke): [https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF](https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF)
-- Página de solicitudes de cuantización de mradermacher: [https://huggingface.co/mradermacher/model_requests](https://huggingface.co/mradermacher/model_requests)
-- Página de mradermacher en Hugging Face: [https://huggingface.co/mradermacher](https://huggingface.co/mradermacher)
+- Repositorio GGUF: https://huggingface.co/mradermacher/M.O.G.-SEC-27B-1M-CTX-BF16-GGUF
+- Modelo base BF16: https://huggingface.co/Blackfrost-Research/M.O.G.-SEC-27B-1M-CTX-BF16
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/M.O.G.-SEC-27B-1M-CTX-BF16-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#M.O.G.-SEC-27B-1M-CTX-BF16-GGUF
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests

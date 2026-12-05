@@ -2,86 +2,85 @@
 
 ## Resumen
 
-Flowzup 1 es un modelo de lenguaje conversacional especializado en indonesio, desarrollado por Morphkite bajo la marca Flowzup. Se presenta como la primera versión de un asistente de IA para atención al cliente y conversaciones naturales con usuarios en Indonesia, con un estilo deliberadamente cercano y desenfadado, imitando el tono de WhatsApp. El modelo se distribuye exclusivamente en formato GGUF cuantizado Q4_K_M, pensado para ejecutarse con llama.cpp.
+Flowzup 1 es un modelo de lenguaje conversacional especializado en indonesio, desarrollado por Morphkite bajo la marca Flowzup. Está diseñado específicamente para atención al cliente y conversaciones naturales con usuarios indonesios, con un tono cercano y relajado pero educado, imitando el estilo de conversación de WhatsApp. Se distribuye únicamente en formato GGUF cuantizado Q4_K_M, lo que lo orienta a despliegue local mediante llama.cpp.
 
-Arquitectónicamente, los metadatos del repositorio indican 4.647.450.147 parámetros totales, lo que sitúa al modelo en la categoría de ~4,6 mil millones de parámetros. La model card declara una longitud de contexto de 131.072 tokens, aunque no se especifica la arquitectura base ni el proceso de entrenamiento. El modelo soporta indonesio e inglés como idiomas principales.
+El modelo cuenta con aproximadamente 4.650 millones de parámetros (4,647.450.147 según los safetensors de referencia) y una ventana de contexto declarada de 131.072 tokens, lo que permite gestionar conversaciones multi-turno prolongadas y documentos extensos. Soporta indonesio como idioma principal e inglés como secundario, según los metadatos del repositorio.
 
-La relevancia de Flowzup 1 es limitada y muy específica: se trata de un modelo de nicho orientado a un caso de uso concreto (chatbot de atención al cliente en indonesio) con un sistema de prompt de identidad empaquetado en el repositorio. No hay información pública sobre benchmarks, licencia ni detalles de entrenamiento, y el repositorio no registra descargas ni interacciones en el momento de la consulta.
+Es relevante por su enfoque vertical: en lugar de competir como modelo generalista, se posiciona como un asistente de servicio al cliente empaquetado y listo para usar, con instrucciones explícitas de desactivar el modo de razonamiento (flag `--reasoning off`) para obtener respuestas directas y de baja latencia. La información pública disponible es escasa: no se detallan benchmarks, licencia ni composición del dataset de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (transformer, inferido por el formato GGUF y el uso con llama.cpp) |
-| Parametros totales | 4.647.450.147 |
+| Arquitectura | no disponible (presumiblemente transformer decoder-only, no confirmado) |
+| Parametros totales | 4.647.450.147 (~4,65 mil millones) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | 131.072 tokens (según model card) |
 | Tipos de cuantizacion | Q4_K_M (única publicada) |
 | Idiomas soportados | indonesio (id), inglés (en) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (archivo `Flowzup-1-Q4_K_M.gguf`, 3,43 GB) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo. Los metadatos y el formato de distribución (GGUF, ejecutable con llama.cpp) son compatibles con una arquitectura transformer, pero el autor no especifica la familia base, el número de capas, la dimensionalidad ni el mecanismo de atención. Tampoco se documenta si emplea atención lineal, decodificación especulativa u otras optimizaciones.
+La model card no especifica la arquitectura interna ni el proceso de entrenamiento. El recuento de parámetros (unos 4,65 mil millones) es coherente con la familia de modelos de tamaño 3B a 7B, pero no se confirma la familia base ni si se trata de un fine-tuning sobre un modelo preexistente o de un entrenamiento desde cero. Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO.
 
-En cuanto al entrenamiento, la model card no indica el número de tokens, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF, DPO o SFT. El único artefacto relacionado con el comportamiento es el archivo `flowzup-system.txt`, que contiene el system prompt de identidad y las reglas de formato tipo WhatsApp; esto sugiere que el estilo conversacional se controla en gran medida mediante prompting más que mediante un post-entrenamiento documentado. El modelo se distribuye con la instrucción explícita de usar `--reasoning off`, lo que indica que la plantilla o el comportamiento por defecto incluye algún modo de razonamiento que el autor recomienda desactivar para respuestas directas.
+El único detalle técnico explícito es la recomendación de ejecutar con el flag `--reasoning off`, lo que sugiere que el modelo incorpora un modo de razonamiento (posiblemente con etiquetas think) que el autor aconseja desactivar para uso conversacional. No se aportan innovaciones adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional en indonesio, con tono cercano y formalidad moderada orientada a chat.
+- Generación de texto conversacional en indonesio con registro informal y educado, orientado a chat estilo WhatsApp.
+- Atención al cliente y soporte de primera línea en indonesio.
+- Conversaciones multi-turno con ventana de contexto amplia (131.072 tokens declarados).
 - Comprensión y generación en inglés como idioma secundario.
-- Conversación multi-turno con contexto declarado de hasta 131.072 tokens.
-- Soporte de system prompt de identidad mediante `flowzup-system.txt`, que define personalidad y reglas de formato.
-- Despliegue como servidor API compatible con OpenAI a través de `llama-server` (alias `Flowzup-1`).
-- Ejecución local mediante `llama-cli` y script auxiliar `flowzup.sh` para modos chat y server.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni otras modalidades.
+- Modo de razonamiento integrado, desactivable mediante flag de ejecución.
+- Compatibilidad con llama.cpp y endpoints compatibles (según tags del repositorio).
+- No se documenta soporte de tool calling, function calling, visión, audio ni capacidades de agente multi-paso.
 
 ## Casos de uso
 
-- Atención al cliente por WhatsApp: el modelo está diseñado para gestionar conversaciones multi-turno con un tono cercano y reglas de formato tipo WhatsApp, usando el system prompt incluido para mantener la identidad de marca y el estilo de respuesta.
-- Chatbot de primer nivel en sitios web indonesios: con 131.072 tokens de contexto declarados, puede mantener el hilo de conversaciones largas con historial extenso sin perder el contexto previo.
-- Respuestas a preguntas frecuentes en e-commerce: su naturaleza conversacional y su orientación a cliente permiten redactar respuestas naturales a consultas sobre pedidos, envíos o devoluciones, siempre que se le proporcione la información de negocio en el contexto.
-- Asistente de soporte interno para equipos que trabajan en indonesio: puede redactar borradores de respuestas y resúmenes de conversaciones en indonesio para agentes humanos.
-- Prototipado rápido de asistentes conversacionales: al distribuirse en GGUF Q4_K_M (3,43 GB) y con un script de arranque incluido, permite levantar un endpoint compatible con OpenAI en local en pocos minutos.
-- Despliegue en entornos con recursos limitados: el tamaño cuantizado permite ejecución en GPUs de consumo y en CPU, adecuado para pruebas y despliegues pequeños en infraestructura modesta.
-- Traducción y adaptación de tono indonesio-inglés en contextos de atención al cliente, aprovechando el bilingüismo declarado del modelo.
+- Atención al cliente automatizada en indonesio: el modelo puede gestionar conversaciones multi-turno con clientes de comercio electrónico o servicios, manteniendo un tono cercano y educado gracias a su especialización y a la ventana de 131.072 tokens.
+- Chatbot de WhatsApp para pymes indonesias: su estilo conversacional informal encaja con la mensajería instantánea, y el formato GGUF permite desplegarlo en servidores modestos o incluso en local.
+- Soporte de primer nivel en e-commerce: resolución de preguntas frecuentes sobre pedidos, envíos y devoluciones en indonesio, derivando a agentes humanos cuando sea necesario.
+- Asistente de FAQ y onboarding: respuestas directas sobre productos o servicios con el modo de razonamiento desactivado para minimizar latencia.
+- Despliegue en local o edge: al pesar 3,43 GB en Q4_K_M, puede ejecutarse en portátiles y equipos sin GPU dedicada mediante llama.cpp, útil para entornos con requisitos de privacidad.
+- Prototipado rápido de asistentes conversacionales: integración vía endpoints compatibles con OpenAI para pruebas de concepto en indonesio sin depender de APIs externas.
+- Traducción y adaptación de tono entre indonesio e inglés en contextos de atención al cliente bilingüe.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo Q4_K_M ocupa 3,43 GB, por lo que se necesitan aproximadamente 4-5 GB de VRAM para cargar el modelo con contexto moderado; con contexto completo de 131.072 tokens el consumo de KV cache crece de forma significativa y puede superar los 8-12 GB según la implementación.
-- GPU recomendadas: no hay recomendaciones oficiales del autor. Por tamaño, una RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB o RTX 4090 de 24 GB pueden alojar el modelo con contextos amplios; GPUs de datacenter como A100 o H100 no son necesarias para este tamaño.
-- Cabe en GPU de consumo: sí, en la mayoría de GPUs con 8 GB o más de VRAM para contextos moderados; también puede ejecutarse en CPU mediante llama.cpp.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), y por compatibilidad de formato GGUF, potencialmente Ollama u otras herramientas basadas en llama.cpp; no se documenta soporte de vLLM ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 4 a 5 GB con la cuantización Q4_K_M (archivo de 3,43 GB más overhead de contexto y caché KV).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090; en el ámbito profesional, A10G, L4 o A100 para despliegues concurrentes.
+- Cabe en GPU de consumo: sí, en cualquier GPU con 6 GB o más de VRAM; también puede ejecutarse en CPU mediante llama.cpp.
+- Opciones de despliegue: llama.cpp (formato nativo), Ollama, servidores compatibles con endpoints de OpenAI; no se publican pesos en safetensors para vLLM o TGI.
+- Latencia y throughput: no disponibles. La recomendación de desactivar el razonamiento sugiere que el modo activo incrementa notablemente la latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Flowzup 1 | 4,65 B | 131.072 | id, en | no disponible | GGUF Q4_K_M |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Flowzup 1 | ~4,65B | 131.072 | id, en | no disponible | GGUF Q4_K_M |
+| Qwen2.5-3B-Instruct | 3,09B | 32.768 | multilingüe | Apache 2.0 | safetensors, GGUF |
+| Llama 3.2 3B Instruct | 3,21B | 131.072 | multilingüe | Llama 3.2 Community | safetensors, GGUF |
+| Gemma 2 2B IT | 2,61B | 8.192 | multilingüe | Gemma Terms | safetensors, GGUF |
 
-No se dispone de información suficiente para establecer una comparativa fiable con modelos de la misma categoría. El autor no publica benchmarks ni detalles de arquitectura que permitan situar a Flowzup 1 frente a otros modelos de ~4-5 mil millones de parámetros orientados a conversación en indonesio.
+Flowzup 1 ofrece un contexto comparable al de Llama 3.2 3B, pero con menor transparencia en licencia y entrenamiento. Su ventaja es la especialización en indonesio conversacional; su desventaja, la ausencia de benchmarks y de pesos sin cuantizar.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se indica si el uso comercial está permitido, lo que supone un riesgo legal importante para producción.
-- Ausencia total de benchmarks: no hay evidencia publicada de calidad, razonamiento, fidelidad o robustez frente a alucinaciones.
-- Idiomas limitados a indonesio e inglés; el rendimiento en castellano u otros idiomas no está documentado y probablemente sea deficiente.
-- El modelo depende de un system prompt externo (`flowzup-system.txt`) para su identidad y estilo; sin él, el comportamiento puede degradarse o desviarse.
-- Se recomienda desactivar el modo de razonamiento (`--reasoning off`), lo que sugiere que el modo por defecto puede producir respuestas más lentas o verbosas de lo deseado en atención al cliente.
-- Riesgo de alucinación inherente a modelos de este tamaño, especialmente en consultas factuales sobre pedidos, políticas o datos de negocio que no estén en el contexto.
-- El contexto declarado de 131.072 tokens no está verificado de forma independiente; el consumo de memoria con contextos largos puede ser elevado.
-- Sesgos conocidos: no documentados por el autor; cabe esperar sesgos derivados de los datos de entrenamiento, no publicados.
-- Repositorio sin descargas ni interacciones en el momento de la consulta, lo que dificulta la validación comunitaria.
-- Sin garantías de mantenimiento, versionado o soporte por parte del autor.
+- Licencia no especificada: no se puede confirmar el uso comercial sin contactar con el autor.
+- Ausencia total de benchmarks: el rendimiento real frente a modelos generalistas es desconocido.
+- Solo se publica una cuantización Q4_K_M, lo que limita el ajuste de precisión y el despliegue en infraestructuras que requieren safetensors (vLLM, TGI).
+- Riesgo de alucinación inherente a modelos de este tamaño, agravado en dominios especializados como atención al cliente.
+- Idiomas limitados a indonesio e inglés; el rendimiento en castellano no está garantizado.
+- El modo de razonamiento debe desactivarse manualmente para uso conversacional; una configuración incorrecta puede degradar la latencia y la calidad de respuesta.
+- No se documentan sesgos conocidos ni filtros de seguridad; conviene aplicar moderación externa en producción.
+- Popularidad muy baja (181 descargas, 0 likes) y fecha de creación futura en los metadatos, lo que reduce la validación comunitaria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Morphkite/Flowzup-1
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- [Hugging Face: Morphkite/Flowzup-1](https://huggingface.co/Morphkite/Flowzup-1)

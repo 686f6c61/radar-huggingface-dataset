@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "ferdi-12345/Ferdi",
+  "slug": "ferdi-12345-ferdi",
+  "author": "ferdi-12345",
+  "url": "https://huggingface.co/ferdi-12345/Ferdi",
+  "created_at": "2026-12-04T21:23:57.000Z",
+  "updated_at": "2026-12-04T21:23:57.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Accueil – Ferdi",
+      "url": "https://ferdi.fr/",
+      "snippet": "Nov 19, 2026 · Créée en 2003 et reconnue d'utilité publique, la Ferdi vise à favoriser la compréhension du développement …Read more"
+    },
+    {
+      "title": "Home – Ferdi",
+      "url": "https://ferdi.fr/en",
+      "snippet": "Nov 19, 2026 · FERDI makes available the first legal and tax database which lists the tax regime applicable to industrial gold mines …Read more"
+    },
+    {
+      "title": "Ferdi — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Ferdi",
+      "snippet": "Ferdi de son vrai nom Ferdinand Lemoine est un saxophoniste français, né en 1998 à Marchiennes en France. Il collabore avec …Read more"
+    },
+    {
+      "title": "Ferdi Restaurant",
+      "url": "https://www.ferdi-restaurant.com/paris/",
+      "snippet": "Le Mac Ferdi (sup. bacon* +1, œuf +2) 16€ (pain, viande hachée de bœuf, fromages, oignon cru, oignon confit, oignon frit, sauce …Read more"
+    },
+    {
+      "title": "FERDI - Trianon",
+      "url": "https://www.letrianon.fr/fr/programmation/ferdi/",
+      "snippet": "Ferdi est un artiste saxophoniste, figure montante de la scène Bruxello-Parisienne ces dernières années il habite dans la capitale …Read more"
+    }
+  ]
+}

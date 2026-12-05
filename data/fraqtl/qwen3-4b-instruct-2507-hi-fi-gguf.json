@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Qwen/Qwen3-4B-Instruct-2507 · Hugging Face",
-      "url": "https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "unsloth/Qwen3-4B-Instruct-2507 · Hugging Face",
-      "url": "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Qwen3-4B-Instruct-2507 · Models",
-      "url": "https://www.modelscope.cn/models/Qwen/Qwen3-4B-Instruct-2507",
-      "snippet": "Qwen3-4B-Instruct-2507 Highlights We introduce the updated version of the Qwen3-4B non-thinking mode, named Qwen3-4B-Instruct-2507, featuring the following key enhancements: Significant improvements in general capabilities, including instruction following, logical reasoning, text comprehension, mathematics, science, coding and tool usage."
-    },
-    {
-      "title": "Qwen3-4B-Instruct-2507 - Qualcomm AI Hub",
-      "url": "https://aihub.qualcomm.com/models/qwen3_4b_instruct_2507",
-      "snippet": "The Qwen3‑4B‑Instruct‑2507 is a state‑of‑the‑art multilingual instruct language model with 4 billion parameters, excelling in language understanding, generation, coding, and mathematics. Unlike the base Qwen3‑4B, this variant has only instruct training without thinking mode support."
-    },
-    {
-      "title": "ai-hub-models/src/qai_hub_models/models/qwen3_4b_instruct_2507 ... - GitHub",
-      "url": "https://github.com/qualcomm/ai-hub-models/tree/main/src/qai_hub_models/models/qwen3_4b_instruct_2507",
-      "snippet": "The Qwen3-4B-Instruct-2507 is a state-of-the-art multilingual instruct language model with 4 billion parameters, excelling in language understanding, generation, coding, and mathematics. Unlike the base Qwen3-4B, this variant has only instruct training without thinking mode support. This is based on ..."
-    }
-  ]
+  "sources": []
 }

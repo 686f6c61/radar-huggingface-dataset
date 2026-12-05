@@ -2,97 +2,100 @@
 
 ## Resumen
 
-QJev-1.5B-4bit es la versión cuantizada a 4 bits (NormalFloat4 mediante bitsandbytes) del modelo QJev-1.5B, desarrollado por el usuario devankit7873. Se presenta como un "motor de decisión System 1": en lugar de generar texto libre, el modelo evalúa un contexto y un conjunto de opciones discretas y devuelve una distribución de probabilidad calibrada sobre cuál es la mejor elección. Está construido sobre una arquitectura Qwen2 de 1.543.714.304 parámetros (aproximadamente 1,54 mil millones) y se distribuye con licencia Apache 2.0.
+QJev-1.5B-4bit es la edición cuantizada a 4 bits (NormalFloat 4, NF4) del modelo QJev-1.5B, un modelo de decisión de tipo "System 1" construido sobre la arquitectura Qwen2.5 y orientado a la selección de acciones en agentes de IA. Lo desarrolla el usuario devankit7873 a partir del modelo base AnkitNayak-dev/QJev-1.5B, y su función no es la generación libre de texto, sino la clasificación probabilística de opciones: dado un contexto y un conjunto de acciones candidatas, devuelve una distribución de probabilidad sobre ellas con una cabeza de clasificación calibrada.
 
-La propuesta técnica es reducir el coste de inferencia de un transformer de 1,5B a un espacio de 1,07 GB de VRAM y unos 35 ms por pasada forward, de modo que pueda ejecutarse en instancias cloud de bajo coste, dispositivos edge y portátiles de consumo. El modelo se acompaña de un benchmark propio, JevBench, que mide precisión metamórfica sobre tareas de decisión, y de un corpus de destilación (SargeDev/jev-distill-corpus-v3) sobre el que se entrenó la familia.
+El interés del modelo reside en su huella de memoria: la cuantización con bitsandbytes y doble cuantización reduce el peso en disco de 3,08 GB a 1,15 GB y el consumo de VRAM en tiempo de ejecución a 1,07 GB, manteniendo la cabeza de decisión en precisión completa (bfloat16/float32). Esto permite desplegarlo en GPUs de gama baja, estaciones de trabajo de desarrollador o microservicios de alta concurrencia, con latencias declaradas de alrededor de 28 ms por consulta en escenarios de agente en tiempo real.
 
-Es relevante porque explora un nicho poco cubierto: modelos pequeños y cuantizados especializados en selección entre alternativas (clasificación sobre opciones) en lugar de generación abierta, con métricas declaradas de calibración (TVD, divergencia KL) además de accuracy. No obstante, la información pública disponible es escasa y proviene casi exclusivamente de la model card del autor.
+Con 1.543.714.304 parámetros totales y licencia Apache 2.0, el modelo se posiciona como un componente ligero de decisión dentro de pipelines de agentes, no como un LLM conversacional generalista. Su relevancia actual está en la tendencia a separar la deliberación lenta (modelos grandes) de la reacción rápida y barata (modelos pequeños especializados), un patrón habitual en arquitecturas de agentes con múltiples niveles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen2 (según tag `qwen2`), cuantizado a 4 bits NF4 con bitsandbytes |
-| Parametros totales | 1.543.714.304 (~1,54B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4-bit NormalFloat (NF4) vía bitsandbytes |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer Qwen2.5 (modelo base QJev-1.5B) con cabeza de clasificación de decisión calibrada |
+| Parametros totales | 1.543.714.304 (1,5B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NF4 de 4 bits con doble cuantización (bnb_4bit_use_double_quant=True), cómputo en bfloat16; cabeza de decisión sin cuantizar en bfloat16/float32 |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors`, 1,15 GB) |
+| Formato de pesos | safetensors (repo de 1,2 GB; pesos comprimidos de 1,15 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de la familia Qwen2 con 1,54B de parámetros, cuantizado a 4 bits NF4 mediante bitsandbytes. La model card indica que la cuantización reduce el peso en disco de 3,4 GB (versión completa) a 1,15 GB y la huella de VRAM activa a 1,07 GB, manteniendo la precisión de decisión "dentro del margen" de la versión de precisión completa. No se detalla la longitud de contexto, la composición exacta del dataset ni si hubo fases de RLHF o DPO.
+El modelo parte de la arquitectura Qwen2.5, un transformer decoder-only, sobre el que se ha añadido una cabeza de clasificación de decisión que se mantiene en precisión completa tras la cuantización. La versión 4bit aplica cuantización NF4 con doble cuantización anidada por bloques mediante bitsandbytes, con precisión de cómputo bfloat16. La model card no detalla la longitud de contexto original, el número de capas ni la configuración exacta de atención; estos datos figuran como no disponibles en la información proporcionada.
 
-El modelo base (QJev-1.5B) se entrenó sobre el corpus SargeDev/jev-distill-corpus-v3, orientado a destilación de decisiones. La familia incluye una versión completa fusionada (3,08 GB) y un adaptador LoRA (20 MB). La innovación declarada no es arquitectónica sino de propósito: un cabezal de decisión que produce probabilidades sobre un conjunto de opciones, evaluado con métricas de calibración (TVD y divergencia KL) además de accuracy. No se aportan detalles sobre atención lineal, decodificación especulativa ni otras optimizaciones.
+El entrenamiento del modelo base se realizó sobre el dataset SargeDev/jev-distill-corpus-v3, un corpus de destilación orientado a decisiones, según los metadatos de la model card. No se especifican el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO. La innovación destacable no es arquitectónica sino de despliegue: la separación entre pesos cuantizados a 4 bits y cabeza de decisión en precisión completa, que preserva la calibración probabilística de la salida mientras reduce drásticamente el coste de memoria.
 
 ## Capacidades
 
-- Selección entre opciones discretas: dado un contexto y una lista de alternativas, devuelve la mejor opción con su probabilidad y la distribución completa.
-- Clasificación de decisiones (pipeline `text-classification`) con salida calibrada.
-- Razonamiento de "System 1": decisiones rápidas de un solo paso, no cadenas de razonamiento largas.
-- Inferencia rápida: ~35 ms por pasada forward según el autor.
-- Integración con agentes: los tags incluyen `agent`, lo que sugiere uso como componente de selección de acciones en bucles de agente.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
+- Selección de acciones: dada una descripción de contexto y una lista de opciones, devuelve la mejor opción con un porcentaje de confianza y la distribución de probabilidad completa sobre todas las alternativas.
+- Clasificación probabilística: salida calibrada evaluada con métricas de accuracy, TVD (distancia de variación total) y divergencia KL.
+- Razonamiento probabilístico orientado a agentes: diseñado para decisiones de tipo "System 1", rápidas y de bajo coste, dentro de bucles de agente.
+- Baja latencia: la model card declara aproximadamente 28 ms por consulta en escenarios de decisión en tiempo real y menos de 0,1 ms en rutas de paso directo.
+- Integración con transformers y text-embeddings-inference: etiquetas de endpoints compatibles y pipeline de text-classification.
+- Capacidad de ejecución en tiempo real en aplicaciones externas, como demuestra el ejemplo del agente autónomo para Google Snake incluido en el repositorio.
+- No se documentan capacidades de generación de texto libre, código, matemáticas, visión, audio, tool calling ni agentes multi-paso más allá de la selección de acciones descrita.
 
 ## Casos de uso
 
-- Triaje de incidentes en producción: dado un contexto operativo (por ejemplo, CPU al 100% y pool de conexiones agotado) y un conjunto de acciones de remediación, el modelo devuelve la opción más probable con confianza, útil como primer filtro antes de la intervención humana.
-- Selección de acciones en agentes: en un bucle de agente, usar QJev como módulo de decisión entre herramientas o rutas candidatas, aprovechando su baja latencia (~35 ms) para no penalizar el ciclo.
-- Enrutado de consultas en atención al cliente: clasificar una consulta entrante entre categorías de respuesta predefinidas y derivar al flujo adecuado, con la distribución de probabilidad como señal de incertidumbre.
-- Despliegue en edge o portátiles: con 1,07 GB de VRAM, puede ejecutarse en dispositivos con recursos limitados donde un modelo de 3,4 GB no cabría, por ejemplo en un portátil de consumo o una instancia cloud mínima.
-- Filtrado y priorización en pipelines de datos: decidir entre etiquetas o acciones candidatas sobre lotes de registros, usando la salida probabilística para ordenar por confianza.
-- Evaluación de alternativas en sistemas de recomendación o configuración: dado un contexto y opciones de configuración, seleccionar la más adecuada y exponer la distribución para auditoría.
-- Pruebas de calibración en investigación: comparar la distribución de probabilidad del modelo con la de referencia mediante TVD y divergencia KL en experimentos de decisión.
+- Enrutamiento de acciones en agentes: el modelo recibe el estado del entorno y una lista de acciones candidatas y devuelve la más probable con su confianza, lo que permite construir bucles de decisión rápidos y baratos en sistemas multiagente.
+- Atención al cliente automatizada: selección de la siguiente acción de un flujo (escalar a humano, ofrecer reembolso, pedir más datos) a partir del contexto de la conversación y de un conjunto cerrado de políticas, con distribución de probabilidad para umbrales de derivación.
+- Automatización de operaciones (AIOps): ante una alerta como un pico de errores en una pasarela de API, el modelo elige entre acciones de remediación predefinidas (activar circuit breaker, escalar réplicas, observar métricas) con una confianza cuantificada.
+- Decisión en el borde y dispositivos con poca VRAM: con 1,07 GB de VRAM en tiempo de ejecución, puede desplegarse en GPUs de gama baja o en estaciones de trabajo compartidas para clasificar decisiones sin competir por memoria con otros servicios.
+- Microservicios de alta concurrencia: la baja latencia declarada y el reducido consumo de memoria permiten atender muchas consultas de decisión por segundo en un solo dispositivo.
+- Control en tiempo real de sistemas interactivos: el ejemplo del agente Snake demuestra el uso del modelo para decidir movimientos en un juego de navegador consultándolo solo en intersecciones y giros, con latencias de decenas de milisegundos.
+- Filtrado y priorización de tickets o incidencias: clasificación de la acción recomendada para cada incidencia dentro de un catálogo cerrado, con la distribución de probabilidad como señal de incertidumbre.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| JevBench (precisión metamórfica) | 71,5% | Puntuación declarada en el badge de la model card; se indica que se mantiene dentro del margen de la versión completa |
-| Latencia forward | ~35 ms | Declarada por el autor |
-| VRAM activa | 1,07 GB | Declarada por el autor |
-| Tamaño en disco | 1,15 GB | `model.safetensors` |
+La model card reporta resultados locales reproducidos con el arnés de pruebas JevBench (jevbench-mini, 240 casos de evaluación, 50 relaciones puntuadas, 1.468 ensayos). La única cifra completa disponible en la información proporcionada es la de JevBench Strict: 62,53 % con tolerancia de 0,05. El resto de la tabla comparativa de la model card no se incluyó en la información disponible, por lo que no se presentan más números.
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar en la información disponible. No se aportan comparaciones numéricas con modelos similares.
+| Benchmark | Resultado | Condiciones |
+|---|---|---|
+| JevBench Strict (tol=0,05) | 62,53 % | jevbench-mini, 240 casos, 50 relaciones, 1.468 ensayos |
+| MMLU | no disponible | no disponible |
+| HumanEval | no disponible | no disponible |
+| GSM8K | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~1,07 GB para inferencia en 4 bits NF4 (dato del autor).
-- GPU recomendadas: no especificadas; por huella de memoria cabe en GPU de consumo con 4 GB o más.
-- Cabe en GPU de consumo: sí, con 1,07 GB de VRAM activa cabe en tarjetas de gama baja y en portátiles.
-- Opciones de despliegue: transformers con bitsandbytes; el autor menciona una librería propia (`qjev`) con `QJev.from_pretrained`. Los tags incluyen `text-embeddings-inference` y `endpoints_compatible`, lo que sugiere compatibilidad con endpoints de Hugging Face. No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ~35 ms por pasada forward (dato del autor); throughput no disponible.
+- VRAM en tiempo de ejecución: 1,07 GB según la model card, gracias a la cuantización NF4 con doble cuantización.
+- Peso en disco: 1,15 GB de pesos comprimidos (repo de 1,2 GB).
+- GPUs recomendadas: cualquier GPU con al menos 2 GB de VRAM; la model card afirma que funciona cómodamente en GPUs con 2 GB o menos. No se especifican modelos concretos como A100, H100 o RTX 4090.
+- GPU de consumo: sí cabe en GPUs de consumo de gama baja y media; el requisito de memoria es mínimo comparado con LLMs de 7B o superiores.
+- Opciones de despliegue: transformers con bitsandbytes, text-embeddings-inference y endpoints compatibles; la carga verificada se realiza mediante la librería `qjev` con `QJev.from_pretrained`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: aproximadamente 28 ms por consulta de decisión en el escenario del agente Snake y menos de 0,1 ms en rutas de paso directo sin consulta al modelo. No se proporcionan cifras de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| QJev-1.5B-4bit | ~1,54B | No disponible | 4-bit NF4 | Apache 2.0 | Decisión entre opciones (System 1) |
-| QJev-1.5B (base) | ~1,54B | No disponible | Completa (3,08 GB) | Apache 2.0 | Decisión entre opciones (System 1) |
-| Qwen2-1.5B | ~1,5B | No disponible en esta ficha | Múltiples | Apache 2.0 | Generación de texto general |
+No se dispone de datos suficientes en la información proporcionada para establecer una comparativa rigurosa con alternativas de la misma categoría (modelos de decisión ligeros cuantizados). La model card menciona una tabla comparativa con entradas del leaderboard de BenchmarkHeaven para modelos externos, pero sus cifras no se incluyeron en la información disponible.
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada. La comparativa se limita a parámetros, licencia y propósito.
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+|---|---|---|---|---|---|
+| QJev-1.5B-4bit | 1,5B | no disponible | NF4 4 bits | Apache 2.0 | Ficha actual; JevBench Strict 62,53 % |
+| QJev-1.5B (base) | 1,5B | no disponible | 16 bits (3,08 GB) | Apache 2.0 | Versión sin cuantizar del mismo modelo |
+| Alternativas de la categoría | no disponible | no disponible | no disponible | no disponible | Sin datos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Modelo de nicho: está diseñado para seleccionar entre opciones, no para generación abierta de texto; usarlo como generador general daría resultados pobres.
-- Información pública muy escasa: no se documentan contexto, idiomas, datos de entrenamiento ni metodología de evaluación más allá de JevBench.
-- JevBench es un benchmark propio del autor; la puntuación de 71,5% no es directamente comparable con benchmarks estándar.
-- La cuantización a 4 bits puede degradar la calibración de las probabilidades; el autor afirma que se mantiene el margen, pero no se aportan números de TVD o KL para esta versión.
-- Riesgo de alucinación: no evaluado en la información disponible; en tareas de decisión, el riesgo se traduce en seleccionar opciones incorrectas con alta confianza.
-- Sesgos conocidos: no documentados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen2 subyacente.
-- Advertencia para producción: con 0 descargas y 0 likes, el modelo no tiene validación comunitaria; conviene evaluarlo en el dominio propio antes de desplegarlo.
+- El modelo está diseñado para clasificar entre opciones predefinidas, no para generar texto libre ni para tareas generativas generales; usarlo fuera de ese marco producirá resultados poco fiables.
+- Idioma: solo se declara soporte de inglés; el rendimiento en castellano u otros idiomas no está documentado.
+- La longitud de contexto no está especificada, lo que impide garantizar el comportamiento con contextos largos en producción.
+- Riesgo de alucinación y de calibración deficiente: aunque la salida es una distribución de probabilidad, no se documentan evaluaciones de calibración fuera del conjunto JevBench, y la confianza reportada no debe interpretarse como garantía.
+- Sesgos: no se documenta ningún análisis de sesgos del modelo base ni del corpus de destilación SargeDev/jev-distill-corpus-v3.
+- La cuantización a 4 bits puede degradar ligeramente la precisión respecto al modelo de 16 bits; la model card no cuantifica esa pérdida más allá de mantener la cabeza de decisión en precisión completa.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base y del dataset de destilación antes de un despliegue en producción.
+- El ecosistema de despliegue documentado es limitado (transformers, bitsandbytes, text-embeddings-inference); no hay evidencia publicada de soporte en vLLM, llama.cpp u otros motores.
+- Las cifras de latencia y memoria provienen de la model card del autor y no han sido verificadas de forma independiente en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/devankit7873/QJev-1.5B-4bit
-- Modelo base: https://huggingface.co/devankit7873/QJev-1.5B
-- Adaptador LoRA: https://huggingface.co/devankit7873/QJev-1.5B-LoRA
-- GitHub: https://github.com/AnkitNayak-dev/QJev-1.5B
+- Modelo en Hugging Face: https://huggingface.co/devankit7873/QJev-1.5B-4bit
+- Modelo base: https://huggingface.co/AnkitNayak-dev/QJev-1.5B
+- Repositorio GitHub: https://github.com/AnkitNayak-dev/QJev-1.5B
 - JevBench: https://jevbench.github.io/
-- Dataset: https://huggingface.co/datasets/SargeDev/jev-distill-corpus-v3
+- Leaderboard BenchmarkHeaven (modelos Jev): https://benchmarkheaven.com/jev-models
+- bitsandbytes: https://github.com/TimDettmers/bitsandbytes
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Dataset de destilación: https://huggingface.co/datasets/SargeDev/jev-distill-corpus-v3

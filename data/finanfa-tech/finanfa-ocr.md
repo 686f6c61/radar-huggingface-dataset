@@ -2,102 +2,158 @@
 
 ## Resumen
 
-Finanfa OCR es un pipeline de reconocimiento óptico de caracteres (OCR) y análisis de documentos publicado por Finanfa Tech, un proyecto de visión e inteligencia artificial con sede en Benín y África Occidental. El modelo convierte documentos escaneados, fotografías, formularios administrativos y archivos PDF en Markdown estructurado, texto plano o JSON con cajas delimitadoras, y su rasgo diferencial es que funciona íntegramente en CPU, sin necesidad de GPU. Se distribuye como un conjunto de modelos ONNX compactos que suman aproximadamente 97 MB (0,1 GB de repositorio).
+Finanfa OCR es un modelo de reconocimiento óptico de caracteres (OCR) especializado en lenguas africanas de Benín y Nigeria, desarrollado por AWADEME Ronaldo bajo el sello Finanfa Tech. Se trata de un ajuste fino del reconocedor latino de Indra OCR (datalab-to/indra-ocr), un modelo de image-to-text de Datalab. El problema que resuelve es concreto: los OCR convencionales confunden caracteres africanos como ɖ, ɛ, ɔ, ẹ, ọ, ṣ, ɓ, ɗ, ƴ, ŋ y ǝ con sus equivalentes latinos simples (d, e, o, s, b, y, n), lo que hace inutilizable cualquier digitalización de textos en fon, yoruba, fulfulde, bariba, dendi o biali.
 
-El sistema está diseñado para escenarios de recursos limitados o de soberanía tecnológica, donde el despliegue en servidores sin aceleradores es la norma. Cubre escritura impresa y manuscrita, corrige automáticamente la orientación de páginas inclinadas hasta 45 grados y reconstruye la jerarquía lógica de bloques (títulos, listas, columnas múltiples, tablas, notas al pie). Declara soporte para más de 80 idiomas, con especial énfasis en lenguas africanas como yoruba, hausa y suajili.
+El ajuste se limita al reconocedor latino (`rec.onnx`, 1,25 millones de parámetros), que fue reentrenado para leer correctamente estos grafemas y sus tonos, además de incorporar nueve símbolos ausentes del vocabulario original (ɣ, ʔ, ɩ, ʊ, ɠ, ɨ, ʉ y dos marcas diacríticas bajo la letra). El resto del pipeline de Indra OCR (detección, orientación, orden de lectura, otras escrituras y modelos de lenguaje) permanece sin cambios.
 
-La relevancia actual del modelo reside en su enfoque de eficiencia: según la model card, alcanza unas 45 páginas por segundo en un servidor de 32 núcleos y unos 200 ms por página en un procesador de 4 núcleos, con una huella de memoria muy reducida. La licencia OpenRAIL-M permite uso comercial con restricciones de uso responsable.
+El modelo se distribuye en formato ONNX y está pensado para ejecución en CPU, lo que facilita su despliegue en entornos con recursos limitados. Con 181 descargas y 5 likes en Hugging Face, es una versión de trabajo orientada a la digitalización de corpus lingüísticos de bajos recursos, un nicho tradicionalmente desatendido por los OCR comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline multi-etapa de modelos ONNX (deteccion, orientacion, ordenacion, reconocimiento y modulo matematico) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuye en formato ONNX) |
-| Idiomas soportados | Mas de 80: en, fr, yo, ha, sw, ar, de, es, it, pt, nl, pl, cs, sk, ro, hu, sv, da, no, fi, tr, az, uz, vi, id, ms, ru, uk, bg, sr, el, zh, ja, ko, fa, ur, ps, he, hi, mr, ne, bn, ta, te, kn, ml, gu, pa, or, th, lo, km, my, si, ka, hy, am |
-| Licencia | OpenRAIL-M |
-| Formato de pesos | ONNX (det.onnx, orient.onnx, order.onnx, rec.onnx, math_enc.onnx, math_dec_step.onnx) y lm.npz para el modelo de lenguaje n-gram |
+| Arquitectura | Pipeline OCR de Indra OCR (datalab-to/indra-ocr); reconocedor latino ajustado |
+| Parametros totales | 1,25 M (solo el reconocedor `rec.onnx`); el resto del pipeline sin cambios |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (distribucion en ONNX; el modelo base Indra OCR usa cuantizacion, pero no se detalla) |
+| Idiomas soportados | fon, yoruba, fulfulde (peul), bariba, dendi, biali, frances; el pipeline base soporta ademas en, ha, sw, ar, de, es, it, pt, nl, pl, cs, sk, ro, hu, sv, da, no, fi, tr, az, uz, vi, id, ms, ru, uk, bg, sr, el, zh, ja, ko, fa, ur, ps, he, hi, mr, ne, bn, ta, te, kn, ml, gu, pa, or, th, lo, km, my, si, ka, hy, am |
+| Licencia | indra-ocr-modified-openrail-m (OpenRAIL modificada) |
+| Formato de pesos | ONNX |
+| Tamano del repositorio | 0,1 GB |
+| Libreria | onnx |
+| Pipeline | image-to-text |
+| Modelo base | datalab-to/indra-ocr |
 
 ## Arquitectura y entrenamiento
 
-El modelo no es un transformer único, sino una cadena de etapas especializadas que se ejecutan secuencialmente sobre cada imagen o página de PDF. La primera etapa, `det.onnx`, detecta zonas de texto y segmenta líneas. La segunda, `orient.onnx`, detecta y corrige la orientación en incrementos de 90 grados (0, 90, 180, 270) y admite páginas inclinadas hasta 45 grados. La tercera, `order.onnx`, establece el orden lógico de lectura, incluyendo documentos con varias columnas. La cuarta, `rec.onnx` junto con `lm.npz`, realiza el reconocimiento textual con corrección mediante un modelo de lenguaje n-gram; la model card menciona variantes de reconocimiento para escrituras latinas, CJK, RTL y "World". Finalmente, `math_enc.onnx` y `math_dec_step.onnx` constituyen un módulo de extracción y conversión de fórmulas matemáticas.
+Finanfa OCR reutiliza la arquitectura completa de Indra OCR: un pipeline que encadena deteccion de texto, correccion de orientacion, ordenacion de lectura y reconocimiento por lineas, con modelos de lenguaje auxiliares. La unica pieza reentrenada es el reconocedor latino (`rec.onnx`, 1,25 M de parametros), que se ajusto para mapear correctamente los grafemas africanos y sus tonos. No se modifico la deteccion, la orientacion, el orden de lectura, las demas escrituras ni los modelos de lenguaje.
 
-La model card indica que la arquitectura base deriva de los trabajos de optimización ONNX de Datalab (`datalab-to/indra-ocr`), aunque no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Tampoco se especifica el vocabulario exacto del reconocedor, más allá de que se expone en `meta.json` mediante la clave `vocab`. La innovación técnica destacable es la compactación del pipeline completo en alrededor de 97 MB y su ejecución exclusiva en CPU, con corrección de orientación y ordenación de lectura integradas.
+El entrenamiento se realizo sobre corpus de lineas de texto en fon, yoruba, fulfulde, bariba, dendi y biali, con paginas sinteticas generadas por la herramienta `ocr_eval/` del propio autor. Se trabajaron fuentes como Arial, Times New Roman, Tahoma, Courier New, Geneva y Baskerville, y se reservaron lineas de validacion nunca vistas durante el entrenamiento. La version 1.4.1 corrigio un defecto de la 1.4.0 en el que las comillas tipograficas curvas, apostrofes, guiones y puntos suspensivos se generaban de forma aleatoria en estilo recto o curvo; ahora se reproduce la convencion de los datos (29 881 lineas con apostrofe recta frente a 2 curvas). No se documenta el numero total de tokens de entrenamiento ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento de texto impreso y manuscrito en documentos escaneados, fotografías, recibos y formularios rellenados a mano.
-- Conversión de documentos a Markdown estructurado, texto plano o JSON con cajas delimitadoras.
-- Detección y corrección automática de orientación de página (0, 90, 180 y 270 grados) y de inclinaciones de hasta 45 grados.
-- Comprensión de maquetación: jerarquía de bloques, títulos, listas, columnas múltiples, tablas y notas al pie.
-- Extracción y conversión de fórmulas matemáticas y científicas mediante módulos dedicados.
-- Soporte multilingüe de más de 80 idiomas, con cobertura de escrituras latinas, semíticas, CJK, índicas y de lenguas africanas como yoruba, hausa y suajili.
-- Procesamiento de PDF página a página.
-- Ejecución en CPU sin GPU, con dependencias mínimas (onnxruntime, numpy, pillow).
-- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso; el modelo es exclusivamente de imagen a texto.
+- Reconocimiento OCR de texto impreso en fon, yoruba, fulfulde, bariba, dendi y biali, incluyendo grafemas especiales (ɖ, ɛ, ɔ, ẹ, ọ, ṣ, ɓ, ɗ, ƴ, ŋ, ǝ) y marcas de tono.
+- Reconocimiento de nueve simbolos ausentes en el vocabulario de Indra OCR: ɣ, ʔ, ɩ, ʊ, ɠ, ɨ, ʉ y dos marcas bajo la letra (tilde U+0330 y trazo U+0329).
+- Lectura de texto en frances con calidad cercana a Indra OCR (CER del 0,67 % en la version 1.4.1 frente al 0,56 % del original).
+- Procesamiento de paginas completas con deteccion, orientacion y ordenacion de lectura heredadas de Indra OCR.
+- Ejecucion en CPU: velocidad de 4,2 a 5,1 paginas/s con 4 nucleos y de 2,1 a 2,7 paginas/s con 1 nucleo en un Apple M3.
+- Soporte multilingue amplio heredado del pipeline base (mas de 50 idiomas en el reconocedor no ajustado).
+- No se documentan capacidades de tool calling, agentes, vision general, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Digitalización masiva de archivos administrativos: el pipeline convierte lotes de PDF escaneados en Markdown o JSON estructurado, y su rendimiento de hasta 45 páginas por segundo en 32 núcleos permite procesar fondos documentales completos en servidores sin GPU.
-- Extracción de datos de formularios manuscritos: la capacidad de reconocer escritura a mano y su corrección de orientación lo hacen adecuado para digitalizar impresos rellenados a mano en oficinas públicas, con salida JSON con cajas delimitadoras para su posterior validación.
-- Procesamiento de facturas y recibos: la detección de tablas y la ordenación lógica de lectura permiten extraer importes, fechas y conceptos de documentos comerciales, integrándose en flujos de contabilidad automatizada.
-- Digitalización de documentación multilingüe en África Occidental: el soporte explícito de yoruba, hausa y suajili, junto con francés, inglés, árabe y portugués, cubre los principales idiomas de la región sin necesidad de modelos separados.
-- Conversión de artículos científicos a Markdown: el módulo matemático extrae y convierte fórmulas, lo que facilita la migración de publicaciones en PDF a repositorios de documentación o wikis técnicas.
-- Digitalización de libros y prensa con maquetación compleja: la etapa de ordenación resuelve la lectura de varias columnas y la jerarquía de títulos, listas y notas al pie, produciendo Markdown fiel a la estructura original.
-- Despliegue en entornos con recursos limitados: al ejecutarse solo en CPU con un pipeline de unos 97 MB, puede instalarse en servidores modestos, contenedores o equipos de campo sin acelerador.
+- Digitalizacion de corpus linguisticos en fon, yoruba, fulfulde, bariba, dendi y biali: el modelo lee correctamente los grafemas especiales y los tonos, lo que permite convertir textos impresos en corpus digitales utilizables para investigacion linguistica y preservacion cultural.
+- Archivo y preservacion de documentos historicos de Benín y Nigeria: con CER inferior al 3 % en paginas faciles y alrededor del 5 % en las dificiles para estas lenguas, es adecuado para digitalizar prensa, libros y actas administrativas que de otro modo quedarian inaccesibles.
+- Digitalizacion de material educativo: lectura de libros de texto y materiales escolares en lenguas nacionales para su conversion a formatos accesibles o su inclusion en plataformas de aprendizaje.
+- Procesamiento de documentos administrativos bilingues (frances y lenguas locales): el modelo mantiene un CER del 0,67 % en frances y reconoce las lenguas locales en el mismo pipeline, lo que sirve para tramites, formularios y registros civiles.
+- Investigacion en linguistica de bajos recursos: generacion de transcripciones alineadas para estudios de corpus, anotacion y entrenamiento de modelos de lenguaje en estas lenguas.
+- Digitalizacion de literatura y poesia en yoruba y fon: el modelo maneja tonos y grafemas como ẹ, ọ, ṣ y el trazo bajo la letra, aunque este ultimo es su punto debil (45/114 aciertos), por lo que conviene revision humana en textos con esa marca.
+- Extraccion de texto en entornos con CPU: al ejecutarse en ONNX sobre CPU a varias paginas por segundo, es viable en servidores sin GPU o en estaciones de trabajo modestas para lotes de digitalizacion.
 
 ## Benchmarks y rendimiento
 
-La model card publica datos de rendimiento (páginas por segundo) frente a otros motores OCR, no benchmarks de precisión como MMLU o HumanEval, que no aplican a esta tarea.
+Tasa de error por caracter (CER, menor es mejor) medida con el pipeline oficial de Indra OCR sobre paginas sinteticas, con lineas de validacion nunca entrenadas.
 
-| Motor OCR | 4 nucleos | 8 nucleos | 16 nucleos | 32 nucleos (max) |
-|---|---|---|---|---|
-| Finanfa OCR | 6,5 p/s | 12,4 p/s | 24,5 p/s | 45,0 p/s |
-| Indra OCR | 6,2 p/s | 11,9 p/s | 23,7 p/s | 43,9 p/s |
-| PaddleOCR PP-OCRv6 | 0,65 p/s | 1,24 p/s | 2,42 p/s | 4,28 p/s |
-| Tesseract 5 | 0,78 p/s | 1,37 p/s | 2,27 p/s | 2,92 p/s |
-| PaddleOCR PP-StructureV3* | <= 0,02 p/s | <= 0,04 p/s | <= 0,09 p/s | <= 0,18 p/s |
+Paginas faciles (76 paginas, aprox. 62 000 caracteres; fuentes Arial, Times New Roman, Tahoma, Courier New, Geneva, Baskerville):
 
-La model card también afirma una latencia de aproximadamente 200 ms por página en un procesador estándar de 4 núcleos. No se han publicado resultados de precisión (exactitud de reconocimiento, CER/WER) en la información disponible.
+| Idioma | Indra OCR | Finanfa OCR |
+|---|---|---|
+| Fon | 16,4 % | 2,0 % |
+| Yoruba | 11,3 % | 0,9 % |
+| Peul | 8,7 % | 0,02 % |
+| Bariba | 10,9 % | 2,5 % |
+| Dendi | 7,5 % | 0,08 % |
+| Biali | 14,4 % | 0,03 % |
+| Frances | 1,0 % | 1,1 % |
+
+Paginas dificiles (84 paginas, aprox. 62 000 caracteres; fuentes nunca vistas como Charis SIL, Andika y Noto Serif, y/o degradaciones fuertes: desenfoque, ruido, compresion JPEG, perspectiva, sombra, bajo contraste, cuerpo pequeno):
+
+| Idioma | Indra OCR | Finanfa OCR |
+|---|---|---|
+| Fon | 18,7 % | 2,1 % |
+| Yoruba | 13,8 % | 4,3 % |
+| Peul | 9,4 % | 0,4 % |
+| Bariba | 13,8 % | 5,7 % |
+| Dendi | 8,3 % | 1,4 % |
+| Biali | 14,7 % | 0,4 % |
+| Frances | 1,1 % | 1,1 % |
+
+Por condicion:
+
+| Condicion | Indra OCR | Finanfa OCR |
+|---|---|---|
+| Fuentes nunca vistas, degradacion ligera | 10,2 % | 0,9 % |
+| Fuentes vistas, degradacion fuerte | 11,9 % | 3,0 % |
+| Fuentes nunca vistas + degradacion fuerte | 10,1 % | 1,1 % |
+
+Frases en fon nunca vistas (16 paginas, fuentes Mac, 251 frases escritas y revisadas por el autor tras el entrenamiento):
+
+| Metrica | Indra OCR | Finanfa OCR |
+|---|---|---|
+| Fon, CER | 14,4 % | 3,0 % |
+| « ɛ » leido correctamente | 0 / 239 | 233 / 239 |
+| « ɔ » leido correctamente | 0 / 270 | 263 / 270 |
+| « ɖ » leido correctamente | 0 / 51 | 50 / 51 |
+| Frances, CER | 0,0 % | 0,5 % |
+
+Frances tipografiado (56 paginas, 1 006 lineas, 41 918 caracteres):
+
+| Frances | Indra OCR | Finanfa OCR 1.4.0 | Finanfa OCR 1.4.1 |
+|---|---|---|---|
+| Tipografia curva (’ « » “ ” – …) | 0,83 % | 3,64 % | 0,60 % |
+| Apostrofes rectas ( ' ) | 0,30 % | 0,12 % | 0,74 % |
+| Conjunto | 0,56 % | 1,83 % | 0,67 % |
+
+Nuevas letras (12 paginas, test sintetico con fuentes nunca vistas y fuentes Mac):
+
+| Simbolo | Aciertos |
+|---|---|
+| ɣ | 30/30 |
+| ʔ | 124/131 |
+| ɩ | 71/78 |
+| ʊ | 51/55 |
+| ɠ | 43/43 |
+| ɨ | 84/93 |
+| ʉ | 54/54 |
+| Tilde bajo la letra (U+0330) | 71/82 |
+| Trazo bajo la letra (U+0329) | 45/114 |
+
+Velocidad medida en un Apple M3 de 8 nucleos (76 paginas, `indra-ocr --mode ocr`): 4 nucleos, 4,2 a 5,1 paginas/s; 1 nucleo, 2,1 a 2,7 paginas/s.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el pipeline está diseñado para ejecutarse en CPU. La huella del modelo es de aproximadamente 97 MB en disco.
-- GPU recomendadas: no aplica; no se documenta soporte de aceleración por GPU.
-- Cabe en cualquier equipo: al ser un pipeline ONNX de unos 97 MB y ejecutarse en CPU, puede correr en portátiles, servidores modestos, contenedores y equipos de campo.
-- CPU: la model card reporta buen escalado desde 4 núcleos (6,5 p/s) hasta 32 núcleos (45,0 p/s).
-- Opciones de despliegue: ONNX Runtime con Python (`pip install onnxruntime numpy pillow`); la descarga se realiza con `hf download finanfa-tech/finanfa-ocr --local-dir finanfa-ocr`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no son aplicables a este tipo de pipeline.
-- Latencia y throughput: aproximadamente 200 ms por página en 4 núcleos y hasta 45 páginas por segundo en 32 núcleos, según la model card.
+- VRAM: no aplica; el modelo se ejecuta en CPU mediante ONNX. El repositorio ocupa 0,1 GB.
+- GPU recomendadas: no necesarias; el pipeline esta disenado para CPU. No se documenta soporte GPU especifico.
+- Cabe en cualquier equipo consumer: se ha medido en un Apple M3 de 8 nucleos a 4,2-5,1 paginas/s con 4 nucleos.
+- Opciones de despliegue: requiere el paquete `indra-ocr` de Datalab (`pip install indra-ocr`) y los pesos descargados con `hf download`; el comando de uso es `indra-ocr page.pdf --mode ocr`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que es un pipeline OCR y no un modelo generativo de texto.
+- Latencia y throughput: 4,2-5,1 paginas/s con 4 nucleos y 2,1-2,7 paginas/s con 1 nucleo en Apple M3, sobre paginas de 24 lineas de texto simple; una pagina densa sera mas lenta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Ejecucion | Idiomas | Licencia | Rendimiento (32 nucleos) |
-|---|---|---|---|---|---|
-| Finanfa OCR | Pipeline OCR + layout + matematicas | CPU (ONNX) | Mas de 80 | OpenRAIL-M | 45,0 p/s |
-| Indra OCR (datalab-to) | Pipeline OCR | CPU (ONNX) | no disponible | no disponible | 43,9 p/s |
-| PaddleOCR PP-OCRv6 | OCR | CPU/GPU | Amplio | Apache 2.0 (segun proyecto) | 4,28 p/s |
-| Tesseract 5 | OCR clasico | CPU | Amplio | Apache 2.0 | 2,92 p/s |
-| PaddleOCR PP-StructureV3 | OCR + estructura | CPU/GPU | Amplio | Apache 2.0 (segun proyecto) | <= 0,18 p/s |
+| Modelo | Parametros | Idiomas africanos | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Finanfa OCR | 1,25 M (reconocedor) | fon, yoruba, fulfulde, bariba, dendi, biali | No disponible | indra-ocr-modified-openrail-m | ONNX | Hugging Face |
+| Indra OCR (base) | 1,25 M (reconocedor) | No cubre grafemas africanos especiales | No disponible | OpenRAIL (original) | ONNX | Hugging Face |
+| Tesseract | No disponible | Limitado; sin soporte nativo de grafemas africanos | No aplica | Apache 2.0 | Multiples | Amplia |
 
-Finanfa OCR declara ser una derivación de los trabajos ONNX de Datalab (Indra OCR), por lo que su rendimiento es muy cercano al de este último. Su ventaja frente a PaddleOCR y Tesseract es el throughput en CPU y la integración de layout y matemáticas en un único pipeline; su desventaja documentada es la ausencia de datos de precisión comparables. Los datos de licencia de PaddleOCR y Tesseract no provienen de la información proporcionada y deben verificarse en sus repositorios.
+Finanfa OCR mejora a Indra OCR de forma sustancial en las lenguas objetivo (por ejemplo, fon pasa de 16,4 % a 2,0 % de CER en paginas faciles) a costa de un ligero empeoramiento en frances (1,0 % a 1,1 % en faciles; 0,56 % a 0,67 % en el conjunto tipografiado de la version 1.4.1). Frente a Tesseract, la comparacion directa no esta disponible en la informacion proporcionada, pero Tesseract no incluye de serie el vocabulario de grafemas africanos que Finanfa OCR si cubre.
 
 ## Limitaciones y advertencias
 
-- No se han publicado métricas de precisión (CER/WER) ni evaluaciones por idioma; el rendimiento declarado es solo de velocidad, no de exactitud.
-- La model card no detalla el dataset de entrenamiento ni los sesgos conocidos; el rendimiento puede variar notablemente entre escrituras y calidades de escaneo.
-- El soporte de más de 80 idiomas se declara de forma agregada; no hay desglose de calidad por idioma, por lo que lenguas con pocos recursos podrían tener una precisión inferior.
-- La licencia OpenRAIL-M impone restricciones de uso responsable y puede limitar ciertos usos comerciales o militares; es necesario revisar el archivo `LICENSE` antes de un despliegue en producción.
-- El modelo no ofrece tool calling, agentes ni razonamiento; es exclusivamente un sistema de imagen a texto y no debe emplearse para tareas generativas.
-- La corrección de orientación se limita a incrementos de 90 grados y a inclinaciones de hasta 45 grados; documentos con distorsiones de perspectiva severas pueden degradar el resultado.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria aún inexistente.
-- La fecha de creación indicada (2026-11-20) es posterior a la fecha habitual de publicación; conviene verificar la vigencia de los artefactos antes de integrarlos.
+- Version de trabajo: el propio autor advierte que es una version de trabajo y recomienda leer la seccion de limites antes de cualquier uso.
+- El trazo bajo la letra (U+0329, usado en yoruba) es el punto debil: solo 45/114 aciertos (39 %), frente al 45 % de la version 1.4.0.
+- El frances es ligeramente peor que en Indra OCR: 0,67 % de CER en el conjunto tipografiado frente a 0,56 %, y 1,1 % frente a 1,0 % en paginas faciles.
+- La version 1.4.1 lee a veces una apostrofe recta como curva (87 veces sobre 41 918 caracteres, frente a 7 en el sentido contrario).
+- Los benchmarks se han medido sobre paginas sinteticas generadas por `ocr_eval/`, no sobre documentos reales escaneados; el rendimiento en escaneos reales con ruido, manchas o papel envejecido puede diferir.
+- Solo funciona con el pipeline `indra-ocr` de Datalab; no es un modelo autonomo.
+- Licencia OpenRAIL modificada (indra-ocr-modified-openrail-m): puede imponer restricciones de uso; conviene revisar el archivo LICENSE antes de un uso comercial.
+- Riesgo de alucinacion y sesgos: no documentado en la informacion disponible; al ser un OCR, el riesgo principal es la sustitucion de caracteres, no la generacion de contenido.
+- Cobertura limitada a las lenguas y variantes incluidas en el entrenamiento; otras lenguas africanas no estan cubiertas por el ajuste.
+- El modelo base Indra OCR tiene su propia licencia y condiciones que pueden afectar a la redistribucion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/finanfa-tech/finanfa-ocr
-- Perfil del autor: https://huggingface.co/finanfa-tech
-- Repositorio base citado (Datalab, Indra OCR): https://huggingface.co/datalab-to/indra-ocr
-- No se han encontrado en la información proporcionada otros enlaces a papers, blogs, repositorios o demos.
+- Modelo base Indra OCR: https://huggingface.co/datalab-to/indra-ocr
+- Perfil del autor en Hugging Face: https://huggingface.co/finanfa-tech

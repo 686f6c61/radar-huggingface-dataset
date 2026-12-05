@@ -2,87 +2,87 @@
 
 ## Resumen
 
-ALLIE.1.0-2b es un ajuste fino (fine-tune) del modelo Qwen/Qwen3.5-2B, publicado por el usuario thiennhat en Hugging Face. Se distribuye con licencia Apache 2.0 y en dos formatos: pesos completos en FP16 con Safetensors (4,43 GB) y una cuantizacion Q8_0 en GGUF (2,01 GB) lista para ejecutarse con Ollama o llama.cpp. El adaptador del ajuste fino ya esta fusionado en los pesos, por lo que no requiere pasos adicionales de merge.
+ALLIE.1.0-2b-FP16 es un ajuste fino (fine-tune) del modelo Qwen/Qwen3.5-2B, publicado por el usuario thiennhat bajo licencia Apache 2.0. Se trata de un modelo conversacional de 2.213.241.664 parámetros (aproximadamente 2,2 mil millones) que incorpora un adaptador LoRA ya fusionado en los pesos publicados, concretamente el adaptador "Round 8" desde el checkpoint 64. El resultado es un checkpoint listo para usar con Transformers o con llama.cpp/Ollama a través del archivo GGUF Q8_0 incluido.
 
-El modelo cuenta con 2.213.241.664 parametros (aproximadamente 2,2 mil millones) y hereda la arquitectura del Qwen3.5-2B base, etiquetada en Hugging Face con el tag `qwen3_5`. No se especifican en la informacion disponible la longitud de contexto, los idiomas soportados ni los detalles del dataset de ajuste.
+La relevancia de este modelo radica en su tamaño compacto, que lo hace desplegable en hardware de consumo, y en su herencia directa de la familia Qwen3.5, lo que le aporta la arquitectura y el tokenizador del modelo base. Sin embargo, la model card es extremadamente escueta: no documenta la composición del dataset de ajuste, el número de tokens de entrenamiento, el contexto máximo soportado ni los idiomas cubiertos, y el propio autor advierte que la calidad de las respuestas posteriores al ajuste y la inferencia de imagen y vídeo "permanecen sin verificar" en esta versión.
 
-La relevancia de esta ficha es limitada pero concreta: se trata de un modelo pequeno, de licencia permisiva y con pesos en formato abierto, adecuado para experimentacion local en hardware de consumo. El propio autor advierte que solo se ha validado la carga y la generacion de texto basica, y que la calidad de las respuestas y la entrada de imagen estan pendientes de evaluacion.
+El repositorio ocupa 6,5 GB e incluye dos formatos de pesos: safetensors en FP16 (4,43 GB) y GGUF Q8_0 (2,01 GB). La ficha de Hugging Face registra 210 descargas y ningún "like" en el momento de la consulta, lo que sugiere un modelo de nicho o experimental más que una publicación consolidada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-2B, tag `qwen3_5`) |
-| Parametros totales | 2.213.241.664 (~2,2 B) |
+| Arquitectura | Transformer (heredada de Qwen/Qwen3.5-2B); tag de libreria `qwen3_5` |
+| Parametros totales | 2.213.241.664 (~2,2 mil millones) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP16 (Safetensors) y Q8_0 (GGUF) |
+| Tipos de cuantizacion | FP16 (safetensors) y Q8_0 (GGUF); otras cuantizaciones no disponibles |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (FP16) y GGUF (Q8_0) |
+| Formato de pesos | safetensors (FP16) y GGUF (Q8_0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del Qwen3.5-2B, un transformer decoder-only de aproximadamente 2,2 mil millones de parametros. El autor indica que el adaptador del ajuste fino esta fusionado directamente en los pesos publicados, de modo que el checkpoint FP16 es autocontenido y puede cargarse con Transformers sin capas adicionales. El tag `qwen3_5` en Hugging Face confirma la familia arquitectonica, aunque no se detallan en la informacion disponible variantes como atencion lineal, decodificacion especulativa o modulos MoE.
+El modelo es un fine-tune del Qwen/Qwen3.5-2B, por lo que hereda la arquitectura transformer del modelo base de Qwen, etiquetada en Hugging Face con la librería `qwen3_5`. El ajuste se realizó mediante LoRA y el adaptador correspondiente al "Round 8" desde el checkpoint 64 ya está fusionado en los pesos publicados, de modo que no es necesario cargar un adaptador separado. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni otras innovaciones técnicas del ajuste.
 
-No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset de ajuste fino, ni si se emplearon tecnicas de RLHF, DPO o SFT. Tampoco se documenta la receta de cuantizacion mas alla de la conversion estandar de Safetensors a GGUF F16 y posterior cuantizacion a Q8_0. La unica validacion reportada por el autor es una prueba basica de carga y generacion de texto.
+La model card no documenta ninguna innovación arquitectónica propia ni cambios respecto al modelo base más allá de la fusión del adaptador. Tampoco especifica la longitud de contexto efectiva tras el ajuste, dato que habría que contrastar con la documentación oficial de Qwen3.5-2B. El autor indica que el checkpoint FP16 fusionado se recargó y superó una prueba básica de generación de texto, pero que la calidad de las respuestas posteriores y la inferencia de imagen y vídeo no han sido verificadas en esta versión.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag `conversational` y el pipeline declarado apuntan a uso en dialogos de chat.
-- Inferencia local: los pesos GGUF Q8_0 permiten ejecucion en CPU y GPU de gama baja mediante llama.cpp u Ollama.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` sugiere que el modelo puede servirse a traves de la infraestructura de Inference Endpoints de Hugging Face.
-- Posible soporte de vision: el autor menciona una evaluacion pendiente de "image input", lo que sugiere que el modelo base o el fine-tune podrian aceptar imagenes, aunque no se confirma ni se documenta.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Razonamiento multi-paso y agentes: no disponible.
-- Capacidades multilingues: no disponibles.
+- Generación de texto conversacional, al estar etiquetado como modelo `conversational` y derivar de un modelo base de la familia Qwen3.5.
+- Herencia de las capacidades del modelo base Qwen3.5-2B (razonamiento, código, matemáticas, multilingüismo), aunque no se documentan explícitamente en la model card.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Capacidades especiales (modo thinking, visión, audio): la model card menciona inferencia de imagen y vídeo como no verificada, lo que sugiere que el modelo base podría tener componentes multimodales, pero no se confirma ni se detalla su funcionamiento en este ajuste.
+- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` indica que puede desplegarse mediante los endpoints compatibles de Hugging Face.
 
 ## Casos de uso
 
-- Prototipado de chatbots locales: con 2,2 B de parametros y pesos Q8_0 de 2,01 GB, el modelo cabe en un portatil con 8 GB de RAM y permite iterar sobre prompts y flujos conversacionales sin coste de API.
-- Pruebas de integracion con Ollama o llama.cpp: el GGUF listo para usar simplifica la validacion de pipelines de inferencia antes de escalar a modelos mayores.
-- Educacion e investigacion: su tamano reducido y licencia Apache 2.0 lo hacen adecuado para estudiar tecnicas de fine-tuning y cuantizacion sobre un modelo base conocido.
-- Generacion de texto asistida en entornos con recursos limitados: tareas de resumen, reescritura o respuestas cortas donde no se requiere un modelo de gran escala.
-- Base para nuevos fine-tunes: al estar fusionado el adaptador y publicados los pesos FP16, sirve como punto de partida para ajustes especificos de dominio.
-- Despliegue en Inference Endpoints: el tag `endpoints_compatible` permite probar el modelo en la infraestructura gestionada de Hugging Face con fines de evaluacion.
+- Prototipado conversacional en local: con 2,2 mil millones de parámetros y una versión GGUF Q8_0 de 2,01 GB, el modelo puede ejecutarse en un portátil con Ollama o llama.cpp para probar flujos de chat sin depender de la nube.
+- Asistentes de texto para tareas acotadas: generación de resúmenes, reescritura o respuestas breves en aplicaciones donde el coste por inferencia debe ser mínimo y la latencia baja.
+- Experimentación con fine-tuning sobre Qwen3.5: al estar publicado el adaptador ya fusionado, sirve como punto de partida o referencia para quienes investigan flujos LoRA sobre la familia Qwen3.5.
+- Despliegue en entornos con GPU de gama media: el tamaño FP16 de 4,43 GB permite cargar el modelo en GPUs consumer con 8 GB o más de VRAM, útil para demos y entornos de desarrollo.
+- Evaluación comparativa de ajustes pequeños: útil como caso de estudio de cómo un ajuste LoRA sobre un modelo de 2B afecta al comportamiento conversacional, siempre que se validen las respuestas de forma independiente.
+- Integración en pipelines de CI para pruebas de regresión de modelos: su reducido tamaño permite ejecutar comprobaciones automáticas de generación de texto en cada iteración sin grandes costes de infraestructura.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta que el modelo supero una prueba basica de carga y generacion de texto, sin metricas cuantitativas de calidad, latencia o throughput.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para FP16: en torno a 4,5-5 GB considerando pesos (4,43 GB) y overhead de activaciones y KV cache.
-- VRAM estimada para Q8_0: en torno a 2,5-3 GB, lo que permite ejecucion en GPUs de 4 GB o incluso en CPU con RAM suficiente.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB o superiores para FP16; cualquier GPU con 4 GB o mas para Q8_0.
-- Cabe en GPU de consumo: si, tanto en FP16 como en Q8_0 en la mayoria de tarjetas actuales de gama media.
-- Opciones de despliegue: Transformers (FP16), llama.cpp y Ollama (GGUF Q8_0), y potencialmente Text Generation Inference y vLLM para FP16.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en FP16: en torno a 4,5-5 GB solo para los pesos, más memoria para el runtime y el contexto de entrada; el autor advierte explícitamente que la cifra de 4,43 GB corresponde únicamente al archivo de pesos.
+- VRAM estimada para GGUF Q8_0: aproximadamente 2-3 GB para los pesos, más overhead del runtime y del contexto.
+- GPU recomendadas: no disponible en la información proporcionada; por tamaño, cabría en GPUs consumer con 8 GB o más de VRAM, aunque el fabricante no lo confirma.
+- ¿Cabe en GPU consumer? Sí, por el tamaño de los pesos, aunque no hay validación oficial del autor sobre modelos concretos.
+- Opciones de despliegue: Transformers (formato safetensors FP16), llama.cpp y Ollama (formato GGUF Q8_0), y endpoints compatibles según la etiqueta de Hugging Face.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formatos | Notas |
 |---|---|---|---|---|---|
-| ALLIE.1.0-2b | ~2,2 B | no disponible | Apache 2.0 | Safetensors FP16, GGUF Q8_0 | Fine-tune de Qwen3.5-2B, validacion minima |
-| Qwen3.5-2B (base) | ~2 B | no disponible | no disponible | Safetensors | Modelo base del que deriva ALLIE |
-| Qwen2.5-1.5B | ~1,5 B | 32 768 tokens (segun documentacion publica de Qwen) | Apache 2.0 | Safetensors, GGUF | Alternativa de tamano similar con amplia adopcion |
-| Llama 3.2 1B | ~1,2 B | 128 000 tokens (segun documentacion publica de Meta) | Llama 3.2 Community License | Safetensors, GGUF | Menor, pero con contexto mayor y ecosistema consolidado |
+| ALLIE.1.0-2b-FP16 | ~2,2 B | no disponible | Apache 2.0 | safetensors, GGUF Q8_0 | Fine-tune de Qwen3.5-2B con LoRA fusionado; benchmarks no publicados |
+| Qwen/Qwen3.5-2B (modelo base) | ~2 B (según denominación) | no disponible en la información | no disponible en la información | no disponible | Modelo original del que deriva ALLIE; referencia para comparar el efecto del ajuste |
+| Alternativas de ~2B de otras familias | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la información proporcionada para establecer una comparación numérica |
 
-La comparativa con Qwen2.5-1.5B y Llama 3.2 1B se ofrece como referencia de categoria; no se dispone de datos de rendimiento de ALLIE.1.0-2b para establecer comparaciones cuantitativas.
+La comparación cuantitativa con alternativas de la misma categoría no está disponible: la model card no publica benchmarks ni especifica contexto o idiomas, por lo que cualquier comparación numérica sería especulativa.
 
 ## Limitaciones y advertencias
 
-- Validacion insuficiente: el autor solo confirma que el modelo carga y genera texto; la calidad de las respuestas no ha sido evaluada.
-- Entrada de imagen sin verificar: se menciona pero no se documenta ni se valida.
-- Sin datos de sesgos: no se ha publicado ninguna evaluacion de sesgo, toxicidad o alucinacion.
-- Contexto e idiomas desconocidos: no se especifica la ventana de contexto ni la cobertura linguistica, lo que impide garantizar un comportamiento multilingue.
-- Riesgo de alucinacion: inherente a modelos de este tamano y sin evaluacion especifica; no recomendable para produccion sin validacion adicional.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario debe verificar las condiciones del modelo base Qwen3.5-2B y de los datos de ajuste, no documentadas aqui.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la probabilidad de que los problemas se hayan detectado y corregido por la comunidad.
+- La model card no documenta sesgos conocidos; al derivar de Qwen3.5-2B, hereda los sesgos del modelo base y los del dataset de ajuste, que no se describe.
+- Riesgo de alucinación inherente a un modelo de 2,2 B: su capacidad de razonamiento y su fiabilidad factual son limitadas en comparación con modelos de mayor tamaño.
+- El autor advierte que la calidad de las respuestas posteriores al ajuste y la inferencia de imagen y vídeo "permanecen sin verificar" en esta versión; solo se validó una prueba básica de generación de texto.
+- No se especifican la longitud de contexto ni los idiomas soportados, lo que impide garantizar un comportamiento correcto en contextos largos o en idiomas distintos del inglés.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero conviene revisar las condiciones del modelo base Qwen3.5-2B y de los datos de ajuste, no documentados.
+- El repositorio mezcla pesos FP16 y GGUF en el mismo espacio (6,5 GB); el enlace directo al safetensors descarga solo los pesos, por lo que hay que obtener también el tokenizador y la configuración para usar Transformers.
+- Con 210 descargas y ningún "like", se trata de una publicación de nicho sin validación comunitaria amplia; no se recomienda para producción sin una evaluación propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/thiennhat/ALLIE.1.0-2b-FP16
-- Pesos FP16 (Safetensors): https://huggingface.co/thiennhat/ALLIE.1.0-2b-FP16/tree/main
-- GGUF Q8_0: https://huggingface.co/thiennhat/ALLIE.1.0-2b-FP16/resolve/main/ALLIE.1.0-2b-Q8_0.gguf
+- Modelo en Hugging Face: https://huggingface.co/thiennhat/ALLIE.1.0-2b-FP16
+- Pesos FP16 (safetensors): https://huggingface.co/thiennhat/ALLIE.1.0-2b-FP16/resolve/main/model.safetensors?download=true
+- GGUF Q8_0: https://huggingface.co/thiennhat/ALLIE.1.0-2b-FP16/resolve/main/ALLIE.1.0-2b-Q8_0.gguf?download=true
+- Archivos y versiones: https://huggingface.co/thiennhat/ALLIE.1.0-2b-FP16/tree/main
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B

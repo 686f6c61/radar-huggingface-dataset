@@ -2,105 +2,90 @@
 
 ## Resumen
 
-ONIX-starcoder2-7b-GGUF es una cuantizacion en formato GGUF del modelo base bigcode/starcoder2-7b, publicada por el usuario pranil00 bajo la etiqueta "ONIX Community". El artefacto principal es un unico fichero con esquema de cuantizacion Q5_K_M (5,5 bits por peso) de 6,80 GB, generado con la herramienta run-any-model, un motor de optimizacion adaptativo orientado a ejecucion en hardware de consumo. El modelo esta pensado para generacion de texto y, por herencia del modelo base, para tareas de generacion de codigo.
+ONIX-starcoder2-7b-GGUF es una cuantización en formato GGUF (Q4_K_M) del modelo base bigcode/starcoder2-7b, publicada por el usuario pranil00 bajo el sello "ONIX Community". El modelo original, desarrollado por BigCode (colaboración entre Hugging Face y ServiceNow), es un transformer decoder-only especializado en generación de código con 7.173.923.840 parámetros totales y una ventana de contexto de 16.384 tokens en su versión base.
 
-El modelo base StarCoder2-7B lo desarrollo BigCode, una colaboracion entre Hugging Face y ServiceNow, y se entreno sobre The Stack v2. La model card del artefacto cuantizado declara 10.116.956.160 parametros, una cifra que no coincide con el tamano nominal de 7B del modelo base y que debe tratarse con cautela. La licencia declarada es Apache 2.0, lo que facilita el uso comercial, aunque el autor anade una clausula de exencion de responsabilidad adicional.
+Esta publicación no introduce cambios arquitectónicos ni fine-tuning: se limita a convertir los pesos originales a un formato cuantizado de 4 bits (Q4_K_M) para reducir el tamaño de 4,5 GB en el repositorio y facilitar la inferencia en hardware de consumo mediante llama.cpp u Ollama. La verificación indicada por el autor menciona una conversión de tensores "auténtica" realizada en Apple Silicon con Metal, aunque no se aportan métricas de perplejidad ni comparaciones con la cuantización oficial.
 
-La relevancia de esta ficha es practica: permite ejecutar un modelo de codigo de la familia StarCoder2 en equipos con 8 GB de VRAM o en Apple Silicon con 7,14 GB de memoria unificada, a costa de una perdida de calidad declarada de aproximadamente el 2,5 por ciento. No obstante, la informacion tecnica disponible es escasa y parte de las metricas de la model card no son verificables de forma independiente.
+Su relevancia es práctica: permite ejecutar un modelo de código de 7B parámetros en GPU de consumo y en CPU con requisitos de VRAM moderados, manteniendo la licencia Apache 2.0 del modelo original, lo que facilita su uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia StarCoder2, decoder-only) |
-| Parametros totales | 10.116.956.160 segun la model card del artefacto; el modelo base se denomina comercialmente como 7B |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 8.192 tokens en Apple Silicon y NVIDIA GPU; 4.096 tokens en CPU segun la model card del artefacto |
-| Tipos de cuantizacion | Q5_K_M (5,5 bits por peso); unico fichero publicado |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (StarCoder2, basado en arquitectura tipo GPT con atención multi-cabeza y RoPE) |
+| Parametros totales | 7.173.923.840 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 16.384 tokens (modelo base StarCoder2-7B) |
+| Tipos de cuantizacion | Q4_K_M (unica incluida en este repositorio) |
+| Idiomas soportados | Principalmente ingles; el modelo base entrena con predominio de codigo y texto en ingles. El repositorio no declara lista de idiomas |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (fichero bigcode--starcoder2-7b-Q5_K_M.gguf) |
+| Formato de pesos | GGUF (4,15 GB en Q4_K_M) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es una conversion a GGUF de bigcode/starcoder2-7b, un transformer decoder-only de la familia StarCoder2 entrenado por BigCode. La model card del artefacto no aporta detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; esa informacion corresponde al modelo base y no se reproduce en la informacion disponible. El modelo base se asocia a The Stack v2 como corpus principal de codigo, aunque este dato no aparece explicitamente en la documentacion consultada.
+El modelo subyacente, StarCoder2-7B, es un transformer decoder-only con normalización LayerNorm, atención con RoPE (Rotary Position Embeddings) y sesgo de atención (attention bias), diseñado específicamente para tareas de código. Fue entrenado por BigCode sobre The Stack v2, un corpus de código fuente con licencias permisivas que abarca más de 600 lenguajes de programación, complementado con repositorios de GitHub, documentación técnica y datos de pull requests. El entrenamiento incluyó técnicas de group query attention (GQA) para optimizar la inferencia y un proceso de filtrado de datos para eliminar código de baja calidad o con licencias restrictivas.
 
-La innovacion tecnica del artefacto no esta en la arquitectura, sino en el proceso de cuantizacion: se ha generado con run-any-model, un motor que aplica cuantizacion adaptativa al dispositivo y reporta metricas de telemetria. La model card incluye un informe que declara 32 de 32 capas aceleradas, un buffer de KV cache de 256 MB en FP16 y una retencion de calidad estimada del 97,5 por ciento respecto a FP16. Estas cifras proceden del propio autor y no se han validado de forma independiente.
+La versión aquí publicada no añade entrenamiento adicional: es una conversión de pesos a GGUF Q4_K_M mediante llama.cpp. La model card del autor indica que la conversión se realizó en Apple Silicon con Metal y que se verificó la integridad de los tensores, pero no se documenta el proceso exacto de cuantización ni se incluyen métricas de degradación (perplejidad, precisión en benchmarks) respecto al modelo original en fp16. No se dispone de información sobre RLHF, DPO ni ajuste por instrucciones en esta variante.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles y otros idiomas no especificados.
-- Generacion de codigo en multiples lenguajes de programacion, heredada del modelo base StarCoder2.
-- Relleno de codigo (fill-in-the-middle) segun las capacidades del modelo base, aunque no se documenta en la model card del artefacto.
-- Ejecucion local en CPU, GPU NVIDIA y Apple Silicon mediante llama.cpp, Ollama, LM Studio, Jan o Text-Generation-WebUI.
-- Conversacion en terminal mediante el runner run-any-model con modo conversacional (-cnv).
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo thinking en la informacion disponible.
+- Generación de código en múltiples lenguajes de programación (Python, JavaScript, TypeScript, Java, C++, Go, Rust, etc.), con especial énfasis en lenguajes populares de The Stack v2.
+- Relleno de código (fill-in-the-middle, FIM), capacidad nativa de la familia StarCoder2 para autocompletar código entre un prefijo y un sufijo.
+- Generación de texto técnico y documentación a partir de contexto de código.
+- Razonamiento básico sobre fragmentos de código: explicación de funciones, detección de errores sintácticos y sugerencia de correcciones.
+- Soporte limitado de tool calling y function calling: el modelo base no fue entrenado explícitamente para ello, por lo que su fiabilidad en este aspecto es baja sin fine-tuning adicional.
+- Capacidades multilingües limitadas: el entrenamiento está dominado por inglés y código; el rendimiento en castellano u otros idiomas naturales es inferior al de modelos generalistas.
+- No dispone de modo thinking, visión, audio ni capacidades multimodales.
 
 ## Casos de uso
 
-- Asistente de codigo en local para desarrolladores con GPU de consumo: con 8,30 GB de VRAM en una RTX 30/40/50 o 7,14 GB de memoria unificada en Apple Silicon, el modelo cabe integramente y permite autocompletado y generacion de funciones sin conexion.
-- Prototipado rapido en portatiles sin GPU dedicada: la variante para CPU requiere 9,14 GB de RAM libre y soporta AVX2/AVX-512, lo que permite probar prompts y generar snippets en entornos de desarrollo modestos.
-- Educacion y aprendizaje de programacion: el modelo puede explicar fragmentos de codigo y proponer ejercicios, ejecutandose en un portatil de estudiante sin coste de API.
-- Integracion en pipelines de CI/CD para revision de codigo: al ser un GGUF ejecutable con llama.cpp, puede invocarse desde scripts para generar resumenes de diffs o sugerencias, siempre con validacion humana posterior.
-- Generacion de tests unitarios: el modelo base StarCoder2 esta orientado a codigo, por lo que puede proponer casos de prueba a partir de firmas de funciones, con revision obligatoria por el riesgo de alucinacion.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse completamente en local, el codigo fuente no sale de la maquina, lo que encaja en equipos con politicas estrictas de confidencialidad.
-- Chat tecnico en terminal: el runner run-any-model ofrece un modo conversacional que permite consultas rapidas sobre APIs o sintaxis sin salir de la shell.
+- Autocompletado de código en editores: integrado mediante llama.cpp u Ollama, el modelo puede ofrecer sugerencias de línea y bloque en IDE, aprovechando la capacidad FIM nativa de StarCoder2 y su contexto de 16.384 tokens para considerar archivos completos.
+- Generación de tests unitarios: dado un fragmento de código fuente, el modelo puede producir casos de prueba en el mismo lenguaje, útil en pipelines de CI para aumentar cobertura de forma semiautomática.
+- Documentación técnica automatizada: generar docstrings, comentarios y README a partir de funciones y clases, con la ventaja de que el contexto largo permite procesar módulos enteros en una sola pasada.
+- Asistente de refactorización local: en entornos con requisitos de privacidad, el modelo puede ejecutarse en local (CPU o GPU de consumo) para sugerir refactorizaciones sin enviar código a servicios externos, gracias a la licencia Apache 2.0 y al formato GGUF.
+- Traducción entre lenguajes de programación: conversión de snippets de un lenguaje a otro (por ejemplo, Python a JavaScript) en tareas de migración acotadas, con revisión humana posterior.
+- Enseñanza de programación: generación de explicaciones paso a paso de fragmentos de código y ejercicios prácticos en entornos educativos con hardware limitado, al caber en GPUs de 8 GB.
+- Prototipado rápido en estaciones de trabajo sin GPU dedicada: al poder ejecutarse en CPU mediante llama.cpp con el archivo Q4_K_M de 4,15 GB, sirve para pruebas de concepto de asistentes de código en portátiles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye el informe de telemetria de cuantizacion, que no constituye una evaluacion de calidad del modelo:
-
-| Metrica | FP16 (base) | Q5_K_M (artefacto) | Cambio |
-|---|---|---|---|
-| Precision | 16,0 bits/parametro | 5,5 bits/parametro | -65,6 % |
-| Tamano de pesos | 19,79 GB | 6,80 GB | -65,6 % |
-| KV cache | 256 MB (FP16) | 256 MB (FP16) | Sin cambio |
-| RAM residente total | 20,12 GB | 7,14 GB | -64,5 % |
-| Calidad estimada | 100 % | 97,5 % | -2,5 % |
-| Capas aceleradas | 0 % | 32/32 | Optimo |
-
-No se dispone de valores de MMLU, HumanEval, GSM8K ni de latencia o throughput medidos de forma independiente.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio no incluye métricas de MMLU, HumanEval, GSM8K ni comparaciones con el modelo base en fp16. Tampoco se documenta la degradación introducida por la cuantización Q4_K_M.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 8,30 GB dedicados en NVIDIA GPU con contexto de 8.192 tokens.
-- Apple Silicon: 7,14 GB de memoria unificada con aceleracion Metal nativa (M1/M2/M3/M4/M5).
-- CPU: 9,14 GB de RAM libre con contexto de 4.096 tokens y soporte AVX2/AVX-512.
-- GPU recomendadas: la model card cita las series RTX 30/40/50; no menciona A100, H100 ni otras GPU de datacenter.
-- Cabe en GPU de consumo: si, en tarjetas con al menos 8 GB de VRAM (por ejemplo RTX 3060 Ti, RTX 4060 Ti, RTX 4070 y superiores).
-- Opciones de despliegue: llama.cpp (llama-cli), Ollama mediante Modelfile, LM Studio, Jan, Text-Generation-WebUI y el runner run-any-model.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 4,5-5,5 GB con Q4_K_M (pesos de 4,15 GB más overhead de contexto y KV cache). Con contexto completo de 16.384 tokens, la KV cache añade varios cientos de MB adicionales.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090; en el ámbito profesional, A10G, L4, A100 y H100 (aunque estas últimas están sobredimensionadas para un modelo de 7B en 4 bits).
+- Cabe en GPU de consumo: sí, en cualquier GPU con 6 GB o más de VRAM; también en GPUs de 8 GB con contexto amplio.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama (comando indicado en la model card: `ollama run pranil00/ONIX-starcoder2-7b-GGUF`), y servidores compatibles con la API de endpoints. No se menciona compatibilidad con vLLM ni TGI para este formato GGUF.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. Dependerán del hardware; en una RTX 4090 se espera un throughput alto para 7B en 4 bits, pero no se aportan cifras verificadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| pranil00/ONIX-starcoder2-7b-GGUF | 10,12 B declarados (base 7B) | 8.192 (GPU/Apple), 4.096 (CPU) | Q5_K_M | Apache 2.0 | Hugging Face, 0 descargas |
-| PrunaAI/starcoder2-7b-GGUF-smashed | 7 B (base) | no disponible | GGUF (varias, sin detallar) | Apache 2.0 | Hugging Face |
-| second-state/StarCoder2-7B-GGUF | 7 B (base) | no disponible | GGUF (varias, sin detallar) | Apache 2.0 | Hugging Face |
-| bigcode/starcoder2-7b (original) | 7 B | 16.384 tokens | safetensors FP16/BF16 | Apache 2.0 | Hugging Face, NVIDIA NIM |
+| ONIX-starcoder2-7b-GGUF (este) | 7,17B | 16.384 | GGUF Q4_K_M | Apache 2.0 | Hugging Face (201 descargas) |
+| bigcode/starcoder2-7b | 7,17B | 16.384 | safetensors (fp16/bf16) | Apache 2.0 | Hugging Face (oficial) |
+| bigcode/starcoder2-3b | 3B (aprox.) | 16.384 | safetensors | Apache 2.0 | Hugging Face (oficial) |
+| Qwen2.5-Coder-7B | 7B (aprox.) | 32.768 | safetensors, GGUF comunitarios | Apache 2.0 | Hugging Face |
 
-Los tres artefactos GGUF derivan del mismo modelo base, por lo que las diferencias se limitan al esquema de cuantizacion, el proceso de conversion y la documentacion. El original en safetensors ofrece el contexto nativo mas amplio (16.384 tokens) y requiere aproximadamente 20 GB en FP16.
+La comparación con Qwen2.5-Coder-7B es relevante por tamaño y licencia, aunque este último declara un contexto mayor. No se dispone de datos de benchmarks en la información proporcionada para comparar rendimiento real entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- La cifra de parametros de la model card (10,12 B) no coincide con el tamano nominal de 7B del modelo base; conviene verificar el fichero antes de confiar en ella.
-- La retencion de calidad del 97,5 por ciento es una estimacion del autor sin validacion independiente; no hay benchmarks publicados.
-- Riesgo de alucinacion inherente al modelo base, especialmente en codigo de APIs poco comunes o librerias recientes.
-- El contexto se reduce a 4.096 tokens en CPU, la mitad que en GPU, lo que limita tareas de analisis de repositorios completos.
-- La model card no documenta sesgos conocidos ni la composicion del dataset de entrenamiento; el modelo base se entreno sobre codigo, con los sesgos de representacion que ello implica.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado en noviembre de 2026; no hay evidencia de uso comunitario ni de mantenimiento.
-- La licencia Apache 2.0 permite uso comercial, pero la model card anade una clausula de exencion de responsabilidad total que no modifica la licencia y debe interpretarse con asesoramiento legal.
-- No se documentan idiomas soportados; el rendimiento fuera del ingles no esta garantizado.
-- El autor no es la organizacion BigCode ni ONIX oficial; es un usuario individual, lo que reduce la fiabilidad de mantenimiento y soporte.
+- La cuantización Q4_K_M introduce pérdida de precisión respecto al modelo en fp16; no se documenta la magnitud de esta degradación, por lo que se recomienda validar en la tarea concreta antes de producción.
+- Riesgo de alucinación de APIs, funciones y librerías inexistentes, especialmente en lenguajes poco representados en el corpus de entrenamiento.
+- El modelo base está entrenado predominantemente en inglés y código; el soporte de castellano y otros idiomas naturales es limitado y no declarado oficialmente.
+- No ha sido ajustado por instrucciones (no es un modelo chat): responde mejor a prompts de completado que a diálogos multi-turno.
+- El soporte de tool calling y function calling no está garantizado sin fine-tuning adicional.
+- Aunque la licencia Apache 2.0 permite uso comercial, el usuario debe verificar que el código generado no reproduzca fragmentos con licencias incompatibles presentes en los datos de entrenamiento.
+- El repositorio tiene un volumen de descargas bajo (201) y cero likes, sin validación comunitaria amplia; se recomienda contrastar la integridad del archivo GGUF antes de desplegarlo.
+- La fecha de creación indicada (2026-11-28) es posterior a la fecha actual de referencia habitual; conviene verificar la procedencia y autenticidad de la publicación.
 
 ## Enlaces
 
-- Hugging Face del artefacto: https://huggingface.co/pranil00/ONIX-starcoder2-7b-GGUF
+- Repositorio Hugging Face: https://huggingface.co/pranil00/ONIX-starcoder2-7b-GGUF
 - Modelo base: https://huggingface.co/bigcode/starcoder2-7b
-- Repositorio run-any-model: https://github.com/PranilShah-08/run-any-model
-- Organizacion ONIX en Hugging Face: https://huggingface.co/ONIX
-- Cuantizacion alternativa PrunaAI: https://huggingface.co/PrunaAI/starcoder2-7b-GGUF-smashed
-- Cuantizacion alternativa second-state: https://huggingface.co/second-state/StarCoder2-7B-GGUF
-- Ficha en local-ai-zone: https://local-ai-zone.github.io/models/starcoder2-7b.html
-- NVIDIA NIM del modelo base: https://build.nvidia.com/bigcode/starcoder2-7b
+- Repositorio de StarCoder2 (BigCode): https://github.com/bigcode-project/starcoder2
+- Paper de StarCoder2: https://arxiv.org/abs/2402.19173
+- llama.cpp: https://github.com/ggerganov/llama.cpp
+- Ollama: https://ollama.com

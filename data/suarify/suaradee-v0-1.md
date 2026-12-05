@@ -2,101 +2,105 @@
 
 ## Resumen
 
-Suaradee v0.1 es un modelo de síntesis de voz (text-to-speech) para bahasa melayu (malasio) desarrollado por Suarify. Se trata de un modelo extremadamente compacto: 7,9 millones de parámetros y un único archivo ONNX cuantizado a int8 de 8,46 MB, lo que permite ejecutarlo tanto en una pestaña de navegador mediante transformers.js (WebGPU o WASM) como en un solo hilo de CPU en Python con onnxruntime. La arquitectura es la de Paradee-8M-v1.3, de la que hereda los pesos iniciales, con una parte textual que predice duraciones de fonemas, tono, sonoridad y características, y un decodificador que las convierte en audio a 24 kHz mono.
+Suaradee v0.1 (publicado también como Kecil-TTS Yati v0.1) es un modelo de síntesis de voz (text-to-speech) para bahasa melayu (malasio) desarrollado por Suarify. Su característica principal es el tamano: 7,9 millones de parametros y un unico archivo ONNX de 8,46 MB con pesos cuantizados a int8, lo que permite ejecutarlo en una pestana de navegador mediante transformers.js (WebGPU o WASM) o en un solo hilo de CPU en Python, a unas 25 veces tiempo real. Derivado del modelo Paradee-8M-v1.3 de sahilmahendrakar, hereda su arquitectura y receta de entrenamiento.
 
-El modelo resuelve el problema de disponer de TTS local, sin conexión y de huella mínima para una lengua con pocos recursos como el malayo. Su relevancia radica en la combinación de tamano (menos de 10 MB), velocidad (unas 25 veces tiempo real en un hilo de CPU y unas 15 veces en WebGPU) y despliegue ubicuo (Python, Node y navegador). No obstante, es una primera versión con calidad limitada: sonido apagado, aproximadamente una frase de cada diez con una palabra errónea y una única voz sintética femenina sin control de emoción ni estilo.
+El modelo resuelve el problema de sintetizar voz malasia de forma comprensible en entornos con recursos muy limitados: navegador, dispositivos sin GPU o aplicaciones embebidas. No obstante, es una primera version con calidad limitada: el audio suena apagado (aproximadamente un 40% menos de energia por encima de 4 kHz respecto al habla de entrenamiento) y alrededor de una frase de cada diez contiene una palabra erronea. El autor recomienda la version v0.2, con un error tipico aproximadamente la mitad.
 
-El autor indica explícitamente que existe una versión más precisa, Suaradee v0.2, con el error típico aproximadamente reducido a la mitad. Esta ficha describe v0.1 tal como se publicó.
+La relevancia actual reside en su caracter extremo de despliegue: un TTS de 8,5 MB que corre integramente en el cliente sin enviar datos a ningun servidor, con licencia Apache 2.0 y un front-end fonetico malasio basado en reglas y un lexico de 24.000 palabras. Es una pieza util para prototipos de accesibilidad, interfaces de voz offline y experimentacion con TTS de bajo coste.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Paradee-8M (modelo acústico con predictor de duración, tono y sonoridad más decodificador de audio); exportado como `StyleTextToSpeech2Model` |
+| Arquitectura | Paradee-8M (modelo de dos etapas: predictor de duraciones, tono, sonoridad y caracteristicas a partir de fonemas, mas decodificador de audio) |
 | Parametros totales | 7,9 M |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; entrada `input_ids` de hasta T = 402 fonemas, texto largo dividido en fragmentos de como máximo 400 fonemas |
-| Tipos de cuantizacion | int8 (archivo `onnx/model_quantized.onnx`) |
-| Idiomas soportados | Bahasa Melayu (Malasia), con palabras inglesas frecuentes en el habla malasia |
+| Longitud de contexto | no disponible; entrada de hasta 402 fonemas por fragmento (trozos de maximo 400 fonemas) |
+| Tipos de cuantizacion | int8 (archivo `onnx/model_quantized.onnx`, 8,46 MB) |
+| Idiomas soportados | Bahasa Melayu (Malasia), con palabras inglesas comunes del habla malasia |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`onnx/model_quantized.onnx`, 8,46 MB); paquete Python `suaradee-0.1.0-py3-none-any.whl`; JavaScript con transformers.js 3.x |
+| Formato de pesos | ONNX (cuantizado int8); pesos originales en safetensors no disponibles en el repo |
+| Frecuencia de salida | 24 kHz mono |
+| Vocabulario | 178 simbolos foneticos (compartido con Kokoro-82M) |
+| Velocidad | ~25x tiempo real en un hilo de CPU (onnxruntime); ~15x en navegador con WebGPU (6x en la primera llamada) |
+| Entradas | `input_ids` (int64 `[1,T]`, ids de fonemas con 0 en cada extremo) y `speed` (float32 `[1]`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la receta y arquitectura de Paradee-8M-v1.3, partiendo de sus pesos. Consta de una parte textual que predice duraciones de fonemas, tono, sonoridad y características acústicas, y un decodificador que transforma esas predicciones en audio a 24 kHz mono. La entrada son identificadores de fonemas (int64, `[1,T]`, con un 0 en cada extremo y T hasta 402) y un parámetro `speed` (float32, `[1]`). El front end es una cadena de reglas en malayo (carpeta `suaradee/`, portada línea a línea a `js/`) que escribe el texto como fonemas usando el vocabulario de 178 símbolos de Kokoro-82M; distingue la vocal pepet de la taling mediante un léxico de 24.000 palabras y normaliza números, abreviaturas y préstamos ingleses.
+El modelo sigue la arquitectura Paradee-8M: una etapa de texto que predice duraciones de fonema, tono, sonoridad y caracteristicas acusticas, y un decodificador que convierte esas predicciones en audio a 24 kHz. Los pesos de partida son los de Paradee-8M-v1.3, y el entrenamiento completo se realizo en menos de una hora sobre una unica GPU T4.
 
-Los datos de entrenamiento se generaron sintéticamente: unas 750 frases se convirtieron en voz con Chatterbox Multilingual (un modelo mayor), se unificaron en una única voz y, tras el recorte, se conservaron aproximadamente 49 minutos de audio, de los cuales 60 frases se reservaron para prueba. El archivo ONNX se adaptó para ser compatible con WebGPU: se movió un acumulador de fase de doble precisión a float32 y se limitaron los límites de slice de 64 bits, ya que el backend WebGPU de ONNX Runtime Web no puede ejecutarlos; según el autor, el audio no cambia respecto a la exportación sin parchear. No se documentan fases de RLHF ni DPO.
+Los datos de entrenamiento son sinteticos: unas 750 frases malasias se convirtieron a voz con Chatterbox Multilingual (un modelo mayor) y se normalizaron a una unica voz. Tras el recorte se conservaron aproximadamente 49 minutos de audio, de los cuales 60 frases se reservaron para test. El front-end de texto a fonemas es un sistema basado en reglas (`kecil_tts/`, portado linea a linea a `js/`) que distingue la vocal pepet de la taling mediante un lexico de 24.000 palabras y normaliza numeros, abreviaturas y prestamos del ingles. La exportacion a ONNX se adapto para ser compatible con WebGPU: el acumulador de fase en doble precision se convirtio a float32 y se limitaron los indices de corte de 64 bits, sin cambios medibles en el audio.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en bahasa melayu, con salida de audio a 24 kHz mono.
-- Normalización de números, cantidades, fechas, horas y números de teléfono mediante reglas, leídos en malayo.
-- Manejo de palabras inglesas de uso común en el habla malasia, limitado a una lista de unas 430 palabras (`confirm`, `booking`, `email`, etc.).
-- Control de velocidad mediante el parámetro `speed`.
-- Ejecución en navegador con transformers.js (WebGPU o WASM) y en Node 24 con transformers.js 3.8, con salida idéntica muestra a muestra respecto a Python.
-- Ejecución en Python con onnxruntime y numpy, sin PyTorch, en un solo hilo de CPU.
-- Segmentación automática de texto largo en frases y fragmentos de como máximo 400 fonemas.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio de entrada ni modo de pensamiento.
+- Sintesis de voz a partir de texto malasio con salida mono a 24 kHz.
+- Control basico de velocidad mediante la entrada `speed`.
+- Normalizacion de numeros, importes, fechas, horas y telefonos a lectura en malasio mediante reglas.
+- Manejo de palabras inglesas de uso comun en el habla malasia (lista de unas 430 palabras como `confirm`, `booking`, `email`).
+- Desambiguacion de vocales malasias (pepet frente a taling) gracias al lexico de 24.000 palabras.
+- Ejecucion en navegador con transformers.js (WebGPU o WASM) y en Python con onnxruntime, sin PyTorch.
+- Division automatica de textos largos en fragmentos de hasta 400 fonemas cortando en finales de frase.
+- No dispone de control de emocion, estilo ni de multiples voces: una unica voz femenina sintetica.
 
 ## Casos de uso
 
-- Lectura de texto en aplicaciones web sin conexión: el modelo se carga en una pestaña mediante transformers.js y WebGPU, y todo el procesamiento ocurre en el dispositivo, sin enviar texto a ningún servidor; adecuado para interfaces de accesibilidad o lectores de contenido en malayo.
-- Asistentes de voz para atención al cliente en malayo: el modelo obtiene una tasa de error de caracteres mediana del 9,7 % en frases de estilo call-centre (citas, facturas, entregas), su punto más fuerte, por lo que sirve para respuestas guionizadas de baja latencia.
-- Prototipado rápido de productos de voz: con 8,46 MB y dependencias mínimas (onnxruntime y numpy), se puede integrar en un pipeline de CI/CD o en un contenedor ligero para validar flujos de TTS antes de invertir en un modelo mayor.
-- Sistemas embebidos y de borde: al ejecutarse a unas 25 veces tiempo real en un solo hilo de CPU, cabe en dispositivos con recursos muy limitados donde no es viable un modelo de cientos de millones de parámetros.
-- Anuncios y avisos automatizados en malayo: la normalización por reglas de números, fechas y horas permite generar avisos de citas, importes o horarios sin preprocesado adicional.
-- Pruebas de integración continua de pipelines de audio: al ser determinista y coincidir la salida entre Python y Node muestra a muestra, sirve como referencia para validar conversiones ONNX y despliegues de transformers.js.
-- Demos educativas de TTS en el navegador: el Space web y el ejemplo Gradio permiten mostrar el funcionamiento completo de un sistema TTS sin infraestructura de servidor.
+- Lectura por voz en el navegador sin servidor: integrar el archivo ONNX con transformers.js para leer contenido malasio en una aplicacion web, sin que el texto salga del dispositivo y con latencia baja gracias a WebGPU.
+- Asistentes de voz offline en dispositivos embebidos: el modelo cabe en 8,5 MB y corre en un solo hilo de CPU, por lo que es viable en Raspberry Pi o moviles sin acelerador dedicado para respuestas cortas.
+- Prototipado de interfaces de atencion al cliente en malasio: el conjunto de prueba de estilo call-centre (citas, facturas, entregas) obtiene un CER mediano del 9,7%, suficiente para demos de flujos de confirmacion y avisos.
+- Accesibilidad para personas con discapacidad visual: lectura de textos breves en bahasa melayu dentro de aplicaciones de escritorio o web, con la advertencia de que nombres y cifras son puntos debiles.
+- Generacion de avisos y notificaciones automatizadas: mensajes cortos de recordatorio (citas, pagos, entregas) donde el modelo acierta en un 42% de los casos con CER igual o inferior al 8%.
+- Educacion y aprendizaje de pronunciacion: usar las muestras de audio para ilustrar la fonetica malasia (vocales pepet y taling, prestamos ingleses) en materiales didacticos, indicando que es voz sintetica.
+- Pruebas de integracion en pipelines de CI: validar el flujo completo texto-fonemas-ONNX en Node 24 con transformers.js 3.8, ya que la salida coincide muestra a muestra con la de Python.
 
 ## Benchmarks y rendimiento
 
-La calidad se midió reproduciendo el audio del modelo a Whisper large-v3 y comparando lo transcrito con el texto original (tasa de error de caracteres, CER; menor es mejor). El propio reconocedor confunde entre el 7 % y el 9 % de los caracteres de los clips humanos que el modelo imita, por lo que ningún modelo puntúa 0.
+La calidad se midio transcribiendo el audio con Whisper large-v3 y comparando con el texto de entrada (tasa de error de caracteres, CER; menor es mejor). El propio reconocedor comete un 7-9% de error sobre los clips humanos de referencia, por lo que ninguna puntuacion llega a cero.
 
-| Frases no vistas | n | CER mediana | Proporción con CER ≤ 8 % |
+| Conjunto de frases no vistas | n | CER mediana | Proporcion con CER <= 8% |
 |---|---|---|---|
-| Estilo call-centre (citas, facturas, entregas) | 40 | 9,7 % | 42 % |
-| Conjunto mixto reservado, global | 60 | 17 % | 23 % |
-| — texto general | 17 | 17 % | no disponible |
-| — números y dinero | 12 | 21 % | no disponible |
-| — malayo con palabras inglesas | 6 | 17 % | no disponible |
+| Estilo call-centre (citas, facturas, entregas) | 40 | 9,7% | 42% |
+| Conjunto mixto retenido, global | 60 | 17% | 23% |
+| — texto general | 17 | 17% | no disponible |
+| — numeros e importes | 12 | 21% | no disponible |
+| — malasio con palabras inglesas | 6 | 17% | no disponible |
 
-Rendimiento de inferencia declarado por el autor: aproximadamente 25 veces tiempo real en un hilo de CPU con onnxruntime; aproximadamente 15 veces en una pestaña de navegador con WebGPU (6 veces en la primera llamada).
+No se han publicado resultados de benchmarks comparativos con otros modelos TTS en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB; el archivo ONNX pesa 8,46 MB y el modelo completo son 7,9 M de parámetros, por lo que cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU; funciona en CPU. En navegador se beneficia de WebGPU (probado en Chromium) y recurre a WASM si no está disponible.
-- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, integradas) y en CPU de un solo hilo.
-- Opciones de despliegue: onnxruntime en Python, transformers.js 3.x en navegador y Node 24, y Gradio mediante `examples/gradio_app.py`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: unas 25 veces tiempo real en CPU de un hilo y unas 15 veces en WebGPU (6 veces en la primera llamada).
+- VRAM estimada para inferencia: no requiere GPU; el archivo int8 ocupa 8,46 MB y la inferencia en CPU usa onnxruntime con un solo hilo.
+- GPU recomendadas: ninguna imprescindible. En navegador, WebGPU acelera la inferencia (~15x tiempo real) frente a WASM.
+- Cabe en cualquier GPU de consumo e incluso en CPU sin aceleracion; no se necesita A100, H100 ni RTX 4090.
+- Opciones de despliegue: onnxruntime en Python (con el wheel `kecil_tts_8m-0.3.0`), transformers.js 3.x en navegador o Node, y Gradio mediante `examples/gradio_app.py`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: aproximadamente 25x tiempo real en un hilo de CPU; aproximadamente 15x en navegador con WebGPU (6x en la primera llamada, por la compilacion de shaders).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto/entrada | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Suaradee v0.1 | 7,9 M | hasta 402 fonemas por fragmento | ms (con inglés frecuente) | Apache 2.0 | ONNX int8 |
-| Suaradee v0.2 | no disponible | no disponible | ms | no disponible | no disponible |
-| Paradee-8M-v1.3 (modelo base) | 8 M (aproximado, según nombre) | no disponible | no disponible | no disponible | no disponible |
-| Kokoro-82M (referencia de vocabulario) | 82 M (según nombre) | no disponible | no disponible | no disponible | no disponible |
+| Suaradee v0.1 (Kecil-TTS Yati) | 7,9 M | hasta 402 fonemas por fragmento | ms | Apache 2.0 | ONNX en HF, transformers.js |
+| Kecil-TTS Yati v0.2 | no disponible | no disponible | ms | no disponible | HF (referenciado por el autor) |
+| Paradee-8M-v1.3 (modelo base) | ~8 M | no disponible | no disponible | no disponible | HF |
+| Kokoro-82M (referencia de vocabulario) | 82 M | no disponible | varios | no disponible | HF |
 
-No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada; la única comparación documentada es que Suaradee v0.2 reduce el error típico aproximadamente a la mitad respecto a v0.1.
+La comparacion cuantitativa de calidad con Paradee-8M-v1.3 y Kokoro-82M no esta disponible en la informacion proporcionada; solo se conoce que Suaradee reutiliza el vocabulario fonetico de Kokoro-82M y los pesos iniciales de Paradee-8M-v1.3.
 
 ## Limitaciones y advertencias
 
-- Sonido apagado: el audio tiene aproximadamente un 40 % menos de energía por encima de 4 kHz que el habla de entrenamiento y armónicos superiores difuminados (cualidad "damp" o ligeramente faseada), un problema conocido de la primera ejecución de entrenamiento.
-- Aproximadamente una frase de cada diez contiene una palabra errónea, con más frecuencia en nombres, números y palabras poco comunes.
-- Una única voz sintética femenina, sin control de emoción ni de estilo.
-- Pensado para frases cortas: el texto largo se divide al final de frase y se envía en fragmentos de como máximo 400 fonemas.
-- Las palabras inglesas solo se gestionan si figuran en una lista de unas 430 palabras comunes.
-- El texto libre fuera del estilo call-centre, los nombres propios, los topónimos y los números son los puntos débiles (CER mediana del 17 % en el conjunto mixto y del 21 % en números y dinero).
-- Es voz sintética: el autor pide indicarlo cuando se utilice.
-- Licencia Apache 2.0: permite uso comercial, pero debe conservarse el aviso de licencia y no se ofrece garantía alguna.
-- Riesgo de alucinación acústica: al ser un modelo generativo, puede producir pronunciaciones incorrectas o palabras no presentes en el texto, especialmente en dominios no representados en el entrenamiento.
+- Audio apagado: aproximadamente un 40% menos de energia por encima de 4 kHz respecto al habla de entrenamiento y armonicos superiores difuminados (cualidad "damp" o ligeramente phasey).
+- Alrededor de una frase de cada diez contiene una palabra erronea; el fallo aumenta con nombres propios, toponimos y palabras poco frecuentes.
+- Una unica voz femenina sintetica, sin control de emocion ni de estilo.
+- Disenado para frases cortas: el texto largo se divide en fragmentos de hasta 400 fonemas.
+- Las palabras inglesas solo se manejan si pertenecen a la lista de unas 430 palabras comunes.
+- Los numeros, importes, fechas, horas y telefonos se leen en malasio mediante un normalizador basado en reglas, con posibles errores en formatos atipicos.
+- Entrenado sobre voz sintetica generada por Chatterbox Multilingual (aproximadamente 49 minutos), lo que limita la naturalidad y la diversidad de hablantes.
+- Es voz sintetica: el autor pide indicarlo explicitamente cuando se utilice.
+- Licencia Apache 2.0 permite uso comercial, pero no se han documentado sesgos especificos ni evaluaciones de robustez mas alla del CER con Whisper.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Suarify/suaradee-v0.1
-- Versión más reciente, Suaradee v0.2: https://huggingface.co/Suarify/suaradee-v0.2
-- Demo web en el navegador: https://huggingface.co/spaces/Suarify/suaradee-web
-- Modelo base, Paradee-8M-v1.3: https://huggingface.co/sahilmahendrakar/Paradee-8M-v1.3
-- Paquete Python: https://huggingface.co/Suarify/suaradee-v0.1/resolve/main/dist/suaradee-0.1.0-py3-none-any.whl
+- Version v0.2: https://huggingface.co/Suarify/kecil-tts-yati-v0.2
+- Demo web (Kecil-TTS web Space): https://huggingface.co/spaces/Suarify/kecil-tts-web
+- Modelo base Paradee-8M-v1.3: https://huggingface.co/sahilmahendrakar/Paradee-8M-v1.3
+- Wheel de Python: https://huggingface.co/Suarify/kecil-tts-yati-v0.1/resolve/main/dist/kecil_tts_8m-0.3.0-py3-none-any.whl

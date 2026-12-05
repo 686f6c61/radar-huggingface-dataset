@@ -2,103 +2,84 @@
 
 ## Resumen
 
-RPBizkit-v9-12B-GGUF es una conversion al formato GGUF del modelo RicardoEstep/RPBizkit-v9-12B, publicada por el mismo autor (RicardoEstep) mediante llama.cpp. Se trata de un modelo de generacion de texto de aproximadamente 12.000 millones de parametros, fruto de la familia RPBizkit, una serie de fusiones experimentales de modelos de rol y conversacion sin censura construidas con la herramienta mergekit. La version GGUF existe especificamente para permitir la inferencia en CPU, GPU de consumo y entornos de bajos recursos mediante llama.cpp o kobold.cpp, algo imposible con los pesos originales en safetensors.
+RPBizkit-v9-12B-GGUF es la version cuantizada en formato GGUF del modelo RPBizkit-v9-12B, publicado por el usuario RicardoEstep en Hugging Face. Se trata de un merge de modelos (fusion de pesos) realizado con mergekit, no de un modelo entrenado desde cero, y esta pensado para su uso con llama.cpp y kobold.cpp segun indica el propio autor. Cuenta con 12.247.782.400 parametros totales, lo que lo situa en la categoria de modelos de aproximadamente 12B.
 
-La relevancia de esta publicacion es limitada y muy nicho: no hay model card descriptiva (la ficha del repositorio solo indica que se convirtio a GGUF en un ordenador local), no se declaran idiomas, licencia ni pipeline, y el repositorio acumula 0 descargas y 1 like. La etiqueta `not-for-all-audiences` sugiere contenido orientado a roleplay sin filtros, potencialmente con material no apto para todos los publicos.
+La relevancia de esta ficha es limitada: el modelo no dispone de model card tecnica detallada, no declara licencia, idiomas soportados ni pipeline, y no se han publicado resultados de benchmarks. La informacion disponible se reduce a los metadatos del repositorio y a una descripcion minima que unicamente documenta el proceso de conversion a GGUF. El repositorio incluye la etiqueta "not-for-all-audiences", lo que sugiere contenido potencialmente inapropiado y desaconseja su uso en entornos generalistas o de produccion sin una evaluacion previa.
 
-No se dispone de informacion oficial sobre la arquitectura exacta, el contexto, los datos de entrenamiento ni los benchmarks de esta version concreta. Los datos que se detallan a continuacion sobre arquitectura Mistral y tecnicas de merge provienen de versiones anteriores de la misma familia (v6, v8) y de fusiones relacionadas (RPBizkitRemiX-v1-12B), por lo que deben considerarse indicios razonables y no especificaciones confirmadas de la v9.
+El modelo base es RicardoEstep/RPBizkit-v9-12B, y existe una version posterior (v10) indicada como `new_version` en la propia model card. El tamano del repositorio es de 99,1 GB, coherente con multiples variantes de cuantizacion de un modelo de 12B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible para la v9; la familia RPBizkit-12B usa arquitectura transformer densa tipo Mistral (confirmado en la v8, no confirmado en la v9) |
-| Parametros totales | Aproximadamente 12.000 millones (12B, inferido de la nomenclatura; la v6 declara 12,2B) |
-| Parametros activos | No aplica (no es un modelo MoE, segun la informacion disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponibles en la lista de ficheros proporcionada; el repositorio es GGUF y se usa con llama.cpp/kobold.cpp, por lo que se esperan cuantizaciones tipo Q4_K_M, Q5_K_M, Q6_K y Q8_0, aunque no estan confirmadas |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (llama.cpp); la version base se distribuye como safetensors |
-| Tokenizador | No confirmado para la v9; el merge RPBizkitRemiX-v1-12B declara tokenizador Mistral con vocabulario de 131.072 entradas |
-| Tamano de vocabulario | No disponible para la v9 (131.072 en el merge RemiX) |
+| Arquitectura | no disponible (merge de modelos con mergekit; presumiblemente transformer, sin confirmar) |
+| Parametros totales | 12.247.782.400 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el repositorio contiene GGUF de 99,1 GB, lo que implica varias variantes, pero no se detallan) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | GGUF (convertido desde safetensors del modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La version base RPBizkit-v9-12B es, segun todas las evidencias disponibles, el resultado de una fusion (merge) de modelos de 12B realizada con mergekit, no de un entrenamiento desde cero. Las versiones anteriores de la familia emplean arquitectura transformer densa tipo Mistral y tecnicas de fusion como Karcher-Mean y DARE TIES para combinar varios modelos de roleplay sin censura. El repositorio RPBizkitRemiX-v1-12B, emparentado con esta linea, declara ser una mezcla de AngelSlayerKrix-12B, RPBizkit-v2-12B, RPBizkit-v4-12B, RPBizkit-v4-12B_Lorablated, RPBizkit-v5-12B-Lorablated y RPBizkit-v6-12B.
+No se dispone de informacion sobre la arquitectura interna del modelo. La unica referencia tecnica es que se trata de un merge creado con mergekit, una herramienta que combina los pesos de varios modelos existentes mediante tecnicas de fusion (por ejemplo, SLERP, TIES o DARE). Esto implica que el modelo no ha sido entrenado desde cero ni sometido a un proceso documentado de RLHF o DPO por parte del autor de esta version.
 
-Esta publicacion concreta es unicamente una conversion de formato: el autor indica en la model card que el modelo se convirtio a GGUF desde los pesos originales usando llama.cpp ejecutado en su ordenador local. No se documentan tokens de entrenamiento, composicion del dataset, ni fases de RLHF o DPO. Tampoco se describe ninguna innovacion tecnica de inferencia (atencion lineal, decodificacion especulativa, etc.). La innovacion, en todo caso, reside en la fusion de pesos de la version base, no en el artefacto GGUF aqui publicado.
+La model card no detalla los modelos de origen del merge, la composicion del dataset de entrenamiento, el numero de tokens utilizados ni ninguna innovacion tecnica (atencion lineal, decodificacion especulativa, etc.). Tampoco se especifica la ventana de contexto nativa del modelo base. Toda esta informacion debe considerarse no disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional: es la funcion principal esperada de un modelo de la familia RPBizkit, orientada a dialogo multi-turno y roleplay.
-- Roleplay sin restricciones: la etiqueta `not-for-all-audiences` indica que el modelo no aplica filtros de contenido y esta pensado para escenarios de ficcion interactiva para adultos.
-- Inferencia en CPU y GPU de consumo: capacidad derivada del formato GGUF y de la integracion con llama.cpp y kobold.cpp.
-- Capacidades de razonamiento, codigo, matematicas o vision: no disponibles y no documentadas; no hay indicios de que el modelo las cubra de forma especifica.
-- Tool calling / function calling: no disponible; no se menciona soporte.
-- Soporte de agentes y razonamiento multi-paso: no disponible; no se menciona soporte.
-- Capacidades multilingues: no disponibles; el idioma o idiomas no estan declarados.
-- Capacidades especiales (modo thinking, audio, vision): no disponibles.
+- Generacion de texto conversacional: el modelo esta orientado a inferencia local con llama.cpp y kobold.cpp, herramientas habituales para chat.
+- No se documentan capacidades especificas de razonamiento, codigo, matematicas o vision.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- La etiqueta "not-for-all-audiences" sugiere que el modelo puede generar contenido para adultos o no apto para todo publico, aunque no se detalla el alcance.
 
 ## Casos de uso
 
-- Roleplay conversacional local: un usuario puede ejecutar el modelo cuantizado en su propio equipo con llama.cpp o kobold.cpp para mantener conversaciones de ficcion de largo recorrido, sin coste de API y sin enviar datos a terceros.
-- Narrativa interactiva y escritura creativa: el modelo sirve como motor de generacion de texto para ficcion por turnos, dado su origen como fusion de modelos de rol; el contexto util dependera de la ventana real, que no esta documentada.
-- Personajes con personalidad estable: al ser una fusion orientada a roleplay, es adecuado para desplegar bots con un caracter definido y poca tendencia a la censura, siempre que el contenido sea aceptable para el operador.
-- Experimentacion en investigacion de fusiones: el repositorio es util como caso de estudio de hasta donde llega la tecnica de merge (Karcher-Mean, DARE TIES) sin reentrenamiento, y como ejemplo de publicacion de artefactos GGUF derivados.
-- Despliegue en hardware modesto: al estar en GGUF, permite probar un modelo de 12B en equipos sin GPU dedicada o con GPU de gama media, algo inviable con los safetensors en precision completa.
-- Generacion de texto sin conexion en entornos aislados: al no depender de servicios en la nube, puede integrarse en herramientas de escritorio o pipelines locales de generacion de texto.
-- Base para fine-tuning posterior (precaucion): no se recomienda usarlo como base para fine-tuning especializado, ya que es una fusion sin documentar y con licencia no declarada.
+- Experimentacion local con llama.cpp: el formato GGUF permite cargar el modelo en estaciones de trabajo sin GPU dedicada de gama alta, usando cuantizaciones de 4 u 8 bits, lo que facilita pruebas de generacion de texto en local.
+- Prototipado de interfaces de chat con kobold.cpp: el autor menciona explicitamente esta herramienta, por lo que el modelo puede usarse para montar un frontend de conversacion rapido en un entorno controlado.
+- Investigacion sobre tecnicas de merge: al ser un modelo fusionado con mergekit, resulta util para estudiar el comportamiento de merges de 12B y comparar con los modelos de origen, siempre que se conozcan estos.
+- Generacion creativa de ficcion: los merges de este tipo suelen emplearse para escritura creativa y roleplay, aunque no hay documentacion que lo confirme para esta version concreta.
+- Evaluacion comparativa de cuantizaciones: el repositorio de 99,1 GB probablemente incluye varias cuantizaciones (Q4, Q5, Q8, etc.), lo que permite medir la degradacion de calidad entre ellas en tareas de texto.
+- Pruebas de contenido sensible en entornos aislados: dada la etiqueta "not-for-all-audiences", podria emplearse en investigacion sobre filtrado y moderacion de contenido, nunca en produccion abierta al publico.
+
+En todos los casos, la ausencia de licencia clara y de documentacion tecnica limita el uso a entornos experimentales y de investigacion personal.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-No hay datos de MMLU, HumanEval, GSM8K, MT-Bench ni de ninguna otra evaluacion para RPBizkit-v9-12B ni para su version GGUF. Tampoco se dispone de resultados de las versiones anteriores de la familia, por lo que no es posible establecer una comparacion numerica fiable.
-
 ## Requisitos de hardware
 
-Estimaciones para un modelo denso de aproximadamente 12.000 millones de parametros en formato GGUF (los valores son calculos teoricos a partir del numero de parametros, no mediciones publicadas del autor):
-
-- Inferencia en CPU: viable con 16 GB de RAM o mas para cuantizaciones Q4 a Q6; el rendimiento dependera del numero de nucleos y del ancho de banda de memoria.
-- VRAM estimada por cuantizacion: Q4_K_M en torno a 7-8 GB; Q5_K_M en torno a 8,5-9 GB; Q6_K en torno a 10-11 GB; Q8_0 en torno a 13 GB; F16 en torno a 24-25 GB.
-- GPU recomendadas: RTX 3060 12 GB o RTX 4060 Ti 16 GB para Q4/Q5; RTX 4070 Ti, RTX 4080, RTX 4090 o RTX 5090 para Q6/Q8 y contextos largos; A100 o H100 para despliegues en precision alta o con concurrencia.
-- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas de VRAM para cuantizaciones de 4 a 5 bits, y en tarjetas de 16-24 GB para cuantizaciones de 6 a 8 bits.
-- Opciones de despliegue: llama.cpp y kobold.cpp son los entornos indicados por el autor; cualquier runtime compatible con GGUF (Ollama, LM Studio, text-generation-webui, entre otros) deberia poder cargarlo.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de 12B en GGUF, una cuantizacion Q4_K_M requeriria del orden de 7-8 GB de VRAM o RAM unificada, y una Q8 del orden de 13-14 GB. Estas cifras son estimaciones genericas para modelos de ese tamano y no datos confirmados del repositorio.
+- GPU recomendadas: no disponible. Por tamano, cabria esperar funcionamiento en RTX 3060 12 GB, RTX 4070, RTX 4090, A100 o H100 con cuantizaciones adecuadas, pero no hay confirmacion del autor.
+- Cabe en GPU de consumo: probablemente si en cuantizaciones bajas (Q4/Q5) en GPUs con 8-12 GB de VRAM, aunque no esta verificado.
+- Opciones de despliegue: llama.cpp y kobold.cpp son las mencionadas por el autor. vLLM, TGI u Ollama no se citan, aunque el formato GGUF es compatible con Ollama y llama.cpp.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay datos de rendimiento de RPBizkit-v9-12B con los que comparar, por lo que la tabla se limita a caracteristicas objetivas y verificables de modelos de tamano comparable. Los datos de los modelos alternativos son los publicos y conocidos de sus respectivas fichas.
-
-| Modelo | Parametros | Contexto | Licencia | Formato GGUF | Notas |
-|---|---|---|---|---|---|
-| RPBizkit-v9-12B-GGUF | Aproximadamente 12B (inferido) | No disponible | No disponible | Si | Fusion de roleplay sin documentar; 0 descargas, 1 like; etiqueta not-for-all-audiences |
-| Mistral NeMo 12B | 12B | 128.000 tokens | Apache 2.0 | Si, mediante conversiones de terceros | Modelo base oficial, documentado, con benchmarks publicos |
-| Gemma 2 12B / Gemma 3 12B | 12B | 8.000 tokens (Gemma 2) / mayor en Gemma 3 | Licencia Gemma (con restricciones de uso) | Si, mediante conversiones de terceros | Modelo oficial con documentacion completa y benchmarks |
-| Qwen2.5 14B | 14,7B | 128.000 tokens | Apache 2.0 | Si, mediante conversiones de terceros | Modelo oficial multilingue, con benchmarks publicos |
-
-La diferencia fundamental es que las alternativas son modelos oficiales con licencia clara, contexto declarado y evaluaciones publicas, mientras que RPBizkit-v9-12B-GGUF carece de toda esa informacion. En terminos de rendimiento real no hay base para afirmar cual es mejor.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (merge de 12B en GGUF) con datos verificables de parametros, contexto, rendimiento y licencia. La comparacion con alternativas como Mistral-Nemo-12B o Gemma-2-9B no puede sustentarse con datos del repositorio, por lo que se omite para no inventar cifras.
 
 ## Limitaciones y advertencias
 
-- Contenido no apto para todos los publicos: la etiqueta `not-for-all-audiences` indica que el modelo puede generar material adulto, violento o socialmente sensible sin filtros. No es adecuado para productos dirigidos a menores ni para entornos corporativos sin control de contenido.
-- Ausencia total de documentacion: no hay model card tecnica, ni idiomas, ni contexto, ni detalles de entrenamiento. Esto impide evaluar su calidad de forma rigurosa.
-- Licencia no disponible: sin una licencia declarada, no hay autorizacion explicita de uso comercial. Cualquier uso en produccion es juridicamente arriesgado y no recomendable.
-- Riesgo elevado de alucinacion: los modelos de roleplay sin ajuste instructivo verificado suelen priorizar la coherencia narrativa sobre la veracidad factual.
-- Origen experimental: es una fusion de pesos, no un modelo entrenado de forma controlada; el comportamiento puede ser inconsistente entre conversaciones y versiones.
-- Sin garantias de mantenimiento: la version v9 sigue a una serie de versiones anteriores (v2, v4, v5, v6, v8), lo que sugiere iteraciones rapidas y poca estabilidad de la API o del formato.
-- Trazabilidad limitada: la conversion GGUF se realizo en un equipo local sin detallar version de llama.cpp ni parametros de conversion, lo que dificulta reproducir el artefacto.
-- Adopcion practicamente nula: 0 descargas y 1 like en el momento de la consulta, sin comunidad ni soporte.
-- No usar como base para fine-tuning en produccion: la opacidad de la fusion y la falta de licencia lo desaconsejan.
+- Ausencia total de licencia declarada: no se puede determinar si el uso comercial esta permitido, lo que desaconseja su integracion en productos.
+- Etiqueta "not-for-all-audiences": el modelo puede generar contenido inapropiado; no es apto para aplicaciones orientadas al publico general sin moderacion.
+- Sin model card tecnica: no se documentan arquitectura, contexto, idiomas ni proceso de entrenamiento, lo que impide evaluar su calidad de forma rigurosa.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje y no cuantificado para esta version.
+- Sesgos conocidos: no documentados, pero al ser un merge de modelos no identificados, hereda los sesgos de sus componentes.
+- Sin benchmarks: no hay evidencia publica de rendimiento en MMLU, HumanEval, GSM8K ni otras tareas.
+- Version obsoleta: la propia model card indica una version posterior (v10) como `new_version`, por lo que v9 podria no recibir mantenimiento.
+- Procedencia del merge no documentada: se desconoce que modelos se fusionaron, lo que complica la trazabilidad legal y tecnica.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/RicardoEstep/RPBizkit-v9-12B-GGUF
+- Modelo en Hugging Face: https://huggingface.co/RicardoEstep/RPBizkit-v9-12B-GGUF
 - Modelo base: https://huggingface.co/RicardoEstep/RPBizkit-v9-12B
-- Version v8 (base, safetensors): https://huggingface.co/RicardoEstep/RPBizkit-v8-12B
-- Version v8 en GGUF: https://huggingface.co/RicardoEstep/RPBizkit-v8-12B-GGUF
-- Merge relacionado RPBizkitRemiX-v1-12B: https://featherless.ai/models/RicardoEstep/RPBizkitRemiX-v1-12B
-- Version v6-12B: https://featherless.ai/models/RicardoEstep/RPBizkit-v6-12B
-- RPBizkit-12B en Friendli: https://friendli.ai/models/RicardoEstep/RPBizkit-12B
-- Paper de referencia de mergekit citado en la familia RPBizkit: arXiv:2403.19522
+- Version posterior indicada: https://huggingface.co/RicardoEstep/RPBizkit-v10-12B-GGUF
+- Herramienta de fusion: https://github.com/arcee-ai/mergekit
+- llama.cpp: https://github.com/ggerganov/llama.cpp
+- kobold.cpp: https://github.com/LostRuins/koboldcpp

@@ -2,94 +2,87 @@
 
 ## Resumen
 
-Caboose-SFT-Ripple-65B-T5-v1-BF16 es un ajuste fino supervisado (SFT) de grano fino sobre el modelo base ricursiveAI/Ripple-65B-Preview, publicado por el usuario schonsense en Hugging Face. Se trata de un fine-tune de parametros completos (full parameter) de baja tasa de aprendizaje centrado exclusivamente en el `lm_head` y los tensores que lo alimentan, con el objetivo declarado de normalizar el registro lexico del modelo hacia una escritura humana y reducir los denominados "LLM-isms" (giros estilisticos tipicos de modelos de lenguaje). El modelo cuenta con 64.782.689.360 parametros reales segun los pesos en safetensors y un repositorio de 129,6 GB.
+Caboose-SFT-Ripple-65B-T5-v1-BF16 es un ajuste fino supervisado (SFT) de tipo full parameter sobre el modelo base ricursiveAI/Ripple-65B-Preview, desarrollado por el usuario schonsense. El objetivo declarado es mejorar la escritura humana y el roleplay en personaje, reduciendo los "LLM-isms" (giros estilisticos tipicos de modelos generativos) en la prosa generada. El modelo cuenta con 64.782.689.360 parametros reales segun los pesos en safetensors y un repositorio de 129,6 GB en precision BF16.
 
-La relevancia de esta ficha es limitada pero concreta: se trata de un experimento de alineacion estilistica orientado a generacion creativa y roleplay narrativo, no a tareas de razonamiento o codigo. El autor documenta cinco traversals de entrenamiento (T1 a T5) con ejemplos de progresion de salida sobre un mismo prompt narrativo, lo que permite observar como evoluciona el estilo generado a lo largo del proceso. La licencia es Apache 2.0 y el formato de pesos es safetensors en BF16.
+El ajuste se realizo sobre el lm_head y los tensores que lo alimentan, con un ratio de 95:5 de tokens supervisados entre escritura humana y pensamiento en personaje. Se utilizo un corpus de mas de 40 millones de tokens atendidos y mas de 22 millones supervisados, a traves de cinco traversals (iteraciones) de entrenamiento. La licencia es Apache 2.0 y el modelo se distribuye en formato safetensors con codigo personalizado (custom_code), lo que implica dependencias especificas para su carga.
 
-No se dispone de informacion sobre arquitectura interna, longitud de contexto, idiomas soportados ni resultados de benchmarks mas alla de la afirmacion del autor de que el rendimiento "ha permanecido sin cambios respecto al base". Todos los datos tecnicos ausentes se marcan como no disponibles.
+Es relevante advertir que el propio autor senala en la model card que el script de inferencia utilizado durante el entrenamiento tenia un fallo que genero una cache KV sesgada, por lo que el modelo "no es tan bueno como podria ser". El autor indica que ya existe un script corregido. El modelo acumula 171 descargas y 2 likes, lo que sugiere un uso limitado y experimental.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: ricursiveAI/Ripple-65B-Preview; requiere `custom_code` y `trust_remote_code`) |
+| Arquitectura | no disponible (modelo base ricursiveAI/Ripple-65B-Preview; requiere custom_code) |
 | Parametros totales | 64.782.689.360 |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
-| Idiomas soportados | no disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16) |
-| Tamano del repositorio | 129,6 GB |
-| Modelo base | ricursiveAI/Ripple-65B-Preview |
-| Tipo de ajuste | SFT de parametros completos de baja LR sobre `lm_head` y tensores de alimentacion |
-| Traversals de entrenamiento | 5 |
-| Corpus | 40M+ tokens atendidos, 22M+ tokens supervisados (ratio 95:5 escritura humana / roleplay en personaje) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (BF16, con custom_code) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura concreta no esta documentada en la informacion disponible; el modelo hereda la del base ricursiveAI/Ripple-65B-Preview y requiere codigo personalizado (`custom_code`) para su carga, lo que sugiere una implementacion no estandar respecto a transformers. El ajuste realizado no es un entrenamiento desde cero ni un fine-tune completo de todos los pesos: el autor describe explicitamente un "low LR full parameter finetune of the lm_head and the tensors that feed it", es decir, se actualizan de forma completa (no LoRA) el cabezal de lenguaje y las capas que lo alimentan, con una tasa de aprendizaje baja para preservar el comportamiento del base.
+La arquitectura exacta no se detalla en la informacion disponible. El modelo se presenta como un finetune de parametros completos de baja tasa de aprendizaje (low LR full parameter finetune) del lm_head y de los tensores que lo alimentan, partiendo de ricursiveAI/Ripple-65B-Preview. El repositorio incluye la etiqueta custom_code, lo que indica que la carga del modelo requiere codigo especifico del autor y no se resuelve con un transformer estandar sin dependencias adicionales.
 
-El corpus de entrenamiento combina escritura humana y roleplay con pensamiento en personaje en una proporcion 95:5 de tokens supervisados, sobre un total de mas de 40 millones de tokens atendidos y mas de 22 millones supervisados. El autor reporta cinco traversals (pasadas) de entrenamiento y afirma que el benchmarking aproximado "ha permanecido sin cambios respecto al base", sin publicar cifras. La innovacion declarada es estilistica: reduccion de "LLM-isms" y normalizacion lexica hacia registro humano, no una mejora de capacidades. No se menciona uso de RLHF, DPO, decodificacion especulativa ni tecnicas de atencion alternativa.
+El entrenamiento se realizo en cinco traversals con un corpus de mas de 40 millones de tokens atendidos y mas de 22 millones supervisados, en una proporcion 95:5 entre escritura humana y pensamiento en personaje (roleplay). No se menciona el uso de RLHF ni DPO. El autor reporta que el benchmarking aproximado se mantiene sin cambios respecto al modelo base y que los "LLM-isms" se reducen de forma notable, aunque los metricos formales quedan pendientes de publicacion. La model card incluye ejemplos de progresion de salidas del modelo base frente a las traversals T1 a T5 sobre un mismo prompt narrativo.
 
 ## Capacidades
 
-- Generacion de texto narrativo y creativo, con enfasis en ficcion, dialogo y escritura en segunda persona ("you narrate the world").
-- Roleplay en personaje con thinking in-character, segun el ratio de entrenamiento declarado.
-- Reduccion de giros estilisticos tipicos de LLM ("LLM-isms"), orientada a un registro mas humano.
-- Soporte de formato de chat con tokens especiales `<|im_start|>` / `<|im_end|>` y roles system/user/assistant.
-- Generacion determinista en modo greedy documentada en la model card.
-- Capacidades de razonamiento, codigo, matematicas, vision, audio, tool calling, function calling y agentes: no disponibles o no documentadas.
+- Generacion de texto narrativo y prosa en ingles, con enfasis en escritura humana y estilo natural.
+- Roleplay en personaje y narracion multi-turno con formato de chat basado en etiquetas im_start e im_end.
+- Reduccion de giros estilisticos tipicos de LLM ("LLM-isms") segun el autor.
+- Normalizacion lexica humana (human lexical normalization) mencionada en la model card.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso explicito.
 - Capacidades multilingues: no disponibles.
+- No se documenta modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Escritura de ficcion interactiva: el modelo esta entrenado especificamente para narrar en segunda persona y encarnar personajes secundarios, con ejemplos documentados de dialogo narrativo coherente a lo largo de varios turnos, lo que lo hace adecuado para motores de historias ramificadas.
-- Roleplay conversacional de larga duracion: el ajuste 95:5 sobre roleplay en personaje y la preservacion del comportamiento del base permiten mantener consistencia de personaje en sesiones multi-turno, siempre que se respete el formato de chat con `<|im_start|>`.
-- Correccion de estilo en pipelines editoriales: al reducir "LLM-isms", puede emplearse como reescritor o normalizador lexico de borradores generados por otros modelos antes de la revision humana.
-- Prototipado de videojuegos narrativos: integrable como backend de dialogo de NPC mediante el formato de chat documentado, con generacion greedy para respuestas reproducibles en pruebas.
-- Investigacion sobre alineacion estilistica: sirve como caso de estudio de hasta que punto un fine-tune de baja LR limitado al `lm_head` y sus tensores de alimentacion modifica el estilo sin alterar el benchmarking del base.
-- Generacion de dialogos para guiones y audiolibros: el registro humano y la reduccion de muletillas de LLM facilitan la produccion de texto listo para locucion con minima edicion.
+- Escritura creativa y narrativa: el modelo esta afinado sobre escritura humana, por lo que resulta adecuado para generar prosa con registro natural en relatos, dialogos y escenas costumbristas, como muestra el ejemplo de la model card sobre la reparacion de una silla.
+- Roleplay narrativo multi-turno: el formato de chat con etiquetas im_start e im_end y el entrenamiento 95:5 en pensamiento en personaje lo orientan a interacciones donde el modelo narra el mundo y el usuario controla un personaje.
+- Prototipado de asistentes de ficcion interactiva: util para construir demos de novelas visuales o juegos de texto donde la calidad estilistica del dialogo prima sobre el razonamiento factual.
+- Redaccion con estilo humano: puede emplearse para reescribir textos generados por otros modelos y reducir marcas estilisticas artificiales, dado el enfasis del autor en la normalizacion lexica.
+- Investigacion sobre estilos de prosa: sirve como objeto de estudio para comparar salidas del modelo base frente a las traversals T1-T5 documentadas en la model card.
+- Experimentacion con finetunes de gran tamano: util para equipos que quieran estudiar el efecto de un SFT de parametros completos sobre el lm_head en un modelo de 65B, siempre asumiendo los requisitos de hardware.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor afirma que el "rough benchmarking ha remained unchanged from base" (el benchmarking aproximado se ha mantenido sin cambios respecto al base), pero no aporta cifras concretas ni identifica que benchmarks se han evaluado. No se deben inferir numeros.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que el "rough benchmarking" se mantiene sin cambios respecto al modelo base y remite a caliperbench.com, pero no se incluyen cifras numericas en la model card. No se inventan datos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 130 GB solo para pesos (64,78B parametros x 2 bytes), mas overhead de activaciones y cache KV; en la practica requiere multiples GPU o una GPU de 141 GB o superior.
-- Cuantizacion a 8 bits: en torno a 65 GB de pesos, viable en una H100 80GB o A100 80GB con margen ajustado.
-- Cuantizacion a 4 bits: en torno a 33-36 GB de pesos, viable en una RTX 5090 (32 GB) solo con cuantizacion agresiva y contexto corto, o en una A100 40GB / dos RTX 4090.
-- GPU recomendadas: H100 80GB (BF16 en tensor parallel 2x), A100 80GB, configuraciones multi-GPU para BF16 completo.
-- Consumer GPU: no cabe en BF16 ni en 8 bits en GPUs de consumo; en 4 bits puede intentarse en RTX 4090/5090 con cuantizacion y contexto reducido, con riesgo de OOM.
-- Opciones de despliegue: vLLM y TGI requieren soporte de la arquitectura personalizada (`custom_code`), que no esta garantizado; llama.cpp/Ollama dependrian de conversion a GGUF, no publicada. La carga directa con transformers y `trust_remote_code=True` es la via documentada implicitamente por los tags del repositorio.
+- VRAM estimada para inferencia en BF16: aproximadamente 129,6 GB solo para pesos, mas cache KV y activaciones; se requiere un nodo multi-GPU.
+- En cuantizacion de 8 bits, la estimacion rondaria los 65 GB de pesos, aun por encima de una GPU consumer individual.
+- En cuantizacion de 4 bits, la estimacion rondaria los 33-35 GB de pesos, lo que excede la VRAM de una RTX 4090 (24 GB) y requeriria al menos dos GPU consumer o una GPU profesional.
+- GPU recomendadas: multiples A100 80 GB, H100 80 GB o equivalentes; no cabe en una unica GPU consumer.
+- Opciones de despliegue: al requerir custom_code, la carga via vLLM, TGI o llama.cpp no esta garantizada sin adaptaciones; se recomienda revisar el codigo del repositorio antes de planificar el despliegue. Ollama y llama.cpp dependen de la conversion a GGUF, no documentada.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Caboose-SFT-Ripple-65B-T5-v1-BF16 | 64,78B | no disponible | SFT estilistico sobre `lm_head` | Apache 2.0 | Hugging Face (0 descargas) |
-| ricursiveAI/Ripple-65B-Preview (base) | ~65B | no disponible | Modelo base | no disponible | Hugging Face |
-| Alternativas de ~65-70B de proposito general | ~65-70B | 4K-128K segun modelo | Chat/razonamiento general | variable | amplia |
-
-No se dispone de datos de rendimiento del modelo ni del base que permitan una comparacion cuantitativa con alternativas de la misma categoria. La comparativa se limita a parametros y licencia; cualquier afirmacion de superioridad o inferioridad seria especulativa.
+| Caboose-SFT-Ripple-65B-T5-v1-BF16 | 64,78 B | no disponible | Apache 2.0 | Hugging Face, safetensors + custom_code | Finetune SFT de Ripple-65B-Preview; fallo de cache KV reconocido por el autor |
+| ricursiveAI/Ripple-65B-Preview (base) | ~65 B (no confirmado) | no disponible | no disponible | Hugging Face | Modelo base del finetune; sin datos de benchmarks en la informacion disponible |
+| Alternativas de 65B comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: la afirmacion de paridad con el base no esta respaldada con cifras, por lo que el rendimiento real en tareas distintas de la narrativa es desconocido.
-- El ajuste se limita al `lm_head` y tensores de alimentacion; es previsible que capacidades como codigo, matematicas o tool calling no hayan mejorado y puedan degradarse respecto al base, aunque no hay datos que lo confirmen.
-- Riesgo de alucinacion: inherente a un modelo de ~65B sin datos de evaluacion de factualidad; no recomendado para tareas de recuperacion de hechos sin verificacion.
-- Idiomas soportados no documentados: el entrenamiento se describe sobre escritura humana en ingles (ejemplos en ingles), por lo que el rendimiento en castellano es incierto.
-- Longitud de contexto desconocida: no se puede garantizar el manejo de conversaciones largas ni de documentos extensos.
-- Requiere `trust_remote_code` y `custom_code`: implica ejecutar codigo del autor del modelo base, con el riesgo de seguridad asociado en entornos de produccion.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni de validacion independiente.
-- Licencia Apache 2.0 permite uso comercial, pero al ser un derivado del base conviene verificar que la licencia del modelo base ricursiveAI/Ripple-65B-Preview sea compatible; no esta confirmada en la informacion disponible.
-- Los ejemplos de la model card muestran variabilidad entre traversals (T1-T5): el estilo no es completamente estable y depende de la decodificacion (greedy frente a sampling).
+- El autor reconoce que el script de inferencia usado durante el entrenamiento estaba defectuoso y genero una cache KV sesgada, por lo que la calidad del modelo es inferior a la que podria alcanzar con el script corregido.
+- El benchmarking es "rough" y no se publican cifras; no hay evidencia cuantitativa de mejora frente al modelo base.
+- El modelo esta orientado a escritura y roleplay en ingles; no se documentan capacidades multilingues ni su rendimiento en castellano.
+- No se documentan capacidades de tool calling, agentes ni razonamiento matematico o de codigo, por lo que no es adecuado para tareas de ese tipo sin validacion previa.
+- Riesgo de alucinacion: inherente a los modelos generativos; no se documentan mitigaciones especificas.
+- Sesgos conocidos: no disponibles; al entrenarse sobre escritura humana y roleplay, puede heredar sesgos estilisticos y culturales del corpus, no auditados.
+- La licencia Apache 2.0 permite uso comercial, pero la presencia de custom_code obliga a revisar las dependencias y el codigo del repositorio antes de integrarlo en produccion.
+- El fallo de cache KV puede afectar a la coherencia en contextos largos y multi-turno; conviene validar con el script corregido antes de desplegar.
+- Repositorio de 129,6 GB: el almacenamiento y la transferencia son costosos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/schonsense/Caboose-SFT-Ripple-65B-T5-v1-BF16
 - Modelo base: https://huggingface.co/ricursiveAI/Ripple-65B-Preview
-- Imagen de portada de la model card: https://cdn-uploads.huggingface.co/production/uploads/6317d4867690c5b55e61ce3d/1s4ayaluFxd65Sg83gXrf.jpeg
-- Imagen adicional de la model card: https://cdn-uploads.huggingface.co/production/uploads/6317d4867690c5b55e61ce3d/QQmBxCV9OsxC7JqxV4ZFN.png
+- Benchmark referenciado por el autor: https://caliperbench.com/m/caboose-sft-ripple-65b-t5-v1/
+- Caliperbench: https://caliperbench.com/

@@ -2,93 +2,99 @@
 
 ## Resumen
 
-WeMM-Video-9B-NVFP4 es la variante cuantizada en NVFP4 W4A16 del modelo multimodal WeMM-Video-9B, desarrollado por Tencent. Se trata de un modelo bilingüe chino-inglés diseñado para la comprensión y el razonamiento conjunto de audio y vídeo: acepta texto, imágenes, audio y vídeo como entrada, y genera respuestas en texto. Su relevancia radica en que unifica la comprensión audiovisual (pistas de vídeo y banda sonora original) en un único modelo de aproximadamente 10.500 millones de parámetros, algo poco habitual en modelos de este tamaño.
+WeMM-Video-9B-NVFP4 es la variante cuantizada en NVFP4 (W4A16) de WeMM-Video-9B, un modelo multimodal bilingüe chino-inglés desarrollado por Tencent para comprensión y razonamiento conjunto de audio y vídeo. Acepta texto, imágenes, audio y vídeo como entrada, y genera respuestas en texto. El checkpoint original pertenece a la familia WeMM-Video, construida sobre una arquitectura de tipo Qwen3.5 (según la etiqueta `qwen3_5`) en la que codificadores de visión y audio independientes transforman los medios en tokens que el modelo de lenguaje procesa junto al texto.
 
-La arquitectura combina codificadores de visión y audio independientes que convierten los medios en tokens, los cuales el modelo de lenguaje procesa junto al texto; los fotogramas de vídeo llevan marcas temporales. El modelo base se preentrenó con aproximadamente 1,2 billones de tokens multimodales y se postentrenó con técnicas de multi-teacher OPD, MrDPO anti-repetición y aprendizaje por refuerzo especializado.
+La relevancia de esta variante concreta reside en su compresión: los pesos de las capas feed-forward del modelo de lenguaje se cuantizan a NVFP4 con grupos de 16, mientras que las activaciones se mantienen en BF16 y el resto de tensores (atención, normalizaciones) conservan su precisión original. El repositorio ocupa 14,1 GB en total, con 13,07 GiB de ficheros de pesos, lo que facilita su despliegue en GPUs de gama alta con menos memoria que la versión BF16.
 
-Esta versión NVFP4 cuantiza los pesos feed-forward del modelo de lenguaje a NVFP4 de grupo 16 con activaciones en BF16, manteniendo el resto de tensores (atención, normas) en su precisión original. El resultado son 13,07 GiB de pesos que requieren un runtime específico: vLLM 0.31.0 parcheado con ModelOpt Mixed Precision y Marlin. Es relevante ahora porque reduce el coste de despliegue de un modelo audiovisual de 9B sin recurrir a cuantizaciones de menor fidelidad como INT4 clásico.
+El modelo está pensado para tareas que combinan lo visual y lo sonoro: describir eventos a partir de fotogramas y su banda sonora, transcribir habla y razonar sobre lo que se ve y se oye. Incluye modo Instruct por defecto y modo Thinking opcional, y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Multimodal con codificadores de visión y audio separados que alimentan tokens al modelo de lenguaje; familia qwen3_5 según tags |
-| Parámetros totales | 10.488.603.384 (≈10,5B) |
-| Parámetros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible (el ejemplo de servicio usa `--max-model-len 8192`) |
-| Tipos de cuantización | NVFP4 W4A16 (pesos FFN en NVFP4 grupo 16, activaciones BF16); checkpoint base BF16 disponible por separado |
-| Idiomas soportados | Inglés (en), chino (zh) |
+| Arquitectura | Transformer multimodal (etiqueta `qwen3_5`) con codificadores de visión y audio separados |
+| Parámetros totales | 10.488.603.384 (10,5 mil millones) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible (el ejemplo de servicio usa `--max-model-len 8192`) |
+| Tipos de cuantización | NVFP4 W4A16 (grupo 16) en pesos feed-forward del LLM; activaciones en BF16; atención y normas en precisión original |
+| Idiomas soportados | inglés y chino |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (ModelOpt MIXED_PRECISION); repo de 14,1 GB, pesos de 13,07 GiB |
+| Formato de pesos | safetensors (ModelOpt `MIXED_PRECISION`) |
+| Tamaño del repo | 14,1 GB (13,07 GiB de pesos) |
+| Pipeline | video-text-to-text |
+| Descargas / likes | 265 / 3 |
 
 ## Arquitectura y entrenamiento
 
-WeMM-Video emplea una arquitectura multimodal en la que codificadores de visión y audio convierten imágenes, vídeo y sonido en tokens que el modelo de lenguaje procesa junto con el texto. Los fotogramas de vídeo incorporan marcas temporales, lo que permite razonar sobre la secuencia de eventos. El modelo base se preentrenó con aproximadamente 1,2 billones de tokens multimodales y después se postentrenó con multi-teacher OPD, MrDPO (diseñado para mitigar la repetición) y aprendizaje por refuerzo con especialistas.
+WeMM-Video sigue un esquema de modelo multimodal con codificadores dedicados: un codificador de visión y otro de audio convierten los medios en tokens que el modelo de lenguaje procesa junto con el texto. Los fotogramas de vídeo llevan marcas temporales, lo que permite al modelo razonar sobre la secuencia temporal de los eventos. La familia se preentrenó con aproximadamente 1,2 billones de tokens multimodales y después se sometió a un post-entrenamiento con múltiples profesores (OPD), un ajuste anti-repetición denominado MrDPO y aprendizaje por refuerzo especializado.
 
-La variante NVFP4 aplica cuantización de grupo 16 a los pesos feed-forward del modelo de lenguaje, manteniendo las activaciones en BF16 y el resto de tensores (pesos de atención y normas) en su precisión de origen. El checkpoint usa el formato `MIXED_PRECISION` de ModelOpt y requiere el backend Marlin en vLLM para su ejecución; no es cargable directamente con Transformers (para ello existe el checkpoint BF16 correspondiente). El manifiesto de cuantización del repositorio documenta el alcance de los tensores y las comprobaciones de exportación.
+En esta variante concreta, la innovación técnica principal es la cuantización NVFP4 W4A16 aplicada a los pesos feed-forward del modelo de lenguaje, con grupos de 16 y activaciones en BF16. El resto de tensores, incluidos los de atención y las normalizaciones, mantienen la precisión de origen. El checkpoint usa el formato `MIXED_PRECISION` de ModelOpt y requiere un runtime parcheado: vLLM 0.31.0 con ModelOpt Mixed Precision y backend Marlin (configuración de referencia SM120). No es cargable directamente con Transformers sin ese parche; el checkpoint BF16 correspondiente sí dispone de ejemplo de carga directa.
 
 ## Capacidades
 
-- Comprensión audiovisual conjunta: describe eventos combinando fotogramas de vídeo y banda sonora original.
-- Transcripción de voz presente en el audio del vídeo.
-- Razonamiento sobre lo visto y lo escuchado de forma integrada.
-- Entrada de vídeo silencioso, audio independiente, imágenes y texto.
-- Generación de respuestas en chino e inglés.
-- Modo Thinking opcional (`enable_thinking=True` en el chat template) además del modo Instruct por defecto.
-- Procesamiento de vídeo con control de muestreo (`fps`, `min_frames`, `max_frames`, `total_pixels`) y marcas temporales por fotograma.
-- Soporte de múltiples entradas multimedia por prompt (configuración de ejemplo: hasta 4 imágenes, 2 vídeos y 2 audios).
-- API compatible con OpenAI a través de vLLM parcheado.
+- Comprensión conjunta de audio y vídeo: describir eventos combinando fotogramas y banda sonora original.
+- Transcripción de habla a partir del audio del vídeo o de audio independiente.
+- Razonamiento sobre lo visto y lo oído de forma integrada.
+- Entrada de vídeo silencioso (solo fotogramas) y de vídeo con pista de audio.
+- Entrada de imágenes y de audio independiente.
+- Entrada de texto puro y generación de respuestas en chino o inglés.
+- Modo Thinking opcional (activado mediante `enable_thinking=True` en las opciones de plantilla de chat), además del modo Instruct por defecto.
+- Control de muestreo de vídeo mediante `fps` y `max_frames` en la petición.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Análisis de reuniones y videoconferencias: el modelo puede procesar el vídeo junto con la pista de audio para transcribir intervenciones y resumir lo discutido, combinando reconocimiento de habla y comprensión visual de lo compartido en pantalla.
-- Moderación de contenido audiovisual: permite detectar incoherencias entre lo que se muestra y lo que se dice en un vídeo, útil en plataformas que necesitan revisar grandes volúmenes de contenido subido por usuarios.
-- Indexación y búsqueda semántica de archivos multimedia: genera descripciones textuales de vídeos y audios que después alimentan un motor de búsqueda o un sistema RAG sobre la videoteca de una organización.
-- Accesibilidad: producción de descripciones de vídeo para personas con discapacidad auditiva o visual, integrando la transcripción del audio con la descripción de la escena.
-- Documentación automática de material audiovisual: etiquetado de clips, generación de metadatos y resúmenes para archivos de medios o productoras.
-- Asistencia en análisis de contenido formativo: revisión de cursos en vídeo para extraer puntos clave, preguntas frecuentes o transcripciones bilingües chino-inglés.
-- Investigación en comprensión multimodal: base para experimentar con razonamiento audio-visual en entornos académicos, con licencia Apache 2.0 y pesos abiertos.
+- Análisis de reuniones y videoconferencias: el modelo puede procesar el vídeo junto con su audio para transcribir intervenciones y resumir lo tratado, aprovechando su capacidad de transcripción y de razonamiento audiovisual conjunto.
+- Moderación de contenido audiovisual: analizar fotogramas y sonido de clips para detectar eventos descritos verbalmente o visualmente, combinando ambas modalidades en una sola pasada.
+- Indexación y búsqueda de archivos de vídeo: generar descripciones textuales de clips con marcas temporales que permitan construir índices semánticos sobre los que buscar.
+- Accesibilidad: transcribir el habla de vídeos y describir lo que ocurre en pantalla para generar subtítulos y audiodescripciones.
+- Análisis de contenido multimedia para medios y editoriales: extraer resúmenes de material audiovisual en inglés o chino para flujos de publicación.
+- Asistentes de atención al cliente sobre material grabado: responder preguntas sobre vídeos o audios aportados por el usuario (por ejemplo, incidencias grabadas con el móvil) combinando lo visual y lo sonoro.
+- Procesamiento de audio independiente: transcripción y análisis de notas de voz o grabaciones sin componente visual.
+- Despliegue en infraestructura con memoria limitada: al ocupar 13,07 GiB de pesos, la variante NVFP4 permite servir el modelo en GPUs de gama alta con menos VRAM que la versión BF16, siempre con el runtime parcheado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente menciona una validación de carga y ejecución de los pesos de referencia con vLLM 0.31.0 parcheado y ModelOpt, sin cifras de calidad.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Pesos en disco: 13,07 GiB (repositorio de 14,1 GB).
-- VRAM estimada: no disponible de forma explícita; los pesos NVFP4 ocupan aproximadamente 13 GiB, por lo que se necesita margen adicional para activaciones BF16, caché KV y codificadores de visión/audio.
-- GPU recomendadas: la configuración de referencia del autor es SM120 (arquitectura Blackwell); no se documentan otras configuraciones validadas.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible; queda condicionada al soporte de NVFP4 y del backend Marlin en la GPU concreta.
-- Despliegue: exclusivamente mediante vLLM 0.31.0 parcheado con el runtime de WeMM, `--quantization modelopt_mixed --linear-backend marlin --moe-backend marlin` y `--trust-remote-code`. No se documenta soporte para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La configuración de ejemplo limita `--max-num-seqs 1`, lo que sugiere un enfoque de baja concurrencia por defecto.
+- VRAM estimada para inferencia: los pesos ocupan 13,07 GiB; hay que sumar la memoria del runtime, las cachés de KV y los buffers del procesador multimodal. El ejemplo de servicio limita a `--max-model-len 8192`, `--max-num-seqs 1` y desactiva la caché de prefijos y la caché del procesador multimodal (`--mm-processor-cache-gb 0`), lo que sugiere un perfil de memoria ajustado.
+- GPU recomendadas: la configuración de referencia del autor es SM120 (arquitectura Blackwell) con backend Marlin; no se detallan otros modelos de GPU en la información disponible.
+- ¿Cabe en GPU de consumo? No disponible en la información proporcionada; el requisito de SM120 y del runtime parcheado condiciona el despliegue.
+- Opciones de despliegue: vLLM 0.31.0 parcheado con ModelOpt Mixed Precision y Marlin. No se mencionan llama.cpp, Ollama ni TGI para esta variante.
+- Latencia y throughput: no disponibles. La configuración de ejemplo usa `--max-num-seqs 1`, lo que apunta a un despliegue de baja concurrencia.
+- Dependencias: es necesario instalar el parche de runtime de WeMM y elegir uno de los perfiles de dependencias o imágenes Docker descritos en la guía de servicio del proyecto.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia interna de la propia familia, existe el checkpoint BF16 `tencent/WeMM-Video-9B`, con la misma arquitectura y capacidades pero sin cuantizar, cargable directamente con Transformers.
-
-| Modelo | Parámetros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| WeMM-Video-9B-NVFP4 | ≈10,5B | No disponible | Apache 2.0 | safetensors NVFP4 (ModelOpt) |
-| WeMM-Video-9B (BF16) | ≈10,5B | No disponible | Apache 2.0 | safetensors BF16 |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| WeMM-Video-9B-NVFP4 | 10,5 mil millones | no disponible | en, zh | Apache 2.0 | safetensors NVFP4 | Variante cuantizada W4A16, requiere vLLM parcheado |
+| WeMM-Video-9B (BF16) | no disponible | no disponible | en, zh | Apache 2.0 | safetensors BF16 | Checkpoint base, carga directa con Transformers |
+| Otras alternativas multimodales audio-vídeo | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés y chino; no se documentan otros idiomas.
-- Riesgo de alucinación inherente a los modelos de lenguaje; en tareas de transcripción y descripción audiovisual conviene validar las salidas.
-- No se han publicado evaluaciones de sesgo ni de robustez en la información disponible.
-- El checkpoint NVFP4 no es cargable con Transformers estándar: requiere vLLM parcheado y el runtime de WeMM, lo que limita la portabilidad y complica el despliegue en producción.
-- La configuración de referencia está validada para SM120 (Blackwell); el comportamiento en otras arquitecturas de GPU no está confirmado.
-- La cuantización NVFP4 puede introducir degradación de calidad respecto al checkpoint BF16; no se aportan métricas comparativas.
-- El ejemplo de servicio limita la concurrencia (`--max-num-seqs 1`), lo que puede restringir el throughput en cargas de producción.
-- Aunque la licencia es Apache 2.0, el uso de `--trust-remote-code` implica ejecutar código del repositorio, con el riesgo de seguridad asociado.
+- Solo admite inglés y chino; no se declara soporte de otros idiomas.
+- No se han publicado resultados de benchmarks, por lo que no es posible evaluar su rendimiento frente a alternativas con datos objetivos.
+- La cuantización NVFP4 puede degradar la calidad respecto al checkpoint BF16; el autor no documenta en la información disponible una comparación de precisión entre ambas variantes.
+- El checkpoint requiere un runtime específico (vLLM 0.31.0 parcheado con ModelOpt Mixed Precision y Marlin) y no es cargable directamente con Transformers, lo que añade complejidad operativa y dependencia de una configuración concreta de hardware (SM120).
+- La configuración de servicio de referencia usa `--max-num-seqs 1` y desactiva caché de prefijos, lo que limita la concurrencia y el throughput en producción.
+- La longitud de contexto no está especificada; el ejemplo de servicio fija 8192 tokens, por lo que no debe asumirse una ventana mayor.
+- Riesgo de alucinación y sesgos: no documentados en la información proporcionada; como en todo modelo generativo, deben validarse las salidas en aplicaciones críticas.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las dependencias del runtime parcheado y los términos del proyecto en GitHub.
+- El número de descargas (265) y de likes (3) es bajo, lo que indica una adopción todavía limitada y menos validación comunitaria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tencent/WeMM-Video-9B-NVFP4
-- Modelo base BF16: https://huggingface.co/tencent/WeMM-Video-9B
-- Colección WeMM-Video: https://huggingface.co/collections/tencent/wemm-video
+- Checkpoint base BF16: https://huggingface.co/tencent/WeMM-Video-9B
+- Colección WeMM-Video en Hugging Face: https://huggingface.co/collections/tencent/wemm-video
 - Informe técnico (arXiv): https://arxiv.org/abs/2611.26409
 - Página del paper en Hugging Face: https://huggingface.co/papers/2611.26409
 - Repositorio GitHub: https://github.com/Tencent/WeMM-Video
 - Guía de servicio: https://github.com/Tencent/WeMM-Video/blob/main/docs/serving.md
 - Instalación del parche de runtime: https://github.com/Tencent/WeMM-Video/blob/main/patch/README.md
+- Colección en ModelScope: https://modelscope.cn/collections/WeChat-Vision/WeMM-Video

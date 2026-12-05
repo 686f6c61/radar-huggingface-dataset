@@ -2,116 +2,113 @@
 
 ## Resumen
 
-`yolo26s-electrical-schematic-components-tr` es un modelo de detección de objetos basado en la arquitectura YOLO26 en su variante small (`yolo26s`), entrenado por Kenan Tabak en la plataforma EVREN (SSYZ) para localizar simbolos y componentes en esquemas electricos. El modelo resuelve un problema de vision por computador aplicado a ingenieria: la digitalizacion automatica de diagramas de circuitos, identificando resistencias, condensadores, fuentes y nodos de conexion en imagenes de planos tecnicos.
+El modelo `yolo26s-electrical-schematic-components-tr` es un detector de objetos basado en la arquitectura YOLO26S (variante small, 19,4 MB de pesos) desarrollado por Kenan Tabak dentro de la plataforma turca EVREN (SSYZ). Su proposito concreto es localizar simbolos y componentes en esquemas electricos y diagramas de circuitos: resistencias, condensadores, fuentes y nodos de conexion, entre otras clases. Resuelve el problema de la digitalizacion semiautomatica de documentacion tecnica en papel o PDF, un cuello de botella habitual en ingenieria electrica y CAD.
 
-Se distribuye a traves de Hugging Face con la libreria Ultralytics y un peso de aproximadamente 19,4 MB, lo que lo hace muy ligero para despliegue en produccion. El entrenamiento se realizo a una resolucion de entrada de 768x768 pixeles durante 60 epocas, con un conjunto final de 6 clases activas tras eliminar dos clases con muy pocas instancias (1 y 12 cajas respectivamente).
+El modelo se ha entrenado sobre el conjunto "Elektrik Devre Şeması Bileşenleri Tespiti" (7 clases nominales, de las que se conservan 6 activas tras eliminar dos clases con solo 1 y 12 cajas). Alcanza un mAP@50 del 97,87 % y un mAP@50-95 del 69,73 % en validacion, con F1 del 95,126 %. Es relevante porque cubre un nicho poco atendido (vision por computador aplicada a esquemas electricos en turco e ingles) y porque se distribuye con licencia CC BY 4.0, lo que facilita su reutilizacion comercial con atribucion.
 
-Su relevancia actual radica en el nicho: los modelos de deteccion genericos no estan optimizados para simbologia de esquemas electricos, donde la orientacion de las etiquetas importa y las clases son muy especificas. Este modelo aplica hiperparametros de aumento de datos adaptados al dominio (desactivando volteos y rotaciones) y reporta metricas altas en validacion, lo que lo convierte en una referencia practica para pipelines de digitalizacion de documentacion tecnica en turco e ingles.
+La ventana de contexto no aplica: es un detector de objetos, no un modelo generativo. Trabaja a resolucion de entrada de 768x768 durante el entrenamiento, aunque la inferencia de ejemplo usa 640 px. El repositorio ocupa 0,1 GB y esta disponible en formato Ultralytics `.pt` y ONNX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO26 (variante small, `yolo26s`), deteccion de objetos |
-| Parametros totales | no disponible |
+| Arquitectura | YOLO26S (detector de objetos de la familia Ultralytics YOLO, variante small) |
+| Parametros totales | no disponible (pesos de 19,4 MB, tamano small de la familia) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | no aplica (modelo de vision, no generativo) |
+| Tipos de cuantizacion | no disponible; exportacion a ONNX mencionada en tags |
 | Idiomas soportados | tr, en (etiquetas y documentacion) |
-| Licencia | CC BY 4.0 (el componente de framework Ultralytics queda sujeto a AGPL-3.0) |
-| Formato de pesos | `.pt` (Ultralytics PyTorch) |
-| Resolucion de entrenamiento | 768x768 |
-| Tamano del modelo | ~19,4 MB |
-| Clases | 6 activas (de 7 en el dataset original) |
-| Pipeline | object-detection |
+| Licencia | CC BY 4.0 (el componente de framework Ultralytics queda bajo AGPL-3.0) |
+| Formato de pesos | `.pt` (Ultralytics) y ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura YOLO26 en su variante small, un detector de objetos de una sola etapa orientado a inferencia en tiempo real. La eleccion de la variante `s` responde a un compromiso entre precision y coste computacional: el autor reporta un entrenamiento de 0,111 horas-GPU (aproximadamente 1,11 creditos en la plataforma EVREN), lo que indica un modelo ligero y rapido de entrenar.
+Se trata de un detector YOLO26S, es decir, una red convolucional de deteccion de una sola etapa con la cabeza y el pipeline de entrenamiento de Ultralytics. La variante S corresponde al escalado small de la familia, con pesos de 19,4 MB. El entrenamiento se realizo con `imgsz=768`, `epochs=60`, `batch=16`, `patience=20` y `cos_lr=True`, alcanzando el mejor epoch en el 35 de 55. El coste total fue de 0,111 horas-GPU (1,11 creditos), lo que indica un conjunto de datos pequeno y un entrenamiento ligero.
 
-El entrenamiento se realizo sobre el dataset "Elektrik Devre Şeması Bileşenleri Tespiti" (7 clases) de la plataforma EVREN, con calidad Grade A. Se configuraron `imgsz=768`, `epochs=60`, `batch=16`, `patience=20` y `cos_lr=True`. La innovacion tecnica principal esta en el diseno del aumento de datos: se desactivaron explicitamente los volteos horizontal y vertical (`fliplr=0.0`, `flipud=0.0`), las rotaciones (`degrees=0.0`) y el borrado aleatorio (`erasing=0.0`), porque las etiquetas direccionales de los circuitos se degradarian con esas transformaciones. Se mantuvieron `mosaic=0.6`, `close_mosaic=12`, `scale=0.35`, `hsv_s=0.05` y `hsv_v=0.3`. Ademas, se eliminaron dos clases con muy pocas instancias (1 y 12 cajas) para evitar desequilibrios severos, quedando 6 clases activas. El mejor checkpoint se alcanzo en la epoca 35 de 55 efectivas.
+La innovacion tecnica principal esta en la estrategia de aumento de datos, adaptada al dominio: se desactivan `fliplr`, `flipud` y `degrees` (rotaciones y volteos) porque los simbolos electricos son direccionales y su inversion rompe la semantica; se reduce `mosaic` a 0,6 con `close_mosaic=12`, y se mantiene un `scale=0,35` moderado. Tambien se eliminan las clases con muy pocas instancias (1 y 12 cajas) para evitar ruido en la perdida. No se menciona RLHF ni ajuste por preferencias, logicamente por ser un modelo discriminativo.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes de esquemas electricos con 6 clases de componentes.
-- Localizacion de resistencias, condensadores, fuentes y nodos de conexion en diagramas de circuitos.
-- Inferencia a resolucion configurable (entrenado a 768x768, con ejemplo de prediccion a 640x640).
-- Salida compatible con el ecosistema Ultralytics: cajas delimitadoras, clases y puntuaciones de confianza.
-- Soporte de umbrales configurables de confianza (`conf`) e IoU (`iou`) en la prediccion.
-- Capacidad de visualizacion directa de resultados (`results[0].show()`).
-- No dispone de tool calling, razonamiento multi-paso ni capacidades de texto, vision general o audio; es un detector de objetos puro.
-- Soporte bilingue en documentacion y etiquetas (turco e ingles).
+- Deteccion de objetos en imagenes de esquemas electricos y diagramas de circuitos, con 6 clases activas (identificadas como 0, 2, 3, 4, 6 y 7 en la model card).
+- Localizacion de resistencias, condensadores, fuentes y nodos de conexion en alta resolucion (entrada recomendada 768 px).
+- Salida de cajas delimitadoras con puntuacion de confianza y clase, integrable en pipelines de digitalizacion.
+- Exportacion a ONNX para despliegue en entornos no Python o acelerado por hardware.
+- Capacidades multilingues limitadas a turco e ingles en etiquetas y documentacion; el modelo en si no procesa texto.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision generativa ni audio: es exclusivamente un detector.
 
 ## Casos de uso
 
-- Digitalizacion de esquemas electricos en papel o PDF: el modelo detecta simbolos de componentes sobre imagenes escaneadas de diagramas, permitiendo reconstruir la representacion digital del circuito a partir de la posicion de cada caja delimitadora.
-- Extraccion de inventario de componentes: a partir de las detecciones se puede generar automaticamente una lista de materiales (BOM) contando instancias por clase, util en auditoria de planos y control de versiones de documentacion tecnica.
-- Asistencia a ingenieros electricos: integrado en una herramienta de edicion, el modelo resalta componentes sobre el esquema para facilitar revision, anotacion o correccion manual, reduciendo el tiempo de inspeccion.
-- Conversion de esquemas a formatos CAD o netlists: las coordenadas y clases detectadas alimentan un postprocesado que reconstruye la topologia del circuito y la exporta a formatos de simulacion o diseno.
-- Control de calidad documental: verificacion automatica de que los planos contienen los simbolos esperados y deteccion de componentes ausentes o mal dibujados en lotes de documentacion.
-- Indexacion y busqueda visual de planos: al detectar componentes, se pueden generar metadatos que permitan buscar esquemas por tipo de componente o densidad, en repositorios documentales de ingenieria.
-- Formacion y docencia: uso en entornos educativos para etiquetar y explicar simbolos electricos sobre imagenes reales de esquemas, con visualizacion inmediata de detecciones.
+- Digitalizacion de esquemas electricos en papel o PDF: el modelo detecta simbolos y componentes en cada pagina escaneada, permitiendo reconstruir un grafo de circuito o alimentar un editor CAD. Es adecuado por su mAP@50 cercano al 98 % en las clases mayoritarias.
+- Auditoria de documentacion tecnica: procesar lotes de planos para verificar que todos los componentes declarados aparecen representados, usando la salida del detector como comprobacion cruzada.
+- Asistencia a ingenieros en revision de planos: resaltar sobre la imagen los componentes detectados (resistencias, condensadores, fuentes) para acelerar la lectura manual de esquemas complejos.
+- Extraccion de inventario de componentes: contar y clasificar simbolos por tipo en un diagrama para generar listas de materiales (BOM) preliminares.
+- Preprocesado para OCR tecnico: localizar primero los simbolos y despues aplicar OCR solo en las regiones relevantes, reduciendo falsos positivos en la lectura de etiquetas.
+- Control de calidad en fabricacion de cuadros electricos: comparar el esquema de diseno con la deteccion sobre el plano final para detectar omisiones antes de la produccion.
+- Formacion y docencia: generar ejercicios interactivos donde el alumno debe identificar componentes y el modelo valida la respuesta sobre la imagen.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente):
+Resultados declarados por el autor en el model-index (no verificados de forma independiente) sobre el conjunto "Elektrik Devre Şeması Bileşenleri Tespiti (7 clases)":
 
 | Metrica | Valor |
-|---|---:|
+|---|---|
 | mAP@50 | 97,87 % |
 | mAP@50-95 | 69,73 % |
+| F1 | 95,126 % |
 | Precision | 96,30 % |
 | Recall | 96,85 % |
-| F1 | 95,83 % |
-| Mejor epoca / total | 35 / 55 |
-| Tiempo de entrenamiento | 0,111 horas-GPU |
+| Mejor epoch / total | 35 / 55 |
+| Coste de entrenamiento | 0,111 horas-GPU |
 
-Rendimiento por clase:
+Desglose por clase declarado por el autor:
 
 | Clase | mAP@50 | Precision | Recall | F1 |
-|---|---:|---:|---:|---:|
+|---|---|---|---|---|
 | 3 | 99,50 % | 99,44 % | 100,00 % | 99,72 % |
 | 4 | 98,77 % | 96,57 % | 98,25 % | 97,40 % |
-| 6 | 98,73 % | 98,83 % | 98,70 % | 98,76 % |
+| 6 | 98,73 % | 98,126 % | 98,70 % | 98,76 % |
 | 0 | 98,32 % | 94,52 % | 100,00 % | 97,18 % |
 | 7 | 96,05 % | 95,26 % | 94,87 % | 95,07 % |
 | 2 | 85,61 % | 87,73 % | 86,00 % | 86,86 % |
 
-No se han publicado resultados comparativos con otros modelos en la informacion disponible.
+No se han publicado comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del modelo (~19,4 MB en pesos) y la variante small de YOLO26, la huella en memoria es reducida y cabe en GPUs de gama baja.
-- GPU recomendadas: no especificadas por el autor; por la naturaleza del modelo, es apto para GPUs consumer (RTX 3060, RTX 4090) y para aceleradores de inferencia en CPU.
-- Cabe en GPU consumer: si, por el reducido tamano de pesos y la resolucion de entrada moderada (768x768).
-- Opciones de despliegue: Ultralytics (Python), exportacion a formatos compatibles con el framework (ONNX, TensorRT, entre otros, segun soporte de Ultralytics); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de vision de este tipo.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: inferior a 2 GB en FP32 para el modelo de 19,4 MB con entrada de 640-768 px; en la practica cabe en cualquier GPU consumer moderna.
+- GPU recomendadas: RTX 3060, RTX 4060, RTX 4090, A100 o H100 para lotes grandes; tambien funciona en CPU para inferencia puntual, aunque con mayor latencia.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con 4 GB o mas, e incluso en iGPU y dispositivos edge.
+- Opciones de despliegue: Ultralytics (`.pt`), ONNX Runtime, TensorRT, OpenVINO y cualquier runtime compatible con ONNX.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo se espera un throughput alto en GPU, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Resolucion | Licencia | Disponibilidad |
+| Modelo | Parametros / tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `yolo26s-electrical-schematic-components-tr` | YOLO26s, deteccion de objetos | no disponible (~19,4 MB de pesos) | 768x768 | CC BY 4.0 (framework AGPL-3.0) | Hugging Face |
-| YOLO11 (generico) | Deteccion de objetos | no disponible | configurable | AGPL-3.0 | Ultralytics |
-| YOLO26 (generico) | Deteccion de objetos | no disponible | configurable | AGPL-3.0 | Ultralytics |
+| yolo26s-electrical-schematic-components-tr | 19,4 MB (small) | no aplica | mAP@50 97,87 % en su dataset | CC BY 4.0 (framework AGPL-3.0) | Hugging Face y EVREN |
+| YOLO11s (generico) | ~19 MB aprox. | no aplica | no evaluado en este dominio | AGPL-3.0 | Ultralytics |
+| YOLOv8s (generico) | ~22 MB aprox. | no aplica | no evaluado en este dominio | AGPL-3.0 | Ultralytics |
+| Detectores especializados en esquemas electricos | no disponible | no aplica | no disponible | variable | no disponible |
 
-No se dispone de datos de benchmarks comparativos frente a estos modelos en la informacion proporcionada. La diferencia principal frente a los modelos genericos es el entrenamiento especifico en simbologia de esquemas electricos y la desactivacion de aumentos que degradan etiquetas direccionales.
+La comparativa con modelos genericos no es directa porque este modelo esta ajustado a un dominio concreto y las cifras de mAP no son trasladables a COCO. No se dispone de datos publicos de otros detectores especializados en esquemas electricos para comparar.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente sobre un dataset de esquemas electricos turcos; puede generalizar mal a otros estilos de simbologia, idiomas o estandares de dibujo (por ejemplo, normas IEC frente a ANSI).
-- Las metricas son declaradas por el autor y no estan verificadas de forma independiente (`verified: false` en el model-index).
-- La clase 2 presenta un rendimiento notablemente inferior (mAP@50 del 85,61 %) frente al resto, lo que puede generar falsos negativos o positivos en ese tipo de componente.
-- Se eliminaron dos clases del dataset original por escasez de instancias (1 y 12 cajas), por lo que esos componentes no seran detectados.
-- Riesgo de alucinacion inherente a la deteccion: puede producir cajas espurias en imagenes con ruido, baja resolucion o simbologia atipica; se recomienda ajustar los umbrales `conf` e `iou`.
-- La licencia CC BY 4.0 permite uso comercial con atribucion, pero el componente de framework Ultralytics queda sujeto a AGPL-3.0, lo que puede imponer obligaciones adicionales en despliegues de codigo cerrado.
-- No se documentan sesgos especificos ni evaluaciones fuera del conjunto de validacion del dataset de origen.
-- No apto para tareas fuera de la deteccion de objetos: no genera texto, no razona y no procesa lenguaje natural.
+- El modelo se ha entrenado con solo 6 clases activas tras eliminar dos clases con muy pocas instancias (1 y 12 cajas); su cobertura de simbolos es, por tanto, limitada y no cubre todos los componentes posibles de un esquema electrico.
+- La clase 2 presenta un rendimiento claramente inferior (mAP@50 85,61 %, F1 86,86 %), por lo que las predicciones sobre esa categoria son menos fiables.
+- El conjunto de datos es pequeno (entrenamiento de 0,111 horas-GPU), lo que aumenta el riesgo de sobreajuste y de baja generalizacion a estilos de dibujo, fabricantes o resoluciones distintos a los del dataset original.
+- Los simbolos electricos son direccionales; el modelo se entreno sin volteos ni rotaciones, por lo que puede fallar ante esquemas rotados o espejados.
+- Riesgo de alucinacion en sentido amplio: puede detectar componentes inexistentes en imagenes ruidosas o con lineas que se parezcan a simbolos; se recomienda umbral de confianza y revision humana.
+- Licencia CC BY 4.0 para los pesos, pero el framework Ultralytics subyacente esta bajo AGPL-3.0, lo que impone obligaciones adicionales si se redistribuye el codigo o se ofrece como servicio.
+- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente (`verified: false`).
+- El modelo no procesa texto ni lenguaje natural; las capacidades linguisticas se limitan a las etiquetas en turco e ingles.
+- No hay informacion publica sobre sesgos demograficos (no aplica) ni sobre robustez frente a imagenes de baja calidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kenantabak/yolo26s-electrical-schematic-components-tr
 - Pagina del modelo en EVREN: https://evren.ssyz.org.tr/models/u19979974710e/elektrik-devre-semasi-sembol-ve-bilesen-tespiti-6-sinif
 - Dataset de entrenamiento en EVREN: https://evren.ssyz.org.tr/datasets/u19979974710e/elektrik-devre-semasi-bilesenleri-tespiti-7-sinif
-- Perfil del desarrollador en EVREN: https://evren.ssyz.org.tr/profile/u19979974710e
+- Perfil del autor en EVREN: https://evren.ssyz.org.tr/users/u19979974710e
 - Catalogo de datasets de vision por computador en turco: https://huggingface.co/datasets/kenantabak/evren-turkish-computer-vision-316-datasets
+- Framework Ultralytics: https://github.com/ultralytics/ultralytics

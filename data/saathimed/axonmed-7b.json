@@ -67,22 +67,34 @@
   "renamed_at": null,
   "benchmarks": [
     {
+      "task": "Medical Board USMLE Examination",
+      "dataset": "MedQA (USMLE 4-Options)",
+      "metric": "0-shot Accuracy",
+      "value": 64.1
+    },
+    {
+      "task": "Medical Board USMLE Examination",
+      "dataset": "MedQA (USMLE 4-Options)",
+      "metric": "0-shot Normalized Accuracy",
+      "value": 64.1
+    },
+    {
       "task": "Multiple-Choice Medical QA",
       "dataset": "MedMCQA (AIIMS / NEET-PG)",
       "metric": "0-shot Accuracy",
-      "value": 61.25
+      "value": 61.15
     },
     {
       "task": "Multiple-Choice Medical QA",
       "dataset": "MedMCQA (AIIMS / NEET-PG)",
       "metric": "0-shot Normalized Accuracy",
-      "value": 61.25
+      "value": 61.15
     },
     {
       "task": "Biomedical Research QA",
       "dataset": "PubMedQA",
       "metric": "0-shot Accuracy",
-      "value": 75.4
+      "value": 75.8
     }
   ],
   "sources": []

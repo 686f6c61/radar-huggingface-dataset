@@ -2,114 +2,102 @@
 
 ## Resumen
 
-banking77-llama-1b-lora es un adaptador LoRA entrenado por el usuario rajo0113 sobre el modelo instructivo unsloth/Llama-3.2-1B-Instruct para una única tarea: clasificar consultas de clientes bancarios en una de las 77 categorías de intención del benchmark Banking77. No es un modelo de propósito general, sino un clasificador de intenciones empaquetado como adaptador PEFT: el repositorio ocupa 0,1 GB y contiene únicamente los pesos del adaptador en safetensors, que deben cargarse sobre el modelo base.
+banking77-llama-1b-lora es un adaptador LoRA (Low-Rank Adaptation) publicado por el usuario rajo0113 sobre el modelo base unsloth/Llama-3.2-1B-Instruct. Está especializado en una única tarea: la clasificación de consultas de clientes bancarios en una de las 77 categorías de intención del benchmark Banking77 (mteb/banking77). No es un modelo de propósito general, sino un adaptador de tarea que reutiliza la arquitectura transformer decoder-only de Llama 3.2 1B y le añade un comportamiento de clasificación mediante ajuste fino supervisado.
 
-El problema que resuelve es muy concreto. El modelo base, con el mismo prompt zero-shot, no produjo ni una sola etiqueta correcta (0 de 3.076) porque no estaba alineado con el formato exacto de salida (cadenas en snake_case) ni con las 77 clases del dataset. Tras un ajuste QLoRA con rsLoRA y NEFTune de tres épocas, el adaptador alcanza un 90,21 % de exact match en generación libre y un 90,28 % con decodificación restringida por trie sobre el split de test completo. El entrenamiento completo cabe en una única GPU T4 de la capa gratuita y tarda 25 minutos (1.507 s de `train_runtime`).
+El adaptador se entrenó con QLoRA (cuantización 4-bit del modelo base), rsLoRA y NEFTune, y solo actualiza 11.272.192 de los 1.247.086.592 parámetros del modelo base (un 0,90 %). El resultado declarado es un 90,21 % de exact-match en el split de test de Banking77 con generación libre, y un 90,28 % con decodificación restringida por trie. El entrenamiento completo se realizó en una única GPU T4 en unos 25 minutos (1.507 s de `train_runtime`), lo que lo convierte en un ejemplo reproducible de ajuste fino eficiente para tareas de clasificación de texto.
 
-Su relevancia es doble. Por un lado, demuestra que un modelo denso de 1.240 millones de parámetros puede resolver una tarea de clasificación de 77 clases con un adaptador del 0,90 % de los parámetros entrenables, sin necesidad de una cabecera de clasificación dedicada. Por otro lado, es un caso práctico de destilación de una tarea de NLP clásica al formato generativo, con la contrapartida de que la latencia y el coste de inferencia son notablemente superiores a los de un encoder tipo DeBERTa con cabecera.
+Su relevancia práctica radica en que demuestra que un modelo de 1B de parámetros, con un adaptador de rango 16, puede alcanzar una precisión cercana al 90 % en una tarea de clasificación de intenciones con 77 clases, sin necesidad de infraestructura de GPU de gama alta. Es un caso de uso acotado y bien delimitado: no está pensado para generación abierta, sino para producir etiquetas de intención válidas dentro del dominio bancario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Llama 3.2 1B) con adaptador LoRA sobre módulos de atención y MLP |
-| Parametros totales | 1.247.086.592 en el modelo base; 11.272.192 parámetros entrenables en el adaptador (0,90 %) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 512 tokens de secuencia máxima en el ajuste; el modelo base Llama 3.2 1B soporta contextos notablemente mayores |
-| Tipos de cuantizacion | Base entrenado y evaluado en 4-bit NF4 (bitsandbytes); el adaptador se distribuye en safetensors y es compatible con carga en fp16/bf16, 8-bit y 4-bit |
+| Arquitectura | Transformer decoder-only (Llama 3.2 1B Instruct) + adaptador LoRA (PEFT) |
+| Parametros totales | 1.247.086.592 (modelo base); 11.272.192 entrenables en el adaptador (0,90 %) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el entrenamiento usó secuencias de 512 tokens; la ventana nativa de Llama 3.2 1B no se especifica en la información) |
+| Tipos de cuantizacion | Base cargado en 4-bit (bitsandbytes, versión pre-cuantizada de Unsloth); el adaptador se distribuye en safetensors |
 | Idiomas soportados | en (inglés) |
-| Licencia | llama3.2 (Llama 3.2 Community License) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere cargar el modelo base por separado |
-| Libreria | peft (compatible con transformers, trl, unsloth) |
-| Pipeline declarado | text-generation |
-| Dataset de ajuste | mteb/banking77 (9.993 filas de entrenamiento, 3.076 de test, 77 clases) |
-| Modelo base | unsloth/Llama-3.2-1B-Instruct |
-| Descargas / likes | 10 / 0 |
-| Fecha de creacion | 2026-03-04 |
-| Ultima actualizacion | 2026-10-12 |
+| Licencia | llama3.2 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); el repositorio ocupa 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Llama-3.2-1B-Instruct, un transformer decoder-only denso de 1.240 millones de parámetros con tokenizador de vocabulario amplio y plantilla de chat nativa. El ajuste se hizo con QLoRA: el modelo base se cargó en 4-bit NF4 mediante bitsandbytes (el `adapter_config.json` referencia `unsloth/llama-3.2-1b-instruct-unsloth-bnb-4bit`), fp16 en la T4 por ausencia de soporte bf16, y se entrenaron adaptadores de rango 16 con alpha 32, dropout 0,05 y rsLoRA activado, que escala el adaptador por `alpha/√rank` (8 en lugar de 2 a rango 16). Los módulos objetivo incluyen las siete proyecciones habituales: `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`.
+El adaptador se aplica sobre un transformer decoder-only de la familia Llama 3.2, en su variante Instruct de 1B de parámetros. El ajuste fino utiliza LoRA con rango 16, alpha 32 (2 × rank), dropout 0,05 y rsLoRA, que escala el adaptador por alpha/√rank (8 en lugar de 2 con rango 16). Se añade NEFTune con alpha de ruido 5. Los módulos objetivo son q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj, es decir, se adaptan tanto las proyecciones de atención como las del bloque feed-forward.
 
-La configuración de entrenamiento usa optimizador `adamw_8bit`, tasa de aprendizaje 2e-4 con decaimiento coseno y 3 % de warmup, weight decay 0,01, batch efectivo de 16 (8 por dispositivo con acumulación de gradiente 2) y empaquetado de secuencias: las 9.993 filas de entrenamiento se compactan en 1.610 secuencias de 512 tokens, lo que da 303 pasos en tres épocas. Se aplicó NEFTune con alpha 5 como regularización de embeddings. El ciclo completo duró 1.507 s en una T4. La pérdida de evaluación por época fue 0,4100, 0,3817 y 0,3839, y `load_best_model_at_end` sobre `eval_loss` conservó el checkpoint de la época 2. No se separó un conjunto de validación: el propio split de test de Banking77 actuó como conjunto de evaluación del entrenador, lo que constituye una caveat metodológica relevante.
+El entrenamiento usó QLoRA con el modelo base cuantizado a 4-bit mediante bitsandbytes (versión pre-cuantizada de Unsloth), optimizador adamw_8bit, tasa de aprendizaje 2e-4 con decaimiento coseno y 3 % de warmup, weight decay 0,01, batch efectivo de 16 (8 por dispositivo con acumulación de gradiente 2), longitud máxima de secuencia 512 y empaquetado de secuencias (9.993 filas de entrenamiento empaquetadas en 1.610 secuencias, 303 pasos en 3 épocas). Se usó precisión fp16 en la T4 (sin soporte bf16). El dataset es mteb/banking77: 9.993 filas de entrenamiento y 3.076 de test (la copia de mteb carece de 4 de las 3.080 filas canónicas), con 77 clases y unas 40 consultas por clase.
+
+Un detalle metodológico importante: no hubo split de validación separado. El split de test se usó también como conjunto de evaluación del entrenador, y la pérdida por época fue 0,4100, 0,3817 y 0,3839. La configuración `load_best_model_at_end` sobre `eval_loss` está preparada para conservar el checkpoint de la época 2, aunque ninguna línea de log confirma la recarga. Por tanto, las cifras deben leerse como resultados de desarrollo, no como una estimación limpia sobre test. Durante el entrenamiento, una comprobación de generación sobre un subconjunto fijo de 500 consultas aleatorias del mismo split dio 80,80 %, 89,00 % y 90,60 % tras las épocas 1, 2 y 3.
+
+La decodificación restringida por trie construye un trie de prefijos a nivel de token sobre los 77 nombres de etiqueta válidos y, en cada paso, solo permite tokens que continúen una etiqueta válida, de modo que toda salida es una etiqueta válida. La mejora neta fue de dos consultas (2.777 frente a 2.775), una diferencia dentro del ruido (McNemar exacto p = 0,5); el trie también cambió al menos otras 9 predicciones de una etiqueta incorrecta a otra, y las dos pasadas se ejecutaron con tamaños de batch distintos (32 y 16). Una de las dos mejoras sustituyó la etiqueta inválida `get_virtual_card` por la correcta `get_disposable_virtual_card`; la causa de la otra no está establecida.
 
 ## Capacidades
 
-- Clasificación de intenciones bancarias en 77 clases del benchmark Banking77, devolviendo la etiqueta exacta en formato snake_case (por ejemplo `lost_or_stolen_card`, `change_pin`, `transfer_not_received_by_recipient`).
-- Generación de texto restringida a una única respuesta corta de hasta 20 tokens nuevos; no está pensada para generación libre extensa.
-- Funcionamiento en modo generativo puro, sin cabecera de clasificación: la salida es texto que se compara por exact match contra la etiqueta de referencia.
-- Compatibilidad con decodificación restringida mediante trie a nivel de token sobre las 77 etiquetas válidas, que garantiza que toda salida sea una etiqueta legal.
-- Integración con el ecosistema PEFT: el adaptador se puede fusionar con el base mediante `merge_and_unload()` para inferencia más rápida.
-- Capacidades multilingües: no disponible; solo se declara inglés y el dataset Banking77 es monolingüe en inglés.
-- Soporte de tool calling / function calling: no disponible (no se declara ni se entrena para ello).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no es un objetivo del ajuste).
-- Capacidades especiales (visión, audio, modo thinking): no disponible.
+- Clasificación de intenciones bancarias en 77 clases del benchmark Banking77, con salida de una única etiqueta de texto.
+- Generación de texto condicionada por plantilla de chat nativa de Llama y una instrucción fija de clasificación.
+- Decodificación restringida por trie para garantizar que la salida sea siempre una etiqueta válida.
+- Inferencia greedy determinista (`do_sample=False`) con `max_new_tokens=20`.
+- Capacidad multilingüe: no disponible; el modelo está entrenado y evaluado solo en inglés.
+- Tool calling / function calling: no disponible; no se documenta soporte.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el adaptador está especializado en una tarea de un solo paso.
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte bancario: cada consulta entrante se clasifica en una de las 77 intenciones y se enruta al equipo o al flujo automatizado correspondiente. El modelo está entrenado exactamente para este vocabulario de etiquetas, con un 90,2 % de exact match en el split de test oficial.
-- Triaje previo a un chatbot generativo: usar este adaptador como clasificador barato de primera etapa que decide qué flujo conversacional activar, reservando un modelo mayor solo para la respuesta final.
-- Etiquetado y anotación de datasets de soporte: clasificar grandes volúmenes de transcripciones de chat o correo históricos para construir analítica de motivos de contacto y detectar tendencias por intención.
-- Detección de intenciones críticas: las etiquetas de fraude, tarjeta perdida o robada y disputas de cargos permiten disparar alertas o protocolos específicos en función de la clasificación.
-- Evaluación de calidad de asistentes conversacionales: comparar las intenciones predichas sobre consultas reales contra las etiquetadas por humanos para medir la cobertura del asistente en producción.
-- Prototipado rápido y experimentación docente: con 0,1 GB de adaptador y una única GPU T4 o una GPU de consumo, sirve como ejemplo reproducible de ajuste QLoRA + rsLoRA + NEFTune sobre un benchmark estándar de NLP.
-- Preprocesado en pipelines de analítica de voz del cliente: clasificar consultas ya transcritas antes de agregarlas en cuadros de mando de motivos de contacto, siempre que el idioma sea inglés.
+- Clasificación automática de tickets de soporte bancario: el adaptador recibe la consulta del cliente y devuelve una de las 77 etiquetas de intención, lo que permite enrutar el ticket al equipo adecuado. Es adecuado porque su entrenamiento está alineado exactamente con ese formato de entrada y salida.
+- Enrutamiento de correos y mensajes en un centro de contacto: integrado en un pipeline previo a un CRM, clasifica consultas entrantes en categorías como `lost_or_stolen_card`, `change_pin` o `transfer_not_received_by_recipient`, reduciendo la intervención manual en la primera capa de triaje.
+- Etiquetado semiautomático de datos para entrenar modelos mayores: el adaptador puede pre-etiquetar grandes volúmenes de consultas bancarias y usarse como generador de candidatos que luego se revisan, gracias a su coste de inferencia bajo (modelo de 1B).
+- Clasificación en entornos con recursos limitados: al ser un adaptador sobre un modelo de 1B cuantizable a 4-bit, puede desplegarse en una GPU de consumo o incluso en CPU con llama.cpp, lo que lo hace viable para prototipos y entornos de borde.
+- Sistema de respuesta automática de primer nivel: combinado con una base de conocimiento, la etiqueta de intención permite seleccionar la respuesta o el artículo de ayuda correspondiente sin necesidad de un modelo generativo mayor.
+- Evaluación comparativa de técnicas de ajuste eficiente: sirve como referencia reproducible para medir el efecto de QLoRA, rsLoRA y NEFTune en una tarea de clasificación con 77 clases, dado que el autor documenta la configuración completa y los tiempos de entrenamiento.
+- Filtrado y analítica de voz del cliente: clasificar consultas históricas para construir dashboards de motivos de contacto y detectar tendencias por categoría de intención.
 
 ## Benchmarks y rendimiento
 
-Los siguientes resultados son los declarados por el autor en el `model-index` de la model card. Ninguno está marcado como verificado (`verified: false`).
+Datos declarados por el autor del modelo en el model-index de la model card (no verificados de forma independiente):
 
-| Configuracion | Accuracy (exact match) | Aciertos / Total |
+| Configuracion | Precision | Aciertos / Total |
 |---|---|---|
-| Modelo base con el mismo prompt, zero-shot | 0,00 % | 0 / 3.076 |
-| Adaptador ajustado, generacion libre | 90,21 % | 2.775 / 3.076 |
-| Adaptador ajustado, decodificacion restringida con trie | 90,28 % | 2.777 / 3.076 |
+| Ajustado, generacion libre | 90,21 % | 2.775 / 3.076 |
+| Ajustado, decodificacion restringida (trie) | 90,28 % | 2.777 / 3.076 |
 
-Notas metodológicas aportadas por el autor: todas las filas usan decodificación greedy (`do_sample=False`) y exact match sobre el split de test completo de Banking77 (3.076 consultas, 77 clases, aproximadamente 40 por clase) en una única ejecución de tres épocas. Solo las 9.993 filas de entrenamiento se escriben en los datos de entrenamiento, por lo que el modelo no entrena con ninguna fila de test. El modelo evaluado es el checkpoint de la época 2 (el de menor `eval_loss`). Durante el entrenamiento, una comprobación de generación sobre un subconjunto aleatorio fijo de 500 consultas del mismo split dio 80,80 %, 89,00 % y 90,60 % tras las épocas 1, 2 y 3. La decodificación restringida corrigió 2 muestras y no rompió ninguna (+0,07 pp): sustituyó la etiqueta inválida `get_virtual_card` por `get_disposable_virtual_card`, y en el otro caso pasó de `getting_spare_card` a `disposable_card_limits`.
+Ambas filas son exact-match con decodificación greedy (`do_sample=False`) sobre el split de test de mteb/banking77 (3.076 consultas, 77 clases, ~40 por clase). No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- El repositorio del adaptador ocupa 0,1 GB; los 11.272.192 parámetros entrenables equivalen a unas decenas de megabytes, muy por debajo del peso del modelo base.
-- Modelo base Llama-3.2-1B-Instruct en fp16: aproximadamente 2,5 GB de pesos, más overhead de activaciones y caché KV.
-- Modelo base en 4-bit NF4 (configuración usada en el ajuste y la evaluación): del orden de 0,8-1 GB de pesos.
-- Cabe holgadamente en cualquier GPU de consumo: RTX 3060 12 GB, RTX 4070, RTX 4090, así como en GPUs de 8 GB con cuantización de 4 bits y secuencias cortas.
-- El propio entrenamiento se completó en una única T4 de la capa gratuita en 1.507 s, lo que da una referencia directa del mínimo hardware viable.
-- GPUs de datacenter (A100, H100, L40S) no son necesarias para este tamaño, pero permiten mayor throughput si se sirve el clasificador a gran escala.
-- Despliegue: al ser un adaptador PEFT cargado sobre un modelo causal estándar, es compatible con transformers + peft, con vLLM y TGI (sirviendo el modelo fusionado o con adaptadores LoRA), y con llama.cpp/Ollama si se convierte el base a GGUF, aunque la ruta de conversión del adaptador a GGUF requiere un paso adicional de fusión y no está documentada en la ficha del autor.
-- Latencia y throughput: no disponible. Cabe esperar que sean sensiblemente superiores a los de un encoder de clasificación, ya que cada consulta requiere una generación autoregresiva de hasta 20 tokens en lugar de un único forward pass.
+- VRAM estimada para inferencia: el modelo base de 1B en 4-bit ocupa aproximadamente 0,7-1 GB de pesos; con el adaptador y el contexto de inferencia, el consumo total ronda 2-4 GB según la implementación y el tamaño de batch.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM; el entrenamiento se realizó en una T4 de nivel gratuito. Para despliegue en producción, una RTX 4090 o una A100/H100 ofrecen margen de sobra, aunque están sobredimensionadas para este modelo.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares con 6 GB o más de VRAM.
+- Opciones de despliegue: transformers + peft (carga del adaptador y `merge_and_unload`), vLLM, TGI, llama.cpp y Ollama (previa conversión a GGUF), así como Unsloth para carga rápida en 4-bit.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. El entrenamiento completo de 3 épocas sobre 9.993 filas tardó 1.507 s en una T4, lo que da una idea del orden de magnitud del coste de cómputo, pero no se documentan métricas de inferencia.
 
 ## Comparativa con modelos similares
 
-La información disponible no incluye resultados de terceros medidos en el mismo entorno, por lo que las cifras de rendimiento de las alternativas se marcan como no disponibles. La comparación es estructural y de licencia.
-
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Precision en Banking77 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| banking77-llama-1b-lora | 1,24 B (base) + 11,3 M entrenables | 512 tokens en ajuste; el base admite ventanas mayores | Generación autoregresiva con adaptador LoRA; 90,21 % exact match en Banking77 test | llama3.2 | Hugging Face, 0,1 GB, 10 descargas |
-| Llama-3.2-1B-Instruct sin ajustar | 1,24 B | Ventana amplia del modelo base | Generación zero-shot con el mismo prompt; 0,00 % en Banking77 test | llama3.2 | Hugging Face (unsloth/Llama-3.2-1B-Instruct) |
-| Encoder tipo DeBERTa-v3 con cabecera de clasificación sobre Banking77 | Del orden de cientos de millones | 512 tokens | Clasificación discriminativa con logits por clase | MIT o similar según variante | Disponible en el Hub; rendimiento en Banking77: no disponible en esta información |
-| Enfoques SetFit (encoder congelado + cabecera) sobre Banking77 | Depende del encoder | 512 tokens | Clasificación con pocos ejemplos por clase | Depende del encoder | Disponible en el Hub; rendimiento en Banking77: no disponible en esta información |
+| banking77-llama-1b-lora (este) | 1B (adaptador de 11,3M) | no disponible | 90,21 % (libre) / 90,28 % (trie) | llama3.2 | Hugging Face (PEFT) |
+| Llama-3.2-1B-Instruct (base, sin ajuste) | 1B | no disponible | no disponible | llama3.2 | Hugging Face |
+| Otros adaptadores de clasificación de intenciones sobre Banking77 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Ventaja diferencial del adaptador frente a un encoder clásico: no necesita cabecera nueva ni vocabulario de etiquetas fijo en la arquitectura, admite restricciones de decodificación sobre las etiquetas válidas y reutiliza un modelo instructivo que puede compartirse con otras tareas. Desventaja: mayor coste de inferencia y de memoria que un clasificador discriminativo del mismo nivel de precisión.
+No se dispone de datos de benchmarks de modelos alternativos comparables en la información proporcionada, por lo que la comparativa cuantitativa con otras alternativas no está disponible.
 
 ## Limitaciones y advertencias
 
-- Ámbito restringido: solo clasifica en las 77 intenciones de Banking77. Cualquier consulta fuera de ese vocabulario recibirá igualmente una de las 77 etiquetas, sin opción de "desconocido" ni puntuación de confianza.
-- Idioma: únicamente inglés. No hay evidencia de comportamiento en castellano u otros idiomas.
-- Riesgo de alucinación de etiquetas: en generación libre el modelo puede producir cadenas que no son etiquetas válidas. El autor documenta al menos un caso (`get_virtual_card`). La decodificación restringida con trie elimina este problema, y se recomienda usarla en producción.
-- Sensibilidad al prompt: los resultados se midieron con una instrucción concreta y la plantilla de chat nativa de Llama. Cambiar cualquiera de las dos puede degradar la precisión de forma no cuantificada.
-- Sensibilidad a la cuantización: las cifras se midieron con el base cargado en 4-bit NF4 mediante Unsloth. Cargar el base en 16 bits puede alterar algunas predicciones, según advierte el propio autor.
-- Caveat metodológico importante: no existe split de validación separado. El split de test de Banking77 se usó como conjunto de evaluación del entrenador y la selección del checkpoint se hizo sobre esa misma `eval_loss` (época 2), lo que introduce fuga de información en el proceso de selección de modelo. La cifra de 90,21 % debe interpretarse con esta reserva.
-- Métricas no verificadas: el `model-index` marca ambos resultados con `verified: false`; proceden del propio autor y no de una evaluación independiente.
-- Dataset de ajuste pequeño: 9.993 filas empaquetadas en 1.610 secuencias. No hay evidencia de generalización fuera de la distribución de Banking77.
-- Licencia Llama 3.2: el uso comercial está sujeto a la Llama 3.2 Community License, con los requisitos habituales de atribución, la cláusula de 700 millones de usuarios mensuales y las restricciones de uso aceptable. El adaptador hereda estas condiciones por derivar del modelo base.
-- Adopción muy baja: 10 descargas y 0 likes en la fecha de la consulta, sin issues ni validación por parte de la comunidad.
-- No apto como asistente conversacional general: no se ha entrenado para diálogo abierto, tool calling ni razonamiento multi-paso.
+- El split de test se usó también como conjunto de evaluación durante el entrenamiento y para seleccionar el checkpoint, por lo que las cifras de 90,21 % y 90,28 % deben interpretarse como resultados de desarrollo, no como una estimación limpia sobre test.
+- No existe un split de validación independiente; la pérdida por época (0,4100, 0,3817, 0,3839) sugiere que la época 2 fue la mejor, pero no hay confirmación en los logs de que se recargara ese checkpoint.
+- La diferencia entre generación libre y decodificación restringida por trie es de dos consultas y no es estadísticamente significativa (McNemar exacto p = 0,5).
+- El modelo está entrenado únicamente en inglés y sobre el dominio bancario de Banking77; no se ha evaluado su comportamiento fuera de ese dominio ni en otros idiomas.
+- Riesgo de alucinación: en generación libre puede producir etiquetas inválidas (por ejemplo, `get_virtual_card` en lugar de `get_disposable_virtual_card`); se recomienda usar decodificación restringida por trie en producción para garantizar etiquetas válidas.
+- Las métricas reportadas se midieron con el modelo base cargado en 4-bit mediante Unsloth; cargar el base en 16-bit puede cambiar un pequeño número de predicciones.
+- La licencia llama3.2 impone restricciones de uso comercial; es necesario revisar los términos de la licencia de Llama 3.2 antes de un despliegue en producción.
+- El adaptador tiene un alcance muy acotado: no es adecuado para generación abierta, razonamiento general, código ni tareas fuera de la clasificación de intenciones bancarias.
+- No se documentan sesgos específicos del adaptador, pero al derivar de Llama 3.2 1B Instruct hereda los sesgos del modelo base y del dataset Banking77.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rajo0113/banking77-llama-1b-lora
 - Modelo base: https://huggingface.co/unsloth/Llama-3.2-1B-Instruct
-- Variante base cuantizada referenciada en `adapter_config.json`: https://huggingface.co/unsloth/llama-3.2-1b-instruct-unsloth-bnb-4bit
-- Dataset Banking77: https://huggingface.co/datasets/mteb/banking77
-- Búsqueda web: no se han encontrado enlaces relevantes al modelo. Los resultados devueltos por el buscador no guardan relación con el modelo ni con clasificación de intenciones, por lo que se descartan. No se dispone de paper, blog técnico, repositorio de código ni demo asociados.
+- Dataset Banking77 (mteb): https://huggingface.co/datasets/mteb/banking77
+- Repositorio PEFT: https://github.com/huggingface/peft
+- Repositorio TRL: https://github.com/huggingface/trl
+- Unsloth: https://github.com/unslothai/unsloth

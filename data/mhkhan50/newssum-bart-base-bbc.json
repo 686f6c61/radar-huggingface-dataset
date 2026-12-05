@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 159,
+  "downloads_30d": 171,
   "trending_score": 0,
   "parameters": 139470681,
   "parameters_human": "139.5M",
@@ -53,16 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - mini12347/Study_Hub: This project is an advanced AI-powered ...",
-      "url": "https://github.com/mini12347/Study_Hub",
-      "snippet": "This project is an advanced AI-powered study and content summarization suite. It leverages a fine-tuned BART model on the BBC News dataset to provide high-quality summarizations and includes multip..."
-    },
-    {
-      "title": "Building a Fine-Tuned BART News Summarizer: A Practical ... - Medium",
-      "url": "https://medium.com/@f223595/building-a-fine-tuned-bart-news-summarizer-a-practical-walkthrough-d302591759f0",
-      "snippet": "In this project, we fine-tune BART (facebook/bart-base) on the CNN/DailyMail dataset and wrap it in a clean, interactive Gradio interface."
-    }
-  ]
+  "sources": []
 }

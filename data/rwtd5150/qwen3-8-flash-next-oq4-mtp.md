@@ -2,77 +2,87 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-oQ4-mtp es un checkpoint publicado en Hugging Face por el usuario rwtd5150 bajo licencia MIT. Por el identificador y las etiquetas del repositorio (`qwen4_exp`, `4-bit`, `safetensors`), se trata de una variante cuantizada a 4 bits de un modelo de la familia Qwen, presumiblemente un modelo experimental ("exp") de una generacion no oficial o no publicada de forma convencional. El sufijo `oQ4` apunta a una cuantizacion de 4 bits y `mtp` podria referirse a multi-token prediction, aunque la model card no lo confirma.
+Qwen3.8-Flash-Next-oQ4-mtp es una cuantizacion de 4 bits del modelo multimodal Qwen/Qwen3.8-Flash-Next, publicada por el usuario rwtd5150 bajo el perfil de cuantizacion oQ4 de la herramienta oMLX. El modelo base lo desarrolla el equipo Qwen (Alibaba) y esta disenado para tareas de imagen-a-texto y conversacion multimodal. Esta variante conserva y cuantiza el cabezal MTP (multi-token prediction), lo que permite decodificacion especulativa sin configuracion adicional, y mantiene los componentes de vision para aceptar entradas de texto e imagen.
 
-La informacion disponible es extremadamente limitada: la model card solo contiene la declaracion de licencia, sin descripcion, sin especificaciones de arquitectura, sin datos de entrenamiento ni resultados de evaluacion. El repositorio ocupa 71,4 GB en formato safetensors, un tamano considerable que sugiere un modelo de gran numero de parametros incluso tras la cuantizacion a 4 bits.
+El interes de esta ficha esta en que ofrece un modelo de 180.000 millones de parametros en un formato de pesos de aproximadamente 99 GB, pensado para ejecutarse en Apple Silicon con memoria unificada amplia (el autor recomienda unos 128 GB para pesos y cache KV a contexto moderado). El contexto declarado es de 262.144 tokens. La licencia es la Qwen Community 1.0, heredada del modelo base.
 
-Por la ausencia total de documentacion tecnica, esta ficha debe interpretarse como una descripcion del artefacto publicado y de sus caracteristicas observables (tamano, formato, licencia), no como una evaluacion de capacidades. Cualquier uso en produccion requeriria una validacion independiente del checkpoint.
+Es relevante para desarrolladores que trabajan en estaciones Mac Studio o equipos con memoria unificada grande y necesitan un modelo multimodal de gran tamano con decodificacion especulativa integrada, sin depender de GPUs discretas. La cuantizacion mixta (4/5/6/8 bits por tensor) y la conservacion del bloque MTP son las aportaciones tecnicas principales de esta publicacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer; no confirmado) |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer multimodal (imagen-texto-a-texto), con cabezal MTP; detalles internos del modelo base no disponibles |
+| Parametros totales | 179.999.981.459 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit (etiqueta `4-bit`; esquema exacto no disponible) |
+| Longitud de contexto | 262.144 tokens (`max_position_embeddings`) |
+| Tipos de cuantizacion | oQ4: cuantizacion afin, group size 64, bits mixtos 4/5/6/8 asignados por tensor; bloque MTP cuantizado |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors |
+| Licencia | qwen-community-1.0 (Qwen Community 1.0) |
+| Formato de pesos | safetensors (checkpoints oQ), libreria transformers |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. Las etiquetas del repositorio (`qwen4_exp`, `4-bit`) y el nombre del checkpoint indican que se trata de una cuantizacion a 4 bits de un modelo de la familia Qwen de generacion experimental, pero no se especifica si es un transformer denso, un modelo MoE, ni el numero de parametros. El sufijo `mtp` podria aludir a multi-token prediction, una tecnica de decodificacion especulativa, pero no hay confirmacion documental.
+La informacion disponible no detalla la arquitectura interna del modelo base Qwen3.8-Flash-Next (tipo de atencion, numero de capas, composicion del dataset o fases de RLHF/DPO). Lo que si se documenta es la intervencion de cuantizacion: se aplica un esquema afin con group size 64 y precision mixta de 4, 5, 6 y 8 bits asignada por tensor segun el perfil oQ4 de oMLX. El bloque MTP se cuantiza junto con el resto del modelo, de modo que la decodificacion especulativa queda operativa al cargar el checkpoint.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El proceso de cuantizacion empleado (GPTQ, AWQ, bitsandbytes u otro) no se detalla en la model card. El unico dato verificable es el tamano del repositorio (71,4 GB en safetensors) y la marca temporal de creacion (17 de noviembre de 2026).
+La innovacion destacable de esta publicacion es precisamente la conservacion del cabezal de prediccion multi-token en el proceso de cuantizacion, algo que muchas cuantizaciones descartan. Esto permite que un runtime compatible (oMLX v0.7 o posterior) active decodificacion especulativa de forma nativa. Los componentes de vision se mantienen, por lo que el modelo sigue aceptando entradas de imagen ademas de texto.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la model card.
-- Por herencia de la familia Qwen, cabria esperar generacion de texto, razonamiento y codigo, pero no hay confirmacion para este checkpoint concreto.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto conversacional multi-turno.
+- Entrada multimodal de imagen y texto (pipeline image-text-to-text).
+- Decodificacion especulativa mediante el cabezal MTP cuantizado.
+- Contexto largo de hasta 262.144 tokens.
+- Compatibilidad con clientes OpenAI a traves de oMLX u otros runtimes que carguen checkpoints oQ.
+- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluacion experimental de cuantizaciones de 4 bits: el checkpoint puede emplearse para medir la perdida de calidad frente al modelo original en tareas controladas, dado que su unico proposito documentado es ser una variante cuantizada.
-- Pruebas de integracion con runtimes de inferencia: al estar en safetensors, puede cargarse en frameworks como vLLM o TGI para verificar compatibilidad de pesos y rendimiento, siempre que se conozca la arquitectura subyacente.
-- Investigacion sobre decodificacion especulativa: si el sufijo `mtp` confirma multi-token prediction, el checkpoint serviria para estudiar el impacto de esta tecnica en latencia y calidad.
-- Despliegue en entornos con VRAM limitada: la cuantizacion a 4 bits reduce el footprint frente a pesos en FP16, lo que permitiria probar el modelo en hardware mas modesto, sujeto a verificacion del tamano real.
-- Benchmarking interno de modelos Qwen experimentales: util para equipos que ya trabajan con la familia Qwen y quieren comparar variantes no oficiales.
-- Reproducibilidad de artefactos comunitarios: sirve como caso de estudio de publicaciones de terceros sin model card completa, util para auditar riesgos de cadena de suministro de modelos.
+- Asistente multimodal local en Mac Studio: con 512 GB de memoria unificada y oMLX, el modelo puede atender conversaciones con imagenes y texto sin salir del equipo, util para entornos con requisitos de privacidad.
+- Analisis de documentos con imagenes y contexto largo: la ventana de 262.144 tokens permite procesar lotes de paginas escaneadas junto con instrucciones extensas en una sola llamada.
+- Generacion asistida con decodificacion especulativa: al conservar el cabezal MTP, se obtiene mayor velocidad de decodificacion en tareas de generacion larga, adecuado para resumenes o redaccion iterativa.
+- Prototipado de aplicaciones imagen-a-texto en Apple Silicon: sirve para validar pipelines multimodales antes de migrar a infraestructura con GPU discreta.
+- Servicio interno compatible con OpenAI: al exponerse via oMLX, se puede conectar cualquier cliente que hable el protocolo OpenAI, facilitando la integracion en herramientas existentes.
+- Evaluacion comparativa de cuantizaciones: util para investigadores que quieren medir el impacto de oQ4 con MTP frente a otras cuantizaciones del mismo modelo base en tareas de vision y texto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor si publica mediciones de throughput en Mac Studio M3 Ultra (512 GB de memoria unificada), oMLX v0.7.3, MTP activado, valores por defecto del servidor, 256 tokens generados, media de 3 ejecuciones:
+
+| pp (tokens de prompt) | Prefill tok/s | Decode tok/s |
+|---|---|---|
+| 1024 | 1125,9 | 103,6 |
+| 4096 | 1339,0 | 88,1 |
+| 32768 | 1358,2 | 92,1 |
+| 131072 | 1317,5 | 58,2 |
+
+El prefill se mantiene practicamente plano entre pp4096 y pp131072; la decodificacion cae a medida que crece el contexto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision. El repositorio ocupa 71,4 GB en safetensors, por lo que la carga completa requiere al menos esa cantidad de memoria, mas overhead de activaciones y KV cache.
-- GPU recomendadas: no disponible. Por el tamano del checkpoint, serian necesarias GPUs con 80 GB (A100, H100) o configuraciones multi-GPU.
-- Compatibilidad con GPU de consumo: improbable en una sola unidad (RTX 4090 con 24 GB) dado el tamano del repositorio; requeriria offloading a CPU o sharding.
-- Opciones de despliegue: vLLM, TGI o llama.cpp (previa conversion a GGUF) son candidatos tecnicos, pero no hay confirmacion de compatibilidad con la arquitectura.
-- Latencia y throughput estimados: no disponible.
+- Pesos de aproximadamente 99 GB; el autor recomienda presupuestar unos 128 GB de memoria unificada para pesos mas cache KV a contexto moderado, y mas para contexto largo.
+- Hardware de referencia medido: Mac Studio M3 Ultra con 512 GB de memoria unificada.
+- GPU discretas (A100, H100, RTX 4090): no disponible; la publicacion esta orientada a Apple Silicon.
+- Cabida en GPU de consumo: no disponible; el tamano de pesos descarta GPUs con menos de 99 GB de VRAM.
+- Despliegue: oMLX v0.7 o posterior (runtime que soporta checkpoints oQ y MTP); cliente compatible con OpenAI.
+- Throughput estimado: ver tabla de la seccion anterior (prefill entre 1125 y 1358 tok/s; decodificacion entre 58 y 104 tok/s segun contexto).
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre este checkpoint (parametros, contexto, rendimiento) para establecer una comparacion rigurosa con alternativas de la misma categoria.
+No se dispone de datos de rendimiento ni especificaciones de alternativas comparables en la informacion proporcionada. Se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay descripcion de arquitectura, datos de entrenamiento ni evaluacion, lo que impide validar su comportamiento.
-- Riesgo de cadena de suministro: el checkpoint lo publica un usuario individual (rwtd5150) sin vinculo verificado con el equipo de Qwen; no debe asumirse equivalencia con modelos oficiales.
-- Posible degradacion por cuantizacion: al ser una variante 4-bit, cabe esperar perdida de calidad frente al modelo original, no cuantificada en la informacion disponible.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no hay evaluacion especifica para este checkpoint.
-- Sesgos conocidos: no documentados.
-- Limitaciones de contexto o idioma: no documentadas.
-- Licencia MIT: permite uso comercial y modificacion, pero el publicador no ofrece garantias sobre el origen de los pesos ni sobre posibles restricciones heredadas del modelo base.
-- El nombre del modelo sugiere una generacion ("Qwen3.8", "Qwen4") no confirmada oficialmente, lo que refuerza la necesidad de verificar el origen antes de cualquier uso en produccion.
-- No apto para produccion sin auditoria previa de pesos, comportamiento y licencia del modelo base.
+- La cuantizacion a 4 bits con precision mixta puede degradar la calidad respecto al modelo base en tareas sensibles; no se aportan evaluaciones que cuantifiquen esa perdida.
+- Requiere un runtime especifico (oMLX v0.7 o posterior) que soporte checkpoints oQ y MTP; no es cargable en vLLM, llama.cpp u Ollama segun la informacion disponible.
+- El requisito de memoria (unos 128 GB de memoria unificada) limita su uso a equipos de gama alta.
+- No se documentan sesgos conocidos, riesgos de alucinacion ni cobertura idiomatica.
+- Licencia Qwen Community 1.0: es necesario revisar el texto completo en el repositorio upstream para conocer las restricciones de uso comercial.
+- Modelo publicado por un tercero (rwtd5150), no por el equipo Qwen; la trazabilidad y el mantenimiento dependen del autor de la cuantizacion.
+- El rendimiento medido corresponde a una unica configuracion de hardware y no es extrapolable a otros equipos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/rwtd5150/Qwen3.8-Flash-Next-oQ4-mtp
+- Repositorio de la cuantizacion: https://huggingface.co/rwtd5150/Qwen3.8-Flash-Next-oQ4-mtp
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next

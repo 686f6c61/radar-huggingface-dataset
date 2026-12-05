@@ -38,31 +38,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "vladmandic (Vladimir Mandic) - Hugging Face",
-      "url": "https://huggingface.co/vladmandic",
-      "snippet": "AI & ML interests ... Recent Activity updated a model about 2 months ago ... updated a model 3 months ago"
-    },
-    {
-      "title": "AI Model Release Calendar: Latest AI Model Releases by Date",
-      "url": "https://www.scriptbyai.com/ai-model-release-calendar/",
-      "snippet": "This AI model release calendar tracks major model launches across OpenAI, Anthropic, Google DeepMind, SpaceXAI, DeepSeek, Qwen, Moonshot AI, Meta, Mistral AI, MiniMax, and other important AI labs. You can use the newest-first tables to find the release date, provider, release stage, and model type."
-    },
-    {
-      "title": "vladmandic (Vladimir Mandic) / Repositories · GitHub",
-      "url": "https://github.com/vladmandic?tab=repositories",
-      "snippet": "sd-samples Public SD.Next Model Sample Gallery: includes ~3,000 images and covering 50+ styles for 60+ models images diffusion generative-ai sdnext Python 3 1 Updated on Aug 29, 2025"
-    },
-    {
-      "title": "LLM Leaderboard 2026: Compare 300+ Top AI Models by Intelligence, Speed ...",
-      "url": "https://llm-stats.com/leaderboards/llm-leaderboard",
-      "snippet": "The LLM Leaderboard — independent ranking of GPT, Claude, Gemini, Llama, DeepSeek and 300+ AI models by intelligence, speed and price. Filter by provider, license, modality and context window; sort by every benchmark. Composite LLM Stats Score updated continuously from public benchmarks and live API metrics."
-    },
-    {
-      "title": "LLM Leaderboard 2026 - AI Models Ranked",
-      "url": "https://lmmarketcap.com/",
-      "snippet": "Live LLM leaderboard ranking 350+ AI models by benchmarks, pricing, speed, and capabilities. Compare GPT-5, Claude Opus, Gemini, DeepSeek, Llama, Mistral and more with source-backed freshness."
-    }
-  ]
+  "sources": []
 }

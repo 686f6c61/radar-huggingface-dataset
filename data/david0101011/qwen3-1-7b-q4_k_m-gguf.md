@@ -2,89 +2,97 @@
 
 ## Resumen
 
-Este repositorio contiene una cuantización en formato GGUF del modelo Qwen3-1.7B, publicada por el usuario David0101011 mediante el espacio GGUF-my-repo de ggml.ai, que automatiza la conversión de pesos originales de transformers a llama.cpp. No se trata de un modelo nuevo ni de un ajuste fino: es una conversión de pesos del checkpoint oficial Qwen/Qwen3-1.7B, por lo que sus capacidades, sesgos y limitaciones son las del modelo base, mientras que su interés práctico reside en la cuantización Q4_K_M, que reduce el peso del repositorio a 1,3 GB y permite ejecución en CPU y GPU de gama baja.
+Qwen3-1.7B-Q4_K_M-GGUF es una cuantización en formato GGUF del modelo Qwen3-1.7B desarrollado originalmente por el equipo Qwen de Alibaba. Esta versión concreta, publicada por el usuario David0101011, empaqueta el modelo base en cuantización Q4_K_M para su uso con llama.cpp y Ollama, reduciendo el peso del repositorio a 1,3 GB y facilitando la inferencia en hardware de consumo. El modelo resuelve el problema de desplegar un LLM compacto y multilingüe en equipos con recursos limitados sin necesidad de infraestructura de GPU de datacenter.
 
-El modelo base pertenece a la familia Qwen3 de Alibaba, con 2.031.739.904 parámetros totales según los safetensors del checkpoint original, arquitectura transformer densa y licencia Apache 2.0. La cuantización Q4_K_M es una de las variantes de 4 bits del esquema k-quant de llama.cpp, pensada para equilibrar tamaño y calidad de salida en inferencia local.
+El modelo base Qwen3-1.7B pertenece a la familia Qwen3, una serie de modelos transformer densos con capacidades de razonamiento, generación de código y soporte conversacional. Con 2.031.739.904 parámetros reales (según safetensors), se posiciona como un modelo pequeño orientado a tareas de asistencia, generación de texto y despliegue en el borde. Esta cuantización mantiene la licencia Apache 2.0 del original, lo que permite uso comercial sin restricciones adicionales.
 
-La relevancia de esta ficha es doble: por un lado, documenta una de las múltiples conversiones comunitarias que facilitan el despliegue de Qwen3 en entornos sin GPU de datacenter; por otro, advierte de que el repositorio no incluye model card propia más allá de las instrucciones de uso de llama.cpp, no declara idiomas soportados y no aporta benchmarks. Cualquier evaluación de calidad debe remitirse al modelo base.
+La relevancia de esta ficha radica en que ofrece una alternativa práctica para desarrolladores que necesitan ejecutar un modelo de lenguaje en local con un consumo de memoria moderado (2,4 GB según las pruebas del autor en Q4_K_M) y velocidades de generación de 133 tok/s en una GPU de consumo como la RX 7600 XT. Es un punto de entrada realista para prototipado, asistentes técnicos y pipelines de generación de texto en español.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer densa (modelo base Qwen3-1.7B) |
+| Arquitectura | Transformer denso (familia Qwen3) |
 | Parametros totales | 2.031.739.904 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Q4_K_M (variante k-quant de 4 bits de llama.cpp); el repositorio solo publica este archivo |
-| Idiomas soportados | no disponibles en la model card del repositorio |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo qwen3-1.7b-q4_k_m.gguf); el modelo base esta en safetensors |
+| Longitud de contexto | no disponible en la informacion proporcionada (el Modelfile de ejemplo usa num_ctx 4096) |
+| Tipos de cuantizacion | Q4_K_M (esta version); el autor menciona comparativas con Q8_0 |
+| Idiomas soportados | es (segun la model card); el modelo base Qwen3 es multilingue |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde al modelo base Qwen3-1.7B, un transformer denso de la familia Qwen3. El repositorio no documenta detalles adicionales de arquitectura, número de capas, dimensión oculta, cabezas de atención ni mecanismos específicos (atención lineal, decodificación especulativa, modos de razonamiento), por lo que esos datos deben consultarse en la model card oficial de Qwen/Qwen3-1.7B. Tampoco se detalla el corpus de entrenamiento, el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO; esa información no está disponible en la información proporcionada.
+El modelo base Qwen3-1.7B es un transformer denso de la familia Qwen3. La informacion proporcionada no detalla la composicion exacta del dataset de entrenamiento, el numero de tokens utilizados ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se especifican innovaciones tecnicas como decodificacion especulativa o atencion lineal. Lo que si se conoce es que el modelo original fue publicado por Qwen (Alibaba) bajo licencia Apache 2.0 y que esta version es una cuantizacion Q4_K_M generada mediante el flujo gguf-my-repo, orientada a inferencia con llama.cpp.
 
-La única transformación aplicada en este repositorio es la conversión a GGUF y la cuantización a Q4_K_M mediante llama.cpp y el espacio GGUF-my-repo de ggml.ai. No se realizó ningún ajuste fino, destilación ni modificación de los pesos más allá de la cuantización. La cuantización k-quant de 4 bits agrupa bloques de pesos con escalas compartidas, lo que reduce el tamaño a aproximadamente 1,3 GB en disco a costa de una pérdida de precisión numérica que puede afectar a tareas sensibles a la aritmética exacta o a la generación de código muy largo.
+La cuantizacion Q4_K_M aplica cuantizacion de 4 bits con un esquema de mezcla K-quant, que preserva las capas mas sensibles en mayor precision. Segun las pruebas del autor, esta cuantizacion mantiene una calidad de 16/20 en una bateria de 10 preguntas (frente a 18/20 en Q8_0), lo que indica una degradacion moderada pero perceptible respecto a la version de 8 bits. No se dispone de informacion sobre el proceso de alineacion del modelo base ni sobre datos de entrenamiento especificos.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato chat, según la etiqueta `conversational` del repositorio y el pipeline `text-generation`.
-- Razonamiento y respuesta a instrucciones heredados del modelo base Qwen3-1.7B; el repositorio no documenta capacidades adicionales.
-- Compatibilidad con endpoints de inferencia (`endpoints_compatible`), lo que permite servirlo mediante APIs compatibles.
-- Ejecución local en CPU y GPU mediante llama.cpp, con binarios `llama-cli` y `llama-server`.
-- Soporte de contexto configurable en el servidor mediante el flag `-c` (el ejemplo de la model card usa 2048 tokens).
-- Capacidades multilingües, tool calling, agentes, visión o audio: no disponibles en la información proporcionada para este repositorio.
+- Generacion de texto conversacional en espanol, con un system prompt de ejemplo orientado a asistencia tecnica en informatica, sistemas y redes.
+- Razonamiento basico y respuesta a preguntas, con limitaciones en calculos numericos y formatos estrictos segun el propio autor.
+- Generacion de codigo y scripts, aunque el autor advierte fallos puntuales en scripts y formatos JSON estrictos si no se acota bien la instruccion.
+- Soporte de conversaciones multi-turno mediante el formato de chat del modelo base Qwen3.
+- Capacidades multilingues heredadas del modelo base Qwen3 (la model card solo declara es explicitamente).
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en la informacion proporcionada.
+- No se documenta un modo thinking explicito en esta ficha, aunque el modelo base Qwen3 podria incluirlo; no disponible en la informacion.
 
 ## Casos de uso
 
-- Prototipado local en portátil: con 1,3 GB de pesos en Q4_K_M, el modelo se puede ejecutar en CPU mediante `llama-cli` para probar prompts y flujos conversacionales sin depender de servicios en la nube.
-- Servidor de inferencia ligero: `llama-server` con `-c 2048` permite levantar una API HTTP local para integrar el modelo en aplicaciones de escritorio o scripts de automatización con requisitos mínimos de hardware.
-- Asistentes embebidos en herramientas de desarrollo: al ser compatible con endpoints, se puede conectar a editores o CLIs que consuman APIs de chat para autocompletado y explicación de fragmentos de código, aceptando la pérdida de precisión de la cuantización de 4 bits.
-- Clasificación y extracción de texto por lotes: para tareas de etiquetado, resumen o extracción de entidades sobre grandes volúmenes de documentos, el tamaño reducido permite procesar lotes en máquinas sin GPU dedicada.
-- Educación y experimentación con cuantizaciones: sirve como caso práctico para comparar la salida del modelo base en safetensors frente a la versión Q4_K_M y medir el impacto de la cuantización en tareas concretas.
-- Despliegue en dispositivos de borde: en entornos con menos de 2 GB de RAM libre para el modelo, la variante Q4_K_M es la opción viable frente a pesos sin cuantizar.
-- Generación de texto creativo y conversacional offline: chatbots de demostración o generadores de borradores que funcionen sin conexión y sin coste de API.
+- Asistente tecnico local en espanol: el modelo puede desplegarse con Ollama usando el Modelfile de ejemplo, con un system prompt especializado en informatica, sistemas y redes, y responder en espanol de forma directa. Es adecuado por su bajo consumo (2,4 GB en Q4_K_M) y velocidad (133 tok/s en RX 7600 XT).
+- Prototipado rapido de chatbots: gracias a su tamano compacto y a la cuantizacion Q4_K_M, permite iterar en local sin GPU de datacenter, usando llama-server con contexto de 2048 o 4096 tokens.
+- Generacion de texto en el borde (edge computing): puede ejecutarse en equipos con 16 GB de RAM y GPU de consumo, lo que lo hace util para demos, pruebas de concepto y aplicaciones de escritorio.
+- Educacion e investigacion: sirve como modelo de referencia para estudiar el efecto de la cuantizacion Q4_K_M frente a Q8_0 en calidad y velocidad, con datos concretos del autor (16/20 vs 18/20 y 133,28 vs 96,80 tok/s).
+- Automatizacion de tareas de redaccion tecnica: con temperatura 0,4 y un system prompt acotado, puede generar documentacion, resumenes y respuestas estructuradas en espanol.
+- Integracion en pipelines de CI/CD para pruebas de humo de LLM: su bajo peso (1,3 GB de repo) y compatibilidad con llama.cpp permiten incluirlo en entornos de integracion para validar prompts y formatos de salida.
+- Despliegue en entornos sin conectividad: al ser un GGUF local, puede ejecutarse offline en estaciones de trabajo, lo que es util para asistencia en campo o entornos aislados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los unicos datos de rendimiento disponibles son las pruebas realizadas por el autor en su equipo (AMD Ryzen 5 5600X, AMD Radeon RX 7600 XT de 16 GB VRAM, 16 GB RAM). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+
+| Metrica | Q4_K_M | Q8_0 |
+|---|---|---|
+| Velocidad de generacion (eval rate, mediana) | 133,28 tok/s | 96,80 tok/s |
+| Consumo de memoria (ollama ps) | 2,4 GB | 1,6 GB |
+| Calidad en bateria de 10 preguntas | 16/20 | 18/20 |
+
+Nota: los valores de consumo de memoria reportados por `ollama ps` en las pruebas del autor resultan llamativos, ya que Q4_K_M suele ocupar mas memoria que Q8_0 en la mayoria de configuraciones; se reproducen tal cual aparecen en la model card, sin interpretacion adicional.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: aproximadamente 1,3 GB para los pesos en Q4_K_M, más overhead de contexto y de la caché KV; con contexto de 2048 tokens el consumo total se mantiene por debajo de 2-3 GB en la mayoría de configuraciones.
-- GPU recomendadas: cualquier GPU con al menos 2-3 GB de VRAM libre; tarjetas de gama media como GTX 1650, RTX 3050 o superiores pueden alojar el modelo completo. En GPU de datacenter (A100, H100) el modelo es sobredimensionado para la VRAM disponible y el cuello de botella será el ancho de banda, no la memoria.
-- GPU de consumo: sí cabe en GPUs de consumo modernas e incluso en iGPUs con memoria unificada suficiente; también es viable en CPU pura.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), y por extensión cualquier frontend compatible con GGUF (Ollama, LM Studio, koboldcpp) aunque el repositorio solo documenta llama.cpp. vLLM y TGI no se mencionan y no son el formato nativo de este artefacto.
-- Latencia y throughput: no disponibles en la información proporcionada; dependerán del hardware y de la longitud de contexto configurada.
+- VRAM estimada para inferencia: aproximadamente 2,4 GB en Q4_K_M segun las pruebas del autor (valor reportado por `ollama ps`); el peso del repo es de 1,3 GB.
+- GPU recomendadas: AMD Radeon RX 7600 XT (16 GB) segun las pruebas del autor; por tamano, cabe en GPUs de consumo con 4 GB o mas de VRAM, aunque no se han publicado pruebas en otras GPU.
+- Cabe en GPU de consumo: si, segun el autor, en una RX 7600 XT; por el tamano del modelo es esperable que quepa en GPUs con 4-6 GB de VRAM, aunque no se documenta.
+- Opciones de despliegue: llama.cpp (CLI y server), Ollama (mediante Modelfile), y cualquier runtime compatible con GGUF.
+- Latencia y throughput: 133,28 tok/s en Q4_K_M y 96,80 tok/s en Q8_0 en el equipo de pruebas del autor (mediana de eval rate).
+- Contexto de ejemplo: el Modelfile usa num_ctx 4096 y el ejemplo de llama-server usa -c 2048.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| David0101011/Qwen3-1.7B-Q4_K_M-GGUF | 2.031.739.904 | no disponible | GGUF Q4_K_M | Apache 2.0 | Repositorio comunitario, 0 descargas |
-| Qwen/Qwen3-1.7B (base) | 2.031.739.904 | no disponible | safetensors | Apache 2.0 | Repositorio oficial |
-| Otras conversiones GGUF de Qwen3-1.7B | mismos parametros | no disponible | GGUF (varias cuantizaciones) | Apache 2.0 | Repositorios comunitarios, no verificados en esta busqueda |
+| Qwen3-1.7B-Q4_K_M-GGUF (esta ficha) | 2.031.739.904 | no disponible (ejemplo 4096) | apache-2.0 | GGUF | Hugging Face, llama.cpp, Ollama |
+| Qwen/Qwen3-1.7B (modelo base) | 2.031.739.904 | no disponible en la informacion | apache-2.0 | safetensors | Hugging Face |
+| Qwen3-1.7B Q8_0 (misma familia, cuantizacion mayor) | 2.031.739.904 | no disponible | apache-2.0 | GGUF | Referenciado por el autor en pruebas |
 
-La comparación relevante es frente al checkpoint oficial: este repositorio ofrece el mismo modelo con menor huella de memoria pero sin garantías de calidad documentadas ni benchmarks propios. Frente a otras conversiones comunitarias, la diferencia principal sería la cuantización elegida y el mantenimiento del repositorio, dato no disponible.
+No se dispone de datos de benchmarks estandar para comparar con otros modelos de la misma categoria (por ejemplo, Llama 3.2 1B o Gemma 2 2B) en la informacion proporcionada. La comparativa se limita a variantes del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- Repositorio sin model card propia: solo incluye instrucciones de uso de llama.cpp, sin información sobre idiomas, contexto, benchmarks ni limitaciones específicas.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso ni validación comunitaria de esta conversión concreta.
-- La cuantización Q4_K_M introduce pérdida de precisión respecto al modelo base; puede degradar tareas de aritmética, código complejo y razonamiento de varios pasos.
-- Sesgos y riesgo de alucinación: no documentados en este repositorio; deben asumirse los del modelo base Qwen3-1.7B, que tampoco se detallan aquí.
-- Idiomas soportados no declarados: no se puede garantizar un rendimiento multilingüe concreto sin consultar el modelo base.
-- Longitud de contexto no especificada: el ejemplo de la model card usa 2048 tokens, pero no se confirma el máximo soportado por el modelo base en esta conversión.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo base y los términos de la conversión antes de desplegar en producción.
-- El autor del repositorio es un usuario individual, no el equipo de Qwen; no hay garantía de mantenimiento, actualizaciones ni soporte.
-- Fecha de creación futura en los metadatos (2026-11-20): conviene verificar la integridad del artefacto antes de usarlo en entornos críticos.
+- Modelo compacto de 1,7B parametros: el autor advierte fallos puntuales en calculos numericos, scripts y formatos JSON estrictos si no se acota bien la instruccion.
+- Degradacion por cuantizacion: la calidad baja de 18/20 en Q8_0 a 16/20 en Q4_K_M en la bateria de pruebas del autor, lo que indica una perdida medible de precision.
+- Riesgo de alucinacion: inherente a modelos de este tamano; el system prompt de ejemplo instruye a indicar cuando no se conoce un dato, lo que sugiere que el autor lo considera necesario.
+- Sesgos conocidos: no documentados en la informacion proporcionada.
+- Limitaciones de contexto o idioma: la model card solo declara espanol (es) como idioma; el contexto maximo no se especifica y los ejemplos usan 2048 o 4096 tokens.
+- Restricciones de licencia: Apache 2.0 permite uso comercial sin restricciones adicionales, pero se recomienda verificar la licencia del modelo base Qwen3-1.7B enlazada en la model card.
+- Caveat de produccion: los valores de consumo de memoria reportados (Q4_K_M 2,4 GB vs Q8_0 1,6 GB) son contraintuitivos y deberian validarse en el entorno de destino antes de dimensionar infraestructura.
+- Repositorio con pocas descargas (263) y 0 likes: no hay validacion comunitaria extensa de esta cuantizacion concreta.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/David0101011/Qwen3-1.7B-Q4_K_M-GGUF
+- Hugging Face: https://huggingface.co/David0101011/Qwen3-1.7B-Q4_K_M-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/LICENSE
-- Espacio GGUF-my-repo: https://huggingface.co/spaces/ggml-org/gguf-my-repo
 - Repositorio llama.cpp: https://github.com/ggerganov/llama.cpp
 - Instrucciones de uso de llama.cpp: https://github.com/ggerganov/llama.cpp?tab=readme-ov-file#usage

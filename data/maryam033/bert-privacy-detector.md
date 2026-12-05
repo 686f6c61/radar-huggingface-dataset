@@ -2,91 +2,90 @@
 
 ## Resumen
 
-`Maryam033/bert-privacy-detector` es un modelo de clasificación de texto publicado en Hugging Face por la usuaria Maryam033 (Maryam Zubair Ahmed), aparentemente orientado a la detección de contenido relacionado con privacidad. A pesar del nombre, la model card es la plantilla autogenerada por Hugging Face y no contiene ninguna descripción funcional, datos de entrenamiento, evaluación ni indicaciones de uso; toda la información sustantiva sobre el modelo está marcada como "[More Information Needed]".
+bert-privacy-detector es un clasificador binario de texto basado en un encoder BERT, desarrollado por Maryam Zubair Ahmed (Universidad de Gwadar) y publicado en Hugging Face. Su tarea es determinar si un mensaje corto contiene informacion personal sensible (numeros de telefono, CNIC/identificadores, direcciones, correos, IBAN, contrasenas, OTP, tarjetas, pasaportes o fechas de nacimiento) frente a texto no sensible. La motivacion practica es la proteccion de la privacidad en aplicaciones de mensajeria: avisar al usuario antes de que envie datos personales.
 
-El repositorio contiene pesos en formato safetensors con 177.854.978 parámetros, lo que sitúa al modelo en el rango de BERT-large (aproximadamente 340M en su versión original de 24 capas) o de una variante BERT-base ampliada; el tag `bert` y la arquitectura de tipo encoder confirman la familia. El tamaño del repo (0,7 GB) es coherente con pesos en fp32 de un modelo de ese orden. No se especifica la longitud de contexto, los idiomas, la licencia ni el conjunto de etiquetas de clasificación.
+El modelo parte de google-bert/bert-base-multilingual-cased, un transformer encoder-only de 177,8 millones de parametros, y se ajusta como clasificacion de secuencia binaria (etiqueta 0 = no sensible, etiqueta 1 = sensible). Esta orientado a mensajes cortos en urdu, ingles y roman urdu, con una longitud maxima de 128 tokens. El repositorio ocupa 1,0 GB y los pesos se distribuyen en safetensors.
 
-La relevancia práctica es limitada en el estado actual: sin model card, sin benchmarks y sin documentación del esquema de etiquetas, el modelo no es evaluable ni desplegable de forma fiable en producción. Su interés es principalmente como artefacto de ejemplo de fine-tuning de BERT para una tarea concreta (detección de privacidad), pendiente de documentación por parte del autor.
+Es relevante por su enfoque bilingue poco habitual (urdu/roman urdu junto a ingles) en una tarea de privacidad, y por su licencia Apache 2.0, que permite uso comercial. No obstante, se trata de un modelo pequeno, con un dataset en buena parte sintetico y sin metricas de evaluacion publicadas, por lo que debe considerarse un componente auxiliar y no un sistema completo de prevencion de fuga de datos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (encoder transformer bidireccional), según tag `bert` |
+| Arquitectura | Transformer encoder-only (BERT multilingue, base) |
 | Parametros totales | 177.854.978 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantización a int8/fp16 posible vía herramientas estándar) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Longitud de contexto | 128 tokens (maximo de entrenamiento; el texto mas largo se trunca) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en precision completa; no se documentan variantes GGUF/INT8) |
+| Idiomas soportados | Urdu (ur), ingles (en) y roman urdu (segun model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer encoder de la familia BERT, según el tag `bert` del repositorio y el pipeline `text-classification`. BERT, introducido por Google en 2018, emplea atención bidireccional sobre la secuencia completa y se preentrena con objetivos de masked language modeling y next sentence prediction; el modelo aquí publicado sería un fine-tuning de una checkpoint BERT sobre una tarea de clasificación binaria o multiclase relacionada con privacidad. El número de parámetros (177,8M) no coincide exactamente con BERT-base (110M) ni con BERT-large (340M), lo que sugiere una variante intermedia, una inicialización distinta o una cabeza de clasificación de mayor tamaño; no hay información que permita determinarlo.
+El modelo es un BERT base multilingue (encoder-only, 12 capas, atencion bidireccional, vocabulario multilingue con casing preservado) al que se le anade una cabeza de clasificacion de secuencia para dos clases. El ajuste fino se realizo con Hugging Face Transformers y PyTorch sobre una longitud maxima de 128 tokens, 3 epocas, learning rate 2e-5 y batch size 16, con una particion estratificada 80/10/10 (train/validacion/test).
 
-No se dispone de información sobre el corpus de entrenamiento, el número de tokens, la composición del dataset, el régimen de precisión (fp32, fp16, bf16), la presencia de RLHF/DPO (improbable en un encoder de clasificación) ni hiperparámetros. La model card no documenta ninguna innovación técnica (atención lineal, decodificación especulativa, destilación, etc.). El tag `arxiv:1910.09700` hace referencia al artículo de Lacoste et al. sobre el impacto ambiental del aprendizaje automático, citado en la plantilla estándar de model cards, no a un paper del propio modelo.
+Los datos de entrenamiento combinan tres fuentes: un corpus NER de urdu en formato CoNLL (una frase se etiqueta como sensible si contiene etiquetas de persona o localizacion, configurable mediante SENSITIVE_TAGS), un conjunto sintetico bilingue (urdu, ingles y roman urdu) generado por plantillas que cubren telefonos, CNIC, correo, direccion, cuenta bancaria/IBAN, contrasena, OTP, tarjeta, pasaporte y fecha de nacimiento, y datos propios del autor. Las plantillas sinteticas se reparten entre train, validacion y test. No se documenta el numero total de tokens de entrenamiento ni si hubo RLHF/DPO (no aplica en un clasificador de este tipo).
 
 ## Capacidades
 
-- Clasificación de texto: el pipeline declarado es `text-classification`, por lo que el modelo emite etiquetas y puntuaciones de probabilidad sobre una secuencia de entrada.
-- Detección de contenido relacionado con privacidad: el nombre del modelo sugiere esta función, pero el esquema de etiquetas no está documentado.
-- Embeddings de texto: al ser un encoder BERT, puede utilizarse para extraer representaciones vectoriales (tag `text-embeddings-inference`).
-- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que puede servirse mediante la infraestructura de Inference Endpoints de Hugging Face.
-- Tool calling / function calling: no disponible (no es una capacidad propia de un encoder de clasificación).
-- Razonamiento multi-paso y agentes: no disponible.
-- Capacidades multilingües: no disponibles; no se especifican idiomas.
-- Modo thinking, visión o audio: no disponible.
+- Clasificacion binaria de texto: distingue mensajes con informacion personal sensible de mensajes no sensibles.
+- Deteccion de categorias concretas de datos personales: numeros de telefono, CNIC/identificadores, correos, direcciones, cuentas bancarias/IBAN, contrasenas, OTP, tarjetas, pasaportes y fechas de nacimiento (segun la descripcion del dataset sintetico).
+- Cobertura multilingue limitada a urdu, ingles y roman urdu.
+- Funciona sobre mensajes cortos (hasta 128 tokens), idoneo para chats y formularios.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- No dispone de modo thinking ni de capacidades de vision o audio.
+- No es un modelo generativo: no produce texto, solo una etiqueta y su probabilidad.
 
 ## Casos de uso
 
-- Filtrado de PII en pipelines de datos: el modelo podría clasificar fragmentos de texto como contenedores o no de información personal identificable antes de indexarlos o almacenarlos, aunque el esquema de etiquetas debe verificarse empíricamente antes de usarlo.
-- Moderación de contenido en foros o comentarios: clasificación por lotes de mensajes para marcar posibles filtraciones de datos personales, aprovechando la eficiencia de un encoder BERT en CPU o GPU de gama baja.
-- Preprocesado en sistemas de atención al cliente: etiquetado previo de transcripciones o correos para detectar menciones de datos sensibles antes de que lleguen a un LLM generativo.
-- Anonimización asistida: uso como primer paso de un pipeline de redacción que decide qué segmentos requieren revisión humana o sustitución de entidades.
-- Investigación en privacidad y NLP: modelo de referencia para comparar estrategias de fine-tuning de BERT en tareas de detección de datos sensibles, siempre que se documente el dataset de evaluación.
-- Extracción de embeddings para búsqueda semántica: reutilización del encoder para generar vectores de documentos en un sistema de recuperación, con la advertencia de que no se ha validado la calidad de las representaciones.
-- Servicio ligero vía Inference Endpoints: despliegue como clasificador de baja latencia en la infraestructura gestionada de Hugging Face gracias al tag `endpoints_compatible`.
+- Aviso en tiempo real en apps de mensajeria: antes de enviar un mensaje, el clasificador puntua el texto y muestra una advertencia si detecta datos personales; su latencia baja y su tamano reducido permiten ejecutarlo en el dispositivo o en un servicio ligero.
+- Filtro previo en formularios y chats de soporte: interceptar campos donde el usuario pega un telefono, CNIC o IBAN antes de que llegue al backend, reduciendo la exposicion de datos en logs.
+- Moderacion y cumplimiento en centros de contacto: marcar conversaciones que contienen identificadores personales para su redaccion o anonimizacion antes del almacenamiento.
+- Deteccion de fugas en correos y tickets internos: pasada rapida sobre mensajes de empleados para localizar contrasenas, OTP o numeros de tarjeta enviados por error.
+- Investigacion en PLN multilingue: modelo de referencia para experimentos de clasificacion de privacidad en urdu y roman urdu, idiomas con pocos recursos en esta tarea.
+- Prototipado de sistemas DLP: como primera capa de un pipeline de prevencion de perdida de datos, combinado con reglas y modelos mayores para reducir falsos negativos.
+- Demo interactiva: la app Streamlit incluida permite probar el clasificador con ejemplos bilingues sin infraestructura adicional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una tabla de Accuracy, Precision, Recall y F1 con valores de plantilla (XX.XX) sin rellenar, por lo que no existen metricas verificables del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,7 GB en fp32 para los 177,8M de parámetros; en torno a 0,35 GB en fp16 y 0,18 GB en int8.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; tarjetas como RTX 3060, RTX 4090, A100 o H100 no aportan ventaja significativa por tamaño, solo por throughput en lotes grandes.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna e incluso en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: `transformers` con pipeline `text-classification`, Text Embeddings Inference (tag `text-embeddings-inference`), Inference Endpoints de Hugging Face; también es convertible a ONNX o cuantificable a int8 con herramientas estándar.
-- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: aproximadamente 0,7-1,0 GB en FP32 (177,9 M de parametros) y alrededor de 0,4 GB en FP16/INT8.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; T4, RTX 3060/4090, A100 o H100 son mas que suficientes y quedan sobredimensionadas.
+- Cabe en GPU de consumo y tambien en CPU para cargas moderadas; el cuello de botella sera la latencia, no la memoria.
+- Opciones de despliegue: transformers (PyTorch), Text Embeddings Inference (el tag text-embeddings-inference indica compatibilidad), endpoints compatibles de Hugging Face, y exportacion a ONNX para inferencia en CPU.
+- Latencia y throughput estimados: no disponibles; por el tamano del modelo se espera un throughput alto en GPU y aceptable en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Maryam033/bert-privacy-detector | 177,8M | no disponible | Clasificación de texto (privacidad) | no disponible | Hugging Face |
-| google-bert/bert-base-uncased | 110M | 512 tokens | Masked LM / base para fine-tuning | Apache 2.0 | Hugging Face |
-| google-bert/bert-large-uncased | 340M | 512 tokens | Masked LM / base para fine-tuning | Apache 2.0 | Hugging Face |
-| FacebookAI/roberta-base | 125M | 512 tokens | Masked LM / base para fine-tuning | MIT | Hugging Face |
+| Maryam033/bert-privacy-detector | 177,9 M | 128 tokens | Clasificacion de privacidad bilingue (ur/en) | Apache 2.0 | Hugging Face |
+| google-bert/bert-base-multilingual-cased | 177,9 M | 512 tokens | Modelo base multilingue (sin ajuste de privacidad) | Apache 2.0 | Hugging Face |
+| Modelos PII/NER genericos (p. ej. basados en spaCy o Presidio) | variable | variable | Deteccion de entidades personales | variable | variable |
 
-La comparación se limita a arquitectura y tamaño, ya que no hay datos de rendimiento del modelo analizado. Frente a los checkpoints oficiales de BERT, este modelo carece de documentación de licencia y de evaluación, lo que dificulta su adopción en comparación con alternativas consolidadas.
+La comparacion con alternativas especificas de deteccion de PII en urdu no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card autogenerada y sin contenido: no hay descripción de la tarea, del esquema de etiquetas ni del dominio de aplicación.
-- Sin benchmarks ni métricas de evaluación publicadas: imposible estimar precisión, recall o calibración.
-- Licencia no disponible: no se puede asumir uso comercial permitido; es necesario contactar con el autor.
-- Idiomas no especificados: no se puede garantizar el comportamiento en castellano ni en otros idiomas.
-- Riesgo de alucinación no aplicable en sentido generativo, pero sí riesgo de falsos positivos y falsos negativos en la clasificación sin datos de validación.
-- Sesgos desconocidos: al no documentarse el dataset de entrenamiento, no se pueden evaluar sesgos demográficos, de dominio o de anotación.
-- Contexto máximo no documentado: se desconoce si respeta el límite de 512 tokens típico de BERT o si se ha modificado.
-- Repositorio con 0 descargas y 0 likes: sin evidencia de uso comunitario ni validación externa.
-- Fecha de creación futura (2026-11-07) en los metadatos: posible inconsistencia que conviene verificar antes de confiar en el artefacto.
+- Las etiquetas derivadas de NER son un proxy debil de sensibilidad: pueden marcar como sensibles frases con nombres o lugares sin datos personales reales.
+- La parte sintetica del dataset es basada en plantillas, por lo que su puntuacion de test es optimista; el autor recomienda tomar como referencia el conjunto de test real.
+- Dataset limitado: puede no detectar formatos poco habituales de datos personales (variantes de numeros, identificadores regionales, ofuscaciones).
+- Entrenado para mensajes cortos; el texto se trunca a 128 tokens, de modo que datos personales situados mas alla de ese limite no se evaluan.
+- Cobertura linguistica restringida a urdu, ingles y roman urdu; el rendimiento en otros idiomas no esta documentado y se espera degradado.
+- No sustituye a un sistema completo de prevencion de perdida de datos (DLP); debe usarse como capa auxiliar.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si de falsos positivos y falsos negativos en la clasificacion.
+- No se documentan sesgos especificos; la naturaleza sintetica y de plantillas del dataset puede introducir sesgos de distribucion.
+- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion, pero el autor no ofrece garantias.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Maryam033/bert-privacy-detector
-- Perfil del autor: https://huggingface.co/Maryam033
-- Artículo de BERT (Wikipedia): https://en.wikipedia.org/wiki/BERT_(language_model)
-- Paper citado en la plantilla (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ambiental ML: https://mlco2.github.io/impact
+- Modelo base: https://huggingface.co/bert-base-multilingual-cased
+- Demo Streamlit: https://Privacy_Sensitive_Detection.app (enlace tal como figura en la model card; puede no ser valido)
+- Repositorio del proyecto (notebook, app y dataset): estructura descrita en la model card, sin URL publica disponible
+- Paper o publicacion tecnica: no disponible

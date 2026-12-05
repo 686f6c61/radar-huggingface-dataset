@@ -51,6 +51,19 @@
   "removal_pattern": null,
   "renamed_to": "SinhaSpeech/whisper-small-sinhala-run11",
   "renamed_at": "2026-11-11T04:14:04.406Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "sinhala-asr-data (stratified_v6, test)",
+      "metric": "WER (%)",
+      "value": 16.38
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "sinhala-asr-data (stratified_v6, test)",
+      "metric": "CER (%)",
+      "value": 4.43
+    }
+  ],
   "sources": []
 }

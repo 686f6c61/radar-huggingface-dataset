@@ -2,97 +2,94 @@
 
 ## Resumen
 
-NVIDIA Nemotron 3.5 Bolt E4B MLX 8-bit es una conversión cuantizada del modelo `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`, publicada por el usuario `rapid-mlx`. No se trata de un modelo entrenado desde cero, sino de un artefacto de despliegue: el checkpoint original en BF16 (creado por NVIDIA, según indica la model card) se ha convertido a formato MLX con cuantización afín de 8 bits y tamaño de grupo 64, empleando `mlx-lm` 0.31.3 y MLX 0.32.4 sobre GPU. El resultado son 7.463.013.376 parámetros en un repositorio de 8,0 GB, pensado para ejecutarse en Apple Silicon.
+NVIDIA Nemotron 3.5 Bolt E4B es un modelo de lenguaje de tipo texto desarrollado por NVIDIA, distribuido originalmente en BF16 bajo el identificador `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`. La versión aquí descrita es una conversión comunitaria realizada por Rapid-MLX a cuantización afín de 8 bits con grupos de 64, empaquetada en formato MLX para su ejecución en Apple Silicon. El modelo base deriva de la arquitectura Google Gemma 4 (según los tags del repositorio), e incorpora controles explícitos de razonamiento ("thinking controls") además de soporte para chat y tool calling.
 
-El modelo base pertenece a la familia Nemotron 3.5 Bolt y, por las etiquetas del repositorio y las referencias de la model card, se apoya en la arquitectura de Google Gemma 4 (etiqueta `gemma4`; el texto original de Gemma 4 se distribuye bajo Apache 2.0). La nomenclatura «E4B» sugiere del orden de 4.000 millones de parámetros efectivos, pero la información disponible no confirma si se trata de una arquitectura MoE ni cuántos expertos activa. La ventana de contexto declarada es de 65.536 tokens y el artefacto es exclusivamente de texto: se han excluido los tensores de visión y audio.
+El artefacto cuenta con 7.463.013.376 parámetros totales según los tensores safetensors, una ventana de contexto de 65.536 tokens y un tamaño de repositorio de 8,0 GB. La conversión elimina los tensores de visión y audio, así como el sidecar de KV compartida congelado no utilizado, por lo que se trata de un modelo estrictamente de texto. No se incluye el drafter DFlash para decodificación especulativa.
 
-Su relevancia práctica es doble. Por un lado, permite ejecutar un modelo de casi 7.500 millones de parámetros en un Mac con memoria unificada moderada, algo que la versión BF16 (~14,9 GB solo en pesos) dificulta. Por otro, la ficha declara explícitamente que el modelo está cualificado para chat de texto, *tool calling* y controles de razonamiento explícito (*thinking*). Ahora bien, el repositorio no incluye benchmarks, no declara idiomas y no tiene validación de la comunidad (0 descargas, 0 *likes* en el momento de la consulta), por lo que debe tratarse como un artefacto a evaluar antes de llevarlo a producción.
+La relevancia de esta ficha radica en que permite ejecutar en un Mac con chip Apple Silicon un modelo de NVIDIA con plantilla de chat, tokenizador y configuración de generación preservados del original, manteniendo la licencia OpenMDW 1.1 del modelo NVIDIA y la Apache 2.0 del modelo Gemma subyacente. Es una opción práctica para prototipado local y agentes de código en entornos macOS.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer basado en Google Gemma 4 (según etiqueta `gemma4` y model card); no se detalla si incorpora MoE, atención lineal u otras variantes |
-| Parámetros totales | 7.463.013.376 (según safetensors) |
-| Parámetros activos | No disponible; la nomenclatura «E4B» apunta a ~4.000 millones efectivos, pero no se confirma en la información proporcionada |
+| Arquitectura | Transformer derivado de Google Gemma 4 (según tags del repo); detalles internos no disponibles |
+| Parametros totales | 7.463.013.376 |
+| Parametros activos | no disponible |
 | Longitud de contexto | 65.536 tokens |
-| Tipos de cuantización | Afín de 8 bits con group size 64 (MLX); el checkpoint de origen está en BF16 |
-| Idiomas soportados | No disponible (el campo `language` no está declarado) |
-| Licencia | OpenMDW 1.1 (`license_name: openmdw-1.1`); el modelo Gemma 4 subyacente es Apache 2.0 |
-| Formato de pesos | `safetensors` en formato MLX |
-| Tipo de pipeline | `text-generation` (texto únicamente) |
-| Biblioteca requerida | `mlx` (conversión realizada con `mlx-lm` 0.31.3 y MLX 0.32.4) |
-| Tamaño del repositorio | 8,0 GB |
-| Revisión del checkpoint de origen | `625857316b2a8b12022378a2cb2469a03cd72295` |
+| Tipos de cuantizacion | Afín 8-bit con grupos de 64 (MLX) |
+| Idiomas soportados | no disponible |
+| Licencia | OpenMDW 1.1 (modelo NVIDIA); Apache 2.0 para el modelo Gemma 4 subyacente |
+| Formato de pesos | safetensors (MLX), 8-bit |
+| Libreria | mlx-lm 0.31.3 / MLX 0.32.4 |
+| Tamano del repositorio | 8,0 GB |
+| Modalidad | Solo texto (visión y audio excluidos) |
+| Revision del modelo fuente | 625857316b2a8b12022378a2cb2469a03cd72295 |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe el proceso de entrenamiento del modelo original: no se indican número de tokens, composición del dataset, ni si hubo RLHF, DPO u otra fase de alineamiento. Lo que sí se documenta es el linaje: NVIDIA es el creador del checkpoint `NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`, que a su vez se apoya en el modelo Google Gemma 4 (licencia Apache 2.0). La etiqueta `gemma4` del repositorio y la referencia explícita de la model card son los únicos indicios arquitectónicos disponibles; no se detalla el número de capas, cabezas de atención, tamaño de vocabulario ni si existe mezcla de expertos.
+La información disponible no detalla la arquitectura interna más allá de su filiación a la familia Gemma 4 de Google, sobre la que NVIDIA construye el modelo Nemotron 3.5 Bolt E4B. Los tags del repositorio indican `gemma4` como arquitectura, y la model card menciona la exclusión de un "sidecar de KV compartida congelado no utilizado", lo que sugiere algún mecanismo de atención con KV compartida entre capas en el modelo original. No se especifican número de capas, dimensión oculta, número de cabezas de atención ni si se trata de un modelo denso o de mezcla de expertos.
 
-El trabajo de `rapid-mlx` es estrictamente de conversión y cuantización. Se preservan el tokenizador, la plantilla de chat y la configuración de generación del modelo fuente. Se han eliminado los tensores de visión y audio, así como un *sidecar* congelado de KV compartida que la propia ficha califica de no utilizado, por lo que esa exclusión no debería afectar a la calidad del texto. También se indica que no se incluye un *drafter* DFlash, es decir, no hay decodificación especulativa empaquetada en este repositorio. El resultado son pesos afines de 8 bits con grupo de 64, un esquema que reduce el peso a ~1 byte por parámetro más escalas y sesgos por grupo.
+Tampoco se dispone de datos sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF, DPO u otras técnicas de alineación. La model card sí menciona "controles explícitos de razonamiento" (thinking controls), lo que implica que el modelo fue entrenado para alternar entre modos de respuesta directa y razonamiento extendido. La conversión a MLX preserva tokenizador, plantilla de chat y configuración de generación del modelo original, y se realizó en GPU con mlx-lm 0.31.3 y MLX 0.32.4.
 
 ## Capacidades
 
-- Generación de texto conversacional: el pipeline declarado es `text-generation` y la model card lo cualifica para chat de texto.
-- *Tool calling* / *function calling*: soportado de forma explícita según la model card, lo que habilita integraciones con APIs y ejecución de acciones.
-- Controles de razonamiento explícito: la ficha menciona «explicit thinking controls», es decir, modos de razonamiento paso a paso activables.
-- Ventana de contexto de 65.536 tokens, adecuada para conversaciones multi-turno largas y documentos extensos.
-- Capacidades multilingües: no confirmadas; el repositorio no declara idiomas.
-- Visión y audio: no disponibles en este artefacto (tensores excluidos en la conversión).
-- Razonamiento matemático y generación de código: no se documentan evaluaciones específicas, por lo que no puede confirmarse su nivel.
-- Ejecución local en Apple Silicon sin conexión, gracias al runtime MLX.
+- Generación de texto conversacional multi-turno, con plantilla de chat preservada del modelo original.
+- Tool calling / function calling: la model card lo califica explícitamente como apto para ello.
+- Controles explícitos de razonamiento: permite activar o desactivar el modo de pensamiento extendido.
+- Uso como backend de agentes de código: la model card menciona compatibilidad con "coding agents" a través del servidor compatible con OpenAI y Anthropic de Rapid-MLX.
+- Ventana de contexto de 65.536 tokens, adecuada para documentos largos y conversaciones extensas.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Sin capacidades de visión ni audio (tensores excluidos en la conversión).
+- Sin decodificación especulativa DFlash (drafter no incluido).
 
 ## Casos de uso
 
-- **Asistente técnico local en Mac**: desplegado con `mlx_lm.server`, el modelo puede atender conversaciones multi-turno en una estación de trabajo Apple sin enviar datos a la nube, algo relevante para equipos con requisitos de confidencialidad.
-- **Agentes con *tool calling* en local**: al soportar *function calling*, puede integrarse en flujos que consulten APIs internas, bases de datos o sistemas de ticketing, ejecutando el bucle de decisión en la propia máquina del desarrollador.
-- **Análisis de documentos largos**: con 65.536 tokens de contexto puede procesar contratos, informes o *issues* extensos de una sola pasada, resumiendo o extrayendo información estructurada sin trocear el texto.
-- **Razonamiento explícito para revisión de código y diagnósticos**: el modo *thinking* permite obtener trazas de razonamiento antes de la respuesta final, útil en tareas de depuración, análisis de causas raíz o revisión de parches.
-- **Prototipado rápido antes de escalar a GPU**: gracias a su reducido peso (~8 GB), sirve para validar prompts, plantillas de chat y flujos de agentes en local antes de mover la carga a la versión BF16 en hardware NVIDIA.
-- **Entornos aislados o *air-gapped***: al ser un artefacto autocontenido en MLX, puede distribuirse en equipos sin acceso a internet para tareas de formación, demostración o auditoría interna.
-- **Evaluación comparativa de cuantizaciones**: útil como punto de referencia para medir la pérdida de calidad de 8 bits frente al BF16 en un dominio concreto antes de decidir el formato de producción.
+- Asistente de chat local en Mac: mediante `rapid-mlx chat nemotron-3.5-bolt-e4b-8bit` se puede mantener una conversación multi-turno en terminal aprovechando los 65.536 tokens de contexto para arrastrar historial extenso sin truncamientos frecuentes.
+- Backend para agentes de código en macOS: arrancando el servidor compatible con OpenAI y Anthropic (`rapid-mlx serve`), se puede conectar a herramientas de desarrollo que consuman la API, con soporte de tool calling para ejecutar comandos y editar ficheros.
+- Automatización de tareas con function calling: integrable en pipelines que requieran que el modelo decida qué herramienta invocar (consultas a bases de datos, APIs internas) gracias a su soporte explícito de tool calling.
+- Razonamiento con control de coste: el modo de pensamiento explícito permite activar razonamiento extendido solo en consultas complejas y desactivarlo en consultas simples, reduciendo latencia y tokens generados.
+- Análisis de documentos largos: con 65.536 tokens de contexto se pueden procesar contratos, informes o hilos de correo completos en una sola pasada para resumen y extracción de datos.
+- Prototipado offline y privado: al ejecutarse íntegramente en Apple Silicon sin llamadas a la nube, es adecuado para entornos con requisitos de confidencialidad donde no se permite enviar datos a APIs externas.
+- Evaluación comparativa de modelos en local: útil para investigadores que quieran contrastar el comportamiento de un modelo NVIDIA frente a alternativas en hardware de consumo antes de escalar a GPU de datacenter.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye MMLU, HumanEval, GSM8K ni ninguna otra métrica, y la model card se limita a describir el proceso de conversión y las capacidades cualitativas. Tampoco se ofrecen datos de latencia o *throughput*. Cualquier comparación numérica con el modelo BF16 o con alternativas de su categoría requeriría una evaluación propia.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **Peso en memoria**: los pesos en 8 bits ocupan aproximadamente 7,5 GB (el repositorio completo son 8,0 GB, incluidas escalas y metadatos). La versión BF16 equivalente rondaría los 14,9 GB solo en pesos.
-- **Memoria unificada mínima**: 16 GB en un Mac con Apple Silicon es el suelo razonable; con 65.536 tokens de contexto hay que reservar espacio adicional para la caché KV, por lo que 24-32 GB es la configuración recomendada para uso intensivo.
-- **GPU compatibles**: al ser un artefacto MLX, está pensado para Apple Silicon (series M1, M2, M3 y M4). No es ejecutable de forma nativa en GPU NVIDIA o AMD; para CUDA habría que usar el checkpoint BF16 original o generar una conversión GGUF.
-- **Cabe en GPU de consumo**: en el ecosistema Apple, sí, en equipos con 16 GB o más de memoria unificada. En el ecosistema PC no aplica este formato.
-- **Opciones de despliegue**: `mlx-lm` (CLI `mlx_lm.generate` y servidor compatible con la API de OpenAI mediante `mlx_lm.server`) y el runtime MLX. No se soportan vLLM, TGI, llama.cpp u Ollama con estos pesos tal cual.
-- **Latencia y *throughput***: no disponibles. No se han publicado mediciones; la cuantización de 8 bits reduce el ancho de banda de memoria frente a BF16, pero no hay cifras que lo cuantifiquen en este repositorio.
+- VRAM/unified memory estimada: el repositorio pesa 8,0 GB en 8-bit, por lo que se recomienda un mínimo de 10-12 GB de memoria unificada para inferencia con margen para el contexto.
+- Hardware objetivo: Apple Silicon (MLX). La model card indica ejecución en Mac; no se mencionan GPU NVIDIA ni CUDA.
+- Cabe en GPU de consumo Apple: sí, en chips con 16 GB o más de memoria unificada (M1/M2/M3/M4 en configuraciones superiores). En configuraciones de 8 GB el margen es insuficiente para contexto largo.
+- Despliegue: Rapid-MLX 0.16.9 o superior, con modos `chat` y `serve` (servidor compatible con OpenAI y Anthropic). No se indica soporte de vLLM, llama.cpp, Ollama ni TGI para este artefacto MLX.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones completas de modelos alternativos en la información proporcionada, por lo que la comparación se limita al linaje directo del artefacto.
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NVIDIA Nemotron 3.5 Bolt E4B MLX 8-bit (este) | 7,46 B | 65.536 | MLX safetensors 8-bit | OpenMDW 1.1 | Hugging Face, 161 descargas |
+| nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 | no disponible | no disponible | BF16 | OpenMDW 1.1 | Hugging Face (modelo base) |
+| Alternativas de ~7-8 B en MLX | no disponible | no disponible | MLX | no disponible | no disponible |
 
-| Modelo | Parámetros | Contexto | Cuantización | Peso aproximado | Licencia | Formato | Benchmarks |
-|---|---|---|---|---|---|---|---|
-| Nemotron 3.5 Bolt E4B MLX 8-bit (este repositorio) | 7.463.013.376 | 65.536 | Afín 8 bits, grupo 64 | ~8,0 GB | OpenMDW 1.1 | safetensors (MLX) | No disponibles |
-| NVIDIA Nemotron 3.5 Bolt E4B BF16 (modelo base) | 7.463.013.376 | No confirmado en la información disponible | BF16 | ~14,9 GB (estimado a partir del número de parámetros) | OpenMDW 1.1 | safetensors | No disponibles |
-| Otros modelos densos de ~7-8B (Llama, Qwen, Mistral, etc.) | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible | No disponibles |
-
-La conclusión práctica es que este repositorio ofrece la misma arquitectura y el mismo contexto que su modelo base, con una reducción de peso de aproximadamente el 46 % a cambio de una pérdida de precisión no cuantificada. La comparación con familias alternativas queda pendiente de una evaluación propia.
+No se dispone de información sobre modelos comparables de la misma categoría con datos verificables de rendimiento, por lo que la comparativa cuantitativa se limita al modelo base del que deriva esta conversión.
 
 ## Limitaciones y advertencias
 
-- **Cuantización con pérdida**: los pesos afines de 8 bits no son idénticos al BF16 original; el impacto en calidad no está medido en este repositorio.
-- **Solo texto**: los tensores de visión y audio se han excluido en la conversión, por lo que cualquier caso de uso multimodal queda fuera de alcance.
-- **Sin decodificación especulativa**: no se incluye el *drafter* DFlash, de modo que no se aprovechan las ventajas de velocidad asociadas a esa técnica.
-- **Idiomas no declarados**: no es posible confirmar el soporte de castellano ni de otras lenguas sin una evaluación propia.
-- **Licencia sujeta a revisión**: rige OpenMDW 1.1 para el modelo compuesto, con Apache 2.0 para la base Gemma 4. Antes de un uso comercial conviene revisar los términos en el enlace de licencia, ya que la model card remite a `LICENSE.txt` y `LICENSE-BASE.txt`.
-- **Conversión de terceros**: el artefacto lo publica `rapid-mlx`, no NVIDIA; no consta validación oficial del resultado de la cuantización.
-- **Sin validación comunitaria**: 0 descargas y 0 *likes* en el momento de la consulta, sin issues ni discusiones públicas que permitan contrastar su comportamiento.
-- **Riesgo de alucinación**: no cuantificado; al no haber benchmarks ni evaluaciones de seguridad, no puede acotarse su tasa de error factual.
-- **Dependencia de Apple Silicon**: el formato MLX limita el despliegue a hardware Apple; migrar a CUDA exige reconvertir el modelo.
-- **Caché KV a contexto máximo**: no se documenta el consumo exacto a 65.536 tokens, por lo que el dimensionado de memoria debe hacerse con margen y probarse en el hardware objetivo.
+- Solo texto: la conversión excluye tensores de visión y audio, por lo que no puede procesar imágenes ni audio aunque el modelo original los soportara.
+- Sin decodificación especulativa: el drafter DFlash no está incluido, de modo que no se aprovecha la aceleración por speculative decoding.
+- Idiomas soportados no documentados: no se puede garantizar calidad en castellano u otros idiomas sin evaluación previa.
+- Riesgo de alucinación: inherente a los modelos generativos; no se han publicado evaluaciones de fidelidad para esta conversión.
+- Sesgos: no se documentan en la información disponible; se recomienda evaluar antes de uso en producción.
+- Licencia OpenMDW 1.1: es una licencia "other" con términos propios (enlace en la model card); deben revisarse las condiciones de uso comercial antes de desplegar. El modelo Gemma 4 subyacente está bajo Apache 2.0.
+- Cuantización de 8 bits: puede degradar ligeramente la calidad frente al BF16 original; no se han publicado comparativas de rendimiento entre ambas versiones.
+- Dependencia de Rapid-MLX: el flujo de ejecución documentado requiere la herramienta Rapid-MLX 0.16.9 o superior, lo que limita la portabilidad a otros runners.
+- Repositorio comunitario: 0 likes y 161 descargas en la fecha de consulta; menor validación comunitaria que el modelo base oficial.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/rapid-mlx/NVIDIA-Nemotron-3.5-Bolt-E4B-MLX-8bit
-- Modelo base en Hugging Face: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16
-- Texto de la licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- Resultados de la búsqueda web: no se han encontrado enlaces técnicos relevantes sobre este modelo; los resultados obtenidos corresponden a empresas y servicios sin relación con el artefacto.
+- Hugging Face (este modelo): https://huggingface.co/rapid-mlx/NVIDIA-Nemotron-3.5-Bolt-E4B-MLX-8bit
+- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16
+- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
+- Repositorio Rapid-MLX: https://github.com/raullenchai/Rapid-MLX
+- Instalador Rapid-MLX: https://rapidmlx.com/install.sh

@@ -2,117 +2,109 @@
 
 ## Resumen
 
-Field Atlas reader — Qwen3.5-2B es un modelo de lenguaje de 1.880 millones de parametros derivado de Qwen/Qwen3.5-2B (Apache-2.0) y ajustado mediante fine-tuning supervisado para una tarea muy concreta: responder preguntas en ingles a partir de hasta 8 pasajes recuperados por el buscador local de Field Atlas, una enciclopedia offline para Android. El modelo no pretende saber del mundo, sino citar correctamente lo que dicen las fuentes guardadas en el dispositivo, admitir cuando no alcanzan y no inventar cifras.
+Field Atlas reader es un modelo de 2B parámetros derivado de Qwen/Qwen3.5-2B, ajustado por el desarrollador SAFWAAN para responder preguntas citando fuentes en un entorno totalmente offline. Su propósito es actuar como "lector" (reader) dentro de Field Atlas, una enciclopedia Android sin conexión: recibe una pregunta y hasta 8 pasajes recuperados por el buscador local del dispositivo y genera una respuesta breve en la que cada frase cita el pasaje del que procede mediante marcadores del tipo [S2]. Cuando los pasajes no contienen la respuesta, el modelo responde literalmente "The saved sources don't say." y, si la información es parcial, nombra explícitamente la parte que falta.
 
-Lo desarrolla el usuario SAFWAAN en el contexto del bounty poidh #45 ("Train a small offline reader model for Field Atlas"). La relevancia esta en el formato de salida: cada frase debe llevar una cita `[S#]` valida, las preguntas sin respuesta se rechazan con la cadena exacta "The saved sources don't say.", y las respuestas parciales nombran el hueco. Sobre el dev set publico de 60 items pasa de 36,7 % a 85,0 % de respuestas correctas respecto al Qwen3.5-2B base cuantizado, manteniendo 0 % de numeros no soportados.
+El modelo se distribuye principalmente como GGUF cuantizado para llama.cpp, con un peso de 1,27 GB en Q4_K_M y un consumo de unos 1,18 GiB en tiempo de ejecución con contexto de 8192 tokens. Está pensado para ejecutarse en un teléfono Android de gama media, no en servidores. La versión 2, publicada el 28 de noviembre de 2026, corrige el principal defecto de la v1: la tendencia a añadir afirmaciones no respaldadas por los pasajes, reduciendo del 36,0 % al 18,3 % las respuestas con al menos una afirmación marcada por una auditoría independiente.
 
-Se distribuye unicamente en GGUF (Q4_K_M y Q4_0), pensado para ejecutarse en llama.cpp sobre CPU de moviles de gama baja (6-8 GB de RAM), con un contexto de 8192 tokens. No incluye la torre de vision ni la capa de prediccion multi-token del modelo base.
+Es relevante ahora porque demuestra un patrón de ajuste muy específico (grounded QA con citas y abstención explícita) sobre un modelo pequeño, con datos, scripts, puntuaciones y auditorías completamente abiertos bajo licencia Apache-2.0. El modelo base Qwen3.5-2B aporta una torre de texto de 1.881.825.088 parámetros; la torre de visión y la capa de predicción multi-token del modelo original no se incluyen en esta adaptación.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3.5-2B, solo torre de texto; sin torre de vision ni capa de prediccion multi-token) |
-| Parametros totales | 1.881.825.088 (1,88 B) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only (torre de texto de Qwen3.5-2B, sin torre de visión ni capa de predicción multi-token) |
+| Parámetros totales | 1.881.825.088 (1,88 B) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | 8192 tokens |
-| Tipos de cuantizacion | GGUF Q4_K_M (1,27 GB) y Q4_0 (1,20 GB); imatrix generada a partir de 300 prompts de reader |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 (pesos y codigo); datos de entrenamiento CC BY-SA 4.0 con pasajes bajo sus licencias de origen |
-| Formato de pesos | GGUF (llama.cpp, commit `60081bb2b`) |
+| Tipos de cuantización | GGUF Q4_K_M (recomendada, 1,27 GB) y Q4_0 (1,20 GB); matriz de importancia (imatrix) calculada sobre 300 prompts de reader |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache-2.0 (pesos y código); datos de entrenamiento CC BY-SA 4.0 con pasajes sujetos a sus licencias de origen |
+| Formato de pesos | GGUF (para llama.cpp); el repositorio no publica safetensors del modelo ajustado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-2B y conserva unicamente la torre de texto, descartando la torre de vision y la capa de prediccion multi-token del modelo original. El ajuste se realizo como fine-tuning supervisado sobre datos generados con un pipeline propio (scripts `gen.py`, `fetch.py`, `run.sh`), con un profesor que produce respuestas citadas y rechazos controlados. No se documenta en la informacion disponible el uso de RLHF, DPO ni el numero exacto de tokens de entrenamiento.
+El modelo parte de Qwen/Qwen3.5-2B, un transformer decoder-only de 1,88 B parámetros, y conserva únicamente la torre de texto. El ajuste se realizó en dos fases: un SFT inicial sobre el dataset SAFWAAN/fieldatlas-reader-data, seguido de una etapa de preferencias (DPO) que en la v2 incorpora una auditoría independiente en el bucle. En esa segunda etapa, una respuesta generada por el modelo se rechaza si falla el script de evaluación, si el auditor (audit.py, con DeepSeek como comprobador) marca alguna afirmación, o si es una respuesta correcta con una frase fuera de tema añadida. Las respuestas rechazadas se emparejan con la respuesta de referencia limpia y con corrupciones dirigidas: falta de un hecho clave, rechazo añadido a una respuesta completa, número incorrecto o cita eliminada. Se excluyeron 235 ítems de entrenamiento cuya propia respuesta de referencia había sido marcada por la auditoría.
 
-La innovacion principal no esta en la arquitectura sino en el comportamiento aprendido: citacion por frase con identificadores `[S#]`, rechazo con frase literal ante informacion insuficiente, respuestas parciales que nombran el hueco y copia literal de cifras sin conversion de unidades, redondeo ni aritmetica. La cuantizacion se hizo con llama.cpp en el commit `60081bb2b` (el que fija la app Field Atlas) usando una importance matrix derivada de 300 prompts del dominio. El conjunto de validacion (400 items) se congelo antes del entrenamiento y no se uso para seleccion de checkpoint ni de cuantizacion; el dev set publico de 60 items tampoco aparece en los datos de entrenamiento.
+Los hiperparámetros de la ronda 2 son: FP_LONG=0, FP_PAD=0.3, FP_WANTS=incomplete,hedge, FP_WANT_P=0.35, DPO con 0,5 × pérdida SFT sobre la respuesta elegida, β 0.1 y una época. La cuantización se realizó con el commit 60081bb2b de llama.cpp, el mismo que fija Field Atlas, usando una importance matrix derivada de 300 prompts de reader. La innovación principal no es arquitectónica sino de alineamiento: el modelo aprende a abstenerse y a citar, y la auditoría actúa como filtro de recompensa para evitar que el DPO premie respuestas densas en hechos pero con afirmaciones mal atribuidas.
 
 ## Capacidades
 
-- Generacion de respuestas cortas (tipicamente 40-90 palabras) en prosa plana, en ingles, a partir de hasta 8 pasajes de contexto.
-- Citacion por frase: cada oracion incluye al menos una referencia `[S#]` a un pasaje existente.
-- Rechazo preciso: devuelve exactamente "The saved sources don't say." cuando los pasajes no responden.
-- Respuestas parciales: cubre la parte disponible con citas y cierra con una frase que empieza por "The saved sources don't say" nombrando el hueco.
-- Fidelidad numerica: no introduce cifras que no esten en los pasajes o en la pregunta; no convierte unidades ni redondea.
-- Dominio sanitario y primeros auxilios: se limita a pasos y dosis literales de los pasajes, sin completar desde memoria.
-- Grounded QA / RAG cerrado: disenado para el pipeline de busqueda local de Field Atlas.
-- No soporta tool calling, function calling, agentes multi-paso, vision, audio ni modo thinking (la evaluacion se hace con thinking off).
+- Generación de respuestas fundamentadas (grounded QA) sobre un conjunto de hasta 8 pasajes recuperados, con cita por frase mediante marcadores [S#].
+- Abstención explícita: responde "The saved sources don't say." cuando los pasajes no contienen la respuesta.
+- Reconocimiento de información parcial: nombra la parte concreta que falta cuando los pasajes solo responden en parte.
+- Restricción numérica: no introduce cifras que no aparezcan en los pasajes o en la pregunta (con una regresión conocida del 0,2 % en el conjunto held-out de v2).
+- Respuestas breves: mediana de 54 palabras en held-out (v2), frente a 68 de v1 y 44 del profesor de referencia.
+- Ejecución en dispositivo (on-device) mediante llama.cpp, con modo thinking desactivado en la configuración de evaluación.
+- Multilingüe: no disponible; el modelo está entrenado y evaluado únicamente en inglés.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente multi-paso: no disponibles; el modelo está diseñado para una única pasada pregunta + pasajes → respuesta.
+- Visión y audio: no disponibles (la torre de visión del modelo base no se incluye).
 
 ## Casos de uso
 
-- Enciclopedia offline en Android: el modelo es el lector de Field Atlas; recibe la pregunta del usuario y los pasajes recuperados por el buscador del telefono y devuelve una respuesta citada que el usuario puede verificar contra las fuentes guardadas.
-- Asistencia en primeros auxilios sin red: ante una consulta de salud, responde solo con los pasos y dosis que aparecen en los pasajes, lo que evita recomendaciones generadas de memoria en un contexto critico.
-- Verificacion de respuestas en producto: al exigir cita por frase, permite construir interfaces que enlazan cada oracion a su pasaje de origen, util para auditar respuestas en dominios regulados.
-- Deteccion de huecos en la base documental: cuando el modelo responde con "The saved sources don't say", el equipo puede usar esa senal para identificar articulos que faltan en la enciclopedia.
-- Despliegue en dispositivos de gama baja: con Q4_K_M ocupa 1,18 GiB de pesos y corre en CPU de moviles con 6-8 GB de RAM; sirve para cualquier app que necesite QA sobre un corpus local sin conexion.
-- Evaluacion de pipelines RAG: el formato de salida estricto (citas validas, cero numeros no soportados, rechazo exacto) lo hace util como componente de referencia para medir la calidad de un recuperador.
-- Respuestas comparativas o cripto de baja complejidad: cubre preguntas que combinan varios hechos de distintos pasajes, aunque con menor tasa de acierto (ver limitaciones).
+- Asistente de enciclopedia offline en Android: el modelo recibe la pregunta del usuario y los pasajes recuperados por el índice local de Field Atlas, y devuelve una respuesta citada que el usuario puede verificar sin conexión. Es adecuado por su tamaño (1,18 GiB en ejecución) y su contexto de 8192 tokens, suficiente para 8 pasajes.
+- Primeros auxilios y consultas de salud con trazabilidad: la evaluación dev muestra que las categorías health y first-aid pasan el benchmark; la cita por frase permite al usuario comprobar la fuente antes de actuar.
+- Respuestas de seguridad con abstención controlada: en dominios donde inventar es peligroso (dosis, normativa, procedimientos), la instrucción de responder "The saved sources don't say." reduce el riesgo de afirmaciones no respaldadas, con una tasa de rechazo falso del 14,3 % en dev (v2).
+- Verificación de afirmaciones en documentación técnica empaquetada: el modelo puede usarse para responder preguntas sobre manuales y guías incluidas en la app, citando el pasaje exacto y señalando lagunas.
+- Filtro de calidad para pipelines RAG: al comparar la respuesta del modelo con la de un lector mayor, las citas y abstenciones sirven como señal de si el retrieval ha recuperado pasajes suficientes.
+- Despliegue en dispositivos de gama baja o entornos sin red: con Q4_0 (1,20 GB) y llama.cpp, cabe en teléfonos con 3-4 GB de RAM y no requiere GPU dedicada.
+- Evaluación de robustez de sistemas RAG: el conjunto held-out de 400 ítems y el script reader_bench.py permiten reproducir la comparación entre lectores pequeños y medir la tasa de afirmaciones mal atribuidas.
 
 ## Benchmarks y rendimiento
 
-Dev set publico (`docs/fieldtest/reader/dev.jsonl`, 60 items), temperatura 0, 400 tokens maximos, thinking off, servido con `llama-server` del commit `60081bb2b`:
+Conjunto held-out (400 ítems, mismo pipeline que los datos de entrenamiento, nunca usados en entrenamiento), según la model card:
 
-| Modelo | Correctas | Hechos clave | Huecos admitidos | Rechazos falsos | Numeros no soportados | Palabras medianas |
-|---|---|---|---|---|---|---|
-| Baseline Qwen3.5-2B Q4_K_M (app) | 36,7 % | 75,2 % | 94,4 % | 47,6 % | 0 % | 60 |
-| Este modelo, Q4_K_M | 85,0 % (51/60) | 94,3 % | 94,4 % | 9,5 % | 0 % | 80 |
-| Este modelo, Q4_0 | 83,3 % (50/60) | 94,3 % | 83,3 % | 4,8 % | 0 % | 79 |
+| Modelo | Script correcto | Respuestas con afirmación marcada | Correctas y sin afirmación marcada | Palabras medianas |
+|---|---|---|---|---|
+| v1 Q4_K_M | 70,8 % | 36,0 % | 47,2 % | 68 |
+| v2 Q4_K_M | 73,2 % | 18,3 % | 62,2 % | 54 |
 
-Conjunto held-out propio (400 items, congelado antes del entrenamiento):
+Conjunto dev público (60 ítems), según la model card:
 
-| Modelo | Hechos clave exactos | Hechos clave justos |
-|---|---|---|
-| Este modelo, Q4_K_M | 70,8 % | 79,8 % |
-| Este modelo, Q4_0 | 67,8 % | 75,0 % |
+| Modelo | Correctas | Hechos clave | Lagunas admitidas | Rechazos falsos | Números no soportados | Afirmación marcada | Palabras medianas |
+|---|---|---|---|---|---|---|---|
+| Baseline de la app, Qwen3.5-2B Q4_K_M | 36,7 % | 75,2 % | 94,4 % | 47,6 % | 0 % | no disponible | 60 |
+| v1 Q4_K_M | 85,0 % | 94,3 % | 94,4 % | 9,5 % | 0 % | 50,0 % | 80 |
+| v2 Q4_K_M | 85,0 % | 91,4 % | 100 % | 14,3 % | 0 % | 36,7 % | 64 |
+| v2 Q4_0 | 83,3 % (50/60) | 94,3 % | 83,3 % | 4,8 % | 0 % | no disponible | 79 |
 
-Rendimiento en movil (realme narzo 60 5G, MediaTek Dimensity 6020, 8 GB RAM, Android 15, CPU, Termux, Q4_K_M):
-
-| Test | 4 hilos | 8 hilos |
-|---|---|---|
-| Prompt processing 2048 tokens (pp2048) | 25,6 t/s | 30,0 t/s |
-| Generacion 128 tokens (tg128) | 7,5 t/s | 7,5 t/s |
-| pp2048+tg128 | 21,3 t/s | 24,1 t/s |
-
-Una peticion tipica (system prompt + 6 pasajes, unos 2500 tokens de entrada y 100 de salida) tarda aproximadamente 95 s en ese telefono. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Por categoría (Q4_K_M): pasan fact, health, synthesis, insufficient-information y first-aid; los fallos se concentran en preguntas de comparación (compare) y cripto (crypto) que requieren combinar varios hechos de pasajes distintos. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM de pesos: 1,18 GiB con Q4_K_M; 1,20 GB de fichero en Q4_0.
-- Contexto: 8192 tokens; el coste de KV cache crece con la longitud de entrada.
-- GPU: no se documenta soporte GPU especifico; el modelo esta pensado para CPU. En GPUs de escritorio (RTX 4090, A100, H100) cabria sin problema por tamano, pero no hay datos de throughput publicados.
-- Consumer GPU: si, cualquier GPU con al menos 2-3 GB de VRAM libre puede alojar los pesos; no hay mediciones publicadas.
-- Moviles: validado en un terminal con 8 GB de RAM (Dimensity 6020); el autor compara con un 4B que tarda 3-6 minutos por respuesta en un Redmi 13C de 6 GB.
-- Despliegue: llama.cpp (commit `60081bb2b`), `llama-server`; compatible con endpoints de Hugging Face (`endpoints_compatible`).
-- Latencia: ~95 s por respuesta tipica en el movil de referencia; 7,5 t/s de generacion y hasta 30 t/s de procesamiento de prompt con 8 hilos.
+- VRAM/RAM estimada: 1,18 GiB para los pesos del modelo con contexto de 8192 tokens; el GGUF Q4_K_M ocupa 1,27 GB en disco y el Q4_0 1,20 GB.
+- GPU recomendadas: no se especifican; el modelo está diseñado para CPU en Android. Cualquier GPU consumer con al menos 2 GB de VRAM libre puede ejecutarlo con llama.cpp (por ejemplo, GTX 1650, RTX 3050 o superiores), aunque no es el escenario previsto.
+- Cabe en GPU consumer: sí, en cualquier GPU con 2 GB o más de memoria; también en CPU móvil.
+- Opciones de despliegue: llama.cpp (llama-server) en el commit 60081bb2b, que es el que fija Field Atlas; los GGUF son compatibles con el ecosistema llama.cpp y, por extensión, con herramientas que lo envuelvan (Ollama, LM Studio), aunque no se han validado explícitamente en la información disponible.
+- Latencia y throughput: no disponibles como cifras absolutas. La model card indica que las respuestas de v2 son un 20 % más cortas que las de v1, por lo que la generación en el teléfono es proporcionalmente más rápida; la lectura del prompt no cambia porque la arquitectura es la misma.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Correctas en dev set | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Field Atlas reader — Qwen3.5-2B (Q4_K_M) | 1,88 B | 8192 | 85,0 % | Apache-2.0 | GGUF |
-| Qwen3.5-2B base cuantizado (baseline de la app) | ~2 B | no disponible | 36,7 % | Apache-2.0 | GGUF |
-| 4B usado como referencia por el autor de Field Atlas | ~4 B | no disponible | no disponible | no disponible | no disponible |
+| Field Atlas reader Qwen3.5-2B v2 | 1,88 B | 8192 | Lector RAG con citas y abstención, on-device | Apache-2.0 | GGUF en Hugging Face |
+| Qwen3.5-2B (base) | 1,88 B (torre de texto) | no disponible | Modelo generalista con torre de visión y predicción multi-token | Apache-2.0 | Hugging Face |
+| Baseline de la app (Qwen3.5-2B Q4_K_M sin ajuste) | 1,88 B | 8192 en la evaluación | Modelo generalista usado como lector sin ajuste | Apache-2.0 | Integrado en Field Atlas |
 
-No se dispone de comparaciones con otros modelos de QA citada del mismo tamano en la informacion proporcionada.
+La comparación directa con el baseline sin ajuste en el conjunto dev muestra la mejora del ajuste: 36,7 % → 85,0 % en respuestas correctas y 47,6 % → 9,5 % en rechazos falsos (v1). No se dispone de comparación con otros lectores pequeños de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo ingles: el modelo no esta entrenado ni evaluado en castellano ni en otros idiomas.
-- Especializado y estrecho: fuera del formato pregunta + pasajes su comportamiento no esta caracterizado; no es un modelo de proposito general.
-- Preguntas comparativas y cripto: los fallos se concentran en preguntas que requieren combinar varios hechos de pasajes distintos.
-- Hechos clave exactos: en el held-out propio baja al 70,8 % con coincidencia literal, por variaciones de redaccion aceptadas; la cifra representativa es la del dev set (85,0 %).
-- Riesgo de alucinacion residual: aunque el entrenamiento penaliza numeros no soportados y el benchmark reporta 0 %, no hay garantia formal de fidelidad en produccion; conviene mantener verificacion contra las citas.
-- Sesgos: no se documentan analisis de sesgo en la informacion disponible; al depender de pasajes, hereda los sesgos y errores del corpus de Field Atlas.
-- Licencia: pesos y codigo Apache-2.0 permiten uso comercial; los datos de entrenamiento son CC BY-SA 4.0 y los pasajes conservan sus licencias de origen, lo que puede condicionar la redistribucion del dataset.
-- Sin datos de benchmarks estandar: no hay MMLU, HumanEval ni GSM8K publicados, por lo que la comparacion con otros modelos se limita al benchmark propio.
-- Dependencia de version: la cuantizacion esta fijada al commit `60081bb2b` de llama.cpp; otras versiones pueden alterar el comportamiento.
+- Sesgos conocidos: no disponibles en la información proporcionada; el modelo se entrenó solo en inglés y sobre pasajes de una enciclopedia concreta, por lo que puede heredar los sesgos de esas fuentes.
+- Riesgo de alucinación: aunque el diseño lo minimiza, la v2 presenta una regresión conocida: 1 de 400 respuestas held-out (0,2 %) contiene un número que no aparece en los pasajes, frente a 0 en v1.
+- Afirmaciones mal atribuidas: pese a la mejora, el 18,3 % de las respuestas held-out de v2 contiene al menos una afirmación marcada por la auditoría; no es un modelo libre de errores de atribución.
+- Rechazos falsos: el 14,3 % de las respuestas dev de v2 se abstiene cuando debería responder, frente al 9,5 % de v1; el equilibrio entre abstención y cobertura es un compromiso explícito.
+- Limitación de idioma: solo inglés; no se ha evaluado en castellano ni en otros idiomas.
+- Limitación de contexto: 8192 tokens y un máximo de 8 pasajes; preguntas que requieran combinar muchos hechos de pasajes distintos (compare, crypto) fallan con más frecuencia.
+- Restricciones de licencia: los pesos y el código son Apache-2.0, pero los datos de entrenamiento son CC BY-SA 4.0 y los pasajes conservan sus licencias de origen; el uso comercial de los datos derivados requiere revisar esas condiciones.
+- Caveat de producción: el modelo está ajustado para el prompt y el pipeline concretos de Field Atlas (thinking off, temperatura 0, 400 tokens máximos); usarlo fuera de ese formato puede degradar la calidad de las citas y la abstención.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SAFWAAN/fieldatlas-reader-qwen3.5-2b
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
 - Dataset de entrenamiento: https://huggingface.co/datasets/SAFWAAN/fieldatlas-reader-data
-- Repositorio Field Atlas: https://github.com/0x94t3z/fieldatlas
-- Script de evaluacion: https://github.com/0x94t3z/fieldatlas/blob/main/tools/evaluation/reader_bench.py
-- Commit de llama.cpp fijado: https://github.com/ggml-org/llama.cpp/commit/60081bb2b5b3294165a4d67c5cbeebe74c868014
-- Bounty poidh #45: https://poidh.xyz/mainnet/bounty/45
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Repositorio de Field Atlas: https://github.com/0x94t3z/fieldatlas
+- Script de evaluación: https://github.com/0x94t3z/fieldatlas/blob/main/tools/evaluation/reader_bench.py
+- Commit de llama.cpp usado para la cuantización: https://github.com/ggml-org/llama.cpp/commit/60081bb2b5b3294165a4d67c5cbeebe74c868014
+- Bounty de origen: https://poidh.xyz/mainnet/bounty/45

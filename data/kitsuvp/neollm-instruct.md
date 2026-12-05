@@ -2,105 +2,97 @@
 
 ## Resumen
 
-NeoLLM-Instruct es un checkpoint experimental de ajuste supervisado (SFT) sobre NeoLLM, un modelo de lenguaje causal de 85,2 millones de parámetros desarrollado por KitsuVp. Se distribuye con licencia Apache 2.0 y está pensado exclusivamente para investigación sobre ajuste de instrucciones, evaluación de entrenamiento y estudio del comportamiento denominado "Copy-Paste". No es un modelo orientado a producción: el propio autor advierte que a menudo ignora restricciones exactas de salida y puede responder de forma incorrecta a instrucciones sencillas.
+NeoLLM-Instruct es un checkpoint experimental de ajuste fino supervisado (SFT) sobre NeoLLM, un modelo de lenguaje causal de 85,2 millones de parametros desarrollado por el autor independiente KitsuVp. El modelo esta disenado explicitamente para investigacion sobre ajuste por instrucciones, evaluacion de tecnicas de entrenamiento y estudio del comportamiento de copia (Copy-Paste). No es un modelo orientado a produccion: la propia model card advierte que a menudo ignora restricciones exactas de formato y puede dar respuestas incorrectas a instrucciones sencillas.
 
-La arquitectura es un transformer causal de 12 capas que combina ocho capas CKDA (una variante de atención lineal) con cuatro capas de atención completa, e incorpora componentes propietarios como una cabeza Copy-Paste, un generador de tokens Leviathan y los mecanismos MiLe, μ-loss, NITP, TWEO y MEAP durante el entrenamiento. El vocabulario del tokenizador tiene 64.402 entradas y los ejemplos de entrenamiento se limitan a 512 tokens, lo que acota severamente la ventana de contexto efectiva.
+La arquitectura combina 12 capas, de las cuales ocho son capas CKDA (un tipo de atencion lineal o híbrida) y cuatro son capas de atencion completa, e incorpora una cabeza Copy-Paste y un generador de tokens Leviathan. El tokenizador tiene un vocabulario de 64.402 entradas y el entrenamiento de esta ejecucion usa una longitud maxima de 512 tokens. Es un modelo bilingue ingles-espanol con licencia Apache 2.0.
 
-Su relevancia actual es acotada y de naturaleza metodológica: documenta con detalle inusual la procedencia de pesos (hashes SHA-256), el flujo de trabajo SFT y las métricas de validación, lo que lo convierte en un caso de estudio reproducible sobre ajuste fino bilingüe inglés-español en modelos de escala muy reducida. No compite con modelos instructivos de propósito general.
+Su relevancia actual es metodologica: documenta con detalle inusual un pipeline de SFT con multiples objetivos auxiliares (Copy-Paste, MiLe, mu-loss, NITP, TWEO y MEAP), incluyendo hashes SHA-256 de pesos, revisiones de codigo y pesos por objetivo. Resulta util para investigadores que quieran reproducir o analizar recetas de ajuste fino en modelos pequenos, no como asistente general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con 12 capas: 8 capas CKDA (atención lineal) y 4 capas de atención completa; cabeza Copy-Paste y generador de tokens Leviathan |
+| Arquitectura | Transformer causal con 12 capas (8 capas CKDA y 4 de atencion completa), cabeza Copy-Paste y generador de tokens Leviathan |
 | Parametros totales | 85.156.600 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (longitud máxima de los ejemplos de entrenamiento; no se documenta contexto nativo superior) |
-| Tipos de cuantizacion | No disponible (solo se documenta BF16 para inferencia y FP32 para pesos maestros en entrenamiento) |
-| Idiomas soportados | Inglés (en) y español (es) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens en entrenamiento (maximo de los ejemplos de esta ejecucion) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Ingles y espanol |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (requiere `trust_remote_code=True` y código de modelado NeoLLM personalizado) |
+| Formato de pesos | safetensors (libreria transformers, requiere `custom_code`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del checkpoint preentrenado KitsuVp/NeoLLM (revisión `b45fe836f22503ff06afa672727551d3a2824655`, SHA-256 de pesos `524338e2...a3561`). La arquitectura consta de 12 capas, de las cuales ocho son capas CKDA —una implementación de atención lineal con kernel FLA firmado cuando está disponible— y cuatro son capas de atención completa. Sobre esta base se añaden una cabeza Copy-Paste y un generador de tokens Leviathan. El tokenizador cuenta con 64.402 entradas y los ejemplos de entrenamiento usan un máximo de 512 tokens.
+El modelo parte de NeoLLM (revision `b45fe836f22503ff06afa672727551d3a2824655`) y emplea una arquitectura causal de 12 capas en la que ocho son capas CKDA y cuatro son capas de atencion completa. Incorpora una cabeza Copy-Paste que mezcla la distribucion sobre el vocabulario con una distribucion de puntero sobre tokens del contexto, y un generador de tokens Leviathan. El tokenizador tiene 64.402 entradas. El codigo del modelo requiere `trust_remote_code` por el tag `custom_code`.
 
-El entrenamiento se organizó en tres etapas. La primera fue una ejecución bilingüe de 5.500 pasos en Google Antigravity con un manifiesto de 93.892 ejemplos y recuentos de tokens de asistente aproximadamente equilibrados por idioma. La segunda ejecutó 800 pasos sin ruido de embeddings sobre un pool preparado de 35.800 ejemplos con prompts de habilidades reales y sintéticos. La etapa liberada añade 200 pasos desde ese checkpoint con actualización completa de parámetros, autocast BF16, pesos maestros en FP32, AdamW fusionado, learning rate máximo de 5e-6, microbatch de 4 y 2 pasos de acumulación. Los conjuntos de datos citados son HuggingFaceTB/smol-smoltalk, OysterCoreAI/SFT-General-Spanish-50K, BSC-LT/ALIA-2606-SFT y ejemplos en español de CohereLabs/aya_dataset.
+El entrenamiento se desarrollo en tres etapas encadenadas: una ejecucion experimental bilingue de 5.500 pasos en Google Antigravity con 93.892 ejemplos y recuentos de tokens de asistente aproximadamente equilibrados por idioma; una etapa de 800 pasos sin ruido de embeddings sobre un pool de 35.800 ejemplos con prompts de habilidades reales y sinteticos; y una etapa final liberada de 200 pasos sobre ese mismo pool, con actualizacion completa de parametros, autocast BF16, pesos maestros FP32, AdamW fusionado, learning rate pico de 5e-6, microbatch de 4 y 2 pasos de acumulacion. Los datasets publicos citados son Smol-smolTalk, SFT-General-Spanish-50K, ALIA-2606-SFT y ejemplos en espanol de Aya.
 
-En la etapa liberada estuvieron activos Copy-Paste, MiLe, μ-loss, NITP, TWEO y MEAP. Se restauraron tres tensores de proyector NITP ausentes desde el checkpoint preentrenado. La vista SFT limpia tuvo peso 0,75 y la vista independiente MEAP peso 0,25, con corrupción restringida a tokens de asistente elegibles a una tasa objetivo del 10%. Copy-Paste excluye cabeceras de chat y tokens estructurales como fuentes de copia, manteniendo la copia de contenido ordinario.
+En la etapa liberada se activaron simultaneamente Copy-Paste, MiLe, mu-loss (lambda 1e-4 sobre la fila media del vocabulario de `lm_head.weight`), NITP (proyeccion del estado final hacia la representacion superficial desplazada con perdida coseno), TWEO (penalizacion de outliers con tau 3, potencia 4 y peso 0,01) y MEAP. La perdida combino una vista limpia con peso 0,75 y una vista MEAP independiente con peso 0,25, con corrupcion restringida a tokens de asistente elegibles a una tasa objetivo del 10%. Copy-Paste excluye cabeceras de chat y tokens estructurales como fuentes de copia. Tres tensores de proyector NITP ausentes se restauraron desde el checkpoint preentrenado.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés y español, con plantilla de chat propia.
-- Seguimiento de instrucciones básicas, con fiabilidad limitada: el autor documenta incumplimiento frecuente de restricciones exactas de formato y salida.
-- Respuesta a preguntas simples y tareas de conocimiento acotadas por los datos de SFT.
-- Comportamiento Copy-Paste entrenado explícitamente, con exclusión de cabeceras y tokens estructurales como fuentes de copia.
-- Diagnóstico de inferencia mediante el ajuste "no-copy" (ablación sin copia) para comparar comportamiento.
-- No se documenta soporte de tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo thinking.
-- Capacidades multilingües limitadas a inglés y español; no se documentan otros idiomas.
+- Generacion de texto conversacional bilingue (ingles y espanol) en formato de chat con plantilla propia.
+- Respuesta a instrucciones simples dentro de la ventana de 512 tokens.
+- Comportamiento de copia controlada mediante la cabeza Copy-Paste, que puede usar tokens del prompt y del historial como fuentes.
+- Diagnostico de ajuste: permite comparar el modo con copia y sin copia como herramienta de evaluacion del entrenamiento.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Capacidades matematicas y de codigo: no documentadas y, segun la model card, poco fiables.
 
 ## Casos de uso
 
-- Investigación sobre ajuste de instrucciones a pequeña escala: replicar el pipeline SFT documentado (contrato de tokenización, máscara de tokens de respuesta, vistas limpia y MEAP) para estudiar cómo afectan las decisiones de enmascarado a la perplejidad por idioma.
-- Estudio del comportamiento Copy-Paste: analizar qué tipos de contenido copia el modelo y cómo las exclusiones de cabeceras de chat modifican la salida, usando la ablación no-copy como control.
-- Evaluación de atención lineal híbrida: comparar el rendimiento de las capas CKDA frente a las capas de atención completa en tareas de generación corta con contexto de hasta 512 tokens.
-- Docencia y experimentación con modelos de 85M parámetros: ejecutar el modelo en una GPU de consumo para ilustrar conceptos de tokenización, plantillas de chat y pérdida en tokens de asistente sin coste de infraestructura.
-- Reproducibilidad de checkpoints: validar la cadena de procedencia mediante los hashes SHA-256 publicados (pesos preentrenados, predecesor SFT y pesos liberados) en pipelines de verificación de artefactos.
-- Pruebas de conformidad de formato: usar la sonda de 20 prompts con decodificación greedy descrita por el autor para medir la tasa de terminación en EOS y el cumplimiento de respuestas exactas antes de plantear cualquier uso supervisado.
+- Investigacion sobre ajuste por instrucciones: el modelo sirve como banco de pruebas reproducible para estudiar como afectan objetivos auxiliares (MiLe, NITP, TWEO, MEAP) al comportamiento del asistente en un modelo de 85 M de parametros.
+- Estudio del comportamiento Copy-Paste: permite analizar cuando el modelo copia contenido del prompt frente a cuando genera desde el vocabulario, gracias a la cabeza de puntero y a la opcion de desactivar la copia en inferencia.
+- Evaluacion comparativa de recetas SFT: los hashes SHA-256 y las revisiones documentadas permiten reproducir exactamente el checkpoint y comparar etapas (predecesor Antigravity, cooldown de 800 pasos, etapa liberada de 200 pasos).
+- Experimentos academicos de bajo coste: con 85 M de parametros y un repo de 0,3 GB, se puede ajustar y evaluar en una unica GPU consumer, lo que facilita iterar sobre hipotesis de entrenamiento.
+- Pruebas de pipelines de entrenamiento en espanol e ingles: util para validar tokenizadores, plantillas de chat y enmascarado de etiquetas en flujos bilingues antes de escalar a modelos mayores.
+- Analisis de robustez y formato: sirve para medir la tasa de cumplimiento de restricciones de salida y EOS en un modelo pequeno, como diagnostico de tecnicas de SFT.
+- Docencia sobre entrenamiento de LLM: el desglose de objetivos y el diagrama de flujo SFT lo hacen adecuado para explicar en clase como se compone una perdida de ajuste fino.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor solo reporta métricas internas de validación:
-
-| Metrica | Antes (200 pasos finales) | Despues (200 pasos finales) |
-|---|---|---|
-| CE en tokens de asistente, inglés (32 conversaciones) | 2,3699 | 2,3686 |
-| CE en tokens de asistente, español (32 conversaciones) | 3,0963 | 3,1020 |
-| Sonda de respuesta exacta, 20 prompts, greedy: respuestas terminadas en EOS | No disponible | 18 de 20 |
-| Sonda de respuesta exacta, 20 prompts, greedy: coincidencias exactas | No disponible | 0 de 20 |
-| Ablación no-copy: respuestas terminadas en EOS | No disponible | 14 de 20 |
-| Ablación no-copy: coincidencias exactas | No disponible | 0 de 20 |
-
-El autor advierte que esta prueba mide cumplimiento de salidas restringidas y no establece calidad instructiva de propósito general.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en BF16 (85,2M parámetros ≈ 0,17 GB de pesos más caché de activaciones y contexto de 512 tokens); el repositorio completo ocupa 0,3 GB.
-- GPU recomendadas: cualquier GPU con soporte BF16; el autor validó el modelo en una RTX 5070 Ti bajo WSL con PyTorch 2.14.0+cu132 y Transformers 5.19.0.
-- Cabe holgadamente en GPU de consumo, incluidas RTX 3060, RTX 4060, RTX 4090 y GPUs integradas con suficiente memoria compartida.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` y `use_safetensors=True`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI, y el código de modelado personalizado (CKDA, Copy-Paste, Leviathan) hace improbable el soporte directo en esos motores sin portar el código.
-- Latencia y throughput: no disponibles. El ejemplo del autor usa `use_cache=False`, lo que penaliza la latencia en generación.
+- VRAM estimada para inferencia: en BF16, aproximadamente 0,2 GB para los pesos (85 M de parametros); en FP32, unos 0,35 GB. Con overhead de activaciones y contexto de 512 tokens, cabe holgadamente en menos de 1 GB.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; tambien funciona en CPU para pruebas.
+- Cabe en GPU consumer: si, en practicamente todas las GPU con al menos 2 GB de VRAM.
+- Opciones de despliegue: transformers con `trust_remote_code=True` es la via documentada; no se confirma soporte de vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|
-| NeoLLM-Instruct | 85,2M | 512 tokens | en, es | Apache 2.0 | Requiere código custom; orientado a investigación; sin benchmarks públicos |
-| SmolLM-135M-Instruct (HuggingFaceTB) | 135M | 2.048 tokens | en (principalmente) | Apache 2.0 | Mayor contexto y soporte estándar en transformers; usado como fuente de datos de este SFT |
-| Qwen2.5-0.5B-Instruct | 494M | 32.768 tokens | multilingüe | Apache 2.0 | Escala superior, contexto amplio y tool calling documentado |
-| TinyLlama-1.1B-Chat | 1,1B | 2.048 tokens | en (principalmente) | Apache 2.0 | Mayor capacidad, sin soporte nativo de español específico |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| NeoLLM-Instruct | 85,2 M | 512 tokens (entrenamiento) | Apache 2.0 | SFT experimental bilingue con objetivos auxiliares |
+| SmolLM-135M-Instruct (HuggingFaceTB) | 135 M | 2.048 tokens | Apache 2.0 | Asistente pequeno de proposito general |
+| Qwen2.5-0.5B-Instruct | 494 M | 32.768 tokens | Apache 2.0 | Asistente multilingue de proposito general |
+| TinyLlama-1.1B-Chat | 1,1 B | 2.048 tokens | Apache 2.0 | Chat de proposito general |
 
-La comparación es asimétrica: NeoLLM-Instruct es dos a trece veces menor que las alternativas y carece de benchmarks publicados, por lo que la elección entre ellos debe basarse en el objetivo de investigación y no en rendimiento medido.
+La comparacion es orientativa: NeoLLM-Instruct es entre 1,6 y 13 veces mas pequeno que las alternativas y su contexto de 512 tokens es mucho mas corto, por lo que no compite en calidad de asistente general sino en trazabilidad metodologica y coste de experimentacion. No se dispone de datos de benchmarks para comparar rendimiento de forma cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Modelo explícitamente experimental: el autor indica que a menudo ignora restricciones exactas de salida y puede dar respuestas incorrectas a instrucciones simples.
-- En la sonda de respuesta exacta con greedy, 0 de 20 respuestas coincidieron exactamente; algunas incluían identificadores correctos pero añadían texto extra.
-- La perplejidad en español (CE 3,1020) empeoró ligeramente durante los últimos 200 pasos, mientras la inglesa apenas mejoró (2,3699 → 2,3686).
-- Ventana de contexto efectiva de 512 tokens, insuficiente para conversaciones largas, documentos o razonamiento multi-paso.
-- Cobertura de tareas limitada y respuestas sintéticas en el pool de entrenamiento, lo que sesga las conclusiones sobre calidad instructiva.
-- Riesgo elevado de alucinación y de copia literal de contenido del prompt; el comportamiento Copy-Paste está entrenado de forma deliberada y solo se excluyen cabeceras y tokens estructurales.
-- Requiere `trust_remote_code=True` y código de modelado NeoLLM personalizado, con dependencia de la implementación CKDA FLA cuando está disponible; esto introduce riesgo de seguridad y de compatibilidad en producción.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de benchmarks y las advertencias del autor desaconsejan cualquier despliegue en producción.
-- No se documentan evaluaciones de sesgo; el entrenamiento bilingüe con datasets públicos mixtos implica sesgos no medidos.
+- Modelo explicitamente experimental y de investigacion; el autor advierte que a menudo ignora restricciones exactas de salida y puede responder de forma incorrecta a instrucciones simples.
+- Ventana de contexto muy limitada (512 tokens en entrenamiento), insuficiente para conversaciones largas o documentos.
+- Solo ingles y espanol; sin soporte documentado para otros idiomas.
+- Riesgo elevado de alucinacion y de respuestas incorrectas por su tamano reducido y su cobertura de tareas limitada (respuestas sinteticas y cobertura parcial en el pool de entrenamiento).
+- El comportamiento Copy-Paste puede producir salidas que reproducen literalmente fragmentos del prompt, con el consiguiente riesgo de fuga de contexto en entornos multiusuario si no se desactiva la copia.
+- Requiere `trust_remote_code=True` por el codigo personalizado del modelo, lo que implica ejecutar codigo del autor; conviene auditar la revision fijada.
+- Las recetas de entrenamiento son especificas de este piloto y no necesariamente extrapolables a modelos mayores.
+- Licencia Apache 2.0 permite uso comercial, pero la calidad y fiabilidad del modelo no lo hacen adecuado para produccion sin validacion exhaustiva.
+- Sesgos conocidos: no documentados en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/KitsuVp/NeoLLM-Instruct
-- Modelo base preentrenado: https://huggingface.co/KitsuVp/NeoLLM/tree/b45fe836f22503ff06afa672727551d3a2824655
-- Variante DPO: https://huggingface.co/KitsuVp/NeoLLM-Instruct-DPO
-- Cambios en el código del modelo (discusión): https://huggingface.co/KitsuVp/NeoLLM/discussions/3
-- Dataset HuggingFaceTB/smol-smoltalk: https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk
-- Dataset OysterCoreAI/SFT-General-Spanish-50K: https://huggingface.co/datasets/OysterCoreAI/SFT-General-Spanish-50K
-- Dataset BSC-LT/ALIA-2606-SFT: https://huggingface.co/datasets/BSC-LT/ALIA-2606-SFT
-- Dataset CohereLabs/aya_dataset: https://huggingface.co/datasets/CohereLabs/aya_dataset
+- Modelo base NeoLLM: https://huggingface.co/KitsuVp/NeoLLM
+- Revision del modelo base: https://huggingface.co/KitsuVp/NeoLLM/tree/b45fe836f22503ff06afa672727551d3a2824655
+- Checkpoint DPO relacionado: https://huggingface.co/KitsuVp/NeoLLM-Instruct-DPO
+- Discusion sobre cambios en el codigo del modelo: https://huggingface.co/KitsuVp/NeoLLM/discussions/3
+- Dataset Smol-smolTalk: https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk
+- Dataset SFT-General-Spanish-50K: https://huggingface.co/datasets/OysterCoreAI/SFT-General-Spanish-50K
+- Dataset ALIA-2606-SFT: https://huggingface.co/datasets/BSC-LT/ALIA-2606-SFT
+- Dataset Aya: https://huggingface.co/datasets/CohereLabs/aya_dataset

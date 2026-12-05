@@ -49,5 +49,31 @@
   "renamed_to": "experimentalmachines/LFM3-VL-2B-MobileAgent-Dev-FilledIntents-GGUF",
   "renamed_at": "2026-11-27T10:29:36.576Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "LFM3 Mobile Agent - a experimentalmachines Collection",
+      "url": "https://huggingface.co/collections/experimentalmachines/lfm3-mobile-agent",
+      "snippet": "Nov 23, 2026 · Small screenshot-only Android agents (LFM3-VL-2B and comparisons): models, phone GGUFs, training data."
+    },
+    {
+      "title": "LFM3-VL-2B-MobileAgent-v4.1-GGUF - Hugging Face",
+      "url": "https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent-v4.1-GGUF",
+      "snippet": "Nov 23, 2026 · Image-Text-to-Text model with 2B parameters. Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "lfm3-mobile-agent/docs/research at main - GitHub",
+      "url": "https://github.com/ExperimentalMachines/lfm3-mobile-agent/tree/main/docs/research",
+      "snippet": "Nov 23, 2026 · Literature reviews written during the project (multi-agent deep research). They record what was known and planned …"
+    },
+    {
+      "title": "LFM3-VL-2B - Liquid AI Docs",
+      "url": "https://docs.liquid.ai/lfm/models/lfm3-vl-2b",
+      "snippet": "Nov 18, 2026 · By default, LFM3-VL-2B samples video at 2 fps, with at least 4 and at most 768 frames per video. Both are …"
+    },
+    {
+      "title": "Releases · ExperimentalMachines/lfm3-mobile-agent · GitHub",
+      "url": "https://github.com/ExperimentalMachines/lfm3-mobile-agent/releases",
+      "snippet": "LFM3 Mobile Agent: post-training LiquidAI LFM3-VL-2B into a small, screenshot-only Android agent that runs on the phone. Training …"
+    }
+  ]
 }

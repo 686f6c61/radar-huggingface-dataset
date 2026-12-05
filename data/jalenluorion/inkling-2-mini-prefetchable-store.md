@@ -2,97 +2,87 @@
 
 ## Resumen
 
-Inkling-2-Mini-prefetchable-store es un reempaquetado del modelo thinkingmachines/Inkling-2-Mini (Apache-2.0, de Thinking Machines Lab, Inc.) realizado por el usuario jalenluorion. El objetivo es permitir la ejecución de un modelo de mezcla de expertos (MoE) de gran tamano en Macs y iPhones con menos memoria que la que el modelo requiere en su totalidad, manteniendo los 3.072 expertos enrutados como registros individuales en el SSD y cargandolos en una caché bloqueada a medida que las capas los necesitan.
+Inkling 2 Mini prefetchable store es un reempaquetado del modelo thinkingmachines/Inkling-2-Mini (Apache-2.0, de Thinking Machines Lab) realizado por el usuario jalenluorion para ejecutarlo en Macs e iPhones con menos memoria que la que requiere el modelo completo. La idea central es mantener los 3.072 expertos enrutados del modelo MoE como registros individuales en el SSD y leerlos a una caché bloqueada a medida que las capas los necesitan, dejando el resto de los pesos en memoria.
 
-La innovación principal es que el modelo se vuelve "prefetchable": pequenos routers entrenados nombran los expertos que un paso necesitara con dos pasos de antelación, y un router entre tokens nombra los primeros expertos del siguiente token, de modo que las lecturas desde el SSD comienzan mientras el modelo calcula otras cosas. Los pesos liberados están congelados y el router original del modelo sigue tomando todas las decisiones de enrutamiento.
+El reempaquetado anade enrutadores entrenados que nombran los expertos que necesitara un paso dos pasos antes, junto con un enrutador entre tokens que anticipa los primeros expertos del siguiente token, de modo que las lecturas del SSD arrancan mientras se computa. El motor de inferencia (dmeng, en C++) ofrece dos modos (exact y fast) y tres perfiles (mac, phone y phone-small) que se seleccionan automaticamente segun el dispositivo.
 
-El motor de inferencia es dmeng (C++), disponible en el repositorio github.com/jalenluorion/prefetchable-store, con dos modos (`exact` y `fast`) y tres perfiles (`mac`, `phone`, `phone-small`) que se seleccionan automáticamente según el dispositivo. El repositorio ocupa 28,7 GB y ha registrado 88 descargas desde su creación en noviembre de 2026. El modelo es exclusivamente de texto.
+La relevancia actual esta en que permite ejecutar un MoE de gran tamano en hardware de consumo Apple con memoria limitada, incluyendo telefonos de la clase de 6 GB, manteniendo los pesos congelados y dejando que el enrutador original del modelo tome todas las decisiones de enrutamiento. Es texto unicamente y no se dispone de datos publicados sobre arquitectura base, contexto o entrenamiento del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) con 3.072 expertos enrutados; transformer con routers lineales y router entre tokens |
-| Parametros totales | no disponible (el modelo base no publica el dato en la informacion proporcionada) |
-| Parametros activos | 8 expertos por paso (seleccionados por el router del modelo) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit affine con grupos de 64 (`resident_q8`); 4-bit affine calibrado con grupos de 64 (`resident_q4`); NVFP4 para capas de expertos; MXFP8 para capas de expertos |
-| Idiomas soportados | no disponible (el modelo es solo texto; no se especifican idiomas) |
+| Arquitectura | Mixture-of-experts (MoE) con 3.072 expertos enrutados; resto de detalles no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (phone-small reserva 4.096 posiciones) |
+| Tipos de cuantizacion | Pesos en memoria: 8-bit affine (grupos de 64) en mac/phone; 4-bit affine calibrado (grupos de 64) en phone-small; expertos en NVFP4 y MXFP8 (phone-small usa NVFP4 para las cuatro capas MXFP8) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (embeddings), binarios propietarios `.dmres1` y `.dmr1` (residentes y routers), stores NVFP4/MXFP8 por experto, `moved-store.json` como manifiesto |
+| Formato de pesos | safetensors (resident.safetensors, mtp.safetensors, store_nv4/); configuracion en moved-store.json |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 3.072 expertos enrutados, de los cuales el router del modelo selecciona 8 por paso. Este reempaquetado no modifica los pesos del modelo ni el router original: los pesos están congelados y el router propio del modelo sigue tomando cada decisión de enrutamiento. Lo que anade el autor son routers auxiliares entrenados (un router lineal `linear_k2` y un router entre tokens `xtok_s47_h512`) que predicen con antelación qué expertos se necesitaran, permitiendo que las lecturas desde el SSD se solapen con el cálculo.
+El modelo base es un MoE con 3.072 expertos enrutados. El reempaquetado conserva los pesos congelados y el enrutador original del modelo sigue tomando todas las decisiones de enrutamiento; no se reentrena el modelo, sino que se anaden enrutadores auxiliares (pequenos y entrenados) que predicen con dos pasos de antelacion que expertos necesitara un paso, mas un enrutador entre tokens que nombra los primeros expertos del siguiente token. Esto convierte al modelo en "prefetchable": las lecturas del SSD se solapan con el computo.
 
-Los perfiles `mac` y `phone` utilizan los bytes de expertos NVFP4 y MXFP8 de la release original sin cambios. El perfil `phone-small`, para telefonos con memoria limitada, usa copias NVFP4 de las cuatro capas MXFP8 y pesos en memoria de 4 bits calibrados. El motor tiene dos modos: `exact`, donde los tokens generados nunca dependen de la caché, los routers ni el timing, y `fast`, donde un experto seleccionado que no está en memoria se espera si su peso de enrutamiento supera 0,1 o si su lectura ya está en vuelo; en caso contrario se omite (sin sustituto ni renormalización). No se dispone de información sobre el número de tokens de entrenamiento ni la composición del dataset del modelo base.
+El motor dmeng implementa dos modos. En exact, el enrutador original elige 8 expertos por paso y el motor espera a todos, de modo que los tokens generados no dependen de la cache ni de los tiempos. En fast, el enrutador original sigue eligiendo, pero un experto no presente en memoria se lee y se espera si su peso de enrutamiento supera 0,15 o si su lectura ya esta en vuelo; en caso contrario se omite sin sustituto ni renormalizacion. Los perfiles mac y phone usan los bytes NVFP4 y MXFP8 del release sin modificar; phone-small usa copias NVFP4 de las cuatro capas MXFP8 y pesos en memoria de 4 bits. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto: el modelo es exclusivamente de texto; no soporta visión ni audio.
-- Razonamiento y generación de prosa: los benchmarks internos del autor miden coincidencia de la elección principal en posiciones de prosa (96,5-97,3% en modo `fast` frente a `exact`).
-- Texto de agente: el autor reporta coincidencia del 96,6-96,7% en posiciones de texto de agente en modo `fast`.
-- Enrutamiento de expertos controlado por el modelo: el router original decide cada paso; los routers auxiliares solo predicen para precargar.
-- Ejecución en dispositivos con memoria limitada: perfiles para macOS, iOS con al menos 5,0 GB disponibles y iOS de clase 6 GB.
-- Servidor compatible con OpenAI: `python/serve/dmserve.py` expone una API estilo OpenAI que funciona con OpenCode estándar.
-- Decodificación especulativa opcional: cabecera draft (`dmeng --draft head`) disponible solo como herramienta de línea de comandos, requiere los archivos opcionales `mtp.safetensors` y `resident.safetensors` del perfil `mac`.
+- Generacion de texto (el modelo es texto unicamente).
+- Razonamiento y codigo: el modo fast mantiene la eleccion top igual a exact en el 0,975 de las posiciones de codigo en Mac.
+- Enrutamiento MoE con prediccion anticipada de expertos mediante enrutadores auxiliares.
+- Ejecucion en Apple Silicon (macOS) y iOS con perfiles adaptados a la memoria disponible.
+- Servidor compatible con OpenAI (dmserve.py) para integracion con clientes como OpenCode.
+- Memoria extra en telefonos de 11 GB o mas: usa la cache de ficheros del sistema antes de leer el SSD.
+- No disponible: tool calling, function calling, agentes multi-paso, capacidades multilingues, vision, audio o modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Inferencia local de un MoE grande en MacBook: con el perfil `mac` y una caché de expertos dimensionada a partir de la memoria libre, el modelo se ejecuta en un M4 de 16 GB manteniendo los 3.072 expertos en SSD y cargando solo los 8 necesarios por paso. Adecuado para desarrolladores que quieren probar un MoE de gran tamano sin GPU dedicada.
-- Despliegue en iPhone de clase 6 GB: el perfil `phone-small` usa pesos en memoria de 4 bits y capas NVFP4 para ajustarse a telefonos con menos de 5,0 GB disponibles, con modo `fast` por defecto.
-- Servicio de API compatible con OpenAI: `dmserve.py` permite levantar un endpoint local que habla el protocolo de OpenAI, integrrable en herramientas como OpenCode sin adaptadores adicionales.
-- Generación de texto de agente en local: el modo `fast` mantiene una coincidencia del 96,6-96,7% en posiciones de texto de agente respecto a `exact`, lo que lo hace util para pipelines de agentes que toleran pequeñas desviaciones a cambio de velocidad.
-- Evaluación de estrategias de prefetching: el repositorio y el motor permiten comparar "on demand" (lectura de cada experto cuando su paso lo pide) frente a prefetch con nombres tempranos, util para investigación sobre gestión de memoria en MoE.
-- Prototipado de aplicaciones iOS con LLM: la app en `apps/ios` descarga automáticamente el conjunto `phone` o `phone-small` y ejecuta el modelo en el dispositivo, sin servidor externo.
-- Reproducibilidad de resultados: el modo `exact` garantiza que los tokens generados no dependen de la caché, los routers ni el timing, lo que permite obtener la misma salida en cada ejecución y máquina.
+- Inferencia local en Mac: el perfil mac (17,99 GB, 35 ficheros) permite ejecutar el modelo en un Mac con modo exact por defecto, usando 8-bit affine para los pesos en memoria y una cache de expertos dimensionada a la memoria libre.
+- Inferencia en iPhone: el perfil phone se activa con al menos 5,0 GB disponibles al abrir y usa modo fast por defecto, adecuado para asistentes de texto en el dispositivo.
+- Telefonos de 6 GB: el perfil phone-small (15,53 GB de descarga) usa pesos de 4 bits y expertos NVFP4 para ajustarse a un footprint de 2,96 GB, pensado para la clase de 6 GB.
+- Servidor compatible con OpenAI: dmserve.py expone el modelo en un puerto local para integrarlo en herramientas que hablan la API de OpenAI, como OpenCode.
+- Prototipado de tecnicas de prefetch de expertos: el codigo y los perfiles permiten experimentar con enrutadores de prediccion y politicas de cache en hardware de consumo.
+- Despliegue con memoria limitada: la cache de expertos se reduce 1 GB por comprobacion bajo presion de memoria y vuelve a crecer, lo que permite convivir con otras aplicaciones en el Mac.
 
 ## Benchmarks y rendimiento
 
-El autor reporta medidas de velocidad en un MacBook Pro M4 base con 16 GB, SSD interno, enchufado, 8 hilos, decodificación greedy y 400 tokens generados, con rango sobre dos ejecuciones. La tabla de tokens/s por tamano de caché de expertos queda incompleta en la información proporcionada (solo se incluye la columna "on demand" sin valores numéricos). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta medidas de calidad del modo fast frente a exact:
 
-| Metrica | Valor |
+| Medida | Resultado |
 |---|---|
-| Coincidencia de eleccion principal en prosa (modo `fast` vs `exact`, Mac) | 96,5-97,3% (cachés de 6-7,8 GB) |
-| Coincidencia de eleccion principal en texto de agente (modo `fast` vs `exact`, Mac) | 96,6-96,7% |
-| Tokens/s | no disponible (tabla incompleta en la informacion) |
-| Benchmarks estandar (MMLU, HumanEval, GSM8K) | no disponible |
+| Mac, prosa, top choice igual a exact | 0,985 de las posiciones (cache de 7,8 GB) |
+| Mac, codigo, top choice igual a exact | 0,975 de las posiciones (cache de 7,8 GB) |
+| iPhone 15 Plus, texto de agente, igual a exact del telefono | 570 de 600 posiciones |
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: el perfil `mac` reserva una caché de expertos cuyo techo es memoria física - 5,5 GB - otra memoria del proceso; se reduce 1 GB por comprobación bajo presión de memoria y vuelve a crecer. El perfil `phone` dimensiona la caché como disponible - pesos en memoria - router - 0,3 GB - 0,9 GB de margen, limitada a 0,6-8 GB.
-- GPU recomendadas: no disponible; el motor está orientado a Apple Silicon (macOS e iOS).
-- Cabe en GPU consumer: no aplica directamente; el objetivo son Macs e iPhones. Se ha medido en un MacBook Pro M4 base de 16 GB.
-- Opciones de despliegue: motor `dmeng` (C++), servidor `dmserve.py` compatible con OpenAI, app iOS en `apps/ios`.
-- Descarga por perfil: `mac` 17,99 GB (21,87 GB con archivos opcionales), `phone` 17,99 GB, `phone-small` 15,53 GB.
-- Latencia y throughput: no disponible (la tabla de tokens/s está incompleta en la información).
+- Descarga: 17,99 GB para mac y phone (21,87 GB con los ficheros opcionales); 15,53 GB para phone-small.
+- Mac: pesos en memoria 8-bit affine; cache de expertos bloqueada con techo = memoria fisica - 5,5 GB - otra memoria del proceso; 0,4 de las proyecciones y 0,6 de los expertos en GPU.
+- iPhone: requiere al menos 5,0 GB disponibles al abrir para el perfil phone; cache dimensionada como disponible - pesos en memoria - enrutador - 0,3 GB - 0,9 GB de margen, limitada a 0,6-8 GB.
+- iPhone de 6 GB: perfil phone-small con footprint objetivo de 2,96 GB y cache de 1,70 GB; reserva 4.096 posiciones de contexto.
+- Telefonos de 11 GB o mas: memoria extra activada por defecto, usando la cache de ficheros del sistema.
+- Despliegue: motor dmeng (C++) compilado con CMake, script python/fetch.py para descargar perfiles y dmserve.py como servidor compatible con OpenAI.
+- Hilos: los dos perfiles de telefono usan 8 hilos de lectura y computan el prompt solo en CPU.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Inkling-2-Mini-prefetchable-store | MoE con 3.072 expertos, 8 activos por paso | no disponible | Apache-2.0 | Hugging Face (28,7 GB), motor C++ y app iOS |
-| thinkingmachines/Inkling-2-Mini (base) | MoE con 3.072 expertos | no disponible | Apache-2.0 | Hugging Face |
-| Alternativas de mismo tamano | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información sobre modelos comparables de la misma categoría (MoE con expertos en SSD para Apple Silicon) en la información proporcionada.
+No disponible. La informacion proporcionada no incluye datos de parametros, contexto ni rendimiento de modelos comparables.
 
 ## Limitaciones y advertencias
 
-- Solo texto: no soporta visión, audio ni otras modalidades.
-- El modo `fast` omite expertos sin sustituto ni renormalización cuando su peso de enrutamiento es bajo y su lectura no está en vuelo, lo que introduce desviaciones respecto a `exact` (medidas en 96,5-97,3% de coincidencia en prosa y 96,6-96,7% en texto de agente en Mac; para `phone-small` no se detalla la calidad en la información).
-- La calidad del perfil `phone-small` no se cuantifica en la información disponible.
-- Dependencia del SSD: el rendimiento depende de la velocidad de lectura del almacenamiento; no se han publicado cifras de latencia o throughput completas.
-- La cabecera draft (`dmeng --draft head`) solo está disponible como herramienta de línea de comandos y requiere archivos opcionales del perfil `mac`.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación: no cuantificado en la información proporcionada.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base pertenece a Thinking Machines Lab, Inc. y se debe conservar el aviso de licencia (`license_link: LICENSE`).
-- El repositorio tiene solo 88 descargas y 0 likes, lo que indica una validación comunitaria muy limitada.
-- No se especifican los idiomas soportados ni la longitud de contexto del modelo base.
+- Modelo solo de texto; no hay soporte de vision, audio ni otras modalidades.
+- El modo fast puede omitir expertos cuyo peso de enrutamiento sea inferior a 0,15 y cuya lectura no este en vuelo, sin sustituto ni renormalizacion, lo que puede alterar la salida respecto a exact.
+- El modo exact en iPhone es opt-in y puede ser mas lento por esperar todas las lecturas.
+- El rendimiento depende del SSD y de la memoria libre; la cache se reduce bajo presion de memoria.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni datos de entrenamiento del modelo base.
+- Licencia Apache-2.0, que permite uso comercial, pero el reempaquetado depende de los terminos del modelo base thinkingmachines/Inkling-2-Mini.
+- El repositorio es un reempaquetado de terceros (jalenluorion), no una publicacion oficial de Thinking Machines Lab.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/jalenluorion/Inkling-2-Mini-prefetchable-store
+- Hugging Face: https://huggingface.co/jalenluorion/Inkling-2-Mini-prefetchable-store
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Motor de inferencia (C++): https://github.com/jalenluorion/prefetchable-store
-- App iOS: https://github.com/jalenluorion/prefetchable-store/tree/main/apps/ios
+- Motor de inferencia: https://github.com/jalenluorion/prefetchable-store

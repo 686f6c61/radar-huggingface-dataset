@@ -17,7 +17,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 168,
+  "downloads_30d": 170,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -47,14 +47,14 @@
       "snippet": "We provide a free-to-use, user-friendly software to run the DeepFaune model to classify camera-trap pictures or videos. The software …"
     },
     {
-      "title": "DeepFaune Documentation",
-      "url": "https://deepfaune.pages.math.cnrs.fr/software/",
-      "snippet": "DeepFaune is an initiative aiming at providing AI models to assist with the automatic classification of species in camera-trap images …"
-    },
-    {
       "title": "DeepFaune - CNRS Sciences informatiques",
       "url": "https://www.ins2i.cnrs.fr/fr/deepfaune",
       "snippet": "Sep 29, 2022 · A partir des données collectées par les pièges photographiques, l’équipe DeepFaune développe un logiciel sous la …"
+    },
+    {
+      "title": "DeepFaune Documentation",
+      "url": "https://deepfaune.pages.math.cnrs.fr/software/",
+      "snippet": "DeepFaune is an initiative aiming at providing AI models to assist with the automatic classification of species in camera-trap images …"
     },
     {
       "title": "DeepFaune : l’intelligence artificielle au service du suivi de la ...",

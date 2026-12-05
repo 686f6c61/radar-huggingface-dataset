@@ -2,88 +2,91 @@
 
 ## Resumen
 
-a11oy-r1 es un adaptador LoRA (rsLoRA) publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3.5-0.8B. Se trata de un ajuste fino orientado a un rol muy concreto que el autor denomina "organo de decision gobernada": el modelo puede emitir decisiones del tipo HOLD (retener) o BLOCK (bloquear), pero por diseno no puede ejecutar acciones. El entrenamiento se realizo con QLoRA sobre las proyecciones de atencion (q, k, v, o) y del MLP (gate, up, down), con rango 8 y alpha 16.
+Llamk'aq r1 (identificador de repositorio `SZLHOLDINGS/a11oy-r1`) es un adaptador PEFT LoRA entrenado sobre el modelo base `unsloth/Qwen3.5-0.8B`. Lo desarrolla SZLHOLDINGS y se publica bajo licencia Apache 2.0. El adaptador forma parte de la denominada "linea E" de la familia Llamk'aq y se presenta como "base de la linea de producto a11oy r1" con un recibo de evaluacion de tipo smoke test. El nombre de presentacion, Llamk'aq, proviene del quechua y significa "trabajador", en referencia al uso previsto como modelo orientado a tareas de agente.
 
-La relevancia de esta publicacion es limitada y muy especifica: no es un modelo generalista, sino un componente de un sistema mayor de gobernanza de decisiones. El repositorio tiene 0 GB de tamano declarado, 0 descargas y 0 likes en el momento de la consulta, y la model card advierte explicitamente que el modelo no esta desplegado y que la finalizacion del entrenamiento no equivale a aprobacion para produccion.
+El modelo hereda del base Qwen3.5-0.8B una arquitectura transformer de aproximadamente 0,8 mil millones de parametros, aunque la model card no detalla la longitud de contexto, los idiomas soportados ni la composicion exacta del dataset de entrenamiento. El adaptador se entrena sobre un conjunto de datos propietario de SZLHOLDINGS denominado `szl-1-doctrine-sft`, con 73 filas y 120 pasos de entrenamiento, lo que da como resultado una perdida de entrenamiento final de 0,9317. Se trata, por tanto, de un ajuste muy ligero y acotado, no de un modelo entrenado desde cero.
 
-Conviene subrayar que la informacion disponible es escasa: no hay pipeline declarado, no se listan idiomas soportados y no se publican resultados de benchmarks en la model card, solo una referencia a un smoke eval. El modelo hereda las caracteristicas del base Qwen3.5-0.8B, pero los datos concretos de arquitectura y contexto del base no se detallan en la informacion proporcionada.
+La relevancia de esta ficha es limitada pero ilustrativa: muestra el patron de publicacion de adaptadores LoRA pequenos sobre bases recientes de la familia Qwen, con trazabilidad mediante recibos de entrenamiento firmados y verificables. No obstante, la ausencia de benchmarks publicados, de especificaciones de contexto y de una evaluacion cuantitativa real limita seriamente su uso en produccion sin una validacion adicional por parte del integrador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (rsLoRA) sobre transformer Qwen/Qwen3.5-0.8B |
-| Parametros totales | No disponible (base de 0.8B; el adaptador anade un numero no especificado de parametros) |
+| Arquitectura | Transformer (heredada del base Qwen3.5-0.8B); adaptador PEFT LoRA |
+| Parametros totales | Aproximadamente 0,8 mil millones (modelo base); el adaptador anade un numero no especificado de parametros LoRA |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (entrenado con QLoRA; no se detallan formatos de inferencia) |
+| Tipos de cuantizacion | No disponible (el repositorio contiene safetensors del adaptador; no se publican versiones GGUF ni cuantizadas) |
 | Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (adaptador PEFT); el modelo base se distribuye por separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador rsLoRA de rango 8 y alpha 16 aplicado sobre las proyecciones q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj del modelo base Qwen/Qwen3.5-0.8B (revision 2fc06364715b967f1860aea9cf38778875588b17). El entrenamiento se realizo con QLoRA, es decir, cuantizando el base y entrenando el adaptador en precision reducida. La semilla utilizada fue 20260721.
+El modelo es un adaptador LoRA (PEFT) que se aplica sobre el modelo base `unsloth/Qwen3.5-0.8B`, un transformer de aproximadamente 0,8 mil millones de parametros de la familia Qwen3.5. El entrenamiento se realizo con la libreria Unsloth, segun se desprende del recibo `training_receipt.unsloth.json`, sobre el dataset `SZLHOLDINGS/szl-1-doctrine-sft` (revision `091bf9a5...`). El recibo registra 73 filas de entrenamiento, 120 pasos y una perdida final de 0,9317, con el modelo base fijado en la revision `2fc06364715b967f1860aea9cf38778875588b17`.
 
-El dataset combina SZLHOLDINGS/szl-1-doctrine-sft, turnos verticales gobernados y filas muestreadas de a11oy-code-sft-v1. El autor describe el resultado como un "chaski-mirror base class" con capacidad de emitir HOLD y BLOCK pero sin capacidad de ejecutar. Se incluye un recibo de entrenamiento (training_receipt.unsloth.json, esquema szl.training_receipt.v2) con perdida medida, y un smoke eval en evaluations/smoke-eval-r1.json. No se especifica el numero de tokens de entrenamiento ni la composicion detallada del dataset mas alla de las fuentes citadas.
+No se documenta la composicion del dataset, el numero de tokens vistos, ni si hubo fases de RLHF o DPO. Tampoco se especifican innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. La model card incluye un recibo de evaluacion de tipo smoke test (`smoke-eval-r1.json`) que, segun el propio autor, contiene "salidas medidas, sin puntuaciones declaradas", es decir, no aporta metricas de calidad. La trazabilidad se refuerza con manifiestos holograficos firmados (`holo-manifest-v1-1.json` y su firma), pero estos son artefactos de publicacion, no de evaluacion del modelo.
 
 ## Capacidades
 
-- Emision de decisiones de gobernanza del tipo HOLD (retener) y BLOCK (bloquear).
-- Razonamiento acotado al rol de "organo de decision gobernada"; no ejecuta acciones.
-- Ajuste fino sobre proyecciones de atencion y MLP, lo que permite adaptar el comportamiento del base sin reentrenarlo por completo.
-- Capacidades generales heredadas del base Qwen3.5-0.8B (no detalladas en la informacion proporcionada).
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el diseno restringe la ejecucion.
+- Generacion de texto conversacional, heredada del modelo base Qwen3.5-0.8B.
+- Razonamiento basico y respuesta a instrucciones, condicionado por el ajuste SFT sobre el dataset de doctrina de SZLHOLDINGS.
+- Soporte de tool calling y function calling: no disponible de forma explicita en la informacion proporcionada; depende de las capacidades del base.
+- Soporte de agentes y razonamiento multi-paso: el nombre Llamk'aq ("trabajador") sugiere orientacion a tareas de agente, pero no se documenta ninguna capacidad concreta.
 - Capacidades multilingues: no disponibles.
-- Capacidades especiales (thinking mode, vision, audio): no disponibles.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Capa de gobernanza en pipelines de decision automatizada: el modelo se situaria como un filtro previo que emite HOLD o BLOCK sobre acciones propuestas por otros componentes, impidiendo que se ejecuten sin revision. Es adecuado por su diseno explicito de no ejecucion.
-- Moderacion de acciones en sistemas multi-agente: integrado como arbitro que retiene o bloquea pasos de un agente antes de que lleguen a un ejecutor.
-- Auditoria de decisiones: generar una salida estructurada de retencion o bloqueo que sirva como registro en un flujo de compliance.
-- Prototipado de sistemas de "human-in-the-loop": el modelo marca casos que requieren revision humana mediante HOLD, reduciendo la carga de revision manual.
-- Investigacion sobre alineamiento y gobernanza: servir como banco de pruebas de un adaptador de bajo coste (0.8B) para estudiar comportamientos de retencion y bloqueo.
-- Filtro de seguridad en entornos de CI/CD: bloquear cambios o despliegues que no cumplan criterios definidos, con validacion posterior por el propietario.
+- Prototipado rapido de asistentes conversacionales: al ser un adaptador de 0,8 mil millones de parametros sobre Qwen3.5, puede desplegarse en una unica GPU de consumo para experimentar con respuestas ajustadas al estilo del dataset de doctrina de SZLHOLDINGS, antes de invertir en un modelo mayor.
+- Investigacion sobre ajuste fino eficiente: el adaptador sirve como ejemplo reproducible de entrenamiento LoRA con Unsloth sobre un base reciente, con recibos de entrenamiento verificables (73 filas, 120 pasos), util para estudiar el efecto de ajustes minimos.
+- Pruebas de integracion de pipelines PEFT: permite validar el flujo de carga de adaptadores con la libreria `peft` y transformers en entornos de CI antes de pasar a adaptadores mas grandes.
+- Evaluacion comparativa de bases pequenos: util para contrastar el comportamiento de Qwen3.5-0.8B con y sin ajuste en tareas de instruccion acotadas, siempre que el integrador aporte su propio conjunto de evaluacion.
+- Demostraciones educativas de trazabilidad de modelos: los recibos firmados y los manifiestos holograficos permiten ilustrar practicas de publicacion reproducible en cursos y talleres.
+- Despliegue en entornos con recursos muy limitados: al tratarse de un adaptador sobre un base de 0,8B, puede ejecutarse en CPU o en GPUs de gama baja para tareas de generacion de texto no criticas, como borradores o resumenes breves.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo referencia un smoke eval (evaluations/smoke-eval-r1.json) sin cifras reproducidas en el texto.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye un recibo de smoke test (`smoke-eval-r1.json`) que, segun el autor, contiene salidas medidas pero "sin puntuaciones declaradas", por lo que no aporta metricas comparables de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; al partir de un base de 0.8B, la inferencia en precision completa o cuantizada seria ligera, pero no se detallan formatos ni cifras.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: probable dado el tamano del base (0.8B), pero no confirmado en la informacion.
-- Opciones de despliegue: no disponible; el adaptador esta en safetensors y requeriria cargarse junto al base Qwen3.5-0.8B.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el modelo base de 0,8B en precision FP16 requiere aproximadamente 1,6 GB de VRAM; en cuantizacion de 8 bits, alrededor de 0,8 GB; en 4 bits, en torno a 0,4-0,5 GB. El adaptador LoRA anade una cantidad marginal.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente para el base en FP16; una RTX 3060, RTX 4060 o superior permite ejecutarlo con comodidad. Para lotes grandes o contexto largo, se recomienda una RTX 4090 o una A100, aunque el tamano del modelo no lo exige.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo moderna (GTX 1660, RTX 2060 en adelante) e incluso en CPU para inferencia lenta.
+- Opciones de despliegue: transformers con `peft` para cargar el adaptador; llama.cpp u Ollama requeririan convertir el modelo fusionado a GGUF, algo que no se distribuye en el repositorio; vLLM y TGI son viables tras fusionar el adaptador con el base.
+- Latencia y throughput estimados: no disponibles. Para un modelo de 0,8B en una GPU moderna se puede esperar un throughput alto (decenas o cientos de tokens por segundo), pero no se han publicado mediciones concretas para este adaptador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| a11oy-r1 | Adaptador sobre base 0.8B | No disponible | Apache-2.0 | Hugging Face (0 descargas) |
-| Qwen3.5-0.8B (base) | 0.8B | No disponible | No disponible | Hugging Face |
-| Alternativas de gobernanza/seguridad | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Llamk'aq r1 (SZLHOLDINGS/a11oy-r1) | ~0,8B (base) + LoRA | No disponible | Apache 2.0 | Hugging Face, adaptador PEFT | Sin benchmarks publicados; ajuste SFT de 73 filas |
+| Qwen3.5-0.8B (base) | ~0,8B | No disponible en la informacion | Apache 2.0 (segun el ecosistema Qwen) | Hugging Face | Modelo base sin ajuste; capacidades nativas del base |
+| Qwen2.5-0.5B | ~0,5B | 32 768 tokens (segun especificaciones habituales de la familia) | Apache 2.0 | Hugging Face | Alternativa mas pequena y ampliamente evaluada |
+| Llama 3.2 1B | ~1,2B | 131 072 tokens (segun especificaciones habituales) | Llama 3.2 Community License | Hugging Face | Mayor contexto y ecosistema de evaluacion mas maduro |
 
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+La comparacion con Qwen3.5-0.8B es la mas directa, ya que el adaptador se aplica sobre ese base. Frente a alternativas como Qwen2.5-0.5B o Llama 3.2 1B, el adaptador de SZLHOLDINGS carece de benchmarks publicados y de especificaciones de contexto, lo que dificulta una comparacion cuantitativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- El modelo no puede ejecutar acciones por diseno; solo emite HOLD o BLOCK. No debe usarse como ejecutor.
-- La model card advierte que la finalizacion del entrenamiento no equivale a aprobacion de despliegue y que el modelo no esta desplegado.
-- No se publican benchmarks sustantivos, solo un smoke eval; el rendimiento real no esta validado.
-- No se detallan idiomas soportados, sesgos conocidos ni riesgos de alucinacion especificos.
-- El repositorio declara 0 GB de tamano y 0 descargas, lo que sugiere una publicacion muy reciente o incompleta; verificar la integridad de los pesos antes de usarlos.
-- Licencia Apache-2.0 permite uso comercial, pero el autor impone una puerta de revision del propietario para el despliegue.
-- Al ser un adaptador, requiere cargar el base Qwen3.5-0.8B en la revision indicada para funcionar correctamente.
+- Ausencia total de benchmarks publicados: no hay metricas de calidad, razonamiento, codigo ni matematicas, por lo que no se puede evaluar su rendimiento frente al base sin pruebas propias.
+- Dataset de entrenamiento muy reducido (73 filas, 120 pasos): el ajuste es minimo y puede provocar sobreajuste al estilo del dataset de doctrina de SZLHOLDINGS, con riesgo de degradar capacidades generales del base.
+- Sesgos conocidos: no documentados; al heredar del base Qwen3.5-0.8B, arrastra los sesgos de ese modelo, pero no se han realizado evaluaciones de sesgo especificas.
+- Riesgo de alucinacion: inherente a los modelos de 0,8B y no mitigado de forma documentada; la falta de evaluacion agrava el riesgo en produccion.
+- Limitaciones de contexto e idioma: no se especifican la longitud de contexto ni los idiomas soportados; no se debe asumir soporte multilingue sin validacion.
+- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-0.8B tiene su propia licencia que el integrador debe verificar por separado.
+- Caveat de produccion: el autor declara el estado como "MEASURED" con recibos de entrenamiento firmados, pero el smoke test no aporta puntuaciones; no hay evidencia de calidad mas alla de la trazabilidad del proceso.
+- Nomenclatura confusa: el nombre de presentacion (Llamk'aq) difiere del identificador del repositorio (a11oy-r1), y la model card incluye referencias a una "linea E" y a un registro de nombres propuesto, lo que puede complicar la trazabilidad en inventarios.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SZLHOLDINGS/a11oy-r1
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Dataset citado: https://huggingface.co/datasets/SZLHOLDINGS/szl-1-doctrine-sft
-- Dataset citado: a11oy-code-sft-v1 (no se proporciona URL directa)
-- Recibo de entrenamiento: training_receipt.unsloth.json (referenciado en la model card, no enlazado)
-- Smoke eval: evaluations/smoke-eval-r1.json (referenciado en la model card, no enlazado)
+- Repositorio Hugging Face: https://huggingface.co/SZLHOLDINGS/a11oy-r1
+- Organizacion en Hugging Face: https://huggingface.co/SZLHOLDINGS
+- GitHub de la organizacion: https://github.com/szl-holdings
+- Modelo base: https://huggingface.co/unsloth/Qwen3.5-0.8B
+- Dataset de entrenamiento: https://huggingface.co/SZLHOLDINGS/szl-1-doctrine-sft
+- Recibo de entrenamiento (Unsloth): https://huggingface.co/SZLHOLDINGS/a11oy-r1/blob/main/training_receipt.unsloth.json
+- Recibo de entrenamiento (adaptador): https://huggingface.co/SZLHOLDINGS/a11oy-r1/blob/main/adapter-unsloth/training_receipt.json
+- Evaluacion smoke test: https://huggingface.co/SZLHOLDINGS/a11oy-r1/blob/main/evaluations/smoke-eval-r1.json
+- Manifiesto holografico: https://huggingface.co/SZLHOLDINGS/a11oy-r1/blob/main/holo/holo-manifest-v1-1.json

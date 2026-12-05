@@ -2,84 +2,92 @@
 
 ## Resumen
 
-Bitig-large-v1.0-ct2 es la versión convertida a CTranslate2 del modelo de reconocimiento automático del habla Bitig-large-v1.0, desarrollado por la organización turkish-sa-asr. Se trata de un modelo especializado en transcripción de audio en turco, construido sobre la arquitectura Whisper y empaquetado en formato CTranslate2 para su uso con la librería faster-whisper, lo que permite una inferencia significativamente más rápida y con menor consumo de memoria que la implementación original.
+Bitig Large 1.0 (CTranslate2) es la version convertida y cuantizada a CTranslate2 del modelo de reconocimiento automatico del habla Bitig Large 1.0, desarrollado por el colectivo turkish-sa-asr. Se trata de un fine-tuning de whisper-large-v3 orientado exclusivamente al turco, entrenado unicamente con datos con licencia comercial, lo que lo hace apto para productos de pago sin las restricciones derivadas de corpus con licencias no comerciales. Esta variante concreta existe para que faster-whisper pueda cargar el modelo por su nombre y ejecutarlo con pesos en float16.
 
-El modelo base cuenta con aproximadamente 2.000 millones de parámetros, lo que lo sitúa en la categoría de los modelos Whisper de gran tamaño (equivalente a Whisper large). Su propósito es ofrecer transcripción de alta calidad específicamente optimizada para el idioma turco, un dominio donde los modelos Whisper genéricos suelen presentar un rendimiento inferior al de los modelos ajustados para un idioma concreto.
+El modelo resuelve el problema de la transcripcion de audio en turco con calidad superior a whisper-large-v3 original: reduce el WER de 6,05 a 4,69 en FLEURS tr y de 7,90 a 6,09 en Common Voice 17 tr, manteniendo la arquitectura encoder-decoder transformer de Whisper. El repositorio ocupa 3,1 GB y esta publicado bajo licencia Apache-2.0 desde el 19 de noviembre de 2026.
 
-La relevancia de esta ficha radica en que el modelo se distribuye bajo acceso restringido (gated) y con una licencia de tipo "pre-release-evaluation", lo que implica que su uso está limitado a evaluación preliminar y no está pensado para producción sin una revisión de las condiciones por parte del usuario. El repositorio ocupa 3,1 GB y la fecha de creación indicada es noviembre de 2026.
+Es relevante ahora porque combina un rendimiento medido y superior al baseline en cuatro conjuntos de evaluacion turcos con un formato de despliegue optimizado (CTranslate2) que permite inferencia eficiente tanto en GPU como en CPU, y con una licencia permisiva que elimina la friccion legal habitual en el despliegue comercial de modelos ASR.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper (transformer encoder-decoder para ASR), convertido a CTranslate2 |
-| Parametros totales | ~2.000 millones (modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de Whisper, no confirmada en la informacion) |
-| Tipos de cuantizacion | no disponible (formato CTranslate2; el repo indica modelo base cuantizado) |
-| Idiomas soportados | Turco (tr) |
-| Licencia | pre-release-evaluation (acceso restringido / gated) |
-| Formato de pesos | CTranslate2 (repo de 3,1 GB) |
+| Arquitectura | Transformer encoder-decoder (Whisper large-v3) |
+| Parametros totales | no disponible (arquitectura whisper-large-v3, aproximadamente 1550 M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio de 30 s por segmento, propia de Whisper) |
+| Tipos de cuantizacion | float16 (incluido); int8 para CPU segun la model card |
+| Idiomas soportados | turco (tr) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | CTranslate2 (ct2) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Whisper, un transformer encoder-decoder diseñado para reconocimiento automático del habla que procesa audio en ventanas y genera texto de forma autorregresiva. La versión aquí descrita es una conversión a CTranslate2 del modelo original Bitig-large-v1.0, lo que implica que los pesos han sido transformados al formato optimizado de CTranslate2 para su ejecución con faster-whisper, manteniendo la arquitectura y los parámetros del modelo base.
+La arquitectura es la de whisper-large-v3: un transformer encoder-decoder con atencion completa, preprocesamiento log-Mel y decodificacion autoregresiva por segmentos de 30 segundos. El fine-tuning se realizo sobre whisper-large-v3 utilizando exclusivamente datos con licencia comercial, segun indica la model card principal. No se detalla en la informacion disponible el numero de tokens de audio, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; la model card remite a la ficha del modelo base para resultados, datos de entrenamiento, limitaciones y scripts de evaluacion.
 
-No se dispone en la información proporcionada de detalles sobre el volumen de datos de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de ajuste como RLHF o DPO. Tampoco se confirma si el entrenamiento se realizó mediante fine-tuning del modelo Whisper original sobre corpus en turco o mediante entrenamiento desde cero. La única información técnica confirmada es el tamaño de 2.000 millones de parámetros y la especialización en turco.
+La innovacion practica de esta variante no esta en la arquitectura sino en el empaquetado: la conversion a CTranslate2 con pesos float16 permite su uso directo con faster-whisper, con soporte de cuantizacion int8 para CPU y decodificacion con beam search (beam_size=5 en los ejemplos de evaluacion). Los pesos son identicos a la carpeta `ct2/` del repositorio principal.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en turco: transcripción de audio a texto.
-- Optimizado para el idioma turco, con presumible mejor rendimiento que los modelos Whisper multilingües genéricos en este idioma.
-- Ejecución eficiente mediante CTranslate2 y faster-whisper, con menor latencia y consumo de memoria que la implementación original.
-- No se confirma en la información disponible soporte de traducción de audio, detección de idioma, marcas de tiempo a nivel de palabra ni otras capacidades avanzadas de Whisper.
-- No se confirma soporte de tool calling, agentes ni razonamiento multi-paso (no aplicable a un modelo ASR).
-- Capacidades multilingües: limitadas al turco según los metadatos.
+- Transcripcion de voz a texto en turco con marcas de tiempo opcionales (la evaluacion se realizo con without_timestamps=True).
+- Decodificacion con beam search configurable (beam_size=5 en los resultados publicados).
+- Inferencia en GPU con compute_type float16 e inferencia en CPU con int8.
+- Integracion nativa con la libreria faster-whisper mediante carga por nombre de repositorio.
+- Procesamiento de audio por segmentos de 30 segundos, propio de la familia Whisper.
+- No se documentan capacidades de traduccion, tool calling, agentes, vision ni audio mas alla de la transcripcion.
 
 ## Casos de uso
 
-- Transcripción de reuniones y entrevistas en turco: el modelo puede convertir grabaciones de audio en texto para actas y documentación, aprovechando su especialización en el idioma.
-- Subtitulado automático de vídeo en turco: generación de subtítulos para contenido audiovisual turco, con la ventaja de velocidad que aporta el formato CTranslate2.
-- Atención al cliente y análisis de llamadas: transcripción de grabaciones de centros de contacto en turco para análisis de calidad y extracción de información.
-- Archivado y búsqueda de contenido en audio: conversión de archivos de audio turcos a texto indexable para sistemas de búsqueda internos.
-- Accesibilidad: generación de transcripciones para personas con discapacidad auditiva en contenido en turco.
-- Investigación lingüística: creación de corpus transcritos en turco para estudios de lingüística computacional.
-- Evaluación pre-producción: dado el carácter de licencia "pre-release-evaluation", su uso principal actual es la evaluación técnica antes de adoptar una versión estable.
+- Transcripcion de reuniones y actas corporativas en turco: el modelo puede procesar grabaciones por segmentos de 30 segundos con beam search y generar transcripciones con un WER medido de 6,09 en Common Voice 17 tr, adecuado para actas que luego se revisan.
+- Subtitulado de contenido audiovisual turco: la opcion de generar marcas de tiempo permite alinear subtitulos, y el WER de 10,16 en MediaSpeech tr lo hace viable para subtitulado asistido con revision humana.
+- Analisis de sesiones parlamentarias: el modelo fue evaluado especificamente en el conjunto Turkish parliament con un WER de 9,48, por lo que es adecuado para indexar y buscar intervenciones en grabaciones de debates.
+- Servicios de atencion al cliente con transcripcion de llamadas: la licencia Apache-2.0 y el entrenamiento solo con datos comercialmente licenciados permiten desplegar el modelo en productos de pago sin restricciones adicionales.
+- Despliegue en infraestructura sin GPU: la cuantizacion int8 para CPU permite ejecutar faster-whisper en servidores convencionales para transcripcion por lotes de bajo volumen.
+- Pipelines de datos para entrenamiento de modelos de lenguaje en turco: la transcripcion masiva de corpus de audio con un WER de 4,69 en FLEURS tr reduce el ruido en los datos generados.
+- Accesibilidad: generacion de transcripciones en tiempo casi real para personas con discapacidad auditiva en contenido hablado en turco, con la advertencia de marcar las salidas como generadas por maquina cuando procedan de Common Voice 27.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados de WER publicados en la model card, evaluados una vez con language="tr", beam_size=5 y without_timestamps=True:
+
+| Conjunto de evaluacion | Bitig Large 1.0 | whisper-large-v3 |
+|---|---|---|
+| FLEURS tr | 4,69 | 6,05 |
+| Common Voice 17 tr | 6,09 | 7,90 |
+| Turkish parliament | 9,48 | 9,59 |
+| MediaSpeech tr | 10,16 | 11,21 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no confirmada en la información disponible; para un modelo de ~2.000 millones de parámetros en formato CTranslate2 se requiere habitualmente una GPU con al menos 6-8 GB de VRAM, aunque la cifra exacta depende de la cuantización aplicada.
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño, cabría esperar compatibilidad con GPUs de consumo como RTX 3060/4090, pero no está confirmado.
-- Compatibilidad con GPU de consumo: probable por el tamaño del modelo, pero no confirmada.
-- Opciones de despliegue: faster-whisper (CTranslate2), y potencialmente otras herramientas que soporten CTranslate2.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: aproximadamente 3 GB en float16 para los pesos (repositorio de 3,1 GB); el consumo real depende del tamano de lote y de la longitud de audio.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM; A100 y H100 para alto throughput por lotes, RTX 4090 para inferencia de baja latencia.
+- Cabe en GPU de consumo: si, en tarjetas con 6 GB o mas (RTX 3060, RTX 4060 y superiores) con compute_type float16.
+- Opciones de despliegue: faster-whisper sobre CTranslate2 (soporte nativo de este repositorio), en GPU con float16 o en CPU con int8.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto de audio | Idiomas | Licencia | WER FLEURS tr |
 |---|---|---|---|---|---|
-| bitig-large-v1.0-ct2 | ~2.000 M | no disponible | Turco | pre-release-evaluation (gated) | CTranslate2 |
-| Whisper large-v3 (OpenAI) | ~1.550 M | ventana de audio estándar | Multilingüe | MIT | safetensors, CTranslate2, GGUF |
-| Whisper large-v2 (OpenAI) | ~1.550 M | ventana de audio estándar | Multilingüe | MIT | safetensors, CTranslate2, GGUF |
+| Bitig Large 1.0 ct2 | whisper-large-v3 (~1550 M) | segmentos de 30 s | turco | Apache-2.0 | 4,69 |
+| whisper-large-v3 | ~1550 M | segmentos de 30 s | multilingue | MIT (upstream) | 6,05 |
+| whisper-large-v3-turbo | no disponible | segmentos de 30 s | multilingue | MIT (upstream) | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre bitig-large-v1.0-ct2 y los modelos Whisper de OpenAI en la información proporcionada.
+La comparativa se limita al baseline incluido en la propia evaluacion; no se dispone de resultados de otros modelos ASR especificos para turco en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia "pre-release-evaluation": el uso comercial puede estar restringido; es necesario revisar las condiciones en Hugging Face antes de cualquier despliegue en producción.
-- Acceso restringido (gated): requiere aceptar las condiciones en Hugging Face para descargar el modelo.
-- Especializado únicamente en turco: no es adecuado para otros idiomas.
-- No se dispone de información sobre sesgos, tasas de alucinación ni robustez ante acentos o ruido de fondo.
-- No se confirman detalles de cuantización ni de la ventana de audio máxima soportada.
-- Al ser una conversión a CTranslate2, el comportamiento puede diferir ligeramente del modelo original en safetensors.
-- Fecha de creación futura (2026) en los metadatos: verificar la vigencia y estabilidad del repositorio antes de adoptarlo.
+- El modelo solo soporta turco; no debe esperarse calidad en otros idiomas.
+- Riesgo de alucinacion en audio con ruido, silencios largos o habla solapada, comportamiento comun en la familia Whisper.
+- No se documentan sesgos especificos, pero al entrenarse solo con datos comercialmente licenciados la distribucion puede no representar todos los registros y dialectos del turco.
+- La licencia Apache-2.0 permite uso comercial, pero los terminos de Common Voice 27 exigen marcar las transcripciones generadas con sus datos como producidas por maquina.
+- El acceso al repositorio requiere autenticacion con una cuenta autorizada (`huggingface-cli login`).
+- La evaluacion se realizo con una unica configuracion de decodificacion; el rendimiento puede variar con otros ajustes de beam search o con marcas de tiempo activadas.
+- No se dispone de datos sobre latencia, throughput ni consumo energetico en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/turkish-sa-asr/bitig-large-v1.0-ct2
+- Repositorio Hugging Face: https://huggingface.co/turkish-sa-asr/bitig-large-v1.0-ct2
 - Modelo base: https://huggingface.co/turkish-sa-asr/bitig-large-v1.0
-- Organización: https://huggingface.co/turkish-sa-asr
+- Libreria faster-whisper: no disponible en la informacion proporcionada
+- CTranslate2: no disponible en la informacion proporcionada

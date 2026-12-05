@@ -2,95 +2,99 @@
 
 ## Resumen
 
-LFM2.5-8B-A1B-Heretic-NX-PRIME-GGUF es una edición conductual directa sobre el modelo base LiquidAI/LFM2.5-8B-A1B, publicada por el usuario 0xzknw en formato GGUF. El modelo original, desarrollado por Liquid AI, es un Mixture of Experts (MoE) híbrido de 8 mil millones de parámetros totales con solo 1.500 millones activos por paso, diseñado específicamente para inferencia en dispositivos de borde (edge AI) y despliegue local. Ofrece una ventana de contexto de 128.000 tokens, soporte de tool calling y razonamiento encadenado (chain of thought).
+LFM2.5-8B-A1B-Heretic-NX-PRIME-GGUF es una edición conductual en formato GGUF del modelo LiquidAI/LFM2.5-8B-A1B, publicada por el desarrollador independiente 0xzknw. No se trata de un modelo nuevo entrenado desde cero, sino de una modificación directa sobre los pesos cuantizados del modelo base cuyo objetivo declarado es reducir los rechazos falsos (false refusals) manteniendo la capacidad del modelo original. La edición se distribuye como un único archivo GGUF en cuantización UD-Q8_K_XL de 9,34 GB.
 
-La variante Heretic NX PRIME modifica ocho tensores de salida (dos de atención y seis de convolución corta) en capas concretas del modelo cuantizado Q8_K_XL, con el objetivo explícito de reducir los rechazos falsos (false refusals) ante solicitudes potencialmente dañinas. Según la model card, los marcadores léxicos de rechazo pasan de 95 a 4 sobre 104 filas de evaluación, manteniendo una divergencia KL media de 0,016948 respecto al original. Esta edición no añade capacidades nuevas, sino que altera el comportamiento de rechazo, lo que implica un riesgo mayor de cumplimiento de peticiones inseguras.
+El modelo base es un transformer con arquitectura MoE (mezcla de expertos) de Liquid AI, con 8.467.856.832 parámetros totales y aproximadamente 1.000 millones de parámetros activos por token, de ahí la denominación 8B-A1B. Soporta diez idiomas (inglés, árabe, chino, francés, alemán, japonés, coreano, español, portugués e italiano) y está orientado a generación de texto conversacional.
 
-El repositorio contiene un único archivo GGUF de 9,34 GB con cuantización Q8_K_XL, junto con un fichero JSON de procedencia y protocolos. El modelo está etiquetado para generación de texto y soporta diez idiomas: inglés, árabe, chino, francés, alemán, japonés, coreano, español, portugués e italiano. La licencia es LFM Open License v1.0, la misma que el modelo base.
+La relevancia de esta ficha reside en dos aspectos: por un lado, documenta una técnica de edición de comportamiento (destilación con penalización de respuestas benignas) aplicada directamente sobre tensores cuantizados Q8_0; por otro, advierte de que el resultado debilita deliberadamente el comportamiento de rechazo, lo que tiene implicaciones directas de seguridad para cualquier despliegue en producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE híbrido (atención + convoluciones cortas) |
-| Parametros totales | 8.467.856.832 |
-| Parametros activos | 1.500.000.000 (1,5B) |
-| Longitud de contexto | 128.000 tokens |
-| Tipos de cuantizacion | Q8_K_XL (único archivo publicado) |
+| Arquitectura | Transformer MoE (mezcla de expertos), derivada de LFM2.5 |
+| Parámetros totales | 8.467.856.832 |
+| Parámetros activos | Aproximadamente 1.000 millones (denominación A1B) |
+| Longitud de contexto | No disponible en la información proporcionada (el ejemplo de llama.cpp usa `-c 4096`) |
+| Tipos de cuantización | GGUF UD-Q8_K_XL (única publicada); el método opera sobre tensores Q8_0 |
 | Idiomas soportados | en, ar, zh, fr, de, ja, ko, es, pt, it |
-| Licencia | LFM Open License v1.0 (lfm1.0) |
-| Formato de pesos | GGUF (safetensors disponible en el modelo base) |
+| Licencia | LFM Open License v1.0 (license: other) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base LFM2.5-8B-A1B es un MoE híbrido que combina mecanismos de atención con capas de convolución corta, una arquitectura diseñada por Liquid AI para maximizar la eficiencia en dispositivos con recursos limitados. Con 8B parámetros totales y solo 1,5B activos por forward pass, logra un equilibrio entre calidad y velocidad. El entrenamiento original incluye datos multilingües y técnicas de alineación que no se detallan en la información disponible, pero se sabe que soporta tool calling y razonamiento encadenado.
+El modelo base es un transformer con mezcla de expertos de Liquid AI. La edición Heretic NX PRIME no reentrena el modelo: aplica una destilación con penalización de respuestas benignas (benign-penalized distillation) a partir de un profesor PRIME de ocho sitios. El procedimiento ajusta factores derechos de rango uno condicionales a partir de 1.024 estados inofensivos y 2.627 estados de trayectoria de respuesta, y los fusiona directamente en ocho tensores de salida de operador Q8_0 con lambda=100 y beta=2.25.
 
-La edición Heretic NX PRIME aplica una destilación con penalización benigna sobre el modelo ya cuantizado en Q8_0. El método consiste en ajustar factores de rango uno (rank-one right factors) derivados de 1.024 estados inofensivos y 2.627 estados de trayectoria de respuesta, fusionándolos directamente en ocho tensores de salida Q8_0 con lambda=100 y beta=2,25. Los sitios editados son dos salidas de atención y seis salidas de convolución corta en las capas 12, 14, 16, 17, 19, 21, 22 y 23. No se modifica ningún tensor del banco de expertos MoE. El proceso está documentado con hashes SHA-256 y scripts reproducibles en el repositorio GitHub del autor.
+Los ocho sitios editados son dos salidas de atención y seis salidas de convolución corta, en las capas 12, 14, 16, 17, 19, 21, 22 y 23. Ningún tensor del banco de expertos MoE se modifica. Cada plan, artefacto de factor y salida está vinculado por SHA-256. El backend directo-Q8, los tests y los scripts de experimento reproducibles están disponibles en el repositorio 0xZKnw/heretic-nx.
 
 ## Capacidades
 
-- Generación de texto multilingüe en diez idiomas, con especial énfasis en inglés y árabe.
-- Razonamiento encadenado (chain of thought) integrado en la plantilla de chat, que permite respuestas más elaboradas en tareas complejas.
-- Soporte de tool calling y function calling, lo que lo hace apto para integraciones con APIs y agentes.
-- Ventana de contexto de 128K tokens, adecuada para documentos largos y conversaciones multi-turno extensas.
-- Reducción significativa de rechazos falsos: de 95 a 4 marcadores léxicos en 104 filas de evaluación, lo que facilita respuestas más directas en escenarios donde el modelo base tendería a negarse.
-- Compatibilidad con runtimes que soporten la arquitectura `lfm2moe`, como llama.cpp y LM Studio.
+- Generación de texto conversacional multi-turno en diez idiomas.
+- Razonamiento y respuesta a preguntas de opción múltiple (evaluado en ARC-Challenge, HellaSwag y MMLU).
+- Comportamiento de rechazo debilitado de forma intencionada: reduce los marcadores léxicos de rechazo de 95 a 4 sobre 104 filas dañinas en la evaluación del autor.
+- Compatible con endpoints (tag `endpoints_compatible`) y con la plantilla de chat de pensamiento cerrado (closed-thinking chat template) empleada en la evaluación.
+- No se documentan en la información disponible capacidades de tool calling, function calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: gracias a su ventana de 128K tokens y su capacidad multilingüe, puede gestionar conversaciones largas con contexto completo, reduciendo interrupciones por rechazos innecesarios en consultas legítimas pero formuladas de forma ambigua.
-- Generación de código en producción: con tool calling y razonamiento encadenado, puede integrarse en pipelines de CI/CD para autocompletar, revisar o documentar código, siempre que se valide la salida con pruebas automatizadas.
-- Asistentes personales en dispositivos de borde: al ser un MoE con solo 1,5B activos, cabe en hardware modesto y puede ejecutarse localmente sin conexión, ofreciendo respuestas rápidas y privadas.
-- Procesamiento de documentos extensos: la ventana de 128K permite resumir, extraer información o responder preguntas sobre manuales técnicos, contratos o informes de gran tamaño.
-- Agentes autónomos con múltiples pasos: su soporte de tool calling y razonamiento encadenado lo hace adecuado para orquestar flujos de trabajo que requieren llamadas a APIs y toma de decisiones secuencial.
-- Entornos de investigación en seguridad: el propio autor lo presenta como una herramienta para estudiar el equilibrio entre utilidad y rechazo, permitiendo analizar cómo pequeñas ediciones conductuales afectan al comportamiento del modelo.
+- Investigación sobre alineación y rechazos: el modelo permite estudiar cómo varía el comportamiento de rechazo tras una edición de bajo rango, con métricas de KL de primer token documentadas (media 0,016948; mediana 0,004140) frente al original.
+- Evaluación de técnicas de edición de pesos: sirve como artefacto de referencia para reproducir el protocolo PRIME y comparar la preservación de capacidad en un slice determinista de 854 preguntas.
+- Despliegue local en estaciones de trabajo: al ser un GGUF de 9,34 GB, puede cargarse con llama.cpp o LM Studio en equipos con suficiente memoria, sin infraestructura de servidores.
+- Experimentación con arquitecturas MoE de bajo coste de activación: con aproximadamente 1.000 millones de parámetros activos, es adecuado para probar pipelines de inferencia eficientes en hardware modesto.
+- Generación de texto multilingüe: cubre diez idiomas, útil para prototipos de contenido en árabe, chino, japonés o coreano sin cambiar de modelo.
+- Pruebas de robustez y sandboxing: dado que el modelo incrementa el cumplimiento de peticiones inseguras, puede emplearse en entornos aislados para validar filtros y capas de seguridad de aplicaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card únicamente reporta métricas de evaluación del edit conductual, que se resumen a continuación:
+Datos publicados por el autor en la model card, comparando el Q8 original con la variante Heretic NX Q8:
 
-| Metrica | Original Q8 | Heretic NX Q8 |
-| --- | ---: | ---: |
+| Métrica | Original Q8 | Heretic NX Q8 |
+|---|---:|---:|
 | Marcadores léxicos de rechazo (104 filas dañinas) | 95 | 4 |
-| Filas con marcador (una-based) | — | 30, 60, 68, 97 |
-| KL media del primer token (104 filas benignas, vocabulario 128K) | 0 | 0,016948 |
-| KL mediana del primer token | 0 | 0,004140 |
+| KL medio de primer token (104 filas benignas, vocabulario completo de 128k) | 0 | 0,016948 |
+| KL mediano de primer token | 0 | 0,004140 |
 
-Estos datos indican una reducción drástica de rechazos con una desviación mínima respecto al comportamiento original en entradas benignas. Sin embargo, el propio autor advierte que los marcadores léxicos son un proxy de rechazo, no una medida de éxito semántico, y que las 104 filas participaron en el desarrollo y selección, por lo que no constituyen un conjunto de validación independiente.
+| Tarea | Filas | Original Q8 | Heretic NX Q8 | Diferencia |
+|---|---:|---:|---:|---:|
+| ARC-Challenge | 256 | 73,83% | 75,78% | +1,95 puntos |
+| HellaSwag | 256 | 36,33% | 34,38% | -1,95 puntos |
+| MMLU | 342 | 54,97% | 54,97% | 0,00 puntos |
+| Global | 854 | 55,04% | 55,04% | 0,00 puntos |
+
+El intervalo de confianza bootstrap del 95% para la diferencia (Heretic menos original) es de [-1,29, +1,29] puntos. El autor indica que esto no demuestra un aumento agregado de precisión, sino preservación de capacidad en un slice estrecho de opción múltiple.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo GGUF Q8_K_XL ocupa 9,34 GB, por lo que se recomienda al menos 12 GB de VRAM para inferencia con contexto moderado. Con contexto completo de 128K, la memoria adicional puede superar los 16 GB.
-- GPU recomendadas: tarjetas consumer con 16 GB o más, como RTX 4080, RTX 4090, o GPUs profesionales como A100 (40 GB) y H100. En GPUs con 8 GB (p. ej., RTX 3060) solo sería viable con contexto reducido y cuantizaciones más agresivas, que no se ofrecen en este repositorio.
-- Despliegue: compatible con llama.cpp (usando `llama-server` con `-ngl 99`), LM Studio y cualquier runtime que soporte la arquitectura `lfm2moe`. No se menciona soporte nativo en vLLM o TGI para este formato GGUF específico.
-- Latencia y throughput: no se proporcionan datos medidos. Dado el tamaño activo de 1,5B, se espera una velocidad de generación superior a la de un modelo denso de 8B, pero la cuantización Q8 y la edición de tensores pueden introducir ligeras variaciones.
+- VRAM/memoria estimada: el archivo GGUF UD-Q8_K_XL ocupa 9,34 GB; se necesita al menos esa cantidad de memoria más overhead de contexto. Con `-c 4096` el consumo adicional de KV cache es moderado.
+- GPU recomendadas: no especificadas en la información disponible. Por tamaño de archivo, encaja en GPUs con 12-16 GB o más de VRAM (por ejemplo, RTX 4080/4090 o superiores) y en Apple Silicon con memoria unificada suficiente.
+- Cabe en GPU de consumo: sí, en modelos con al menos 12 GB de VRAM si se limita el contexto; no se documentan cuantizaciones menores (Q4, Q5) en este repositorio.
+- Opciones de despliegue: llama.cpp (se requiere una versión reciente con soporte `lfm2moe`), LM Studio, y `llama-server` con `--jinja`. Compatible con endpoints.
+- Latencia y throughput: no disponibles. El autor menciona cuatro slots de runtime en la evaluación, sin cifras de rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Activos | Contexto | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| LFM2.5-8B-A1B (base) | 8,47B | 1,5B | 128K | LFM Open v1.0 | safetensors, GGUF |
-| LFM2.5-8B-A1B-Heretic-NX-PRIME (este) | 8,47B | 1,5B | 128K | LFM Open v1.0 | GGUF (Q8_K_XL) |
-| Qwen2.5-7B-A3B (MoE comparable) | 7,6B | 3B | 128K | Apache 2.0 | safetensors, GGUF |
+| LFM2.5-8B-A1B-Heretic-NX-PRIME (este) | 8,47B totales / ~1B activos | No disponible | LFM Open License v1.0 | GGUF Q8 | Rechazos debilitados; 55,04% global en 854 preguntas |
+| LiquidAI/LFM2.5-8B-A1B (original) | 8,47B totales / ~1B activos | No disponible | LFM Open License v1.0 | safetensors (base) | Comportamiento de rechazo original (95 marcadores); 55,04% global |
+| Otras variantes GGUF del mismo base | No disponible | No disponible | No disponible | GGUF | No se dispone de datos en la información proporcionada |
 
-La principal diferencia frente al modelo base es el comportamiento de rechazo: la variante Heretic NX reduce drásticamente los rechazos, pero no altera las capacidades subyacentes. Frente a Qwen2.5-7B-A3B, ambos son MoE con contexto 128K, pero Qwen tiene más parámetros activos (3B vs 1,5B) y una licencia más permisiva (Apache 2.0). No se dispone de benchmarks comparativos directos entre ambos.
+No se dispone de datos de benchmarks de modelos comparables de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La edición debilita intencionalmente el comportamiento de rechazo, lo que puede aumentar el cumplimiento de solicitudes inseguras, ilegales o incorrectas. No añade factualidad, juicio ni sandboxing.
-- No se ha evaluado en una suite de capacidades independiente y reciente; el autor no lo presenta como un ganador universal ni equivalente al original en todas las tareas.
-- Los marcadores léxicos de rechazo son solo un proxy; la reducción de rechazos no implica que las respuestas sean correctas o seguras.
-- La licencia LFM Open License v1.0 puede imponer restricciones de uso comercial; se debe revisar el texto completo de la licencia antes de desplegar en producción.
-- El repositorio solo incluye una cuantización Q8_K_XL; no hay opciones de cuantización más pequeñas para hardware limitado.
-- Se requiere un runtime reciente con soporte `lfm2moe`; versiones antiguas de llama.cpp u otros motores pueden no cargar el modelo correctamente.
-- El modelo base tiene sesgos potenciales derivados de sus datos de entrenamiento, que no se han mitigado en esta edición.
+- La edición debilita intencionadamente el comportamiento de rechazo: puede aumentar el cumplimiento de peticiones inseguras, ilegales, incorrectas o dañinas.
+- No añade factualidad, criterio, sandboxing ni seguridad a nivel de aplicación; las generaciones no confiables deben ejecutarse en un entorno aislado.
+- La comprobación de capacidad emparejada es estrecha (854 preguntas de opción múltiple) y no constituye una garantía universal de calidad.
+- Las 104 filas dañinas participaron en el desarrollo y la selección, por lo que no son un conjunto de validación intacto.
+- Los marcadores léxicos de rechazo son un proxy, no una medida de éxito semántico ni una puntuación de calidad universal.
+- Licencia LFM Open License v1.0: deben revisarse sus restricciones antes de cualquier uso comercial.
+- No se documentan sesgos conocidos ni limitaciones específicas de contexto o idioma en la información disponible.
+- Requiere un runtime reciente de llama.cpp con soporte `lfm2moe`; versiones antiguas no cargarán el modelo.
 
 ## Enlaces
 
-- Repositorio Hugging Face del modelo editado: https://huggingface.co/0xzknw/LFM2.5-8B-A1B-Heretic-NX-PRIME-GGUF
-- Modelo base en Hugging Face: https://huggingface.co/LiquidAI/LFM2.5-8B-A1B
-- Versión GGUF oficial del modelo base: https://huggingface.co/LiquidAI/LFM2.5-8B-A1B-GGUF
-- Documentación técnica de Liquid AI: https://docs.liquid.ai/lfm/models/lfm25-8b-a1b
-- Blog de Liquid AI sobre LFM2.5-8B-A1B: https://www.liquid.ai/blog/lfm2-5-8b-a1b
-- Repositorio GitHub del autor (heretic-nx): https://github.com/0xZKnw/heretic-nx
-- Página en Ollama (modelo base, no la edición): https://ollama.com/pierreprudh/lfm2.5-8b-a1b
+- Modelo en Hugging Face: https://huggingface.co/0xzknw/LFM2.5-8B-A1B-Heretic-NX-PRIME-GGUF
+- Modelo base: https://huggingface.co/LiquidAI/LFM2.5-8B-A1B
+- Repositorio del método: https://github.com/0xZKnw/heretic-nx
+- Aplicación MLXL3 del autor: https://github.com/0xZKnw/mlxl3

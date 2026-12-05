@@ -2,105 +2,111 @@
 
 ## Resumen
 
-gradientTrace es un clasificador binario de texto generado por IA construido sobre el backbone `microsoft/deberta-v3-large`. Lo publica el usuario Yashhh999 en Hugging Face y su tarea es estimar la probabilidad de que un pasaje de hasta 512 tokens haya sido producido por un modelo de lenguaje. El modelo se entrena con pares prompt-texto humano y prompt-texto de modelo, con aumento de datos sobre texto "humanizado" y particiones disjuntas por generador, de modo que la evaluacion fuera de dominio no comparte generadores con el conjunto de entrenamiento.
+gradientTrace es un detector binario de texto generado por IA construido sobre el backbone `microsoft/deberta-v3-large` (434 millones de parametros). Lo desarrolla el usuario Yashhh999 y se publica en Hugging Face bajo la libreria transformers con pipeline `text-classification`. El modelo estima la probabilidad de que un fragmento de texto (hasta 512 tokens) haya sido producido por una maquina, devolviendo una puntuacion que se compara con un umbral de corte calibrado.
 
-La relevancia practica esta en el contexto de deteccion de contenido sintetico: con 434 millones de parametros, hereda la arquitectura DeBERTa-v3-large (transformer con attention disentangled y embeddings de posicion relativos) y se distribuye en formato safetensors compatible con `transformers` y con Text Embeddings Inference. El autor reporta metricas casi perfectas en sus propias particiones de validacion y test, incluida una particion fuera de dominio por generador.
+El problema que aborda es el de la deteccion de contenido sintetico en contextos de integridad academica, moderacion y verificacion editorial. Su enfoque combina un encoder transformer preentrenado con aumentacion de datos mediante "texto humanizado" y particiones disjuntas por generador, de modo que el conjunto de evaluacion excluye los modelos usados en entrenamiento. Esta decision metodologica es relevante porque ataca uno de los fallos clasicos de los detectores: la sobreajuste a un generador concreto.
 
-Conviene leer esas cifras con cautela: proceden de la model card del autor, no de una evaluacion independiente, y el propio autor advierte que el texto parafraseado o humanizado es el modo de fallo conocido. La licencia y los idiomas soportados no estan declarados en la informacion disponible.
+La version desplegada y recomendada es `gradientTrace-v2-pilot`, que anade una fusion estilometrica (`fusions/stylo-ext`). El repositorio actual conserva la "puerta externa congelada" (`external_gate_v1.jsonl`, 1.600 filas) y los informes de evaluacion. El modelo base v1 mantiene su tabla de evaluacion historica, aunque el autor pide citar las cifras de la puerta externa. No se declaran licencia ni idiomas soportados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder DeBERTa-v3-large (attention disentangled, embeddings de posicion relativos) |
+| Arquitectura | Transformer encoder (DeBERTa-v3-large) para clasificacion de secuencias |
 | Parametros totales | 434.013.185 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (pasajes de hasta 512 tokens segun la model card) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Pipeline | text-classification |
-| Modelo base | microsoft/deberta-v3-large (finetune) |
-| Tamano del repositorio | 96.7 GB |
-| Descargas | 560 |
-| Fecha de creacion | 2026-10-29 |
-| Ultima actualizacion | 2026-11-03 |
+| Modelo base | microsoft/deberta-v3-large |
+| Tarea | Clasificacion binaria texto humano / texto IA |
+| Tamano del repositorio | 96,7 GB |
+| Libreria | transformers |
+| Precision de entrenamiento | fp16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un finetune de `microsoft/deberta-v3-large`, un encoder transformer de 434 millones de parametros con attention disentangled y representaciones de posicion relativas, adaptado aqui como cabeza de clasificacion binaria. La salida es una puntuacion de probabilidad de texto generado por maquina para secuencias de hasta 512 tokens. El repositorio incluye `config.json`, `eval_report.json` y `data_manifest.json`, que documentan configuracion y composicion de datos.
+El modelo es un encoder DeBERTa-v3-large afinado para clasificacion binaria. DeBERTa-v3 introduce atencion desenredada (disentangled attention) y un mecanismo de embedding de posiciones relativas, lo que le permite modelar dependencias locales y globales con 434 millones de parametros. La cabeza de clasificacion produce una unica logit que, tras sigmoide, se interpreta como P(texto generado por maquina).
 
-El entrenamiento se realizo en una Tesla T4 con precision fp16 y batch efectivo de 64. Los datos son pares prompt-texto humano y prompt-texto de modelo, con aumento de datos sobre texto humanizado y particiones disjuntas por generador (`generator-disjoint splits`), lo que permite medir generalizacion a generadores no vistos. No se documentan en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (poco habituales en un clasificador de este tipo).
+El entrenamiento se realizo en una Tesla T4 en fp16 con batch efectivo de 64. La receta incluye pares prompt-texto con texto humano y texto de modelo, aumentacion con texto humanizado y particiones disjuntas por generador (el generador de evaluacion, Qwen2.5-3B-Instruct, queda fuera del entrenamiento). La version v2 anade una fusion estilometrica externa (`fusions/stylo-ext`) que combina la salida del clasificador con rasgos estilometricos. El autor no detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset en la informacion disponible.
 
 ## Capacidades
 
-- Clasificacion binaria de texto: estima P(texto generado por maquina) para pasajes de hasta 512 tokens.
-- Deteccion de texto sintetico con backbone DeBERTa-v3-large afinado sobre pares prompt-respuesta.
-- Robustez declarada frente a generadores no vistos en entrenamiento, gracias a las particiones disjuntas por generador.
-- Aumento con texto humanizado durante el entrenamiento, orientado a detectar reescrituras de salidas de modelo.
-- Integracion con el ecosistema `transformers` (pipeline `text-classification`) y con Text Embeddings Inference.
-- Compatibilidad con endpoints (`endpoints_compatible` segun los tags del repositorio).
-- No se documentan capacidades de generacion, tool calling, agentes, vision, audio ni modo de razonamiento: es exclusivamente un clasificador.
+- Deteccion binaria de texto generado por IA en fragmentos de hasta 512 tokens.
+- Salida de probabilidad calibrada que se compara con un umbral de corte desplegado (0,88096, es decir, 88,10%).
+- Evaluacion por pares sobre el mismo prompt: AUROC por pares de 0,9600 (90,60% de acierto).
+- Robustez frente a generadores no vistos en entrenamiento (Qwen2.5-3B-Instruct como generador retenido).
+- Fusion con senales estilometricas en la version v2 (`stylo-ext`).
+- Interfaz web de porcentaje mediante `python web/server.py` en el repositorio GitHub.
+- Compatibilidad con text-embeddings-inference y endpoints segun los tags del repositorio.
+- No soporta tool calling, agentes, vision ni audio: es un clasificador de texto, no un modelo generativo.
 
 ## Casos de uso
 
-- Moderacion de contenido en plataformas: puntuar publicaciones o comentarios antes de revision humana, usando la salida como senal de priorizacion y no como decision automatica.
-- Triaje en entornos educativos: marcar entregas con alta probabilidad de generacion automatica para que un revisor humano las examine, dado que el autor desaconseja usarlo como unica base para decisiones de integridad academica.
-- Filtrado de datos para entrenamiento: descartar o marcar muestras sospechosas de ser sinteticas en pipelines de curación de corpus, con umbral ajustable sobre la puntuacion.
-- Deteccion de resenas falsas o generadas en masa: clasificar resenas de producto o comentarios de foros en lotes, aprovechando la ventana de 512 tokens para resenas completas.
-- Analisis de procedencia en periodismo y verificacion: aportar una senal adicional de evidencia sobre la autoria de un texto, siempre acompanada de otras comprobaciones.
-- Monitorizacion de contenido generado en soporte al cliente: detectar respuestas de bot no declaradas en canales donde se exige identificacion humana.
-- Investigacion sobre deteccion de texto sintetico: servir como linea base afinada sobre DeBERTa-v3-large para comparar con otros detectores y estudiar el fallo ante texto humanizado.
+- Verificacion de integridad academica: el modelo puntua entregas de alumnos y devuelve una probabilidad que el revisor compara con el umbral del 88,10%; debe usarse como evidencia adicional, nunca como prueba unica.
+- Moderacion de contenido en plataformas: filtrado previo de publicaciones sospechosas de ser generadas masivamente, con el clasificador actuando como primera capa antes de revision humana.
+- Auditoria editorial: deteccion de articulos o resenas producidos por modelos en medios y marketplaces, aprovechando la evaluacion especifica sobre los dominios de noticias y resenas.
+- Control de calidad en pipelines de datos: marcado de texto sintetico en corpus de entrenamiento para evitar contaminacion de datasets propios.
+- Investigacion sobre deteccion: banco de pruebas reproducible con la puerta externa congelada (`external_gate_v1.jsonl`) para comparar detectores bajo condiciones controladas.
+- Verificacion de resenas de producto: la porcion de resenas del gate muestra AUROC de 0,9498 con FPR del 0,50% al corte, adecuada para senalizar resenas sospechosas en comercio electronico.
+- Monitorizacion de foros y comunidades: deteccion de cuentas que publican texto sintetico de forma sistematica, agregando puntuaciones por usuario.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en la model card (evaluacion retenida):
+Puerta externa congelada (v2-pilot con fusion estilometrica), corte desplegado 0,88096:
+
+| Particion | n humano / n IA | AUROC | TPR al corte | FPR al corte |
+|---|---|---|---|---|
+| news | 400 / 400 | 0,9491 | 84,00% | 1,50% |
+| reviews | 400 / 400 | 0,9498 | 32,00% | 0,50% |
+| pooled | 800 / 800 | 0,9421 | 58,00% | 1,00% |
+
+Datos adicionales: AUROC por pares sobre el mismo prompt de 0,9600 (90,60% de acierto); TPR@1%FPR agrupado de 0,5850 en local y 0,5863 en la repeticion de Kaggle del 2026-12-03.
+
+Evaluacion retenida del modelo v1 (historica):
 
 | Particion | n | AUROC | TPR @ 1% FPR |
 |---|---|---|---|
-| val | 15.216 | 1.0000 | 0.999 |
-| test_indomain | 15.181 | 0.9999 | 1.000 |
-| test_ood_generators | 16.000 | 1.0000 | 1.000 |
-
-No se han publicado resultados de benchmarks en la informacion disponible mas alla de esta tabla. Las cifras proceden del autor y no de una evaluacion independiente; un AUROC de 1.0000 debe interpretarse con escepticismo hasta que terceros reproduzcan la evaluacion.
+| val | 15.216 | 1,0000 | 0,999 |
+| test_indomain | 15.181 | 0,9999 | 1,000 |
+| test_ood_generators | 16.000 | 1,0000 | 1,000 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: en torno a 1 GB para los 434 millones de parametros, mas overhead de activaciones y tokenizer; en la practica, holgado en cualquier GPU con 4 GB o mas.
-- VRAM estimada en fp32: aproximadamente 1,7 GB de pesos, tambien asequible en GPU de consumo.
-- GPU recomendadas: cualquier GPU consumer reciente (RTX 3060, RTX 4090) sirve para inferencia; para alto throughput, A100 o H100 con batching grande. El autor entreno en una Tesla T4 en fp16.
-- Cabe en GPU consumer: si, con margen amplio, incluso en GPUs de gama baja.
-- Opciones de despliegue: pipeline `text-classification` de `transformers`, Text Embeddings Inference (tag del repositorio), servidores de inferencia compatibles con endpoints. No se documentan pesos GGUF para llama.cpp u Ollama.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El tamano del encoder y la ventana de 512 tokens permiten batching agresivo, pero no hay cifras publicadas.
+- VRAM estimada para inferencia en fp16: en torno a 1 GB para los 434 millones de parametros, mas overhead de activaciones; cabe holgadamente en cualquier GPU consumer con 4 GB o mas.
+- GPU recomendadas: Tesla T4 (la usada en entrenamiento), RTX 3060/4060 en adelante; A100 o H100 no son necesarias para inferencia.
+- Cabe en GPU consumer: si, incluidas GTX 1660, RTX 2060 y superiores.
+- Opciones de despliegue: transformers, text-embeddings-inference, endpoints compatibles; cuantizacion a int8 o fp16 para reducir memoria.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gradientTrace | 434 M | 512 tokens | Deteccion binaria de texto IA | no disponible | Hugging Face, safetensors |
-| microsoft/deberta-v3-large | 434 M | 512 tokens | Encoder general (base del anterior) | MIT (modelo original) | Hugging Face |
-| Detectores tipo RoBERTa-base afinados | ~125 M | 512 tokens | Deteccion de texto IA | variable segun autor | Hugging Face |
+| gradientTrace (v2-pilot) | 434 M | 512 | DeBERTa-v3-large + fusion estilometrica | no disponible | Hugging Face + GitHub |
+| Detectores basados en RoBERTa-large | ~355 M | 512 | Encoder afinado para deteccion | variable | Hugging Face |
+| DetectGPT y variantes | no aplica (metodo) | variable | Perturbacion y comparacion de log-probabilidades | variable | Repositorios de investigacion |
 
-La comparacion cuantitativa de rendimiento con alternativas no esta disponible: no hay benchmarks publicados de terceros para gradientTrace ni cifras comparables en la informacion proporcionada. Frente a su modelo base, la diferencia es la cabeza de clasificacion y el dataset de deteccion; frente a detectores mas pequenos basados en RoBERTa, el backbone large ofrece mayor capacidad a costa de mas computo.
+No se dispone de resultados de benchmarks comparativos directos con estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las metricas casi perfectas son autocertificadas por el autor; no consta replicacion independiente.
-- El propio autor senala que el texto parafraseado o humanizado es el modo de fallo conocido: un atacante puede evadir el detector reescribiendo la salida.
-- Se producen falsos positivos en escritura humana atipica; la puntuacion es evidencia, no prueba.
-- El autor desaconseja explicitamente usar el modelo como unica base para decisiones de integridad academica o moderacion.
-- Ventana limitada a 512 tokens: textos mas largos deben trocearse, con posible perdida de senal entre fragmentos.
-- Licencia no declarada: no se puede confirmar si el uso comercial esta permitido; conviene contactar con el autor antes de integrarlo en produccion.
-- Idiomas soportados no declarados; el comportamiento fuera del idioma o idiomas de entrenamiento es incierto.
-- No hay variantes cuantizadas publicadas ni pesos GGUF, lo que limita el despliegue en CPU o en entornos sin `transformers`.
-- El repositorio ocupa 96,7 GB pese a que los pesos suman 434 millones de parametros, lo que sugiere artefactos adicionales (checkpoints, datos o reportes); conviene revisar el contenido antes de descargarlo completo.
-- Sesgos conocidos: no documentados en la informacion disponible.
+- Falsos positivos en escritura humana atipica: el propio autor advierte que las puntuaciones son evidencia, no prueba.
+- Texto de IA en registro plano puede pasar desapercibido.
+- El modo de fallo conocido es el texto parafraseado o humanizado: la aumentacion con texto humanizado ayuda, pero no elimina el problema.
+- No debe usarse como base unica para decisiones de integridad academica o moderacion.
+- Licencia no declarada: no hay autorizacion explicita para uso comercial; conviene contactar con el autor antes de desplegarlo en produccion.
+- Idiomas no declarados: la evaluacion publicada se centra en ingles (noticias y resenas), por lo que el rendimiento en castellano es desconocido.
+- Ventana de 512 tokens: los documentos largos deben trocearse, lo que puede diluir la senal.
+- Repositorio de 96,7 GB: la descarga completa es costosa; conviene descargar solo los pesos necesarios.
+- La tabla de evaluacion v1 con AUROC cercano a 1,0 corresponde a particiones internas y no debe citarse como rendimiento real; el autor pide usar las cifras de la puerta externa.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si el de sobreconfianza en la puntuacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Yashhh999/gradientTrace
+- Version recomendada v2-pilot: https://huggingface.co/Yashhh999/gradientTrace-v2-pilot
+- Repositorio GitHub: https://github.com/Yashhh999/gradientTrace
 - Modelo base: https://huggingface.co/microsoft/deberta-v3-large
-- Repositorio gradientTrace: no disponible (la model card lo menciona sin enlace)
-- Informe de evaluacion (`eval_report.json`) y manifiesto de datos (`data_manifest.json`): incluidos en el repositorio de Hugging Face
-- Paper, blog o demo: no disponibles en la informacion proporcionada

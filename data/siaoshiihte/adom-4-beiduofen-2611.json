@@ -73,6 +73,12 @@
       "value": 100
     },
     {
+      "task": "AIEC 臺灣主權AI 基礎評測指標（自評，依公開口徑）",
+      "dataset": "AIEC 2026年10月口徑：學測國文＋社會（近五年）＋台灣價值觀",
+      "metric": "總分 (max 3; official #1 = 2.946)",
+      "value": 3
+    },
+    {
       "task": "Multiple choice (question text only",
       "dataset": "學測 official .docx booklets, text-only prompts",
       "metric": "Accuracy (2,923 items, 4 prompt formats)",

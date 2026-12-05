@@ -2,98 +2,108 @@
 
 ## Resumen
 
-`1bit-MONSTER/gemma-2-9b-it-GGUF` es un repositorio de redistribucion de una cuantizacion GGUF Q4_K_M del modelo `google/gemma-2-9b-it`. No se trata de un modelo entrenado por el autor del repositorio, sino de un rehost del archivo generado por bartowski, publicado con mediciones de rendimiento especificas para el motor de inferencia propio del autor, denominado 1bit engine. El valor anadido, por tanto, no esta en los pesos ni en el entrenamiento, sino en la documentacion de rendimiento sobre hardware Strix Halo y en la integracion con ese motor.
+Este repositorio no contiene un modelo nuevo, sino una redistribución (mirror) del GGUF Q4_K_M de Gemma 2 9B Instruct cuantizado originalmente por bartowski. El autor, 1bit-MONSTER, rehospeda los bytes sin modificar y añade mediciones de rendimiento propias sobre hardware Strix Halo (AMD Ryzen AI Max+ 395 con Radeon 8060S) usando su propio motor de inferencia basado en llama.cpp. El modelo subyacente es Gemma 2 9B Instruct, desarrollado por Google DeepMind, un transformer decoder-only de 9.241.705.984 parámetros con contexto de 8.192 tokens.
 
-El modelo subyacente, Gemma 2 9B Instruct, es un transformer decoder-only de Google con 9.241.705.984 parametros, disenado para conversacion y tareas de instrucciones. La cuantizacion Q4_K_M reduce el peso a aproximadamente 5,8 GB, lo que lo hace viable en GPUs de consumo con VRAM moderada. El contexto nativo de Gemma 2 9B es de 8.192 tokens, ampliable a 16.384 en algunas configuraciones, aunque el repositorio no documenta modificaciones al respecto.
+La relevancia de esta ficha es doble: por un lado documenta el modelo base Gemma 2 9B Instruct, un modelo denso de tamaño medio ampliamente utilizado para despliegue local; por otro, sirve como referencia de rendimiento real en GPUs integradas de gran ancho de memoria (Strix Halo), un escenario cada vez más habitual para inferencia en el borde. La cuantización Q4_K_M reduce el peso a aproximadamente 5,8 GB, lo que permite ejecutarlo en equipos con 8 GB de memoria unificada o VRAM.
 
-Su relevancia actual es limitada pero concreta: sirve como artefacto listo para usar en el ecosistema llama.cpp y como referencia de rendimiento en el motor 1bit. Para quien ya trabaja con Gemma 2 9B, este repo evita tener que localizar y validar una cuantizacion, aunque conviene contrastar los numeros de rendimiento con mediciones propias, dado que el autor indica que fueron tomados con un backend ya retirado.
+No se trata de un MoE ni de un modelo con modo de razonamiento extendido: es un modelo denso convencional, ajustado por instrucciones, con soporte de chat multi-turno y una ventana de contexto de 8K tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 2), denso |
+| Arquitectura | Transformer decoder-only denso (Gemma 2) |
 | Parametros totales | 9.241.705.984 |
 | Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 8.192 tokens (nativo de Gemma 2 9B; el repositorio no documenta ampliacion) |
-| Tipos de cuantizacion | Q4_K_M (unico archivo publicado) |
-| Idiomas soportados | no disponible en el repositorio; Gemma 2 esta entrenado principalmente en ingles y soporta multilingue limitado |
+| Longitud de contexto | 8.192 tokens (modelo base Gemma 2 9B) |
+| Tipos de cuantizacion | Q4_K_M (unico fichero incluido en este repo) |
+| Idiomas soportados | no disponible en la informacion proporcionada (el modelo base esta entrenado mayoritariamente en ingles) |
 | Licencia | Gemma Terms of Use |
-| Formato de pesos | GGUF (`gemma-2-9b-it-Q4_K_M.gguf`) |
+| Formato de pesos | GGUF |
+| Tamano del repo | 5,8 GB |
+| Modelo base | google/gemma-2-9b-it |
+| Cuantizador original | bartowski/gemma-2-9b-it-GGUF (revision d731033f3dc4018261fd39896e50984d398b4ac5) |
+| Fichero incluido | gemma-2-9b-it-Q4_K_M.gguf |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `google/gemma-2-9b-it` es un transformer decoder-only denso con atencion por ventanas alternada y atencion global, normalizacion RMSNorm y activacion GeGLU, segun la arquitectura publicada por Google para la familia Gemma 2. El entrenamiento se realizo sobre un corpus mayoritariamente en ingles, con datos de codigo y matematicas, seguido de un proceso de ajuste por instrucciones (SFT) y optimizacion por preferencias humanas (RLHF) para la variante `-it`. El repositorio no aporta detalles adicionales sobre tokens de entrenamiento ni composicion del dataset.
+El modelo base es Gemma 2 9B Instruct, un transformer decoder-only denso de Google DeepMind. Gemma 2 introduce mejoras respecto a la primera generación, como atención con ventana deslizante intercalada con atención global completa en capas alternas, lo que reduce el coste de atención en contextos largos manteniendo 8.192 tokens de ventana efectiva. El ajuste por instrucciones se realizó mediante supervisión y optimización por preferencias humanas (RLHF), según la documentación pública de Google para la familia Gemma 2.
 
-La contribucion tecnica de este repositorio concreto es la cuantizacion Q4_K_M, que aplica cuantizacion de bloques de 4 bits con escalas K-quant para pesos, reduciendo el modelo de ~18 GB en bf16 a ~5,8 GB. El autor menciona el uso de `imatrix` en las etiquetas, lo que sugiere que la cuantizacion se beneficia de una matriz de importancia para preservar capas sensibles, aunque no se detalla el proceso. No hay innovaciones de decodificacion especulativa ni atencion lineal propias; todo el merito arquitectonico corresponde al modelo base de Google.
+Este repositorio concreto no aporta información sobre el dataset de entrenamiento, el número de tokens, la composición del corpus ni los detalles del proceso de alineación. Tampoco documenta el proceso de cuantización: el autor declara explícitamente que no cuantizó, convirtió ni reescribió la model card, sino que rehospeda los bytes de bartowski sin cambios. La única aportación técnica propia son las mediciones de rendimiento con su motor (ruta llama.cpp GGUF sobre backend HRX) y una compilación concreta de llama.cpp (build 5776842df).
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con formato de chat propio de Gemma 2 Instruct.
-- Razonamiento basico y respuesta a instrucciones complejas en ingles principalmente.
-- Generacion de codigo en lenguajes populares (Python, JavaScript, etc.) a nivel de asistente.
-- Matematicas de nivel escolar y universitario basico, con riesgo de errores en calculos multi-paso.
-- Soporte limitado de tool calling y function calling, no nativo en el formato de chat de Gemma 2; requiere prompts estructurados o wrappers externos.
-- Capacidades multilingues parciales, con mejor rendimiento en ingles y degradacion notable en idiomas distintos.
-- No soporta vision, audio ni modo de razonamiento extendido (thinking mode).
-- Compatible con el motor 1bit engine y con llama.cpp estandar mediante el archivo GGUF.
+- Generación de texto conversacional multi-turno en formato chat instruct.
+- Razonamiento general y respuesta a instrucciones complejas.
+- Generación y explicación de código en lenguajes habituales.
+- Resolución de problemas matemáticos de nivel medio.
+- Resumen, reescritura y extracción de información de documentos de hasta 8K tokens.
+- Soporte multilingüe limitado; el modelo base está optimizado para inglés y no se documentan idiomas adicionales en este repo.
+- No se documenta soporte nativo de tool calling ni function calling en la información disponible.
+- No se documenta modo de razonamiento extendido ni etiquetas think.
+- No dispone de capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Asistente conversacional local en estaciones de trabajo: con ~5,8 GB en Q4_K_M, el modelo cabe en GPUs consumer de 8 GB o mas y permite desplegar un chatbot privado sin conexion, adecuado para entornos con requisitos de confidencialidad.
-- Prototipado rapido de aplicaciones de chat: al estar en GGUF, se integra directamente en llama.cpp, Ollama o el motor 1bit, lo que reduce el tiempo de puesta en marcha para validar ideas antes de escalar a modelos mayores.
-- Generacion de codigo en editores locales: el modelo puede completar funciones y explicar fragmentos de codigo en ingles, integrable mediante extensiones que consuman una API compatible con OpenAI o llama.cpp server.
-- Resumen y extraccion de informacion de documentos cortos: con 8.192 tokens de contexto, permite procesar articulos, correos o informes de hasta aproximadamente 6.000 palabras en una sola pasada.
-- Clasificacion y etiquetado de texto: tareas de moderacion, categorizacion de tickets o analisis de sentimiento en lotes, aprovechando el bajo coste de inferencia en cuantizacion Q4.
-- Evaluacion de hardware y motores de inferencia: el repositorio incluye mediciones en Strix Halo (pp512: 960 tok/s, tg128: 28,4 tok/s) que sirven como referencia para comparar el rendimiento del motor 1bit frente a llama.cpp en el mismo hardware.
-- Educacion y experimentacion: util para cursos o talleres donde se necesita un modelo instructivo de tamano medio que quepa en equipos de laboratorio sin GPU dedicada de gama alta.
+- Asistente conversacional local: desplegado con llama.cpp u Ollama en un equipo con 8 GB de memoria unificada, el modelo gestiona diálogos multi-turno de hasta 8K tokens, suficiente para sesiones de soporte técnico o consultas encadenadas sin perder el hilo.
+- Generación de código en el editor: con 9B parámetros y Q4_K_M, cabe en una GPU consumer de 8-12 GB y ofrece autocompletado y explicación de fragmentos con latencia aceptable (12 tok/s en Strix Halo según las mediciones del autor).
+- Procesamiento por lotes de documentos: la ventana de 8K permite resumir informes, extraer entidades o clasificar correos en pipelines offline donde el throughput prima sobre la latencia interactiva (326 tok/s de prefill medidos en Strix Halo).
+- Prototipado de agentes y cadenas de razonamiento: aunque no se documenta tool calling nativo, el formato instruct permite implementar bucles de razonamiento con prompting estructurado y parseo externo de acciones.
+- Educación y tutoría: el modelo puede explicar conceptos, corregir ejercicios y adaptar el nivel de detalle, con la ventaja de ejecutarse en local sin enviar datos a la nube.
+- Investigación en eficiencia de inferencia: este repo sirve como referencia reproducible para comparar backends (llama.cpp con HRX frente al antiguo backend Vulkan, que según el autor alcanzaba 960 tok/s de prefill y 28,4 tok/s de generación).
+- Despliegue en el borde sin conectividad: al ser un GGUF de 5,8 GB, puede distribuirse en dispositivos con memoria unificada y ejecutarse completamente offline.
 
 ## Benchmarks y rendimiento
 
-El repositorio no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) para esta cuantizacion. Solo incluye mediciones de rendimiento de inferencia en hardware concreto:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. Las únicas métricas aportadas son de rendimiento de inferencia, medidas por el autor en hardware concreto:
 
-| Metrica | Valor | Hardware y backend |
+| Metrica | Hardware / backend | Resultado |
 |---|---|---|
-| pp512 (prefill) | 960 tok/s | Strix Halo, Vulkan (backend retirado) |
-| tg128 (generacion) | 28,4 tok/s | Strix Halo, Vulkan (backend retirado) |
+| Prefill (pp512) | Strix Halo, llama.cpp build 5776842df, backend HRX | 326 ± 2 tok/s |
+| Generacion (tg128) | Strix Halo, llama.cpp build 5776842df, backend HRX | 12 ± 0,1 tok/s |
+| Prefill (pp512) | Strix Halo, backend Vulkan (retirado) | 960 tok/s |
+| Generacion (tg128) | Strix Halo, backend Vulkan (retirado) | 28,4 tok/s |
 
-El autor indica que estas cifras se midieron en septiembre de 2026 con el backend Vulkan, ya eliminado del motor, y que las mediciones con la ruta HRX GPU estan pendientes. No se han publicado resultados de benchmarks de calidad en la informacion disponible.
+Medición del 28 de noviembre de 2026 con `llama-bench -p 512 -n 128 -r 3`, `--device HRX0 -ngl 99`, en una maquina compartida. El autor indica que el backend Vulkan fue eliminado del motor, por lo que las cifras antiguas no son reproducibles con la versión actual.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 6-7 GB con Q4_K_M, incluyendo overhead de contexto y cache KV para 8.192 tokens.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A100, H100. Cualquier GPU con al menos 8 GB de VRAM puede ejecutarlo con contexto reducido.
-- Cabe en GPU consumer: si, en modelos con 8 GB o mas de VRAM; en GPUs de 6 GB requiere reducir el contexto o usar cuantizaciones menores (no publicadas en este repo).
-- Opciones de despliegue: llama.cpp, Ollama, el motor 1bit engine (`1bit serve -m gemma-2-9b-it-Q4_K_M.gguf --device hrx`), y servidores compatibles con la API de llama.cpp. vLLM y TGI no soportan GGUF de forma nativa sin conversion.
-- Latencia y throughput: segun el autor, 28,4 tok/s de generacion y 960 tok/s de prefill en Strix Halo con Vulkan. En una RTX 4090 se espera un throughput notablemente superior, aunque no hay mediciones publicadas en el repositorio.
+- VRAM/memoria estimada para Q4_K_M: aproximadamente 5,8 GB de pesos más overhead de contexto y KV cache; en la práctica, entre 7 y 8 GB para 8K de contexto.
+- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM (RTX 3060 Ti, RTX 4060 Ti, RTX 4070, RTX 4090) o APUs con memoria unificada amplia como AMD Strix Halo (Ryzen AI Max+ 395).
+- Cabe en GPU consumer: sí, en modelos con 8 GB o más. En 6 GB requeriría cuantizaciones más agresivas (Q3_K_M o Q2_K), no incluidas en este repo.
+- Opciones de despliegue: llama.cpp (ruta usada por el motor 1bit), Ollama, LM Studio, y servidores compatibles con GGUF. El autor documenta `1bit serve -m gemma-2-9b-it-Q4_K_M.gguf --device hrx`.
+- Latencia y throughput: 12 tok/s de generación y 326 tok/s de prefill en Strix Halo con backend HRX. En GPUs dedicadas con mayor ancho de banda se espera un throughput superior, pero no hay mediciones publicadas en este repo.
+- El tag `endpoints_compatible` sugiere compatibilidad con endpoints de inferencia estándar, aunque no se detalla en la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| 1bit-MONSTER/gemma-2-9b-it-GGUF (Q4_K_M) | 9,24 B | 8.192 | GGUF | Gemma Terms | Hugging Face, 31 descargas |
-| bartowski/gemma-2-9b-it-GGUF | 9,24 B | 8.192 | GGUF (multiples quants) | Gemma Terms | Hugging Face, ampliamente usado |
-| google/gemma-2-9b-it (original) | 9,24 B | 8.192 | safetensors | Gemma Terms | Hugging Face, oficial |
-| Meta-Llama-3.1-8B-Instruct | 8,03 B | 128.000 | safetensors, GGUF | Llama 3.1 Community | Hugging Face, muy extendido |
+| Gemma 2 9B Instruct (este repo, Q4_K_M) | 9,24B | 8.192 | Gemma Terms of Use | GGUF en HF | Mirror de bartowski sin modificaciones; mediciones en Strix Halo |
+| Llama 3.1 8B Instruct | 8,03B | 128.000 | Llama 3.1 Community License | Pesos originales y multiples GGUF | Contexto mucho mayor; requiere aceptar licencia de Meta |
+| Mistral 7B Instruct v0.3 | 7,24B | 32.000 | Apache 2.0 | Pesos originales y GGUF | Licencia permisiva; menor tamaño y contexto mayor que Gemma 2 9B |
+| Qwen 2.5 7B Instruct | 7,62B | 32.768 | Apache 2.0 | Pesos originales y GGUF | Buen rendimiento multilingüe y en código |
 
-Frente a bartowski, este repositorio ofrece un unico quant y mediciones de rendimiento en un motor especifico, pero menos opciones de cuantizacion. Frente al original de Google, pierde flexibilidad de precision pero gana en facilidad de despliegue en hardware modesto. Frente a Llama 3.1 8B, el contexto es mucho menor (8.192 frente a 128.000 tokens), lo que limita casos de uso con documentos largos.
+La comparación de calidad no puede establecerse con datos de este repo, ya que no se publican benchmarks. Las diferencias principales son de licencia (Gemma impone términos de uso específicos), contexto (8K frente a 32K-128K de alternativas) e idiomas (Gemma 2 está orientado al inglés).
 
 ## Limitaciones y advertencias
 
-- La cuantizacion Q4_K_M introduce perdida de precision respecto al modelo en bf16; puede degradar tareas de razonamiento complejo y generacion de codigo largo.
-- Riesgo de alucinacion inherente a los modelos de 9B, especialmente en preguntas factuales y calculos matematicos multi-paso.
-- Contexto limitado a 8.192 tokens, insuficiente para analisis de documentos extensos o conversaciones muy largas.
-- Soporte multilingue limitado; el rendimiento en castellano es notablemente inferior al de modelos entrenados especificamente para ello.
-- La licencia Gemma Terms of Use impone restricciones de uso comercial y requiere cumplir con la politica de uso prohibido de Google; no es una licencia permisiva tipo Apache 2.0.
-- Las mediciones de rendimiento del repositorio corresponden a un backend retirado (Vulkan) y no han sido revalidadas en la ruta HRX GPU; deben tomarse como orientativas.
-- El repositorio tiene muy poca traccion (31 descargas, 0 likes) y no cuenta con validacion de la comunidad; para produccion es preferible usar el repositorio de bartowski o los pesos oficiales de Google.
-- No se documentan procesos de evaluacion de sesgos ni de seguridad especificos para esta cuantizacion.
+- Este repositorio es un mirror: no hay garantía de que el autor mantenga el fichero actualizado respecto al original de bartowski, aunque declara que los bytes son idénticos en la revisión indicada.
+- La licencia Gemma Terms of Use impone restricciones de uso comercial y obligaciones de atribución; es necesario revisar los términos antes de desplegar en producción.
+- Ventana de contexto de 8.192 tokens, inferior a la de competidores contemporáneos como Llama 3.1 8B (128K) o Qwen 2.5 7B (32K).
+- El modelo base está entrenado principalmente en inglés; el rendimiento en castellano puede ser inferior y no se documenta en la información disponible.
+- Riesgo de alucinación inherente a los modelos de 9B parámetros, especialmente en tareas de conocimiento factual especializado.
+- No se documenta soporte nativo de tool calling, lo que limita su uso directo en agentes que dependan de function calling estructurado.
+- La cuantización Q4_K_M introduce una pérdida de calidad respecto a los pesos en bf16; para tareas sensibles conviene evaluar variantes Q5_K_M o Q6_K.
+- Las mediciones de rendimiento corresponden a un único hardware (Strix Halo) y a una compilación concreta de llama.cpp; no son extrapolables a otras GPUs.
+- El backend Vulkan que lograba 28,4 tok/s fue retirado del motor, por lo que las cifras actuales (12 tok/s) son inferiores a las históricas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/1bit-MONSTER/gemma-2-9b-it-GGUF
+- Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/gemma-2-9b-it-GGUF
 - Modelo base: https://huggingface.co/google/gemma-2-9b-it
-- Cuantizacion original de bartowski: https://huggingface.co/bartowski/gemma-2-9b-it-GGUF
-- Motor 1bit engine: https://github.com/1bit-MONSTER/engine
+- Cuantización original de bartowski: https://huggingface.co/bartowski/gemma-2-9b-it-GGUF
+- Motor de inferencia 1bit: https://github.com/1bit-MONSTER/engine
+- Familia 1bit en Hugging Face: https://huggingface.co/1bit-MONSTER#families
+- Punto de entrada de la familia: https://huggingface.co/1bit-MONSTER#start-here
 - Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
-- Pagina de familias del autor: https://huggingface.co/1bit-MONSTER#families

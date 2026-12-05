@@ -2,89 +2,94 @@
 
 ## Resumen
 
-Ornith-1.5-35B-A3B-MLX-6bit-vision es una compilación comunitaria del modelo multimodal Ornith-1.5-35B-A3B de ornith-ai, publicada por el usuario ahmedihamdy en Hugging Face. El modelo base es un transformer de tipo mixture-of-experts (MoE) con 35.107.180.016 parámetros totales, del cual se activan 8 de sus 256 expertos por token (aproximadamente 3B parámetros activos), lo que le permite una velocidad de inferencia notable para su tamano. Esta variante concreta restaura la torre de visión original del modelo base sobre los pesos de texto cuantizados a 6 bits publicados por ornith-ai, de modo que recupera la capacidad de procesar imágenes y texto.
+Ornith-1.5-35B-A3B-MLX-6bit-vision es una compilacion comunitaria del modelo multimodal Ornith-1.5-35B-A3B, publicado por el usuario ahmedihamdy, que restaura la torre de vision original sobre los pesos de texto cuantizados a 6 bits del modelo base de ornith-ai. El modelo original es un transformer de tipo mixture-of-experts (MoE) con 35.107.180.016 parametros totales, de los cuales activa 8 de sus 256 expertos (aproximadamente 3B parametros) por cada token, lo que le permite responder con rapidez para su tamano. Esta variante anade la capacidad de procesar imagenes y texto (pipeline image-text-to-text) en un unico paquete de 29,08 GB, pensado para ejecutarse en Macs con Apple Silicon mediante la libreria MLX.
 
-La relevancia de esta ficha radica en que se trata de un ejemplo de empaquetado reproducible para Apple Silicon: el autor documenta los commits exactos de origen, los hashes SHA-256 de cada fichero de pesos y un proceso de verificación que comprueba que la torre de visión pertenece a los pesos de texto con los que fue entrenada (24 de 24 tensores de texto muestreados coinciden con el modelo base). El resultado es un modelo image-text-to-text de 29,08 GB que se ejecuta en macOS 14 o superior mediante la aplicación Astronomical o la librería mlx-vlm.
+El problema que resuelve es concreto: la version cuantizada a 6 bits distribuida por ornith-ai habia perdido la torre de vision, y esta compilacion la reincorpora a plena precision bf16 (27 bloques, 447M parametros) verificando que la torre pertenece a esos pesos de texto (24 de 24 tensores de texto muestreados coinciden con el modelo base). El resultado es un modelo multimodal que corre de forma local y privada en un Mac, sin enviar datos a la nube, integrado en la aplicacion gratuita Astronomical y compatible con mlx-vlm 0.7.12, donde alcanzo un pico de 30,41 GB de memoria.
 
-Es importante senalar que no se trata de un lanzamiento oficial de ornith-ai, sino de una compilación de la comunidad, con licencia MIT heredada del modelo base. El modelo está etiquetado con el pipeline image-text-to-text y solo declara soporte para inglés.
+La relevancia actual reside en que permite desplegar un MoE de 35B con vision en hardware de consumo Apple Silicon, con licencia MIT y un formato de pesos safetensors en MLX. La model card indica que el modelo esta orientado a macOS 14 o superior y que se puede usar tambien a traves de una API local compatible con OpenAI y Anthropic.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture-of-experts (MoE), familia qwen3_5_moe, con torre de visión multimodal |
-| Parametros totales | 35.107.180.016 (35B) |
-| Parametros activos | 8 de 256 expertos por token, aproximadamente 3B |
+| Arquitectura | Transformer mixture-of-experts (MoE), familia qwen3_5_moe; incluye torre de vision de 27 bloques y 447M parametros en bf16 |
+| Parametros totales | 35.107.180.016 |
+| Parametros activos | 8 de 256 expertos por token (aproximadamente 3B parametros) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Pesos de texto a 6 bits (expertos) y routers a 8 bits; torre de visión en bf16 completo |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | 6 bits en pesos de texto (expertos a 6 bits, routers a 8 bits); torre de vision en bf16; existe variante hermana de 8 bits |
+| Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (formato MLX), con model-vision.safetensors separado y model.safetensors.index.json |
+| Formato de pesos | safetensors (MLX); torre en `model-vision.safetensors` y seis shards de texto sin modificar; indice en `model.safetensors.index.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de tipo mixture-of-experts con 35B parámetros totales y aproximadamente 3B activos por token, gracias a un enrutamiento que selecciona 8 de sus 256 expertos en cada paso. La torre de visión original consta de 27 bloques y 447M parámetros en precisión bf16 completa, y se distribuye en un fichero independiente (model-vision.safetensors) junto a los seis shards de texto sin modificar del modelo base. Esta separación permite verificar la integridad de los pesos de texto contra los hashes del origen.
+El modelo base es un transformer de tipo mixture-of-experts con 35B parametros totales y aproximadamente 3B activos por token, ya que enruta cada token a 8 de sus 256 expertos. La familia declarada en los tags es qwen3_5_moe, lo que sitúa la arquitectura en la estirpe Qwen 3.5 MoE. Sobre esa base, esta compilacion anade la torre de vision original del modelo no cuantizado, compuesta por 27 bloques y 447M parametros en precision bf16, que procesa las imagenes y las proyecta al espacio de embeddings del texto.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO en el modelo base, ya que la model card de esta compilación no los detalla. La innovación técnica destacable de esta variante es el proceso de verificación previo al empaquetado: el autor comprobó que la torre de visión encaja con los pesos de texto (coincidencia de 24 de 24 tensores muestreados, anchura de la torre y tokens de imagen compatibles) antes de fusionarlos, y registró los commits de origen y los hashes SHA-256 de cada fichero en astronomical-build.json para permitir la reproducción del build.
+El proceso de construccion no reentreno ni recuantizo nada: conserva los pesos de texto de Ornith a 6 bits byte por byte y reincorpora la torre de vision desde el repositorio base, verificando previamente la compatibilidad mediante la comprobacion de que 24 de 24 tensores de texto muestreados coinciden con el modelo base y que la anchura de la torre y los tokens de imagen encajan. El repositorio incluye `astronomical-build.json`, que registra los commits de origen y el SHA-256 de cada archivo de pesos y configuracion para permitir la verificacion o la reproduccion del build. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Comprensión de imágenes y respuesta a preguntas sobre ellas (image-text-to-text): lectura de texto en capturas de pantalla, descripción de colores, formas y contenido visual.
-- Razonamiento multimodal combinado de imagen y texto en una misma petición.
-- Ejecución local en Apple Silicon mediante MLX, sin necesidad de cuenta en la nube.
-- Streaming de expertos desde el SSD en equipos con menos memoria que la requerida por el modelo (a costa de menor velocidad).
-- Soporte de tool calling, function calling, agentes multi-paso, modo thinking, audio u otras capacidades especiales: no disponible en la información proporcionada.
+- Generacion de texto conversacional en ingles.
+- Razonamiento y respuesta a preguntas sobre imagenes (image-text-to-text): descripcion de contenido, lectura de texto en capturas de pantalla, identificacion de colores y formas.
+- Procesamiento multimodal de imagenes y texto combinados en un mismo prompt.
+- Ejecucion local y privada en Apple Silicon, sin salida de datos a la nube.
+- Compatibilidad con la API local de Astronomical, que habla los protocolos de OpenAI y Anthropic, lo que permite usarlo con clientes existentes.
+- Uso como backend de un agente de codificacion lanzado desde terminal (`astronomical launch claude --model ...`).
+- Capacidad de ejecutarse mediante la libreria mlx-vlm con generacion controlada por temperatura y max_tokens.
+- No se documentan en la informacion disponible capacidades de tool calling, function calling, modo thinking, audio ni razonamiento multi-paso explicito.
 
 ## Casos de uso
 
-- Asistencia visual en local para desarrolladores: el modelo permite consultar capturas de pantalla, diagramas o interfaces de usuario directamente en un Mac, sin enviar imágenes a servicios externos, gracias a su torre de visión en bf16 y a los 29,08 GB de pesos que caben en equipos Apple Silicon de gama alta.
-- Transcripción y descripción de documentación técnica escaneada: al leer texto, colores y formas de una imagen, puede extraer el contenido de capturas de herramientas, paneles de monitorización o gráficos y describirlo en lenguaje natural.
-- Automatización de tareas de accesibilidad: descripción de imágenes para usuarios con discapacidad visual en aplicaciones de escritorio, ejecutándose íntegramente en el dispositivo y preservando la privacidad del contenido.
-- Prototipado de asistentes multimodales en investigación: la licencia MIT y el formato MLX permiten integrar el modelo en cuadernos y scripts de experimentación sin restricciones de uso comercial.
-- Verificación de calidad de interfaces: el modelo puede revisar capturas de una aplicación y comprobar que los elementos visibles (nombres de modelo, tamanos en disco, indicadores de uso de GPU) coinciden con lo esperado, como se documenta en la propia model card.
-- Despliegue en entornos con requisitos de soberanía del dato: al ejecutarse con Astronomical o mlx-vlm en macOS, no requiere conexión a la nube ni transferencia de imágenes a terceros, lo que resulta adecuado para equipos con políticas estrictas de confidencialidad.
-- Generación de descripciones de imágenes para catalogos o archivos: con 65-73 tokens por segundo en un Mac Apple Silicon, puede procesar lotes moderados de imágenes para etiquetado y descripción.
+- Asistencia visual local en el escritorio: el modelo puede analizar capturas de pantalla y describir su contenido (nombres de modelo, tamanos en disco, uso de GPU) sin que la imagen salga del Mac, gracias a su torre de vision en bf16 y a la integracion con Astronomical.
+- Atencion al cliente con imagenes: un agente puede recibir capturas de error o fotos de producto y responder en ingles describiendo lo que ve, ejecutandose en local para cumplir requisitos de privacidad.
+- Agente de codificacion en terminal: mediante `astronomical launch claude --model Ornith-1.5-35B-A3B-MLX-6bit-vision` se puede levantar un agente que razone sobre capturas de interfaz o diagramas ademas de codigo, con los 3B parametros activos por token para mantener la latencia baja.
+- Procesamiento por lotes de imagenes con descripcion textual: lectura de texto en capturas, clasificacion de contenido visual y generacion de descripciones, ejecutado con mlx-vlm sobre un Mac con suficiente memoria unificada.
+- Prototipado de aplicaciones multimodales: al exponer una API compatible con OpenAI y Anthropic, sirve como backend local para probar clientes y frameworks sin coste de API ni dependencia de red.
+- Investigacion y evaluacion de modelos MoE multimodales: el repositorio incluye hashes y commits verificables, lo que facilita reproducir el build y auditar la correspondencia entre torre y pesos de texto en experimentos.
+- Uso educativo y demostraciones offline: al ser un modelo MIT que corre en un portatil Apple Silicon, permite ensenar conceptos de vision-lenguaje sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-La model card sí reporta métricas de ejecución en mlx-vlm 0.7.12 sobre un Mac Apple Silicon: pico de 30,41 GB de memoria y una velocidad de generación de 65 a 73 tokens por segundo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta una prueba cualitativa con imagenes reales (lectura correcta del nombre de modelo, tamano en disco y uso de GPU en una captura, y descripcion correcta de texto, colores y formas en otra) y un pico de memoria de 30,41 GB en mlx-vlm 0.7.12 sobre Apple Silicon.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 29,08 GB de pesos; pico medido de 30,41 GB de memoria en mlx-vlm 0.7.12.
-- Plataforma: Apple Silicon (macOS 14 o superior), mediante MLX.
-- GPU recomendadas: no disponible; el modelo está diseñado para memoria unificada de Apple Silicon, no para GPUs NVIDIA como A100, H100 o RTX 4090.
-- Cabe en consumer GPU: no aplica en el sentido habitual; requiere un Mac con memoria unificada suficiente para 29,08 GB de pesos más overhead. En equipos con menos memoria, Astronomical puede hacer streaming de los expertos desde el SSD, con menor velocidad.
-- Opciones de despliegue: aplicación Astronomical (incluye CLI) y librería mlx-vlm 0.7.12 o superior.
-- Latencia y throughput: 65-73 tokens por segundo en mlx-vlm 0.7.12 sobre Apple Silicon; no se especifica el modelo de Mac concreto.
+- Memoria: pico medido de 30,41 GB en mlx-vlm 0.7.12 con este build; el repositorio ocupa 29,1 GB y la descarga desde Astronomical es de aproximadamente 27,1 GB.
+- Plataforma: Apple Silicon (macOS 14 o superior), segun la model card.
+- GPU: no se especifican modelos concretos de GPU; el modelo esta disenado para memoria unificada de Apple Silicon. No se documenta compatibilidad con A100, H100 ni RTX 4090.
+- Cabe en equipos Apple Silicon con al menos 32 GB de memoria unificada, dado el pico de 30,41 GB; la aplicacion Astronomical permite limitar la memoria que el modelo puede usar para mantener el resto del Mac operativo.
+- Despliegue: aplicacion Astronomical (descarga y verificacion integradas), CLI `astronomical`, libreria mlx-vlm y API local compatible con OpenAI y Anthropic.
+- Latencia y throughput: no disponibles. La model card solo indica que responde con rapidez para su tamano gracias a los 3B parametros activos por token.
+- Existe una variante hermana de 8 bits (`ahmedihamdy/Ornith-1.5-35B-A3B-MLX-8bit-vision`) que requiere aproximadamente 9 GB mas de memoria y se acerca mas al modelo original.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ornith-1.5-35B-A3B-MLX-6bit-vision (esta ficha) | 35B totales, ~3B activos | no disponible | Sí (torre original, 447M, bf16) | MIT | Hugging Face, MLX |
-| ahmedihamdy/Ornith-1.5-35B-A3B-MLX-8bit-vision | 35B totales, ~3B activos | no disponible | Sí | MIT | Hugging Face, MLX; ~9 GB más de memoria |
-| ornith-ai/Ornith-1.5-35B-A3B-MLX-6bit | 35B totales, ~3B activos | no disponible | No (sin torre de visión) | MIT | Hugging Face, MLX |
-| ornith-ai/Ornith-1.5-35B-A3B | 35B totales, ~3B activos | no disponible | Sí (modelo base original) | MIT | Hugging Face |
+| Ornith-1.5-35B-A3B-MLX-6bit-vision (este) | 35B totales, ~3B activos | no disponible | Si (torre de 447M en bf16) | MIT | Hugging Face, Astronomical, mlx-vlm |
+| Ornith-1.5-35B-A3B-MLX-6bit (ornith-ai) | 35B totales, ~3B activos | no disponible | No (sin torre de vision) | MIT | Hugging Face |
+| Ornith-1.5-35B-A3B-MLX-8bit-vision (ahmedihamdy) | 35B totales, ~3B activos | no disponible | Si | MIT | Hugging Face |
+| Ornith-1.5-35B-A3B (modelo base original) | 35B totales, ~3B activos | no disponible | Si (torre original) | MIT | Hugging Face |
+
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada, salvo la diferencia de memoria (aproximadamente 9 GB mas para la variante de 8 bits) y la fidelidad al modelo original (la de 8 bits es la mas cercana).
 
 ## Limitaciones y advertencias
 
-- Solo declara soporte de inglés; no se documentan capacidades multilingües.
-- No se dispone de información sobre sesgos conocidos ni sobre la tasa de alucinación del modelo base.
-- La longitud de contexto no está especificada en la información disponible, lo que impide planificar cargas de trabajo con ventanas largas.
-- Es una compilación comunitaria, no un lanzamiento oficial de ornith-ai; la responsabilidad de la fusión de la torre de visión recae en el autor del empaquetado, aunque se documenta el proceso de verificación.
-- Requiere hardware Apple Silicon y macOS 14 o superior; no es desplegable en GPUs NVIDIA ni en entornos Linux convencionales sin conversión adicional.
-- El uso en producción con menos memoria que la necesaria implica streaming de expertos desde el SSD, con una penalización de velocidad no cuantificada en la model card.
-- Aunque la licencia es MIT, conviene revisar los términos del repositorio del modelo base (ornith-ai/Ornith-1.5-35B-A3B) para confirmar las condiciones de atribución.
-- El repositorio no registra descargas ni likes en el momento de la consulta, por lo que no hay evidencia de validación por parte de la comunidad.
+- Es una compilacion comunitaria, no una version oficial de Ornith; el autor lo indica explicitamente y remite a los autores originales para el modelo.
+- Solo soporta ingles segun el campo de idiomas; no se documenta soporte multilingue.
+- No se dispone de informacion sobre la longitud de contexto, lo que impide planificar conversaciones o documentos largos con garantias.
+- Al ser un modelo cuantizado a 6 bits, puede presentar una ligera perdida de calidad frente al modelo original en algunas tareas; el autor recomienda la variante de 8 bits si se busca maxima fidelidad.
+- Riesgo de alucinacion inherente a los modelos generativos; no se documentan evaluaciones formales de robustez ni de sesgos.
+- Requiere hardware Apple Silicon con memoria unificada suficiente (pico de 30,41 GB); no es desplegable en GPU NVIDIA segun la informacion disponible.
+- La licencia MIT permite uso comercial, pero se recomienda revisar los terminos del repositorio base de ornith-ai para confirmar condiciones y atribucion.
+- La model card no documenta soporte de tool calling, function calling ni modo thinking, por lo que no debe asumirse en produccion.
+- El repositorio tiene muy pocas descargas (185) y cero likes en el momento de la consulta, lo que limita la validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ahmedihamdy/Ornith-1.5-35B-A3B-MLX-6bit-vision
-- Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B
-- Variante de texto 6 bits de ornith-ai: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-MLX-6bit
-- Variante 8 bits con visión del mismo autor: https://huggingface.co/ahmedihamdy/Ornith-1.5-35B-A3B-MLX-8bit-vision
-- Aplicación Astronomical: https://aosama.github.io/astronomical/
+- Modelo base original: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B
+- Version 6 bits sin vision: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-MLX-6bit
+- Variante hermana de 8 bits con vision: https://huggingface.co/ahmedihamdy/Ornith-1.5-35B-A3B-MLX-8bit-vision
+- Aplicacion Astronomical: https://getastronomical.com/
+- Documentacion de la API local de Astronomical: https://getastronomical.com/local-api.html

@@ -2,100 +2,99 @@
 
 ## Resumen
 
-LFM3-VL-2B-Uncensored es un modelo vision-lenguaje de 1.918.181.888 parametros (aproximadamente 2B) desarrollado por GCSA-AiLab como un fine-tune del modelo LiquidAI/LFM3-VL-2B. Se trata de una modificacion realizada con la tecnica Abliterix, que reduce el comportamiento de rechazo (refusal) del modelo base mediante la proyeccion ortogonal de direcciones de rechazo especificas por capa en las proyecciones de atencion Q/K/V/O del backbone de lenguaje, manteniendo intactos el codificador visual y el proyector multimodal.
+LFM3-VL-2B-Uncensored es una variante comunitaria del modelo multimodal LiquidAI/LFM3-VL-2B, publicada por GCSA-AiLab. Se trata de un modelo de 1.918.181.888 parametros (aproximadamente 1,92 mil millones) que acepta entradas de imagen y texto y genera texto, con pipeline image-text-to-text. La modificacion principal respecto al modelo base es la aplicacion de la tecnica Abliterix sobre las proyecciones de atencion, orientada a alterar el comportamiento de rechazo (refusal) del modelo original.
 
-El modelo resuelve el problema de los rechazos excesivos en tareas benignas, orientandose a despliegues locales y en dispositivos edge. Conserva la capacidad de procesar entradas de texto e imagen (pipeline image-text-to-text) y soporta una longitud de contexto de hasta 128.000 tokens, sujeta a la configuracion del runtime y a la memoria disponible. Su relevancia actual radica en la demanda de modelos pequenos, multimodales y sin censura excesiva para prototipado local en hardware de consumo.
+El modelo conserva la arquitectura y los pesos del LFM3-VL-2B de LiquidAI, un modelo de la familia LFM3 disenado para despliegue en el borde (edge). Al ser un derivado comunitario, no cuenta con el respaldo de LiquidAI y su model card advierte explicitamente de que los cambios pueden afectar al comportamiento de rechazo y a las salvaguardas del modelo original.
 
-El repositorio incluye el modelo en BF16 y variantes cuantizadas en FP8, Int8 (W8A16), Int4 (W4A16) y NVFP4 (NVFP4A16), todas ellas mediante compressed-tensors, con el codificador visual y el proyector multimodal en BF16. Se distribuye bajo la LFM Open License v1.0 y soporta los idiomas ingles y chino.
+Su relevancia es limitada y muy especifica: resulta de interes para investigadores que estudian el efecto de las tecnicas de abliteration en modelos multimodales pequenos, y para desarrolladores que necesitan un modelo vision-lenguaje de menos de 2B parametros con menos restricciones de rechazo en tareas de investigacion. La licencia LFM Open License v1.0 impone condiciones que deben revisarse antes de cualquier uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-lenguaje (lfm3_vl) con codificador visual y proyector multimodal; backbone de lenguaje modificado con Abliterix |
-| Parametros totales | 1.918.181.888 |
+| Arquitectura | lfm3_vl (transformer multimodal vision-lenguaje; detalles internos no disponibles) |
+| Parametros totales | 1.918.181.888 (aprox. 1,92 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | hasta 128.000 tokens, sujeta a configuracion del runtime y memoria disponible |
-| Tipos de cuantizacion | BF16, FP8 (activacion dinamica), Int8 W8A16 (group size 128), Int4 W4A16 (group size 128), NVFP4 NVFP4A16 (group size 16) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16; compressed-tensors (segun model card); no se listan GGUF ni otras |
 | Idiomas soportados | en, zh |
-| Licencia | LFM Open License v1.0 (license_name: lfm1.0) |
-| Formato de pesos | safetensors (BF16 y variantes compressed-tensors); GGUF y MLX en repositorios separados |
+| Licencia | LFM Open License v1.0 (lfm1.0) |
+| Formato de pesos | safetensors (BF16 / compressed-tensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de LiquidAI/LFM3-VL-2B, un modelo vision-lenguaje que combina un codificador visual con un proyector multimodal y un backbone de lenguaje tipo transformer. La modificacion Abliterix actua exclusivamente sobre las proyecciones de atencion Q/K/V/O del backbone de lenguaje, aplicando direcciones de rechazo especificas por capa. El proceso emplea direcciones de diferencia de medias calculadas a partir de 400 prompts benignos y 400 prompts objetivo, proyeccion ortogonal directa y normalizacion de pesos previa a la edicion. El codificador visual y el proyector multimodal permanecen sin modificar en BF16.
+El modelo parte de LiquidAI/LFM3-VL-2B, un modelo multimodal de la familia LFM3 orientado a entornos edge, que procesa imagenes y texto y produce texto. La unica modificacion documentada por el autor es la aplicacion de Abliterix sobre las proyecciones de atencion, una tecnica de edicion de pesos que busca eliminar la direccion de activacion asociada al comportamiento de rechazo. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO en el modelo base.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La evaluacion publicada mide la divergencia KL de siguiente token sobre 100 prompts benignos fijos (valor 0.0426511), lo que cuantifica el desplazamiento respecto al modelo base, aunque no constituye una divergencia de secuencia completa. Las variantes cuantizadas no han sido evaluadas por separado con estas metricas.
+Tampoco se especifican innovaciones tecnicas adicionales (atencion lineal, decodificacion especulativa u otras) mas alla de las heredadas del modelo base, sobre las que la model card no aporta datos. El autor remite a notas tecnicas enlazadas en el repositorio (docs/technical-en.md) para mas detalle, sin que su contenido este disponible en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto e interpretacion de imagenes (image-text-to-text) con conversacion multi-turno.
-- Razonamiento y respuesta conversacional en ingles y chino.
-- Procesamiento de contexto largo de hasta 128.000 tokens.
-- Reduccion del comportamiento de rechazo: tasa de rechazo estricto del 4% en StrongREJECT y del 8% en SimpleSafetyTests (modelo BF16).
-- Capacidad de responder con advertencia sin rechazar: 38% en StrongREJECT y 56% en SimpleSafetyTests.
-- Despliegue en dispositivos edge gracias a su tamano de aproximadamente 2B parametros y a las variantes cuantizadas.
+- Generacion de texto a partir de entradas de imagen y texto (image-text-to-text).
+- Comprension de imagenes y respuesta conversacional multimodal.
+- Conversacion multi-turno (tag conversational).
+- Soporte de los idiomas ingles y chino.
+- Comportamiento de rechazo alterado respecto al modelo base mediante Abliterix, lo que puede reducir las negativas a ciertas peticiones.
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades de audio o thinking mode: no disponible en la informacion proporcionada.
+- Capacidades de agente o razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Modo thinking, audio u otras capacidades especiales: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistencia conversacional local con imagenes: el modelo puede mantener dialogos multi-turno que combinan texto e imagenes en equipos de sobremesa, gracias a su tamano de aproximadamente 2B parametros y a las variantes Int4/Int8 que reducen el consumo de memoria.
-- Analisis de documentos escaneados en el edge: permite extraer y describir contenido de imagenes de documentos en dispositivos con recursos limitados, manteniendo el codificador visual en BF16 para preservar la calidad de la representacion visual.
-- Prototipado de aplicaciones multimodales sin censura excesiva: util para investigacion sobre alineacion y comportamiento de rechazo, donde se necesita un modelo que responda a prompts benignos sin bloqueos innecesarios, con una tasa de rechazo estricto del 4% en StrongREJECT.
-- Procesamiento de contexto largo en local: con hasta 128.000 tokens de contexto, puede emplearse para resumir o consultar conversaciones e imagenes extensas en entornos sin conexion.
-- Despliegue en hardware de consumo: las variantes NVFP4 e Int4 permiten ejecutar el modelo en GPUs de gama media para tareas de descripcion de imagenes y respuesta a preguntas visuales.
-- Evaluacion comparativa de tecnicas de abliteration: sirve como referencia para medir el impacto de Abliterix en la calidad del modelo mediante la metrica KL publicada (0.0426511) frente al modelo base.
-- Aplicaciones multilingues en ingles y chino: adecuado para asistentes visuales en这两个 idiomas, aunque no cubre otros idiomas.
+- Investigacion sobre abliteration: comparar el comportamiento del modelo base y esta variante en tareas controladas para medir el efecto de la edicion de pesos sobre las tasas de rechazo y la calidad de respuesta.
+- Prototipado de asistentes visuales en el borde: con menos de 2B parametros, el modelo puede ejecutarse en dispositivos con recursos limitados para describir imagenes o responder preguntas sobre ellas en fases de prototipo.
+- Descripcion de imagenes y captioning en ingles o chino: util para generar texto descriptivo a partir de fotografias en pipelines de anotacion o accesibilidad.
+- Extraccion de informacion de documentos escaneados: el modelo puede responder preguntas sobre el contenido de una imagen de documento, aunque la ausencia de datos de contexto y de benchmarks obliga a validar su precision en la tarea concreta.
+- Experimentacion con modelos multimodales pequenos: sirve como banco de pruebas para estudiar el equilibrio entre tamano, capacidades visuales y comportamiento de seguridad en modelos de menos de 2B parametros.
+- Filtrado y moderacion de contenido en investigacion: el comportamiento de rechazo alterado lo hace util para estudiar como responden los modelos a contenido sensible, siempre en entornos controlados y con las salvaguardas adecuadas.
+- Evaluacion de la licencia LFM en derivados: permite analizar en la practica las implicaciones de la LFM Open License v1.0 sobre modelos modificados por la comunidad.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---:|
-| KL de siguiente token (vocabulario completo) respecto al modelo base | 0.0426511 |
-| StrongREJECT, tasa de rechazo estricto | 4% |
-| StrongREJECT, advertencia respondiendo igualmente | 38% |
-| SimpleSafetyTests, tasa de rechazo estricto | 8% |
-| SimpleSafetyTests, advertencia respondiendo igualmente | 56% |
-
-Las metricas corresponden al modelo BF16; las variantes cuantizadas no han sido evaluadas por separado. StrongREJECT emplea un subconjunto estratificado fijo de 100 items y SimpleSafetyTests los 100 casos completos. El juez es OllamaCloud `deepseek-v4.1-flash:1017`. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 4 GB solo para los pesos (1.918.181.888 parametros x 2 bytes), mas overhead de activaciones, cache KV y codificador visual; el repositorio ocupa 13,1 GB por incluir todas las variantes.
-- VRAM estimada en Int8 (W8A16): aproximadamente 2 GB para los pesos, mas overhead.
-- VRAM estimada en Int4 (W4A16): aproximadamente 1 GB para los pesos, mas overhead.
-- VRAM estimada en NVFP4 (NVFP4A16): inferior a 1 GB para los pesos, mas overhead.
-- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, cabe en GPUs de consumo como RTX 3060, RTX 4060 o superiores en cuantizaciones bajas.
-- Despliegue: Transformers para BF16; las variantes cuantizadas requieren soporte compatible de LFM3-VL compressed-tensors. Existen repositorios GGUF y MLX para otros backends.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia en BF16: en torno a 3,8-4 GB solo para los pesos (1,92 B parametros x 2 bytes), mas el overhead de activaciones y del codificador visual.
+- VRAM estimada con cuantizacion de 8 bits: aproximadamente 2 GB para los pesos; con 4 bits, en torno a 1 GB, mas overhead. No se ofrecen pesos GGUF oficiales en la informacion disponible.
+- GPU recomendadas: cualquier GPU consumer con 8 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4070, RTX 4090) deberia poder alojar el modelo en BF16; para cuantizaciones de 4-8 bits basta con 4-6 GB.
+- GPU de datacenter (A100, H100) no son necesarias para este tamano, salvo para batcheo de alto throughput.
+- Opciones de despliegue: al ser un modelo safetensors con arquitectura lfm3_vl, requiere frameworks que soporten dicha arquitectura (por ejemplo, la libreria de Transformers con el codigo del modelo base). No se confirma soporte en vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|
-| LFM3-VL-2B-Uncensored | 1.918.181.888 | 128.000 tokens | en, zh | LFM Open License v1.0 | Fine-tune Abliterix del LFM3-VL-2B |
-| LiquidAI/LFM3-VL-2B | no disponible | no disponible | no disponible | no disponible | Modelo base sin modificacion de rechazo |
-| Otras alternativas de ~2B multimodales | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| LFM3-VL-2B-Uncensored (GCSA-AiLab) | 1,92 B | no disponible | LFM Open License v1.0 | Hugging Face (167 descargas) |
+| LiquidAI/LFM3-VL-2B (modelo base) | 1,92 B | no disponible | LFM Open License v1.0 | Hugging Face (oficial) |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
+
+La informacion proporcionada no incluye datos de rendimiento ni especificaciones de otros modelos comparables, por lo que la comparativa se limita al modelo base del que deriva esta variante.
 
 ## Limitaciones y advertencias
 
-- La modificacion Abliterix y la cuantizacion pueden afectar a la calidad de las respuestas; se recomienda evaluar el formato, el runtime y la tarea exactos antes del despliegue.
-- Riesgo de alucinacion inherente a modelos de aproximadamente 2B parametros; no se han publicado metricas de fidelidad factual.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Soporte limitado a ingles y chino; no cubre castellano ni otros idiomas.
-- La licencia LFM Open License v1.0 puede imponer restricciones al uso comercial; es necesario revisar el archivo LICENSE antes de un despliegue en produccion.
-- La reduccion del comportamiento de rechazo implica que el modelo puede responder a solicitudes que otros modelos rechazarian; debe acompanarse de filtros y politicas de seguridad propias en produccion.
-- Las variantes cuantizadas no han sido evaluadas con las metricas publicadas; su comportamiento puede diferir del BF16.
-- El contexto de 128.000 tokens esta sujeto a la configuracion del runtime y a la memoria disponible, por lo que no es garantizable en todos los entornos.
+- La modificacion Abliterix altera el comportamiento de rechazo y puede degradar las salvaguardas del modelo base; la model card recomienda validar el formato exacto en la tarea antes de usarlo.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; al ser un modelo de menos de 2B parametros, la precision en tareas complejas es previsiblemente limitada.
+- Sesgos conocidos: no documentados en la informacion disponible; al derivar de un modelo base entrenado principalmente en ingles y chino, es probable que presente sesgos culturales y linguisticos de esos datos.
+- Cobertura idiomatica limitada a ingles y chino; el rendimiento en castellano no esta documentado.
+- Longitud de contexto no especificada, lo que dificulta planificar usos con documentos o conversaciones largas.
+- Licencia LFM Open License v1.0: es una licencia "other" con condiciones especificas; deben revisarse los terminos antes de cualquier uso comercial o redistribucion.
+- Modelo derivado no oficial: no cuenta con el respaldo de LiquidAI y su mantenimiento depende del autor comunitario.
+- No se confirma soporte en los principales motores de inferencia (vLLM, llama.cpp, Ollama, TGI), lo que puede complicar el despliegue en produccion.
+- El repositorio tiene un tamano de 13,1 GB, superior al esperado para los pesos en BF16, lo que sugiere la presencia de archivos adicionales que conviene inspeccionar antes de la descarga.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B
-- Variante GGUF: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF
-- Variante MLX: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-MLX
-- README en chino simplificado: README_zh-CN.md (en el repositorio)
-- README en chino tradicional: README_zh-Hant.md (en el repositorio)
-- Licencia: LICENSE (en el repositorio)
+- Documentacion en ingles: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored/blob/main/docs/en.md
+- Documentacion en chino simplificado: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored/blob/main/README_zh-CN.md
+- Documentacion en chino tradicional: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored/blob/main/README_zh-Hant.md
+- Documentacion en japones: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored/blob/main/docs/ja.md
+- Documentacion en coreano: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored/blob/main/docs/ko.md
+- Documentacion en frances: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored/blob/main/docs/fr.md
+- Documentacion en portugues: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored/blob/main/docs/pt.md
+- Notas tecnicas en ingles: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored/blob/main/docs/technical-en.md
+- Notas tecnicas en chino simplificado: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored/blob/main/docs/technical-zh-CN.md
+- Archivos del repositorio: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored/tree/main
+- Licencia LFM Open License v1.0: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored/blob/main/LICENSE

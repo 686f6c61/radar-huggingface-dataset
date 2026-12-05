@@ -2,94 +2,95 @@
 
 ## Resumen
 
-TACT (Ternary Action-Calling Transformer) es un modelo de lenguaje encoder-decoder de 7,4 millones de parámetros desarrollado por Glimmer-X, diseñado específicamente para la tarea de function calling en el contexto de control de dispositivos. El modelo recibe una petición en lenguaje natural junto con la lista de funciones disponibles en un dispositivo y devuelve las llamadas a función necesarias para ejecutar la petición. Su peso total en disco es de tan solo 2,39 MB, lo que lo convierte en uno de los modelos de function calling más pequeños publicados hasta la fecha.
+TACT (Ternary Action-Calling Transformer) es un modelo de lenguaje extremadamente compacto desarrollado por Glimmer-X, disenado especificamente para la tarea de function calling en el contexto de control de dispositivos. Con solo 7,4 millones de parametros y unos pesos que ocupan 2,39 MB, el modelo lee una peticion en lenguaje natural junto con la lista de funciones que un dispositivo ofrece y devuelve las llamadas a funciones que ejecutan dicha peticion. Su relevancia radica en que, segun el autor, supera en precision a modelos abiertos hasta 700 veces mas grandes en pruebas de control de dispositivos.
 
-La relevancia de TACT radica en su estrategia de compresión extrema: utiliza pesos ternarios de 2 bits por valor en las capas lineales, embeddings de 4 bits compartidos con la capa de salida y activaciones de 8 bits. Según el autor, en pruebas de control de dispositivos supera en precisión a modelos abiertos hasta 700 veces más grandes. Está entrenado exclusivamente en inglés y su alcance se limita a la generación de llamadas a función, sin capacidad conversacional.
+La arquitectura es un transformer encoder-decoder con pesos ternarios (2 bits por valor en las capas lineales) y una anchura de 512 con 8 cabezas de atencion. Utiliza un unico bloque encoder aplicado 6 veces y un unico bloque decoder aplicado 4 veces, lo que supone un esquema de comparticion de pesos que reduce drasticamente el tamano del modelo. El vocabulario es de 4096 tokens mediante SentencePiece, con embeddings de 4 bits compartidos con la capa de salida.
 
-El modelo se publica bajo licencia MIT, lo que permite uso comercial sin restricciones significativas, y se distribuye en formato `safetensors` junto con un tokenizador SentencePiece de 4096 tokens. Su tamaño reducido lo hace apto para despliegue en entornos con recursos muy limitados, como microcontroladores o navegadores.
+El modelo esta pensado exclusivamente para control de dispositivos con peticiones en ingles: no mantiene conversaciones, sino que transforma una instruccion y un catalogo de funciones en una lista estructurada de llamadas JSON. Su licencia MIT y su reducidisimo consumo de recursos lo hacen interesante para despliegues en entornos con restricciones severas de memoria, como microcontroladores o dispositivos de borde.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder con pesos compartidos (weight-shared) |
+| Arquitectura | Transformer encoder-decoder con pesos compartidos (un bloque encoder x6, un bloque decoder x4), anchura 512, 8 cabezas |
 | Parametros totales | 7,4 millones |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Pesos lineales ternarios (2 bits), embeddings 4 bits, activaciones 8 bits |
-| Idiomas soportados | Inglés (en) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Pesos lineales ternarios a 2 bits; embeddings a 4 bits; activaciones a 8 bits en la entrada de cada capa lineal |
+| Idiomas soportados | Ingles |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`tact.safetensors`), tokenizador SentencePiece (`tokenizer.model`), `config.json` |
+| Formato de pesos | safetensors (tact.safetensors), tokenizer SentencePiece (tokenizer.model), config.json |
 
 ## Arquitectura y entrenamiento
 
-TACT es un Transformer encoder-decoder con una anchura de 512 y 8 cabezas de atención. La profundidad se logra mediante weight sharing: un único bloque de encoder se aplica 6 veces y un único bloque de decoder se aplica 4 veces. Las capas lineales utilizan pesos ternarios de 2 bits, mientras que la matriz de embeddings (4096 tokens) emplea 4 bits por valor y está compartida con la capa de salida. Las activaciones se cuantizan a 8 bits en la entrada de cada capa lineal. Esta combinación de cuantización agresiva y compartición de pesos es la que permite reducir el modelo a 2,39 MB.
+TACT emplea un transformer encoder-decoder con un esquema de comparticion de pesos poco habitual: un unico bloque encoder se aplica seis veces y un unico bloque decoder se aplica cuatro veces. Las capas lineales usan pesos ternarios cuantizados a 2 bits, los embeddings se almacenan a 4 bits y las activaciones se cuantizan a 8 bits en la entrada de cada capa lineal. El vocabulario es de 4096 tokens con un tokenizador SentencePiece, y la capa de embedding se comparte con la capa de salida. Esta combinacion de pesos compartidos y cuantizacion agresiva es lo que permite reducir el modelo a 2,39 MB.
 
-El entrenamiento se realizó en dos fases: un preentrenamiento sobre texto general en inglés y un ajuste fino sobre 373.897 registros de function calling. Estos datos provienen de escenarios de control de dispositivos generados con DeepSeek-V4.1-Flash y de conjuntos públicos como Glaive Function Calling, xLAM function-calling, Home Assistant Requests y Mobile Actions. No se menciona en la información disponible el uso de RLHF o DPO. La lista de funciones se codifica en tiempo de ejecución mediante el método `bind`, lo que permite adaptar el modelo a nuevos dispositivos sin reentrenamiento.
+El entrenamiento se realiza en dos fases: un preentrenamiento sobre texto general en ingles y un ajuste posterior sobre 373.897 registros de function calling. Estos registros combinan escenarios de control de dispositivos generados con DeepSeek-V4.1-Flash y datos de Glaive Function Calling, el conjunto xLAM function-calling, Home Assistant Requests y Mobile Actions. La lista de funciones se proporciona en tiempo de ejecucion, de modo que un dispositivo nuevo solo necesita aportar su propio catalogo de funciones. No se menciona en la informacion disponible el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de llamadas a función (function calling) a partir de peticiones en lenguaje natural y una lista de funciones proporcionada en tiempo de ejecución.
-- Soporte de múltiples llamadas a función en una sola respuesta (por ejemplo, bloquear una puerta y apagar una luz simultáneamente).
-- Extracción de argumentos con tipos específicos (strings, enteros, enums) según el esquema JSON de cada función.
-- Adaptación a nuevos dispositivos mediante la codificación de la lista de funciones en tiempo de ejecución (`model.bind(functions)`).
-- Capacidad limitada al inglés.
-- No soporta conversación multi-turno ni generación de texto libre; su salida es exclusivamente estructurada como llamadas a función.
-- No se menciona soporte de tool calling genérico, agentes multi-step, visión, audio ni modo thinking en la información disponible.
+- Generacion de llamadas a funciones (function calling / tool calling) a partir de peticiones en lenguaje natural y un catalogo de funciones definido en tiempo de ejecucion.
+- Control de dispositivos: luces, termostatos, cerraduras y acciones moviles, entre otros escenarios cubiertos por los datos de entrenamiento.
+- Salida estructurada en JSON con nombres de funcion y valores de argumentos, incluyendo multiples llamadas en una sola respuesta.
+- Vinculacion dinamica de funciones: el metodo `bind` codifica la lista de funciones una sola vez y permite reutilizarla para multiples peticiones.
+- Capacidad multilingue: no disponible (solo ingles).
+- Modo de razonamiento o thinking: no disponible.
+- Vision o audio: no disponible.
 
 ## Casos de uso
 
-- Control de dispositivos domésticos inteligentes: el modelo traduce peticiones como "turn on the kitchen light at 40 percent" en llamadas estructuradas a funciones como `set_light(room="kitchen", state="on", brightness=40)`, integrándose en asistentes de voz o paneles de control.
-- Automatización de rutinas en Home Assistant: dado que se entrenó con el conjunto Home Assistant Requests, puede mapear peticiones de usuarios a las acciones disponibles en la API de Home Assistant, facilitando la creación de automatizaciones sin reglas manuales.
-- Interfaces de control en aplicaciones móviles: el conjunto Mobile Actions en el entrenamiento sugiere su uso para traducir comandos de usuario en acciones sobre la UI o APIs de una app móvil.
-- Despliegue en dispositivos edge con recursos limitados: con 2,39 MB de pesos, puede ejecutarse en microcontroladores, navegadores o entornos sin GPU, lo que permite control por voz local sin depender de la nube.
-- Prototipado rápido de asistentes de control: la API `bind` permite codificar una lista de funciones una sola vez y reutilizarla, agilizando la experimentación con distintos conjuntos de acciones.
-- Filtrado y enrutamiento de peticiones en pipelines de automatización: el modelo puede clasificar una petición en una o varias llamadas a función concretas, sirviendo como primer paso en un sistema de orquestación de acciones.
-- Demos interactivas en el navegador: el espacio de Hugging Face demuestra su viabilidad para ejecutarse íntegramente en el cliente sin backend.
+- Control de domotica local: el modelo se ejecuta en un hub o dispositivo de borde con recursos minimos y traduce ordenes como "apaga la luz del salon" en llamadas a funciones del sistema de domotica, sin necesidad de conexion a la nube.
+- Automatizacion de asistentes de voz embebidos: integrado en un asistente con reconocimiento de voz, convierte la transcripcion en llamadas a funciones del dispositivo con un consumo de memoria inferior a 3 MB.
+- Microcontroladores y sistemas embebidos: gracias a sus 2,39 MB de pesos, cabe en dispositivos con memoria flash y RAM muy limitadas donde otros modelos no pueden desplegarse.
+- Pasarela de intenciones en aplicaciones moviles: interpreta peticiones del usuario y las traduce en acciones sobre APIs internas de la aplicacion (ajustes, notificaciones, navegacion) mediante el catalogo de funciones expuesto.
+- Enrutamiento de comandos en sistemas de automatizacion industrial ligera: mapea instrucciones de operarios a funciones de control de actuadores definidas en tiempo de ejecucion.
+- Prototipado rapido de integraciones de function calling: al ser un modelo de 2,39 MB con licencia MIT, permite validar pipelines de tool calling en local antes de escalar a modelos mayores.
+- Filtrado y preprocesado de ordenes en pipelines mayores: actua como primera etapa que resuelve peticiones simples de control de dispositivos y deriva las complejas a un modelo mayor.
 
 ## Benchmarks y rendimiento
 
-Precisión en cuatro conjuntos de prueba de control de dispositivos, en porcentaje. Una petición se considera correcta cuando las llamadas de salida coinciden con las de referencia en nombres y en todos los valores de argumentos.
+Precision en porcentaje sobre cuatro conjuntos de prueba de control de dispositivos. Una peticion se considera correcta cuando las llamadas de salida coinciden con las de referencia en nombres y en todos los valores de argumentos.
 
-| Modelo | Held-out | Authored | External-A | External-B | Media |
+| Modelo / configuracion | Held-out | Authored | External-A | External-B | Media |
 |---|---|---|---|---|---|
-| TACT (media de tres entrenamientos) | 76,5 | 82,8 | 83,1 | 78,9 | 80,3 |
-| Estos pesos | 75,1 | 83,3 | 85,4 | 78,9 | 80,7 |
+| TACT, media de tres entrenamientos | 76,5 | 82,8 | 83,1 | 78,9 | 80,3 |
+| TACT, estos pesos | 75,1 | 83,3 | 85,4 | 78,9 | 80,7 |
 
-No se han publicado en la información disponible resultados comparativos detallados de los otros nueve modelos abiertos mencionados en la model card; el autor indica que los datos están en el repositorio de código.
+El autor afirma que TACT es mas preciso que modelos abiertos hasta 700 veces mas grandes en estas pruebas, pero los numeros concretos de los otros nueve modelos no se incluyen en la informacion disponible; se remite al repositorio de codigo para consultarlos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 10 MB para los pesos (2,39 MB) más el estado de activaciones; cabe en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU, microcontroladores o en el navegador. Cualquier GPU (incluidas GTX 1050, RTX 3060, RTX 4090, A100, H100) es sobradamente suficiente.
-- Cabe en consumer GPU: sí, en todas; también en dispositivos sin GPU.
-- Opciones de despliegue: paquete Python propio (`pip install git+https://github.com/Glimmer-X/TACT-tiny-function-calling-model`), demo en Hugging Face Spaces. No se menciona soporte para vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: inferior a 10 MB para los pesos (2,39 MB) mas activaciones y buffers; en la practica cabe en cualquier GPU, CPU o microcontrolador con unos pocos megabytes de memoria libre.
+- GPU recomendadas: no se requiere GPU; el modelo esta pensado para ejecucion en CPU y dispositivos de borde. Cualquier GPU moderna (incluso integradas) puede ejecutarlo.
+- Cabe en GPU de consumo: si, en cualquier GPU de consumo e incluso en sistemas sin GPU.
+- Opciones de despliegue: el autor proporciona el paquete Python `tact` (instalable desde GitHub) con API `tact.load()` y `model.bind(functions)`. No se menciona soporte para vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Precisión (media en device-control) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TACT | 7,4 M | no disponible | 80,7 % | MIT | Hugging Face, GitHub |
-| Modelos abiertos de function calling hasta 700 veces mayores | hasta ~5,2 B (según afirmación del autor) | no disponible | inferior a TACT según el autor | variable | variable |
+| TACT | 7,4 M | No disponible | Function calling para control de dispositivos, pesos ternarios | MIT | Hugging Face, GitHub, demo en Spaces |
+| xLAM (familia) | No disponible en la informacion | No disponible | Function calling general | No disponible | Usado como fuente de datos de entrenamiento |
+| Glaive Function Calling (datos) | No aplica (conjunto de datos) | No aplica | Datos de entrenamiento de function calling | No disponible | Usado como fuente de datos |
 
-No se dispone en la información proporcionada de los nombres concretos, parámetros exactos ni resultados individuales de los nueve modelos abiertos comparados en la model card. El autor afirma que TACT supera en precisión a modelos hasta 700 veces más grandes en pruebas de control de dispositivos, pero los datos desagregados no están disponibles en esta ficha.
+No se dispone en la informacion proporcionada de datos comparativos detallados (parametros, contexto, rendimiento) de los nueve modelos abiertos de function calling con los que el autor compara a TACT. Para consultarlos, se remite al repositorio de codigo indicado en la model card.
 
 ## Limitaciones y advertencias
 
-- Alcance restringido: el modelo solo genera llamadas a función; no mantiene conversaciones ni genera texto libre.
-- Idioma: únicamente inglés; no soporta peticiones en castellano ni en otros idiomas.
-- Longitud de contexto: no especificada, lo que impide evaluar su comportamiento con listas de funciones muy extensas.
-- Riesgo de alucinación: puede generar nombres de función o argumentos no presentes en la lista proporcionada, especialmente con esquemas complejos o peticiones ambiguas.
-- Sesgos: al entrenarse con conjuntos de datos específicos (Home Assistant, Mobile Actions, Glaive, xLAM), puede presentar sesgos hacia los dominios y estilos de esos datasets.
-- Licencia MIT: permite uso comercial sin restricciones, pero el autor no ofrece garantías sobre el rendimiento en dominios distintos al control de dispositivos.
-- Madurez: modelo con 0 descargas y 1 like en el momento de la ficha; no hay evidencia de uso en producción ni validación independiente de los resultados.
-- Precisión limitada: alrededor del 80 % en las pruebas del autor, lo que implica que aproximadamente una de cada cinco peticiones puede fallar; en producción se recomienda validación y fallback.
+- El modelo solo soporta ingles; las peticiones en otros idiomas no estan cubiertas.
+- No mantiene conversaciones: devuelve llamadas a funciones y no genera respuestas dialogicas.
+- Esta especializado en control de dispositivos; su rendimiento en dominios de function calling distintos puede degradarse.
+- La longitud de contexto no esta documentada, lo que dificulta planificar el tamano maximo del catalogo de funciones o de la peticion.
+- Riesgo de alucinacion en nombres de funciones o valores de argumentos no presentes en el catalogo proporcionado, dado el reducido tamano del modelo.
+- La cuantizacion ternaria y de 4 bits puede introducir perdida de precision frente a un modelo equivalente en punto flotante; los resultados reportados ya reflejan esta configuracion.
+- La licencia MIT permite uso comercial sin restricciones adicionales, pero el autor no ofrece garantias sobre el rendimiento en produccion.
+- El modelo tiene muy pocas descargas y likes en Hugging Face en el momento de la consulta, por lo que la validacion por parte de la comunidad es limitada.
+- No se han publicado datos de latencia ni throughput, lo que impide estimar costes de despliegue a escala.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Glimmer-X/TACT-tiny-function-calling-model
 - Demo en el navegador: https://huggingface.co/spaces/Glimmer-X/TACT-demo
 - Paper (Zenodo): https://doi.org/10.5281/zenodo.24529121
-- Código en GitHub: https://github.com/Glimmer-X/TACT-tiny-function-calling-model
-- Página del proyecto: https://glimmer-x.github.io/TACT-tiny-function-calling-model/
+- Codigo en GitHub: https://github.com/Glimmer-X/TACT-tiny-function-calling-model

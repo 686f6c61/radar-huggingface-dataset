@@ -2,96 +2,99 @@
 
 ## Resumen
 
-NexusGeo Qwen3-4B v2 es un ajuste fino mediante QLoRA del modelo base Qwen/Qwen3-4B, desarrollado por Tiago Felipe Arruda Maia (profesor del Departamento de Geología de la Universidad Federal de Amazonas, UFAM). El modelo está especializado en flujos de trabajo geocientíficos y en la generación de salidas estructuradas en JSON, y se distribuye en formato GGUF cuantizado Q4_K_M para inferencia local con Ollama y llama.cpp. El repositorio aloja únicamente esta build cuantizada, no los pesos completos en precisión original.
+NexusGeo Qwen3-4B v2 es un ajuste fino mediante QLoRA del modelo base Qwen/Qwen3-4B, desarrollado por Tiago Felipe Arruda Maia (profesor del Departamento de Geología de la Universidad Federal de Amazonas, UFAM) dentro del proyecto NexusGeo IA. El modelo está diseñado como asistente de geociencias con salida estructurada en JSON, pensado para ejecutarse localmente en una estación de trabajo y resolver tareas de enrutamiento de flujos de trabajo geocientíficos y extracción de etiquetas con conformidad estricta de esquema.
 
-El modelo parte de la arquitectura transformer de Qwen3-4B (4.022.468.096 parámetros) y añade un adaptador LoRA entrenado sobre un conjunto de datos conductual bilingüe (portugués de Brasil e inglés) orientado a tareas de enrutamiento de workflows geocientíficos y extracción estructurada. Tras el entrenamiento, el adaptador se fusionó con el modelo base y se cuantizó a GGUF Q4_K_M (2.497.280.608 bytes, aproximadamente 2,33 GiB).
+Se distribuye exclusivamente en formato GGUF con cuantización Q4_K_M (2.497.280.608 bytes, aproximadamente 2,33 GiB), lo que lo hace desplegable en hardware de consumo mediante Ollama o llama.cpp. El modelo conserva la arquitectura transformer densa del Qwen3-4B original, con 4.022.468.096 parámetros totales, y está entrenado sobre un dataset conductual bilingüe (portugués de Brasil e inglés) orientado a flujos geocientíficos.
 
-Su relevancia radica en dos factores: por un lado, ofrece un asistente de dominio geológico que cabe en hardware de consumo; por otro, está diseñado explícitamente para producir JSON conforme a esquema (el autor declara un 100 % de conformidad de esquema en su benchmark interno), lo que lo hace adecuado como componente de enrutamiento y extracción dentro de pipelines deterministas. La licencia Apache-2.0 y los idiomas declarados (inglés y portugués) acotan su ámbito de uso.
+Su relevancia radica en el enfoque: no busca competir en conocimiento geológico general, sino garantizar salida JSON válida y enrutamiento determinista de intenciones dentro de una aplicación concreta (NexusGeo IA), con temperatura 0 y semilla fija como configuración recomendada. La licencia Apache-2.0 facilita su integración en productos comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Qwen/Qwen3-4B), ajuste fino QLoRA con fusión de adaptador LoRA |
+| Arquitectura | Transformer denso (derivado de Qwen3-4B) |
 | Parametros totales | 4.022.468.096 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (los ejemplos de la model card usan `-c 32768` / `num_ctx: 32000`, pero no se declara oficialmente la ventana máxima) |
-| Tipos de cuantizacion | GGUF Q4_K_M (única build publicada en este repositorio) |
-| Idiomas soportados | Inglés (en), portugués de Brasil (pt) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens (configuracion recomendada `num_ctx=32000`; contexto nativo del Qwen3-4B base) |
+| Tipos de cuantizacion | GGUF Q4_K_M (unica publicada en el repo) |
+| Idiomas soportados | Ingles y portugues de Brasil |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (`nexusgeo-qwen3-4b-v2-Q4_K_M.gguf`) |
+| Formato de pesos | GGUF (`nexusgeo-qwen3-4b-v2-Q4_K_M.gguf`, 2.497.280.608 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del transformer denso de Qwen3-4B. Sobre esa base se aplicó un ajuste fino con QLoRA: cuantización de 4 bits NF4 con doble cuantización para el entrenamiento del adaptador y posterior fusión del LoRA en los pesos del modelo base. El conjunto de datos de entrenamiento es un corpus conductual bilingüe (portugués de Brasil e inglés) centrado en flujos de trabajo geocientíficos, enrutamiento de tareas y extracción estructurada con salida JSON. No se especifican en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron fases de RLHF o DPO.
+El modelo parte de Qwen/Qwen3-4B, un transformer denso de 4.000 millones de parametros con soporte de contexto largo y modo de razonamiento (etiquetas think) en su version original. Sobre esa base se aplico un ajuste QLoRA con cuantizacion 4-bit NF4 y doble cuantizacion, seguido de la fusion del adaptador LoRA en los pesos base y una conversion posterior a GGUF con cuantizacion Q4_K_M (k-quant de 4 bits, variante media).
 
-El rasgo técnico más destacable no es arquitectónico sino conductual: el modelo está entrenado para responder exclusivamente con un objeto JSON válido, sin markdown, sin bloques de código y sin razonamiento fuera del JSON, tal como se refleja en los prompts de sistema de los ejemplos de la model card. Esta restricción de formato, combinada con la cuantización Q4_K_M, lo orienta a su uso como componente de extracción y clasificación dentro de una estación de trabajo local (el proyecto NexusGeo IA), más que como asistente conversacional general.
+El entrenamiento se realizo sobre un dataset conductual bilingue (portugues de Brasil e ingles) especifico para flujos de trabajo geocientificos, denominado internamente nexusgeoia_behavior_v2. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron etapas de RLHF o DPO. La innovacion principal no es arquitectonica sino de comportamiento: el modelo esta condicionado para emitir exclusivamente un objeto JSON valido, sin markdown, sin bloques de codigo y sin razonamiento fuera del JSON, lo que lo convierte en un componente de enrutamiento y extraccion dentro de un pipeline mayor.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general heredados del modelo base Qwen3-4B.
-- Salida estructurada en JSON con alta conformidad de esquema declarada por el autor (100 % en su benchmark interno).
-- Enrutamiento de workflows geocientíficos: clasificación de tareas en códigos como `consulta_direta`, `triagem_area`, `hidrogeologia` o `sondagem`, y de intención de fuente (`LOCAL_ONLY`, `RIGEO_ONLY`, `HIBRIDO`, `ANA_ONLY`).
-- Etiquetado de gobernanza de contenido: clasificación de formato (`contrato` / `texto_livre`), etiquetas `OBSERVED` / `INFERRED` y veredictos `PASS` / `HOLD` / `FAIL`.
-- Capacidades multilingües limitadas a inglés y portugués de Brasil.
-- Soporte de conversación multi-turno vía chat template (ChatML en llama.cpp, API de chat en Ollama).
-- Compatibilidad con servidor local OpenAI-compatible mediante `llama-server`.
-- No se declara soporte explícito de tool calling, function calling, agentes autónomos, visión, audio ni modo de razonamiento extendido (thinking) en la información disponible.
+- Generacion de texto conversacional multi-turno en ingles y portugues de Brasil.
+- Salida estructurada en JSON con conformidad estricta de esquema (declarada al 100 % en el benchmark del autor).
+- Enrutamiento de flujos de trabajo geocientificos: clasificacion en codigos como `consulta_direta`, `triagem_area`, `hidrogeologia` y `sondagem`.
+- Clasificacion de intencion de fuente: `LOCAL_ONLY`, `RIGEO_ONLY`, `HIBRIDO`, `ANA_ONLY`.
+- Etiquetado de gobernanza de datos: formato (`contrato` / `texto_livre`), clasificaciones (`OBSERVED` / `INFERRED`) y veredicto (`PASS` / `HOLD` / `FAIL`).
+- Extraccion de entidades y campos estructurados en contextos de geologia y prospeccion.
+- Soporte de tool calling / function calling: no disponible de forma explicita en la informacion proporcionada.
+- Capacidades de agente multi-paso: no disponible; el modelo esta orientado a tareas de un solo paso con salida JSON.
+- Capacidades de vision o audio: no disponibles.
+- Modo de razonamiento: heredado del Qwen3-4B base, aunque el entrenamiento conductual penaliza la salida de razonamiento fuera del JSON.
 
 ## Casos de uso
 
-- Enrutamiento de consultas geocientíficas en una estación de trabajo local: el modelo clasifica cada petición entrante en uno de los workflows predefinidos y decide si debe resolverse con documentos locales, con fuentes externas o de forma híbrida, devolviendo un JSON que el orquestador puede consumir directamente sin parseo adicional.
-- Extracción estructurada de entidades geológicas: a partir de texto libre (informes de prospección, descripciones de sondeos), el modelo genera objetos JSON con campos normalizados, lo que permite alimentar bases de datos relacionales o índices de búsqueda sin intervención manual.
-- Etiquetado de gobernanza y validación documental: clasificación de afirmaciones como observadas o inferidas y emisión de veredictos de aceptación, retención o rechazo, útil en flujos de control de calidad de informes técnicos donde cada aserción debe llevar evidencia asociada.
-- Asistente de triaje de proyectos mineros: dado un enunciado como «triage a copper prospect with geochemical anomalies», el modelo identifica el workflow adecuado y la intención de fuente, sirviendo como primera capa de un sistema de gestión de proyectos de exploración.
-- Despliegue en hardware de consumo para investigadores: con aproximadamente 2,33 GiB en Q4_K_M, el modelo puede ejecutarse en portátiles sin GPU dedicada mediante Ollama o llama.cpp, lo que facilita su uso en campo o en entornos con recursos limitados.
-- Componente de pipelines deterministas con temperatura 0 y semilla fija: los ejemplos de la model card emplean `temperature: 0` y `seed: 42`, lo que indica un uso previsto como clasificador reproducible dentro de flujos automatizados, no como generador creativo.
-- Servicio local OpenAI-compatible: mediante `llama-server` puede exponerse en el puerto 8080 y ser consumido por herramientas que ya hablan la API de OpenAI, integrándose en aplicaciones existentes sin cambios de cliente.
+- Enrutamiento de consultas en un asistente geocientifico: el modelo recibe la pregunta del usuario y los metadatos de disponibilidad de documentos locales, y devuelve un JSON con el flujo de trabajo y la intencion de fuente, permitiendo que la aplicacion decida si consultar indices locales, servicios externos o bases de datos hidrogeologicas.
+- Extraccion estructurada de fichas de prospeccion: a partir de texto libre sobre anomalias geoquimicas o campanas de sondeo, el modelo emite un objeto JSON con campos normalizados listos para insertar en una base de datos relacional.
+- Validacion de gobernanza de datos: clasificacion de afirmaciones como observadas o inferidas y emision de veredictos PASS/HOLD/FAIL, util en flujos de auditoria de informes geologicos donde se exige trazabilidad de la evidencia.
+- Asistente local sin conexion en campo: al ejecutarse con Ollama o llama.cpp en un portatil con GPU de consumo, permite usar el modelo en entornos sin acceso a internet, habitual en campanas de campo geologicas.
+- Preprocesamiento en pipelines de datos geocientificos: normalizacion de texto libre a JSON para alimentar etapas posteriores (ETL, indexacion, busqueda semantica) con bajo coste computacional.
+- Clasificacion de documentos tecnicos en portugues e ingles: identificacion del tipo de documento y de la fuente de datos implicada, aprovechando el entrenamiento bilingue y el contexto de 32.000 tokens para documentos extensos.
+- Componente de evaluacion de comportamiento en tests automatizados: el propio modelo se usa como evaluador de conformidad de esquema dentro del proyecto NexusGeo IA, con temperatura 0 y semilla fija para reproducibilidad.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo en el model-index de la model card (no verificados de forma independiente):
+Resultados declarados por el autor del modelo en el model-index de la model card (no verificados de forma independiente):
 
-| Benchmark | Métrica | Valor |
-|---|---|---|
-| NexusGeoIA Behavior Benchmark v2 | JSON Schema Conformance (%) | 100 |
-| NexusGeoIA Behavior Benchmark v2 | Label / Schema Accuracy (%) | 62 |
+| Benchmark | Tarea | Metrica | Valor |
+|---|---|---|---|
+| NexusGeoIA Behavior Benchmark v2 (`nexusgeoia_behavior_v2`) | Geoscientific Workflow Routing & Structured Extraction | JSON Schema Conformance (%) | 100 |
+| NexusGeoIA Behavior Benchmark v2 (`nexusgeoia_behavior_v2`) | Geoscientific Workflow Routing & Structured Extraction | Label / Schema Accuracy (%) | 62 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,33 GiB para los pesos en Q4_K_M; con overhead de contexto (KV cache) a 32 000 tokens, el consumo real será superior y dependerá de la implementación.
-- GPU recomendadas: no se especifican en la información disponible. Por tamaño, cualquier GPU consumer con 4-6 GB de VRAM libre debería poder alojar los pesos; no se aportan datos de latencia ni throughput.
-- Cabe en GPU consumer: sí, por el tamaño de la cuantización (2,33 GiB), aunque el autor no detalla modelos concretos probados.
-- Opciones de despliegue: Ollama (`ollama pull hf.co/tiagotmaia/nexusgeo-qwen3-4b-v2-GGUF:Q4_K_M`), llama.cpp (`llama-cli`, `llama-server` con API OpenAI-compatible) y el binding Python `llama_cpp` (`Llama.from_pretrained`).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 2,5-3,5 GB con la cuantizacion Q4_K_M, mas el espacio de cache KV correspondiente al contexto configurado.
+- Con contexto de 32.000 tokens, el cache KV incrementa notablemente el consumo; se recomienda al menos 8 GB de VRAM para `num_ctx=32000` y 4-6 GB para contextos reducidos (4.000-8.000 tokens).
+- GPU recomendadas: cualquier GPU con 6-8 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4070, RTX 4090, A100, H100). El modelo es sobradamente pequeno para GPUs de centro de datos.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU discreta moderna con 6 GB o mas; tambien puede ejecutarse en CPU con llama.cpp a velocidad reducida.
+- Opciones de despliegue: Ollama (`ollama pull hf.co/tiagotmaia/nexusgeo-qwen3-4b-v2-GGUF:Q4_K_M`), llama.cpp (`llama-cli`, `llama-server` con API compatible con OpenAI), llama-cpp-python, y cualquier runtime que acepte GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Especialización |
+| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| nexusgeo-qwen3-4b-v2-GGUF | 4,02 B | No disponible | GGUF Q4_K_M | Apache-2.0 | Geociencia y salida JSON estructurada |
-| Qwen/Qwen3-4B (base) | 4,02 B | No disponible | Safetensors (y cuantizaciones de la comunidad) | Apache-2.0 | Propósito general |
-| Alternativas de 4 B especializadas en dominio | No disponible | No disponible | No disponible | No disponible | No disponible |
+| nexusgeo-qwen3-4b-v2 | 4.022 M | 32.768 | GGUF Q4_K_M | Apache-2.0 | Asistente geocientifico con salida JSON estricta |
+| Qwen/Qwen3-4B (base) | 4.022 M | 32.768 | safetensors, GGUF | Apache-2.0 | Modelo generalista con modo de razonamiento |
+| Qwen2.5-3B-Instruct | ~3.000 M | 32.768 | safetensors, GGUF | Apache-2.0 | Modelo generalista instruct |
+| Llama-3.2-3B-Instruct | ~3.200 M | 131.072 | safetensors, GGUF | Llama 3.2 Community | Modelo generalista instruct |
 
-La comparación relevante es con el modelo base Qwen3-4B: este ajuste conserva el tamaño y la licencia, pero restringe el comportamiento hacia JSON conforme a esquema y dominio geocientífico, a costa de una precisión de etiqueta declarada del 62 % en el benchmark propio del autor. No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
+La comparativa con Qwen2.5-3B-Instruct y Llama-3.2-3B-Instruct es orientativa por tamano y categoria; no se dispone de datos de rendimiento comparativo directo en la informacion proporcionada. El valor diferencial de NexusGeo frente a los generalistas es la conformidad de esquema JSON en tareas de enrutamiento geocientifico, a costa de una precision de etiqueta del 62 % declarada por el autor.
 
 ## Limitaciones y advertencias
 
-- La precisión de etiqueta declarada es del 62 % en el benchmark interno del autor; un 38 % de error en la clasificación es un caveat importante para cualquier uso en producción sin validación humana.
-- Los resultados del benchmark no están verificados de forma independiente (`verified: false` en el model-index) y proceden de un conjunto de evaluación propio del autor.
-- El modelo está entrenado para responder únicamente con JSON; fuera de ese formato puede degradarse o ignorar instrucciones conversacionales generales.
-- Idiomas limitados a inglés y portugués de Brasil; no se declara soporte de castellano ni de otros idiomas.
-- No se especifica la longitud máxima de contexto oficial; los ejemplos usan 32 000-32 768 tokens, pero debe verificarse empíricamente antes de confiar en ventanas largas.
-- Riesgo de alucinación inherente a un modelo de 4 B ajustado con QLoRA sobre un dataset conductual limitado; las salidas JSON pueden ser sintácticamente válidas pero semánticamente incorrectas.
-- No se documentan sesgos específicos del dataset de entrenamiento ni procesos de mitigación.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo se distribuye solo como GGUF Q4_K_M; no hay pesos en precisión completa ni adaptadores LoRA publicados en este repositorio.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una validación comunitaria prácticamente nula.
+- Precision de etiqueta del 62 % en el benchmark propio del autor: un 38 % de las clasificaciones de etiqueta o esquema son incorrectas, lo que exige validacion posterior en produccion.
+- Los resultados de benchmark no estan verificados de forma independiente (`verified: false` en el model-index); proceden exclusivamente del autor.
+- El modelo esta especializado en un dominio muy concreto (flujos geocientificos NexusGeo IA); su rendimiento en tareas generales puede degradarse respecto al Qwen3-4B original.
+- Solo se distribuye en cuantizacion Q4_K_M; no hay versiones en safetensors ni otras cuantizaciones en el repositorio, lo que limita el ajuste fino posterior sobre los pesos publicados.
+- Idiomas limitados a ingles y portugues de Brasil; el rendimiento en castellano no esta documentado.
+- Riesgo de alucinacion en campos JSON no cubiertos por el esquema de entrenamiento; se recomienda validacion estricta del esquema en el consumidor.
+- El modelo esta entrenado para no emitir razonamiento fuera del JSON; forzar modo thinking puede romper la conformidad de esquema.
+- Licencia Apache-2.0: permite uso comercial, pero se recomienda revisar las condiciones del modelo base Qwen3-4B y citar adecuadamente al autor.
+- El repositorio tiene un numero reducido de descargas (274) y un solo like, lo que indica poca validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tiagotmaia/nexusgeo-qwen3-4b-v2-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Proyecto GitHub NexusGeoIA: https://github.com/Prof-Tiago-Maia/NexusGeoIA
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/tiagotmaia/nexusgeo-qwen3-4b-v2-GGUF
+- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
+- Repositorio del proyecto NexusGeo IA: https://github.com/Prof-Tiago-Maia/NexusGeoIA

@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "stella-sh/stella-imagesr2",
+  "slug": "stella-sh-stella-imagesr2",
+  "author": "stella-sh",
+  "url": "https://huggingface.co/stella-sh/stella-imagesr2",
+  "created_at": "2026-12-05T01:01:28.000Z",
+  "updated_at": "2026-12-05T01:01:43.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-image",
+  "library": "diffusers",
+  "languages": [],
+  "tags": [
+    "diffusers",
+    "safetensors",
+    "super-resolution",
+    "image-super-resolution",
+    "upscaling",
+    "kandinsky",
+    "nvfp4",
+    "fp8",
+    "cuda",
+    "stella",
+    "image-to-image",
+    "base_model:black-forest-labs/FLUX.1-schnell",
+    "base_model:finetune:black-forest-labs/FLUX.1-schnell",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 10597857930,
+  "storage_human": "10.6 GB",
+  "context_length": null,
+  "base_model": "kandinskylab/Kandinsky-ImageSR-2.0, black-forest-labs/FLUX.1-schnell",
+  "formats": [
+    "diffusers",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Stella | 43 Résidences Services Seniors en France",
+      "url": "https://residences-stella.com/",
+      "snippet": "Découvrez les 43 résidences services seniors Stella en France. Appartements confortables, équipes 7j/7, animations quotidiennes et …Read more"
+    },
+    {
+      "title": "Stella Baby-Foot - Le Babyfoot Français depuis 1928",
+      "url": "https://stella-babyfoot.com/fr/",
+      "snippet": "STELLA BABY-FOOT : LES MEILLEURS EN EXTÉRIEUR Pendant 30 ans, nous avons développé une gamme extérieure allant des …Read more"
+    },
+    {
+      "title": "Stella — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Stella",
+      "snippet": "Stella, ancien nom de scène de la chanteuse Stella Vander, l'anti- yéyé des années 1960, aujourd'hui fidèle choriste de Christian …Read more"
+    },
+    {
+      "title": "Nos résidences seniors en France | Stella",
+      "url": "https://residences-stella.com/residences-services-senior/",
+      "snippet": "Découvrez les résidences services seniors Stella partout en France : logements adaptés, équipe disponible 24h/24, animations, …Read more"
+    }
+  ]
+}

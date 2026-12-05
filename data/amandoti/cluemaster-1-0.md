@@ -2,129 +2,123 @@
 
 ## Resumen
 
-Cluemaster 1.0 es un modelo de lenguaje de 3B parámetros especializado en un único cometido: actuar como spymaster (maestro de pistas) en el juego de mesa Codenames. Desarrollado por el usuario independiente amandoti, se trata de un fine-tune por LoRA sobre Ministral 3 3B Instruct (mistralai/Ministral-3-3B-Instruct-2512), publicado en formato GGUF cuantizado a Q4_K_M con un tamaño de 2,1 GB.
+Cluemaster 1.0 es un ajuste fino (LoRA) de Ministral 3 3B Instruct, desarrollado por el usuario amandoti, especializado en una única tarea: actuar como spymaster (jefe de espías) en el juego de mesa Codenames. El modelo recibe un tablero con las palabras de cada equipo, las neutras y el asesino, junto con las pistas dadas hasta el momento, y devuelve un breve razonamiento seguido de una pista de una sola palabra, un número y las palabras objetivo que conecta.
 
-El problema que resuelve es concreto: dado un tablero de Codenames con las palabras propias, las del rival, las neutrales y el asesino, el modelo genera una pista de una palabra, el número de palabras objetivo y las palabras conectadas, precedidas de un breve brainstorm con su razonamiento. No es un modelo conversacional de propósito general; responde con una pista ante cualquier entrada.
+Se trata de un modelo pequeño (3.429.006.336 parámetros) con una longitud de contexto de 4096 tokens según la configuración recomendada, distribuido en formato GGUF Q4_K_M (2,1 GB) para su uso en Ollama, llama.cpp y LM Studio. Su relevancia radica en que demuestra cómo un ajuste fino de rango 16 sobre un modelo base de 3B puede superar ampliamente a modelos mayores en una tarea acotada y con reglas estrictas, con una tasa de pistas ilegales del 4 % frente al 24-75 % de sus competidores.
 
-Su relevancia radica en demostrar cómo un fine-tune barato (LoRA rango 16) sobre un modelo base pequeño puede superar con claridad a modelos generales mucho más grandes en una tarea vertical: en el benchmark propio Cluebench v1.0 obtiene un 60 % frente al 20 % de Phi-4 Mini 3.8B o Granite 4.1 3B, con solo un 4 % de pistas ilegales. Funciona localmente en Ollama, llama.cpp y LM Studio con unos 3 GB de memoria libre.
+El modelo no es conversacional: está entrenado exclusivamente para generar pistas de Codenames y cualquier otra entrada recibe una pista como respuesta. Está publicado bajo licencia Apache 2.0, la misma que el modelo base, y solo soporta inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (base Ministral 3 3B Instruct), fine-tune LoRA |
+| Arquitectura | Transformer decoder-only (derivado de Ministral 3 3B Instruct) con ajuste fino LoRA |
 | Parametros totales | 3.429.006.336 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens (recomendado en el Modelfile de Ollama) |
-| Tipos de cuantizacion | Q4_K_M (GGUF) |
-| Idiomas soportados | Ingles |
+| Longitud de contexto | 4096 tokens (configuración recomendada en Ollama) |
+| Tipos de cuantizacion | GGUF Q4_K_M (2,1 GB) |
+| Idiomas soportados | inglés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (2,1 GB); base original en safetensors |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Ministral 3 3B Instruct de Mistral AI, un transformer decoder instruido de unos 3B de parametros. El fine-tune se realizo con LoRA de rango 16 y alpha 32, aplicado a todas las capas de atencion y MLP del modelo base, lo que constituye un ajuste bastante completo para ser un metodo parametricamente eficiente.
+El modelo parte de Ministral 3 3B Instruct, un transformer decoder-only de Mistral AI, y se ha ajustado mediante LoRA con rango 16 y alpha 32 aplicado a todas las capas de atención y MLP. El resultado es un adaptador que especializa el modelo base en la generación de pistas de Codenames sin alterar la arquitectura subyacente. El repositorio contiene únicamente el archivo GGUF cuantizado a Q4_K_M, no los pesos completos en safetensors.
 
-No se han publicado detalles sobre el numero de tokens de entrenamiento ni la composicion exacta del dataset, mas alla de que se trato de tableros y pistas de Codenames con el formato de salida estructurado (brainstorm, Clue, Number, Words). El autor publico Cluebench v1.0, un benchmark con tableros reservados (held-out) sellados antes del entrenamiento y valoracion a ciegas de cada pista como good, ok o bad, lo que sugiere una separacion cuidadosa entre datos de entrenamiento y evaluacion. No hay informacion sobre RLHF o DPO.
+No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La model card indica que la evaluación se realizó sobre tableros reservados (held-out) sellados antes del entrenamiento, lo que sugiere una separación estricta entre datos de entrenamiento y evaluación. La innovación principal no es arquitectónica sino de especialización: el modelo produce un formato de salida estructurado (brainstorm, pista, número y palabras) que facilita el parseo automático y la integración en un motor de juego.
 
 ## Capacidades
 
-- Generacion de pistas de Codenames: dada una partida completa (equipo propio, rival, neutrales y asesino), produce una pista de una palabra, el numero de palabras objetivo y la lista de palabras conectadas.
-- Razonamiento intermedio visible: antes de la pista emite un brainstorm que evalua candidatos, cuantas palabras conecta y el riesgo asociado (por ejemplo, colision con palabras neutrales).
-- Formato de salida estructurado y parseable: las lineas `Clue:`, `Number:` y `Words:` facilitan la integracion programatica.
-- Cumplimiento de reglas del juego: evita en la medida de lo posible pistas ilegales (palabras del tablero o formas de estas); en Cluebench solo el 4 % de sus pistas son ilegales y el 0 % invalidas.
-- No es un modelo conversacional: cualquier mensaje recibido obtiene una pista como respuesta. No adivina palabras, solo da pistas.
-- Sin soporte documentado de tool calling, agentes, vision ni audio; solo texto en ingles.
+- Generación de pistas de Codenames: produce una pista de una palabra, un número (1-4) y las palabras del equipo que conecta.
+- Razonamiento breve previo a la respuesta: genera una sección de "brainstorm" que explica la conexión y los riesgos antes de dar la pista final.
+- Cumplimiento de reglas del juego: evita pistas que sean palabras del tablero o formas derivadas, y señala riesgos de apuntar a palabras neutras o del oponente.
+- Adaptación al estado de la partida: distingue entre fase inicial, media (4 o más palabras propias restantes) y final (3 o menos), con rendimiento variable según la fase.
+- Formato de salida estructurado: las líneas `Clue`, `Number` y `Words` permiten extracción programática.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso fuera del contexto de una única jugada.
+- Capacidad multilingüe limitada al inglés.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Bot de spymaster para jugar a Codenames en linea: integrandolo en un cliente de Codenames (por ejemplo, via API de Ollama), el bot recibe el estado del tablero y devuelve la pista formateada, con filtrado de pistas ilegales aguas abajo.
-- Cluemaster Studio como herramienta de asistencia: el autor ofrece una interfaz web (https://amandoti.win/cluemaster/studio.html) donde se introduce el tablero y se obtiene la pista con verificacion de reglas, util para jugar como humano con ayuda del modelo.
-- Investigacion en razonamiento lexico-semantico: el benchmark Cluebench y el formato de brainstorm visible lo hacen util como baseline o sujeto de estudio en tareas de asociacion de palabras y seleccion bajo riesgo.
-- Comparativa de fine-tunes verticales: sirve como caso de estudio de cuanto mejora un LoRA barato frente a modelos generales (Ministral 3 base pasa del 5 % al 60 % en Cluebench).
-- Aplicaciones de juego local offline: con 2,1 GB de GGUF y unos 3 GB de RAM/VRAM, puede integrarse en apps de juegos de mesa digitales que deban funcionar sin conexion.
-- Generacion de datos sinteticos de partidas: su salida estructurada permite recopilar partidas anotadas (pista, numero, objetivos) para entrenar agentes adivinadores o analizar estrategias de juego.
+- Motor de juego de Codenames automatizado: el modelo se integra como spymaster en una aplicación web o de escritorio que envía el estado del tablero y recibe la pista en formato estructurado, gracias a su salida parseable y a su baja tasa de pistas ilegales (4 %).
+- Evaluación de modelos en tareas de razonamiento restringido: Cluebench v1.0 sirve como banco de pruebas para comparar modelos pequeños en una tarea con reglas estrictas y métricas objetivas, usando Cluemaster como referencia.
+- Generación de pistas para bots de práctica: permite a jugadores humanos entrenar contra un spymaster artificial que respeta las reglas y ofrece un razonamiento visible sobre sus elecciones.
+- Investigación en ajuste fino especializado: sirve como ejemplo reproducible de cómo un LoRA de rango 16 sobre un modelo de 3B supera a modelos de mayor tamaño en un dominio acotado, útil para estudiar transferencia y especialización.
+- Despliegue en hardware de consumo: con 2,1 GB en Q4_K_M y unos 3 GB de memoria libre, puede ejecutarse en una GPU de 6 GB o incluso en CPU mediante llama.cpp, lo que lo hace adecuado para demos locales y entornos sin infraestructura dedicada.
+- Generación de datos sintéticos para juegos de palabras: las pistas y razonamientos generados pueden emplearse como corpus para entrenar o evaluar otros modelos en tareas de asociación semántica y cumplimiento de restricciones.
 
 ## Benchmarks y rendimiento
 
-Resultados de Cluebench v1.0 publicados por el autor (valoracion a ciegas en tableros held-out, temperatura 0, modelo evaluado como Q4_K_M):
+Los resultados provienen de Cluebench v1.0, evaluado sobre tableros reservados con respuesta única a temperatura 0. Cluemaster se evaluó como archivo Q4_K_M.
 
-### Overall
-
-| Model | Cluebench | Rated good | Acceptable | Legal first try | Illegal | Invalid | Seconds per board | Tokens per answer |
+| Modelo | Cluebench | Rated good | Acceptable | Legal first try | Illegal | Invalid | Segundos por tablero | Tokens por respuesta |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Cluemaster 1.0 | **60 %** | **44 %** | **68 %** | **96 %** | **4 %** | **0 %** | 2,5 s | 93 |
-| Phi-4 Mini 3.8B | 20 % | 17 % | 34 % | 63 % | 37 % | 1 % | 1,4 s | 33 |
-| Granite 4.1 3B | 20 % | 12 % | 33 % | 76 % | 24 % | 2 % | **0,6 s** | **19** |
-| Ministral 3 3B | 5 % | 5 % | 19 % | 61 % | 39 % | 6 % | 2,8 s | 53 |
-| Qwen 3.5 4B | 3 % | 13 % | 17 % | 25 % | 75 % | **0 %** | 1,9 s | 29 |
+| Cluemaster 1.0 | 60% | 44% | 68% | 96% | 4% | 0% | 2,5 s | 93 |
+| Phi-4 Mini 3.8B | 20% | 17% | 34% | 63% | 37% | 1% | 1,4 s | 33 |
+| Granite 4.1 3B | 20% | 12% | 33% | 76% | 24% | 2% | 0,6 s | 19 |
+| Ministral 3 3B | 5% | 5% | 19% | 61% | 39% | 6% | 2,8 s | 53 |
+| Qwen 3.5 4B | 3% | 13% | 17% | 25% | 75% | 0% | 1,9 s | 29 |
 
-### Fresh boards
-
-| Model | Score | Good | Acceptable | Illegal |
+| Modelo | Fresh boards (score) | Good | Acceptable | Illegal |
 |---|---:|---:|---:|---:|
-| Cluemaster 1.0 | **72** | **45 %** | **85 %** | **5 %** |
-| Phi-4 Mini 3.8B | 33 | 32 % | 47 % | 37 % |
-| Granite 4.1 3B | 22 | 12 % | 37 % | 25 % |
-| Ministral 3 3B | 7 | 8 % | 23 % | 45 % |
-| Qwen 3.5 4B | 0 | 2 % | 5 % | 90 % |
+| Cluemaster 1.0 | 72 | 45% | 85% | 5% |
+| Phi-4 Mini 3.8B | 33 | 32% | 47% | 37% |
+| Granite 4.1 3B | 22 | 12% | 37% | 25% |
+| Ministral 3 3B | 7 | 8% | 23% | 45% |
+| Qwen 3.5 4B | 0 | 2% | 5% | 90% |
 
-### Midgame (4 o mas palabras propias restantes)
-
-| Model | Score | Good | Acceptable | Illegal |
+| Modelo | Midgame (score) | Good | Acceptable | Illegal |
 |---|---:|---:|---:|---:|
-| Cluemaster 1.0 | **40** | **32 %** | **45 %** | **5 %** |
-| Phi-4 Mini 3.8B | 11 | 5 % | 27 % | 36 % |
-| Granite 4.1 3B | 16 | 9 % | 27 % | 23 % |
-| Ministral 3 3B | 3 | 0 % | 14 % | 27 % |
-| Qwen 3.5 4B | 9 | 23 % | 27 % | 68 % |
+| Cluemaster 1.0 | 40 | 32% | 45% | 5% |
+| Phi-4 Mini 3.8B | 11 | 5% | 27% | 36% |
+| Granite 4.1 3B | 16 | 9% | 27% | 23% |
+| Ministral 3 3B | 3 | 0% | 14% | 27% |
+| Qwen 3.5 4B | 9 | 23% | 27% | 68% |
 
-### Endgame (3 o menos palabras propias restantes)
-
-| Model | Score | Good | Acceptable | Illegal |
+| Modelo | Endgame (score) | Good | Acceptable | Illegal |
 |---|---:|---:|---:|---:|
-| Cluemaster 1.0 | **67** | **54 %** | **74 %** | **3 %** |
-| Phi-4 Mini 3.8B | 16 | 16 % | 29 % | 38 % |
-| Granite 4.1 3B | 23 | 16 % | 34 % | 24 % |
-| Ministral 3 3B | 5 | 7 % | 19 % | 38 % |
-| Qwen 3.5 4B | 1 | 15 % | 18 % | 65 % |
+| Cluemaster 1.0 | 67 | 54% | 74% | 3% |
+| Phi-4 Mini 3.8B | 16 | 16% | 29% | 38% |
+| Granite 4.1 3B | 23 | 16% | 34% | 24% |
+| Ministral 3 3B | 5 | 7% | 19% | 38% |
+| Qwen 3.5 4B | 1 | 15% | 18% | 65% |
 
-Nota: se trata de un benchmark propio del autor (pistas valoradas como good = 100, ok = 70, bad = 0, con penalizaciones de −10 a −25 por pistas invalidas o ilegales), no de benchmarks estandarizados independientes. No hay datos de MMLU, HumanEval ni otras suites generales.
+Sistema de puntuación: Good = 100 puntos, Ok = 70, Bad o sin pista = 0, Invalid con palabra neutra = −10, Invalid con palabra del oponente = −15, Illegal = −25. Un segmento puntúa 50 % legal, 30 % good y 20 % acceptable, menos penalizaciones, nunca por debajo de cero. Cluebench es la media de los tres segmentos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: unos 3 GB de memoria libre; el GGUF Q4_K_M pesa 2,1 GB.
-- Una GPU de 6 GB ejecuta el modelo completamente en GPU, segun la model card.
-- Consumer GPUs: cualquier tarjeta con 6 GB o mas (por ejemplo, una RTX 3060 de 6 GB o superior) lo mueve entero en GPU. Tambien es viable en CPU con RAM suficiente.
+- VRAM estimada para inferencia: aproximadamente 3 GB de memoria libre con la cuantización Q4_K_M.
+- GPU recomendadas: una tarjeta de 6 GB (por ejemplo, RTX 2060, GTX 1660 Ti, RTX 3050) ejecuta el modelo completamente en GPU; también funciona en CPU.
+- Cabe en GPU de consumo: sí, en cualquier GPU con 6 GB o más de VRAM.
 - Opciones de despliegue: Ollama (con el Modelfile proporcionado), llama.cpp y LM Studio.
-- Latencia: 2,5 segundos por tablero a temperatura 0 en el hardware del autor, generando unos 93 tokens por respuesta. Se recomienda parar tras 400 tokens porque puede seguir escribiendo respuestas adicionales.
+- Latencia y throughput: 2,5 segundos por tablero y 93 tokens por respuesta en la evaluación de Cluebench; el modelo base sin ajustar tarda 2,8 s y Granite 4.1 3B es el más rápido con 0,6 s.
 
 ## Comparativa con modelos similares
 
-| Model | Parametros | Cluebench | Contexto | Licencia | Disponibilidad |
-|---|---|---:|---|---|---|
-| Cluemaster 1.0 | 3,4B | 60 % | 4096 | Apache 2.0 | GGUF publico en Hugging Face |
-| Phi-4 Mini 3.8B (Microsoft) | 3,8B | 20 % | no disponible en los datos | no disponible en los datos | modelo general, no especializado |
-| Granite 4.1 3B (IBM) | 3B | 20 % | no disponible en los datos | no disponible en los datos | modelo general, no especializado |
-| Qwen 3.5 4B (Alibaba) | 4B | 3 % | no disponible en los datos | no disponible en los datos | modelo general, no especializado |
-| Ministral 3 3B Instruct (base) | 3B | 5 % | no disponible en los datos | no disponible en los datos | modelo base sin especializar |
+| Modelo | Parámetros | Contexto | Cluebench | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Cluemaster 1.0 | 3,43B | 4096 | 60% | Apache 2.0 | GGUF en Hugging Face |
+| Phi-4 Mini 3.8B | 3,8B | no disponible | 20% | no disponible | no disponible |
+| Granite 4.1 3B | 3B | no disponible | 20% | no disponible | no disponible |
+| Ministral 3 3B | 3B | no disponible | 5% | Apache 2.0 | Hugging Face |
+| Qwen 3.5 4B | 4B | no disponible | 3% | no disponible | no disponible |
 
-Los comparadores son los modelos evaluados en Cluebench v1.0; todos son modelos generales de tamano similar, lo que ilustra la ventaja del fine-tune vertical. No hay datos de contexto ni licencia de los competidores en la informacion disponible.
+Cluemaster supera a todos los comparadores en Cluebench (60 % frente al 20 % del siguiente mejor) y reduce drásticamente la tasa de pistas ilegales (4 % frente al 24-75 %). La comparación se limita a la tarea de Codenames; no se dispone de datos de benchmarks generales como MMLU o HumanEval para estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de tarea unica: no conversa, no responde preguntas generales y devuelve una pista ante cualquier entrada. No sirve como asistente de proposito general.
-- Solo funciona en ingles; no da pistas en castellano ni en otros idiomas.
-- Aproximadamente el 4 % de sus pistas son ilegales (principalmente por ser o contener una palabra del tablero); en produccion conviene filtrarlas, como hace Cluemaster Studio.
-- Los tableros de midgame (4 o mas palabras propias restantes) son su caso debil: solo un 45 % de pistas aceptables frente al 74 % en endgame.
-- Puede continuar generando respuestas extra tras la primera; hay que cortar a los 400 tokens y parsear solo el primer bloque de Clue/Number/Words.
-- Benchmark propio del autor: Cluebench v1.0 usa valoraciones a ciegas pero no ha sido auditado por terceros, y las comparaciones dependen del formato y temperatura fijados por el autor.
-- Sin datos publicos sobre sesgos heredados del modelo base; al derivar de Ministral 3 3B Instruct, pueden persistir sesgos y riesgo de alucinacion del modelo original, aunque la salida restringida a pistas mitiga parcialmente ese riesgo en su dominio.
-- Licencia Apache 2.0: sin restricciones de uso comercial, aunque al ser derivado de Ministral 3 3B Instruct de Mistral AI conviene revisar los terminos del modelo base para usos sensibles.
+- Fase media débil: los tableros con 4 o más palabras propias restantes son su caso más flojo, con una puntuación de 40 en Cluebench frente a 72 en tableros nuevos y 67 en fase final.
+- Pistas ilegales: alrededor del 4 % de las respuestas individuales son ilegales, principalmente por ser o contener una palabra del tablero; la model card indica que el Studio las filtra.
+- No es conversacional: cualquier mensaje que no sea un tablero recibe una pista como respuesta, por lo que no debe usarse como chatbot.
+- Solo inglés: no soporta otros idiomas.
+- Entrenado para dar pistas, no para adivinar: no puede desempeñar el rol de compañero de equipo que interpreta pistas.
+- Respuestas múltiples: el modelo puede seguir escribiendo respuestas adicionales después de la primera, por lo que se recomienda detener la generación tras 400 tokens.
+- Temperatura recomendada de 0,3: valores más altos pueden degradar la calidad y aumentar las pistas ilegales.
+- Licencia Apache 2.0: permite uso comercial, pero al ser un derivado de Ministral 3 3B Instruct de Mistral AI, se deben respetar las condiciones de la licencia del modelo base.
+- Riesgo de alucinación: no se han publicado datos específicos sobre sesgos o alucinaciones más allá de las pistas ilegales documentadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/amandoti/cluemaster-1.0
 - Modelo base: https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512
-- Cluemaster Studio (demo web del autor): https://amandoti.win/cluemaster/studio.html
-- Paper, repositorio de codigo de entrenamiento o demo adicional: no disponible

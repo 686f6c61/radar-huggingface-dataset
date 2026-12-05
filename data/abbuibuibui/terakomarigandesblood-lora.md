@@ -2,100 +2,97 @@
 
 ## Resumen
 
-TerakomariGandesblood-Lora es un LoRA de personaje para modelos de difusion SDXL, desarrollado por el usuario abbuibuibui y publicado en Hugging Face. Reproduce a Terakomari Gandesblood, protagonista de la serie *The Vexations of a Shut-In Vampire Princess* (Hikikomari Kyuuketsuki no Monmon), y esta entrenado sobre el checkpoint comunitario waiIllustriousSDXL v17, perteneciente a la familia Illustrious/NoobAI de SDXL afinada para ilustracion anime.
+TerakomariGandesblood-Lora es un LoRA de personaje para modelos de difusion SDXL, concretamente entrenado sobre el checkpoint waiIllustriousSDXL v17 (familia Illustrious / NoobAI). Lo desarrolla el usuario abbuibuibui y reproduce a Terakomari Gandesblood, protagonista de la serie *The Vexations of a Shut-In Vampire Princess*. El repositorio incluye los pesos completos de las siete epocas formales (E1 a E7), con E6 como recomendacion por defecto a fuerza 0.8.
 
-El repositorio incluye siete pesos correspondientes a las epocas formales E1-E7 del entrenamiento, con recomendacion explicita de E6 como opcion por defecto a fuerza 0.8. El modelo resuelve el problema de consistencia de identidad de un personaje concreto en generacion texto-a-imagen: pelo rubio, ojos rojos, cuernos y colmillo, ademas de varios conjuntos de ropa etiquetados con tokens propios.
+El modelo resuelve un problema acotado: la generacion fiable de un personaje concreto con vestuario consistente dentro de pipelines de imagen SDXL. No es un modelo de lenguaje ni un modelo fundacional, sino un adaptador de bajo rango (rank 32, alpha 16) que modifica los pesos del UNet y de los text encoders del modelo base. Su relevancia es practica para quien genere ilustracion anime con Illustrious y necesite identidad estable de este personaje.
 
-Es relevante para quienes construyen pipelines de ilustracion anime con SDXL y necesitan un activo de personaje con evaluacion comparativa publicada entre epocas y fuerzas de LoRA. El repo ocupa 1.6 GB y las descargas registradas son 77, con cero likes en el momento de la consulta.
+El entrenamiento se hizo con 101 imagenes curadas y sus captions correspondientes, con tokens de disparo especificos para identidad y para cada conjunto de vestuario. El repo ocupa 1,6 GB e incluye evaluacion comparativa publica entre epocas y fuerzas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre UNet y text encoders de SDXL (familia Illustrious) |
-| Parametros totales | no disponible (rank 32 / alpha 16 en UNet y text encoders) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de difusion texto-a-imagen) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en safetensors bf16) |
+| Arquitectura | LoRA sobre UNet y text encoders de SDXL (modelo base waiIllustriousSDXL v17) |
+| Parametros totales | no disponible (adaptador LoRA; rank 32, alpha 16) |
+| Parametros activos | no aplica |
+| Longitud de contexto | no disponible (modelo de difusion, no de texto) |
+| Tipos de cuantizacion | no disponible (pesos en bf16 durante entrenamiento; safetensors) |
 | Idiomas soportados | en, zh |
 | Licencia | creativeml-openrail-m |
-| Formato de pesos | safetensors (7 archivos, uno por epoca E1-E7) |
+| Formato de pesos | safetensors (7 ficheros, uno por epoca) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un LoRA de rango 32 y alpha 16 aplicado tanto al UNet como a los text encoders del modelo base waiIllustriousSDXL v17, un SDXL afinado para ilustracion anime. El entrenamiento uso AdamW8bit en bf16, batch 1, latents cacheadas, atencion sdpa y buckets de 1024; el flip y la augmentacion de color quedaron desactivados.
+El adaptador se inyecta en el UNet y en los text encoders del modelo base SDXL con rango 32 y alpha 16. El entrenamiento uso AdamW8bit en bf16, batch 1, latents cacheados y atencion sdpa, con buckets de 1024 px. Se desactivaron el flip y la aumentacion de color. El dataset consta de 101 imagenes con captions que empiezan por el token de identidad y el token de vestuario, con `keep_tokens = 2`.
 
-El dataset consta de 101 imagenes curadas con sus correspondientes archivos `.txt`, con `keep_tokens = 2` y captions que comienzan por `terakomari_gandesblood, <outfit>`. La distribucion por conjunto es: Crimson 61, Gala 10, PinkBlouse 4, Bikini 7, Sailor 7 y Sleep 12. Con repeticion 2 y 7 epocas se alcanzaron aproximadamente 1414 pasos de optimizador, en un entrenamiento reanudado del que se conservaron las epocas formales E1-E7 completas.
-
-La innovacion practica del repo no esta en la arquitectura sino en el protocolo de seleccion: cribado de las siete epocas a fuerza 0.8 y matriz de pesos de 10 escenas por 4 fuerzas (0.4, 0.6, 0.8 y 1.0) para E5, E6 y E7, con 120 salidas directas evaluadas.
+El regimen fue de 101 imagenes x repeat 2 x 7 epocas, aproximadamente 1414 pasos de optimizador, con reanudacion y conservacion de las siete epocas formales. La distribucion de vestuario en el dataset es: uniforme Crimson 61 imagenes, gala 10, blusa rosa 4, bikini 7, marinera 7 y pijama 12. Las epocas E5, E6 y E7 se evaluaron en una matriz de 10 escenas x 4 fuerzas (120 salidas directas); E6 se selecciono como predeterminada por consistencia de rostro, vestuario y escenas nocturnas en el rango 0.6 a 0.8.
 
 ## Capacidades
 
-- Generacion de imagenes de un personaje anime concreto con identidad consistente (pelo rubio largo, ojos rojos, cuernos y colmillo) mediante el token `terakomari_gandesblood`.
-- Control de vestuario mediante tokens dedicados: `terakomari_gandesblood_crimson_lord_uniform`, `terakomari_gandesblood_sailor_uniform`, `terakomari_gandesblood_gala_dress`, `terakomari_gandesblood_pink_blouse`, `terakomari_gandesblood_red_bikini` y `terakomari_gandesblood_sleepwear`.
-- Retratos frontales, tres cuartos y perfil, asi como cuerpo completo con los conjuntos principales.
-- Escenas nocturnas y fondos complejos, segun la evaluacion publicada del autor.
-- Composicion con prompts de estilo anime (etiquetas tipo `masterpiece, best quality, very aesthetic, absurdres, anime screencap`).
-- Funcionamiento razonable sin token de vestuario e incluso sin trigger, segun las pruebas incluidas en la evaluacion.
-- No soporta tool calling, agentes, razonamiento multi-paso ni modalidades de audio o video: es exclusivamente un adaptador de difusion texto-a-imagen.
+- Generacion de imagenes de personaje con identidad estable (pelo rubio, pelo largo, ojos rojos, cuernos, colmillo) mediante el token `terakomari_gandesblood`.
+- Control de vestuario mediante tokens dedicados: uniforme militar Crimson, uniforme marinero, vestido de gala, blusa rosa, bikini rojo y pijama.
+- Compatibilidad con la familia Illustrious y NoobAI, ademas del checkpoint base waiIllustriousSDXL v17.
+- Composicion de escenas variadas: retrato frontal, tres cuartos, perfil, cuerpo completo, fondo simple y escena nocturna compleja.
+- Funcionamiento razonable a fuerza 0.6 (identidad ya reconocible) y a 0.8 (equilibrio recomendado); a 1.0 puede sobresaturar.
+- Soporte de prompts negativos para suprimir rasgos de otros personajes (colores de pelo y ojos alternativos, multiples chicas).
+- No dispone de tool calling, razonamiento multi-paso, modo thinking, vision ni audio: es exclusivamente un adaptador de generacion de imagen.
 
 ## Casos de uso
 
-- Ilustracion de fan art con identidad estable: usar E6 a fuerza 0.8 con el prompt de ejemplo del autor permite obtener retratos consistentes del personaje sin reentrenar ni recurrir a referencias externas.
-- Generacion de variantes de vestuario en serie: los seis tokens de outfit permiten producir un mismo personaje en uniforme Crimson, sailor, gala, blusa rosa, bikini o pijama manteniendo el rostro, util para hojas de personaje o galerias tematicas.
-- Prototipado rapido de escenas para narrativa visual: con `832×1216`, Euler a, 28 pasos y CFG 4.5 se obtienen stills de estilo anime screencap aptos para maquetas de comic o storyboards.
-- Pruebas de canon y diseno: la matriz de evaluacion publicada (epocas x fuerzas) sirve como referencia para decidir si conviene 0.6 (identifica sin sobrecargar) o 1.0 (mas nitidez, con riesgo de sobrecoccion).
-- Integracion en pipelines de generacion por lotes: al ser un LoRA safetensors sobre SDXL, se puede cargar en ComfyUI o en scripts con diffusers para producir lotes con semillas y prompts controlados.
-- Comparacion de metodos de entrenamiento de LoRA de personaje: el repo conserva las siete epocas y las hojas de evaluacion, lo que lo hace util como caso de estudio de seleccion de checkpoint en lugar de usar solo la ultima epoca.
-- Generacion nocturna y de fondos complejos: la evaluacion incluye una escena nocturna especifica, adecuada para ilustraciones ambientadas de noche con el personaje.
+- Ilustracion de fan art consistente: usar E6 a 0.8 con el token de identidad y un token de vestuario para generar variaciones del personaje manteniendo rostro y atuendo entre iteraciones.
+- Produccion de paneles para doujinshi o comic amateur: la estabilidad de identidad entre tomas (retrato, tres cuartos, perfil) permite encadenar viñetas sin deriva visual del personaje.
+- Diseno de vestuario alternativo: combinar el token de identidad con descripciones libres de ropa para explorar variantes sin perder el parecido facial.
+- Escenas nocturnas y fondos complejos: la evaluacion del autor incluye escenas nocturnas donde E6 mantiene consistencia, util para ilustracion ambiental.
+- Generacion por lotes para catalogos de personaje: con fuerza 0.6 se obtiene identidad reconocible con menor riesgo de sobreajuste, adecuado para series largas de imagenes.
+- Integracion en pipelines de difusion automatizados: al ser un safetensors compatible con diffusers, se puede cargar como LoRA en scripts de generacion por lotes o servicios de inferencia de imagen.
+- Prototipado rapido de merchandising o avatares: retratos frontales a 832x1216 con ajustes fijos (Euler a, 28 pasos, CFG 4.5, CLIP skip 2) para producir avatares coherentes de forma reproducible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor aporta una evaluacion cualitativa comparativa entre epocas y fuerzas, resumida a continuacion.
+No se han publicado resultados de benchmarks cuantitativos (FID, CLIP score, similitud facial) en la informacion disponible. El autor aporta una evaluacion cualitativa comparativa:
 
 | Candidato | Resultado observado | Decision |
 |---|---|---|
 | E5 | Identidad usable; fidelidad de accesorios y uniforme algo mas blanda que E6 | Alternativa |
-| E6 | Mayor consistencia de rostro, vestuario y escenas nocturnas entre 0.6 y 0.8 | Opcion por defecto a 0.8 |
-| E7 | Cercana a E6; sin mejora estable a 1.0 | Alternativa archivada |
+| E6 | Rostro, vestuario y escenas nocturnas mas consistentes a 0.6-0.8 | Predeterminada a 0.8 |
+| E7 | Cercana a E6; sin ganancia estable a 1.0 | Alternativa archivada |
 
-Protocolo: cribado de E1-E7 a 0.8 (retrato frontal, uniforme Crimson a cuerpo completo y conjunto alternativo a cuerpo completo) y matriz de 10 escenas x 4 fuerzas para E5/E6/E7 (120 salidas directas). Ajustes de referencia: Euler a, 28 pasos, CFG 4.5, CLIP skip 2, `832×1216`, sin Hires ni ADetailer.
+La evaluacion publica incluye una ronda con E1-E7 a fuerza 0.8 y una ronda con E5, E6 y E7 a fuerzas 0.4, 0.6, 0.8 y 1.0 sobre 10 escenas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; al ser un LoRA sobre SDXL, el peso del adaptador es minimo y el requisito dominante es el del checkpoint base SDXL en bf16 o fp16.
-- GPU recomendadas: no disponible en la informacion proporcionada; el modelo base es SDXL, por lo que se aplican los requisitos habituales de ese checkpoint, no detallados por el autor.
-- Ajustes de inferencia documentados: Euler a, 28 pasos, CFG 4.5, CLIP skip 2, resolucion `832×1216`, Hires y ADetailer desactivados en las muestras oficiales.
-- Opciones de despliegue: la libreria declarada es diffusers; el formato safetensors es compatible con ecosistemas de SDXL como ComfyUI, aunque el autor no documenta flujos concretos de despliegue.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el LoRA anade una carga minima sobre el modelo base SDXL; la inferencia de SDXL en bf16 requiere del orden de 8-10 GB de VRAM, y con el adaptador cargado el incremento es marginal (no disponible la cifra exacta).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090, A100 o H100 para lotes grandes; cualquier GPU con 8 GB o mas puede ejecutar SDXL con optimizaciones.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 en adelante) usando el modelo base en fp16/bf16.
+- Opciones de despliegue: diffusers (libreria declarada), Automatic1111 / Forge, ComfyUI, InvokeAI y otros frontends compatibles con LoRA SDXL; llama.cpp, Ollama, vLLM y TGI no aplican por ser un modelo de difusion.
+- Latencia y throughput: no disponible; depende del modelo base, la GPU y los pasos (el autor usa 28 pasos, CFG 4.5, 832x1216).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros LoRA de personaje comparables en la informacion proporcionada (parametros, contexto, rendimiento o disponibilidad). La comparacion se limita al modelo base y a las epocas internas del propio repo.
+| Modelo | Base | Tipo | Contexto / resolucion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TerakomariGandesblood-Lora (este) | waiIllustriousSDXL v17 | LoRA de personaje, rank 32 | 832x1216 recomendado | creativeml-openrail-m | Hugging Face, 188 descargas |
+| LoRA de personaje generico para Illustrious | Illustrious / NoobAI | LoRA de personaje | variable | habitualmente CreativeML OpenRAIL-M | Hugging Face / Civitai |
+| Checkpoint SDXL completo con personaje integrado | SDXL | modelo completo | 1024x1024 nativo | CreativeML OpenRAIL-M | Hugging Face |
 
-| Modelo | Base | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| TerakomariGandesblood-Lora (E6) | waiIllustriousSDXL v17 | no disponible (rank 32) | no aplica | Evaluacion cualitativa del autor | creativeml-openrail-m | Hugging Face, 77 descargas |
-| waiIllustriousSDXL v17 | SDXL | no disponible | no aplica | no disponible | no disponible | checkpoint comunitario |
-| Familia Illustrious / NoobAI | SDXL | no disponible | no aplica | no disponible | no disponible | indicada como compatible por el autor |
+No se dispone de datos cuantitativos de rendimiento para establecer una comparacion numerica con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Es un derivado fan-made no oficial; los derechos del personaje y de la obra original pertenecen a sus titulares.
-- La licencia creativeml-openrail-m impone restricciones de uso comercial que deben revisarse antes de explotar el modelo en produccion.
-- Dataset pequeno y desequilibrado: 101 imagenes, con 61 de uniforme Crimson frente a solo 4 de blusa rosa; los conjuntos minoritarios pueden mostrar menor fidelidad.
-- A fuerza 1.0 el autor advierte riesgo de sobrecoccion; el rango recomendado es 0.6-0.8.
-- Dependencia estricta del modelo base: esta pensado para waiIllustriousSDXL v17 o familia Illustrious/NoobAI; otros checkpoints SDXL pueden degradar la identidad.
-- El prompt negativo de referencia excluye explicitamente colores de pelo y ojos alternativos, lo que revela sensibilidad a la deriva de identidad si no se refuerza.
-- Riesgo de alucinacion visual y artefactos anatomicos propio de los modelos de difusion (manos, dedos, texto), mitigado parcialmente por el prompt negativo sugerido.
-- Idiomas declarados en y zh; no hay evidencia de soporte para prompts en castellano.
-- No apto para tareas de lenguaje, razonamiento, codigo o agentes: es exclusivamente un adaptador de generacion de imagen.
-- No se han publicado benchmarks cuantitativos ni metricas objetivas de similitud de identidad.
+- Es un derivado no oficial: los derechos del personaje y de la obra original pertenecen a sus titulares; el autor lo declara explicitamente como fan-made.
+- La licencia creativeml-openrail-m impone restricciones de uso (clausulas de uso aceptable); conviene revisarlas antes de un uso comercial.
+- Riesgo de sobreajuste a fuerza 1.0, con posible "sobrecoccion" de rasgos; el rango seguro es 0.6-0.8.
+- Dependencia estricta del modelo base: fuera de waiIllustriousSDXL v17 o de la familia Illustrious / NoobAI el resultado puede degradarse.
+- El dataset es pequeno (101 imagenes) y desequilibrado por vestuario: el uniforme Crimson domina con 61 imagenes frente a 4 de blusa rosa, lo que puede reducir la fidelidad en los conjuntos minoritarios.
+- Riesgo de alucinacion visual: el modelo puede generar anatomia incorrecta (manos, dedos) o mezclar rasgos de otros personajes, de ahi el prompt negativo recomendado.
+- Cobertura linguistica limitada a en y zh en la metadata; los prompts en otros idiomas no estan garantizados.
+- No es un modelo de lenguaje: no admite tool calling, agentes ni razonamiento textual.
+- Los ficheros de las siete epocas se conservan; usar el equivocado (por ejemplo E1) da una identidad mas debil.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/abbuibuibui/TerakomariGandesblood-Lora
 - Dataset de entrenamiento: https://huggingface.co/datasets/abbuibuibui/TerakomariGandesblood-Dataset
-- README en chino: ./README_zh.md (referenciado en la model card)
-- Notas de evaluacion en chino: ./evaluation/横向测评记录.md (referenciado en la model card)
-- SHA-256 de E6: `E5BED7867ABA666224A9E6ED3B3F93A0EDC41F18FF15917E9372EB97FFFCD337`
+- README en chino: https://huggingface.co/abbuibuibui/TerakomariGandesblood-Lora/blob/main/README_zh.md
+- Notas de evaluacion (chino): https://huggingface.co/abbuibuibui/TerakomariGandesblood-Lora/blob/main/evaluation/横向测评记录.md
+- Modelo base waiIllustriousSDXL v17: no disponible enlace directo en la informacion proporcionada

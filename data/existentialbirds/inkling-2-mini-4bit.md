@@ -2,113 +2,104 @@
 
 ## Resumen
 
-Inkling-2-Mini-4bit es una cuantización de precisión mixta, nativa para `mlx-vlm`, del modelo `thinkingmachines/Inkling-2-Mini` de Thinking Machines. Se trata de un modelo de lenguaje y visión (VLM) con arquitectura Mixture-of-Experts (MoE) de capas en bucle ("looped-layer"), con 26.388.641.280 parámetros totales y aproximadamente 3.4B parámetros activos por pasada. Las 12 capas centrales se ejecutan tres veces, lo que da 48 aplicaciones de capa y unos 5.4B de parámetros activos efectivos por token. Está pensado para generación de texto e imagen-a-texto conversacional.
+Inkling-2-Mini-4bit es una cuantizacion en 4 bits del modelo multimodal thinkingmachines/Inkling-2-Mini, desarrollada por Thinking Machines Lab y convertida al formato MLX por el usuario existentialbirds. Se trata de un modelo vision-lenguaje (VLM) con arquitectura Mixture of Experts (MoE) y un mecanismo de capas recurrentes en bucle ("looped layer visits"), con 26.388 millones de parametros totales. El checkpoint esta pensado para ejecutarse en Apple Silicon mediante la libreria mlx-vlm, lo que permite desplegar un modelo de 26B en un unico equipo con 48 GB de memoria unificada.
 
-La relevancia de este checkpoint concreto es de infraestructura: no es un modelo nuevo, sino una conversión optimizada para Apple Silicon publicada por `existentialbirds` dentro de su laboratorio de inferencia Peregrine. Preserva sin tocar los expertos enrutados originales en `nvfp4` (capas 0-19) y `mxfp8` (capas coda 20-23), de modo que los kernels Metal personalizados de `mlx-vlm` siguen activos sin pérdida por doble cuantización. Las capas densas de atención, embeddings y `lm_head` se cuantizan a 4 bits afines con `group_size=64`.
+El modelo resuelve el problema de ejecutar un VLM de gran tamano en hardware de consumo Apple, manteniendo una fidelidad numerica alta respecto al checkpoint original en NVFP4 (coseno de logits del primer token entre 0,9986 y 0,9996, KL de softmax de 0,00000 nats). La cuantizacion es de precision mixta: los expertos MoE enrutados conservan sus formatos de origen (nvfp4 en las capas 0-19, mxfp8 en las 20-23), mientras que las capas densas de texto se convierten a 4 bits afines con group_size=64, y la torre de vision y el estado de router/loop se mantienen en BF16/FP32.
 
-El resultado es un checkpoint de 17.3 GB (16.08 GiB, 5.24 bits/peso de media) que reduce la lectura de pesos en decodificación de 6.30 GB/token a 3.03 GB/token. Incluye además un drafter especulativo DSpark de 4 bits (247 MiB) como modelo complementario. La licencia es Apache 2.0 y el idioma declarado es únicamente inglés.
+Su relevancia actual radica en que demuestra que un modelo MoE multimodal de 26B con contexto de 131K tokens puede servirse en un Apple M4 Max con 48 GB a velocidades utiles (46,5 tok/s en decodificacion individual, 93,3 tok/s agregados con 4 secuencias concurrentes) y con un pico de memoria de 23,9 GiB, gracias a optimizaciones de prefill y atencion relativa global.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas en bucle ("looped-layer") y torre de visión; VLM |
-| Parametros totales | 26.388.641.280 (26.4B) |
-| Parametros activos | ~3.4B por pasada; ~5.4B efectivos por token (12 capas centrales con 3 pasadas, 48 aplicaciones de capa) |
-| Longitud de contexto | No disponible de forma explícita; la model card menciona escenarios de 32K–131K+ y máscaras de atención sobre `context_len` |
-| Tipos de cuantizacion | Mixta: expertos enrutados `nvfp4` (group_size=16) en capas 0-19; expertos coda `mxfp8` (group_size=32) en capas 20-23; atención densa, embeddings y `lm_head` en 4-bit afín (group_size=64); torre de visión en BF16; router bias, queries de atención-residual y de bucle en FP32/BF16 |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | Transformer MoE con capas recurrentes en bucle (inkling2_loop) y torre de vision (inkling2_vision) |
+| Parametros totales | 26.388.641.280 (26,4B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 131K tokens (validado hasta 132,8K) |
+| Tipos de cuantizacion | 4-bit afin (group_size=64) en capas densas de texto; nvfp4 (group_size=16) en expertos MoE capas 0-19; mxfp8 (group_size=32) en expertos MoE capas 20-23; BF16/FP32 en torre de vision y estado router/loop |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (formato `mlx-vlm`, jerarquía `language_model.*` / `vision_tower.*`); incluye `processor_config.json`, `tiktoken/tokenizer.model`, `chat_template.jinja`, `hf_quant_config.json` |
+| Formato de pesos | safetensors (layout mlx-vlm), 17,27 GB / 16,08 GiB, 5,24 bpw |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un MoE con capas en bucle: las 12 capas centrales del modelo se ejecutan tres veces, lo que produce 48 aplicaciones de capa con solo 24 capas físicas y reduce el coste de memoria frente a un modelo denso equivalente. Los expertos enrutados de las capas 0-19 se publican en `nvfp4` con `group_size=16` y escala global FP32 por experto (`amax / 2688`); las capas coda 20-23 usan `mxfp8` con `group_size=32` en 8 bits. El modelo incorpora una torre de visión (`inkling2_vision`) en BF16, lo que lo convierte en un VLM de imagen-a-texto. Dispone de un cabezal de predicción multi-token (MTP) que se distribuye como drafter especulativo separado.
+El modelo base es un transformer con mezcla de expertos (MoE) que incorpora un mecanismo de capas recurrentes en bucle: cada token realiza 48 visitas a capas en bucle, segun indica la model card. Incluye una torre de vision independiente (inkling2_vision) que permite el procesamiento de imagenes junto con texto, con pipeline image-text-to-text. La cuantizacion preserva los formatos de origen de los expertos enrutados para que el kernel inkling2_grouped_expert_qmv opere sin recuantizar, lo que reduce la perdida de calidad respecto a una cuantizacion uniforme.
 
-El checkpoint cuantizado fue convertido con `mlx_vlm.convert -q --q-bits 4 --mtp` y validado mediante "hill-climbing" en el laboratorio Peregrine sobre Apple Silicon. La model card no aporta datos sobre el volumen de tokens de entrenamiento, la composición del dataset ni el proceso de alineación (RLHF/DPO) del modelo base; esa información correspondería a la model card de `thinkingmachines/Inkling-2-Mini`, no incluida aquí. La innovación técnica destacable de esta conversión es la preservación de los kernels Metal personalizados `inkling2_grouped_expert_qmv` y `ScaledQuantizedSwitchLinear`, junto con la decodificación especulativa opcional mediante el drafter DSpark.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada. El modelo base referencia la documentacion de datos de entrenamiento de Thinking Machines Lab, pero su contenido no se detalla aqui. La innovacion tecnica destacable de esta version es la conversion a MLX con precision mixta y el soporte de decodificacion especulativa mediante un modelo drafter complementario (Inkling-2-Mini-DSpark-mlx-vlm-4bit), que alcanza 54,3 tok/s en generacion de codigo a temperatura 0,6.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento con control de esfuerzo mediante el parámetro `reasoning_effort` (`"none"`, `"low"`, `"medium"`, `"high"`; valor por defecto `0.9`), leído desde la plantilla de chat.
-- Comprensión de imágenes y respuesta texto-a-partir-de-imagen (pipeline `image-text-to-text`), con torre de visión en BF16.
-- Generación de código: la model card incluye ejemplos de implementación de una caché LRU en Python y mide throughput en generación de código Python.
-- Decodificación especulativa opcional con el drafter MTP de 4 bits, útil en cargas de código y baja temperatura.
-- Servido compatible con la API de OpenAI a través de `mlx_vlm.server`.
-- Soporte multilingüe limitado al inglés según los metadatos del modelo.
-- No se documenta en la información disponible soporte de tool calling, function calling ni de agentes multi-paso.
+- Generacion de texto conversacional multi-turno con contexto largo (hasta 131K tokens).
+- Razonamiento con niveles de esfuerzo configurables mediante reasoning_effort ("none", "low", "medium", "high"; valor por defecto 0,9).
+- Comprension de imagenes (vision) a traves de image_url en el pipeline image-text-to-text.
+- Tool calling / function calling con el formato inkling, validado en las pruebas del autor.
+- Generacion de codigo, con soporte opcional de decodificacion especulativa para acelerar este caso de uso.
+- Capacidades multilingues limitadas al ingles (unico idioma declarado).
+- Modo de razonamiento (thinking) controlable por nivel, con etiquetas think gestionadas por la plantilla de chat.
+- Procesamiento de contexto largo con recuperacion exacta de informacion (needle retrieval 3/3 a 33,2K y 132,8K tokens).
 
 ## Casos de uso
 
-- Asistencia de código en local sobre Apple Silicon: el modelo genera implementaciones completas (por ejemplo, una caché LRU con `get`/`put` en O(1)) y, con el drafter MTP y `--draft-block-size 5`, eleva la decodificación de un solo flujo de 46.5 a 54.3 tok/s en generación de código Python a T=0.6.
-- Servicio conversacional con API compatible con OpenAI: `mlx_vlm.server` expone el modelo en el puerto 8080 con `--max-num-seqs 4`, lo que permite integrarlo en aplicaciones existentes que ya hablan el protocolo de OpenAI sin adaptadores adicionales.
-- Procesamiento de documentos con imagen: al ser un VLM de imagen-a-texto, puede recibir capturas o páginas escaneadas y producir descripciones o texto derivado, manteniendo la torre de visión en BF16 para preservar calidad multimodal.
-- Despliegue en contexto largo (32K–131K) en una máquina de 48 GB: con `--prefill-step-size 512` y `--cache-limit 4294967296` (4 GiB), el servido en contexto largo se mantiene dentro de 24–30 GiB de memoria unificada.
-- Inferencia de razonamiento controlado en producción: ajustando `reasoning_effort` a `"none"` se elimina el coste de la cadena de razonamiento para cargas sensibles a latencia, y se sube a `"high"` cuando prima la calidad.
-- Laboratorio de optimización de inferencia: el checkpoint sirve como base reproducible para experimentos de cuantización mixta y kernels Metal, con registro de experimentos (`PLAN.md`, `THEORY.md`, `ledger.jsonl`) y configuraciones de servidor reproducibles (`best-config.json`).
-- Evaluación comparativa de cuantizaciones en hardware Apple: permite medir el impacto de preservar expertos en `nvfp4`/`mxfp8` frente a recuantizar todo a 4 bits, con métricas de lectura de pesos por token (6.30 GB/token frente a 3.03 GB/token).
+- Asistente conversacional local en Apple Silicon: el modelo gestiona dialogos multi-turno con hasta 131K tokens de contexto, adecuado para usuarios que necesitan privacidad y no quieren enviar datos a la nube, con un pico de 23,9 GiB en un M4 Max de 48 GB.
+- Analisis de documentos e imagenes: al ser un VLM, puede recibir imagenes via image_url y combinarlas con texto largo, util para extraer informacion de capturas, diagramas o documentos escaneados en flujos de trabajo locales.
+- Generacion de codigo en el editor: con el drafter DSpark y decodificacion especulativa alcanza 54,3 tok/s a temperatura 0,6, lo que lo hace viable para autocompletado y generacion de funciones en entornos de desarrollo sobre macOS.
+- Agentes con tool calling: el soporte del formato inkling permite integrarlo en pipelines de agentes que invocan funciones externas, con razonamiento multi-paso controlado por reasoning_effort.
+- Procesamiento por lotes en local: con 4 secuencias concurrentes alcanza 93,3 tok/s agregados, adecuado para tareas de clasificacion, resumen o extraccion sobre lotes de documentos en un unico equipo.
+- Recuperacion aumentada (RAG) con contexto largo: la validacion de needle retrieval a 132,8K tokens lo hace apto para inyectar grandes volumenes de documentacion y responder preguntas sobre ellos sin truncar.
+- Prototipado e investigacion: al ser Apache 2.0 y ejecutable en hardware de consumo, sirve para experimentar con modelos MoE multimodales sin infraestructura de GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-La model card incluye mediciones de rendimiento de inferencia (no de calidad) realizadas en un Apple M4 Max con GPU de 40 núcleos y 48 GB de memoria unificada, con macOS 26.6.1, `mlx 0.32.5` y la rama `perf/inkling2-serving` de `existential-birds/mlx-vlm`.
+Resultados medidos por el autor en Apple M4 Max 40c GPU, 48 GB, macOS 26.6.1, con T=0,6 y reasoning_effort="none":
 
-| Metrica | Valor |
-|---|---|
-| Decodificacion single-stream, codigo Python, T=0.6, sin drafter | 46.5 tok/s |
-| Decodificacion single-stream, codigo Python, T=0.6, con drafter `--draft-block-size 5` | 54.3 tok/s (+17%–25%) |
-| Umbral de aceptacion para decodificacion especulativa (48 visitas MoE) | a* = 2.48 tokens/ronda |
-| Memoria transitoria de mascara de prefill a 131K, `--prefill-step-size` por defecto | 24.3 GiB |
-| Memoria transitoria de mascara de prefill a 131K, `--prefill-step-size 512` | 6.1 GiB |
-| Memoria unificada en servido 32K–131K con `--cache-limit` 4 GiB | 24–30 GiB |
-| Lectura de pesos en decodificacion (original frente a cuantizado) | 6.30 GB/token frente a 3.03 GB/token |
-| Huella residente ahorrada | −4.0 GiB |
-| Tamano del checkpoint | 17.27 GB (16.08 GiB), 5.24 bits/peso |
+| Metrica | Base NVFP4 | mlx-vlm stock + 4-bit | perf/inkling2-serving + flags |
+|---|---:|---:|---:|
+| Decodificacion c1 (mediana de 6) | 33,1 tok/s | 44,1 tok/s | 46,5 tok/s |
+| Decodificacion agregada c4 | 16,2-34,7 tok/s (swap) | 79,4 tok/s | 93,3 tok/s |
+| Prefill en frio (3,3K / 25,6K) | 333 / 307 tok/s | 551 / 524 tok/s | 591 / 547 tok/s |
+| TTFT corto / arranque | 245 ms / 9,2 s | 198 ms / 7,3 s | 196 ms / 5,3 s |
+| Memoria pico (<= 33K ctx) | 34,3 GiB | 29,9 GiB | 23,9 GiB |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Validacion a T=0: coseno de logits del primer token frente al base NVFP4 de 0,9986-0,9996, KL de softmax de 0,00000 nats. Needle retrieval 3/3 exacto a 33,2K (23,9 GiB) y 3/3 exacto a 132,8K (22,7 tok/s de decodificacion, 30,1 GiB). Prueba de concurrencia sostenida: 6/6 exacto en 2 flujos de 67,3K (25,2 GiB). Modos verificados: chat, razonamiento, tool calls inkling y vision.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: el checkpoint ocupa 17.27 GB en disco y requiere al menos esa cantidad residente; el servido en contexto largo (32K–131K) se mantiene en 24–30 GiB de memoria unificada en un Mac de 48 GB con `--cache-limit 4294967296`.
-- Hardware de referencia validado: Apple M4 Max, GPU de 40 núcleos, 48 GB de memoria unificada, macOS 26.6.1, `mlx 0.32.5`.
-- El formato es específico de `mlx-vlm`, por lo que está orientado a Apple Silicon; no se documenta compatibilidad con GPU NVIDIA (A100, H100, RTX 4090) en la información disponible.
-- Cabe en Mac con 48 GB de memoria unificada; para contexto largo conviene ese margen, ya que la máscara de prefill a 131K consume 6.1 GiB adicionales con `--prefill-step-size 512`.
-- Opciones de despliegue: `mlx_vlm.server` (API compatible con OpenAI) y `mlx_vlm.generate` (CLI). Requiere `mlx-vlm` con soporte de bucle y kernels Metal de Inkling-2-Mini, ya sea `main` reciente o la rama `perf/inkling2-serving` de `existential-birds/mlx-vlm`.
-- Decodificación especulativa opcional con `existentialbirds/Inkling-2-Mini-MTP-4bit` (247 MiB) mediante `--draft-kind dflash --draft-block-size 5`.
-- Throughput medido: 46.5 tok/s sin drafter y 54.3 tok/s con drafter en código Python a T=0.6. Para prosa muestreada a T=0.6 o servido concurrente `c4`, la model card recomienda desactivar la decodificación especulativa porque el punto de equilibrio de aceptación es a* = 2.48 tokens/ronda.
-- No se dispone de datos de latencia de prefill ni de throughput agregado en servido concurrente más allá de las notas cualitativas.
+- VRAM/memoria unificada estimada: 23,9 GiB de pico para contexto <= 33K; 30,1 GiB para 132,8K; 25,2 GiB en 2 flujos concurrentes de 67,3K. El checkpoint ocupa 16,08 GiB en disco.
+- GPU recomendadas: Apple Silicon con memoria unificada suficiente; el autor valida en Apple M4 Max 40c GPU con 48 GB. No hay datos de rendimiento en GPU NVIDIA o AMD en la informacion disponible.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon con 32 GB o mas de memoria unificada (el pico medido es 23,9 GiB a contexto moderado), y con 48 GB para contexto largo.
+- Opciones de despliegue: mlx-vlm (servidor mlx_vlm.server) con la rama perf/inkling2-serving del repositorio de existential-birds; decodificacion especulativa opcional con el drafter DSpark (--draft-kind dflash --draft-block-size 5). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: TTFT de 196 ms, arranque de 5,3 s, 46,5 tok/s en decodificacion individual y 93,3 tok/s agregados con 4 secuencias. Prefill de 591 tok/s a 3,3K y 547 tok/s a 25,6K. La flag --prefill-step-size 512 limita las asignaciones de mascara de atencion relativa global a 6,1 GiB (frente a 24,3 GiB con 2048) para contexto de 131K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| `existentialbirds/Inkling-2-Mini-4bit` | 26.4B totales, ~3.4B activos por pasada | 32K–131K+ documentado en servido | Safetensors `mlx-vlm`, Apple Silicon | Apache 2.0 | Hugging Face, 0 descargas |
-| `thinkingmachines/Inkling-2-Mini` (base) | 26.4B totales, ~3.4B activos por pasada | Igual que el cuantizado | Pesos nativos `nvfp4`/`mxfp8`, sin cuantizar capas densas | Apache 2.0 (heredada) | Hugging Face |
-| `existentialbirds/Inkling-2-Mini-MTP-4bit` (drafter) | No disponible (247 MiB) | No aplica (drafter especulativo) | Safetensors `mlx-vlm` | Apache 2.0 | Hugging Face |
+| Inkling-2-Mini-4bit (este) | 26,4B | 131K | Apache 2.0 | MLX, Apple Silicon | Cuantizacion 4-bit de precision mixta, VLM, MoE con capas en bucle |
+| thinkingmachines/Inkling-2-Mini (base) | 26,4B | 131K | Apache 2.0 | Pesos originales NVFP4 | Checkpoint de referencia, mayor uso de memoria (34,3 GiB pico) |
+| Inkling-2-Mini-DSpark-mlx-vlm-4bit | no disponible | no disponible | Apache 2.0 | MLX | Drafter complementario para decodificacion especulativa en codigo |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría (VLM MoE con capas en bucle) en los datos proporcionados, ni de métricas de calidad que permitan una comparación de rendimiento frente a alternativas.
+No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte de inglés; no se documentan capacidades multilingües.
-- Es una cuantización de 4 bits: aunque preserva los expertos originales, las capas densas de atención, embeddings y `lm_head` se reducen a 4 bits afines, lo que puede degradar la calidad frente al modelo base en tareas sensibles a precisión.
-- No se han publicado benchmarks de calidad en la información disponible; no hay evidencia cuantitativa de la pérdida de rendimiento respecto al modelo original.
-- Riesgo de alucinación inherente a los modelos generativos; no se documentan medidas específicas de mitigación.
-- El checkpoint está atado a `mlx-vlm` y a Apple Silicon; no es portable a otros runtimes (vLLM, llama.cpp, TGI) ni a GPU NVIDIA según la información disponible.
-- El contexto largo exige ajustar `--prefill-step-size` y `--cache-limit`: con los valores por defecto, la máscara de prefill a 131K consume 24.3 GiB y puede agotar la memoria de un Mac de 48 GB.
-- La decodificación especulativa solo compensa en cargas de código y baja temperatura; en prosa muestreada o servido concurrente `c4` puede no alcanzar el umbral de aceptación de 2.48 tokens/ronda.
-- El control de razonamiento se hace con `reasoning_effort`, no con `enable_thinking`; usar el parámetro incorrecto altera el comportamiento esperado.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar los términos del modelo base y las obligaciones de atribución.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
+- Solo soporta ingles; no se declaran capacidades multilingues.
+- El rendimiento medido corresponde exclusivamente a Apple Silicon (M4 Max); no hay datos para otras plataformas.
+- Requiere una rama especifica de mlx-vlm (perf/inkling2-serving) instalada desde Git, no una version estable publicada.
+- La decodificacion especulativa con el drafter DSpark solo esta recomendada para generacion de codigo; el autor indica desactivarla para prosa muestreada o lotes c4.
+- El nivel de razonamiento se configura con reasoning_effort, no con enable_thinking; usar la etiqueta incorrecta puede degradar el comportamiento.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, no cuantificado en la informacion disponible.
+- Sujeto a la Model Acceptable Use Policy de Thinking Machines Lab ademas de la licencia Apache 2.0; conviene revisar ambas para uso comercial.
+- La cuantizacion, aunque validada con alta fidelidad numerica, puede introducir degradaciones no medidas en tareas fuera de las probadas (chat, razonamiento, tool calls, vision).
+- El contexto maximo validado es 132,8K; superar ese limite no esta garantizado.
+- No se detallan sesgos conocidos en la informacion proporcionada.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/existentialbirds/Inkling-2-Mini-4bit
+- Hugging Face: https://huggingface.co/existentialbirds/Inkling-2-Mini-4bit
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Drafter especulativo MTP 4-bit: https://huggingface.co/existentialbirds/Inkling-2-Mini-MTP-4bit
-- Repositorio Peregrine: https://github.com/existential-birds/peregrine
-- Registro de experimentos (`PLAN.md`): https://github.com/existential-birds/peregrine/blob/main/PLAN.md
-- Derivaciones teóricas (`THEORY.md`): https://github.com/existential-birds/peregrine/blob/main/THEORY.md
-- Registro de benchmarks (`ledger.jsonl`): https://github.com/existential-birds/peregrine/blob/main/ledger.jsonl
-- Rama `mlx-vlm` con soporte de servido: https://github.com/existential-birds/mlx-vlm/tree/perf/inkling2-serving
-- Repositorio `mlx-vlm`: https://github.com/Neywa-Labs/mlx-vlm
+- Drafter complementario: https://huggingface.co/existentialbirds/Inkling-2-Mini-DSpark-mlx-vlm-4bit
+- Repositorio de benchmarks Peregrine: https://github.com/existential-birds/peregrine
+- Rama mlx-vlm usada: https://github.com/existential-birds/mlx-vlm/tree/perf/inkling2-serving
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Politica de uso aceptable: https://thinkingmachines.ai/model-acceptable-use-policy/
+- Documentacion de datos de entrenamiento: https://thinkingmachines.ai/training-data-documentation/

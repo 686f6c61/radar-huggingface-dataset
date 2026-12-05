@@ -2,97 +2,101 @@
 
 ## Resumen
 
-DeepNarra Paham 1.0 (4.17M-A1.2M Elastic Edge) es un modelo de generación de texto en formato causal LLM publicado por la organización DeepNarra en Hugging Face. Se trata de un modelo extraordinariamente pequeño: los pesos en safetensors contienen exactamente 4.171.887 parámetros (15,92 MB), con una variante nativa ternaria en GGUF (BitNet b1.58, formato TQ1_0) de apenas 0,81 MB. Según su model card, implementa una arquitectura propia denominada `DeepNarraPahamForCausalLM` con un enrutador elástico de tres marchas basado en entropía de Shannon, atención híbrida GLA/DSA y mecanismos de decodificación especulativa.
+DeepNarra Paham 1.0 (4.17M-A1.2M Elastic Edge) es un modelo de generacion de texto de muy pequeno tamano desarrollado por la organizacion DeepNarra. Con 4.171.887 parametros totales (4,17 millones), se posiciona como un modelo de borde (edge) disenado para inferencia de altisima velocidad en hardware modesto. Su arquitectura propietaria `DeepNarraPahamForCausalLM` combina un router elastico basado en entropia de Shannon con atencion hibrida GLA/DSA y un mecanismo de deliberacion latente continua.
 
-Su relevancia no está en competir con modelos de propósito general, sino en la exploración de inferencia en el borde (edge): un binario de menos de 1 MB con throughput medido de 1.680,7 tokens/s en una Tesla T4 (dato afirmado por el autor) sería adecuado para dispositivos con recursos muy limitados. El propio autor declara una política de "Zero Fake Scores", publicando únicamente métricas de ingeniería verificables y sin resultados de benchmarks académicos.
+El modelo se presenta bajo la designacion "The Sovereign Sage" y hace enfasis en una politica de evaluacion sin puntuaciones falsas ("Zero Fake Scores Policy"). Incorpora innovaciones como un router de tres marchas que ajusta el computo por token segun la entropia de la distribucion de probabilidad, y adaptadores GGUF-QLoRA intercambiables en caliente para aprendizaje continuo sin detener el servicio.
 
-Es importante señalar que el proyecto mezcla afirmaciones verificables (recuento de parámetros, tamaños de archivo) con terminología y componentes (Lyapunov GLA, Coconut symplectic phase space, GLM-5 DSA) cuya implementación real no puede contrastarse solo con la model card. Con 4,17M de parámetros, las expectativas de calidad de generación deben ser muy modestas: está varios órdenes de magnitud por debajo de modelos como Qwen2.5-0.5B o SmolLM2-135M.
+Es relevante por su enfoque en eficiencia extrema: un modelo de 4,17M de parametros con cuantizacion ternaria BitNet b1.58 (TQ1_0) que ocupa 0,81 MB en disco y reporta 1.680,7 tokens por segundo en una Tesla T4. La licencia Apache-2.0 facilita su adopcion comercial, aunque el modelo carece de benchmarks publicos verificables en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `DeepNarraPahamForCausalLM` (router elástico de 3 marchas + híbrido GLA/DSA) |
-| Parametros totales | 4.171.887 (4,17M, verificado en safetensors) |
-| Parametros activos | ~1,2M (marcha 1), ~2,5M (marcha 2), 4,17M (marcha 3), según el autor |
+| Arquitectura | DeepNarraPahamForCausalLM: router elastico de 3 marchas por entropia de Shannon + atencion hibrida GLA/DSA (75% Lyapunov GLA + 25% GLM-5 IndexShare DSA) + deliberacion latente continua Coconut |
+| Parametros totales | 4.171.887 (4,17M) |
+| Parametros activos | ~1,2M (Gear 1) / ~2,5M (Gear 2) / 4,17M (Gear 3) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | TQ1_0 (BitNet b1.58 ternario, 1,58 bits/peso) en GGUF; pesos nativos en safetensors |
-| Idiomas soportados | Inglés (etiquetado principal); etiquetado como multilingüe sin detalle de idiomas |
+| Tipos de cuantizacion | BitNet b1.58 ternaria (TQ1_0, 1,58 bits/peso); safetensors en precision completa |
+| Idiomas soportados | en, multilingual |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (15,92 MB, 60 tensores) y GGUF (model-TQ1_0.gguf, 0,81 MB) |
+| Formato de pesos | safetensors (15,92 MB, 60 tensores), GGUF (0,81 MB, TQ1_0) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada combina varios componentes: un "Shannon Entropy 3-Gear Elastic Router" que calcula la entropía de Shannon token a token para decidir cuánto cómputo dedicar a cada paso (marcha 1 o "reflejo" para H < 0,8; marcha 2 "estable" para entropías medias; marcha 3 "soberana" para H ≥ 2,0 con deliberación latente continua); una atención híbrida que, según el autor, mezcla un 75 % de recurrencia GLA (Gated Linear Attention) por bloques con un 25 % de Dynamic Sparse Attention estilo GLM-5, con un caché de estado O(1); y un motor de decodificación especulativa basado en predicción multi-token (k=4) y prompt lookup decoding (k=50). También se describen adaptadores laterales GGUF-QLoRA "hot-swappable" para aprendizaje continuo sin reinicio del servicio, manteniendo congelados los pesos ternarios base.
+El modelo emplea una arquitectura transformer causal con tres innovaciones principales. Primero, un router elastico de tres marchas que calcula la entropia de Shannon `H(x) = -sum p_i log(p_i)` por token y decide el nivel de computo: Gear 1 (H < 0,8) emite tokens de forma reflexiva sin bucles latentes; Gear 2 (0,8 <= H < 2,0) activa memoria recurrente GLA; Gear 3 (H >= 2,0) desencadena deliberacion latente completa en un espacio de fase simpléctico Coconut de 768 dimensiones. Segundo, una atencion hibrida que combina un 75% de Gated Linear Attention (GLA) con estado constante de 6,0 B por recurrencia y un 25% de Dynamic Sparse Attention (DSA) al estilo GLM-5, manteniendo un cache de estado `O(1)` denominado PahamStateCache. Tercero, un motor de salto especulativo que combina prediccion multi-token latente (k=4 MTP) con Prompt Lookup Decoding (k=50 PLD).
 
-Sobre el entrenamiento, la model card lista tres datasets: HuggingFaceFW/fineweb-edu (corpus educativo web, licencia ODC-By 1.0), CohereForAI/aya_collection (multilingüe) y m-a-p/CodeFeedback-Filtered-Instruction (instrucciones de código). No se especifican el número de tokens de entrenamiento, el procedimiento de post-entrenamiento (SFT, RLHF, DPO) ni detalles de hiperparámetros. No hay información disponible sobre esos aspectos.
+Los datos de entrenamiento citados en la model card incluyen HuggingFaceFW/fineweb-edu, CohereForAI/aya_collection y m-a-p/CodeFeedback-Filtered-Instruction. No se especifica el numero total de tokens de entrenamiento ni la composicion exacta del dataset. El modelo incorpora un sistema de aprendizaje continuo mediante adaptadores GGUF-QLoRA intercambiables en caliente, con pesos base ternarios congelados e inicializacion de adaptadores con deriva cero (`B = 0`, `Delta = 0.0e+00`). No se menciona el uso de RLHF o DPO en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto causal (pipeline `text-generation`) en inglés, con etiquetado multilingüe sin detalle.
-- Cómputo elástico por token: el router de tres marchas ajusta el coste de inferencia según la complejidad estimada del token.
-- Decodificación especulativa integrada: multi-token prediction (k=4) y prompt lookup decoding (k=50) para acelerar la generación.
-- Aprendizaje continuo en despliegue mediante adaptadores QLoRA intercambiables en caliente (según el autor).
-- Entrenamiento con datos de código (CodeFeedback), por lo que teóricamente tiene exposición a instrucciones de programación, aunque sin benchmarks que lo verifiquen.
-- No hay evidencia publicada de tool calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Generacion de texto autoregresiva con decodificacion especulativa multi-token (k=4 MTP) y Prompt Lookup Decoding (k=50 PLD).
+- Razonamiento adaptativo por token mediante el router de entropia: mayor computo en tokens de alta incertidumbre.
+- Deliberacion latente continua en espacio de fase Coconut de 768 dimensiones para tareas complejas (Gear 3).
+- Soporte multilingue (etiqueta "multilingual" ademas de "en"), aunque no se detallan los idiomas concretos.
+- Aprendizaje continuo en produccion mediante adaptadores GGUF-QLoRA intercambiables en caliente sin detener el servicio.
+- Inferencia de muy baja latencia (9,52 ms por paso en Tesla T4) adecuada para entornos de borde.
+- No se menciona soporte de tool calling, function calling, vision, audio ni modo thinking explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Investigación en arquitecturas de atención híbrida: el código y los pesos son un banco de pruebas real para estudiar GLA, sparse attention dinámica y routers por entropía en un modelo lo bastante pequeño para iterar rápido en una sola GPU.
-- Inferencia en microcontroladores y edge: el GGUF ternario de 0,81 MB cabe en memoria de dispositivos muy modestos, útil para autocompletado básico o generación de texto simple embebida.
-- Prototipado de cuantización ternaria (BitNet b1.58): permite experimentar con el formato TQ1_0 en llama.cpp/Ollama sin necesidad de hardware caro.
-- Estudio de decodificación especulativa: la combinación de MTP y prompt lookup decoding en un modelo diminuto facilita medir el impacto real de estas técnicas.
-- Sistemas de aprendizaje continuo: los sidecars QLoRA "hot-swappable" sirven para experimentar con actualización de modelos en producción sin downtime.
-- Asistente de texto de dominio muy acotado: dado su tamaño, solo es realista para tareas estrechas y controladas (plantillas, reescrituras simples), no para conocimiento general.
+- Clasificacion y filtrado de texto en tiempo real: con 1.680,7 tok/s en una T4 y un peso de 0,81 MB en formato ternario, el modelo puede procesar grandes volumenes de texto en pipelines de moderacion o etiquetado sin coste apreciable de GPU.
+- Generacion de texto en dispositivos de borde: el tamano de 4,17M de parametros y la cuantizacion TQ1_0 permiten ejecutar el modelo en microcontroladores, Raspberry Pi o navegadores mediante Ollama o llama.cpp, habilitando asistentes locales sin conexion.
+- Autocompletado de baja latencia en editores o IDE: los 9,52 ms de latencia por paso permiten sugerencias en tiempo real mientras el usuario escribe, con el router Gear 1 emitiendo tokens de forma reflexiva.
+- Prototipado rapido de pipelines de NLP: al ser un modelo pequeno con licencia Apache-2.0 y formato GGUF, sirve para validar arquitecturas de generacion, routers de computo adaptativo y decodificacion especulativa antes de escalar a modelos mayores.
+- Aprendizaje continuo en produccion: los adaptadores GGUF-QLoRA intercambiables en caliente permiten ajustar el modelo con datos nuevos (por ejemplo, feedback de usuarios) sin reiniciar el servicio ni recargar los pesos base.
+- Experimentacion academica en eficiencia de atencion: la combinacion 75% GLA / 25% DSA con cache O(1) y el router de entropia son mecanismos que investigadores pueden estudiar y reproducir en un modelo de coste computacional minimo.
+- Generacion de texto multilingue ligera: con soporte declarado para "multilingual" y entrenamiento sobre aya_collection, puede emplearse en tareas de generacion o traduccion basica en entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El único dato de rendimiento publicado por el autor es de ingeniería, no de calidad:
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card unicamente reporta metricas de inferencia medidas:
 
 | Metrica | Valor |
 |---|---|
-| Throughput medido | 1.680,7 tokens/s (afirmado, Tesla T4) |
-| Latencia por paso | 9,52 ms (afirmado, Tesla T4) |
-| Drift energetico de deliberacion latente | ΔE = 2,37e-16 (afirmado) |
-
-Estos valores proceden de la model card y no han sido verificados de forma independiente.
+| Throughput | 1.680,7 tokens/s |
+| Latencia por paso | 9,52 ms |
+| Hardware de medida | 1x Tesla T4 |
+| Deriva energetica (Coconut) | Delta E = 2,37e-16 |
+| Deriva de inicializacion (QLoRA) | Delta = 0,0e+00 |
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: mínima. El safetensors ocupa 15,92 MB y el GGUF ternario 0,81 MB; incluso con overhead de runtime, cualquier GPU moderna o CPU lo ejecuta sin problema.
-- GPU recomendadas: cualquiera. El autor reporta mediciones en una Tesla T4; no se necesita A100 ni H100.
-- Consumer GPUs: cabe sobradamente en cualquier GPU con 2 GB de VRAM o más; también es viable en CPU.
-- Despliegue: Ollama (incluye Modelfile para el GGUF TQ1_0), llama.cpp (formato GGUF), y carga directa de safetensors con la librería `transformers` (clase `DeepNarraPahamForCausalLM`, que requiere confiar en el código remoto del repositorio). No hay mención de vLLM ni TGI.
-- Latencia y throughput: 1.680,7 tok/s y 9,52 ms por paso según el autor en Tesla T4 (sin verificación independiente).
+- VRAM estimada para inferencia: inferior a 1 GB en cualquier cuantizacion; el GGUF TQ1_0 ocupa 0,81 MB y el safetensors 15,92 MB, por lo que cabe en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: Tesla T4 (medida reportada), cualquier GPU NVIDIA con al menos 1 GB de VRAM, iGPU y CPU moderna.
+- Cabe en GPU consumer: si, en todas (GTX 1050, RTX 3060, RTX 4090, etc.), asi como en dispositivos Apple Silicon y Raspberry Pi.
+- Opciones de despliegue: Ollama (con Modelfile incluido), llama.cpp (formato GGUF TQ1_0), transformers con safetensors, y cualquier runtime compatible con GGUF.
+- Latencia y throughput: 9,52 ms por paso y 1.680,7 tok/s en Tesla T4 segun la model card; en hardware inferior el rendimiento sera proporcionalmente menor, aunque el reducido tamano sugiere latencias muy bajas en la mayoria de plataformas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| DeepNarra Paham 1.0 | 4,17M (1,58 bpw en GGUF) | no disponible | Apache-2.0 | Arquitectura propia experimental, cuantización ternaria nativa |
-| SmolLM2-135M (Hugging Face) | 135M | 2.048 (2048, ampliable a 8192) | Apache-2.0 | Modelo pequeño consolidado, con benchmarks publicados |
-| Qwen2.5-0.5B-Instruct | 0,5B | 32.768 (128K con YaRN) | Apache-2.0 | Calidad muy superior, requisitos aún modestos |
+No se dispone de datos de benchmarks que permitan una comparacion de rendimiento fiable. A continuacion se comparan caracteristicas estructurales con alternativas de la misma categoria (modelos de menos de 10M de parametros):
 
-Paham es entre 30 y 120 veces más pequeño que estas alternativas, por lo que su calidad generativa será sustancialmente inferior; su valor diferencial está en la experimentación arquitectónica y la huella extrema, no en rendimiento en benchmarks.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| DeepNarra Paham 1.0 | 4,17M | no disponible | Apache-2.0 | safetensors, GGUF | Router de entropia, atencion hibrida GLA/DSA, QLoRA en caliente |
+| SmolLM-135M | 135M | 2.048 tokens | Apache-2.0 | safetensors, GGUF | Modelo pequeno de Hugging Face, ampliamente adoptado |
+| TinyLlama-1.1B | 1,1B | 2.048 tokens | Apache-2.0 | safetensors, GGUF | Mayor tamano, requiere mas VRAM |
+| Qwen2.5-0.5B | 0,5B | 32.768 tokens | Apache-2.0 | safetensors, GGUF | Contexto largo, mas parametros |
+
+La comparacion directa de rendimiento no es posible sin benchmarks publicados. Paham destaca por su tamano extremadamente reducido y su cuantizacion ternaria, pero carece de datos de calidad que permitan situarlo frente a alternativas consolidadas.
 
 ## Limitaciones y advertencias
 
-- Con 4,17M de parámetros, la calidad de texto, razonamiento y código será muy limitada; no es comparable a ningún LLM moderno de propósito general.
-- Muchas afirmaciones de la model card (Lyapunov GLA, deliberación Coconut, throughput medido) no están acompañadas de papers, código de evaluación ni verificación independiente; conviene tratarlas con escepticismo.
-- La longitud de contexto no está documentada; no se puede asumir soporte de contextos largos.
-- La carga con `transformers` requiere ejecutar código remoto personalizado (`trust_remote_code=True`), lo que implica revisar el código antes de usarlo en producción.
-- El etiquetado "multilingüe" no detalla idiomas soportados ni su calidad; el corpus principal (fineweb-edu) es en inglés.
-- No hay datos de benchmarks de calidad ni evaluaciones de sesgos o alucinaciones; el riesgo de alucinación es inherente y no caracterizado.
-- La licencia Apache-2.0 permite uso comercial sin restricciones relevantes; los datasets upstream requieren atribución (ODC-By 1.0 para fineweb-edu).
-- Proyecto con muy poca tracción pública (332 descargas, 0 likes en el momento de la ficha), sin comunidad ni soporte establecidos.
+- Ausencia total de benchmarks publicos: no hay resultados de MMLU, HumanEval, GSM8K ni evaluaciones de calidad que permitan estimar su rendimiento real en tareas downstream.
+- Capacidad limitada por tamano: con 4,17M de parametros, el conocimiento factual y la coherencia en generaciones largas seran muy inferiores a modelos de cientos de millones o miles de millones de parametros.
+- Riesgo elevado de alucinacion: los modelos de este tamano tienen propension a generar contenido plausible pero incorrecto, especialmente en dominios especializados.
+- Longitud de contexto no especificada: se desconoce la ventana maxima, lo que impide planificar su uso en tareas que requieran contexto largo.
+- Idiomas no detallados: la etiqueta "multilingual" no especifica que idiomas estan cubiertos ni con que calidad; el espanol no esta confirmado.
+- Terminologia de la model card no verificable: conceptos como "Coconut Symplectic Phase Space", "Awake Continuum" o "Omniversal Synthesis" no cuentan con publicacion tecnica ni paper asociado en la informacion disponible.
+- Licencia Apache-2.0: permite uso comercial sin restricciones adicionales, pero el usuario debe verificar las atribuciones de los datasets upstream (fineweb-edu, aya_collection, CodeFeedback-Filtered-Instruction) segun sus propias licencias.
+- Madurez del proyecto: 164 descargas y 0 likes en el momento de la consulta; no hay evidencia de adopcion comunitaria ni de validacion independiente.
+- No se menciona soporte de tool calling, agentes ni function calling, por lo que no deberia asumirse su disponibilidad en produccion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/DeepNarra/Paham
-- Organización DeepNarra: https://huggingface.co/DeepNarra
-- Datasets de entrenamiento:
-  - https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-  - https://huggingface.co/datasets/CohereForAI/aya_collection
-  - https://huggingface.co/datasets/m-a-p/CodeFeedback-Filtered-Instruction
+- Modelo en Hugging Face: https://huggingface.co/DeepNarra/Paham
+- Organizacion DeepNarra: https://huggingface.co/DeepNarra
+- Dataset fineweb-edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Dataset aya_collection: https://huggingface.co/datasets/CohereForAI/aya_collection
+- Dataset CodeFeedback-Filtered-Instruction: https://huggingface.co/datasets/m-a-p/CodeFeedback-Filtered-Instruction
 - Licencia Apache-2.0: http://www.apache.org/licenses/LICENSE-2.0
-- No se han encontrado papers, demos ni entradas de blog asociadas en la información disponible.

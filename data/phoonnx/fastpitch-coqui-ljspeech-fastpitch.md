@@ -2,48 +2,56 @@
 
 ## Resumen
 
-Fastpitch-coqui-ljspeech-fastpitch es un modelo de sintesis de voz (text-to-speech) empaquetado en formato ONNX y distribuido por el usuario Phoonnx dentro del repositorio `Phoonnx/phoonnx-fastpitch`. Se trata de una extraccion de la carpeta `coqui-ljspeech-fastpitch`, es decir, un modelo Fastpitch entrenado sobre el corpus LJSpeech (ingles, una unica hablante femenina) y originalmente asociado al ecosistema Coqui TTS. El paquete esta pensado para ser consumido por la libreria phoonnx, un runtime de inferencia basado en ONNX.
+FastPitch es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura FastPitch desarrollada originalmente por Coqui. Esta ficha concreta, publicada por Phoonnx, es un empaquetado en formato ONNX del modelo `tts_models--en--ljspeech--fast_pitch` de Coqui TTS v0.6.1, entrenado sobre el corpus LJSpeech en inglés estadounidense. El modelo genera espectrogramas mel a partir de fonemas IPA y delega la síntesis de audio final en el vocoder HiFi-GAN `hifigan-en_us-ljspeech-v2`, que phoonnx descarga automáticamente junto con la voz.
 
-El modelo resuelve la conversion de texto a mel-espectrograma mediante una arquitectura Fastpitch, un transformer no autorregresivo con predictor de pitch que genera espectrogramas a partir de fonemas. Al estar exportado a ONNX, puede ejecutarse en CPU o GPU sin depender de PyTorch en tiempo de inferencia, lo que facilita su integracion en aplicaciones ligeras.
+El modelo resuelve el problema de disponer de un TTS ligero, determinista y ejecutable en CPU mediante ONNX Runtime, sin depender de PyTorch en tiempo de inferencia. Está integrado en el ecosistema phoonnx y en OVOS (OpenVoiceOS) a través del plugin `ovos-tts-plugin-phoonnx`, lo que lo hace relevante para asistentes de voz autoalojados y pipelines de audio en producción con requisitos de recursos modestos.
 
-La relevancia de esta ficha es limitada pero concreta: se trata de un artefacto de empaquetado (0,2 GB, sin descargas ni likes en el momento de la consulta) mas que de un modelo nuevo. Su interes radica en que permite reutilizar una voz inglesa de LJSpeech dentro de pipelines phoonnx sin reentrenar, siempre que se respete la licencia de origen, que el autor declara como `other` sin especificar.
+La relevancia actual reside en su licencia Apache 2.0, su tamaño reducido (repositorio de 0,3 GB) y su naturaleza ONNX, que facilita el despliegue en entornos sin GPU. No obstante, su cobertura lingüística se limita al inglés (en-US) y a una única voz femenina derivada de LJSpeech.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Fastpitch (transformer no autorregresivo con predictor de pitch), exportado a ONNX |
+| Arquitectura | FastPitch (transformer no autorregresivo de síntesis de espectrogramas) + vocoder HiFi-GAN |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible (modelo TTS, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (el repositorio distribuye pesos ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | ingles (corpus LJSpeech); no se documenta soporte multilingue |
-| Licencia | other (sin especificar en la model card) |
+| Tipos de cuantizacion | no disponible (pesos ONNX; sin variantes cuantizadas publicadas) |
+| Idiomas soportados | inglés estadounidense (en-US) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
+| Entrada de texto | fonemas gruut en alfabeto IPA |
+| Vocoder asociado | hifigan-en_us-ljspeech-v2 |
+| Tamano del repositorio | 0,3 GB |
+| Libreria | phoonnx |
 
 ## Arquitectura y entrenamiento
 
-Fastpitch es una arquitectura de sintesis de voz no autorregresiva derivada de FastSpeech 2. Un encoder transformer procesa la secuencia de fonemas, un predictor de duracion estima la longitud de cada fonema y un predictor de pitch (F0) condiciona la generacion del mel-espectrograma. La salida es un mel-espectrograma que requiere un vocoder externo (por ejemplo, HiFi-GAN) para producir la forma de onda final. El modelo aqui distribuido se exporta a ONNX para su ejecucion con phoonnx.
+FastPitch es un modelo de síntesis no autorregresivo que transforma una secuencia de fonemas en un espectrograma mel. A diferencia de Tacotron 2, elimina la recurrencia y predice la duración de cada fonema de forma explícita, lo que permite un paralelismo completo durante la inferencia y una mayor estabilidad en secuencias largas. La entrada se compone de fonemas IPA generados por el fonemizador gruut a través de la librería scriptconv, que también realiza la normalización de texto.
 
-Los datos de entrenamiento corresponden al corpus LJSpeech: aproximadamente 24 horas de audio en ingles de una unica hablante femenina, con transcripciones alineadas. No se dispone de informacion sobre el numero exacto de pasos de entrenamiento, la composicion del dataset mas alla de LJSpeech, ni sobre el uso de tecnicas de ajuste fino adicionales (RLHF, DPO u otras), ya que la model card no aporta esos detalles. Tampoco se documenta ninguna innovacion tecnica especifica de esta exportacion mas alla del propio empaquetado ONNX.
+El modelo original fue entrenado por Coqui sobre el corpus LJSpeech, un conjunto de aproximadamente 24 horas de audio de una única hablante en inglés estadounidense, con transcripciones alineadas a nivel de fonema. No se dispone de información detallada sobre el número exacto de tokens de entrenamiento, la composición del dataset más allá de LJSpeech, ni sobre si se aplicaron técnicas de RLHF o ajuste fino con preferencias, dado que se trata de un modelo TTS y no de un modelo de lenguaje. El empaquetado de Phoonnx no reentrena el modelo: únicamente convierte los pesos originales a ONNX y los integra en su gestor de voces.
 
 ## Capacidades
 
-- Sintesis de voz en ingles a partir de texto: genera mel-espectrogramas condicionados por fonemas, duracion y pitch.
-- Control de prosodia mediante el predictor de pitch integrado en la arquitectura Fastpitch.
-- Inferencia no autorregresiva, lo que permite generacion en paralelo y baja latencia frente a modelos autoregresivos como Tacotron 2.
-- Ejecucion mediante runtime ONNX a traves de la libreria phoonnx, sin requerir PyTorch en produccion.
-- Integracion con el identificador de voz `coqui/en-ljspeech-fast_pitch` dentro de phoonnx.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision ni audio de entrada; es exclusivamente un modelo TTS.
+- Síntesis de voz a partir de texto en inglés estadounidense, con salida en formato WAV.
+- Generación de espectrogramas mel mediante FastPitch y conversión a audio mediante el vocoder HiFi-GAN.
+- Fonemización de entrada mediante gruut en alfabeto IPA.
+- Ejecución en CPU mediante ONNX Runtime, sin necesidad de GPU.
+- Integración con asistentes OVOS a través del plugin `ovos-tts-plugin-phoonnx`.
+- Gestión automática de la descarga del vocoder asociado por parte de phoonnx.
+- No soporta tool calling, function calling, razonamiento multi-paso, visión ni audio de entrada.
+- No dispone de modo thinking ni de capacidades multimodales.
+- Capacidad multilingüe: únicamente inglés (en-US).
 
 ## Casos de uso
 
-- Generacion de locuciones para audiolibros y contenido editorial: el modelo produce voz inglesa femenina consistente a partir de texto plano, adecuada para narrar articulos o capitulos con prosodia controlada por el predictor de pitch.
-- Prototipado rapido de asistentes de voz: al ejecutarse en ONNX mediante phoonnx, puede embeberse en servicios ligeros para validar flujos de conversion texto a voz antes de invertir en modelos de mayor calidad.
-- Sistemas de lectura de notificaciones o accesibilidad: la baja latencia de la inferencia no autorregresiva permite sintetizar frases cortas en tiempo casi real para lectores de pantalla o avisos.
-- Pruebas de regresion en pipelines TTS: sirve como referencia estable de una voz LJSpeech conocida para comparar cambios en vocoders, normalizacion de texto o preprocesado fonetico.
-- Generacion de datasets sinteticos de audio en ingles: util para aumentar corpus de entrenamiento de modelos de reconocimiento de voz cuando se necesita una voz femenina controlada.
-- Demos y entornos con recursos limitados: el tamano del repositorio (0,2 GB) y el formato ONNX permiten desplegarlo en contenedores pequenos o en CPU sin GPU dedicada, siempre que la licencia lo permita.
+- Asistentes de voz autoalojados: el modelo se integra en OVOS mediante el plugin `ovos-tts-plugin-phoonnx`, permitiendo respuestas habladas en inglés sin depender de servicios en la nube y con ejecución en CPU.
+- Lectura de notificaciones y alertas: su bajo coste computacional permite sintetizar mensajes cortos en tiempo real dentro de sistemas domóticos o de monitorización.
+- Generación de audiolibros o podcasts en inglés: al estar entrenado sobre LJSpeech, produce una voz femenina consistente adecuada para narración de textos largos, aunque con prosodia limitada.
+- Pruebas automatizadas de pipelines de audio: al ser un modelo ONNX determinista y ligero, resulta útil para validar cadenas de procesamiento TTS en CI/CD sin requerir GPUs.
+- Prototipado de interfaces conversacionales: permite disponer rápidamente de una voz en inglés para demos y pruebas de usabilidad antes de invertir en modelos comerciales.
+- Accesibilidad: conversión de texto a voz para lectores de pantalla o aplicaciones de asistencia en entornos con recursos limitados, gracias a su reducido tamaño (0,3 GB) y a la licencia Apache 2.0.
+- Sistemas embebidos o de borde: la inferencia ONNX en CPU facilita el despliegue en dispositivos sin acelerador hardware, como Raspberry Pi o mini-PCs.
 
 ## Benchmarks y rendimiento
 
@@ -51,40 +59,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; por el tamano del repositorio (0,2 GB) se trata de un modelo pequeno que probablemente cabe en menos de 1 GB de memoria, pero no se documenta.
-- GPU recomendadas: no disponible; al ser ONNX puede ejecutarse en CPU y en GPU consumer, pero no se especifican modelos concretos (A100, H100, RTX 4090 u otros).
-- Compatibilidad con GPU consumer: previsiblemente si, dado el tamano reducido, aunque no hay confirmacion en la documentacion.
-- Opciones de despliegue: runtime phoonnx sobre ONNX Runtime; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo TTS de este tipo).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no aplica en modo CPU; en GPU, el modelo ONNX ocupa del orden de 0,3 GB, por lo que cabría en cualquier GPU con al menos 1 GB de memoria libre.
+- GPU recomendadas: no es necesario GPU; cualquier GPU moderna (RTX 3060, RTX 4090, A100, H100) puede ejecutarlo, pero el modelo está optimizado para CPU mediante ONNX Runtime.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo, e incluso en CPU sin aceleración.
+- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, ONNX Runtime. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que no es un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Idioma | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| fastpitch-coqui-ljspeech-fastpitch | Fastpitch + ONNX | no disponible | texto (fonemas) | other | Hugging Face, via phoonnx |
-| Coqui TTS FastPitch LJSpeech (original) | Fastpitch (PyTorch) | no disponible | texto (fonemas) | MPL-2.0 en el proyecto Coqui (segun repositorio original) | Coqui TTS / GitHub |
-| Tacotron 2 LJSpeech | Seq2seq autorregresivo + attention | no disponible | texto (caracteres) | varía segun implementacion | NVIDIA/tacotron2 y forks |
-| VITS LJSpeech | VAE + normalizing flows + GAN | no disponible | texto (fonemas) | varía segun implementacion | Coqui TTS, repos comunitarios |
+| Phoonnx/fastpitch-coqui-ljspeech-fastpitch | FastPitch + HiFi-GAN | en-US | ONNX | Apache 2.0 | Empaquetado ONNX para phoonnx/OVOS |
+| Coqui TTS fast_pitch (original) | FastPitch + HiFi-GAN | en-US | PyTorch | Apache 2.0 | Requiere PyTorch; origen del modelo empaquetado |
+| Coqui TTS Tacotron 2 LJSpeech | Tacotron 2 + HiFi-GAN | en-US | PyTorch | Apache 2.0 | Autorregresivo, mayor latencia y menos estable en secuencias largas |
+| Piper (voces en-US) | VITS | en-US | ONNX | MIT / varias | Alternativa ONNX ligera para CPU con múltiples voces |
 
-La comparativa se limita a caracteristicas generales porque no hay datos de benchmarks ni de parametros publicados para este artefacto. Frente a Tacotron 2, Fastpitch es no autorregresivo y por tanto mas rapido en inferencia; frente a VITS, Fastpitch requiere un vocoder separado, mientras que VITS genera la forma de onda de extremo a extremo.
+La comparación con Piper es la más relevante en términos de despliegue, ya que ambos apuntan a inferencia ONNX en CPU; sin embargo, no se dispone de datos de benchmarks objetivos para comparar calidad (MOS) ni latencia entre ambos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia ambigua: la model card declara `license: other` sin especificar terminos, lo que impide determinar si el uso comercial esta permitido. Es imprescindible contactar con el autor o consultar la licencia del repositorio de origen antes de usarlo en produccion.
-- Idioma unico: entrenado exclusivamente con LJSpeech (ingles); no se garantiza calidad en otros idiomas ni con acentos distintos al de la hablante original.
-- Una sola voz: el corpus LJSpeech contiene una unica hablante femenina, por lo que no hay variedad de timbres ni control de identidad vocal.
-- Dependencia de vocoder externo: el modelo genera mel-espectrogramas, no audio; la calidad final depende del vocoder elegido y de su correcta integracion en phoonnx.
-- Sin datos de rendimiento: no hay benchmarks, metricas MOS ni evaluaciones objetivas publicadas para esta exportacion concreta.
-- Riesgo de artefactos en prosodia: como en todo modelo Fastpitch entrenado con un corpus limitado, pueden aparecer errores de duracion o entonacion en frases largas o con puntuacion atipica.
-- Repositorio sin traccion: cero descargas y cero likes en el momento de la consulta, lo que reduce la probabilidad de que los problemas de integracion esten documentados por la comunidad.
-- Sin garantias de mantenimiento: el artefacto se creo y actualizo en la misma fecha (14 de noviembre de 2026) y no se documenta soporte posterior.
+- Cobertura lingüística limitada exclusivamente al inglés estadounidense (en-US); no soporta otros idiomas.
+- Una única voz (femenina) derivada de LJSpeech, sin control de estilo, emoción ni hablante.
+- La calidad prosódica está acotada por el corpus LJSpeech (aproximadamente 24 horas de audio de una sola hablante).
+- Riesgo de pronunciación incorrecta en palabras fuera de vocabulario, siglas o nombres propios, dependiente del fonemizador gruut.
+- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la procedencia de los datos de LJSpeech (dominio público) para usos sensibles.
+- El repositorio tiene pocas descargas (183) y ningún like, lo que sugiere una validación comunitaria limitada.
+- No se han publicado métricas de calidad (MOS), latencia ni throughput, lo que dificulta evaluar su idoneidad en producción frente a alternativas.
+- Dependencia del ecosistema phoonnx y scriptconv para el preprocesado de texto y la fonemización.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/fastpitch-coqui-ljspeech-fastpitch
-- Repositorio de origen: https://huggingface.co/Phoonnx/phoonnx-fastpitch
-- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
-- Proyecto Coqui TTS (origen de la arquitectura y del modelo base): https://github.com/coqui-ai/TTS
-- Paper de FastPitch: https://arxiv.org/abs/2006.06873
-- Paper de FastSpeech 2 (base arquitectonica): https://arxiv.org/abs/2006.04558
-- Corpus LJSpeech: https://keithito.com/LJ-Speech-Dataset/
+- Vocoder HiFi-GAN: https://huggingface.co/Phoonnx/hifigan-en_us-ljspeech-v2
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- Colección FastPitch de Phoonnx: https://huggingface.co/collections/Phoonnx/fastpitch-6af8ea827005c1385348ed60
+- Modelo original Coqui TTS v0.6.1: https://github.com/coqui-ai/TTS/releases/download/v0.6.1_models/tts_models--en--ljspeech--fast_pitch.zip
+- Repositorio Coqui TTS: https://github.com/coqui-ai/TTS

@@ -2,88 +2,90 @@
 
 ## Resumen
 
-Este repositorio contiene una cuantizacion en formato GGUF con precision Q8_0 del modelo 3MPER0RR/Qwen3-06B-3MPER0RR-abliterated, publicado por el usuario 3MPER0RR bajo licencia Apache 2.0. Se trata de un derivado del modelo base Qwen3-06B al que se le ha aplicado un proceso de "abliteration" en varias rondas, una tecnica de edicion de pesos que busca eliminar la direccion interna responsable de las respuestas de rechazo, seguido de una cuantizacion a 8 bits para reducir el peso del archivo.
+Qwen3-06B-3MPER0RR-abliterated-Q8_0-GGUF es una cuantización en formato GGUF con precisión Q8_0 del modelo 3MPER0RR/Qwen3-06B-3MPER0RR-abliterated, que a su vez deriva de Qwen3-0.6B mediante un proceso de "abliteration" en múltiples rondas. El autor, 3MPER0RR, publica esta variante orientada a inferencia local eficiente con llama.cpp y entornos compatibles con GGUF. El modelo base original es Qwen3-0.6B, desarrollado por el equipo Qwen de Alibaba, un transformer decoder-only de 596.049.920 parámetros (aproximadamente 0,6 mil millones).
 
-El modelo declara 596.049.920 parametros (aproximadamente 0,6 mil millones), lo que lo situa en la categoria de modelos pequenos. Esta pensado para generacion de texto y su empaquetado GGUF Q8_0 lo hace apto para inferencia en CPU o en GPUs de gama baja sin requisitos de memoria elevados. La model card es minima y no incluye detalles sobre datos de entrenamiento, idiomas o contexto.
+La relevancia de esta ficha radica en que combina tres elementos: un modelo muy pequeño (apto para hardware de consumo), una cuantización de 8 bits que preserva prácticamente la calidad del original, y una modificación de alineamiento (abliteration) que elimina las capas de rechazo del modelo base. Esto lo hace útil para investigación sobre seguridad y alineamiento, así como para experimentación local, pero también introduce riesgos importantes que se detallan en las limitaciones.
 
-Su relevancia radica en dos factores: por un lado, aprovecha la familia Qwen3 como base; por otro, al estar abliterado, ofrece un comportamiento sin los filtros de rechazo tipicos, lo que interesa a investigadores que estudian alineamiento, seguridad y comportamiento de modelos. El repositorio registra cero descargas y cero "likes" en el momento de redactar esta ficha.
+No se dispone de información sobre la longitud de contexto, los idiomas soportados ni los datos de entrenamiento en la información proporcionada. La model card es extremadamente escueta y se limita a indicar el proceso de abliteration y la licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3, segun nombre y model card); detalles especificos no disponibles |
-| Parametros totales | 596.049.920 (aprox. 0,6 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q8_0 (GGUF) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer decoder-only (derivado de Qwen3-0.6B) |
+| Parametros totales | 596.049.920 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q8_0 (GGUF); el repo base ofrece otras variantes no detalladas |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo con libreria declarada transformers) |
+| Formato de pesos | GGUF (cuantizacion Q8_0) |
 
 ## Arquitectura y entrenamiento
 
-La model card solo indica que el modelo base es 3MPER0RR/Qwen3-06B-3MPER0RR-abliterated y que se ha aplicado un proceso de "abliteration" en multiples rondas. No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO u otras tecnicas de alineamiento. Por el nombre, la arquitectura subyacente corresponde a la familia Qwen3, un transformer decoder-only, pero no se confirman en la informacion disponible los detalles concretos de atencion, normalizacion o embeddings del modelo.
+La arquitectura subyacente corresponde a Qwen3-0.6B, un transformer decoder-only con atención causal estándar. El proceso de "abliteration" aplicado por 3MPER0RR consiste en identificar y restar las direcciones de activación asociadas a comportamientos de rechazo, en múltiples rondas sucesivas. Este procedimiento no requiere reentrenamiento completo, sino que modifica los pesos para eliminar la tendencia del modelo a negarse a responder determinadas peticiones. El modelo base declarado es 3MPER0RR/Qwen3-06B-3MPER0RR-abliterated, que a su vez referencia huihui-ai/Huihui-Qwen3-0.6B-abliterated-v2 como origen de la cadena de abliteration.
 
-La abliteracion es una tecnica de edicion post-entrenamiento que identifica una direccion en el espacio de activaciones asociada a los rechazos y ortogonaliza los pesos respecto a ella, de modo que el modelo deja de producir respuestas de rechazo ante ciertas peticiones. Al indicar "Multi-round abliteration", el autor sugiere que el procedimiento se aplico en varias iteraciones, quiza para reforzar el efecto o corregir danos colaterales en las capacidades del modelo. No se documenta la metodologia exacta ni los hiperparametros utilizados.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO en el modelo original Qwen3-0.6B. La model card no documenta innovaciones técnicas adicionales más allá del proceso de abliteration. La cuantización Q8_0 se ha realizado con las herramientas estándar de llama.cpp, que aplican cuantización por bloques de 32 pesos con escala de 8 bits.
 
 ## Capacidades
 
-- Generacion de texto: es la tarea declarada en la pipeline (text-generation).
-- Comportamiento sin rechazos: al estar abliterado, se espera que no active respuestas de negativa tipicas en temas que un modelo alineado rechazaria; no hay mediciones publicadas del efecto.
-- Razonamiento, codigo y matematicas: no documentado especificamente en la model card; al derivar de Qwen3, podria conservar parte de estas capacidades, pero no hay evaluacion publicada.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generación de texto autoregresiva en el rango de capacidad de un modelo de 0,6 mil millones de parámetros.
+- Razonamiento básico y respuesta a instrucciones, heredado de Qwen3-0.6B.
+- Generación de código y matemáticas elementales, limitada por el tamaño del modelo.
+- Soporte de tool calling y function calling: no confirmado en la información disponible; el modelo base Qwen3 lo soporta, pero la abliteration puede alterar este comportamiento.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas para esta variante.
+- Capacidades multilingües: no disponibles; el modelo base Qwen3 es multilingüe, pero no se documenta el alcance tras la abliteration.
+- Modo thinking: no disponible en la información proporcionada.
+- Visión y audio: no soportados (modelo puramente textual).
+- Comportamiento sin rechazo: la abliteration elimina las capas de negativa del modelo, lo que constituye su característica diferencial.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar como la eliminacion de la direccion de rechazo afecta al comportamiento y a las capacidades generales, comparandolo con el modelo base sin abliterar.
-- Generacion creativa sin restricciones tematicas: para escritura de ficcion o guiones que aborden temas sensibles donde un modelo alineado podria negarse a continuar.
-- Inferencia en hardware muy limitado: al ocupar aproximadamente 0,6 GB en Q8_0, puede ejecutarse en CPU, Raspberry Pi de gama alta o moviles con llama.cpp, util para prototipos embebidos.
-- Pruebas de red teaming y evaluacion de riesgos: sirve como caso de estudio de modelo con salvaguardas reducidas para medir la eficacia de filtros externos.
-- Generacion de texto por lotes en pipelines ligeros: su bajo coste de memoria permite desplegar multiples instancias en una sola GPU o en un servidor de CPU.
-- Experimentos academicos de destilacion o fine-tuning: el tamano reducido y la licencia Apache 2.0 facilitan usarlo como base para investigacion reproducible.
-- Chatbot local de bajo consumo: integrable en asistentes offline donde la prioridad es el coste minimo de recursos y no la precision maxima.
+- Investigación sobre alineamiento y seguridad: el modelo permite estudiar cómo la abliteration afecta a las respuestas del modelo base en dominios sensibles, comparando pares de modelos con y sin modificación.
+- Experimentación local en hardware modesto: con 0,6 mil millones de parámetros en Q8_0, cabe en cualquier GPU de consumo e incluso en CPU, lo que facilita pruebas rápidas de pipelines de generación de texto.
+- Evaluación de cuantizaciones GGUF: sirve como banco de pruebas para medir la degradación de calidad entre el modelo original y la versión Q8_0 en tareas controladas.
+- Generación de texto creativo sin restricciones: para proyectos de escritura experimental donde se busca evitar filtros de contenido, siempre con revisión humana posterior.
+- Prototipado de aplicaciones de chat: permite construir demos de asistentes conversacionales ligeros con llama.cpp u Ollama antes de escalar a modelos mayores.
+- Docencia y formación: útil para explicar en clase cómo funcionan la cuantización, el formato GGUF y las técnicas de modificación de alineamiento en modelos pequeños y manejables.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en Q8_0: aproximadamente 0,6-0,7 GB para los pesos, mas overhead de contexto; en la practica se puede ejecutar con menos de 2 GB de memoria total.
-- GPU recomendadas: cualquier GPU moderna con al menos 2 GB de VRAM; tambien funciona en iGPU integradas y en CPU.
-- Compatibilidad con GPU de consumo: si, cabe en practicamente cualquier GPU de consumo (GTX 1050, RTX 2060, RTX 4090, etc.) y en sistemas sin GPU dedicada.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python, text-generation-webui (oobabooga) y otros runners compatibles con GGUF. Para vLLM o TGI el soporte GGUF es limitado o experimental.
-- Latencia y throughput: no disponible; por el tamano, se espera una generacion muy rapida en CPU y practicamente instantanea en GPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: aproximadamente 0,7-0,9 GB en Q8_0 (los pesos ocupan unos 0,6 GB y se añade overhead de contexto y KV cache).
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son sobredimensionadas para este modelo.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna e incluso en iGPU y CPU.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; también puede cargarse con transformers si se convierte o mediante librerías que soporten GGUF.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; en la práctica, un modelo de este tamaño en Q8_0 sobre GPU de consumo debería superar con holgura el centenar de tokens por segundo, pero no se confirma con datos del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen3-06B-3MPER0RR-abliterated-Q8_0-GGUF (este) | 0,6 B | No disponible | Apache 2.0 | Hugging Face |
-| Qwen3-0.6B (oficial) | 0,6 B | No disponible en esta ficha | Apache 2.0 | Hugging Face |
-| Llama-3.2-1B | 1,24 B | No disponible en esta ficha | Llama 3.2 Community License | Hugging Face, Meta |
-| Gemma-3-1B | 1 B | No disponible en esta ficha | Gemma Terms of Use | Hugging Face, Google |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen3-06B-3MPER0RR-abliterated-Q8_0-GGUF | 596 M | no disponible | Apache 2.0 | GGUF Q8_0 | Variante abliterated cuantizada |
+| Qwen3-0.6B (original) | 596 M | no disponible | Apache 2.0 | safetensors | Modelo base con alineamiento intacto |
+| Huihui-Qwen3-0.6B-abliterated-v2 | 596 M | no disponible | Apache 2.0 | safetensors | Abliteration de referencia del ecosistema Huihui |
+| Qwen2.5-0.5B | ~494 M | 32 K (según documentación pública de Qwen2.5) | Apache 2.0 | safetensors, GGUF | Generación anterior, más pequeña |
 
-Nota: los datos de contexto y rendimiento de los modelos comparados no se han contrastado con fuentes en esta busqueda, por lo que se marcan como no disponibles para evitar afirmaciones no verificadas. La diferencia principal de este modelo frente a los oficiales es la abliteracion y el empaquetado GGUF Q8_0.
+La comparativa se limita a modelos del mismo orden de magnitud; no se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al derivar de Qwen3, podria heredar sesgos del modelo original, agravados por la ausencia de filtros de rechazo.
-- Riesgo de alucinacion: elevado en un modelo de 0,6 B; la abliteracion puede degradar aun mas la coherencia y la factualidad.
-- Abliteracion no verificada: no hay evaluaciones publicadas que cuantifiquen cuanto se ha eliminado el comportamiento de rechazo ni el dano colateral en otras capacidades.
-- Limitaciones de contexto e idioma: no disponibles; no se confirma la ventana de contexto efectiva ni los idiomas soportados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantias; conviene revisar tambien las condiciones del modelo base original.
-- Uso en produccion: la model card es minima, sin informacion de entrenamiento ni evaluacion; no se recomienda su uso en produccion sin validacion propia.
-- Seguridad: al eliminar los rechazos, puede generar contenido danino o inapropiado; requiere moderacion externa si se expone a usuarios finales.
-- Repositorio sin traccion: cero descargas y cero "likes"; sin mantenimiento ni soporte documentado.
+- La abliteration elimina los mecanismos de rechazo, por lo que el modelo puede generar contenido dañino, ofensivo o ilegal sin filtros; su uso en producción requiere capas de moderación externas.
+- Riesgo elevado de alucinación: con 0,6 mil millones de parámetros, la fiabilidad factual es baja y no debe usarse para tareas que exijan precisión.
+- No se documentan los idiomas soportados ni el comportamiento multilingüe tras la modificación.
+- La longitud de contexto no está especificada; no debe asumirse la del Qwen3-0.6B original sin verificación.
+- La licencia Apache 2.0 permite uso comercial, pero el autor incluye un aviso de investigación (Disclaimer.md) que conviene leer antes de desplegar el modelo.
+- La model card es mínima y no documenta evaluación de sesgos, toxicidad ni degradación por cuantización.
+- El modelo tiene 0 descargas significativas y 0 likes en el momento de la consulta, lo que indica escasa validación comunitaria.
+- No se recomienda su uso en aplicaciones orientadas a usuarios finales sin auditoría previa de seguridad y calidad.
 
 ## Enlaces
 
-- Hugging Face (este repositorio): https://huggingface.co/3MPER0RR/Qwen3-06B-3MPER0RR-abliterated-Q8_0-GGUF
-- Modelo base: https://huggingface.co/3MPER0RR/Qwen3-06B-3MPER0RR-abliterated
-- Perfil del autor: https://huggingface.co/3MPER0RR
-- Familia Qwen3 (referencia del modelo base subyacente): no disponible en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/3MPER0RR/Qwen3-06B-3MPER0RR-abliterated-Q8_0-GGUF
+- Modelo base intermedio: https://huggingface.co/3MPER0RR/Qwen3-06B-3MPER0RR-abliterated
+- Modelo de origen de la abliteration: https://huggingface.co/huihui-ai/Huihui-Qwen3-0.6B-abliterated-v2
+- Licencia del repositorio: https://huggingface.co/3MPER0RR/Qwen3-06B-3MPER0RR-abliterated-Q8_0-GGUF/blob/main/License
+- Aviso de investigación: https://huggingface.co/3MPER0RR/Qwen3-06B-3MPER0RR-abliterated-Q8_0-GGUF/blob/main/Disclaimer.md

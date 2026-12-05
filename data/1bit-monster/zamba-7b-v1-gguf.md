@@ -2,96 +2,97 @@
 
 ## Resumen
 
-Zamba-7B-v1-GGUF es una conversión al formato GGUF del modelo Zamba-7B-v1 desarrollado por Zyphra, publicada por el usuario 1bit-MONSTER. El modelo original es un híbrido Mamba/atención con un único bloque de atención compartido entre capas, una arquitectura de espacio de estados (SSM) que combina la eficiencia de Mamba con un mecanismo de atención global. Esta conversión concreta tiene como objetivo hacer el modelo ejecutable en el motor propio de 1bit-MONSTER (fork de llama.cpp), y no es una cuantización de baja precisión pese al nombre del autor: el único fichero publicado es Q8_0.
+Zamba-7B-v1 es un modelo de lenguaje de 7.232 millones de parámetros desarrollado por Zyphra, construido sobre una arquitectura híbrida que combina capas de espacio de estados (Mamba/SSM) con un único bloque de atención compartido. Esta ficha describe la conversión a formato GGUF publicada por 1bit-MONSTER, que permite ejecutar el modelo en el motor propietario de ese proyecto (llama.cpp fork) sobre GPUs HRX y otros backends compatibles con GGUF.
 
-El modelo base cuenta con 7.232.490.496 parámetros reales (según safetensors) y licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales. La relevancia de esta ficha radica en que documenta una conversión con validación técnica explícita (96/96 coincidencia de tokens con transformers en FP32) y en que revela detalles poco habituales de la arquitectura Zamba v1, como el almacenamiento único de los pesos del bloque de atención compartido.
+La relevancia de esta publicación es doble. Por un lado, ofrece una ruta de inferencia cuantizada para un modelo que, por su arquitectura híbrida, no estaba soportado de forma nativa en las herramientas estándar de llama.cpp. Por otro, documenta una serie de trampas de conversión específicas de la arquitectura (bloque de atención compartido, intercalado de `in_proj`, `ssm_n_group`, token `[PAD]` extra) y una corrección de un bug en `LlamaHfVocab` que afectaba al orden de los merges BPE en modelos con solo `tokenizer.json`.
 
-La información disponible es limitada: no hay datos de benchmarks, idiomas soportados ni pipeline declarados en la ficha de Hugging Face, y el repositorio tiene un volumen de descargas muy bajo (32) y ningún "like". Creado el 26 de septiembre de 2026 y actualizado el 27 de noviembre de 2026.
+El repositorio incluye pesos en cuantización Q8_0 y una variante Q6_K recomendada, con mediciones de divergencia KL frente a BF16. La licencia es Apache 2.0, heredada del modelo base, y el modelo está pensado para despliegue en entornos con GPUs integradas de gran ancho de banda (Strix Halo) o GPUs dedicadas con soporte del motor 1bit.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrido Mamba/atención (SSM + un único bloque de atención compartido) |
+| Arquitectura | Híbrida Mamba/SSM + un único bloque de atención compartido (Zamba v1) |
 | Parametros totales | 7.232.490.496 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Únicamente Q8_0 (fichero `Zamba-7B-v1-Q8_0.gguf`) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (heredada del modelo base) |
-| Formato de pesos | GGUF (conversión propia; el modelo base usa safetensors) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q8_0, Q6_K (recomendada); 167 tensores de la ruta recurrente se mantienen en q8_0 dentro del fichero Q6_K |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Zamba-7B-v1 emplea una arquitectura híbrida que combina capas de espacio de estados (Mamba/SSM) con un único bloque de atención compartido entre todas las capas, en lugar de replicar atención en cada nivel. Esta decisión reduce el coste de memoria y cómputo asociado a la atención, pero introduce trampas específicas en la conversión: los pesos del bloque compartido se almacenan una sola vez en el checkpoint, y duplicarlos ingenuamente inflaría el recuento de parámetros en unos 4.600 millones. Además, el campo `in_proj` intercala filas `[x, gate]` y el parámetro `ssm_n_group` debe permanecer a 0 para no inflar el estado de convolución.
+El modelo base Zamba-7B-v1 de Zyphra emplea una arquitectura híbrida: la mayor parte de las capas son de tipo Mamba (espacio de estados), intercaladas con un único bloque de atención que se comparte entre capas. En el checkpoint original los pesos del bloque de atención compartido se almacenan una sola vez, no duplicados por capa; duplicarlos inflaría el recuento de parámetros en aproximadamente 4.600 millones. La conversión a GGUF requirió además gestionar el intercalado de filas `[x, gate]` en `in_proj`, mantener `ssm_n_group` a 0 para no inflar el estado convolucional y limitar el token `[PAD]` del tokenizer al tamaño real del vocabulario (32001 entradas frente al vocabulario efectivo).
 
-La conversión de 1bit-MONSTER incluye una corrección de un bug en el tokenizador de llama.cpp (`LlamaHfVocab` puntuaba todos los merges como -1000, resolviendo los merges BPE en orden arbitrario para modelos SentencePiece BPE con solo `tokenizer.json`). Antes de la corrección, solo 318 de 1500 líneas de wikitext hacían round-trip correctamente contra el tokenizador de Hugging Face; después, 1500 de 1500. También se corrige el token `[PAD]` del tokenizer config, que añadía una entrada 32001 que debe limitarse al tamaño real del vocabulario. La validación reportada es de 96/96 coincidencia de tokens con transformers ejecutando el modelo en FP32 sobre CPU. No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO en el modelo base.
+La model card de la conversión no detalla el número de tokens de entrenamiento ni la composición del dataset del modelo base; esa información corresponde a la model card original de Zyphra, no incluida aquí. Sí se documenta el proceso de cuantización: descarga de los pesos originales en la revisión `b8c9e7ede2f6`, conversión a BF16 GGUF con el conversor del fork, y cuantización de cada fichero a partir de ese BF16. La evaluación se realizó con `llama-perplexity --kl-divergence` frente a los logits del BF16 sobre 16 ventanas de 512 tokens de wikitext-2 (32 ventanas en los casos marcados), con matriz de importancia (`-imx`) calculada sobre un conjunto de calibración disjunto del texto de evaluación.
 
 ## Capacidades
 
-- Generación de texto autoregresiva mediante arquitectura híbrida SSM/atención.
-- Razonamiento y procesamiento de secuencias largas, gracias al componente de espacio de estados (no se especifica la longitud de contexto soportada).
-- Ejecución local mediante el motor de 1bit-MONSTER (ruta llama.cpp GGUF) sobre GPU HRX.
-- Compatibilidad con endpoints (tag `endpoints_compatible` en la ficha de Hugging Face).
+- Generación de texto autoregresiva en formato GGUF, ejecutable con el motor 1bit (llama.cpp fork) y potencialmente con otras implementaciones compatibles con GGUF que soporten la arquitectura Zamba.
+- Razonamiento y generación de código: capacidades heredadas del modelo base Zamba-7B-v1, no verificadas de forma independiente en esta conversión.
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking, visión o audio: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada; la model card no lista idiomas.
+- Capacidad especial: arquitectura híbrida SSM/atención que reduce el coste de atención en contextos largos, aunque el contexto máximo no se especifica en esta ficha.
+- Validación de fidelidad: 96/96 coincidencia de tokens en modo teacher-forced frente a transformers en FP32 sobre CPU.
 
 ## Casos de uso
 
-- Evaluación de arquitecturas híbridas SSM/atención: el modelo permite a investigadores comparar el comportamiento de un híbrido Mamba/atención frente a transformers densos de tamaño similar, con la ventaja de disponer de una conversión GGUF validada token a token contra transformers en FP32.
-- Despliegue local en hardware de gama alta para consumo: con 7.800 MB de repositorio y un único fichero Q8_0, puede ejecutarse en estaciones de trabajo con GPU HRX o Vulkan (el motor reporta 266 tok/s de prefill y 8,9 tok/s de decode en Strix Halo con Vulkan Q8_0).
-- Prototipado de pipelines de generación de texto en entornos con recursos limitados: el formato GGUF y la licencia Apache 2.0 permiten integrarlo en herramientas de inferencia local sin restricciones comerciales.
-- Investigación sobre tokenizadores SentencePiece BPE: la conversión documenta y corrige un bug de merges en `LlamaHfVocab`, útil para quienes conviertan modelos con solo `tokenizer.json`.
-- Base para cuantizaciones posteriores: al ser un GGUF Q8_0 validado, puede servir como punto de partida para generar versiones Q4_K_M, Q5_K_M u otras si el motor lo permite (no confirmado en la información disponible).
-- Experimentación con decodificación en CPU/GPU mixta: el motor de 1bit-MONSTER soporta la ruta llama.cpp GGUF, lo que facilita pruebas en configuraciones sin GPU dedicada, aunque el rendimiento de decode es limitado (8,9 tok/s).
+- Despliegue en GPUs integradas de gran ancho de banda: el modelo Q8_0 se ha validado en AMD Ryzen AI Max+ 395 (Radeon 8060S, Strix Halo) con 289 tok/s de prefill y 14 tok/s de decodificación, lo que lo hace viable para asistentes locales en equipos sin GPU dedicada.
+- Sustitución de modelos densos de 7B en pipelines existentes con llama.cpp: al ser GGUF y Apache 2.0, puede integrarse en herramientas que ya consumen GGUF, siempre que el runtime soporte la arquitectura Zamba.
+- Experimentación con arquitecturas híbridas SSM/atención: útil para investigadores que quieran comparar el comportamiento de un modelo Mamba híbrido frente a transformers densos de tamaño similar en tareas de generación.
+- Evaluación de cuantizaciones: el repositorio publica métricas de KLD y coincidencia top-1 frente a BF16, lo que permite elegir entre Q6_K (KLD 0.002685, top-1 97,16 %) y Q8_0 (KLD 0.000962, top-1 97,97 %) según el presupuesto de memoria.
+- Generación de texto en entornos con requisitos de licencia permisiva: Apache 2.0 permite uso comercial sin restricciones adicionales, sujeto a las obligaciones de atribución.
+- Pruebas de integración de tokenizers BPE con solo `tokenizer.json`: la corrección de `LlamaHfVocab` documentada en la model card sirve como referencia para validar conversiones de modelos SentencePiece BPE.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El único dato de rendimiento medido es de inferencia, no de calidad:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí incluye métricas de cuantización y de rendimiento en hardware concreto:
 
-| Métrica | Valor | Entorno |
+| Metrica | Q6_K | Q8_0 |
 |---|---|---|
-| Prefill (pp512) | 266 tok/s | Strix Halo, Vulkan, Q8_0 |
-| Decode (tg128) | 8,9 tok/s | Strix Halo, Vulkan, Q8_0 |
-| Validación de tokens | 96/96 coincidencia | transformers FP32 en CPU |
+| Tamano del fichero | 6943 MiB | 7484 MiB |
+| KLD media vs BF16 | 0.002685 | 0.000962 |
+| Coincidencia top-1 | 97,16 % | 97,97 % |
+| Prefill pp512 (Strix Halo, HRX) | 305 ± 52 tok/s | 289 ± 22 tok/s |
+| Decodificacion tg128 (Strix Halo, HRX) | 16,2 ± 0,04 tok/s | 14 ± 0,2 tok/s |
 
-Nota del autor: el decode es más lento que un transformer denso de tamaño comparable porque el escaneo SSM de Zamba v1 no ha recibido la misma optimización en Vulkan que su hermano Zamba2. Los números de la ruta HRX están pendientes de re-medición.
+Mediciones de 2026-11-28 sobre AMD Ryzen AI Max+ 395 (Radeon 8060S) con llama.cpp del payload de 1bit OS (build `5776842df`, `--device HRX0 -ngl 99`), `llama-bench -p 512 -n 128 -r 3`, una ventana en una máquina compartida. En 2026-09, con el backend Vulkan del motor (ya retirado), el Q8_0 daba 266 tok/s de prefill y 8,9 tok/s de decodificación. La model card señala que la decodificación es más lenta que en un transformer denso de tamaño comparable porque el escaneo SSM de Zamba v1 no ha recibido la misma optimización que su hermano Zamba2.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero Q8_0 ocupa aproximadamente 7,8 GB (tamaño del repo); se recomienda al menos 8-10 GB de VRAM para margen de contexto y buffers.
-- GPU recomendadas: el autor reporta ejecución en Strix Halo (APU) con Vulkan y en GPU HRX; no se especifican modelos concretos como A100, H100 o RTX 4090.
-- ¿Cabe en GPU consumer? Sí, en principio, en GPUs con 8 GB o más de VRAM (RTX 3060 Ti/4060 Ti 8 GB, RTX 4070, etc.), aunque no hay confirmación oficial de compatibilidad con CUDA en la información disponible.
-- Opciones de despliegue: motor 1bit-MONSTER (`1bit serve -m Zamba-7B-v1-Q8_0.gguf --device hrx`), ruta llama.cpp GGUF. No se confirma soporte de vLLM, Ollama o TGI.
-- Latencia y throughput: 266 tok/s de prefill y 8,9 tok/s de decode medidos en Strix Halo con Vulkan Q8_0 (backend Vulkan retirado posteriormente; cifras HRX pendientes).
+- VRAM estimada: aproximadamente 7,5 GB para Q8_0 y 6,9 GB para Q6_K, más overhead del runtime y de la caché KV.
+- GPU recomendadas: AMD Ryzen AI Max+ 395 (Radeon 8060S) validada; GPUs HRX soportadas por el motor 1bit; otras GPUs compatibles con llama.cpp que soporten la arquitectura Zamba.
+- Cabe en GPU consumer: sí, en GPUs con 8 GB o más de VRAM para Q6_K y Q8_0, siempre que el runtime soporte la arquitectura.
+- Opciones de despliegue: motor 1bit (`1bit serve -m Zamba-7B-v1-Q8_0.gguf --device hrx`), llama.cpp fork del proyecto; otras implementaciones GGUF no verificadas.
+- Latencia y throughput: prefill 289-305 tok/s y decodificación 14-16,2 tok/s en Strix Halo según cuantización; sin datos para A100, H100 o RTX 4090.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Arquitectura | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Zamba-7B-v1-GGUF (esta ficha) | 7.232.490.496 | No disponible | Híbrido Mamba/atención | Apache 2.0 | GGUF Q8_0 |
-| Zamba2 (misma familia, citado en la model card) | No disponible | No disponible | Híbrido Mamba/atención | No disponible | No disponible |
-| Transformer denso de ~7B | No disponible | No disponible | Transformer | No disponible | No disponible |
+| Zamba-7B-v1 (este GGUF) | 7,23B | no disponible | Híbrida Mamba/atención | Apache 2.0 | GGUF en HF |
+| Zamba2 (familia Zyphra) | no disponible | no disponible | Híbrida Mamba2/atención | no disponible | referenciado en la colección 1bit-MONSTER |
+| Transformers densos de ~7B | ~7B | variable | Transformer denso | variable | amplia |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa de rendimiento.
+La model card menciona explícitamente a Zamba2 como hermano de arquitectura con mejor optimización del escaneo SSM en Vulkan, pero no proporciona cifras comparativas de parámetros ni de contexto. No se dispone de datos de benchmarks que permitan una comparación cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene un único fichero Q8_0: no hay cuantizaciones de menor precisión (Q4, Q5) que faciliten el despliegue en GPUs consumer modestas.
-- El rendimiento de decode medido es bajo (8,9 tok/s) y el propio autor lo atribuye a la falta de optimización del escaneo SSM de Zamba v1 en Vulkan; la ruta HRX no está re-medida.
-- El backend Vulkan con el que se midieron las cifras ha sido retirado del motor, por lo que los números pueden no ser reproducibles en la versión actual.
-- La model card advierte que los GGUF convertidos antes de la corrección del bug de `LlamaHfVocab` necesitan reconversión; esta conversión concreta ya incorpora la corrección.
-- No hay información sobre sesgos, idiomas soportados ni riesgo de alucinación específico del modelo base.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Zyphra/Zamba-7B-v1 por si hubiera términos adicionales no reflejados.
-- El bajo número de descargas (32) y la ausencia de "likes" sugieren poca validación por parte de la comunidad; tratar como conversión experimental.
-- No se confirma soporte de tool calling, agentes ni capacidades multimodales.
+- La model card no documenta sesgos conocidos del modelo base; deben consultarse en la card original de Zyphra/Zamba-7B-v1.
+- Riesgo de alucinación inherente a modelos de 7B; no se han publicado evaluaciones de fidelidad factual en esta conversión.
+- Longitud de contexto e idiomas soportados no disponibles en la información proporcionada.
+- La decodificación es más lenta que en transformers densos de tamaño comparable en el hardware probado (14-16 tok/s), lo que limita su uso en aplicaciones interactivas de baja latencia.
+- Los GGUFs convertidos antes de la corrección de `LlamaHfVocab` necesitan reconversión; los ficheros de este repositorio ya incorporan la corrección.
+- El soporte de la arquitectura depende del runtime: solo se ha validado con el motor 1bit; otros runtimes GGUF pueden no cargar el modelo.
+- Licencia Apache 2.0 permite uso comercial, pero exige mantener la atribución a Zyphra y al proyecto de conversión.
+- El repositorio tiene 603 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria limitada.
 
 ## Enlaces
 
-- Hugging Face (esta conversión): https://huggingface.co/1bit-MONSTER/Zamba-7B-v1-GGUF
+- Repositorio GGUF: https://huggingface.co/1bit-MONSTER/Zamba-7B-v1-GGUF
 - Modelo base: https://huggingface.co/Zyphra/Zamba-7B-v1
-- Repositorio del motor 1bit: https://github.com/1bit-MONSTER/engine
-- Familias del autor: https://huggingface.co/1bit-MONSTER#families
-- Punto de entrada del autor: https://huggingface.co/1bit-MONSTER#start-here
+- Motor 1bit: https://github.com/1bit-MONSTER/engine
+- Colección de familias 1bit-MONSTER: https://huggingface.co/1bit-MONSTER#families
+- Punto de entrada 1bit-MONSTER: https://huggingface.co/1bit-MONSTER#start-here

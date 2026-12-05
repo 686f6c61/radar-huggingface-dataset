@@ -2,92 +2,88 @@
 
 ## Resumen
 
-Ministral-3-14B-Instruct-2512 es un modelo de lenguaje de tipo transformer denso desarrollado por Mistral AI, publicado originalmente en su repositorio oficial y aquí redistribuido como espejo (mirror) por Positron AI. Con 13.945.031.680 parámetros (aproximadamente 14B) y pesos en formato safetensors, se posiciona como un modelo de talla media orientado a instrucciones, con licencia Apache 2.0, lo que lo hace apto para uso comercial sin restricciones adicionales.
+Ministral-3-14B-Instruct-2512 es un modelo de lenguaje de 13.945.031.680 parámetros (aproximadamente 14B) desarrollado originalmente por Mistral AI. Esta ficha documenta la réplica (mirror) publicada por positron-ai en Hugging Face, que reproduce byte a byte el repositorio upstream en la revisión `29439f81c2be264d8d393273f99e7db9c0961120`. El modelo pertenece a la familia Ministral 3, orientada a instrucciones y despliegue eficiente, y se distribuye bajo licencia Apache-2.0.
 
-El repositorio que nos ocupa no es el desarrollo original, sino una copia verificada byte a byte del modelo upstream en la revisión `29439f81c2be264d8d393273f99e7db9c0961120`. La única modificación introducida es el `README.md`; el resto de archivos (pesos, tokenizador Tekken, plantilla de chat, configuración y prompt de sistema) mantienen sus identificadores de objeto idénticos a los del repositorio de Mistral AI. Esta operación responde a una necesidad de reproducibilidad en pipelines de integración continua (CI), aislando las descargas de la volatilidad, el gating y los límites de tasa del repositorio original.
+El repositorio de positron-ai no es un modelo nuevo ni una variante entrenada: es una fuente de descarga fijada para CI interna, pensada para aislar los pipelines de integración continua de los cambios, el gating y los límites de tasa del repositorio original de Mistral AI. Las únicas modificaciones respecto al upstream son el `README.md` propio y un fichero `LICENSE` con el texto Apache-2.0; el resto de ficheros son idénticos byte a byte, verificado mediante SHA-256 de LFS y SHA-1 de git blob.
 
-Es relevante ahora porque ofrece una fuente estable y anónimamente descargable de un modelo de 14B con licencia permisiva, algo útil para equipos que automatizan la descarga de pesos en entornos de CI/CD. No obstante, conviene subrayar que este repositorio no aporta evaluación propia ni debe considerarse canal de adquisición para procesamiento de pesos ni como fuente `bf16`; el sujeto canónico sigue siendo el repositorio upstream de Mistral AI.
+Por tanto, cualquier evaluación, uso en producción o atribución de resultados debe referirse al repositorio canónico `mistralai/Ministral-3-14B-Instruct-2512`, no a esta réplica. La información técnica disponible en esta fuente es limitada: se conocen el tamaño, el formato de pesos (safetensors en bf16 y una variante fp8), la licencia y la existencia de un tokenizador Tekken, pero no se detallan la longitud de contexto, la composición del dataset ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Mistral 3, tag `mistral3`) |
+| Arquitectura | Transformer (familia Mistral 3; detalles no disponibles en la informacion proporcionada) |
 | Parametros totales | 13.945.031.680 (~14B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Pesos publicados en safetensors; el repositorio incluye tag `fp8`; no se detallan otras variantes |
-| Idiomas soportados | No disponible en la informacion proporcionada |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (4 shards + `consolidated.safetensors`); tokenizador Tekken (`tekken.json`, `tokenizer.json`) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Pesos bf16 (safetensors) y variante fp8 segun tags del repositorio; otras cuantizaciones no disponibles |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (4 shards + fichero consolidado), tokenizer.json y tekken.json |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible identifica el modelo como perteneciente a la familia `mistral3` (tag de Hugging Face) y de tipo denso, con 13.945.031.680 parametros. El repositorio incluye `params.json`, `config.json`, `generation_config.json`, `processor_config.json`, una plantilla de chat (`chat_template.jinja`) y un prompt de sistema (`SYSTEM_PROMPT.txt`), lo que confirma que se distribuye como modelo instructivo listo para conversacion. El tokenizador es Tekken, el tokenizador propietario de Mistral AI, con vocabulario empaquetado en `tekken.json`.
+La informacion disponible no describe en detalle la arquitectura interna del modelo. Por el nombre y la familia (Mistral 3) se trata de un transformer decoder-only de aproximadamente 14B parámetros, pero no se confirman en la fuente el número de capas, la dimensión oculta, el tipo de atención ni si incorpora innovaciones como atención lineal o decodificación especulativa.
 
-No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, etc.). Tampoco se documenta la longitud de contexto nativa. Cualquier afirmacion sobre estos puntos requeriria consultar la model card upstream `README.upstream.md`, que se preserva en el repositorio pero cuyo contenido no se ha incluido en la informacion facilitada.
+Tampoco se documentan en esta réplica el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. El repositorio incluye un `chat_template.jinja`, un `SYSTEM_PROMPT.txt` y un tokenizador Tekken (`tekken.json`), lo que confirma que el modelo está preparado para uso conversacional con plantilla de chat, pero los detalles de entrenamiento deben consultarse en la model card upstream, preservada como `README.upstream.md`.
 
 ## Capacidades
 
-- Generacion de texto e instrucciones en formato conversacional, con plantilla de chat propia (`chat_template.jinja`) y prompt de sistema incluido (`SYSTEM_PROMPT.txt`).
-- Razonamiento y respuesta a instrucciones complejas, segun el sufijo `Instruct` del nombre.
-- Soporte de tokenizador Tekken, optimizado por Mistral AI para eficiencia en la tokenizacion de codigo y texto multilingue.
-- Capacidades multilingues: no se detalla la lista de idiomas en la informacion disponible.
-- Tool calling / function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Capacidades especiales (vision, audio, thinking mode): no confirmadas en la informacion disponible.
+- Generación de texto e instrucciones conversacionales, con plantilla de chat incluida (`chat_template.jinja`) y prompt de sistema (`SYSTEM_PROMPT.txt`).
+- Tokenizador Tekken, el tokenizador propio de Mistral, con vocabulario multilingüe amplio (fichero `tekken.json` de ~16,7 MB).
+- Capacidad de seguir instrucciones en formato chat multi-turno.
+- Soporte de tool calling y function calling: no confirmado en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion proporcionada.
+- Capacidades multilingües: no disponibles de forma explícita; el tokenizador Tekken sugiere cobertura amplia, pero no se detalla.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Integracion continua (CI) con pesos fijados: el repositorio sirve como fuente de descarga anonimamente accesible y anclada a una revision concreta, lo que permite que los pipelines de CI descarguen el modelo sin depender del gating ni de los limites de tasa del repositorio upstream de Mistral AI.
-- Replicabilidad de experimentos: al ser una copia byte a byte verificada mediante sha256/sha1, garantiza que los resultados de evaluacion obtenidos en CI correspondan exactamente al artefacto upstream, eliminando la variabilidad por cambios silenciosos.
-- Despliegue de un asistente conversacional de talla media: con ~14B parametros y licencia Apache 2.0, es adecuado para servicios de atencion al cliente o asistentes internos donde se requiere uso comercial sin restricciones.
-- Generacion de codigo asistida: la presencia del tokenizador Tekken y la naturaleza instructiva del modelo lo hacen apto para autocompletado y explicacion de codigo en entornos de desarrollo, aunque no se documentan benchmarks especificos en la informacion disponible.
-- Fine-tuning supervisado (SFT) sobre dominio propio: al ser un modelo denso de 14B con pesos en safetensors y licencia permisiva, puede adaptarse con LoRA o QLoRA sobre una unica GPU de 80 GB o varias de 24 GB, partiendo de esta copia estable.
-- Evaluacion comparativa interna: util para equipos que necesitan un baseline de 14B con licencia Apache 2.0 frente a modelos de mayor tamano, manteniendo la trazabilidad del artefacto exacto evaluado.
+- Integración continua y pruebas de regresión: el repositorio está pensado como fuente de descarga fijada y anónima para pipelines de CI, de modo que los tests no dependan de la disponibilidad o el gating del repositorio upstream de Mistral AI.
+- Despliegue de un asistente conversacional genérico: al ser un modelo instruct de ~14B con plantilla de chat, puede servir para atención al cliente o asistentes internos, siempre que se validen contexto y calidad con evaluaciones propias.
+- Generación y revisión de código en entornos de desarrollo: un modelo instruct de este tamaño es adecuado para autocompletado y explicación de código, aunque no se confirman benchmarks específicos de programación.
+- Procesamiento de documentos y resumen: con pesos en bf16 o fp8, puede desplegarse en infraestructura con GPU de 24-80 GB para tareas de extracción y resumen, sujeto a validar la longitud de contexto real.
+- Experimentación e investigación: útil como base para fine-tuning o evaluación comparativa dentro de la familia Mistral 3, dado que la licencia Apache-2.0 permite uso comercial y modificación.
+- Réplica reproducible en entornos aislados: para equipos que necesitan una copia verificable (hashes SHA-256/SHA-1) de los pesos en infraestructura propia sin depender de la red de Hugging Face hacia el repositorio original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio declara explicitamente que no reporta resultados de evaluacion y que ninguno debe atribuirse a este mirror.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card de esta réplica indica explícitamente que no reporta resultados de evaluación y que ninguno debe atribuirse a este repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16/fp16: aproximadamente 28 GB solo para pesos (14B x 2 bytes), mas overhead de KV cache y activaciones; en la practica se recomienda un minimo de 32-40 GB.
-- VRAM estimada en cuantizacion de 8 bits (fp8): aproximadamente 14 GB para pesos; el repositorio incluye el tag `fp8`, aunque no se detalla si los pesos publicados estan ya cuantizados o solo etiquetados.
-- VRAM estimada en cuantizacion de 4 bits (GGUF Q4): aproximadamente 8-9 GB para pesos, lo que permitiria ejecucion en GPUs de consumo.
-- GPU recomendadas: A100 40/80 GB, H100 80 GB o L40S para bf16; RTX 4090 (24 GB) para fp8 o cuantizaciones de 4-5 bits; RTX 3090/4080 para cuantizaciones de 4 bits.
-- Cabe en GPU de consumo: si, en cuantizaciones de 4 bits (RTX 3090, RTX 4090, RTX 4080) y potencialmente en 8 bits con 24 GB si el overhead es bajo.
-- Opciones de despliegue: vLLM, TGI, llama.cpp y Ollama son compatibles con safetensors y con cuantizaciones GGUF derivadas; el repositorio no incluye pesos GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en bf16: aproximadamente 28 GB solo para pesos (13,945B × 2 bytes), más overhead de KV cache y activaciones; en la práctica se recomienda 32-40 GB.
+- VRAM estimada en fp8: aproximadamente 14 GB para pesos, más overhead; viable en GPU de 24 GB con contexto moderado.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB para bf16 con contexto largo; L40S o RTX 6000 Ada (48 GB) para bf16 ajustado; RTX 4090 (24 GB) solo en fp8 o cuantizaciones de 4-8 bits.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 con cuantización fp8 o inferior; en bf16 completo no cabe en 24 GB.
+- Opciones de despliegue: vLLM, TGI, llama.cpp y Ollama (previa conversión a GGUF), así como transformers con safetensors. La variante fp8 requiere soporte de FP8 en el runtime (por ejemplo, vLLM con GPU Hopper/Ada).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Ministral-3-14B-Instruct-2512 (este mirror) | 13,9B | No disponible | Apache 2.0 | Safetensors, mirror CI |
-| Mistral Nemo 12B Instruct | ~12B | No disponible en esta busqueda | Apache 2.0 | Safetensors, GGUF |
-| Qwen2.5-14B-Instruct | ~14,7B | No disponible en esta busqueda | Apache 2.0 | Safetensors, GGUF, AWQ |
-| Llama 3.1 8B Instruct | ~8B | No disponible en esta busqueda | Llama 3.1 Community License | Safetensors, GGUF |
+| Ministral-3-14B-Instruct-2512 (esta replica) | ~14B | no disponible | Apache-2.0 | Hugging Face (mirror CI) |
+| Mistral-Nemo-Instruct-2407 | 12B | 128K | Apache-2.0 | Hugging Face |
+| Qwen2.5-14B-Instruct | 14,7B | 32K (128K en variantes) | Apache-2.0 | Hugging Face |
+| Gemma-2-9B-it | 9B | 8K | Gemma license | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada; la comparativa se limita a parametros, licencia y formato de distribucion. Cualquier comparacion de calidad requeriria benchmarks que no se han publicado aqui.
+La comparativa se limita a parámetros, contexto y licencia; no se dispone de datos de rendimiento comparativo en la informacion proporcionada. El contexto de Ministral-3-14B no aparece documentado en esta réplica, por lo que la comparación de ventana queda incompleta.
 
 ## Limitaciones y advertencias
 
-- Este repositorio es exclusivamente un mirror de CI: no es canal de adquisicion para procesamiento de pesos ni fuente `bf16`; el sujeto canonico es `mistralai/Ministral-3-14B-Instruct-2512`.
-- No se han publicado evaluaciones propias; no deben atribuirse resultados de benchmark a este repositorio.
-- La longitud de contexto, los idiomas soportados y las capacidades de tool calling no estan documentados en la informacion disponible, por lo que no deben asumirse.
-- Riesgo de alucinacion inherente a los modelos de lenguaje de 14B; no se documentan mitigaciones especificas.
-- Sesgos conocidos: no documentados en la informacion proporcionada.
-- La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, pero conviene verificar los terminos del modelo upstream y cualquier dependencia del tokenizador Tekken.
-- El tag `fp8` en Hugging Face no garantiza que los pesos publicados esten cuantizados; debe verificarse en `config.json` antes de asumir un formato concreto.
-- El tamano del repositorio (31,5 GB) incluye tanto los 4 shards como el `consolidated.safetensors`, lo que duplica el espacio de descarga si se clona completo.
+- Esta réplica no es un modelo entrenado por positron-ai: es un mirror de CI. No debe citarse como fuente canónica ni atribuirle evaluaciones.
+- No se reportan sesgos conocidos en la informacion disponible; como todo modelo instruct, puede reproducir sesgos presentes en sus datos de entrenamiento originales.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan mitigaciones específicas en esta fuente.
+- Longitud de contexto e idiomas soportados no confirmados; validar antes de usarlo en producción con documentos largos o idiomas distintos del inglés.
+- La licencia Apache-2.0 permite uso comercial y modificación, pero conviene revisar la model card upstream para condiciones adicionales de uso aceptable.
+- El repositorio incluye una variante fp8; verificar compatibilidad con el runtime y precisión frente a bf16 antes de desplegar.
+- No usar este repositorio como `bf16_source` para procesamiento de pesos: la fuente canónica es el repositorio de Mistral AI.
 
 ## Enlaces
 
-- Repositorio mirror en Hugging Face: https://huggingface.co/positron-ai/Ministral-3-14B-Instruct-2512
-- Repositorio upstream (Mistral AI): https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512
-- Revision upstream referenciada: `29439f81c2be264d8d393273f99e7db9c0961120`
+- Réplica en Hugging Face: https://huggingface.co/positron-ai/Ministral-3-14B-Instruct-2512
+- Repositorio upstream: https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512
+- Revisión upstream fijada: `29439f81c2be264d8d393273f99e7db9c0961120`
 - Model card upstream preservada en el repositorio: `README.upstream.md`
-- Prompt de sistema incluido: `SYSTEM_PROMPT.txt`
-- Plantilla de chat: `chat_template.jinja`
-- Tokenizador Tekken: `tekken.json`, `tokenizer.json`
+- Papers, blogs, repos y demos adicionales: no disponibles en la informacion proporcionada.

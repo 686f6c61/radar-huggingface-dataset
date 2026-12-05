@@ -2,50 +2,49 @@
 
 ## Resumen
 
-short-ja-5b es un ajuste fino mediante LoRA del modelo base unsloth/gemma-4-E2B-it, publicado por el usuario eakonn705 en Hugging Face. Su objetivo declarado es responder en japones de forma breve y concisa, entrenado sobre el dataset eakonn705/short_ja_dataset. El repositorio contiene pesos en formato GGUF y esta etiquetado como compatible con endpoints, orientado a generacion de texto conversacional.
+short-ja-5b es un ajuste fino mediante LoRA del modelo japonés llm-jp-3-3.7b-instruct3, desarrollado por el usuario eakonn705 y publicado en Hugging Face bajo licencia Apache 2.0. Su objetivo es concreto: responder en japonés coloquial y en formato breve, evitando las respuestas largas y excesivamente formales típicas de los modelos instruct generalistas. El modelo se distribuye en formato GGUF, lo que facilita su despliegue en entornos de inferencia local.
 
-El modelo cuenta con aproximadamente 4.647 millones de parametros (4,65 B) segun los metadatos de safetensors, y ocupa 5,0 GB en el repositorio. Se distribuye bajo licencia Apache 2.0 y esta especializado exclusivamente en japones. La model card indica de forma explicita que debe desactivarse el modo de razonamiento (Reasoning) durante su uso, lo que sugiere que hereda del modelo base una capacidad de pensamiento extendido que el autor considera contraproducente para el objetivo de respuestas cortas.
+El modelo parte de la familia llm-jp-3, desarrollada por el consorcio japonés LLM-jp, y conserva su arquitectura transformer decoder-only con aproximadamente 3.780 millones de parámetros. El ajuste se ha realizado sobre un dataset propio (eakonn705/short_ja_dataset) orientado a respuestas cortas en registro oral. A pesar del nombre "5b", los pesos reales en safetensors suman 3.782.913.024 parámetros, por lo que la denominación del repositorio no coincide con el tamaño efectivo.
 
-La relevancia de este modelo es limitada pero concreta: cubre el nicho de respuestas japonesas concisas para aplicaciones conversacionales donde la verbosidad del modelo base resulta un problema. Al derivar de una variante de Gemma 4 con arquitectura eficiente (E2B), el ajuste busca preservar la eficiencia del original mientras modifica el estilo de respuesta. No hay informacion publica sobre volumen de entrenamiento, hiperparametros del LoRA ni evaluaciones cuantitativas.
+Su relevancia actual reside en la creciente demanda de asistentes conversacionales en japonés con latencia baja y respuestas concisas, un nicho poco cubierto por los modelos multilingües de gran tamaño. Al estar cuantizado en GGUF y disponible para endpoints compatibles, resulta atractivo para prototipos y despliegues en hardware modesto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Gemma 4 E2B it, ajuste LoRA) |
-| Parametros totales | 4.647.450.147 (aprox. 4,65 B) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer decoder-only (derivada de llm-jp-3-3.7b-instruct3) |
+| Parametros totales | 3.782.913.024 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (repositorio en formato GGUF) |
+| Tipos de cuantizacion | GGUF (el repositorio se distribuye en formato GGUF; no se detallan los niveles concretos) |
 | Idiomas soportados | japones (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con etiqueta safetensors en metadatos) |
+| Formato de pesos | GGUF (repo de 4,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de unsloth/gemma-4-E2B-it, una variante de la familia Gemma 4 de Google con arquitectura transformer y diseno orientado a eficiencia (la denominacion E2B sugiere una configuracion compacta del modelo base). Sobre esta base se aplico un ajuste fino con LoRA, una tecnica de adaptacion de bajo rango que congela los pesos originales e inyecta matrices de rango reducido en determinadas capas, reduciendo drasticamente el coste computacional del entrenamiento.
+La arquitectura subyacente es la de llm-jp-3-3.7b-instruct3, un transformer decoder-only desarrollado por el consorcio LLM-jp. Sobre esa base, el autor aplicó un ajuste LoRA supervisado utilizando el dataset eakonn705/short_ja_dataset, diseñado específicamente para producir respuestas breves en japonés coloquial. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO.
 
-El dataset de entrenamiento es eakonn705/short_ja_dataset, publicado por separado por el mismo autor, y esta compuesto por ejemplos de respuestas japonesas breves. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, el rango del LoRA, la tasa de aprendizaje ni si se emplearon tecnicas de alineacion adicionales como RLHF o DPO. La model card unicamente especifica que el modelo debe utilizarse con el modo Reasoning desactivado, lo que constituye la unica indicacion tecnica de uso proporcionada por el autor.
+La innovación principal no es arquitectónica sino de estilo: el modelo está condicionado para desactivar el modo de razonamiento (reasoning off) y responder de forma directa y conversacional. La model card insiste en que el usuario debe desactivar el razonamiento al invocarlo, lo que sugiere que la base conserva capacidades de cadena de pensamiento que el ajuste pretende eludir para ganar concisión.
 
 ## Capacidades
 
-- Generacion de texto conversacional en japones con respuestas deliberadamente breves.
-- Ajuste de estilo: el LoRA modifica la verbosidad del modelo base para priorizar concision.
-- Hereda del modelo base Gemma 4 E2B it las capacidades generales de generacion de texto, aunque no se documentan explicitamente en la model card.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; de hecho, se recomienda desactivar el modo de razonamiento.
-- Capacidades multilingues: limitadas al japones segun la etiqueta de idioma del repositorio.
-- Capacidades especiales (vision, audio, thinking mode): no disponible en la informacion proporcionada.
+- Generación de texto conversacional en japonés con registro coloquial y respuestas breves.
+- Respuestas directas a preguntas cotidianas y de opinión, con ejemplos ilustrativos.
+- Modo conversacional multi-turno (etiqueta "conversational" en Hugging Face).
+- Compatibilidad con endpoints de inferencia (tag endpoints_compatible).
+- Capacidad de razonamiento desactivable: la model card recomienda apagar el reasoning para obtener el estilo breve deseado.
+- No se documentan capacidades de visión, audio, tool calling ni agentes multi-paso.
 
 ## Casos de uso
 
-- Asistentes conversacionales en japones para interfaces de chat: el modelo esta ajustado para emitir respuestas cortas, lo que reduce la latencia percibida y el consumo de tokens en conversaciones multi-turno.
-- Respuestas rapidas en sistemas de mensajeria o chatbots de soporte: la concision entrenada encaja con escenarios donde el usuario espera una contestacion directa y no una explicacion extensa.
-- Generacion de resumenes breves o titulares en japones: el ajuste hacia respuestas cortas puede aprovecharse para tareas de sintesis de una o dos frases.
-- Prototipado rapido de aplicaciones NLP en japones: al distribuirse en GGUF y con licencia Apache 2.0, permite desplegar un modelo conversacional japones en entornos de prueba sin coste de licencia.
-- Integracion en pipelines de generacion de texto con endpoints compatibles: la etiqueta endpoints_compatible facilita su despliegue en infraestructuras de inferencia estandar.
-- Educacion y experimentacion con LoRA: sirve como ejemplo practico de adaptacion de un modelo base multilingue a un dominio y estilo concretos para investigadores que estudian ajustes de bajo rango.
-- Aplicaciones de bajo consumo en japones: el tamano de 4,65 B parametros y el formato GGUF permiten su ejecucion en hardware modesto para tareas de generacion de texto sin requisitos de razonamiento complejo.
+- Asistentes conversacionales en japonés para atención al usuario: el modelo responde en registro oral y breve, adecuado para chats donde se prioriza la concisión sobre la exhaustividad.
+- Prototipado rápido de chatbots locales: al distribuirse en GGUF y pesar 4,0 GB, puede ejecutarse en estaciones de trabajo sin GPU dedicada mediante llama.cpp u Ollama.
+- Generación de respuestas para foros y comunidades japonesas: su tono coloquial encaja en contextos informales donde un instruct formal resultaría rígido.
+- Aplicaciones educativas de explicación sencilla: el ejemplo de la model card (explicar por qué la gente discute en términos simples) muestra su utilidad para divulgación accesible.
+- Integración en pipelines de generación de texto con endpoints compatibles: útil para servicios que ya consumen APIs estilo OpenAI y necesitan un modelo japonés ligero.
+- Experimentación académica sobre ajuste LoRA y estilo: sirve como caso de estudio de cómo un LoRA sobre un instruct generalista modifica el registro sin cambiar la arquitectura.
+- Base para nuevos ajustes de dominio en japonés: al ser Apache 2.0 y de tamaño contenido, es un punto de partida razonable para fine-tuning posterior.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa por tamano, un modelo de 4,65 B parametros en cuantizacion de 4 bits requiere del orden de 3-4 GB de VRAM, y en 8 bits alrededor de 5-6 GB; estas cifras son estimaciones genericas y no datos publicados por el autor.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: probable en GPUs consumer con 8 GB o mas de VRAM en cuantizaciones bajas, aunque no confirmado por el autor.
-- Opciones de despliegue: el formato GGUF es compatible con llama.cpp y, por extension, con Ollama y otras herramientas basadas en llama.cpp. La etiqueta endpoints_compatible sugiere soporte para infraestructuras de endpoints estandar. No se confirma compatibilidad con vLLM o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: en cuantización de 4 bits, aproximadamente 2,5-3 GB; en 8 bits, en torno a 4-5 GB; en FP16, cerca de 8 GB.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB o superiores para FP16; GPUs con 8 GB o menos pueden funcionar con cuantizaciones GGUF de 4 bits.
+- Cabe en GPU de consumo: sí, en la mayoría de tarjetas con 8 GB o más usando GGUF cuantizado.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con endpoints (el tag endpoints_compatible sugiere integración con APIs estilo OpenAI); vLLM y TGI no están confirmados para este formato GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| short-ja-5b | 4,65 B | no disponible | ja | Apache 2.0 | GGUF |
-| unsloth/gemma-4-E2B-it (base) | no disponible | no disponible | multilingue (segun modelo base) | no disponible | no disponible |
-| Alternativas de ajuste japones de tamano similar | no disponible | no disponible | ja | no disponible | no disponible |
+| short-ja-5b | 3,78 B | no disponible | ja | Apache 2.0 | GGUF |
+| llm-jp-3-3.7b-instruct3 (base) | 3,7 B aprox. | no disponible | ja, en | Apache 2.0 | safetensors |
+| Modelos instruct japoneses de 3-4 B (p. ej. variantes de llm-jp-3) | 3-4 B | variable | ja | Apache 2.0 | safetensors/GGUF |
 
-No se dispone de informacion suficiente sobre modelos comparables en la documentacion proporcionada para establecer una comparativa cuantitativa de rendimiento.
+La comparación directa con alternativas de la misma categoría es limitada porque no se han publicado métricas de rendimiento para short-ja-5b. Frente a su modelo base, la diferencia principal es el estilo de respuesta (breve y coloquial) y el formato GGUF listo para inferencia local.
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado exclusivamente en japones; su uso en otros idiomas no esta soportado ni documentado.
-- La model card exige desactivar el modo Reasoning; utilizarlo con razonamiento activo puede producir respuestas incoherentes o contrarias al estilo entrenado.
-- No hay datos publicados sobre sesgos, tasas de alucinacion ni evaluaciones de calidad; se desconoce su comportamiento en dominios especializados.
-- El ajuste LoRA sobre un dataset de respuestas cortas puede degradar la capacidad del modelo base para tareas que requieren respuestas largas o razonamiento detallado.
-- No se documentan la longitud de contexto efectiva ni el impacto del ajuste en la ventana de contexto original.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion comunitaria ni reportes de uso en produccion.
-- Aunque la licencia es Apache 2.0, debe verificarse que el modelo base unsloth/gemma-4-E2B-it impone condiciones adicionales que puedan afectar al uso comercial del derivado.
-- No se especifican los hiperparametros del LoRA ni el volumen del dataset, lo que dificulta evaluar la robustez del ajuste.
+- El nombre del repositorio ("5b") no coincide con el tamaño real de 3,78 B de parámetros; conviene no asumir cifras por la denominación.
+- La model card exige desactivar el razonamiento; si no se hace, el estilo breve puede no manifestarse y las respuestas pueden alargarse.
+- Solo soporta japonés; no hay evidencia de capacidades multilingües.
+- No se documentan sesgos conocidos, pero al ser un ajuste sobre un modelo japonés, hereda los sesgos del corpus de llm-jp-3.
+- Riesgo de alucinación inherente a modelos de 3-4 B, especialmente en preguntas factuales.
+- No hay datos publicados de benchmarks, por lo que la calidad objetiva no está verificada.
+- Aunque la licencia Apache 2.0 permite uso comercial, el autor no ofrece garantías ni soporte; el modelo tiene pocas descargas (287) y ningún "like", lo que indica escasa validación comunitaria.
+- El dataset de ajuste es propio y separado; su calidad y composición no están detalladas en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/eakonn705/short-ja-5b
-- Modelo base: https://huggingface.co/unsloth/gemma-4-E2B-it
-- Dataset de entrenamiento: https://huggingface.co/datasets/eakonn705/short_ja_dataset
+- Hugging Face: https://huggingface.co/eakonn705/short-ja-5b
+- Modelo base: https://huggingface.co/llm-jp/llm-jp-3-3.7b-instruct3
+- Dataset de ajuste: https://huggingface.co/datasets/eakonn705/short_ja_dataset

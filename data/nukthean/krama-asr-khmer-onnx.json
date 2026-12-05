@@ -47,7 +47,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 203,
+  "downloads_30d": 216,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -66,6 +66,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS clean (200)",
+      "metric": "ONNX INT8 Beam-5 CER (%)",
+      "value": 6.17
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "DDD clean (200)",
+      "metric": "ONNX INT8 Beam-5 CER (%)",
+      "value": 3.2
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "iAny unseen (160)",
+      "metric": "ONNX INT8 Beam-5 CER (%)",
+      "value": 2.69
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "4-Split Human (765)",
+      "metric": "ONNX INT8 Beam-5 Macro CER (%)",
+      "value": 4.05
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "5-Domain Clean (975)",
+      "metric": "ONNX INT8 Beam-5 Macro CER (%)",
+      "value": 3.34
+    }
+  ],
   "sources": []
 }

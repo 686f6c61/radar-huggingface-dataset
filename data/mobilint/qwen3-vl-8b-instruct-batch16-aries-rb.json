@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mobilint/Qwen3-VL-8B-Instruct-Batch16-aries-rb",
+  "slug": "mobilint-qwen3-vl-8b-instruct-batch16-aries-rb",
+  "author": "mobilint",
+  "url": "https://huggingface.co/mobilint/Qwen3-VL-8B-Instruct-Batch16-aries-rb",
+  "created_at": "2026-07-29T05:25:49.000Z",
+  "updated_at": "2026-12-05T03:59:53.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "mobilint",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mobilint",
+    "safetensors",
+    "mobilint-qwen3_vl",
+    "aries-rb",
+    "batch16",
+    "image-text-to-text",
+    "conversational",
+    "custom_code",
+    "en",
+    "base_model:Qwen/Qwen3-VL-8B-Instruct",
+    "base_model:quantized:Qwen/Qwen3-VL-8B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 930,
+  "trending_score": 0,
+  "parameters": 624984064,
+  "parameters_human": "625.0M",
+  "storage_bytes": 37780870067,
+  "storage_human": "37.8 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-VL-8B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

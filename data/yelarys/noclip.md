@@ -2,96 +2,92 @@
 
 ## Resumen
 
-noclip es un modelo neuronal de mundo ("world model") desarrollado por el autor independiente yelarys que genera, fotograma a fotograma, la vista en primera persona de un videojuego de los Backrooms. No se trata de un modelo de lenguaje: es un transformer causal de 211 millones de parametros que, a partir de las pulsaciones de teclado y el movimiento del raton, dibuja la siguiente imagen del juego a 10 fotogramas por segundo en tiempo real sobre una unica GPU. Detras de la imagen no hay mapa ni motor de juego: el modelo inventa cada fotograma apoyandose solo en su contexto visual reciente.
+noclip es un modelo neuronal del mundo ("world model") desarrollado por yelarys que genera, fotograma a fotograma, una partida en primera persona de los Backrooms a partir de las pulsaciones de teclado y el movimiento del ratón. Se trata de un transformer causal de 211 millones de parámetros entrenado desde cero sobre un simulador procedural de 18 niveles de los Backrooms, sin mapa ni motor de juego detrás de la imagen: el modelo inventa cada fotograma en tiempo real a 10 fotogramas por segundo en una sola GPU.
 
-El modelo se entreno desde cero exclusivamente sobre un simulador procedural de 18 niveles de los Backrooms, sin datos externos, y se juega sin ese simulador. Arquitectonicamente combina un transformer causal sobre latentes de un autoencoder DC-AE (con downsample de 32x) con un decodificador de imagenes afinado, y se entrena mediante flow matching con teacher forcing sobre contexto ligeramente ruidoso.
+El modelo combina un transformer causal que opera sobre latentes de vídeo de 16x9x32 (obtenidos con un autoencoder DC-AE con factor de compresión 32x) con un decodificador de fotogramas derivado de DC-AE-lite y ajustado fino sobre los fotogramas del simulador. La arquitectura usa atención factorizada (dentro del fotograma y entre fotogramas en la misma posición), condicionamiento por acción y por nivel, y muestreo por flow matching con 12 pasos de un integrador de segundo orden.
 
-Su relevancia reside en que demuestra un world model jugable en tiempo real con requisitos de hardware modestos (unos 3,1 GB de VRAM en juego y 47 ms por fotograma con 12 pasos de muestreo en una RTX 5000 Ada), lo que lo convierte en una referencia practica para investigacion en modelos de mundo, generacion de video interactiva y agentes que aprenden entornos simulados.
+Es relevante como demostración práctica de modelos del mundo interactivos y jugables a escala reducida: entrena desde cero sobre datos puramente sintéticos, mantiene coherencia temporal durante decenas de segundos y se ejecuta con unos 3,1 GB de VRAM en una RTX 5000 Ada. Publicado bajo licencia Apache 2.0, incluye código, simulador y servidor de juego en su repositorio de GitHub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal sobre latentes DC-AE (32x downsampling), atencion factorizada (intra-fotograma y entre fotogramas en la misma posicion); anchura 768, 16 capas, 12 cabezas |
-| Parametros totales | 210.608.672 (modelo de mundo, float32); el repositorio incluye ademas decoder (1,07 GB), encoder (245 MB) y events (0,4 MB) |
+| Arquitectura | Transformer causal con atencion factorizada (intra-fotograma y entre fotogramas en la misma posicion), condicionado por accion y nivel; autoencoder DC-AE (32x) para latentes y decodificador DC-AE-lite ajustado |
+| Parametros totales | 210.608.672 (modelo del mundo); el repositorio incluye ademas decodificador grande (~1,07 GB), decodificador pequeno (~80 MB), codificador (~245 MB) y lector de eventos (~0,4 MB) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 24 fotogramas de 512x288 a 10 fps (2,4 s) mas hasta 8 fotogramas de memoria recuperados por pose |
-| Tipos de cuantizacion | no disponible (pesos publicados en float32) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje; genera imagen) |
+| Longitud de contexto | ventana de los ultimos 24 fotogramas (2,4 s a 10 fps) mas hasta 8 fotogramas de memoria recuperados por pose |
+| Tipos de cuantizacion | no disponible; pesos en float32 |
+| Idiomas soportados | no disponible (modelo de video, no de texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (model.safetensors, decoder.safetensors, encoder.safetensors, events.safetensors) |
+| Formato de pesos | safetensors (model.safetensors, decoder.safetensors, decoder_small.safetensors, encoder.safetensors, events.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El nucleo es un transformer causal que opera sobre los latentes 16x9x32 de los ultimos 24 fotogramas de video 512x288 a 10 fps, codificados con un autoencoder DC-AE de 32x de downsample. La atencion esta factorizada en dos ejes: dentro de cada fotograma y entre fotogramas en la misma posicion espacial, lo que reduce el coste computacional del contexto temporal. Cada fotograma se condiciona con 11 columnas de accion (movimiento, desplazamiento lateral, giro, cabeceo, sprint, linterna, noclip, uso y tres columnas de estado) y con el nivel actual. Ademas, se incorporan hasta 8 fotogramas de memoria recuperados por pose de momentos anteriores del sueno.
+El nucleo es un transformer causal de anchura 768, 16 capas y 12 cabezas que procesa latentes de 16x9x32 de los ultimos 24 fotogramas de video 512x288 a 10 fps, comprimidos 32x mediante un autoencoder DC-AE. La atencion se factoriza en dos ejes: dentro de cada fotograma y entre fotogramas en la misma posicion espacial. Cada fotograma se condiciona con 11 columnas de accion (movimiento, desplazamiento lateral, giro, inclinacion, sprint, linterna, noclip, uso y tres columnas de estado) y con el nivel. Ademas se incorporan hasta 8 fotogramas de memoria recuperados por pose de momentos anteriores del sueno.
 
-El entrenamiento se realizo desde cero unicamente sobre el simulador del repositorio, con aproximadamente 123 millones de fotogramas en tres etapas (53M, 40M y 30M) mientras el simulador crecia de 12 a 18 niveles; la ultima etapa muestreo ventanas de 16 millones de fotogramas (440 horas de juego guionizado). Se empleo flow matching con teacher forcing sobre contexto ligeramente ruidoso y, en la mitad de los lotes, el contexto era la propia estimacion de una pasada del modelo, lo que evita la deriva inmediata del sueno. El muestreo usa 12 pasos de un integrador de segundo orden (Adams-Bashforth) por fotograma, sin guidance. Los pesos publicados son una media movil de las rondas de entrenamiento, y el computo requirio entre 6 y 11 GPUs RTX 5000 Ada durante dos dias.
+El entrenamiento se realizo desde cero exclusivamente sobre el simulador incluido en el repositorio, con unos 123 millones de fotogramas en tres etapas (53M, 40M y 30M) mientras el simulador crecia de 12 a 18 niveles; la ultima etapa muestreo ventanas de 16 millones de fotogramas (440 horas de juego guionizado). Se uso flow matching con teacher forcing sobre contexto ligeramente ruidoso; en la mitad de los lotes el contexto es la propia estimacion del modelo en una pasada, lo que evita que el sueno derive de inmediato. El muestreo emplea 12 pasos de un integrador de segundo orden (Adams-Bashforth) por fotograma, sin guidance. El entrenamiento se llevo a cabo con 6 a 11 GPU RTX 5000 Ada durante dos dias, y los pesos publicados son una media movil de las rondas de entrenamiento.
 
 ## Capacidades
 
-- Generacion interactiva de video en primera persona a 10 fps en tiempo real, condicionada por teclado y raton.
-- Control de movimiento (caminar, correr), vision (giro y cabeceo), linterna y cambio de nivel ("noclip").
-- Generacion de escenas procedurales coherentes durante decenas de segundos por nivel, con memoria de lugares a corto plazo.
-- Representacion implicita de un mundo sin mapa ni motor: el modelo sintetiza geometria, texturas e iluminacion de forma consistente.
-- Deteccion de eventos de golpes y muertes a partir de los latentes (events.safetensors) para sincronizar sonido.
-- No soporta tool calling, function calling ni razonamiento multi-paso en el sentido de los LLM; no es un modelo de lenguaje.
-- No dispone de capacidades multilingues, vision general, audio ni modo de pensamiento.
+- Generacion de video interactivo en primera persona: dibuja cada fotograma a partir de las acciones del jugador (WASD, raton, Shift, F, N, R) a 10 fps y 512x288.
+- Coherencia temporal a corto y medio plazo: mantiene un nivel como un lugar reconocible durante decenas de segundos.
+- Memoria de lugares por pose: recuerda hasta 8 fotogramas anteriores del sueno para sostener la escena.
+- Condicionamiento por nivel: reproduce 18 niveles distintos de los Backrooms con estilos visuales propios.
+- Control de acciones: responde de forma fiable a caminar y mirar; puertas y entidades aparecen pero no de forma fiable bajo peticion.
+- Lectura de eventos: un pequeno modulo (events.safetensors) detecta golpes y muertes a partir de los latentes para disparar sonidos.
+- No es un modelo de texto ni de lenguaje: no soporta tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Investigacion en world models: permite estudiar como un transformer aprende dinamica de entornos y mantiene coherencia temporal sin un motor fisico, con un coste de hardware accesible.
-- Generacion de video interactiva en tiempo real: util para prototipar experiencias jugables generativas donde el usuario controla la camara y el modelo dibuja el entorno al instante.
-- Simulacion de entornos para agentes de refuerzo: el modelo puede actuar como entorno sintetico ligero para entrenar o evaluar politicas de navegacion y exploracion.
-- Demostraciones de investigacion y divulgacion: el servidor de juego incluido permite reproducir el modelo en local con una GPU de consumo y mostrar resultados de forma inmediata.
-- Estudio de tecnicas de muestreo eficiente: con 12 pasos de Adams-Bashforth y 47 ms por fotograma, sirve como banco de pruebas para comparar integradores y estrategias de contexto.
-- Generacion de material audiovisual tematico: combinado con el lector de eventos, permite producir clips con sonido sincronizado de forma automatica a partir de partidas grabadas.
-- Base para fine-tuning en otros entornos simulados: al estar liberado en Apache 2.0 y con el simulador disponible, se puede reentrenar sobre otros juegos o escenarios procedurales.
+- Demostracion de modelos del mundo interactivos: sirve como referencia jugable para investigar world models neuronales que sustituyen a un motor de juego, con codigo y simulador abiertos.
+- Investigacion en flow matching para video: el pipeline de entrenamiento (teacher forcing con contexto ruidoso y estimacion propia) es un banco de pruebas reproducible para tecnicas de generacion de video autoregresiva.
+- Generacion de entornos sinteticos para videojuegos: el simulador procedural de 18 niveles puede usarse para generar datos de entrenamiento o prototipos de escenarios.
+- Pruebas de latencia e inferencia en tiempo real: con 47 ms por fotograma en RTX 5000 Ada y 3,1 GB de VRAM, es un caso de estudio de despliegue de transformers en bucle cerrado con requisitos de 100 ms.
+- Educacion y divulgacion: el servidor de juego local (http://127.0.0.1:8765/) permite experimentar con un modelo generativo interactivo sin infraestructura compleja.
+- Benchmark de decodificadores de video: la comparacion entre decoder.safetensors (1,07 GB) y decoder_small.safetensors (80 MB, unas 15 veces mas barato) permite evaluar el compromiso calidad-coste en decodificacion de fotogramas.
+- Prototipado de experiencias tipo "dream" o arte generativo interactivo: la mecanica de "caer en otro nivel" y "nuevo sueno" ofrece una base para instalaciones o demos artisticas.
 
 ## Benchmarks y rendimiento
 
-Los datos medidos por el autor corresponden a una reproduccion sin control humano: se muestran 8 fotogramas grabados del simulador y despues solo las pulsaciones registradas, comparando cada fotograma generado con el del simulador para el mismo instante (96 episodios, 12 pasos de muestreo).
+Los datos publicados corresponden a una replique sin control humano: se muestran 8 fotogramas grabados del simulador y solo las teclas registradas, comparando cada fotograma generado con el del simulador (96 episodios, 12 pasos de muestreo).
 
 | Metrica | Resultado |
 |---|---|
-| Similitud con el simulador en el primer segundo (PSNR) | 26,7 dB (30 dB se considera casi identico) |
-| Similitud doce segundos despues (PSNR) | 17,3 dB (dibuja habitaciones propias, no las del simulador) |
-| Fotogramas en blanco entre 9 y 12 s (pared lisa, niebla, oscuridad) | 48% (el simulador: 12%) |
-| Tiempo por fotograma en RTX 5000 Ada, 12 pasos | 47 ms (el juego admite 100 ms) |
+| Similitud con el simulador en el primer segundo (PSNR) | 26,7 dB (30 dB seria casi identico) |
+| Similitud a los doce segundos (PSNR) | 17,3 dB (dibuja salas propias, no las del simulador) |
+| Fotogramas en blanco entre 9 y 12 s (pared desnuda, niebla, oscuridad) | 48% (en los fotogramas del simulador: 12%) |
+| Tiempo por fotograma en RTX 5000 Ada, 12 pasos | 47 ms (el juego permite 100 ms) |
 | Memoria de GPU durante el juego | 3,1 GB |
 
-No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no es un modelo de lenguaje.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, ya que no es un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: unos 3,1 GB de GPU durante el juego segun el autor; se recomienda disponer de al menos 4 GB libres.
-- GPU recomendadas: RTX 5000 Ada (medicion oficial); cualquier GPU NVIDIA con 4 GB o mas de memoria libre deberia ser suficiente, aunque no se han publicado mediciones en otras tarjetas.
-- Cabe en GPU de consumo: si, previsiblemente en modelos con 4 GB o mas de VRAM (por ejemplo, gama RTX 30/40 con 8 GB), aunque no hay datos oficiales de rendimiento en ellas.
-- Opciones de despliegue: servidor de juego propio del repositorio (`python -m wm.play`) con PyTorch 2.8 y CUDA 12.8 en Windows; en Linux basta con `pip install -r requirements.txt`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: 47 ms por fotograma con 12 pasos en RTX 5000 Ada, equivalente a unos 21 fps de capacidad de generacion frente a los 10 fps objetivo del juego.
-- Requisitos de software: Python 3.10 o superior; en Windows no esta probado y requiere instalar PyTorch con el indice CUDA correspondiente.
+- VRAM estimada para inferencia: unos 3,1 GB durante el juego en RTX 5000 Ada; el autor indica que basta una GPU NVIDIA con unos 4 GB de memoria libre (o un Mac).
+- GPU recomendadas: RTX 5000 Ada (medicion oficial); cualquier GPU NVIDIA con al menos 4 GB libres; en Mac se usa el decodificador pequeno.
+- Cabe en GPU de consumo: si, con 4 GB o mas de VRAM; en equipos sin GPU NVIDIA se emplea decoder_small.safetensors (unas 15 veces mas barato, algo mas suave).
+- Opciones de despliegue: servidor de juego propio del repositorio (`python -m wm.play`) con PyTorch 2.8.0 (CUDA 12.8 en Windows); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: 47 ms por fotograma con 12 pasos en RTX 5000 Ada, equivalente a unos 21 fps de capacidad frente a los 10 fps objetivo; el decodificador pequeno reduce el coste de decodificacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| noclip (yelarys) | 211M | 24 fotogramas + 8 de memoria | World model interactivo, flow matching, DC-AE | Apache 2.0 | Hugging Face + GitHub |
-| Genie / Genie 2 (DeepMind) | no disponible | no disponible | World models generativos jugables | no disponible (no abierto) | No publico |
-| GameNGen (Google) | no disponible | no disponible | Difusion para DOOM jugable | no disponible | Paper, sin pesos abiertos |
-| Oasis (Decart) | no disponible | no disponible | World model de Minecraft jugable | no disponible | Demo cerrada |
+No se dispone de datos de benchmarks comparables en la informacion proporcionada. Como referencias conceptuales de la misma categoria (modelos del mundo neuronales jugables) podrian citarse Genie o GameNGen, pero no se han facilitado sus especificaciones ni resultados en esta informacion, por lo que la comparacion cuantitativa figura como no disponible.
 
-No se dispone de datos publicos de parametros, contexto ni rendimiento de las alternativas en la informacion proporcionada, por lo que la comparacion cuantitativa no esta disponible. noclip destaca por ser el unico de la lista con pesos y codigo abiertos bajo Apache 2.0 y con requisitos de hardware de consumo.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| noclip | 210,6 M | 24 fotogramas + 8 de memoria | Apache 2.0 | Pesos y codigo publicos |
+| Alternativas de world models jugables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Coherencia temporal limitada: un nivel se mantiene como lugar durante decenas de segundos; cuando la imagen se disuelve, el servidor de juego reubica al jugador en otro nivel.
-- Control fiable solo de caminar y mirar; las puertas y entidades aparecen, pero no de forma fiable bajo peticion.
-- Memoria de lugares a corto plazo: recuerda momentos, no recorridos largos.
-- Reproduce la estetica de su simulador: 512x288, 10 fps y texturas procedurales; no generaliza a otros dominios visuales.
-- No evaluado fuera de su propio simulador, por lo que su rendimiento en otros entornos es desconocido.
-- Riesgo de deriva y fotogramas en blanco: el 48% de fotogramas entre 9 y 12 s son paredes lisas, niebla u oscuridad, frente al 12% del simulador.
-- No es un modelo de lenguaje: no soporta tool calling, agentes conversacionales ni tareas de razonamiento textual.
-- Licencia Apache 2.0 permite uso comercial, pero el decodificador es una copia modificada del decoder de DC-AE-lite de MIT HAN Lab y NVIDIA, cuyos terminos deben respetarse; el encoder se descarga de su repositorio original.
-- Windows no esta probado oficialmente y requiere pasos manuales para habilitar CUDA en PyTorch.
+- Coherencia limitada: un nivel se mantiene como lugar durante decenas de segundos; cuando la imagen se disuelve, el servidor de juego reubica al jugador en otro nivel.
+- Control parcial: caminar y mirar se obedecen, pero puertas y entidades aparecen sin fiabilidad bajo peticion.
+- Memoria espacial corta: los lugares se recuerdan por momentos, no tras recorridos largos.
+- Estetica fija del simulador: 512x288, 10 fps y texturas procedurales; no generaliza a otros dominios visuales.
+- Evaluacion restringida: no se ha evaluado fuera de su propio simulador.
+- Deriva visual: a los 12 segundos la similitud cae a 17,3 dB y aumenta la proporcion de fotogramas en blanco (48% frente al 12% del simulador).
+- No es un modelo de lenguaje: no ofrece generacion de texto, codigo, matematicas ni soporte multilingue; no aplican riesgos de alucinacion textual, pero si de contenido visual inventado.
+- Licencia Apache 2.0 permite uso comercial, pero el decodificador grande deriva de DC-AE-lite de MIT HAN Lab y NVIDIA, cuyos terminos deben respetarse; el codificador de ese autoencoder se descarga de su repositorio al primer arranque.
 - Proyecto no afiliado a ninguna pelicula, juego o wiki de los Backrooms; los nombres de niveles provienen de wikis comunitarias.
 
 ## Enlaces
@@ -100,5 +96,4 @@ No se dispone de datos publicos de parametros, contexto ni rendimiento de las al
 - Codigo, simulador, entrenamiento y servidor de juego: https://github.com/Yelar/noclip
 - Actualizaciones del autor en X: https://x.com/yelaryss
 - Paper del autoencoder DC-AE (arXiv:2410.10733): https://arxiv.org/abs/2410.10733
-- Decoder base DC-AE-lite de MIT HAN Lab: https://huggingface.co/mit-han-lab/dc-ae-lite-f32c32-sana-1.1-diffusers
-- Video de demostracion: https://huggingface.co/yelarys/noclip/resolve/main/demo.mp4
+- Decodificador base DC-AE-lite (MIT HAN Lab y NVIDIA): https://huggingface.co/mit-han-lab/dc-ae-lite-f32c32-sana-1.1-diffusers

@@ -2,100 +2,100 @@
 
 ## Resumen
 
-Hy-MT3-1.8B-MLX-4bit es una conversión a formato MLX y cuantización a 4 bits del modelo de traducción multilingüe tencent/Hy-MT3-1.8B, publicada por NetProjects (Internet Projects Ltd), un tercero no afiliado a Tencent. El modelo base pertenece a la familia Hy-MT3 de Tencent, presentada el 24 de noviembre de 2026 en tres tamaños (1.8B, 7B y 30B-A3B), y está especializada en traducción entre aproximadamente 100 idiomas y dialectos. Esta versión concreta está pensada para ejecutarse en Apple Silicon mediante la librería mlx-lm, con un peso de repositorio de 1,0 GB.
+Hy-MT3-1.8B-MLX-4bit es una conversión cuantizada a 4 bits del modelo de traducción multilingüe tencent/Hy-MT3-1.8B, publicada por NetProjects (Internet Projects Ltd) para su ejecución en Apple Silicon mediante la librería MLX. El modelo base lo desarrolla Tencent y forma parte de la familia Hy-MT3, presentada el 24 de noviembre de 2026 en tres tamaños (1.8B, 7B y 30B-A3B). Esta variante concreta es la más pequeña de la familia y está pensada para portátiles y trabajos rápidos: es un transformer denso de 32 capas con 1.791.080.448 parámetros.
 
-El modelo base es un transformer denso de 32 capas y 1.791.080.448 parámetros (1,8B), el más pequeño de la familia, orientado a portátiles y trabajos rápidos. Frente a la generación anterior Hy-MT2, Tencent reporta un 43 % menos de errores de traducción, un 74 % menos de omisiones o adiciones y un 40 % menos de errores de seguimiento de instrucciones en datos reales; según el autor, incluso el modelo de 1,8B supera a servicios comerciales como Microsoft Translator y Qwen-MT-Flash en traducción general.
+El modelo resuelve traducción automática entre aproximadamente 100 idiomas y dialectos, incluyendo los 33 idiomas de Hy-MT2, cinco lenguas y dialectos minoritarios chinos y 64 idiomas añadidos como griego, rumano, húngaro y las lenguas nórdicas y bálticas. Según Tencent, frente a Hy-MT2 reduce un 43% los errores de traducción, un 74% las omisiones o adiciones y un 40% los fallos de seguimiento de instrucciones. La relevancia de esta build reside en que permite ejecutar localmente en un Mac con 8 GB de memoria un modelo que, según el autor original, supera a servicios comerciales como Microsoft Translator y Qwen-MT-Flash en traducción general.
 
-La relevancia de esta ficha concreta reside en que permite desplegar localmente en un Mac un modelo de traducción especializado de última generación, sin dependencia de API, con licencia Apache-2.0 y con una pérdida de fidelidad respecto al bf16 original medida y documentada por el conversor (93,4 % de coincidencia en el siguiente token más probable).
+El repositorio ocupa 1,0 GB y se distribuye bajo licencia Apache-2.0, la misma del modelo base. La conversión se realizó con mlx-lm y cuantización afín de 4 bits con grupo de tamaño 64, fijada a la revisión `57bf8ed` del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia `hunyuan_v1_dense`), 32 capas |
-| Parametros totales | 1.791.080.448 (1,8B) |
+| Arquitectura | Transformer denso (hunyuan_v1_dense), 32 capas |
+| Parametros totales | 1.791.080.448 |
 | Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | entradas de hasta ~8K tokens; hasta 4.096 tokens nuevos de salida (según ajustes recomendados por Tencent) |
-| Tipos de cuantizacion | 4 bits afín, grupo de 64 (esta build); existe build de 8 bits del mismo autor |
-| Idiomas soportados | ~100 idiomas y dialectos (33 de Hy-MT2, 5 lenguas minoritarias chinas y 64 nuevos como griego, rumano, húngaro, nórdicas y bálticas) |
+| Longitud de contexto | entradas de hasta ~8K tokens; hasta 4.096 tokens nuevos de salida (recomendación de Tencent) |
+| Tipos de cuantizacion | 4 bits afín, grupo de 64 (build MLX); existe build de 8 bits del mismo autor |
+| Idiomas soportados | ~100 idiomas y dialectos (incluye 33 de Hy-MT2, 5 lenguas minoritarias chinas y 64 nuevos) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (formato MLX), librería `mlx` |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 32 capas con 1,8B de parámetros, identificado en los metadatos con la arquitectura `hunyuan_v1_dense`. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO. Tampoco se documentan innovaciones de decodificación (especulativa, atención lineal u otras) en la model card consultada.
+El modelo base es un transformer denso de 32 capas con arquitectura identificada como `hunyuan_v1_dense`, orientado específicamente a traducción multilingüe. Esta build no reentrena ni modifica el modelo: aplica cuantización afín de 4 bits con grupo de 64 sobre los pesos originales en bf16 mediante mlx-lm, lo que reduce el tamaño de 3,6 GB aproximados (bf16) a 1,0 GB. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; esa información corresponde a la model card original de Tencent y al informe técnico arXiv 2611.27673.
 
-La build aquí descrita es una conversión del checkpoint de Tencent (revisión `57bf8ed`) realizada con mlx-lm y cuantizada a 4 bits con cuantización afín y tamaño de grupo 64. El conversor verificó la integridad de los ficheros fuente contra los hashes SHA-256 del Hub y midió la fidelidad respecto al bf16 original: en 211 posiciones generadas, el token más probable coincidió con el de bf16 en el 93,4 % de los casos (frente al 100,0 % de la build de 8 bits). La prueba de humo de traducción (10 prompts, salida no vacía y en el idioma o alfabeto destino) pasó 10/10, igual que bf16.
+La innovación destacable de esta build es la verificación de fidelidad frente al modelo en bf16: el autor comparó el token más probable en cada posición generada sobre 10 prompts (greedy, hasta 128 tokens) y obtuvo una coincidencia del 93,4% en 211 posiciones para la versión de 4 bits, frente al 100,0% de la de 8 bits. Además, la prueba de humo de traducción (10 prompts hacia griego, chino, japonés, alemán, francés, español, árabe y ruso, y desde griego y chino hacia inglés) pasó 10/10. El modelo soporta plantillas de prompt para listas de terminología, estilo requerido, preferencias personales, preservación de delimitadores y traducción de datos estructurados (JSON, XML).
 
 ## Capacidades
 
-- Traducción multilingüe entre aproximadamente 100 idiomas y dialectos, incluidos idiomas europeos de incorporación reciente (griego, rumano, húngaro, nórdicas y bálticas) y lenguas minoritarias chinas.
-- Traducción bidireccional: la model card cita ejemplos de traducción hacia griego, chino, japonés, alemán, francés, español, árabe y ruso, y desde griego y chino hacia inglés.
-- Seguimiento de instrucciones de formato: plantillas para listas de terminología (`term` se traduce como `translation`), estilo requerido, preferencias personales, preservación de delimitadores y traducción de datos estructurados (JSON, XML).
-- Salida restringida a la traducción: las plantillas recomendadas piden únicamente el resultado, sin explicaciones adicionales.
-- Conversación con plantilla de chat (`apply_chat_template`); no hay system prompt por defecto.
-- Servidor compatible con la API de OpenAI mediante `mlx_lm.server`.
-- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio.
+- Traducción automática multilingüe entre aproximadamente 100 idiomas y dialectos, incluyendo lenguas minoritarias chinas y lenguas europeas de reciente incorporación.
+- Traducción bidireccional verificado en pruebas hacia griego, chino, japonés, alemán, francés, español, árabe y ruso, y desde griego y chino hacia inglés.
+- Seguimiento de instrucciones de formato: salida solo del texto traducido, sin explicaciones adicionales.
+- Soporte de listas de terminología mediante plantillas del tipo "`term` translates to `translation`".
+- Traducción con estilo requerido y preferencias personales del usuario.
+- Preservación de delimitadores y traducción de datos estructurados (JSON, XML).
+- No se documenta soporte de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Traducción local en portátil Mac: con 1,0 GB de pesos y 8 GB de memoria sugerida, el modelo se ejecuta íntegramente en un MacBook sin conexión, adecuado para documentos confidenciales que no deben salir del dispositivo.
-- Traducción de documentación técnica con terminología controlada: las plantillas de lista de términos permiten fijar cómo traducir términos concretos, útil para manuales y fichas de producto con glosario propio.
-- Localización de aplicaciones y ficheros de recursos: la capacidad de traducir datos estructurados (JSON, XML) preservando delimitadores permite procesar ficheros de i18n sin romper la sintaxis.
-- Traducción de correo y atención al cliente: textos cortos y medianos con instrucción de estilo (formal o informal) y salida limpia sin explicaciones, integrable en un flujo automatizado.
-- Preprocesado multilingüe para pipelines de datos: traducción de corpus hacia un idioma pivote (por ejemplo, inglés) antes de análisis, indexación o entrenamiento de otros modelos.
-- Servicio de traducción autoalojado: `mlx_lm.server` expone una API compatible con OpenAI, lo que permite sustituir una API comercial por un endpoint local en herramientas existentes.
-- Prototipado e investigación en traducción automática: al ser Apache-2.0 y ejecutable en hardware de consumo, sirve como línea base reproducible para comparar métodos o prompts.
+- Traducción de documentación técnica en local: un desarrollador puede traducir READMEs y guías entre idiomas europeos y asiáticos en su Mac sin enviar contenido a servicios en la nube, gracias al tamaño de 1,0 GB y a la ventana de entrada de ~8K tokens.
+- Localización de aplicaciones con preservación de formato: el soporte de plantillas para JSON y XML permite traducir ficheros de recursos i18n manteniendo claves y estructura, lo que encaja en pipelines de build automatizados.
+- Traducción de correspondencia y textos de atención al cliente: el modelo puede procesar conversaciones y correos con terminología específica mediante listas de términos, reduciendo errores en nombres de producto y marcas.
+- Subtitulado y traducción de contenido audiovisual: con hasta 4.096 tokens de salida por petición, es adecuado para traducir guiones y subtítulos de duración media en una sola pasada.
+- Traducción de documentación legal o administrativa con estilo controlado: las plantillas de estilo requerido y preferencias permiten fijar registro formal y consistencia terminológica.
+- Prototipado y evaluación de sistemas de traducción: al ser una build MLX de 4 bits con servidor compatible con OpenAI (`mlx_lm.server`), sirve para comparar calidad frente a bf16 o 8 bits en entornos de investigación con Apple Silicon.
+- Traducción de lenguas minoritarias: cubre cinco lenguas y dialectos minoritarios chinos y lenguas nórdicas y bálticas que muchos servicios comerciales no atienden con calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card cita cifras relativas de Tencent frente a Hy-MT2 (43 % menos errores de traducción, 74 % menos omisiones o adiciones, 40 % menos errores de seguimiento de instrucciones) y la afirmación de que el modelo de 1,8B supera a Microsoft Translator y Qwen-MT-Flash en traducción general, pero no se incluyen tablas de MMLU, HumanEval, GSM8K ni métricas BLEU/COMET en la información proporcionada. Las únicas mediciones propias del conversor son las siguientes:
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente aporta métricas de fidelidad de la cuantización y de la prueba de humo de traducción, no resultados de MMLU, HumanEval, GSM8K ni BLEU/COMET.
 
-| Metrica | 4-bit | 8-bit | bf16 |
+| Metrica | 4 bits | 8 bits | bf16 |
 |---|---|---|---|
-| Coincidencia del siguiente token con bf16 | 93,4 % (211 posiciones) | 100,0 % | referencia |
+| Coincidencia de siguiente token con bf16 | 93,4% (211 posiciones) | 100,0% | referencia |
 | Prueba de humo de traducción | 10/10 | 10/10 | 10/10 |
-| Tamano de pesos | 1,0 GB | 1,9 GB | no disponible |
-| Memoria de Mac sugerida | 8 GB+ | 8 GB+ | no disponible |
+| Tamano del repo | 1,0 GB | 1,9 GB | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: 8 GB o más de memoria de Mac según el autor (límite por defecto de GPU que cubre el pico observado más 2 GB); documentos largos requieren más.
-- Hardware objetivo: Apple Silicon; las pruebas se realizaron en un MacBook Pro M5 Max de 128 GB.
-- GPU NVIDIA: no es el objetivo de esta build; para CUDA habría que usar los pesos originales de Tencent u otra conversión.
-- Cabe en GPU de consumo Apple: sí, en cualquier Mac con 8 GB o más de memoria unificada.
-- Despliegue: mlx-lm >= 0.32.2 (`mlx_lm.generate`, API Python `load`/`generate`, `mlx_lm.server` con API compatible con OpenAI). No se mencionan vLLM, llama.cpp, Ollama ni TGI para esta build.
-- Parámetros de muestreo recomendados por Tencent: temperatura 0,7, top_p 0,6, top_k 20, penalización de repetición 1,05, hasta 4.096 tokens nuevos.
+- Memoria recomendada: 8 GB o más de memoria unificada en Mac; el autor sugiere 8 GB como mínimo para esta build de 4 bits.
+- GPU recomendadas: Apple Silicon (probado en MacBook Pro M5 Max de 128 GB); no está pensado para GPU NVIDIA ni AMD.
+- Cabe en cualquier Mac con 8 GB de memoria unificada; es la opción más ligera de la familia según el selector del autor.
+- Despliegue: mlx-lm (versión >= 0.32.2) mediante `mlx_lm.generate`, API de Python o servidor compatible con OpenAI (`mlx_lm.server`). No es compatible con vLLM, llama.cpp, Ollama ni TGI al usar formato MLX.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| netprojects/Hy-MT3-1.8B-MLX-4bit (esta ficha) | 1,8B | ~8K entrada / 4K salida | MLX 4-bit, Apple Silicon | Apache-2.0 | 93,4 % de coincidencia con bf16; 1,0 GB |
-| netprojects/Hy-MT3-1.8B-MLX-8bit | 1,8B | ~8K entrada / 4K salida | MLX 8-bit, Apple Silicon | Apache-2.0 | 100,0 % de coincidencia con bf16; 1,9 GB; recomendada por el autor |
-| tencent/Hy-MT3-1.8B | 1,8B | ~8K entrada / 4K salida | safetensors bf16, multiplataforma | Apache-2.0 | Modelo base original; requiere más memoria |
-| tencent/Hy-MT3-7B y Hy-MT3-30B-A3B | 7B y 30B-A3B (MoE) | no disponible | safetensors | Apache-2.0 | Versiones mayores de la misma familia; no disponibles en MLX según la información consultada |
-
-No se dispone de datos de rendimiento comparativo (BLEU, COMET) entre estas variantes en la información proporcionada.
+| Hy-MT3-1.8B-MLX-4bit (este) | 1,79B | ~8K entrada | Apache-2.0 | Hugging Face, MLX | 1,0 GB, 93,4% de coincidencia con bf16 |
+| Hy-MT3-1.8B-MLX-8bit | 1,79B | ~8K entrada | Apache-2.0 | Hugging Face, MLX | 1,9 GB, 100% de coincidencia con bf16, recomendado por el autor |
+| Hy-MT3-7B-MLX-4bit | ~7B | no disponible | Apache-2.0 | Hugging Face, MLX | 4,2 GB, mayor calidad a costa de más memoria |
+| Hy-MT3-30B-A3B-MLX-6bit | 30B (MoE, A3B) | no disponible | Apache-2.0 | Hugging Face, MLX | 24,4 GB, recomendado para Mac de 48 GB |
 
 ## Limitaciones y advertencias
 
-- La cuantización a 4 bits introduce desviaciones: solo el 93,4 % de los tokens más probables coinciden con bf16, frente al 100 % de la build de 8 bits; para máxima fidelidad el propio autor recomienda la versión de 8 bits.
-- Riesgo de alucinación y de omisiones o adiciones en textos largos o ambiguos; las cifras de mejora frente a Hy-MT2 son relativas y no eliminan el problema.
-- Ventana de contexto limitada (entradas de ~8K tokens): documentos largos deben fragmentarse, y el autor advierte que consumen más memoria de la sugerida.
-- Idiomas: aunque se anuncian ~100 idiomas, no se detalla la calidad por idioma ni se ofrecen evaluaciones independientes; los idiomas de bajos recursos pueden rendir peor.
-- Sesgos: no se documentan en la información disponible evaluaciones de sesgo; al ser un modelo de traducción, puede reproducir sesgos presentes en sus datos de entrenamiento.
-- Licencia Apache-2.0, que permite uso comercial; el fichero LICENSE.txt es el de Tencent sin modificar y debe citarse su trabajo.
-- Publicado por un tercero no afiliado a Tencent; la conversión no está validada por el autor original.
-- Sin datos publicados de latencia ni throughput; el rendimiento depende del chip Apple concreto.
-- No se documentan capacidades de tool calling, agentes ni multimodalidad; no debe asumirse que las tenga.
+- La cuantización a 4 bits introduce divergencia frente a bf16: solo el 93,4% de los tokens más probables coinciden, por lo que puede haber diferencias en traducciones largas o ambiguas; el propio autor recomienda la build de 8 bits cuando la fidelidad es prioritaria.
+- La model card no documenta sesgos conocidos, tasas de alucinación ni limitaciones idiomáticas específicas; esa información debe consultarse en la card original de Tencent.
+- El contexto de entrada está limitado a unos 8K tokens según la recomendación de Tencent; documentos más largos requieren fragmentación.
+- El modelo está diseñado para traducción; no se documentan capacidades de razonamiento general, código o tool calling, por lo que no debe emplearse como modelo de propósito general.
+- Solo funciona en Apple Silicon con mlx-lm >= 0.32.2; no hay soporte para CUDA, ROCm ni CPU x86 en este formato.
+- Aunque la licencia es Apache-2.0 y permite uso comercial, se debe conservar el fichero LICENSE.txt de Tencent y citar su trabajo según indica el aviso NOTICE.
+- NetProjects no está afiliado a Tencent; la responsabilidad sobre la calidad del modelo base recae en el autor original.
+- El repositorio tiene pocas descargas (249) y ningún "like", lo que limita la validación comunitaria de esta build concreta.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/netprojects/Hy-MT3-1.8B-MLX-4bit
+- Repositorio Hugging Face: https://huggingface.co/netprojects/Hy-MT3-1.8B-MLX-4bit
 - Modelo base: https://huggingface.co/tencent/Hy-MT3-1.8B
 - Build de 8 bits del mismo autor: https://huggingface.co/netprojects/Hy-MT3-1.8B-MLX-8bit
-- Informe técnico citado (arXiv 2611.27673): https://arxiv.org/abs/2611.27673
+- Build de 7B en 4 bits: https://huggingface.co/netprojects/Hy-MT3-7B-MLX-4bit
+- Build de 7B en 6 bits: https://huggingface.co/netprojects/Hy-MT3-7B-MLX-6bit
+- Build de 7B en 8 bits: https://huggingface.co/netprojects/Hy-MT3-7B-MLX-8bit
+- Build de 30B-A3B en 4 bits: https://huggingface.co/netprojects/Hy-MT3-30B-A3B-LayerFit-MLX-4bit
+- Build de 30B-A3B en 6 bits: https://huggingface.co/netprojects/Hy-MT3-30B-A3B-MLX-6bit
+- Build de 30B-A3B en 8 bits: https://huggingface.co/netprojects/Hy-MT3-30B-A3B-MLX-8bit
 - Perfil del autor en Hugging Face: https://huggingface.co/netprojects
-- Sitio del autor: https://netprojects.com
+- Sitio web del autor: https://netprojects.com
+- Informe técnico: arXiv 2611.27673 (referenciado en la model card)

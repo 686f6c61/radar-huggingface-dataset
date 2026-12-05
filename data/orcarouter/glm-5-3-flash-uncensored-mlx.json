@@ -65,5 +65,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "OrcaRouter — Built for Privacy and Security, on every AI Model & API",
+      "url": "https://www.orcarouter.ai/",
+      "snippet": "OrcaRouter is a production AI gateway: one OpenAI-compatible endpoint with adaptive routing, load balancing, automatic failover, …Read more"
+    },
+    {
+      "title": "OrcaRouter — Confidentialité et sécurité sur chaque modèle d'IA et API",
+      "url": "https://www.orcarouter.ai/fr",
+      "snippet": "OrcaRouter est une passerelle IA de production : un point d'accès compatible OpenAI avec routage adaptatif, répartition de charge, …Read more"
+    },
+    {
+      "title": "Welcome to OrcaRouter - OrcaRouter",
+      "url": "https://docs.orcarouter.ai/introduction",
+      "snippet": "OrcaRouter exposes OpenAI, Anthropic, and Gemini surfaces directly, and translates between them when you call across protocols …Read more"
+    },
+    {
+      "title": "Bienvenue sur OrcaRouter - OrcaRouter",
+      "url": "https://docs.orcarouter.ai/fr/introduction",
+      "snippet": "Pointez votre SDK OpenAI existant vers https://api.orcarouter.ai/v1 et acheminez vos requêtes vers OpenAI, Anthropic, Google …Read more"
+    },
+    {
+      "title": "OrcaRouter Playground — Test 200+ AI models in your browser",
+      "url": "https://www.orcarouter.ai/playground",
+      "snippet": "Everything you do in the playground maps to a standard OpenAI-compatible request — swap your base URL to api.orcarouter.ai/v1 …Read more"
+    }
+  ]
 }

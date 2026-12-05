@@ -2,51 +2,50 @@
 
 ## Resumen
 
-DeepSeek-OCR-8bit es una conversión al formato MLX del modelo DeepSeek-OCR, un modelo de visión-lenguaje especializado en reconocimiento óptico de caracteres (OCR) y extracción de texto a partir de imágenes. El repositorio publicado por el usuario goodmai en Hugging Face empaqueta los pesos en cuantización de 8 bits para su ejecución eficiente en hardware Apple Silicon mediante la librería mlx-vlm. El modelo original procede de DeepSeek y ha sido redistribuido a través de la variante prince-canuma/DeepSeek-OCR antes de su conversión a MLX.
+DeepSeek-OCR-8bit es una conversión al formato MLX del modelo DeepSeek-OCR, un sistema vision-language especializado en reconocimiento óptico de caracteres (OCR) y extracción de texto a partir de imágenes. El modelo original procede de DeepSeek y esta versión concreta ha sido adaptada por el usuario goodmai (a partir de la conversión previa de mlx-community) para su ejecución nativa en Apple Silicon mediante la librería mlx-vlm.
 
-El modelo cuenta con aproximadamente 3.336 millones de parámetros totales (3,3 mil millones) y está diseñado para tareas de image-text-to-text, con especial énfasis en OCR, aunque también soporta descripción de imágenes y conversación multimodal. Su licencia MIT facilita su uso comercial y su integración en productos, siempre que se respeten las condiciones de la licencia original.
+El modelo combina un codificador visual con un decodificador de lenguaje para transformar imágenes de documentos, capturas de pantalla o fotografías de texto en texto estructurado. Con aproximadamente 3.336 millones de parámetros y un tamaño de repositorio de 3,9 GB, está pensado para ejecutarse en hardware de consumo, en particular equipos Mac con chip Apple Silicon, sin necesidad de GPU dedicada.
 
-La relevancia de esta ficha radica en que ofrece una vía práctica para ejecutar un modelo de OCR multimodal de tamaño medio en equipos con Apple Silicon, un escenario cada vez más común entre desarrolladores que necesitan procesar documentos sin depender de servicios en la nube. No obstante, la información pública disponible sobre el modelo es limitada: la model card es escueta y no se han publicado resultados de benchmarks ni detalles de entrenamiento en la información proporcionada.
+Su relevancia radica en que democratiza el OCR de alta calidad en el ecosistema Apple: permite procesar documentos en local, con licencia MIT y soporte multilingüe, integrándose en aplicaciones de escritorio y flujos de trabajo que requieren privacidad de datos o funcionamiento sin conexión. La versión de 8 bits reduce el peso del modelo manteniendo una calidad de extracción razonable para tareas de digitalización.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language transformer (detalles no disponibles) |
-| Parametros totales | 3.336.106.240 (≈3,3 mil millones) |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Arquitectura | Vision-language transformer (codificador visual + decodificador de lenguaje), formato MLX |
+| Parametros totales | 3.336.106.240 (aprox. 3,34 mil millones) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits (MLX); otras cuantizaciones del modelo original no disponibles |
-| Idiomas soportados | multilingüe (sin listado concreto) |
+| Tipos de cuantizacion | 8-bit (cuantizacion del modelo publicada) |
+| Idiomas soportados | multilingue |
 | Licencia | MIT |
-| Formato de pesos | safetensors (MLX), custom_code |
+| Formato de pesos | safetensors (formato MLX), libreria transformers; pipeline image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo más allá de su naturaleza vision-language y su propósito de OCR. Por el nombre y el pipeline asignado (image-text-to-text), se trata de un transformer multimodal que combina un codificador visual con un decodificador de lenguaje, pero no se especifican el número de capas, la dimensión oculta, el mecanismo de atención ni el tipo de tokenizador visual. Tampoco se documentan los datos de entrenamiento: ni el número de tokens, ni la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste supervisado.
+La información disponible no detalla la arquitectura interna más allá de su naturaleza vision-language y su pipeline de image-text-to-text. Se trata de un modelo que empareja un codificador de imágenes con un decodificador de lenguaje, orientado específicamente a la tarea de OCR y extracción de texto desde imágenes. La versión publicada en este repositorio es una conversión a formato MLX realizada con mlx-vlm 0.3.10, partiendo de la conversión de prince-canuma/DeepSeek-OCR y, en última instancia, del modelo original de DeepSeek.
 
-La innovación técnica destacable en este repositorio concreto es la conversión a MLX con cuantización de 8 bits, realizada con mlx-vlm versión 0.3.10 a partir de la variante prince-canuma/DeepSeek-OCR. Esta conversión permite ejecutar el modelo en hardware Apple Silicon con un consumo de memoria reducido en comparación con los pesos en precisión completa. No se dispone de información sobre innovaciones arquitectónicas propias del modelo original, como decodificación especulativa o atención lineal.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa o mecanismos de atención lineal en la información proporcionada. El rasgo técnico destacable es su empaquetado en 8 bits y su adaptación al runtime MLX para Apple Silicon, lo que permite inferencia local eficiente en hardware de consumo.
 
 ## Capacidades
 
-- Reconocimiento óptico de caracteres (OCR): extracción de texto desde imágenes, su función principal según los tags del repositorio.
-- Descripción de imágenes: el pipeline image-text-to-text permite generar descripciones a partir de una imagen de entrada.
-- Conversación multimodal: el tag "conversational" indica soporte para interacción por turnos con entrada de imagen y texto.
-- Soporte multilingüe: el modelo declara capacidad multilingüe, aunque no se detalla la lista de idiomas.
-- Extracción de características: el tag "feature-extraction" sugiere que puede emplearse para obtener representaciones vectoriales de imágenes o texto.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades especiales (thinking mode, audio, visión avanzada): solo se confirma visión; el resto no está documentado.
+- Reconocimiento óptico de caracteres (OCR) sobre imágenes de documentos, capturas y fotografías.
+- Extracción de texto estructurado a partir de imágenes (image-text-to-text).
+- Procesamiento multilingüe de texto en imágenes.
+- Conversión de documentos escaneados a texto digitalizado.
+- Generación de descripciones de imágenes (según el ejemplo de uso de mlx-vlm: "Describe this image").
+- Ejecución local en Apple Silicon mediante MLX, sin dependencia de servicios en la nube.
+- Integración con pipelines de transformers y con la herramienta Basalt para macOS.
 
 ## Casos de uso
 
-- Digitalización de documentos en macOS: ejecutar el modelo con mlx-vlm en un Mac con Apple Silicon para convertir facturas, contratos o formularios escaneados en texto editable, aprovechando la cuantización de 8 bits para reducir el uso de memoria.
-- Extracción de texto en aplicaciones de escritorio: integrar el modelo en una app nativa de macOS que procese capturas de pantalla o PDFs renderizados como imagen y devuelva el texto reconocido sin enviar datos a la nube.
-- Procesamiento por lotes de archivos escaneados: usar el script `mlx_vlm.generate` en un pipeline local para recorrer un directorio de imágenes y generar transcripciones, adecuado por su licencia MIT y su ejecución offline.
-- Asistencia a la accesibilidad: convertir imágenes con texto (carteles, menús, etiquetas) en texto legible o voz mediante un flujo que combine el OCR del modelo con un sintetizador de voz local.
-- Prototipado de productos de visión-lenguaje: emplear el modelo como base para experimentar con tareas de descripción de imágenes y conversación multimodal en entornos de desarrollo con hardware Apple, gracias a la integración con mlx-vlm.
-- Investigación en OCR multilingüe: utilizar el modelo para comparar el rendimiento de extracción de texto en distintos idiomas sobre un corpus propio, dado su carácter multilingüe declarado.
-- Preprocesamiento de datos para entrenamiento: extraer texto de imágenes de un dataset para construir corpus textuales o pares imagen-texto, usando la capacidad de feature-extraction y OCR del modelo.
+- Digitalización de documentos en local: el modelo permite convertir escaneos y fotografías de documentos en texto editable directamente en un Mac con Apple Silicon, sin enviar datos a servidores externos, lo que resulta adecuado para material confidencial.
+- Extracción de texto de capturas de pantalla: útil para herramientas de productividad que necesitan capturar y procesar información visible en pantalla, aprovechando la inferencia local y de baja latencia del formato MLX.
+- Procesamiento de facturas y recibos: el modelo puede extraer texto de imágenes de documentos financieros para su posterior volcado en sistemas de contabilidad, con la ventaja de mantener los datos en el dispositivo.
+- Digitalización de archivos históricos o bibliográficos: para proyectos de preservación que requieren OCR multilingüe y procesamiento por lotes en equipos de sobremesa.
+- Asistencia a la accesibilidad: conversión de imágenes con texto en voz o texto legible para usuarios con discapacidad visual, integrándose en aplicaciones de macOS.
+- Preprocesamiento en pipelines de datos: uso del modelo como paso de OCR dentro de flujos de extracción de información (por ejemplo, para alimentar sistemas de búsqueda o RAG) ejecutados en hardware Apple.
+- Automatización de la entrada de datos en aplicaciones de escritorio: integración mediante Basalt o mlx-vlm para digitalizar formularios y documentos en herramientas internas.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +53,40 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 3,3 mil millones de parámetros en 8 bits, los pesos ocupan aproximadamente 3,3 GB; el uso total de memoria (incluyendo activaciones y caché) puede situarse en torno a 4-6 GB, aunque no se dispone de cifras oficiales.
-- GPU recomendadas: el repositorio está orientado a MLX, por lo que el hardware objetivo son los chips Apple Silicon (series M1, M2, M3, M4). No se documenta soporte para GPU NVIDIA en esta conversión concreta.
-- ¿Cabe en GPU de consumo? Sí, en equipos Apple Silicon con al menos 8 GB de memoria unificada; en el ecosistema NVIDIA, el modelo original (no esta conversión MLX) podría ejecutarse en GPUs con 8-16 GB de VRAM, pero no está confirmado en la información disponible.
-- Opciones de despliegue: mlx-vlm (método documentado en la model card). Otras opciones como vLLM, llama.cpp, Ollama o TGI no están documentadas para esta conversión.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria estimada: el repositorio pesa 3,9 GB en formato 8-bit, por lo que se requiere al menos ese espacio de memoria unificada para cargar los pesos, más margen para el contexto y las activaciones.
+- Hardware objetivo: Apple Silicon (macOS 27+, Swift 6.4 según la model card de Basalt), con memoria unificada suficiente; el modelo está empaquetado para MLX.
+- GPU dedicadas: no se documenta soporte específico para A100, H100 o RTX 4090 en esta versión MLX; el formato está orientado a Apple Silicon.
+- ¿Cabe en GPU de consumo? El tamaño de 3,9 GB sugiere que cabría en GPUs de consumo con suficiente VRAM, pero la versión publicada está adaptada a MLX, no a CUDA.
+- Opciones de despliegue: mlx-vlm (Python), la aplicación Basalt para macOS (v0.11.0) con modo servidor REST, y potencialmente transformers para el modelo base.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / despliegue | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| DeepSeek-OCR-8bit (este) | ≈3,3 mil millones | no disponible | MIT | MLX, safetensors | Conversión comunitaria para Apple Silicon |
-| prince-canuma/DeepSeek-OCR | no disponible | no disponible | no disponible | transformers | Modelo base del que deriva esta conversión |
-| Otros modelos OCR vision-language | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+| DeepSeek-OCR-8bit (este) | ~3,34 mil millones | no disponible | MIT | MLX, safetensors | Versión 8-bit para Apple Silicon |
+| DeepSeek-OCR (original) | no disponible | no disponible | no disponible | no disponible | Modelo base de DeepSeek |
+| prince-canuma/DeepSeek-OCR | no disponible | no disponible | no disponible | no disponible | Conversión intermedia usada como origen |
+| mlx-community/DeepSeek-OCR-8bit | no disponible | no disponible | no disponible | MLX | Conversión previa de referencia |
 
-No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas de la misma categoría.
+No se dispone de datos suficientes para comparar rendimiento con alternativas de OCR como PaddleOCR, Tesseract o Donut; la información proporcionada no incluye métricas ni especificaciones de esos modelos.
 
 ## Limitaciones y advertencias
 
-- Información muy limitada: la model card es mínima y no documenta arquitectura, datos de entrenamiento ni evaluación, lo que dificulta valorar su calidad real.
-- Riesgo de alucinación: como todo modelo generativo, puede producir texto que no aparece en la imagen, especialmente en documentos con baja resolución o ruido.
-- Sesgos conocidos: no documentados; al ser un modelo multilingüe sin listado de idiomas, el rendimiento puede variar mucho entre lenguas.
-- Limitaciones de contexto e idioma: se desconoce la longitud máxima de contexto y la cobertura lingüística exacta.
-- Restricciones de licencia: la licencia MIT permite uso comercial, pero conviene verificar la licencia del modelo original y de la variante intermedia, ya que la cadena de conversiones puede introducir condiciones adicionales.
-- Dependencia de MLX: esta conversión está pensada para Apple Silicon; no es directamente portable a otros entornos sin reconvertir los pesos.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación comunitaria.
-- Fecha de creación futura (2026-11-15): conviene verificar la autenticidad y vigencia del repositorio antes de usarlo en producción.
+- La información sobre sesgos, calidad en distintos idiomas y tasas de alucinación no está documentada en la información disponible.
+- Al ser una conversión de un modelo de terceros, puede heredar limitaciones del modelo original DeepSeek-OCR, no detalladas aquí.
+- El formato MLX limita su uso a Apple Silicon; no es directamente desplegable en entornos CUDA sin reconversión.
+- La licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo original de DeepSeek y de las conversiones intermedias.
+- El modelo está cuantizado a 8 bits, lo que puede introducir una ligera pérdida de precisión frente a la versión de precisión completa.
+- No se documentan límites de contexto ni de resolución de imagen; el rendimiento en documentos de gran tamaño o baja calidad no está verificado.
+- El repositorio tiene pocas descargas (198) y ningún "like", por lo que su validación por la comunidad es limitada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/goodmai/DeepSeek-OCR-8bit
-- Modelo original referenciado en la model card: https://huggingface.co/prince-canuma/DeepSeek-OCR
-- Repositorio referenciado en la model card (mlx-community): https://huggingface.co/mlx-community/DeepSeek-OCR-8bit
-- Librería mlx-vlm: no se proporciona URL directa en la información disponible.
+- Hugging Face: https://huggingface.co/goodmai/DeepSeek-OCR-8bit
+- Conversión de origen: https://huggingface.co/mlx-community/DeepSeek-OCR-8bit
+- Conversión intermedia: https://huggingface.co/prince-canuma/DeepSeek-OCR
+- Model card original referenciada: https://huggingface.co/prince-canuma/DeepSeek-OCR
+- Basalt (repositorio): https://github.com/goodmai/basalt/releases/tag/v0.11.0
+- Basalt (web): https://bas-alt.vercel.app
+- Demo de ejecución: https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2FDeepSeek-OCR-8bit&role=ocr

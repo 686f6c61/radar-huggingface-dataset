@@ -62,15 +62,15 @@
   "benchmarks": [
     {
       "task": "Romanized Khmer to Khmer script",
-      "dataset": "Samdei Type Bench",
+      "dataset": "Samdei Type Bench (2,094 items without training-data overlap)",
       "metric": "CER (beam 5, word-LM rerank, 8-word pieces)",
-      "value": 0.058
+      "value": 0.045
     },
     {
       "task": "Romanized Khmer to Khmer script",
-      "dataset": "Samdei Type Bench",
+      "dataset": "Samdei Type Bench (2,094 items without training-data overlap)",
       "metric": "Exact match",
-      "value": 0.239
+      "value": 0.335
     }
   ],
   "sources": []

@@ -2,109 +2,121 @@
 
 ## Resumen
 
-Spark-X2.6-4B-SLQ-4.50bpw es una cuantizacion mixta de precision del modelo base XHToken/Spark-X2.6-4B, publicada por el usuario hermitdave en Hugging Face. Emplea SLQ (Statistically-Lossless Quantization), una tecnica presentada en COLM 2026 por Michael Helcig, Eldar Kurtic y Dan Alistarh (IST-DASLab), que asigna anchos de bit distintos a cada capa mediante una heuristica greedy por capa con un objetivo medio de 4,5 bits por peso. El resultado es un checkpoint empaquetado en formato MLX, pensado para inferencia en Apple Silicon.
+Spark-X2.6-4B-SLQ-4.50bpw es una cuantizacion de 4 bits del modelo XHToken/Spark-X2.6-4B, publicada por el usuario hermitdave para su uso con la libreria mlx-lm en hardware Apple Silicon. El checkpoint aplica el algoritmo MACaQ (Huawei CSL) combinado con una rotacion Walsh-Hadamard de 32 bloques, almacenando los pesos en codigos MXFP4 nativos de MLX y rotando las activaciones en linea. El resultado es un modelo de aproximadamente 926 millones de parametros reales en safetensors que ocupa 5,7 GB en el repositorio y que segun la model card mantiene la calidad del BF16 original con una perdida estadisticamente no significativa en las cinco tareas zero-shot evaluadas.
 
-El modelo base se presenta bajo el identificador Spark-X2.6-4B, aunque los pesos reales del safetensors suman 925.127.680 parametros (aproximadamente 0,93 mil millones), no los 4B que sugiere el nombre. El repositorio ocupa 3,0 GB y el artefacto cuantizado pesa 2,821 GiB, frente a los 7,657 GiB del checkpoint BF16 original, lo que supone una reduccion de 2,71 veces. La relevancia de esta ficha radica en que documenta una tecnica de cuantizacion reciente aplicada a un modelo pequeno, con validacion empirica de perplejidad y recuperacion en tareas zero-shot.
+La relevancia de esta ficha es doble: por un lado documenta una tecnica de cuantizacion (MACaQ con rotacion Hadamard) que mejora de forma medible a las alternativas RTN y weight-only en el mismo rango de bits; por otro, advierte de una discrepancia importante entre el nombre comercial del checkpoint ("4B") y el numero real de parametros reportado por safetensors (926 millones), dato que cualquier evaluador debe verificar antes de desplegar.
 
-La distribucion de anchos de bit es 16,7 % a 8 bits, 49,5 % a 5 bits y 33,8 % a 4 bits, con grupo de cuantizacion de 128 y calibracion sobre FineWeb-Edu (8.192 tokens, longitud de secuencia 512). El checkpoint requiere `trust_remote_code=True` porque mlx-lm importa un `slq_model.py` generado para reconstruir la arquitectura.
+El modelo base es un transformer de generacion de texto en ingles, con licencia Apache-2.0, y el checkpoint cuantizado hereda esa licencia. La model card no documenta la longitud de contexto del modelo base ni los idiomas soportados mas alla del ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalle no disponible); checkpoint MLX con capas cuantizadas SLQ |
-| Parametros totales | 925.127.680 (segun safetensors) |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | SLQ mixta: 8-bit 16,7 %, 5-bit 49,5 %, 4-bit 33,8 %; media 4,4944 bpw; group size 128 |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | MLX packed checkpoint (safetensors, grids enteras como `uint32`, dequantizadas en `mx.quantized_matmul`) |
+| Arquitectura | Transformer (modelo base Spark-X2.6-4B); cuantizacion MACaQ con rotacion Walsh-Hadamard de 32 bloques |
+| Parametros totales | 926.670.336 (segun safetensors); el nombre del checkpoint indica "4B", discrepancia no aclarada en la model card |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (la validacion usa contexto 2048) |
+| Tipos de cuantizacion | W4A16 con codigos MXFP4 E8M0; variantes comparadas en la model card: MACaQ Hadamard 4.25 bpw, MACaQ weight-only 4.25 bpw, RCO 4.5 nominal, MXFP4 RTN 4.25 |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (libreria mlx-lm); requiere `trust_remote_code=True` por el shim `model_file` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base no se detalla en la informacion disponible; el checkpoint es un transformer cuyos pesos han sido cuantizados capa por capa. La cuantizacion SLQ asigna un ancho de bit por capa mediante una heuristica greedy con objetivo global de 4,5 bpw, calibrada sobre FineWeb-Edu con 8.192 tokens y secuencias de 512. Los grids enteros se almacenan como `uint32` y se dequantizan dentro de `mx.quantized_matmul`, lo que permite ejecutar el modelo en MLX sin materializar pesos en punto flotante.
+El checkpoint no entrena un modelo nuevo: cuantiza el modelo base XHToken/Spark-X2.6-4B. Para cada capa lineal cuantizada se aplica una escala por canal `t`, se rota la matriz a una base Walsh-Hadamard de 32 bloques, se seleccionan exponentes bajo la Hessiana diagonal y se refina con Flip-Refinement bajo la Hessiana rotada completa. Los pesos se almacenan como codigos MXFP4 E8M0 nativos de MLX y las activaciones se rotan en linea mediante el modulo `macaq_model.py` incluido en el repositorio.
 
-El puerto a MLX para Apple Silicon lo realizo Hermes Agent (Nous Research), y la cuantizacion la ejecuto hermitdave. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo RLHF o DPO. La validacion publicada incluye perplejidad sobre FineWeb-Edu (512 secuencias): 23,22 en BF16 frente a 24,52 en SLQ 4.50bpw, con un ratio de 1,056. Las metricas de distribucion son KLD simetrica 7,949, EAR 0,9129 y divergencia KL 0,0614.
+La calibracion uso 65.536 tokens de WikiText, secuencias de 512 tokens, ridge 1.0, alpha 1.0 y 256 barridos de flip, con el kernel de flip fusionado de `macaq_refine.py`. El algoritmo MACaQ procede de Huawei CSL (Apache-2.0) y el kernel fusionado se adapto de rgarcia-fx/macaq-mlx. La model card no detalla el dataset de preentrenamiento del modelo base, ni si hubo RLHF o DPO, ni el numero de tokens de entrenamiento original.
 
 ## Capacidades
 
-- Generacion de texto y conversacion: el pipeline declarado es `text-generation` y el tag incluye `conversational`.
-- Razonamiento y tareas de conocimiento general: validado en zero-shot sobre arc_challenge, hellaswag y winogrande.
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Capacidades multilingues: no disponibles; el autor no declara idiomas.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Generacion de texto conversacional en ingles (pipeline text-generation, tag conversational).
+- Razonamiento de sentido comun y respuesta a preguntas de opcion multiple, segun las tareas ARC, HellaSwag, WinoGrande y MMLU evaluadas en la model card.
+- Inferencia optimizada para Apple Silicon mediante mlx-lm, con decodificacion a 96 tokens por segundo en un M3 Max de 64 GB.
+- Compatibilidad con oMLX y con el cargador de mlx-lm usando `trust_remote_code=True`.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo thinking.
+- Capacidad multilingue limitada al ingles segun el campo `language: en`.
 
 ## Casos de uso
 
-- Inferencia local en Mac con Apple Silicon: el checkpoint esta empaquetado en MLX y se ejecuta con `mlx_lm.generate` o mediante `mlx_lm.load`, lo que permite desplegar generacion de texto en equipos con memoria unificada sin GPU dedicada.
-- Prototipado rapido de asistentes conversacionales: al ocupar 2,821 GiB, el modelo cabe en configuraciones de memoria modestas y permite iterar sobre prompts y flujos conversacionales sin infraestructura cloud.
-- Evaluacion de tecnicas de cuantizacion: sirve como caso practico para comparar SLQ frente a otras estrategias (GPTQ, AWQ, GGUF) midiendo perplejidad y recuperacion zero-shot sobre las mismas tareas publicadas.
-- Tareas de clasificacion y eleccion multiple de baja latencia: los resultados en arc_challenge (0,3600), hellaswag (0,4000) y winogrande (0,5100) permiten usarlo como baseline en pipelines de evaluacion de modelos pequenos.
-- Generacion de texto en entornos con restricciones de almacenamiento: la reduccion de 7,657 GiB a 2,821 GiB facilita distribuir el modelo en dispositivos con disco limitado.
-- Investigacion sobre cuantizacion estadisticamente casi sin perdida: la model card documenta KLD, EAR y recuperacion media (0,9351), lo que lo hace util como referencia reproducible en articulos sobre compresion de modelos.
+- Prototipado local en Mac: desarrolladores con un Apple Silicon de 32 GB o mas pueden cargar el checkpoint en mlx-lm y probar generacion de texto sin GPU dedicada, con un pico de memoria de 3,71 GB medido en M3 Max.
+- Evaluacion de tecnicas de cuantizacion: el repositorio incluye tablas de perplejidad y estadistica pareada (McNemar) que sirven como referencia para comparar MACaQ Hadamard frente a RTN, RCO y weight-only en el mismo modelo base.
+- Generacion de texto en ingles para tareas de baja latencia: con 96 tokens por segundo en decodificacion, es adecuado para demos interactivas y asistentes conversacionales ligeros en local.
+- Clasificacion y respuesta a preguntas de opcion multiple: las tareas ARC y WinoGrande muestran que el modelo conserva capacidad de eleccion entre alternativas, util para pipelines de evaluacion automatizada.
+- Investigacion sobre rotaciones Hadamard en cuantizacion: el codigo `macaq_model.py` y el kernel de flip permiten reproducir y extender el metodo en otros checkpoints.
+- Despliegue en entornos con memoria limitada: al ocupar 3,71 GB de pico frente a 8,98 GB en BF16, encaja en equipos donde el modelo original no cabria.
+- Fallback de mayor velocidad: la variante weight-only del mismo autor alcanza 122,2 tokens por segundo con 3,24 GB, util cuando la latencia prima sobre la calidad.
 
 ## Benchmarks y rendimiento
 
-Perplejidad sobre FineWeb-Edu (512 secuencias):
+Perplejidad en WikiText-2 (199.902 tokens, contexto 2048):
 
-| Modelo | PPL | Ratio |
-|---|---|---|
-| BF16 | 23,22 | 1,000 |
-| SLQ 4.50bpw | 24,52 | 1,056 |
+| Modelo | PPL |
+|---|---:|
+| BF16 | 23,14 |
+| MACaQ Hadamard 4.25 | 25,73 |
+| MACaQ weight-only 4.25 | 25,78 |
+| RCO 4.5 nominal | 27,71 |
+| MXFP4 RTN 4.25 | 129,63 |
 
-Recuperacion zero-shot (100 ejemplos por tarea):
+Throughput en M3 Max (64 GB), prompt WikiText-2 de ~988 tokens, 256 tokens generados, `mlx_lm.generate`:
 
-| Tarea | BF16 | SLQ 4.50bpw | Recuperacion |
-|---|---|---|---|
-| arc_challenge | 0,4100 | 0,3600 | 0,8780 |
-| hellaswag | 0,4000 | 0,4000 | 1,0000 |
-| winogrande | 0,5500 | 0,5100 | 0,9273 |
-| media | | | 0,9351 |
+| Modelo | Prompt TPS | Decode TPS | Memoria pico |
+|---|---:|---:|---:|
+| BF16 | 1292,7 | 41,3 | 8,98 GB |
+| MACaQ Hadamard 4.25 | 1171,3 | 96,0 | 3,71 GB |
+| MACaQ weight-only 4.25 | 1274,0 | 122,2 | 3,24 GB |
+| RCO 4.5 nominal | 1272,0 | 104,6 | 3,85 GB |
 
-Metricas de distribucion (FineWeb-Edu):
+Zero-shot (400 items por tarea, intervalos de confianza Wilson al 95%):
 
-| Metrica | Valor |
-|---|---|
-| KLD simetrica | 7,949 |
-| EAR | 0,9129 |
-| Divergencia KL | 0,0614 |
+| Tarea | BF16 | MACaQ Hadamard | Delta | p (McNemar) | Weight-only | RCO 4.5 |
+|---|---:|---:|---:|---:|---:|---:|
+| ARC-Challenge | 0,3475 | 0,3550 | +0,0075 | 0,7359 | 0,3025 | 0,3000 |
+| ARC-Easy | 0,5775 | 0,5775 | 0,0000 | 1,0000 | 0,5175 | 0,5225 |
+| HellaSwag | 0,4000 | 0,3800 | -0,0200 | 0,0386 | 0,4000 | 0,3800 |
+| WinoGrande | 0,5350 | 0,5575 | +0,0225 | 0,3425 | 0,5200 | 0,5175 |
+| MMLU | 0,3225 | 0,3050 | -0,0175 | 0,3240 | 0,2825 | 0,2700 |
 
-No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
+El autor concluye perdida estadisticamente nula bajo correccion de Bonferroni (alpha = 0,01) en las cinco tareas. HellaSwag es nominalmente p = 0,0386 y no sobrevive a la correccion. Frente a weight-only, Hadamard gana en ARC-Challenge (p = 0,0046) y ARC-Easy (p = 0,0079); frente a RCO, gana en ARC-Challenge (p = 0,0038) y ARC-Easy (p = 0,0103, borderline tras correccion).
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el artefacto pesa 2,821 GiB; en memoria unificada de Apple Silicon se recomienda reservar al menos 4-6 GiB para pesos, cache KV y overhead de MLX.
-- GPU recomendadas: el checkpoint es MLX, por lo que el hardware objetivo son chips Apple (series M1, M2, M3, M4). No es directamente ejecutable en A100, H100 ni RTX 4090 sin conversion a otro formato.
-- Cabe en consumer GPU: no en el formato publicado; en Apple Silicon cabe en equipos con 8 GB o mas de memoria unificada.
-- Opciones de despliegue: `mlx_lm` (CLI y API Python). No se documentan vLLM, llama.cpp, Ollama ni TGI para este checkpoint.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM equivalente: 3,71 GB de pico medidos en M3 Max con la variante Hadamard; 3,24 GB con weight-only; 8,98 GB en BF16.
+- Hardware de referencia: Apple Silicon con memoria unificada; el autor valido en un M3 Max de 64 GB.
+- No se documentan pruebas en GPU NVIDIA (A100, H100, RTX 4090); mlx-lm esta orientado a Apple Silicon, por lo que el despliegue en CUDA requeriria convertir los pesos a otro formato.
+- Cabe en equipos consumer Apple Silicon con 16 GB o mas de memoria unificada, segun el pico de 3,71 GB.
+- Opciones de despliegue: mlx-lm y oMLX con `trust_remote_code=True`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Throughput medido: 1171,3 TPS de prompt y 96,0 TPS de decodificacion (Hadamard); 1274,0 y 122,2 TPS respectivamente (weight-only).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato |
-|---|---|---|---|---|---|
-| Spark-X2.6-4B-SLQ-4.50bpw | 925.127.680 | no disponible | SLQ 4,4944 bpw | no disponible | MLX |
-| XHToken/Spark-X2.6-4B (base) | no disponible en la informacion | no disponible | BF16 | no disponible | safetensors |
-| Alternativas de ~1B en MLX | no disponible | no disponible | varias | varias | MLX |
+| Modelo | Parametros | Contexto | PPL WikiText-2 | Decode TPS (M3 Max) | Licencia |
+|---|---|---:|---:|---:|---|
+| Spark-X2.6-4B-SLQ-4.50bpw (Hadamard) | 926,7 M | no disponible | 25,73 | 96,0 | Apache-2.0 |
+| Spark-X2.6-4B MACaQ weight-only 4.25 | no disponible | no disponible | 25,78 | 122,2 | Apache-2.0 |
+| Spark-X2.6-4B RCO 4.5 | no disponible | no disponible | 27,71 | 104,6 | Apache-2.0 |
+| Spark-X2.6-4B BF16 | no disponible | no disponible | 23,14 | 41,3 | Apache-2.0 |
+| MXFP4 RTN 4.25 | no disponible | no disponible | 129,63 | no disponible | Apache-2.0 |
 
-No se dispone de datos suficientes para comparar con alternativas concretas de la misma categoria en la informacion proporcionada.
+No se dispone de comparacion con modelos de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El nombre del modelo sugiere 4B parametros, pero el safetensors declara 925.127.680; conviene verificar el tamano real antes de planificar el despliegue.
-- La licencia no esta disponible, por lo que no puede confirmarse el uso comercial.
-- No se declaran idiomas soportados; el rendimiento multilingue es desconocido.
-- La longitud de contexto no esta documentada.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo Python del repositorio (`slq_model.py`); solo deben cargarse checkpoints de fuentes de confianza.
-- El checkpoint esta en formato MLX y no es portable directamente a CUDA ni a CPU sin conversion.
-- La recuperacion media zero-shot es 0,9351, con una caida notable en arc_challenge (0,8780); el modelo cuantizado no iguala al BF16 en todas las tareas.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
-- La calibracion se hizo con solo 8.192 tokens de FineWeb-Edu, lo que puede limitar la generalizacion de la asignacion de bits a otros dominios.
+- Discrepancia de tamano: el nombre del checkpoint indica "4B" pero safetensors reporta 926.670.336 parametros; conviene verificar el modelo base antes de asumir capacidades de un modelo de 4 mil millones de parametros.
+- Rendimiento absoluto bajo: MMLU 0,3050 y HellaSwag 0,3800 en la variante cuantizada, muy por debajo de modelos de su categoria; no es adecuado para tareas que exijan razonamiento complejo.
+- Solo ingles: el campo `language: en` y la ausencia de datos multilingues limitan su uso fuera de ese idioma.
+- Longitud de contexto no documentada: la validacion usa contexto 2048, pero no se confirma cual es el maximo del modelo base.
+- Requiere `trust_remote_code=True` por el shim `model_file`, lo que implica ejecutar codigo del repositorio; revisar `macaq_model.py` antes de desplegar en produccion.
+- Dependencia de mlx-lm y Apple Silicon: no hay soporte documentado para CUDA, vLLM o llama.cpp, lo que restringe el despliegue en servidores tradicionales.
+- Riesgo de alucinacion: no se documenta ninguna mitigacion especifica (RLHF, DPO ni filtros); el modelo base no detalla su proceso de alineamiento.
+- HellaSwag muestra una degradacion nominal (p = 0,0386) que no sobrevive a la correccion de Bonferroni; bajo un criterio alpha = 0,05 sin corregir, la cuantizacion no seria estadisticamente sin perdida en esa tarea.
+- La model card no documenta sesgos conocidos del modelo base.
+- Licencia Apache-2.0 permite uso comercial, pero se debe conservar la atribucion a Huawei CSL, rgarcia-fx y XHToken/SparkLLM.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hermitdave/Spark-X2.6-4B-SLQ-4.50bpw
+- Hugging Face del checkpoint: https://huggingface.co/hermitdave/Spark-X2.6-4B-SLQ-4.50bpw
 - Modelo base: https://huggingface.co/XHToken/Spark-X2.6-4B
-- Paper SLQ (COLM 2026): https://arxiv.org/abs/2605.02404
+- Algoritmo MACaQ (Huawei CSL): https://github.com/huawei-csl/MACaQ
+- Port macaq-mlx: https://github.com/rgarcia-fx/macaq-mlx
+- Hermes Agent: https://hermes-agent.nousresearch.com/

@@ -70,6 +70,30 @@
       "dataset": "WorldSpeech (5 held-out parliament sessions)",
       "metric": "WER (tr-norm-v1)",
       "value": 8.57
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS",
+      "metric": "WER (tr-norm-v1)",
+      "value": 4.69
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Common Voice 17.0",
+      "metric": "WER (tr-norm-v1)",
+      "value": 6.09
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "WorldSpeech (10 held-out parliament sessions)",
+      "metric": "WER (tr-norm-v1)",
+      "value": 9.48
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "MediaSpeech",
+      "metric": "WER (tr-norm-v1)",
+      "value": 10.16
     }
   ],
   "sources": []

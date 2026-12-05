@@ -2,105 +2,99 @@
 
 ## Resumen
 
-MicroDecoder es un repositorio de modelo publicado en Hugging Face por el usuario vladmandic (Vladimir Mandic), identificado con el ID `vladmandic/MicroDecoder` y licencia Apache 2.0. En el momento de la consulta, la model card asociada contiene unicamente el bloque de metadatos de licencia, sin descripcion del modelo, arquitectura, datos de entrenamiento ni instrucciones de uso, y el tamano del repositorio figura como 0.0 GB, lo que sugiere que los pesos pueden no estar subidos o que el repositorio esta en estado inicial.
+MicroDecoder es un decodificador VAE ligero desarrollado por Vlad Mandic (vladmandic, autor del frontend de Stable Diffusion sd.next) que sustituye al VAE oficial de un modelo de difusion para ofrecer una reconstruccion rapida y de baja calidad de latentes a RGB. Su proposito no es generar imagenes finales, sino servir como vista previa en vivo durante la inferencia de modelos generativos, donde el coste del VAE completo (decenas de milisegundos por paso) resulta prohibitivo para mostrar progreso al usuario.
 
-El autor es conocido en el ecosistema de IA open source por proyectos como SD.Next (interfaz de generacion de imagenes) y por repositorios auxiliares como sd-samples, segun los resultados de busqueda disponibles. Sin embargo, no hay informacion publica que confirme que MicroDecoder este relacionado con esos proyectos ni que se trate de un modelo de lenguaje, un componente de decodificacion o un artefacto experimental. El nombre "MicroDecoder" apunta a un componente decoder de tamano reducido, pero esto es una inferencia a partir del nombre y no un dato confirmado por la documentacion.
+El modelo se entrena sobre los latentes del VAE base de cada arquitectura, de modo que infiere automaticamente formas y canales a partir de ese VAE: no requiere cambios de configuracion entre modelos distintos. Segun la model card, el entrenamiento completo tarda entre 5 y 15 minutos y la inferencia ronda los 0,01 segundos por reconstruccion, incluyendo correccion de ruido segun el timestep actual, correcciones de desenfoque e interpolacion de upscale.
 
-Dado que el repositorio no tiene descargas ni "likes" registrados y no se ha publicado informacion tecnica, esta ficha se limita a recoger los datos verificables y a marcar explicitamente como "no disponible" todo aquello que no puede confirmarse. Se recomienda consultar el repositorio directamente antes de evaluar su uso en cualquier escenario de produccion.
+El repositorio incluye pesos preentrenados para SD, SDXL, Flux.1, Flux.2, Qwen, Qwen-21, Wan-21 y MiniMax-H3. Es relevante ahora porque el ecosistema de difusion ha crecido en numero y variedad de arquitecturas (Flux, Qwen-Image, Wan, MiniMax), y disponer de un decodificador de preview reutilizable y entrenable en minutos simplifica la experiencia de herramientas como sd.next. El repo ocupa 0,2 GB y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | VAE decodificador ligero (MicroDecoder) sobre latentes de un VAE base de difusion; dimension interna 256 |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se ha confirmado que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
-| Pipeline declarado | no disponible |
-| Tamano del repositorio | 0.0 GB |
-| Descargas registradas | 0 |
-| Likes registrados | 0 |
-| Fecha de creacion | 2026-09-24 |
-| Ultima actualizacion | 2026-09-24 |
-| Region declarada | us |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (no es modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible; pesos en safetensors (fp) segun los ejemplos de entrenamiento |
+| Idiomas soportados | no disponible (no aplica; modelo de imagen) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (p. ej. `microdecoder-minimaxh3.safetensors`, `MicroVAE-qwen21.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los resultados de busqueda disponibles. No hay datos sobre si se trata de un transformer decoder-only, un modelo MoE, una arquitectura de espacio de estados (SSM) o un componente auxiliar dentro de un pipeline mayor.
+MicroDecoder es un decodificador VAE compacto que se entrena para mapear los latentes producidos por el VAE base de un modelo de difusion concreto a espacio RGB. La definicion del modelo esta en `modules/vae/sd_vae_micro_model.py` del repositorio sd.next, y el entrenamiento en `sd_vae_micro_train.py`. La configuracion de referencia usa `dim 256`, `epochs 350-400`, `resolution 512`, `scale 4`, `lr 0.0003`, `batch 16` y EMA 0.999, con `AdamW` y `CosineAnnealingLR`. Las formas y canales se infieren del VAE base indicado por `--vae` y `--repo`, por lo que el mismo codigo sirve para arquitecturas distintas sin reconfiguracion.
 
-Tampoco hay informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, la existencia de fases de ajuste fino supervisado, RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. El unico metadato tecnico verificable es la licencia Apache 2.0 y el tamano del repositorio (0.0 GB).
+El entrenamiento se realiza sobre un conjunto de imagenes codificadas con el VAE base (en el ejemplo, 400 imagenes de 512x512, 360 de entrenamiento y 40 de validacion). La perdida es una combinacion ponderada (`EnhancedQualityLoss`) de PSNR, SSIM, LPIPS, L1, LAB, gradiente, saturacion y FFT. En el log de ejemplo para MiniMax-H3, tras 400 epocas se alcanza PSNR de validacion de 30,61 dB y SSIM de 0,927, con un tiempo total de entrenamiento de unos 394 segundos (1,02 epocas por segundo). La inferencia incorpora correccion de ruido en funcion del timestep actual, correcciones de desenfoque e interpolacion de upscale para mantener coherencia con cualquier nivel de ruido.
 
 ## Capacidades
 
-- Generacion de texto: no disponible.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-
-No se puede confirmar ninguna capacidad concreta a partir de la informacion proporcionada. La ausencia de pipeline declarado y de ejemplos de uso en la model card impide determinar si el artefacto es un modelo desplegable, un checkpoint intermedio o un componente de un sistema mayor.
+- Reconstruccion rapida de latentes a RGB para vista previa en vivo durante la inferencia de modelos de difusion.
+- Compatibilidad con multiples arquitecturas: SD, SDXL, Flux.1, Flux.2, Qwen, Qwen-21, Wan-21 y MiniMax-H3.
+- Inferencia de formas y canales a partir del VAE base, sin cambios de configuracion entre modelos.
+- Correccion de ruido basada en el timestep actual, pensada para previews coherentes en cualquier fase del sampling.
+- Correcciones de desenfoque e interpolacion de upscale para mejorar la legibilidad de la preview.
+- Entrenamiento rapido (5-15 minutos) sobre un conjunto pequeno de imagenes codificadas con el VAE base.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin conocer el tipo de modelo, su tamano, su contexto, sus capacidades y su formato de pesos. Enumerar aplicaciones en este punto implicaria asumir caracteristicas no verificadas.
-
-- No disponible: la model card no documenta ningun caso de uso previsto.
-- No disponible: no se especifica si el modelo soporta inferencia de texto, generacion de embeddings o decodificacion dentro de otro sistema.
-- No disponible: no consta soporte de tool calling ni de integracion con frameworks de agentes.
-- No disponible: no consta soporte multilingue ni evaluacion en idiomas concretos.
-- No disponible: no se indica si requiere hardware especializado o si esta pensado para ejecucion en CPU.
-- No disponible: no hay informacion sobre licencias de uso comercial mas alla de la licencia Apache 2.0 declarada.
-
-Se recomienda contactar con el autor o revisar el repositorio en busca de actualizaciones antes de plantear cualquier escenario de uso.
+- Vista previa en vivo en interfaces de generacion de imagen: integrar MicroDecoder en herramientas como sd.next para mostrar una reconstruccion aproximada de la imagen en cada paso del sampling, con latencia de ~0,01 s frente al coste del VAE completo.
+- Barrido de parametros y seeds: al permitir previews casi instantaneas, facilita explorar rapidamente configuraciones de sampler, CFG y seeds antes de lanzar la generacion final con el VAE oficial.
+- Depuracion de pipelines de difusion: inspeccionar los latentes intermedios en RGB para detectar problemas de convergencia, ruido o saturacion durante el sampling.
+- Herramientas interactivas de bajo consumo: en entornos con GPU limitada, usar MicroDecoder para feedback visual mientras el modelo base y el VAE completo se ejecutan en hardware mas potente o en segundo plano.
+- Entrenamiento de decodificadores especificos: adaptar MicroDecoder a una nueva arquitectura de difusion entrenando durante 5-15 minutos sobre un conjunto de imagenes codificadas con su VAE base.
+- Investigacion sobre VAEs y latentes: comparar la fidelidad de reconstruccion (PSNR, SSIM, LPIPS) entre el VAE oficial y el decodificador ligero para estudiar el contenido informativo de los latentes.
+- Demos y prototipos: mostrar progreso de generacion en notebooks o aplicaciones web sin penalizar el throughput del pipeline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los unicos datos publicados en la informacion disponible son las metricas de entrenamiento del log de ejemplo para MiniMax-H3 (400 epocas, 400 imagenes de 512x512):
 
-No hay datos de MMLU, HumanEval, GSM8K, MT-Bench ni de ninguna otra evaluacion estandar, ni comparaciones con modelos de referencia.
+| Metrica | Entrenamiento (epoca 400) | Validacion (epoca 400) |
+|---|---|---|
+| PSNR | 21,03 dB | 30,61 dB |
+| SSIM | 0,6402 | 0,9266 |
+| L1 | 0,089 | 0,0204 |
+| LAB | 0,156 | 0,0465 |
+| LPIPS | 2,784 | 1,242 |
+| Total | 4,5365 | 1,9644 |
+
+No se han publicado resultados de benchmarks comparativos con otros decodificadores o VAEs en la informacion disponible. La model card indica inferencia de ~0,01 s y entrenamiento de 5-15 minutos, pero no ofrece tablas comparativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros y el formato de pesos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, transformers): no disponible; el repositorio figura con 0.0 GB, por lo que no se puede confirmar que contenga pesos utilizables.
-- Latencia y throughput estimados: no disponible.
-
-Unicamente puede confirmarse el metadato de region declarada (`region: us`), que no aporta informacion sobre requisitos de computo.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repo ocupa 0,2 GB y el modelo es un decodificador ligero con dimension interna 256, por lo que se espera un consumo muy bajo (inferior a 1 GB en la mayoria de configuraciones).
+- GPU recomendadas: cualquier GPU CUDA con suficiente memoria para el modelo de difusion base; el decodificador en si no es el cuello de botella. El log de entrenamiento usa `device='cuda'`.
+- Cabe en GPU consumer: si, previsiblemente en cualquier GPU consumer moderna (RTX 3060 en adelante), aunque no se especifican minimos.
+- Opciones de despliegue: integracion nativa en sd.next; el codigo de inferencia de ejemplo esta en `modules/vae/sd_vae_micro.py`. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI (no aplican a un decodificador de imagen).
+- Latencia y throughput: ~0,01 s por reconstruccion segun la model card; entrenamiento de ~394 s para 400 epocas en el ejemplo (1,02 epocas/s).
 
 ## Comparativa con modelos similares
 
-No disponible. No se ha identificado el tipo de modelo ni su categoria, por lo que no es posible seleccionar alternativas comparables de forma fundamentada. Cualquier comparacion requeriria, como minimo, conocer el numero de parametros, la longitud de contexto y el tipo de tarea.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| MicroDecoder | Decodificador VAE ligero para preview | no disponible (dim 256) | no aplica | PSNR val. 30,61 dB / SSIM 0,927 (MiniMax-H3) | Apache 2.0 | Hugging Face, integrado en sd.next |
+| VAE oficial del modelo base (p. ej. Flux, SDXL) | VAE completo | no disponible | no aplica | Reconstruccion de alta fidelidad, mayor coste por paso | Segun modelo base | Incluido con cada modelo |
+| TAESD (Tiny AutoEncoder for Stable Diffusion) | Decodificador ligero para preview | no disponible | no aplica | Preview rapida de baja calidad | MIT (tipicamente) | Hugging Face, difundido en el ecosistema |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento |
-|---|---|---|---|---|---|
-| vladmandic/MicroDecoder | no disponible | no disponible | apache-2.0 | repositorio sin descargas registradas | no disponible |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+La comparativa con TAESD se ofrece como referencia de categoria (decodificador ligero para preview); no se dispone de datos de rendimiento comparativos publicados en la informacion proporcionada. MicroDecoder se diferencia por cubrir arquitecturas mas alla de SD/SDXL (Flux, Qwen, Wan, MiniMax) y por su entrenamiento rapido por arquitectura.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene descripcion funcional: solo el bloque de metadatos de licencia. No hay documentacion de uso, limitaciones ni sesgos.
-- El repositorio figura con un tamano de 0.0 GB, lo que puede indicar que los pesos no estan publicados o que se trata de un repositorio vacio o en construccion.
-- No hay descargas ni "likes" registrados, por lo que no existe evidencia de uso o validacion por parte de la comunidad.
-- Riesgo de alucinacion: no evaluable, al no haberse publicado benchmarks ni caracterizaciones de comportamiento.
-- Limitaciones de contexto e idioma: no disponibles.
-- Sesgos conocidos: no documentados.
-- Licencia: Apache 2.0, que en principio permite uso comercial, modificacion y redistribucion, siempre que se conserven los avisos de copyright y licencia. Esta es la unica restriccion verificable, aunque conviene revisar el fichero LICENSE del repositorio.
-- Advertencia para produccion: no se recomienda integrar este artefacto en sistemas en produccion sin antes verificar el contenido real del repositorio, el formato de los pesos y el comportamiento del modelo.
-- Las fechas del repositorio (creacion y actualizacion el 2026-09-24) deben interpretarse con cautela; no se dispone de contexto adicional sobre el estado del proyecto.
+- La reconstruccion es de baja calidad por diseno: no debe usarse para la imagen final, solo para previews.
+- No es un modelo de lenguaje: no soporta texto, tool calling, agentes ni capacidades multilingues.
+- Los pesos incluidos cubren solo las arquitecturas listadas (SD, SDXL, Flux.1, Flux.2, Qwen, Qwen-21, Wan-21, MiniMax-H3); para otras arquitecturas hay que entrenar un decodificador nuevo.
+- Las metricas publicadas corresponden a un unico ejemplo (MiniMax-H3) y no garantizan el mismo rendimiento en el resto de arquitecturas.
+- Riesgo de que la preview induzca a error sobre la calidad final de la imagen, especialmente en fases tempranas del sampling con alto ruido.
+- No se documentan sesgos especificos del decodificador, pero al entrenarse sobre imagenes concretas puede heredar sesgos de ese conjunto.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del VAE base y del modelo de difusion con el que se combine.
+- No se especifican requisitos minimos de hardware ni limites de VRAM; el rendimiento en produccion dependera del pipeline completo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/vladmandic/MicroDecoder
-- Perfil del autor en Hugging Face: https://huggingface.co/vladmandic
-- Repositorios del autor en GitHub: https://github.com/vladmandic?tab=repositories
-- Repositorio sd-samples (SD.Next Model Sample Gallery): referenciado en el perfil de GitHub del autor
-- Paper o documentacion tecnica: no disponible
-- Demo o space asociado: no disponible
+- Modelo en Hugging Face: https://huggingface.co/vladmandic/MicroDecoder
+- Definicion del modelo: https://github.com/vladmandic/sdnext/blob/dev/modules/vae/sd_vae_micro_model.py
+- Codigo de entrenamiento: https://github.com/vladmandic/sdnext/blob/dev/modules/vae/sd_vae_micro_train.py
+- Codigo de inferencia de ejemplo: https://github.com/vladmandic/sdnext/blob/dev/modules/vae/sd_vae_micro.py
+- Imagen de ejemplo: https://huggingface.co/vladmandic/MicroDecoder/resolve/main/MicroDecoder.jpg

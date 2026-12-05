@@ -5,7 +5,7 @@
   "author": "JobOpportunitiesAPI",
   "url": "https://huggingface.co/JobOpportunitiesAPI/joa-job-extractor-400m-gguf",
   "created_at": "2026-11-06T10:37:05.000Z",
-  "updated_at": "2026-11-06T10:37:28.000Z",
+  "updated_at": "2026-12-04T16:09:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -39,7 +39,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 132,
+  "downloads_30d": 272,
   "trending_score": 0,
   "parameters": 1334628352,
   "parameters_human": "1.33B",
@@ -59,16 +59,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Job-Extractor.io | AI-Powered Job Dashboard - GitHub",
-      "url": "https://github.com/costibaicu/AI-Job-Extractor",
-      "snippet": "AI-powered full-stack platform for automated job extraction, compatibility analysis, and custom cover letter generation using Spring Boot, Vanilla JS, and Ollama."
-    },
-    {
-      "title": "JobOpportunitiesAPI (Job Opportunities API (JOA)) - Hugging Face",
-      "url": "https://huggingface.co/JobOpportunitiesAPI/models",
-      "snippet": "AI & ML interests Employer-direct job-posting data and open job-market reports: where openings are, pay transparency, posting dates and hiring concentration. Aggregate tables under CC BY 4.0. Contact: hello@jobopportunitiesapi.org"
-    }
-  ]
+  "sources": []
 }

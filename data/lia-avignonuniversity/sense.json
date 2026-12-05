@@ -19,7 +19,7 @@
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 142,
+  "downloads_30d": 160,
   "trending_score": 0,
   "parameters": 580494145,
   "parameters_human": "580.5M",
@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "LIA-AvignonUniversity/SENSE · Hugging Face",
-      "url": "https://huggingface.co/LIA-AvignonUniversity/SENSE",
-      "snippet": "LIA-AvignonUniversity / SENSE like 1 Follow Laboratoire Informatique d&#x27;Avignon 13 License:cc0-1.0 Model card FilesFiles and versions xet Community Copy to bucket new"
-    },
-    {
-      "title": "LIA-AvignonUniversity (Laboratoire Informatique d&#x27;Avignon)",
-      "url": "https://huggingface.co/LIA-AvignonUniversity",
-      "snippet": "Speech and Language processing Speech recognition, Speaker recognition, Speech translation, Spoken language understanding, Speech synthesis"
-    },
-    {
-      "title": "SENSE models: an open source solution for multilingual and multimodal ...",
-      "url": "https://arxiv.org/pdf/2509.12093v2",
-      "snippet": "Abstract—This paper introduces SENSE (Shared Embedding for N-lingual Speech and tExt), an open-source solution inspired by the SAMU-XLSR framework and conceptually similar to Meta AI&#x27;s SONAR models. These approaches rely on a teacher-student framework to align a self-supervised speech encoder with the language-agnostic continuous representations of a text encoder at the utterance level ..."
-    },
-    {
-      "title": "PDF Modèle SENSE : une solution open source pour les tâches multilingues et ...",
-      "url": "https://talnarchives.atala.org/TALN/TALN-2026/56.pdf",
-      "snippet": "RÉSUMÉ Cet article présente SENSE (Shared Embedding for N-lingual Speech and tExt), une solution open source inspirée du cadre SAMU-XLSR et conceptuellement proche des modèles SONAR de Meta AI. Ces approches reposent sur un cadre teacher-student visant à aligner un encodeur de parole auto- supervisé avec les représentations continues indépendantes de la langue produites par un ..."
-    },
-    {
-      "title": "SENSE models: an open source solution for multilingual and multimodal ...",
-      "url": "https://arxiv.org/html/2509.12093v2",
-      "snippet": "Abstract This paper introduces SENSE (Shared Embedding for N-lingual Speech and tExt), an open-source solution inspired by the SAMU-XLSR framework and conceptually similar to Meta AI&#x27;s SONAR models. These approaches rely on a teacher-student framework to align a self-supervised speech encoder with the language-agnostic continuous representations of a text encoder at the utterance level. We ..."
-    }
-  ]
+  "sources": []
 }

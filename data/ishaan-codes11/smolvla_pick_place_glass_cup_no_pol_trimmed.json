@@ -5,7 +5,7 @@
   "author": "Ishaan-codes11",
   "url": "https://huggingface.co/Ishaan-codes11/smolvla_pick_place_glass_cup_no_pol_trimmed",
   "created_at": "2026-12-04T06:45:22.000Z",
-  "updated_at": "2026-12-04T06:52:05.000Z",
+  "updated_at": "2026-12-04T18:21:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "robotics",
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": 450046176,
   "parameters_human": "450.0M",

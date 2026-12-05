@@ -2,47 +2,51 @@
 
 ## Resumen
 
-rapido-pt_br-edwixx es un modelo de sintesis de voz (text-to-speech) en portugues de Brasil, empaquetado en formato ONNX para la libreria phoonnx. El modelo original, edwixx/rapido-tts, fue entrenado por edwixx y esta empaquetado por Phoonnx, el proyecto que mantiene la coleccion de voces Rapido listas para su uso en Python y en el ecosistema OVOS. El repositorio ocupa 0,3 GB y la licencia declarada es Apache 2.0.
+rapido-pt_br-edwixx es un modelo de síntesis de voz (text-to-speech) en formato ONNX, empaquetado por Phoonnx a partir del modelo upstream edwixx/rapido-tts del autor edwixx. Está diseñado específicamente para portugués de Brasil (pt-BR) y se distribuye bajo licencia Apache 2.0. El modelo emplea la arquitectura Rapido, un esquema de TTS orientado a inferencia ligera mediante ONNX Runtime, lo que facilita su despliegue en entornos Python y en el ecosistema de asistentes de voz OVOS.
 
-Se trata de un modelo ligero orientado a la sintesis de voz a partir de texto, con un front-end basado en grafemas (no en fonemas) para portugues de Brasil. Segun la informacion del empaquetado, la configuracion del modelo declara 42 simbolos de entrada en precision fp32. Su relevancia actual radica en que ofrece una voz TTS de codigo abierto, con licencia permisiva y formato ONNX, lo que facilita su integracion en aplicaciones de escritorio, asistentes locales y sistemas embebidos sin dependencia de frameworks propietarios.
+El paquete está pensado para su uso con la librería phoonnx, que actúa como motor de ejecución tanto en Python como en OVOS. El repositorio ocupa 0,3 GB y contiene pesos en fp32 según la información de licencia del modelo upstream. No se trata de un modelo de lenguaje generativo, sino de un sintetizador acústico que convierte texto en audio, por lo que sus capacidades se limitan a la generación de voz a partir de texto normalizado.
 
-El modelo esta pensado para su consumo mediante la libreria phoonnx, que gestiona la carga y ejecucion del modelo ONNX. No se dispone de informacion sobre el tamano en parametros, el numero de tokens de entrenamiento ni los datos exactos del corpus utilizado, por lo que las especificaciones tecnicas se limitan a lo declarado en la model card y en los metadatos del repositorio.
+La relevancia de este modelo radica en su integración dentro de una colección más amplia de voces Rapido empaquetadas para phoonnx, lo que permite a desarrolladores de asistentes de voz incorporar una voz en portugués brasileño con licencia permisiva y formato ONNX listo para producción. No se dispone de información sobre el tamaño de parámetros, la longitud de contexto ni los datos de entrenamiento en la documentación proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Rapido (TTS, empaquetado ONNX para phoonnx) |
+| Arquitectura | Rapido (TTS, ONNX) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no generativo de texto) |
-| Tipos de cuantizacion | fp32 segun la configuracion declarada; no se detallan otras variantes |
-| Idiomas soportados | portugues de Brasil (pt-BR) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | fp32 (según información de licencia del upstream) |
+| Idiomas soportados | pt-BR (portugués de Brasil) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es Rapido, una familia de modelos TTS recogida en la coleccion Phoonnx/Rapido y distribuida como modelo ONNX. El front-end utiliza grafemas de portugues de Brasil con 42 simbolos de entrada, lo que implica que la conversion texto-a-voz se realiza directamente sobre la representacion ortografica, sin una etapa fonemica explicita en la configuracion del modelo. El modelo se distribuye en precision fp32.
+La arquitectura es Rapido, un esquema de síntesis de voz empaquetado para su ejecución mediante ONNX Runtime a través de la librería phoonnx. El modelo upstream es edwixx/rapido-tts, del que este paquete es una conversión y distribución. La model card indica que el modelo trabaja a nivel de grafemas (graphemes) para pt-BR, con 42 unidades y precisión fp32, según la nota de licencia incluida.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas del entrenamiento. El modelo original procede de edwixx/rapido-tts, cuyo autor es edwixx; Phoonnx se limita al empaquetado y la conversion a ONNX para su libreria.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o ajuste fino supervisado. Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal, dado que se trata de un modelo acústico de TTS y no de un transformer generativo de texto.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto en portugues de Brasil.
-- Generacion de audio a partir de una entrada de grafemas pt-BR (42 simbolos declarados).
-- Ejecucion mediante ONNX, lo que permite inferencia en CPU y GPU sin depender de PyTorch en tiempo de ejecucion.
-- Integracion en Python a traves de la libreria phoonnx y en el ecosistema OVOS.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio de entrada ni modo thinking; es un modelo exclusivamente TTS.
+- Síntesis de voz a partir de texto en portugués de Brasil (pt-BR).
+- Conversión de grafemas a audio mediante la arquitectura Rapido.
+- Ejecución en formato ONNX, compatible con ONNX Runtime.
+- Integración con la librería phoonnx en Python y en el ecosistema OVOS.
+- No soporta tool calling ni function calling (no es un modelo de lenguaje).
+- No soporta razonamiento multi-paso ni agentes.
+- No dispone de capacidades de visión ni audio de entrada.
+- Capacidad multilingüe limitada exclusivamente al portugués de Brasil.
 
 ## Casos de uso
 
-- Lectura de textos en portugues de Brasil: el modelo convierte cadenas de texto en audio, adecuado para narracion de articulos, noticias o documentos en aplicaciones de accesibilidad.
-- Asistentes de voz locales en OVOS: al integrarse en el ecosistema OVOS mediante phoonnx, puede proporcionar la salida hablada de asistentes que funcionan en local sin servicios en la nube.
-- Sistemas de anuncios y avisos: en aplicaciones de escritorio o domoticas, puede generar avisos hablados en pt-BR con una huella de almacenamiento pequena (0,3 GB de repositorio).
-- Prototipado rapido de interfaces conversacionales: al ser un modelo ONNX ligero con licencia Apache 2.0, permite incorporar TTS en demos y pruebas de concepto sin coste de licencia.
-- Generacion de audio para contenidos educativos: narracion de materiales de aprendizaje en portugues de Brasil con un modelo de codigo abierto.
-- Despliegue en entornos con recursos limitados: la ejecucion ONNX y el tamano reducido del repositorio lo hacen apto para dispositivos de gama media o servidores sin acelerador dedicado, siempre que se valide el rendimiento real.
+- Asistentes de voz en portugués brasileño: el modelo puede integrarse en OVOS o en aplicaciones Python mediante phoonnx para generar respuestas habladas en pt-BR, aprovechando su formato ONNX para inferencia ligera.
+- Lectura de notificaciones y alertas: en aplicaciones de domótica o sistemas de monitorización, el modelo puede convertir mensajes de texto en audio para notificaciones por voz en portugués de Brasil.
+- Audiolibros y lectura de contenido: dado su carácter de TTS, puede emplearse para narrar texto previamente normalizado con scriptconv, aunque sin control documentado sobre prosodia o emoción.
+- Accesibilidad: conversión de texto a voz para personas con discapacidad visual en entornos de habla portuguesa brasileña, con despliegue local gracias al formato ONNX.
+- Sistemas de atención telefónica automatizada: generación de respuestas de voz pregrabadas dinámicamente en portugués de Brasil, con la ventaja de una licencia Apache 2.0 que permite uso comercial.
+- Integración en pipelines de CI/CD para pruebas de voz: al ser un modelo ONNX ligero (0,3 GB), puede ejecutarse en entornos de integración continua para validar la síntesis de voz en aplicaciones de asistente.
+- Prototipado rápido de interfaces de voz: desarrolladores que necesiten una voz en pt-BR pueden usar el paquete directamente con phoonnx sin necesidad de entrenar un modelo propio.
 
 ## Benchmarks y rendimiento
 
@@ -50,36 +54,30 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,3 GB y la configuracion declarada es fp32.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; por el tamano del repositorio y el formato ONNX es plausible su ejecucion en CPU, pero no hay datos que lo garanticen.
-- Opciones de despliegue: libreria phoonnx (Python) y el ecosistema OVOS; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI, que no son aplicables a un modelo TTS.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,3 GB en fp32, por lo que la huella de memoria es reducida y probablemente inferior a 1 GB en la mayoría de configuraciones.
+- GPU recomendadas: no se especifican; al ser un modelo ONNX de 0,3 GB, es probable que funcione en GPU consumer como RTX 3060, RTX 4060 o superiores, así como en CPU.
+- Cabe en GPU consumer: sí, por el tamaño reducido del repositorio (0,3 GB).
+- Opciones de despliegue: ONNX Runtime a través de phoonnx (Python y OVOS). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones de parametros que permitan una comparacion cuantitativa fiable con otros modelos TTS. Como referencia cualitativa, la coleccion Rapido de Phoonnx agrupa voces empaquetadas de forma similar (ONNX, licencia Apache 2.0), pero no se dispone de cifras comparativas publicadas en la informacion proporcionada.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| rapido-pt_br-edwixx | no disponible | no aplica (TTS) | no disponible | Apache 2.0 | Hugging Face (Phoonnx) |
-| Otros modelos de la coleccion Rapido | no disponible | no aplica (TTS) | no disponible | Apache 2.0 (segun coleccion) | Hugging Face (Phoonnx) |
-| Alternativas TTS de codigo abierto | no disponible | no aplica (TTS) | no disponible | variable | no disponible |
+No disponible. No se han proporcionado datos sobre otros modelos TTS comparables en la información suministrada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta portugues de Brasil; no se declaran otros idiomas.
-- El front-end basado en grafemas puede producir pronunciaciones incorrectas en palabras con ortografia irregular o en prestamos linguisticos.
-- No se dispone de informacion sobre sesgos de voz (genero, acento regional, edad) ni sobre la diversidad del corpus de entrenamiento.
-- Riesgo de alucinacion no aplica en el sentido de generacion de texto, pero el modelo puede generar audio defectuoso o ininteligible ante entradas anomalas; no hay datos sobre su robustez.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo upstream edwixx/rapido-tts y de los datos de entrenamiento originales.
-- La voz no aparece listada en el indice de voces de phoonnx, lo que puede complicar su descubrimiento y uso automatico en el ecosistema.
-- No hay datos publicados de latencia, calidad perceptual (MOS) ni pruebas en produccion.
+- El modelo solo soporta portugués de Brasil (pt-BR); no es multilingüe.
+- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes.
+- La model card indica que el índice de voces de phoonnx no lista una voz para este modelo, lo que puede afectar a su integración automática en OVOS.
+- No se dispone de información sobre sesgos, riesgo de alucinación acústica o calidad de la prosodia.
+- La licencia es Apache 2.0, lo que permite uso comercial, pero se recomienda verificar la licencia del modelo upstream edwixx/rapido-tts.
+- El modelo está empaquetado en fp32; no se documentan otras cuantizaciones, lo que puede limitar optimizaciones de latencia.
+- No se documentan limitaciones de contexto ni de idioma más allá del pt-BR.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/rapido-pt_br-edwixx
+- Hugging Face: https://huggingface.co/Phoonnx/rapido-pt_br-edwixx
 - Modelo upstream: https://huggingface.co/edwixx/rapido-tts
-- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
-- scriptconv (normalizacion y fonemizacion): https://github.com/TigreGotico/scriptconv
-- Coleccion Rapido de Phoonnx: https://huggingface.co/collections/Phoonnx/rapido-6af8ecbfc1860f5bc2c6c670
+- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- scriptconv: https://github.com/TigreGotico/scriptconv
+- Colección Rapido: https://huggingface.co/collections/Phoonnx/rapido-6af8ecbfc1860f5bc2c6c670

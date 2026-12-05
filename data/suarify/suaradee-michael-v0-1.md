@@ -2,112 +2,115 @@
 
 ## Resumen
 
-Suaradee Michael v0.1 es un modelo de síntesis de voz (text-to-speech) para bahasa melayu (malayo de Malasia) con voz masculina, desarrollado por Suarify. Se trata de la versión masculina de Suaradee v0.2 (voz femenina) y comparte con ella tamano, codigo y front end de procesamiento del malayo. El modelo resuelve el problema de generar habla en malayo de forma extremadamente ligera: un unico archivo ONNX de 8,46 MB que puede ejecutarse tanto en una pestana de navegador (via transformers.js con WebGPU o WASM) como en un solo hilo de CPU en Python.
+Suaradee Michael v0.1 (publicado también como Kecil-TTS Michael v0.1) es un modelo de síntesis de voz (text-to-speech) para bahasa melayu (malayo de Malasia) con voz masculina, desarrollado por Suarify. Se trata de un modelo extremadamente compacto: 7,9 millones de parámetros y un único archivo ONNX de 8,46 MB con pesos int8, derivado del modelo Paradee-8M-v1.3 de Sahil Mahendrakar. Su propósito es ofrecer TTS malayo ligero que pueda ejecutarse en una pestaña del navegador mediante transformers.js (WebGPU o WASM) o en un solo hilo de CPU en Python.
 
-Tecnicamente es un modelo diminuto de 7,9 millones de parametros, construido sobre la arquitectura y receta de entrenamiento de Paradee-8M (Sahil Mahendrakar), partiendo de su fila de voz masculina estadounidense. Produce audio mono a 24 kHz y acepta como entradas `input_ids` y un parametro de velocidad. Es relevante ahora por su perfil de despliegue: cabe en cualquier entorno, no requiere GPU dedicada y demuestra que es posible adaptar un modelo TTS de 8M a un idioma de recursos medios como el malayo con menos de una hora de entrenamiento en una T4.
+El modelo resuelve el problema de disponer de síntesis de voz malaya sin infraestructura pesada: un único archivo ONNX, una sola voz y un front-end fonético basado en reglas que convierte texto malayo en fonemas dentro del vocabulario de 178 símbolos de Kokoro-82M. Es la variante masculina del modelo femenino Kecil-TTS Yati v0.2, con el mismo tamaño, código y front-end. La salida es audio mono a 24 kHz.
 
-Es una primera release con calidad limitada: el propio autor advierte que comete mas errores de palabra que el modelo femenino y que solo cubre una voz sintetica sin control de emocion ni estilo.
+Es relevante por su extrema ligereza (menos de 9 MB) y por su enfoque de despliegue en el navegador, pero también por sus limitaciones explícitas: es una primera versión con una tasa de error de caracteres (CER) mediana del 5,7 % en frases no vistas, y el propio autor advierte de que comete más errores que el modelo femenino. La licencia es Apache-2.0, aunque algunos componentes léxicos derivados de Wiktionary son CC BY-SA 4.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Paradee-8M (red neuronal ligera de síntesis de voz; detalles internos no disponibles) |
+| Arquitectura | Red neuronal TTS de 8M parámetros (receta de Paradee-8M-v1.3), exportada a ONNX (opset 17) |
 | Parametros totales | 7,9 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS; procesa frases cortas, texto largo dividido por frases) |
-| Tipos de cuantizacion | int8 (pesos del archivo ONNX publicado) |
-| Idiomas soportados | Bahasa Melayu (Malasia), con palabras inglesas comunes en el habla malasia |
-| Licencia | Apache-2.0 (el lexico `lexicon_e.json` es CC BY-SA 4.0) |
-| Formato de pesos | ONNX (opset 17), `onnx/model_quantized.onnx`; front end transformers.js |
-
-Otros datos: salida de audio mono a 24 kHz; tamanio del archivo 8,46 MB; entradas `input_ids` (int64 `[1,T]`) y `speed` (float32 `[1]`); vocabulario de fonemas de 178 simbolos (el de Kokoro-82M).
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de TTS; el texto largo se divide en frases) |
+| Tipos de cuantizacion | Pesos int8 (archivo `onnx/model_quantized.onnx`, 8,46 MB) |
+| Idiomas soportados | Bahasa Melayu (Malasia), con palabras inglesas comunes en el habla malaya |
+| Licencia | Apache-2.0 (léxicos derivados de Wiktionary: CC BY-SA 4.0) |
+| Formato de pesos | ONNX (transformers.js / onnxruntime); paquete Python `kecil_tts` |
+| Frecuencia de salida | 24 kHz mono |
+| Entradas | `input_ids` (int64 `[1,T]`) y `speed` (float32 `[1]`) |
+| Vocabulario fonético | 178 símbolos (el de Kokoro-82M) |
+| Modelo base | sahilmahendrakar/Paradee-8M-v1.3 |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza la arquitectura de 8M parametros y la receta de entrenamiento de Paradee-8M, arrancando desde su fila de voz masculina estadounidense. El front end es una conversion basada en reglas que escribe el malayo como fonemas dentro del vocabulario de 178 simbolos de Kokoro-82M; este front end esta implementado en `suaradee/` (Python) y portado linea a linea a `js/` para transformers.js. Los pesos se exportaron a ONNX (opset 17) con pesos int8 y se prepararon para ser seguros en WebGPU.
+El modelo sigue la arquitectura y la receta de entrenamiento de Paradee-8M-v1.3, partiendo de su fila de voz masculina estadounidense. El proceso de construcción consta de cuatro pasos: primero, un front-end malayo basado en reglas (`kecil_tts/`, portado línea por línea a `js/`) convierte el texto malayo en fonemas dentro del vocabulario de 178 símbolos de Kokoro-82M; segundo, unas 750 frases malayas se convirtieron en audio con Chatterbox Multilingual y se transformaron mediante conversión de voz a la voz masculina usando una referencia leída por Kokoro `am_michael`, recortando el audio posterior a la última palabra alineada; tercero, se entrenó la arquitectura de 8M parámetros con la receta de Paradee-8M durante menos de una hora en una única GPU T4; cuarto, los pesos se exportaron a ONNX (opset 17) con pesos int8 y se hicieron compatibles con WebGPU.
 
-Los datos de entrenamiento son aproximadamente 49 minutos de habla sintetica en malayo: unas 750 frases malayas convertidas a voz con Chatterbox Multilingual y sometidas a conversion de voz en dos pasos (primero a voz femenina, luego a voz masculina) usando una referencia leida por Kokoro `am_michael`. El audio posterior a la ultima palabra alineada se recorta. El entrenamiento completo requirio menos de una hora en una unica GPU T4. No se documenta uso de RLHF ni DPO; la calidad se midio objetivamente con CER de Whisper large-v3.
+El conjunto de entrenamiento es pequeño: aproximadamente 49 minutos de voz malaya sintética, generada por Chatterbox Multilingual y sometida a conversión de voz dos veces (primero a voz femenina y luego a masculina). No se documenta el uso de RLHF ni DPO. La innovación principal no es arquitectónica sino de despliegue: un modelo de TTS de menos de 9 MB que corre en el navegador y admite streaming tanto en Python como en JavaScript.
 
 ## Capacidades
 
-- Síntesis de voz en bahasa melayu (Malasia) con voz masculina unica.
-- Generacion de audio mono a 24 kHz a partir de texto.
-- Parametro de control de velocidad de habla (`speed`).
-- Manejo de palabras inglesas comunes en el habla malasia (code-switching basico).
-- Procesamiento de numeros y frases interrogativas (con CER bajo en numeros: 1,1% mediana).
-- Division automatica de texto largo por finales de frase en los front ends Python y JS.
-- Soporte de streaming en los scripts `stream_python.py` y `stream_node.mjs`.
-- Ejecucion en navegador via transformers.js (WebGPU o WASM) y en Python sobre CPU.
-- No dispone de control de emocion, estilo ni multiples voces.
+- Síntesis de voz en bahasa melayu (Malasia) con una única voz masculina sintética.
+- Procesamiento de palabras inglesas comunes en el habla malaya (codeswitching limitado).
+- Conversión de texto a fonemas mediante un front-end malayo basado en reglas, portado a Python y JavaScript.
+- Salida de audio mono a 24 kHz.
+- Control de velocidad mediante la entrada `speed` (float32).
+- Ejecución en navegador con transformers.js (WebGPU o WASM) y en Python con onnxruntime.
+- Soporte de streaming en las interfaces Python (`stream_python.py`) y Node (`stream_node.mjs`).
+- División automática de texto largo en frases.
+- No dispone de control de emoción ni de estilo, ni de soporte de tool calling, agentes o visión.
 
 ## Casos de uso
 
-- Lectura de texto en aplicaciones web sin backend: al ejecutarse en una pestana via transformers.js con WebGPU o WASM, permite aniadir locucion en malayo a una web o PWA sin servidor de inferencia ni coste de GPU.
-- Asistentes de voz embebidos en dispositivos de bajos recursos: con 8,46 MB y ejecucion en un solo hilo de CPU, puede integrarse en sistemas con RAM y potencia limitadas para respuestas habladas cortas.
-- Accesibilidad y lectores de pantalla en malayo: sintesis local de frases para conversion de texto a voz en interfaces, con velocidad ajustable mediante el parametro `speed`.
-- Prototipado rapido de productos de voz para el mercado malasio: permite validar flujos conversacionales y demos de TTS en bahasa melayu con licencia Apache-2.0 antes de invertir en un modelo mayor.
-- Generacion de avisos y mensajes breves en aplicaciones de movilidad o comercio: frases cortas como confirmaciones, numeros de pedido y preguntas, donde el modelo muestra CER mediana baja en numeros (1,1%) y preguntas (0,0%).
-- Investigacion sobre TTS de bajo coste en idiomas de recursos medios: sirve como referencia reproducible de adaptacion de un modelo de 8M a un idioma nuevo con menos de una hora de entrenamiento en una T4.
-- Pruebas de pipelines de audio con code-switching malayo-ingles: cubre palabras inglesas habituales en el habla malasia, util para evaluar sistemas de reconocimiento y sintesis mixtos.
+- Lectura de contenido web en malayo: integración en el navegador mediante transformers.js y WebGPU para leer artículos o interfaces en bahasa melayu sin enviar texto a un servidor, gracias a que el modelo pesa menos de 9 MB.
+- Asistentes de voz embebidos en aplicaciones móviles o de escritorio: el modelo cabe en un solo hilo de CPU, lo que permite síntesis local en dispositivos sin GPU dedicada.
+- Accesibilidad para personas con discapacidad visual: lectura de texto malayo en pantalla con una voz masculina, ejecutándose íntegramente en el cliente.
+- Avisos y anuncios cortos en malayo: frases breves de atención al cliente o mensajes de sistema, donde el modelo rinde mejor (CER mediano del 1,1 % en la categoría de números y 0,0 % en preguntas).
+- Prototipado rápido de productos de voz para el mercado malasio: el paquete Python `kecil_tts` y los ejemplos de streaming permiten validar una idea en minutos sin infraestructura de GPU.
+- Generación de audio para pruebas automatizadas: al ser determinista y ligero, sirve para generar locuciones de prueba en pipelines de CI sin coste de API.
+- Demos educativas de TTS en el navegador: ejemplo de modelo ONNX cuantizado a int8 ejecutado con WebGPU, útil para enseñar despliegue de modelos en el cliente.
 
 ## Benchmarks y rendimiento
 
-Calidad medida reproduciendo el habla del modelo a Whisper large-v3 y comparando con el texto (character error rate, CER; menor es mejor).
+La calidad se midió reproduciendo el habla del modelo a Whisper large-v3 y comparando con el texto (tasa de error de caracteres, CER; menor es mejor). No es un benchmark estándar de TTS, sino una evaluación interna del autor.
 
-| Conjunto | n | CER mediana | CER media truncada | Proporcion <= 8% |
+| Conjunto | n | CER mediana | CER media acotada | Proporción ≤ 8 % |
 |---|---|---|---|---|
-| Frases de test no vistas (cada 5 fila del set de 200, seis categorias) | 40 | 5,7% | 9,3% | 55% |
-| Frases reservadas del set de entrenamiento | 60 | 10,0% | 15,6% | 38% |
+| Frases de test no vistas (cada 5.ª fila del test de 200 frases) | 40 | 5,7 % | 9,3 % | 55 % |
+| Frases reservadas del conjunto de entrenamiento | 60 | 10,0 % | 15,6 % | 38 % |
 
-Por categoria (frases de test):
+Desglose por categoría en frases de test:
 
-| Categoria | n | CER mediana |
+| Categoría | n | CER mediana |
 |---|---|---|
-| codeswitch | 4 | 6,9% |
-| conversational | 12 | 11,9% |
-| general | 14 | 10,0% |
-| numbers | 6 | 1,1% |
-| question | 2 | 0,0% |
-| short | 2 | 11,9% |
+| Codeswitch | 4 | 6,9 % |
+| Conversacional | 12 | 11,9 % |
+| General | 14 | 10,0 % |
+| Números | 6 | 1,1 % |
+| Preguntas | 2 | 0,0 % |
+| Frases cortas | 2 | 11,9 % |
 
-Referencia: el habla con la que aprendio el modelo puntua 4,3% de CER mediana en los clips reservados.
+Como referencia, el habla con la que se entrenó el modelo obtiene un 4,3 % de CER mediana en los clips reservados. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que no aplican a un modelo de TTS.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: practicamente nula; el archivo de pesos int8 ocupa 8,46 MB y puede ejecutarse en CPU.
-- GPU recomendadas: innecesarias; funciona en un solo hilo de CPU. En navegador, WebGPU acelera la inferencia y WASM sirve como alternativa.
-- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, etc.) y tambien en entornos sin GPU.
-- Opciones de despliegue: ONNX Runtime en Python (paquete `suaradee`, instalable via wheel), transformers.js en navegador (WebGPU o WASM), scripts de streaming en Python (`stream_python.py`) y Node (`stream_node.mjs`).
-- Latencia y throughput: no disponibles en la informacion proporcionada; el autor solo indica que se ejecuta en una pestana de navegador o en un hilo de CPU.
+- VRAM estimada para inferencia: prácticamente despreciable; el archivo ONNX int8 ocupa 8,46 MB y la inferencia cabe en CPU.
+- GPU recomendadas: cualquier GPU integrada o dedicada; en navegador se recomienda WebGPU. El entrenamiento se realizó en una única T4 en menos de una hora.
+- Cabe en cualquier GPU de consumo (RTX 4090, RTX 3060, etc.) y también en CPU de un solo hilo.
+- Opciones de despliegue: onnxruntime en Python (paquete `kecil_tts`), transformers.js en navegador (WebGPU o WASM), Node.js mediante los ejemplos de streaming.
+- Latencia y throughput: no se han publicado cifras concretas de latencia o throughput en la información disponible; el autor indica que se ejecuta en un solo hilo de CPU y en una pestaña del navegador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Suaradee Michael v0.1 | 7,9 M | texto corto (division por frases) | ms (con ingles) | Apache-2.0 | ONNX int8 | Voz masculina; CER mediana 5,7% en test no visto |
-| Suaradee v0.2 (Suarify) | mismo tamano (segun el autor) | texto corto | ms | no disponible en esta ficha | no disponible | Voz femenina; el autor indica que es mas precisa que la masculina |
-| Paradee-8M (Sahil Mahendrakar) | 8 M | texto corto | en (voz masculina US) | no disponible en esta ficha | no disponible | Modelo base de arquitectura y receta; punto de partida del entrenamiento |
-| Kokoro-82M (hexgrad) | 82 M | texto corto | varios (incluye en) | no disponible en esta ficha | no disponible | Origen del vocabulario de 178 fonemas y de la referencia de voz `am_michael` |
+| Modelo | Parámetros | Contexto / alcance | Idioma | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Suaradee Michael v0.1 | 7,9 M | TTS, frases cortas | Malayo | Apache-2.0 | Hugging Face, ONNX |
+| Kecil-TTS Yati v0.2 (modelo hermano femenino) | 8 M aprox. | TTS, frases cortas | Malayo | Apache-2.0 | Hugging Face |
+| Paradee-8M-v1.3 (modelo base) | 8 M aprox. | TTS | Inglés (voz masculina EE. UU.) | No disponible en la información | Hugging Face |
+| Kokoro-82M | 82 M | TTS multilingüe | Varios | No disponible en la información | Hugging Face |
+
+El modelo hermano femenino Kecil-TTS Yati v0.2 comparte tamaño, código y front-end malayo, y según el autor es más preciso. Paradee-8M-v1.3 aporta la arquitectura y la receta de entrenamiento, pero está orientado a inglés. Kokoro-82M aporta el vocabulario fonético de 178 símbolos y la voz de referencia `am_michael`, pero es un modelo mucho mayor.
 
 ## Limitaciones y advertencias
 
-- Tasa de error: 45% de las frases de test superaron 8% de CER (una palabra erronea o ausente o mas); nombres, numeros, palabras inglesas y frases largas son los puntos debiles. El modelo femenino v0.2 es mas preciso.
-- Una unica voz masculina sintetica, sin control de emocion ni estilo; algunas frases suenan ligeramente con acento estadounidense.
-- Entrenado con un conjunto pequeno: unos 49 minutos de habla malaya sintetica generada por Chatterbox Multilingual y convertida dos veces (a femenina y luego a masculina), no habla humana nativa.
-- Disenado para frases cortas; el texto largo se divide por finales de frase en los front ends.
-- Es habla sintetica: el autor pide declararlo explicitamente cuando se use.
-- Licencia: codigo y pesos Apache-2.0; `suaradee/lexicon_e.json` y `js/g2p/lexicon_e.json` derivan de datos de Wiktionary y son CC BY-SA 4.0, lo que impone condiciones de atribucion y comparticion para esos ficheros.
-- Riesgo de alucinacion en TTS: no aplica como en modelos de texto, pero si existe riesgo de pronunciacion incorrecta de nombres, numeros y terminos extranjeros.
-- Sesgos conocidos: no documentados en la informacion disponible; la voz procede de una referencia sintetica estadounidense, lo que puede introducir desviaciones de acento.
-- Caveat de produccion: el paquete Python `suaradee` comparte nombre de importacion con el modelo femenino; el autor recomienda instalarlo en un entorno virtual propio.
+- Tasa de error: el 45 % de las frases de test superaron el 8 % de CER (una palabra errónea o ausente o más); los nombres, números, palabras inglesas y frases largas son los puntos débiles.
+- El modelo femenino v0.2 es más preciso según el autor.
+- Una única voz masculina sintética, sin control de emoción ni de estilo; algunas frases suenan con acento ligeramente estadounidense.
+- Entrenado con un conjunto pequeño: unos 49 minutos de voz malaya sintética generada por Chatterbox Multilingual y convertida dos veces.
+- Diseñado para frases cortas; el texto largo se divide en frases y los front-ends Python y JS admiten streaming.
+- Es habla sintética: el autor pide indicarlo explícitamente cuando se use.
+- Licencia Apache-2.0 para código y pesos, pero los archivos `kecil_tts/lexicon_e.json` y `js/g2p/lexicon_e.json` derivan de datos de Wiktionary y son CC BY-SA 4.0, lo que impone obligaciones de atribución y compartir igual para esos componentes.
+- Riesgo de alucinación no aplica en el sentido habitual, pero sí de pronunciación incorrecta o palabras omitidas en textos fuera de dominio.
+- No soporta tool calling, agentes, visión ni audio de entrada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Suarify/suaradee-michael-v0.1
-- Modelo femenino Suaradee v0.2: https://huggingface.co/Suarify/suaradee-v0.2
+- Modelo hermano femenino Kecil-TTS Yati v0.2: https://huggingface.co/Suarify/kecil-tts-yati-v0.2
 - Modelo base Paradee-8M-v1.3: https://huggingface.co/sahilmahendrakar/Paradee-8M-v1.3
-- Wheel Python: https://huggingface.co/Suarify/suaradee-michael-v0.1/resolve/main/dist/suaradee_michael-0.1.0-py3-none-any.whl
 - Kokoro-82M (hexgrad): https://huggingface.co/hexgrad/Kokoro-82M
-- Chatterbox Multilingual (Resemble AI): https://huggingface.co/ResembleAI/chatterbox
-- Repositorio transformers.js: https://github.com/huggingface/transformers.js
+- Chatterbox Multilingual (Resemble AI): no disponible en la información proporcionada
+- Paquete Python `kecil_tts` (wheel): https://huggingface.co/Suarify/kecil-tts-michael-v0.1/resolve/main/dist/kecil_tts_8m-0.3.0-py3-none-any.whl

@@ -2,39 +2,51 @@
 
 ## Resumen
 
-TinyLlama-3MPER0RR-obliterated-GGUF es una cuantización en formato GGUF del modelo TinyLlama-3MPER0RR-obliterated, creada por mradermacher. El modelo base es una variante de TinyLlama, un transformer decoder-only de 1.100 millones de parámetros entrenado originalmente sobre 3 billones de tokens, al que se ha aplicado una técnica de "abliteration" (eliminación de capas o pesos) para reducir restricciones de seguridad y alineación. Esta versión cuantizada permite ejecutar el modelo en entornos con recursos limitados, como CPU o GPUs de gama baja, manteniendo un tamaño de archivo reducido (desde 0,5 GB en Q2_K hasta 2,3 GB en f16). La licencia MIT facilita su uso comercial y de investigación, aunque solo está disponible en inglés.
+TinyLlama-3MPER0RR-obliterated-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo 3MPER0RR/TinyLlama-3MPER0RR-abliterated, publicada por el usuario mradermacher, conocido en el ecosistema por generar versiones cuantizadas de modelos abiertos para su uso con llama.cpp y derivados. No se trata de un modelo entrenado desde cero, sino de una conversion a GGUF del checkpoint original, que a su vez deriva de la familia TinyLlama de 1.100 millones de parametros.
 
-La relevancia de este modelo radica en su tamaño compacto y su naturaleza "obliterated", que lo hace atractivo para desarrolladores que buscan un modelo de lenguaje pequeño, rápido y sin filtros de contenido, ideal para prototipos y aplicaciones edge. Sin embargo, la información pública sobre el proceso de entrenamiento del modelo base es escasa, y no se han publicado benchmarks ni especificaciones detalladas de contexto o capacidades más allá de las heredadas de TinyLlama.
+El modelo base emplea una arquitectura transformer decoder-only de tipo Llama, con 1.100.048.384 parametros totales, y ha sido sometido a una tecnica de "abliteration", un procedimiento de edicion de pesos orientado a eliminar el comportamiento de rechazo aprendido durante el alineamiento. El resultado es un modelo conversacional en ingles que responde sin las restricciones tipicas de seguridad de los modelos alineados convencionalmente.
+
+Su relevancia practica es limitada pero concreta: ofrece un checkpoint de ~1,1 B de parametros en cuantizaciones que van desde 0,5 GB (Q2_K) hasta 2,3 GB (f16), lo que permite ejecutarlo en hardware muy modesto, incluidos equipos sin GPU dedicada. Esta pensado para experimentacion, prototipado rapido y entornos de investigacion sobre comportamiento de modelos, no para despliegues de produccion con requisitos de calidad o seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (basado en TinyLlama) |
-| Parametros totales | 1.100.048.384 (1,1 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | en (ingles) |
-| Licencia | MIT |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer decoder-only (familia Llama, segun el linaje TinyLlama) |
+| Parametros totales | 1.100.048.384 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en transformers/safetensors |
+| Tamano del repositorio | 9,8 GB (incluye todas las variantes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base TinyLlama-3MPER0RR-obliterated es una modificación de TinyLlama, un transformer decoder-only de 1,1 B parámetros con arquitectura similar a Llama 2. El proyecto TinyLlama original se preentrenó sobre 3 billones de tokens, pero no se dispone de información sobre el dataset o el proceso de entrenamiento específico de la versión "obliterated". El término "obliterated" sugiere que se aplicó una técnica de ablación (abliteration) para eliminar capas o pesos relacionados con la alineación de seguridad, lo que puede alterar el comportamiento del modelo. La cuantización realizada por mradermacher es estática, es decir, no utiliza matrices de importancia (imatrix) ni pesos ponderados, según se indica en la model card. No hay datos sobre el número de tokens de entrenamiento, composición del dataset o uso de RLHF/DPO en esta variante.
+La informacion disponible no detalla la arquitectura interna mas alla de su adscripcion a la familia TinyLlama, un transformer decoder-only con atencion causal estandar, normalizacion RMSNorm y activacion SwiGLU, propio del diseno Llama. El modelo base declarado es 3MPER0RR/TinyLlama-3MPER0RR-abliterated, que a su vez parte de un TinyLlama de 1,1 B de parametros. No se especifican en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF o DPO.
+
+La innovacion tecnica relevante es la "abliteration", aplicada en el checkpoint del que deriva esta cuantizacion: una modificacion de pesos que busca suprimir la direccion de activacion asociada al rechazo de peticiones, de forma que el modelo deja de activar respuestas de negativa ante ciertas solicitudes. Esta cuantizacion, por su parte, solo aplica conversion a GGUF con cuantizaciones estaticas (el autor indica que no hay versiones imatrix o ponderadas disponibles en el momento de la publicacion). No se documentan tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-No se ha documentado de forma explícita un listado de capacidades para este modelo. Al ser una variante de TinyLlama, se espera que pueda realizar tareas básicas de generación de texto, completado y conversación, pero no hay confirmación oficial. Las etiquetas de Hugging Face indican "conversational", lo que sugiere su uso en diálogos. No se mencionan capacidades avanzadas como tool calling, razonamiento multi-paso, visión o audio. La ausencia de filtros de seguridad (por la ablación) podría permitir una generación más libre, pero también conlleva riesgos.
+- Generacion de texto conversacional en ingles, con formato de chat multi-turno.
+- Razonamiento basico y respuesta a instrucciones, acotado por el tamano de 1,1 B de parametros.
+- Generacion de codigo sencillo y tareas de completado, sin garantias de correccion en problemas complejos.
+- Operaciones aritmeticas simples y razonamiento de un solo paso; el razonamiento multi-paso es debil a esta escala.
+- Respuestas sin rechazo ante peticiones que un modelo alineado convencionalmente declinaria, como consecuencia directa de la abliteration.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito con etiquetas think.
+- Capacidad multilingue practicamente inexistente: el modelo esta etiquetado unicamente como ingles.
 
 ## Casos de uso
 
-- Ejecución en dispositivos edge: gracias a su tamaño reducido (por ejemplo, 0,8 GB en Q4_K_M) y formato GGUF, puede desplegarse en Raspberry Pi, móviles o sistemas embebidos para generación de texto local sin conexión.
-- Prototipado rápido de chatbots: al ser un modelo pequeño y con licencia MIT, es adecuado para crear asistentes conversacionales básicos en entornos de desarrollo o pruebas de concepto.
-- Clasificación y análisis de texto: puede utilizarse para tareas de clasificación de sentimiento, extracción de entidades o resumen en aplicaciones donde no se requiera alta precisión.
-- Generación de código simple: aunque no está documentado, por su naturaleza de modelo de lenguaje, podría emplearse para autocompletar fragmentos de código en entornos con pocos recursos.
-- Asistente de escritura: para sugerencias de texto o reescritura en aplicaciones de productividad, aprovechando su velocidad de inferencia en CPU.
-- Educación e investigación: como modelo de referencia para estudiar los efectos de la ablación en modelos pequeños, o para experimentos de fine-tuning con recursos limitados.
+- Experimentacion con abliteration: comparar el comportamiento del modelo abliterado frente a su version alineada en tareas controladas, para estudiar como se distribuye la direccion de rechazo en el espacio de pesos de un modelo pequeno.
+- Prototipado de interfaces conversacionales: gracias a sus 0,5-1,3 GB en cuantizaciones Q2-Q8, permite levantar un chatbot funcional en local en minutos para validar flujos de UI antes de invertir en un modelo mayor.
+- Inferencia en hardware sin GPU: la variante Q4_K_M (0,8 GB) corre en CPU en portatiles modestos y en placas tipo Raspberry Pi con suficiente RAM, util para demos desconectadas o entornos con recursos restringidos.
+- Generacion de texto creativo sin filtros: para proyectos de escritura que requieren respuestas sin negativas del modelo, con la advertencia de que la calidad literaria de un 1,1 B es limitada.
+- Educacion e investigacion sobre seguridad de modelos: analisis de como la edicion de pesos afecta a la tasa de rechazo, util en cursos o trabajos sobre alineamiento y mecanismos de seguridad.
+- Pruebas de pipelines de cuantizacion: validar el comportamiento de distintas cuantizaciones GGUF (Q2_K frente a Q8_0) sobre un modelo pequeno antes de aplicarlas a checkpoints de mayor tamano.
+- Benchmarking de infraestructura de inferencia: medir latencia y throughput de llama.cpp u otros runtimes con un modelo de 1,1 B como carga ligera y reproducible.
 
 ## Benchmarks y rendimiento
 
@@ -42,28 +54,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: para las cuantizaciones más pequeñas (Q2_K, 0,5 GB) se necesita menos de 1 GB de memoria; para Q4_K_M (0,8 GB) alrededor de 1 GB; para f16 (2,3 GB) se requieren al menos 3 GB de RAM/VRAM.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (por ejemplo, NVIDIA GTX 1050 Ti, RTX 2050) puede ejecutar las cuantizaciones Q4 y superiores. Para f16 se recomienda una GPU con 4 GB o más.
-- Compatibilidad con CPU: el formato GGUF permite ejecución en CPU mediante llama.cpp, con un consumo de RAM proporcional al tamaño del archivo.
-- Opciones de despliegue: llama.cpp, Ollama, llama-cpp-python, o cualquier runtime compatible con GGUF (por ejemplo, LM Studio, KoboldCpp).
-- Latencia y throughput: no se dispone de datos medidos; en CPU, un modelo de 1,1 B en Q4 puede generar decenas de tokens por segundo en hardware moderno, pero no hay cifras oficiales.
+- VRAM estimada para inferencia: aproximadamente 0,5 GB en Q2_K, 0,8 GB en Q4_K_M, 1,3 GB en Q8_0 y 2,3 GB en f16, mas el overhead de contexto y del runtime.
+- GPU recomendadas: cualquier GPU consumer con 2-4 GB de VRAM es suficiente; una RTX 3060, RTX 4060 o superior ofrece margen amplio y permite contextos largos. En GPU de datacenter (A100, H100) el modelo esta sobredimensionado y solo tiene sentido en escenarios de pruebas por lotes masivos.
+- Cabe en GPU consumer: si, en practicamente todas las GPU dedicadas de los ultimos diez anos, e incluso en iGPU con memoria compartida.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y servidores compatibles con GGUF. El tag `endpoints_compatible` sugiere compatibilidad con endpoints de inferencia tipo TGI o similares. Tambien puede cargarse en transformers el modelo base en safetensors.
+- Latencia y throughput: no disponibles en la informacion proporcionada. A 1,1 B de parametros se espera una latencia por token muy baja en GPU y aceptable en CPU, pero no se aportan cifras verificadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para una comparativa detallada. El modelo más cercano es TinyLlama original (1,1 B, contexto 2048, licencia MIT), pero no se han publicado comparaciones de rendimiento. Otros modelos pequeños como Phi-2 (2,7 B) o Qwen-1.5B podrían ser alternativas, pero no hay datos de este modelo frente a ellos. Se recomienda consultar benchmarks independientes antes de elegir.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| TinyLlama-3MPER0RR-obliterated (esta ficha) | 1,1 B | no disponible | Apache 2.0 | GGUF en HF | Abliterado, solo ingles |
+| TinyLlama-1.1B-Chat | 1,1 B | 2.048 tokens (segun model card original) | Apache 2.0 | safetensors, GGUF de terceros | Alineado, sin abliteration |
+| Qwen2.5-1.5B-Instruct | 1,5 B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Multilingue, mejor rendimiento general |
+| Llama-3.2-1B-Instruct | 1,2 B | 128.000 tokens | Llama 3.2 Community License | safetensors, GGUF | Contexto muy superior, licencia restrictiva |
+
+La comparativa se limita a parametros, contexto, licencia y disponibilidad; no se dispone de datos de rendimiento de este modelo para comparar metricas. Frente a TinyLlama-1.1B-Chat, la diferencia principal es la abliteration y la ausencia de alineamiento de seguridad. Frente a Qwen2.5-1.5B-Instruct o Llama-3.2-1B-Instruct, este modelo queda por detras en contexto y, previsiblemente, en calidad general, aunque no se aportan cifras que lo confirmen.
 
 ## Limitaciones y advertencias
 
-- Al ser una versión "obliterated", es probable que carezca de filtros de seguridad y alineación, lo que puede generar contenido ofensivo, sesgado o inapropiado. No es apto para aplicaciones donde se requiera moderación de contenido.
-- El modelo solo está entrenado en inglés, por lo que su rendimiento en otros idiomas es limitado o nulo.
-- Al ser un modelo de 1,1 B, tiene una capacidad limitada para razonamiento complejo, matemáticas avanzadas o generación de código extenso; puede producir alucinaciones o respuestas incoherentes.
-- No se ha especificado la longitud de contexto; si hereda la de TinyLlama (2048 tokens), las conversaciones largas o documentos extensos pueden truncarse.
-- La cuantización estática (sin imatrix) puede degradar la calidad en comparación con cuantizaciones ponderadas, especialmente en los niveles más bajos (Q2_K, Q3_K).
-- No hay información sobre el proceso de entrenamiento del modelo base, por lo que se desconocen posibles sesgos en los datos.
+- La abliteration elimina los mecanismos de rechazo: el modelo puede generar contenido danino, ilegal o eticamente problematico sin filtro. No debe exponerse a usuarios finales sin una capa de moderacion externa.
+- Riesgo elevado de alucinacion: con 1,1 B de parametros, la fidelidad factual es baja y las respuestas pueden ser plausibles pero incorrectas.
+- Capacidad de razonamiento limitada: no es adecuado para matematicas complejas, codigo de produccion ni tareas de agentes multi-paso.
+- Solo ingles: no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
+- Longitud de contexto no documentada en la informacion disponible; conviene verificar el valor en la configuracion del modelo base antes de disenar aplicaciones con contexto largo.
+- Licencia Apache 2.0 permisiva para uso comercial, pero el uso comercial de un modelo abliterado conlleva responsabilidad legal y reputacional sobre el contenido generado; la licencia no exime de cumplir la normativa aplicable.
+- Cuantizaciones estaticas unicamente: no hay versiones imatrix o ponderadas, lo que puede penalizar la calidad en las variantes de 2 y 3 bits.
+- Modelo de nicho con 172 descargas y 0 likes en el momento de la consulta: no hay validacion comunitaria extensa ni garantias de mantenimiento.
+- El repositorio ocupa 9,8 GB por incluir todas las variantes; conviene descargar solo el archivo GGUF necesario.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/mradermacher/TinyLlama-3MPER0RR-obliterated-GGUF)
-- [Modelo base (3MPER0RR/TinyLlama-3MPER0RR-obliterated)](https://huggingface.co/3MPER0RR/TinyLlama-3MPER0RR-obliterated)
-- [Repositorio del proyecto TinyLlama](https://github.com/jzhang38/TinyLlama)
-- [Otros modelos cuantizados de mradermacher](https://huggingface.co/mradermacher)
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/TinyLlama-3MPER0RR-obliterated-GGUF
+- Modelo base: https://huggingface.co/3MPER0RR/TinyLlama-3MPER0RR-abliterated
+- Pagina de descargas del autor: https://hf.tst.eu/model#TinyLlama-3MPER0RR-obliterated-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Grafico comparativo de perplejidad por cuantizacion: https://www.nethype.de/huggingface_embed/quantpplgraph.png

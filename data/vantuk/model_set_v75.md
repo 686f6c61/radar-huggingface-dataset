@@ -2,80 +2,91 @@
 
 ## Resumen
 
-`Vantuk/model_set_v75` es un conjunto de modelos empaquetados para construir un pipeline completo de traducción de voz a voz (speech-to-speech) que se ejecuta íntegramente en un dispositivo móvil, sin depender de la nube. Lo publica el usuario Vantuk bajo licencia Apache 2.0 y está orientado a hardware Qualcomm Snapdragon 8650 (SM8650), aprovechando la NPU Hexagon a través del backend QNN HTP v75. El paquete incluye detección de idioma hablado, reconocimiento automático del habla en vietnamita, inglés y coreano, un modelo de traducción en formato GGUF y varios modelos de síntesis de voz basados en Piper.
+Vantuk/model_set_v75 es un conjunto de modelos empaquetado para traduccion de voz a voz (speech-to-speech) en dispositivo, disenado especificamente para el SoC Qualcomm Snapdragon 8 Elite (SM8650) con aceleracion NPU mediante QNN HTP v75. No se trata de un unico modelo de lenguaje, sino de un pipeline completo de 388 ficheros (1,877 GB) que encadena deteccion de idioma hablado, reconocimiento automatico del habla, comprobacion de disponibilidad de fuente, traduccion automatica y sintesis de voz. Lo publica el usuario Vantuk bajo licencia Apache 2.0.
 
-El componente central de traducción es `Hy-MT2-1.8B-Q4_0-enviko32k`, un modelo de 1.601.173.504 parámetros (según los safetensors del repo) cuantizado a Q4_0 y ejecutado con `llama.cpp` sobre CPU Arm con extensiones KleidiAI (`+dotprod+i8mm`). El resto de etapas son modelos más pequeños especializados: ECAPA para identificación de idioma, Gipformer y SenseVoice para ASR, y Piper para TTS, todos ellos en formatos ONNX/GGUF optimizados para inferencia local.
+El componente central de traduccion es un modelo de lenguaje de 1.601.173.504 parametros (segun los safetensors del repo) cuantizado a Q4_0 y empaquetado en GGUF con un contexto de 32k, identificado en la model card como "Tier 2A Hy-MT2-1.8B-Q4_0-enviko32k". El resto de etapas se apoyan en modelos especializados: ECAPA para LID en NPU, Gipformer INT8 para ASR de vietnamita, SenseVoice INT8 para ASR de ingles y coreano, y voces Piper para TTS en coreano, vietnamita e ingles.
 
-La relevancia de este paquete es su enfoque en despliegue real en dispositivo: combina NPU, CPU y formatos ligeros para ofrecer un pipeline multietapa funcional en un teléfono de gama alta, algo poco habitual en un único repositorio. La información pública disponible es escasa (0 descargas, 0 likes, sin benchmarks), por lo que muchos detalles técnicos deben marcarse como no disponibles.
+Su relevancia actual radica en que demuestra un pipeline multilingue completo (vietnamita, ingles y coreano) ejecutable en un telefono movil de gama alta sin conexion a la nube, combinando ejecucion en NPU (QNN HTP v75) para las etapas neuronales ligeras y en CPU con `llama.cpp` y extensiones Arm KleidiAI (`+dotprod+i8mm`) para la traduccion. Es un caso practico de despliegue edge con `sherpa-onnx`, `llama.cpp` y `piper-tts`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo de traducción Hy-MT2-1.8B); pipeline con ECAPA-LID, Gipformer, SenseVoice y Piper TTS |
-| Parámetros totales | 1.601.173.504 (modelo de traducción) |
-| Parámetros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Q4_0 (modelo de traducción); INT8 (ASR Gipformer y SenseVoice); formatos ONNX para LID y TTS |
-| Idiomas soportados | Vietnamita, inglés y coreano (ASR y TTS); traducción EN/VI/KO según el nombre del checkpoint |
+| Arquitectura | Pipeline multi-modelo: ECAPA (LID), Gipformer (ASR), SenseVoice (ASR), transformer de traduccion en GGUF, Piper (TTS) |
+| Parametros totales | 1.601.173.504 (modelo de traduccion, segun safetensors) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32k (sufijo `32k` del checkpoint de traduccion) |
+| Tipos de cuantizacion | Q4_0 (traduccion); INT8 (ASR Gipformer y SenseVoice); cuantizacion QNN para NPU (LID, source-readiness, decodificador TTS) |
+| Idiomas soportados | vietnamita, ingles, coreano (ASR y TTS); traduccion entre ellos |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (traducción), ONNX (ASR, LID, TTS), safetensors (repo) |
+| Formato de pesos | GGUF (traduccion), ONNX (ASR, LID, TTS), datos eSpeak-NG |
 
 ## Arquitectura y entrenamiento
 
-El paquete no es un único modelo monolítico, sino un conjunto de etapas encadenadas. La etapa de traducción emplea `Hy-MT2-1.8B`, un transformer de 1.8B parámetros cuantizado a Q4_0 en formato GGUF, pensado para ejecutarse con `llama.cpp` sobre CPU Arm. Las etapas de reconocimiento del habla usan Gipformer (vietnamita) y SenseVoice (inglés y coreano) en INT8 sobre Sherpa-ONNX, mientras que la identificación de idioma hablado se resuelve con un modelo ECAPA-LID ejecutado en la NPU QNN HTP v75. La síntesis de voz se reparte entre Piper (coreano KSS, vietnamita VAIS-1000 e inglés Lessac) con un esquema híbrido que descarga parte del cómputo en la NPU y deja el resto en CPU.
+El repositorio no es un modelo unico sino un conjunto orquestado. La etapa de traduccion emplea un transformer decoder-only de aproximadamente 1,8B parametros (1.601.173.504 reales en safetensors) cuantizado a Q4_0 en GGUF, con contexto de 32k y orientado a traduccion multilingue entre vietnamita, ingles y coreano. Se ejecuta en CPU mediante `llama.cpp` compilado con Arm KleidiAI para kernels `+dotprod+i8mm`, lo que acelera la inferencia INT8 en CPUs ARM modernas.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO en ninguna de las etapas. Tampoco se detallan innovaciones como decodificación especulativa o atención lineal. Lo que sí es explícito es la optimización para hardware: uso de KleidiAI en CPU Arm, backend QNN HTP v75 para NPU y formatos ONNX/GGUF para minimizar el peso en memoria.
+Las etapas de percepcion y sintesis usan arquitecturas especializadas: ECAPA-TDNN para deteccion de idioma hablado, Gipformer (INT8) para ASR de vietnamita, SenseVoice (INT8) para ASR de ingles y coreano, y voces Piper con decodificadores cuantizados para QNN HTP v75. La model card no aporta informacion sobre volumen de tokens de entrenamiento, composicion del dataset, ni si hubo RLHF o DPO. Tampoco se documentan innovaciones como decodificacion especulativa; el enfasis esta en la particion heterogenea NPU/CPU y en el uso de `sherpa-onnx` como runtime de ASR.
 
 ## Capacidades
 
-- Traducción de voz a voz entre vietnamita, inglés y coreano dentro del pipeline descrito.
-- Detección de idioma hablado (spoken LID) mediante ECAPA-LID sobre NPU.
-- Reconocimiento automático del habla en vietnamita (Gipformer INT8), inglés y coreano (SenseVoice INT8), y ASR en streaming para coreano.
-- Evaluación de "source readiness" (preparación de la fuente) sobre NPU QNN HTP v75.
-- Síntesis de voz con Piper para coreano, vietnamita e inglés, con G2P mediante eSpeak-NG para inglés y vietnamita.
-- Ejecución on-device: no requiere conexión a la nube ni GPU dedicada.
-- Compatibilidad declarada con endpoints (tag `endpoints_compatible`), lo que sugiere integración con infraestructura de inferencia estándar.
-- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible en la información proporcionada.
+- Traduccion de voz a voz entre vietnamita, ingles y coreano en un pipeline unico.
+- Deteccion automatica de idioma hablado (spoken LID) en NPU.
+- Reconocimiento automatico del habla con modelos INT8 optimizados para CPU.
+- Comprobacion de disponibilidad de fuente (source readiness) para decidir si el audio es traducible.
+- Sintesis de voz con voces Piper especificas por idioma (coreano KSS, vietnamita VAIS-1000, ingles Lessac).
+- Conversion grafema-fonema para ingles y vietnamita mediante datos eSpeak-NG.
+- Ejecucion completamente en dispositivo, sin dependencia de servicios en la nube.
+- Compatibilidad con endpoints (tag `endpoints_compatible`) para despliegue como servicio.
 
 ## Casos de uso
 
-- Traducción presencial en dispositivos móviles: el pipeline captura voz, detecta el idioma, transcribe, traduce y sintetiza en el mismo dispositivo, útil para viajeros o atención en mostrador sin conectividad.
-- Aplicaciones de accesibilidad para personas con discapacidad auditiva o del habla: la combinación ASR + traducción + TTS permite convertir voz en texto traducido y de vuelta a voz sintética.
-- Asistentes de voz offline en entornos con red restringida: fábricas, hospitales o zonas rurales donde no se puede depender de APIs en la nube.
-- Prototipado de pipelines speech-to-speech en investigación: el repositorio ofrece todas las etapas etiquetadas y con rutas claras, lo que facilita sustituir componentes individuales (por ejemplo, cambiar el modelo de traducción GGUF).
-- Integración en dispositivos Snapdragon 8650: al estar optimizado para QNN HTP v75, encaja en teléfonos y placas de desarrollo con esa plataforma, reduciendo el consumo energético frente a soluciones puramente en CPU.
-- Evaluación comparativa de ASR ligero: los modelos Gipformer y SenseVoice en INT8 permiten medir latencia y precisión en CPU sin infraestructura GPU.
-- Demos de TTS multilingüe con Piper: útil para generar voces sintéticas en coreano, vietnamita e inglés en aplicaciones de lectura o navegación.
+- Traduccion simultanea en conversaciones presenciales: el pipeline captura audio, detecta idioma, transcribe, traduce y sintetiza la respuesta en el idioma del interlocutor, todo en el telefono.
+- Asistentes de viaje sin conectividad: al ejecutarse en dispositivo, funciona en zonas sin red, util para interpretacion vietnamita-ingles-coreano en aeropuertos o estaciones.
+- Atencion al cliente en mostrador multilingue: un dispositivo con SM8650 puede mediar entre cliente y agente sin enviar audio a terceros, reduciendo exposicion de datos.
+- Subtitulado y doblaje en tiempo real de reuniones: la etapa de ASR y traduccion puede alimentar transcripciones traducidas y audio sintetizado para participantes remotos.
+- Aplicaciones de accesibilidad: conversion de voz a voz en otro idioma para usuarios con discapacidad auditiva o del habla, con latencia baja al evitar la nube.
+- Prototipado de pipelines edge para investigacion: el conjunto sirve como referencia reproducible de particion NPU/CPU con QNN, `sherpa-onnx` y `llama.cpp` para evaluar latencias y consumo en hardware movil.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica para el pipeline principal, diseñado para ejecución en dispositivo (NPU + CPU). El modelo de traducción de 1.8B en Q4_0 ocupa aproximadamente 1 GB de pesos, aunque el requisito exacto de memoria no está especificado.
-- GPU recomendadas: no disponibles; el paquete está orientado a Qualcomm QNN HTP v75 (NPU) y CPU Arm, no a GPU discretas.
-- Compatibilidad con GPU de consumo (RTX 4090, etc.): no indicada; el diseño es para móvil y hardware embebido.
-- Opciones de despliegue: `llama.cpp` para el modelo GGUF, Sherpa-ONNX para ASR, QNN HTP v75 para LID y etapas de readiness, y Piper para TTS con eSpeak-NG como G2P.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Hardware objetivo: Qualcomm Snapdragon 8 Elite (SM8650) con NPU QNN HTP v75.
+- VRAM/RAM estimada: el repo ocupa 1,877 GB en disco; en ejecucion el modelo de traduccion Q4_0 de ~1,8B requiere aproximadamente 1-1,5 GB de RAM, mas las etapas ASR/TTS y buffers.
+- GPU recomendadas: no aplica; el diseno es para NPU Qualcomm y CPU ARM. En escritorio podria ejecutarse la etapa de traduccion en CPU o GPU via `llama.cpp`, pero las etapas QNN no son portables.
+- Cabe en consumer GPU: la etapa de traduccion si (una RTX 4090 o incluso GPUs con 4-8 GB); el pipeline completo esta pensado para movil.
+- Opciones de despliegue: `llama.cpp` (traduccion), `sherpa-onnx` (ASR), runtime QNN (NPU), `piper-tts` (sintesis).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (pipeline speech-to-speech on-device empaquetado) con datos verificables de parámetros, contexto o rendimiento.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Vantuk/model_set_v75 | ~1,8B (traduccion) + ASR/TTS | 32k | Pipeline speech-to-speech on-device | Apache 2.0 | Hugging Face |
+| SeamlessM4T (Meta) | ~2,3B | no disponible | Speech-to-speech multilingue | CC-BY-NC (variantes) | Hugging Face |
+| Whisper + NLLB (pipeline) | variable | variable | ASR + traduccion texto | MIT / CC-BY-NC | Hugging Face |
+
+La comparativa es orientativa: el conjunto de Vantuk esta optimizado para un SoC concreto y no publica metricas, mientras que las alternativas son modelos genericos con evaluaciones publicas. No hay datos de rendimiento comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Información pública muy limitada: 0 descargas, 0 likes y sin benchmarks publicados, lo que impide validar la calidad del pipeline.
-- Cobertura lingüística restringida a vietnamita, inglés y coreano; no hay evidencia de soporte para castellano ni otros idiomas.
-- Dependencia de hardware Qualcomm QNN HTP v75 para varias etapas (LID, readiness, parte del TTS); en otros dispositivos habrá que usar fallbacks en CPU, con posible pérdida de rendimiento.
-- Riesgo de alucinación y errores de traducción inherente a un modelo de 1.8B cuantizado a Q4_0; la cuantización agresiva puede degradar la calidad frente al modelo original.
-- El ASR en vietnamita (Gipformer) y el coreano en streaming pueden tener coberturas y precisiones distintas a las de SenseVoice; no se documentan métricas.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las licencias de los componentes de terceros (Piper, eSpeak-NG, SenseVoice, Gipformer) antes de producción.
-- No se especifican sesgos conocidos ni limitaciones de contexto; ante la ausencia de documentación, se recomienda evaluar empíricamente antes de desplegar.
-- El repositorio tiene 388 archivos y 1.877 GB; la gestión de versiones y la integridad de los artefactos ONNX/GGUF deben validarse en el entorno de destino.
+- Solo cubre tres idiomas (vietnamita, ingles, coreano); no es un modelo multilingue general.
+- Dependencia fuerte del hardware Qualcomm SM8650 y QNN HTP v75; las etapas NPU no funcionan en otras plataformas.
+- No se documentan sesgos, datos de entrenamiento ni evaluacion de calidad de traduccion.
+- Riesgo de alucinacion y errores de traduccion inherente a un modelo de ~1,8B cuantizado a Q4_0.
+- La cuantizacion INT8/Q4_0 puede degradar precision en ASR y traduccion frente a versiones de mayor precision.
+- Sin benchmarks publicados, no es posible validar calidad en produccion.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las licencias de los componentes subyacentes (Piper, SenseVoice, Gipformer, ECAPA) antes de redistribuir.
+- El repo incluye 388 ficheros; la gestion de versiones y la integridad de los artefactos QNN requieren verificacion manual.
 
 ## Enlaces
 
-- [Hugging Face: Vantuk/model_set_v75](https://huggingface.co/Vantuk/model_set_v75)
-- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la información proporcionada.
+- Hugging Face: https://huggingface.co/Vantuk/model_set_v75
+- `llama.cpp`: https://github.com/ggerganov/llama.cpp
+- `sherpa-onnx`: https://github.com/k2-fsa/sherpa-onnx
+- `piper-tts`: https://github.com/rhasspy/piper
+- eSpeak-NG: https://github.com/espeak-ng/espeak-ng
+- Qualcomm QNN: https://www.qualcomm.com/developer/software/qualcomm-ai-engine-direct
+- Arm KleidiAI: https://github.com/ARM-software/kleidiai

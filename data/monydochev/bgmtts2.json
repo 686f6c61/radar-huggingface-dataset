@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "monydochev/bgmtts2",
+  "slug": "monydochev-bgmtts2",
+  "author": "monydochev",
+  "url": "https://huggingface.co/monydochev/bgmtts2",
+  "created_at": "2026-12-04T23:36:49.000Z",
+  "updated_at": "2026-12-04T23:41:22.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "onnx",
+  "languages": [
+    "bg"
+  ],
+  "tags": [
+    "onnx",
+    "text-to-speech",
+    "tts",
+    "bulgarian",
+    "glas-bg",
+    "cpu",
+    "bg",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 448066797,
+  "storage_human": "448 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

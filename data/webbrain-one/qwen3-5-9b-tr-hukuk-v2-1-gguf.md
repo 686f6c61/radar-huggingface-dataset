@@ -2,99 +2,105 @@
 
 ## Resumen
 
-Qwen 3.5 9B Türkçe Hukuk v2.1 es un modelo de lenguaje afinado especializado en derecho turco, publicado por el usuario webbrain-one en Hugging Face en formato GGUF. Se basa en Qwen/Qwen3.5-9B (aproximadamente 8.953 millones de parámetros) y está diseñado para ser el modelo jurídico por defecto de la aplicación de escritorio PekBilen, con tareas como resumen de sentencias, preguntas sobre documentos, redacción de escritos de apelación y casación, y notas de procedimiento y riesgo.
+Qwen 3.5 9B Türkçe Hukuk v2.1 es un ajuste fino del modelo base Qwen/Qwen3.5-9B orientado especificamente al dominio juridico turco (hukuk). Lo desarrolla webbrain-one como modelo por defecto de su aplicacion de escritorio PekBilen, una herramienta que asiste en tareas de derecho: resumenes de sentencias, redaccion de demandas, notas de procedimiento y consultas sobre legislacion. El modelo se distribuye unicamente en formato GGUF cuantizado para inferencia local con llama.cpp.
 
-El ajuste se realizó en dos fases: primero un LoRA (r 32, α 64, aplicado a todas las capas lineales del modelo) sobre 6.013 ejemplos generados en el formato de prompt propio de la aplicación, y después una fase DPO con 202 pares de preferencias, donde las respuestas rechazadas eran salidas del propio modelo v2 que no superaban los verificadores de citas (principalmente referencias a tribunales inexistentes en la fuente). Cada respuesta objetivo pasó por controles de calidad automáticos que impiden citar importes, fechas, artículos o tribunales que no estén en el documento fuente.
+La version v2 se entreno mediante LoRA (rango 32, alfa 64, aplicado a todas las capas lineales) sobre 6.013 ejemplos generados en el formato de prompt propio de la aplicacion, con documentos como fuente en contexto. La v2.1 anade una fase de DPO con 202 pares de preferencia para penalizar respuestas con citas de tribunal, importes o articulos no presentes en la fuente. El modelo tiene 8.953.803.264 parametros y una ventana de contexto configurada en 32.768 tokens en los ejemplos de uso.
 
-Su relevancia radica en ser un ejemplo bien documentado de especialización vertical: la model card incluye una evaluación comparativa entre v1, v2 y v2.1 sobre tareas jurídicas reales, con métricas de verificación de citas y benchmarks jurídicos turcos (TRLawBench), lo que permite evaluar el impacto real del fine-tuning y del DPO. El modelo se distribuye en dos cuantizaciones IQ (IQ4_XS e IQ3_M) pensadas para ejecutarse localmente con llama.cpp.
+Su relevancia es acotada pero concreta: demuestra un flujo de trabajo de especializacion vertical (LoRA + DPO + verificadores de atribucion) sobre un modelo denso de ~9B, empaquetado en cuantizaciones IQ4_XS e IQ3_M que caben en GPU de consumo. La licencia es propietaria y privada, lo que limita seriamente su reutilizacion fuera del ecosistema del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (basado en Qwen3.5-9B), 32 capas (sin capa MTP) |
+| Arquitectura | Transformer denso (derivado de Qwen3.5-9B); sin capa MTP en el ajuste |
 | Parametros totales | 8.953.803.264 |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | 32.768 tokens (según el comando de ejemplo con llama.cpp; el máximo nativo del modelo base no está indicado) |
-| Tipos de cuantizacion | IQ4_XS (5,20 GB), IQ3_M (4,42 GB), con importance matrix (imatrix) calculada sobre 400 prompts del formato de la aplicación |
-| Idiomas soportados | Turco (especialización jurídica; capacidades del modelo base no documentadas en la ficha) |
-| Licencia | proprietary-private (licencia personalizada, "other"; distribución no autorizada prohibida) |
-| Formato de pesos | GGUF (no se publican safetensors del modelo afinado; el modelo base es Qwen/Qwen3.5-9B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens (valor usado en el ejemplo de `llama-server`); maximo nativo del modelo base no disponible |
+| Tipos de cuantizacion | IQ4_XS (5,20 GB) e IQ3_M (4,42 GB) |
+| Idiomas soportados | Turco (tr) |
+| Licencia | Propietaria y privada (`proprietary-private`, `license: other`); distribucion no autorizada prohibida |
+| Formato de pesos | GGUF (llama.cpp b11724 o superior); incluye fichero `imatrix_v2.1.dat` |
+| Tamano del repo | 9,6 GB |
+| Metodo de ajuste | LoRA (r 32, alfa 64) + DPO (202 pares de preferencia) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer de Qwen3.5-9B, con 32 capas en los archivos GGUF (la capa MTP no se entrenó y se eliminó, corrigiendo los metadatos en consecuencia; requiere llama.cpp b11724 o superior). El ajuste fino se hizo mediante LoRA con rango 32 y alfa 64 sobre todas las capas lineales del modelo de lenguaje, usando 6.013 ejemplos generados en el formato de instrucción propio de la aplicación PekBilen, donde los documentos jurídicos se incluyen como fuente en el prompt junto con reglas, esqueletos de escritos y pasos de plantilla.
+El modelo parte de Qwen/Qwen3.5-9B, un transformer denso de aproximadamente 9.000 millones de parametros. El ajuste fino se realizo con LoRA de rango 32 y alfa 64 aplicado a todas las capas lineales del modelo de lenguaje, sobre 6.013 ejemplos construidos en el formato de prompt de la aplicacion PekBilen: documentos aportados como fuente en el contexto, reglas de la aplicacion, esqueletos de demandas y plantillas de pasos. Cada respuesta objetivo paso por verificadores de atribucion y de tarea de la propia aplicacion, ademas de controles de calidad adicionales que descartan importes, fechas, articulos y referencias judiciales ausentes en la fuente.
 
-La versión v2.1 añade una fase de DPO sobre 202 pares de preferencias: la respuesta rechazada era una salida del propio modelo v2 que fallaba los verificadores de la aplicación en tareas nuevas (sobre todo citas de tribunales no presentes en la fuente), y la elegida era la respuesta que sí los superaba para el mismo prompt. Este enfoque de "RLAIF interno con verificadores deterministas" es la innovación más destacable: alinea el modelo con criterios verificables de fidelidad a la fuente en lugar de preferencias humanas genéricas. No se ha documentado el número de tokens del corpus ni la composición detallada más allá del dataset público `webbrain-one/hukuk-dataset-v2`.
+La version 2.1 anade una etapa de DPO sobre 202 pares de preferencia. En cada par, la respuesta rechazada es una generacion del propio v2 que no supero los verificadores en tareas nuevas de los documentos de entrenamiento (mayoritariamente citas de tribunal inexistentes), y la respuesta elegida es la que si paso el control para el mismo prompt. La cuantizacion se genero con importance matrix calculada sobre 400 prompts en el formato de la aplicacion. La capa MTP (multi-token prediction) no fue entrenada y se elimino del fichero, quedando 32 capas, con los metadatos corregidos en consecuencia. No se documentan en la informacion disponible el numero total de tokens de entrenamiento ni la composicion completa del corpus mas alla de los 6.013 ejemplos citados.
 
 ## Capacidades
 
-- Generación de texto jurídico en turco: resúmenes de sentencias, respuestas a preguntas sobre documentos, vistas generales de casos.
-- Redacción de escritos procesales: diligencias de apelación (istinaf) y de casación (temyiz) a partir de documentos fuente.
-- Análisis de legislación: preguntas y respuestas sobre artículos de ley (tarea de mevzuat soru-cevap).
-- Notas de procedimiento y de riesgo aplicadas a casos concretos.
-- Fidelidad a la fuente: los verificadores de la aplicación comprueban que no se citen importes, fechas, artículos ni tribunales ausentes del documento de entrada.
-- Modo de razonamiento conmutable: se activa o desactiva mediante `chat_template_kwargs: {"enable_thinking": true|false}` en el chat template de llama.cpp.
-- Formato conversacional (pipeline text-generation, tag "conversational"), compatible con llama-server mediante `--jinja`.
-- No se documentan capacidades de visión, audio ni tool calling.
+- Generacion de texto en turco juridico: resumenes de sentencias, respuestas a preguntas sobre documentos y vision general de casos.
+- Redaccion de escritos procesales: demandas de apelacion (istinaf) y de casacion (temyiz), con estructura de esqueleto y pasos de plantilla.
+- Notas de procedimiento y de riesgo procesal.
+- Consulta sobre legislacion (mevzuat) cuando los articulos estan presentes en el contexto o en el entrenamiento.
+- Modo de razonamiento activable y desactivable mediante `chat_template_kwargs: {"enable_thinking": true|false}`.
+- Conversacion multi-turno (tag `conversational`).
+- Compatibilidad con endpoints (`endpoints_compatible`), lo que permite servirlo tras una API compatible con OpenAI mediante llama.cpp.
+- Capacidad de tool calling, agentes o vision: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Resumen de sentencias turcas: se introduce la sentencia como fuente en el prompt y el modelo genera un resumen estructurado; obtuvo 102/139 en la batería de tareas de la aplicación con razonamiento activado.
-- Preguntas sobre documentos legales: permite hacer preguntas concretas sobre un documento cargado en el contexto, con respuestas restringidas al contenido de la fuente.
-- Redacción de diligencias de apelación y casación: genera borradores siguiendo los esqueletos y plantillas de la aplicación, a partir de los documentos del caso.
-- Consulta de legislación: responde preguntas sobre artículos de ley con los que fue entrenado (38/40 en la evaluación interna de v2.1).
-- Detección de riesgos procesales: produce notas de usul (procedimiento) y riesgo sobre un caso, útiles como primera revisión antes de intervención humana.
-- Asistente jurídico local y privado: al ser un GGUF de 4,4–5,2 GB, puede ejecutarse íntegramente en un equipo de escritorio con llama.cpp o un backend compatible, evitando enviar datos sensibles de clientes a servicios externos.
-- Integración en aplicaciones de escritorio: el comando de ejemplo (`llama-server --jinja -c 32768`) permite exponer el modelo como servidor OpenAI-compatible para cualquier cliente local.
+- Resumen de sentencias para despachos: el modelo condensa resoluciones judiciales turcas manteniendo la estructura de hechos, fundamentos y fallo, con la ventaja de que el entrenamiento penalizo explicitamente la invencion de referencias judiciales.
+- Redaccion asistida de demandas de apelacion y casacion: genera el esqueleto completo del escrito a partir de los documentos del caso, adecuado para un primer borrador que el abogado revisa y firma.
+- Consulta documental en escritorio: al ejecutarse en local con llama.cpp sobre una GPU de consumo, permite cargar PDFs y expedientes sin enviar datos de clientes a servicios en la nube, algo critico por secreto profesional.
+- Notas de riesgo procesal: produce listados de plazos, cargas y puntos debiles detectados en el expediente, utiles como checklist antes de presentar un escrito.
+- Formacion interna de juristas: banco de preguntas y respuestas sobre legislacion turca con contexto de 32.768 tokens para incluir varios articulos y comentarios en el mismo prompt.
+- Integracion en la aplicacion PekBilen: es el modelo por defecto de la app de escritorio, servido con `llama-server -m ... --jinja -c 32768 -ngl 99` y muestreo temperatura 0,3 / top-p 0,9.
+- Prototipado de asistentes juridicos en turco: sirve como referencia de un pipeline LoRA + DPO + verificadores de atribucion replicable en otros dominios regulados.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, medidos sobre 20 sentencias de 2026 ajenas al entrenamiento (139 tareas de una sola llamada de la aplicación) y 40 preguntas de legislación con artículos no usados en el entrenamiento. Configuración: IQ4_XS, llama.cpp, parámetros de muestreo de la aplicación (temperatura 0,3, top-p 0,9).
+Resultados publicados por el autor, medidos sobre 20 sentencias de 2026 no vistas en entrenamiento (139 tareas de un solo turno de la aplicacion) y 40 preguntas de legislacion con articulos no usados en entrenamiento. Inferencia con IQ4_XS, llama.cpp y los ajustes de muestreo de la aplicacion.
 
-| Tarea | v1 | v2 | v2.1 |
+| Benchmark | v1 | v2 | v2.1 |
 |---|---:|---:|---:|
-| Tareas de la aplicación, razonamiento activado (de 139) | 82 | 96–97 | 102 |
-| Tareas de la aplicación, razonamiento desactivado (de 139) | 87 | 89–93 | 97 |
-| Preguntas de legislación (de 40) | 5 | 39 | 38 |
-| TRLawBench (97 preguntas ÖSYM, razonamiento desactivado) | 44 | 46 | 47 |
+| Tareas de la aplicacion, thinking activado (por defecto) | 82 / 139 | 96-97 | 102 |
+| Tareas de la aplicacion, thinking desactivado | 87 / 139 | 89-93 | 97 |
+| Preguntas de legislacion (40) | 5 / 40 | 39 | 38 |
+| TRLawBench (97 preguntas OSYM, thinking desactivado) | 44 | 46 | 47 |
 | HukukBERT cloze (750 preguntas) | 47,7 % | 47,3 % | 47,7 % |
 
-El autor señala que en TRLawBench la diferencia entre versiones está dentro del margen de ruido (±5 preguntas con 97 ítems). No hay comparación directa con otros modelos de la misma categoría en la información disponible.
+El propio autor advierte que en TRLawBench el margen de ruido con 97 preguntas es de mas o menos 5 preguntas, por lo que las diferencias entre versiones no son significativas. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: unos 5,2 GB para IQ4_XS y unos 4,4 GB para IQ3_M, más la memoria de contexto (32.768 tokens en el ejemplo); con descarga completa a GPU (`-ngl 99`), cabe en GPUs de 8 GB con holgura para contexto moderado.
-- GPU recomendadas: cualquier GPU consumer con 8 GB o más (RTX 3060 12 GB, RTX 4060 Ti 8/16 GB, RTX 4070/4090); no se requieren A100 ni H100 al ser un modelo de 9B cuantizado.
-- Cabe en GPUs consumer: sí, ambas cuantizaciones están diseñadas explícitamente para ejecución local en escritorio.
-- CPU: ejecutable también en CPU pura con llama.cpp, aunque sin datos de latencia publicados.
-- Despliegue: llama.cpp (b11724 o superior, obligatorio por los metadatos corregidos de 32 capas), con `llama-server --jinja`; por ser GGUF estándar, debería funcionar también en backends compatibles como Ollama o LM Studio, aunque no se documenta explícitamente.
-- Latencia y throughput: no disponibles; los parámetros de muestreo recomendados son temperatura 0,3 y top-p 0,9.
+- VRAM estimada: aproximadamente 5,5-6 GB para IQ4_XS (fichero de 5,20 GB) y 4,8-5,2 GB para IQ3_M (4,42 GB), contando cache KV para contextos moderados.
+- GPU de consumo: cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores; en 8 GB entra IQ3_M con contexto reducido. Con `-ngl 99` se descargan todas las capas a GPU.
+- GPU de datacenter: A100, H100 y L40S sobradas para este tamano; utiles solo si se necesita alto throughput concurrente.
+- Despliegue: llama.cpp (`llama-server` b11724 o posterior) es la via documentada; Ollama y otros runners basados en llama.cpp son viables al ser GGUF estandar, aunque no estan verificados por el autor. vLLM y TGI no soportan GGUF de forma nativa para este caso.
+- Contexto: el ejemplo oficial usa `-c 32768`; con IQ4_XS en 8 GB de VRAM habria que reducir contexto o usar offload parcial a CPU.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Especializacion | Licencia | Contexto |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-9B-TR-Hukuk v2.1 | 8,95 B | GGUF (IQ4_XS, IQ3_M) | Derecho turco | proprietary-private | 32.768 (en el ejemplo) |
-| Qwen/Qwen3.5-9B (base) | 8,95 B | safetensors | Generalista | no disponible en la informacion proporcionada | no disponible |
-| Modelos juridicos turcos comparables (p. ej. derivados de TRLawBench) | no disponible | no disponible | Derecho turco | no disponible | no disponible |
+| Qwen3.5-9B TR Hukuk v2.1 (este) | 8,95 B denso | 32.768 (configurado) | Ajuste juridico turco, LoRA + DPO | Propietaria privada | GGUF en HF, 238 descargas |
+| Qwen/Qwen3.5-9B (base) | ~9 B denso | No disponible | Proposito general multilingue | Segun el modelo base | Publico en HF |
+| Modelos juridicos turcos de proposito general | No disponible | No disponible | Ajuste juridico | Variable | No disponible |
+| Modelos densos ~8-9B cuantizados (familia Llama/Mistral) | 7-9 B | 8k-128k segun variante | Proposito general | Licencias abiertas habituales | Amplia |
 
-No se han identificado en la información proporcionada alternativas publicas concretas de tamaño similar especializadas en derecho turco para una comparativa numerica detallada.
+No se dispone de datos de benchmarks comparables entre este modelo y alternativas de la misma categoria en la informacion proporcionada; las unicas cifras publicadas son las internas del autor frente a sus propias versiones v1 y v2.
 
 ## Limitaciones y advertencias
 
-- Restricción de licencia severa: licencia proprietary-private con distribución no autorizada prohibida; su uso comercial o redistribución requiere autorización del autor, lo que limita su adopción frente a modelos con licencias abiertas.
-- Advertencia explicita del autor: las salidas no sustituyen a una opinion juridica; articulos de ley, citas de sentencias e importes deben verificarse siempre contra la fuente primaria.
-- Riesgo de alucinacion de citas: el propio proceso de entrenamiento (DPO contra respuestas con citas de tribunales inexistentes) indica que era la falla dominante del modelo v2; v2.1 la reduce pero no la elimina.
-- Especializacion estrecha: el modelo está optimizado para el formato de prompt de la aplicacion PekBilen (documentos como fuente, reglas y plantillas incluidas en el prompt); su rendimiento fuera de ese formato no está evaluado.
-- Idioma: la especializacion es en turco; no se documenta rendimiento en otros idiomas.
-- Benchmarks limitados: TRLawBench se evalua con 97 preguntas, dentro del margen de ruido (±5), y HukukBERT cloze no muestra mejora entre versiones; las metricas provienen del propio autor y no de una evaluacion independiente.
-- Sin capa MTP: los archivos GGUF carecen de la capa de prediccion multi-token del modelo base, lo que puede afectar a la velocidad de decodificacion respecto al original.
-- Datos de entrenamiento: 6.013 ejemplos es un conjunto pequeno; posible sobreajuste al dominio y a las plantillas de la aplicacion.
-- Sesgos: no se documentan analisis de sesgos; al entrenar con sentencias y legislacion turcas, heredara los sesgos del corpus juridico y del modelo base Qwen3.5-9B.
+- Licencia propietaria y privada: prohibida la distribucion no autorizada; el uso comercial fuera del ecosistema PekBilen/WebBrain no esta permitido por los terminos indicados.
+- Solo turco: el ajuste esta orientado a turco juridico; el rendimiento en otros idiomas no esta evaluado y probablemente degrade respecto al modelo base.
+- Riesgo de alucinacion juridica: aunque el DPO se diseno para reducir citas inventadas, el autor exige verificar articulos, numeros de expediente e importes en la fuente primaria.
+- Las salidas no constituyen asesoramiento juridico segun el propio aviso del autor.
+- Evaluacion limitada: 139 tareas y 40 preguntas de legislacion; TRLawBench con solo 97 preguntas y margen de ruido de mas o menos 5, por lo que las mejoras entre versiones no son concluyentes.
+- Sin capa MTP: se pierde la decodificacion especulativa multi-token del modelo base, lo que reduce el throughput frente al original.
+- Fichero `imatrix_v2.1.dat` necesario solo para recuantizar; no para inferencia.
+- Sin datos publicos sobre sesgos, comportamiento en contextos muy largos ni estabilidad en produccion con alta concurrencia.
+- Dependencia de una version minima de llama.cpp (b11724) para cargar correctamente los metadatos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/webbrain-one/qwen3.5-9b-tr-hukuk-v2.1-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Dataset de entrenamiento: https://huggingface.co/datasets/webbrain-one/hukuk-dataset-v2
+- Dataset de entrenamiento y resultados detallados: https://huggingface.co/webbrain-one/hukuk-dataset-v2
+- Web del desarrollador: https://webbrain.one/
+- Repositorio del proyecto WebBrain: https://github.com/webbrain-one/webbrain
+- llama.cpp (runtime requerido, b11724 o superior): https://github.com/ggml-org/llama.cpp

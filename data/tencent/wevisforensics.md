@@ -2,89 +2,88 @@
 
 ## Resumen
 
-WeVisForensics es un sistema agéntico para la deteccion de video generado por IA, desarrollado por Tencent. Se distribuye como un conjunto de cinco adaptadores LoRA (rango 64, alpha 128, en BF16) entrenados sobre el modelo base Qwen/Qwen3.5-4B mediante DTPO (una variante de entrenamiento con refuerzo y preferencias). El repositorio de Hugging Face contiene unicamente los adaptadores, no los pesos completos; el modelo base debe descargarse por separado.
+WeVisForensics es un sistema de deteccion de video generado por IA planteado como un agente que se auto-evoluciona. Lo desarrolla Tencent y se publica como un conjunto de cinco adaptadores LoRA sobre el modelo base Qwen3.5-4B. El problema que aborda es la deteccion forense de videos sinteticos omni-modales, es decir, videos donde la manipulacion puede afectar a la imagen, el audio, el texto en pantalla o la coherencia fisica y de sentido comun. En lugar de un clasificador binario unico, el sistema orquesta un agente investigador principal que coordina sub-agentes inspectores especializados.
 
-El sistema se organiza como un agente investigador principal (`main`) que coordina cinco subagentes inspectores especializados: apariencia visual (`visual_appearance`), consistencia fisica (`physical_consistency`), sentido comun (`common_side`), texto en pantalla (`ocr_consistency`) y, segun la model card, contenido de habla y perfil de voz. Cada inspector dispone de una skill card (`skill_card.json`) que se inyecta en inferencia. La deteccion es, por tanto, omni-modal: combina senales visuales, fisicas, semanticas, de OCR y de audio.
+La relevancia actual reside en el enfoque agentico y en el uso de tool calling y razonamiento multi-paso para la tarea forense. Cada inspector cubre una dimension concreta: apariencia visual, consistencia fisica, sentido comun, texto en pantalla (OCR) y perfil de voz. Los adaptadores se entrenaron con DTPO (una variante de optimizacion por preferencias o refuerzo descrita en el paper) sobre Qwen3.5-4B, con rango 64 y alpha 128 en BF16.
 
-Es relevante ahora porque aborda un problema creciente (distinguir video sintetico de real) con un enfoque de agentes multi-paso y tool use en lugar de un clasificador monolitico, y porque se publica bajo licencia Apache 2.0 junto con paper, codigo y demo. El pipeline declarado es `video-text-to-text` y el idioma soportado es unicamente ingles.
+El repositorio pesa 1,3 GB y contiene los pesos LoRA mas las tarjetas de habilidades (`skill_card.json`) usadas en inferencia. La licencia es Apache 2.0 para los adaptadores y el codigo propio de Tencent, aunque los modelos de terceros para voz, hablante y OCR conservan sus propias licencias. El pipeline declarado es video-text-to-text y el unico idioma soportado segun la model card es el ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3.5-4B) con adaptadores LoRA rango 64 / alpha 128; sistema multiagente sobre el modelo base |
-| Parametros totales | 4B en el modelo base (Qwen3.5-4B); los adaptadores LoRA se suman sobre esa base, tamano exacto no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (adaptadores publicados en BF16) |
-| Idiomas soportados | en (ingles) |
-| Licencia | Apache 2.0 (adaptadores y codigo de Tencent; los modelos de terceros de habla, speaker y OCR conservan sus propias licencias) |
-| Formato de pesos | safetensors via PEFT/LoRA (adaptadores); modelo base en el formato de Qwen/Qwen3.5-4B |
+| Arquitectura | LoRA (rango 64, alpha 128) sobre transformer Qwen3.5-4B; sistema multi-agente con agente investigador e inspectores especializados |
+| Parametros totales | No disponible (adaptadores LoRA sobre un base de 4B; el numero exacto de parametros del base Qwen3.5-4B no se detalla en la informacion) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los adaptadores se publican en BF16; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 (adaptadores y codigo de Tencent); modelos de terceros de voz, hablante y OCR con sus propias licencias |
+| Formato de pesos | safetensors (adaptadores PEFT/LoRA); libreria `peft` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3.5-4B, un transformer de 4.000 millones de parametros. Sobre el se entrenan cinco adaptadores LoRA independientes (rango 64, alpha 128, BF16), uno por rol: agente investigador principal e inspectores de apariencia visual, consistencia fisica, sentido comun y consistencia OCR. El entrenamiento emplea DTPO, un esquema de optimizacion con refuerzo y preferencias citado en el paper, orientado a que el agente aprenda a coordinar subagentes y a usar herramientas de forma iterativa (self-evolving).
+WeVisForensics no es un modelo unico sino un sistema compuesto por cinco adaptadores LoRA entrenados sobre Qwen3.5-4B. El adaptador principal, situado en la raiz del repositorio, actua como agente investigador y coordina a los sub-agentes inspectores: `visual_appearance`, `physical_consistency`, `common_sense` y `ocr_consistency`. La model card menciona ademas un inspector de contenido de habla y de perfil de voz dentro del diseno del sistema, aunque la tabla de adaptadores publicados recoge cuatro sub-directorios mas el principal. Todos los adaptadores usan rango 64 y alpha 128 en BF16.
 
-La innovacion principal es la orquestacion multiagente: el agente `main` delega en inspectores especializados, cada uno con una skill card que define su tarea, y agrega sus veredictos para emitir la decision final sobre si un video es generado por IA. La model card menciona inspectores de habla y de perfil de voz ademas de los cinco adaptadores publicados, aunque el repositorio solo libera cinco. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni los detalles del pipeline de RLHF/DPO mas alla de la referencia a DTPO.
+El entrenamiento emplea DTPO, un metodo de optimizacion descrito en el paper arXiv:2611.21373, sobre el modelo base Qwen3.5-4B. El sistema incorpora capacidades de agente, uso de herramientas (tool use), razonamiento multi-paso y aprendizaje por refuerzo, segun los tags del repositorio. La inferencia se apoya en `skill_card.json`, que contiene las tarjetas de habilidades de los inspectores usadas en tiempo de ejecucion. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni los detalles completos del pipeline de RL, que habria que consultar en el paper.
 
 ## Capacidades
 
-- Deteccion de video generado por IA mediante razonamiento multi-paso y coordinacion de subagentes.
-- Analisis de apariencia visual: artefactos, incoherencias de renderizado y texturas.
-- Analisis de consistencia fisica: iluminacion, sombras, movimiento y leyes fisicas.
-- Analisis de sentido comun: plausibilidad semantica de escenas y acciones.
-- Analisis de texto en pantalla (OCR): coherencia y legibilidad de rotulos y subtitulos.
-- Analisis de contenido de habla y perfil de voz (segun la model card).
-- Tool calling y uso de herramientas externas (modelos de habla, speaker y OCR de terceros).
-- Razonamiento agéntico multi-paso con subagentes especializados.
-- Entrada video-texto (`video-text-to-text`).
-- Capacidades multilingues: limitadas a ingles.
+- Deteccion de video generado por IA mediante un flujo agentico multi-paso, no una simple clasificacion binaria.
+- Analisis de apariencia visual del video a traves del inspector `visual_appearance`.
+- Verificacion de consistencia fisica (movimiento, iluminacion, interacciones) con el inspector `physical_consistency`.
+- Razonamiento de sentido comun sobre el contenido del video con el inspector `common_sense`.
+- Extraccion y verificacion de texto en pantalla mediante OCR con el inspector `ocr_consistency`.
+- Analisis de contenido de habla y perfil de voz dentro del diseno del sistema (audio-visual, omni-modal).
+- Soporte de tool calling y uso de herramientas de terceros (modelos de voz, hablante y OCR).
+- Orquestacion multi-agente: el investigador principal delega en sub-agentes especializados.
+- Razonamiento multi-paso y comportamiento de agente auto-evolutivo segun el planteamiento del paper.
+- Capacidad multimodal video-text-to-text (entrada de video, salida de texto).
 
 ## Casos de uso
 
-- Moderacion de plataformas de video: integrar el agente como filtro previo a la publicacion para marcar contenido sintetico, combinando senales visuales, fisicas y de OCR en un unico veredicto razonado.
-- Verificacion periodistica: comprobar la autenticidad de clips virales antes de su difusion, con trazabilidad del razonamiento por subagente.
-- Analisis forense en investigacion academica: estudiar que senales (fisicas, semanticas, OCR) discriminan mejor entre video real y generado.
-- Deteccion de deepfakes en entornos corporativos: auditar videos de formacion, comunicados o reuniones grabadas para descartar suplantacion.
-- Pipelines de confianza y seguridad (trust & safety): encadenar el agente con modelos de habla y OCR de terceros para un analisis omni-modal completo.
-- Evaluacion de generadores de video: usar el sistema como juez automatico para medir la calidad y el realismo de modelos de sintesis de video.
-- Investigacion en agentes: emplear los adaptadores como caso de estudio de coordinacion multiagente con DTPO y skill cards.
+- Moderacion de plataformas de video: el agente puede analizar piezas subidas por usuarios y emitir un veredicto forense razonado, combinando apariencia visual, coherencia fisica y texto en pantalla para reducir falsos positivos frente a un clasificador binario.
+- Verificacion periodistica y fact-checking: un redactor puede pasar un video sospechoso al sistema y obtener un informe con las dimensiones analizadas (visual, fisica, sentido comun, OCR, voz) que justifique la conclusion.
+- Investigacion academica en forense de medios sinteticos: los adaptadores y el codigo permiten reproducir el pipeline y comparar el enfoque agentico frente a detectores tradicionales.
+- Analisis de deepfakes de voz y audio: el inspector de perfil de voz y el de contenido de habla permiten evaluar si la pista de audio es coherente con el hablante y el contexto.
+- Deteccion de manipulacion de texto en pantalla: el inspector `ocr_consistency` sirve para identificar subtitulos, rotulos o marcas de agua generadas o alteradas por IA.
+- Integracion en pipelines de confianza y seguridad (trust & safety): el sistema puede desplegarse con vLLM sirviendo los cinco adaptadores en un solo proceso y conectarse a un flujo de revision humana para casos limite.
+- Prototipado en demo o Space: con al menos 24 GB de VRAM en una sola GPU se puede ejecutar el agente completo en proceso con Transformers, util para validar el enfoque antes de escalar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card y los resultados de busqueda no incluyen tablas de metricas (por ejemplo, precision, recall o AUC en conjuntos de deteccion de video sintetico) ni comparaciones numericas con otros detectores. Para datos de evaluacion habria que consultar el paper arXiv:2611.21373.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: al menos 24 GB para ejecutar el agente completo en proceso con Transformers en una sola GPU (segun la model card).
-- Despliegue en una sola GPU con vLLM sirviendo los cinco adaptadores sin fusionar (`GPU_MEMORY_UTILIZATION=0.66` en el script de referencia).
-- Despliegue multi-GPU fusionando cada adaptador en el modelo base mediante `scripts/merge_lora.py`.
-- GPU recomendadas: no se especifican modelos concretos; por el requisito de 24 GB encajan A100, H100, L40S o RTX 4090 (24 GB, al limite).
-- Cabe en GPU de consumo: RTX 4090 de 24 GB como minimo; no cabe en GPUs de 16 GB o menos sin cuantizacion adicional, cuyo soporte no esta documentado.
-- Opciones de despliegue: vLLM (con LoRA multiple), Transformers, Gradio (demo y Hugging Face Space).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el despliegue en proceso con Transformers requiere al menos 24 GB en una sola GPU, segun la model card.
+- Multi-GPU: se pueden fusionar los cinco adaptadores en el modelo base y servir el modelo fusionado, lo que permite repartir la carga entre varias GPU.
+- Single GPU con vLLM: se pueden servir los cinco adaptadores desde un unico proceso vLLM sin fusionar, con `GPU_MEMORY_UTILIZATION=0.66` como valor sugerido en el script `serve_lora.sh`.
+- GPU recomendadas: no se especifican modelos concretos; por el requisito de 24 GB encajan tarjetas de gama alta de consumo como la RTX 4090 (24 GB) y profesionales como A100 o H100 para despliegues mayores.
+- Cabe en GPU de consumo: si, al menos en una RTX 4090 con 24 GB para el modo Transformers en proceso.
+- Opciones de despliegue: vLLM (multi-adaptador), Transformers en proceso, Gradio (demo y Space) y fusion de LoRA con `scripts/merge_lora.py`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| WeVisForensics (este) | 4B base + 5 LoRA | no disponible | Deteccion de video IA multiagente omni-modal | Apache 2.0 | Adaptadores en HF, codigo en GitHub |
-| Clasificadores binarios de video IA | Variable (no disponible) | no disponible | Clasificacion directa sin agentes | Variable | No disponible en la informacion |
-| Modelos VLM genericos (p. ej. Qwen3.5-4B base) | 4B | no disponible | Comprension video-texto general | Apache 2.0 | HF |
-| no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada, por lo que no es posible construir una comparativa cuantitativa fiable. Como referencia estructural, el sistema se apoya en Qwen3.5-4B como base, pero no se ofrecen metricas frente a otros detectores de video sintetico ni frente a otros sistemas agenticos.
 
-No se dispone de datos comparativos de rendimiento entre estas alternativas en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| WeVisForensics (Tencent) | LoRA sobre base de 4B | No disponible | Apache 2.0 | Agente multi-especialista para forense de video |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Solo se publican los adaptadores LoRA; es imprescindible descargar el modelo base Qwen/Qwen3.5-4B por separado.
-- Idioma limitado al ingles; el rendimiento en otros idiomas no esta documentado.
-- Uso previsto exclusivamente para investigacion en forense de video; no debe emplearse para decisiones autonomas de alto impacto sobre personas.
-- Riesgo de alucinacion y de falsos positivos/negativos en la clasificacion; no hay benchmarks publicados que cuantifiquen su fiabilidad.
-- La deteccion depende de modelos de terceros (habla, speaker, OCR) con licencias propias que pueden restringir el uso comercial del conjunto.
-- La model card menciona inspectores de habla y voz pero solo se liberan cinco adaptadores; puede faltar cobertura respecto al sistema descrito en el paper.
-- No se documentan sesgos conocidos, longitud de contexto ni regimen de cuantizacion; verificar antes de desplegar en produccion.
-- El repositorio tiene 0 descargas y 4 likes en el momento de la consulta: ecosistema de validacion practicamente inexistente.
+- Uso previsto exclusivamente para investigacion en forense de video generado por IA; no esta pensado para decisiones autonomas de alto impacto sobre personas.
+- Idioma limitado al ingles segun la model card; el rendimiento en otros idiomas no esta documentado.
+- Riesgo de alucinacion inherente a los modelos de lenguaje: los informes forenses generados deben tratarse como indicios, no como veredictos definitivos.
+- Sesgos potenciales del modelo base Qwen3.5-4B y de los modelos de terceros de voz, hablante y OCR, no evaluados en la informacion disponible.
+- Dependencia de modelos de terceros para voz, hablante y OCR, cada uno con su propia licencia, lo que puede condicionar el uso comercial del sistema completo.
+- No se documentan cuantizaciones ligeras (GGUF, AWQ, GPTQ), lo que limita el despliegue en hardware de gama baja.
+- La longitud de contexto no esta especificada, lo que dificulta planificar el analisis de videos largos.
+- El sistema requiere orquestacion multi-agente y varios adaptadores, lo que anade complejidad operativa frente a un detector monolitico.
+- No hay benchmarks publicados en la informacion disponible, por lo que la calidad real frente a alternativas no puede contrastarse numericamente.
 
 ## Enlaces
 
@@ -93,3 +92,4 @@ No se dispone de datos comparativos de rendimiento entre estas alternativas en l
 - Codigo (GitHub): https://github.com/Tencent/WeVisForensics
 - Pagina del proyecto: https://tencent.github.io/WeVisForensics
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Sitio de Tencent: https://www.tencent.com/

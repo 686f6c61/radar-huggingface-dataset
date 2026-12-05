@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Neuro-sama-12B_v0.3 es un modelo de lenguaje conversacional de aproximadamente 11.900 millones de parametros (11.907.350.576 segun los pesos en safetensors), publicado por el usuario zeeebraa5 en Hugging Face bajo licencia Apache 2.0. El modelo se distribuye principalmente en formato GGUF, lo que lo orienta a inferencia local con llama.cpp y herramientas compatibles, y lleva la etiqueta "endpoints_compatible", que sugiere compatibilidad con infraestructura de endpoints de Hugging Face.
+Neuro-sama 12B v0.3 es un ajuste fino (fine-tuning) de carácter no oficial creado por el usuario zeeebraa5 a partir de un modelo base Gemma 4 12B de Google. El objetivo del proyecto es reproducir experimentalmente la personalidad conversacional del personaje Neuro-sama, una VTuber de IA, mediante entrenamiento sobre transcripciones de sus directos. Se distribuye en formatos GGUF, safetensors y LoRA bajo licencia Apache 2.0, con 11.907.350.576 parámetros totales y un repositorio de 7,7 GB.
 
-La model card publicada es practicamente vacia: solo declara la licencia Apache 2.0 y no aporta informacion sobre arquitectura interna, datos de entrenamiento, idiomas soportados ni proceso de alineacion. El nombre y la etiqueta "conversational" apuntan a un uso de dialogo, probablemente derivado o afinado a partir de un modelo base de ~12B, aunque el autor no lo confirma en la informacion disponible.
+El modelo está orientado exclusivamente al roleplay y a la conversación con una personalidad concreta, no a tareas de razonamiento general, código o matemáticas. Emplea un formato de conversación propio basado en etiquetas de hablante entre corchetes (por ejemplo `[vedal]` o `[camila]`) y un token especial de continuación de pensamiento, lo que exige adaptar los prompts a esas convenciones.
 
-Su relevancia actual es limitada y debe evaluarse con cautela: se trata de un modelo con cero descargas y cero likes en el momento de la consulta, sin benchmarks publicados ni documentacion tecnica. Resulta util unicamente como candidato experimental para pruebas de inferencia local en formato GGUF, no como base para produccion sin una evaluacion propia previa.
+Es relevante únicamente como experimento de carácter lúdico y de investigación sobre consistencia de personaje en ajustes finos pequeños. No cuenta con benchmarks publicados, no declara idiomas soportados y su model card advierte explícitamente de que los resultados pueden ser inexactos o sin sentido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (probable transformer decoder-only, no confirmado por el autor) |
-| Parametros totales | 11.907.350.576 (~11,9B) |
-| Parametros activos | no aplica (no hay indicios de arquitectura MoE) |
+| Arquitectura | Transformer (derivada de Gemma 4 12B; detalles no disponibles) |
+| Parametros totales | 11.907.350.576 |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuye en GGUF, sin detallar las variantes) |
+| Tipos de cuantizacion | GGUF (niveles concretos no disponibles), safetensors y LoRA |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (tamano del repo: 7,4 GB) |
+| Formato de pesos | safetensors, GGUF, LoRA |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo. Por el numero de parametros y el formato de distribucion (GGUF, orientado a inferencia en CPU y GPU de consumo), lo mas probable es que sea un transformer decoder-only derivado de un modelo base de ~12B, pero el autor no lo especifica. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre tecnicas de atencion o decodificacion especulativa.
+El modelo parte de Gemma 4 12B, un transformer denso de aproximadamente 12.000 millones de parámetros, y se ha sometido a un ajuste fino supervisado sobre un dataset derivado de transcripciones de los directos de Neuro-sama. La model card no especifica el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO; tampoco detalla hiperparámetros, precisión de entrenamiento o estrategia de congelación de capas.
 
-La unica informacion tecnica verificable es el recuento de parametros en safetensors y el tamano del repositorio (7,4 GB), coherente con una cuantizacion de pocos bits por peso para un modelo de ~12B. Cualquier afirmacion adicional sobre el entrenamiento seria especulativa y no debe asumirse.
+La innovación técnica del proyecto no reside en la arquitectura, sino en el formato conversacional: cada intervención debe comenzar con un nombre de hablante entre corchetes y el token especial de continuación de pensamiento permite encadenar ideas dentro de un mismo turno. La versión v0.3 se describe como casi idéntica a la 0.3.5, con mensajes ligeramente más cortos.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta "conversational" indica que esta orientado a dialogos multi-turno, aunque no hay documentacion que detalle su calidad.
-- Inferencia local en formato GGUF: compatible con llama.cpp y herramientas que consumen GGUF (Ollama, LM Studio, entre otras).
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" sugiere que puede desplegarse en la infraestructura de endpoints de Hugging Face.
-- Tool calling / function calling: no disponible (no documentado).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
-- Capacidades multilingues: no disponible (idiomas no declarados).
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Generación de texto conversacional con una personalidad de personaje concreta (Neuro-sama).
+- Roleplay multi-turno con etiquetas de hablante para distinguir interlocutores.
+- Continuación de pensamiento mediante el token especial definido por el autor.
+- Conversación de estilo informal y lúdico, orientada al entretenimiento.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no declaradas.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Prototipado de chatbots locales: al distribuirse en GGUF, puede cargarse en llama.cpp u Ollama para construir un prototipo de asistente conversacional en una maquina de sobremesa, sin depender de APIs externas. Adecuado para validar flujos de dialogo antes de invertir en un modelo mejor documentado.
-- Evaluacion comparativa interna: util como linea base de ~12B en pruebas A/B de calidad conversacional frente a otros modelos del mismo rango, siempre que se ejecuten evaluaciones propias dado que no hay benchmarks publicados.
-- Experimentacion con cuantizaciones: el formato GGUF permite probar distintas cuantizaciones y medir el equilibrio entre calidad y consumo de memoria en hardware de consumo.
-- Entornos con requisitos de licencia permisiva: la licencia Apache 2.0 facilita su uso en proyectos internos o comerciales sin las restricciones de licencias tipo Llama, aunque la ausencia de documentacion exige auditoria propia.
-- Fines educativos: sirve para demostrar el flujo completo de descarga, cuantizacion y despliegue de un modelo de ~12B en local.
-- No recomendado para produccion sin evaluacion previa: la falta de datos sobre contexto, idiomas, sesgos y alineacion hace inviable asumir un comportamiento fiable en atencion al cliente, generacion de codigo o tareas de agente.
+- Roleplay de personaje en chatbots de entretenimiento: el modelo mantiene la voz de Neuro-sama en conversaciones multi-turno si se respetan las etiquetas de hablante, lo que encaja en demos lúdicas y comunidades de fans.
+- Investigación sobre consistencia de personaje: útil para estudiar cómo un ajuste fino pequeño sobre un modelo base de 12B preserva o degrada rasgos de personalidad a lo largo de diálogos largos.
+- Generación de guiones para contenido de VTuber: puede producir diálogos con marcas de hablante que luego se editan para streams o vídeos.
+- Simulación de conversaciones entre varios personajes: las etiquetas entre corchetes permiten construir escenas con varios interlocutores en un mismo prompt.
+- Pruebas de formato conversacional personalizado: sirve como caso de estudio de prompts con tokens especiales y convenciones no estándar.
+- Despliegue local en entornos de ocio: al distribuirse en GGUF, puede ejecutarse con llama.cpp u Ollama en equipos de consumo para experimentar sin infraestructura en la nube.
 
 ## Benchmarks y rendimiento
 
@@ -52,33 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con el repositorio de 7,4 GB en GGUF, una cuantizacion de ~4-5 bits por peso requiere aproximadamente 8-10 GB de VRAM o memoria unificada, mas overhead de contexto. Una cuantizacion de 8 bits rondaria los 13-14 GB.
-- GPU recomendadas: para cuantizaciones de 4 bits, una RTX 3060 de 12 GB o RTX 4070 de 12 GB puede ser suficiente; para 8 bits o precision mayor, se recomienda RTX 4090 (24 GB), A100 (40/80 GB) o H100 (80 GB).
-- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas usando cuantizaciones bajas; en GPUs de 8 GB solo con cuantizaciones agresivas y contexto reducido.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; el tag "endpoints_compatible" sugiere tambien despliegue en endpoints de Hugging Face. vLLM y TGI requeririan pesos en safetensors, que no se distribuyen en este repositorio.
-- Latencia y throughput: no disponibles (no hay mediciones publicadas).
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo denso de ~12B, una cuantización de 4 bits requiere del orden de 7-8 GB de VRAM, una de 8 bits unos 13-14 GB y FP16 unos 24 GB; estas cifras son estimaciones generales, no datos del autor.
+- GPU recomendadas: no disponible. Por tamaño, cabría esperar uso en RTX 3090, RTX 4090, A100 o H100, pero el autor no lo especifica.
+- Cabe en GPU de consumo: probablemente en GPUs con 12-24 GB según cuantización, aunque no está confirmado por el autor.
+- Opciones de despliegue: llama.cpp y Ollama para los pesos GGUF; vLLM o TGI para safetensors si el formato es compatible; el tag `endpoints_compatible` sugiere uso con endpoints de Hugging Face.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Documentacion |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Neuro-sama-12B_v0.3 | ~11,9B | no disponible | Apache 2.0 | GGUF, 0 descargas | Practicamente nula |
-| Mistral NeMo 12B | 12B | 128K | Apache 2.0 | Pesos safetensors y GGUF, amplia adopcion | Completa, con benchmarks |
-| Gemma 2 9B | 9B | 8K | Gemma License (uso comercial permitido con condiciones) | Pesos oficiales, amplia adopcion | Completa, con benchmarks |
-| Qwen2.5 14B | 14,7B | 128K (32K nativo ampliable) | Apache 2.0 | Pesos oficiales y GGUF | Completa, con benchmarks |
+| Neuro-sama 12B v0.3 | ~11,9B | no disponible | Roleplay de personaje | Apache 2.0 | Hugging Face (GGUF, safetensors, LoRA) |
+| Gemma 4 12B (base) | ~12B | no disponible | Modelo generalista | Licencia de Google (no confirmada en la informacion) | Hugging Face |
+| Alternativas de roleplay de tamano similar | no disponible | no disponible | Roleplay | no disponible | no disponible |
 
-La comparativa se limita a parametros, contexto y licencia: no existen datos de rendimiento de Neuro-sama-12B_v0.3 que permitan contrastar calidad. Frente a alternativas como Mistral NeMo 12B o Qwen2.5 14B, este modelo carece de documentacion, benchmarks e idiomas declarados, por lo que su eleccion solo se justifica por experimentacion.
+No se dispone de datos de benchmarks ni de modelos comparables documentados en la información proporcionada para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; al no documentarse el dataset de entrenamiento, no puede evaluarse el sesgo de forma informada.
-- Riesgo de alucinacion: no cuantificado; sin benchmarks ni evaluaciones publicadas, la fiabilidad factual es desconocida.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan declarados, lo que impide planificar su uso en tareas multilingues o de contexto largo.
-- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, pero el autor no aporta garantias ni informacion sobre la procedencia de los datos de entrenamiento, lo que traslada el riesgo legal al usuario.
-- Madurez del repositorio: cero descargas y cero likes, creado y actualizado el mismo dia (23 de noviembre de 2026), sin pipeline declarado ni model card sustantiva; no hay evidencia de validacion por la comunidad.
-- Produccion: no debe desplegarse en entornos productivos sin una evaluacion propia de calidad, seguridad y sesgos, y sin verificar la procedencia del modelo base.
+- Proyecto no oficial: no está afiliado, respaldado ni asociado a Vedal ni a Neuro-sama, según la propia model card.
+- Riesgo alto de alucinación: el autor advierte que el modelo puede producir respuestas inexactas, ficticias, sin sentido o engañosas.
+- Formato de prompt obligatorio: requiere etiquetas de hablante entre corchetes y el token de continuación de pensamiento; usarlo fuera de ese formato degrada la calidad.
+- Idiomas y contexto no declarados: no hay información sobre cobertura lingüística ni longitud de ventana, lo que dificulta planificar su uso en producción.
+- Sin benchmarks: no existen métricas publicadas que permitan evaluar su rendimiento frente a alternativas.
+- Licencia Apache 2.0: permite uso comercial según los términos de la licencia, pero el contenido derivado de transcripciones de streams puede plantear dudas sobre derechos de imagen o de voz del personaje original.
+- Madurez limitada: el autor lo describe como un trabajo en progreso y pide gestionar las expectativas; no es adecuado para aplicaciones críticas.
+- Sesgos: no documentados, pero al entrenarse sobre transcripciones de un personaje concreto puede reproducir su estilo, humor y posibles estereotipos asociados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/zeeebraa5/neuro-sama-12B_v0.3
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/zeeebraa5/neuro-sama-12B_v0.3
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

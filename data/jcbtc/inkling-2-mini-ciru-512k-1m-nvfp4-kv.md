@@ -2,111 +2,107 @@
 
 ## Resumen
 
-Inkling-2-Mini-CIRU-512K-1M-NVFP4-KV es una distribución cuantizada del modelo Inkling-2-Mini de Thinking Machines Lab, publicada por el usuario jcbtc. No se trata de un modelo entrenado desde cero, sino de un checkpoint adaptado para servir en una única GPU de consumo NVIDIA GeForce RTX 5090 con 32 GB de VRAM, aprovechando el formato NVFP4 para los pesos y para la caché de clave-valor (KV cache). El modelo base tiene 26.388.646.440 parámetros totales (aproximadamente 26,4 mil millones) y se distribuye bajo licencia Apache 2.0.
+Inkling 2 Mini · CIRU Blackwell Edition v3 es una cuantización optimizada del modelo multimodal thinkingmachines/Inkling-2-Mini, publicada por el usuario jcbtc. El modelo base es un transformer de tipo mixture-of-experts (MoE) con capacidades de visión y texto, y esta edición lo reempaqueta en pesos NVFP4 (formato de 4 bits de NVIDIA para arquitecturas Blackwell) junto con un stack de inferencia específico para la GPU RTX 5090 (sm_120) mediante vLLM. El resultado son 26.388.647.472 parámetros totales en un repositorio de 37,8 GB, con licencia Apache 2.0.
 
-La propuesta técnica principal es doble: por un lado, ofrece dos presets de contexto, uno de 524.288 tokens con decodificación especulativa DSpark y otro de 1.048.576 tokens en modo target-only. Por otro, emplea una caché KV en NVFP4 que, según el autor, reduce el almacenamiento de la caché de atención un 43,75% respecto a FP8, incluyendo las escalas. Esto permite manejar ventanas de contexto extremas en hardware que, de otro modo, no podría albergarlas.
+La propuesta central de esta edición es habilitar contexto largo (512K y hasta 1M de tokens) en una única GPU de consumo con 32 GiB de memoria GDDR7, algo que el modelo original en BF16 no permitiría. Para lograrlo combina cuantización NVFP4 en determinadas capas, INT8 por fila en `lm_head`, FP8 E4M3 por fila en atención, y decodificación especulativa DFlash 2 integrada en el grafo. Según la model card, el stack completo ahorra 3,18 GiB de VRAM respecto a la versión BF16 de referencia.
 
-El runtime se apoya en vLLM y expone una API compatible con OpenAI. La relevancia actual radica en que demuestra que es viable ejecutar un modelo de 26B con contexto de hasta 1M de tokens en una GPU consumer Blackwell, algo que hasta hace poco requería hardware de centro de datos o configuraciones multi-GPU.
+Es relevante ahora porque demuestra que un MoE multimodal de ~26B puede servirse con contexto de hasta un millón de tokens en hardware de consumo, con métricas de rendimiento medidas sobre la misma máquina y comparadas contra un motor alternativo (Strata CUDA 0.1.71). No obstante, conviene tratar las cifras de rendimiento como datos aportados por el autor, no verificados de forma independiente.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Inkling-2-Mini); runtime vLLM con decodificación especulativa DSpark |
-| Parámetros totales | 26.388.646.440 (~26,4B) |
+| Arquitectura | Transformer MoE multimodal (image-text-to-text) |
+| Parámetros totales | 26.388.647.472 |
 | Parámetros activos | no disponible |
-| Longitud de contexto | 524.288 tokens (preset 512k) o 1.048.576 tokens (preset 1m) |
-| Tipos de cuantización | NVFP4 en pesos y caché KV (mezcla NVFP4/MXFP8 en pesos del modelo base); 8-bit según tags del repo |
+| Longitud de contexto | 512K tokens (modo visión) / 1M tokens (modo texto completo) |
+| Tipos de cuantización | NVFP4 (capas L20–23), INT8 W8A16 por fila (`lm_head`), FP8 E4M3 por fila (atención) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (checkpoint ~20 GB) |
+| Formato de pesos | safetensors (pre-cuantizados), overlay vLLM `sm_120`, Dockerfile y scripts de servicio |
+| Modelo base | thinkingmachines/Inkling-2-Mini (rev 6e7c8248) |
+| Tamaño del repositorio | 37,8 GB (pesos NVFP4: 17,615 GB) |
+| Hardware objetivo | NVIDIA RTX 5090 (sm_120, 32 GiB GDDR7) |
+| Motor de inferencia | vLLM con overlay específico `sm_120` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Inkling-2-Mini de Thinking Machines Lab, un transformer del que no se detallan en la información disponible ni la composición del dataset de entrenamiento, ni el número de tokens, ni si hubo fases de RLHF o DPO. La distribución de jcbtc no reentrena el modelo: parte del checkpoint original y aplica cuantización NVFP4/MXFP8 mediante NVIDIA ModelOpt, manteniendo los pesos en safetensors.
+El modelo base es un transformer de tipo mixture-of-experts (MoE) con capacidad multimodal de entrada imagen-texto. La model card menciona explícitamente "3.072 expertos" residentes en memoria, lo que confirma la naturaleza MoE del modelo. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original; esos datos corresponden al modelo base thinkingmachines/Inkling-2-Mini y no se detallan en la información proporcionada.
 
-La innovación técnica de esta ficha reside en el runtime. El preset de 512k usa decodificación especulativa DSpark, que requiere el fichero `mtp.safetensors` junto al modelo, y permite hasta 2 secuencias activas (o hasta 32 en la variante `512k-throughput`). El preset de 1m funciona en modo target-only con una sola secuencia activa (o hasta 32 en `1m-throughput`). La caché KV en NVFP4 reduce el espacio de atención un 43,75% frente a FP8, lo que hace posible alojar contextos de 512K o 1M tokens en los 32 GB de la RTX 5090. El servidor se expone en `http://127.0.0.1:18753/v1` con el identificador de modelo `main`.
+La innovación técnica de esta edición es la cuantización selectiva: las capas 20 a 23 se cuantizan a NVFP4 (con un ahorro de 1,911 GB), el `lm_head` se trata con INT8 W8A16 por fila, y la atención usa FP8 E4M3 por fila. Además, integra decodificación especulativa DFlash 2 dentro del grafo de ejecución, descrita como "matemáticamente sin pérdida" en términos probabilísticos. La fidelidad se valida con métricas de divergencia KL: las capas aisladas L20–23 NVFP4 alcanzan KL = 0,00219 (98,98 % Top-1), y el stack completo KL = 0,01304 (PPL = 1,8497, +0,18 % frente al Gold 1,8464).
 
 ## Capacidades
 
-- Generación de texto conversacional y text-generation en general, según el pipeline declarado.
-- Procesamiento de contextos muy largos: hasta 524.288 tokens con DSpark o 1.048.576 tokens en modo target-only.
-- Decodificación especulativa DSpark en el preset de 512k, que acelera la generación agregada.
-- Servicio mediante API compatible con OpenAI (`/v1/chat/completions`, `/v1/models`, `/health`).
-- Soporte de múltiples peticiones concurrentes según preset (hasta 32 secuencias en las variantes throughput).
-- Tool calling, function calling, agentes, visión, audio o modo thinking: no disponible en la información proporcionada.
+- Generación de texto y razonamiento conversacional multi-turno.
+- Procesamiento de imágenes (pipeline image-text-to-text, visión activa con `image:4`).
+- Generación de código: validada con HumanEval+ (164 tareas, 80 tests ocultos) alcanzando 92,68 % pass@1 en configuración de 64 slots.
+- Contexto largo extremo: 512K tokens con visión y KV de 532.982 tokens, o 1M tokens de texto con KV de 1.060.917 tokens, ambos residentes al 100 % en GDDR7.
+- Decodificación especulativa DFlash 2 integrada en el grafo.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
 - Capacidades multilingües: no disponible en la información proporcionada.
+- Modo thinking: la model card menciona etiquetas think para el modelo base, aunque no se detalla su comportamiento en esta edición.
 
 ## Casos de uso
 
-- Análisis de documentos extensos: con 512K o 1M tokens de contexto, el modelo puede ingerir libros completos, expedientes o bases de código y responder preguntas sobre ellos sin fragmentación, usando el preset `1m` para prompts únicos muy largos.
-- Asistentes de investigación con memoria larga: el preset `512k` con DSpark permite conversaciones multi-turno que acumulan mucho historial manteniendo velocidades de decodificación agregadas de hasta 2.584,9 tokens/s en lote.
-- Procesamiento por lotes de prompts medianos: la variante `512k-throughput` admite hasta 32 secuencias concurrentes, adecuada para clasificación, resumen o extracción de información sobre lotes de documentos de unos pocos miles de tokens.
-- Despliegue en estación de trabajo con GPU consumer: al caber en una RTX 5090 de 32 GB, permite prototipar y servir localmente sin depender de clústeres, útil para equipos con presupuesto limitado.
-- Evaluación de modelos de contexto largo: sirve como banco de pruebas para medir latencia y throughput con prompts de 64K, 128K y 256K, con cifras de referencia publicadas por el autor.
-- Integración en pipelines internos vía API OpenAI-compatible: el endpoint local `/v1/chat/completions` facilita conectar el modelo a herramientas existentes que ya hablan el protocolo de OpenAI.
-- Investigación sobre cuantización NVFP4: el checkpoint permite estudiar el impacto de la caché KV en NVFP4 frente a FP8 en tareas de contexto largo.
+- Generación de código en producción: el modelo resuelve HumanEval+ con 92,68 % pass@1 en 17,75 s sobre 164 tareas, lo que lo hace viable para pipelines de evaluación y generación de código en CI/CD con un único RTX 5090.
+- Análisis de documentos largos con imágenes: con 512K tokens de contexto y visión activa, puede procesar informes extensos, contratos o documentación técnica que combine texto e imágenes en una sola pasada.
+- Servicio de chat concurrente: a 64 streams concurrentes sostiene 5.804,9 tok/s agregados (7.625,7 tok/s sumReq) con 2,82 s de wall clock, adecuado para atender a decenas de usuarios simultáneos en un solo nodo.
+- Procesamiento por lotes de prompts largos: 32 ráfagas concurrentes de contexto 4K (164.032 tokens de prompt únicos) se procesan en 12,50 s con 15.899,6 tok/s de prefill, útil para ingesta masiva de documentos.
+- Inferencia de baja latencia en local: 406,8 tok/s en single-stream (B=1) con temperatura 0,0 permite asistentes interactivos con respuesta casi instantánea en hardware de consumo.
+- Investigación y prototipado de MoE multimodal: al ser una cuantización reproducible (incluye `quantize_coda_nvfp4.py`, `WEIGHTS.sha256` y `MANIFEST.sha256`), sirve para estudiar el impacto de NVFP4/FP8 en la calidad de un MoE de 26B.
+- Despliegue edge con requisitos de privacidad: al caber en una RTX 5090, permite ejecutar un modelo multimodal de contexto largo sin enviar datos a la nube.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados son mediciones de rendimiento del runtime en una RTX 5090, no resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.), que no están disponibles.
+Datos aportados por el autor (RTX 5090, sm_120), comparando CIRU Blackwell v3 contra Strata CUDA 0.1.71:
 
-Preset 512k con DSpark (greedy, 256 tokens de salida por petición):
+| Prueba | CIRU v3 | Strata 0.1.71 | Aceleración |
+|---|---|---|---|
+| HumanEval+ 164 tareas, effort `low`, 64 slots | 17,75 s, 152/164 (92,68 %) | 88,22 s, 152/164 (92,68 %) | 4,97× |
+| HumanEval+ 164 tareas, effort `minimal`, 64 slots | 15,28 s, 148/164 (90,24 %) | no disponible | 5,77× |
+| Decode concurrente C64 (T=0,0) | 5.804,9 tok/s agg / 7.625,7 sumReq (2,82 s) | 419,0 / 538,2 tok/s (39,10 s) | 13,85× |
+| Decode concurrente C64 (T=0,6) | 4.117,2 / 7.049,3 tok/s (3,98 s) | 406,9 / 516,4 tok/s (40,26 s) | 10,12× |
+| Single-stream B=1 (T=0,0) | 406,8 tok/s (pico 527,0) | no disponible | — |
+| Single-stream B=1 (T=0,6) | 400,0 tok/s | 202,7 tok/s | 1,97× |
+| 32 ráfagas 4K concurrentes | 12,50 s (15.899,6 tok/s PP) | 92,12 s (2.044 tok/s PP) | 7,37× |
 
-| Peticiones concurrentes | Prompt aprox. por petición | Tokens entrada/salida | Input tok/s | Decode agregado tok/s | TTFT de lote |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 4K | 4.026 / 256 | 1.716* | 327,3 | 2,35 s* |
-| 4 | 8K | 32.093 / 1.024 | 9.258 | 783,5 | 3,47 s |
-| 8 | 8K | 64.188 / 2.048 | 10.505 | 1.363,3 | 6,11 s |
-| 16 | 4K | 64.428 / 4.096 | 11.578 | 2.584,9 | 5,56 s |
-| 1 | 64K | 63.953 / 256 | 8.697 | 221,3 | 7,35 s |
-
-Preset 1m con decodificación target-only:
-
-| Peticiones concurrentes | Prompt aprox. por petición | Input tok/s | Decode tok/s | TTFT |
-| ---: | ---: | ---: | ---: | ---: |
-| 1 | 64K | 8.074 | 161,3 | 7,92 s |
-| 1 | 128K | 6.419 | 146,8 | 19,92 s |
-| 1 | 256K | 4.427 | 126,6 | 57,75 s |
-
-El autor indica además una ejecución separada con 32 peticiones de ~3K tokens de entrada, temperatura 1.0 y límite de 512 tokens de salida, que alcanzó 1.393 tokens/s de salida extremo a extremo incluyendo prefill. Los asteriscos marcan procesamiento en frío con compilación de Triton. El TTFT de lote mide desde el inicio de la primera petición hasta que todas han emitido su primer token.
+Calidad de cuantización: KL = 0,01304 (PPL = 1,8497, +0,18 % frente al Gold BF16 de 1,8464); capas L20–23 aisladas KL = 0,00219 (98,98 % Top-1). El autor indica 21,78 dB de SNR en los pesos NVFP4.
 
 ## Requisitos de hardware
 
-- VRAM: 32 GB, correspondientes a una única NVIDIA GeForce RTX 5090; el checkpoint ocupa aproximadamente 20 GB en disco.
-- GPU recomendadas: RTX 5090 (Blackwell) como plataforma objetivo y validada; otras GPU Blackwell con soporte NVFP4 podrían ser compatibles, pero no se documentan.
-- GPU consumer: sí, cabe en RTX 5090. No se indica compatibilidad con GPU de generaciones anteriores (Ampere, Ada) al depender de NVFP4.
-- Sistema: x86-64 Linux, Ubuntu 24.04 LTS validado, driver NVIDIA 620.70.06 y driver compatible con CUDA 13.
-- Despliegue: vLLM mediante el runtime CIRU (contenedor Docker), API OpenAI-compatible en `http://127.0.0.1:18753/v1`. No se mencionan llama.cpp, Ollama ni TGI.
-- Presets: `512k`, `512k-throughput`, `1m` y `1m-throughput`; solo uno activo a la vez en la tarjeta de 32 GB.
-- Latencia y throughput: ver tabla de benchmarks; por ejemplo, 126,6 tokens/s de decodificación con un prompt de 256K en modo 1m, y 2.584,9 tokens/s agregados con 16 peticiones concurrentes en modo 512k.
+- VRAM: el stack completo ocupa 32 GiB GDDR7 en una RTX 5090; los pesos NVFP4 son 17,615 GB y el resto corresponde a KV cache, expertos y overhead del motor.
+- GPU recomendada: NVIDIA RTX 5090 (sm_120). El overlay vLLM está compilado específicamente para sm_120, por lo que no es portable a otras arquitecturas sin recompilar.
+- GPU de consumo: sí, en RTX 5090. No cabe en GPUs con menos de 32 GiB para contexto completo; contextos reducidos podrían caber en 24 GiB, pero no está documentado.
+- Despliegue: vLLM con overlay `sm_120` (20 ficheros), Dockerfile y `serve.sh` con presets incluidos en el repositorio. No se menciona soporte para llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 406,8 tok/s single-stream (T=0,0), 5.804,9 tok/s agregados a C64, 15.899,6 tok/s de prefill en ráfagas 4K.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de calidad ni de especificaciones de modelos alternativos en la información proporcionada, por lo que la comparativa cuantitativa no está disponible. A modo de referencia estructural:
+| Modelo | Parámetros | Contexto | Licencia | Hardware objetivo | Notas |
+|---|---|---|---|---|---|
+| jcbtc/Inkling-2-Mini-CIRU-512K-1M-NVFP4-KV | 26,39B | 512K/1M | Apache 2.0 | RTX 5090 (32 GiB) | Cuantización NVFP4/INT8/FP8, DFlash 2 |
+| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | Apache 2.0 | no disponible | Modelo original en BF16 |
+| jcbtc/Inkling-2-Mini-Unbound-v3-CIRU-Blackwell-sm120 | no disponible | no disponible | Apache 2.0 | RTX 5090 | Variante "uncensored" del mismo autor |
+| Strata CUDA 0.1.71 (motor, no modelo) | — | — | — | RTX 5090 | Motor de referencia comparado en benchmarks |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---:|---|---|---|
-| Inkling-2-Mini-CIRU-512K-1M-NVFP4-KV | ~26,4B | 512K / 1M | Apache 2.0 | Hugging Face (jcbtc) |
-| Inkling-2-Mini (base) | no disponible | no disponible | Apache 2.0 | Hugging Face (thinkingmachines) |
-| Alternativas de tamaño similar | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks del modelo base ni de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta; es una publicación reciente y sin validación comunitaria amplia.
-- Solo se ha validado en una RTX 5090 con 32 GB; no hay garantías de funcionamiento en otras GPU, y NVFP4 exige hardware Blackwell.
-- El contexto máximo real depende del preset y del número de secuencias concurrentes: las peticiones comparten la caché de la GPU, por lo que el total admitido varía según la longitud de cada prompt.
-- En modo 1m solo hay una secuencia activa en el preset `1m`; para concurrencia debe usarse `1m-throughput`, con menor rendimiento por secuencia.
-- El preset 512k requiere el fichero `mtp.safetensors` para la decodificación especulativa DSpark; sin él no funciona ese modo.
-- No se han publicado datos de sesgos, tasas de alucinación ni evaluación de calidad; no hay información sobre idiomas soportados.
-- Las cifras de rendimiento son del autor y corresponden a cargas concretas (prompts de 4K a 256K, 256 tokens de salida, decodificación greedy); no deben extrapolarse sin verificación.
-- Licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia y condiciones del modelo base Inkling-2-Mini de Thinking Machines Lab.
-- El runtime depende de un repositorio GitHub de CIRU y de un contenedor Docker; la cadena de suministro y el mantenimiento del proyecto no están auditados en la información disponible.
+- Las cifras de rendimiento y calidad proceden exclusivamente de la model card del autor; no se han verificado de forma independiente.
+- La cuantización NVFP4/INT8/FP8 introduce una degradación medible: PPL +0,18 % y KL = 0,01304 frente al Gold BF16. Aunque pequeña, puede afectar a tareas sensibles a la precisión numérica.
+- El overlay vLLM está compilado para sm_120 (RTX 5090); no es portable a otras GPUs sin recompilación y no se documenta compatibilidad con otros motores.
+- Idiomas soportados: no disponible. No se puede garantizar calidad multilingüe.
+- Soporte de tool calling, agentes y modo thinking: no documentado en esta edición.
+- Riesgo de alucinación: inherente a los modelos de lenguaje; no se aportan evaluaciones específicas de factualidad.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y sus datos de entrenamiento pueden tener condiciones adicionales no detalladas aquí.
+- El contexto de 1M tokens requiere que todo el KV cache quede residente en 32 GiB; cargas mayores o mayor concurrencia pueden provocar spill a host y degradar el rendimiento drásticamente (como se observa en el motor de referencia a C64).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jcbtc/Inkling-2-Mini-CIRU-512K-1M-NVFP4-KV
+- Modelo en Hugging Face: https://huggingface.co/jcbtc/Inkling-2-Mini-CIRU-512K-1M-NVFP4-KV
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Repositorio del runtime: https://github.com/ciru-ai/Inkling-2-Mini-CIRU-512K-1M-NVFP4-KV
-- Docker Engine para Ubuntu: https://docs.docker.com/engine/install/ubuntu/
-- NVIDIA Container Toolkit: https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html
+- Variante Unbound v3: https://huggingface.co/jcbtc/Inkling-2-Mini-Unbound-v3-CIRU-Blackwell-sm120
+- Informe de benchmarks interactivo: https://llm.ciru.ai/research/inkling-2-mini-blackwell/

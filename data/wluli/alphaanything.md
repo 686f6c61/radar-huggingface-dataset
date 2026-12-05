@@ -2,49 +2,50 @@
 
 ## Resumen
 
-AlphaAnything es una coleccion de adaptadores preentrenados que extienden generadores de imagen RGB preexistentes al espacio de color RGBA, es decir, anaden un canal alfa real para producir imagenes con transparencia. El modelo lo publica el autor WLuLi en Hugging Face y se acompana de un articulo en arXiv y un repositorio de codigo. No es un modelo de difusion completo, sino un conjunto de LoRA de transformer mas una rama decodificadora de alfa que se cargan sobre modelos base de terceros.
+AlphaAnything es una coleccion de adaptadores preentrenados que extienden generadores de imagen RGB preexistentes (FLUX.2 Klein y Qwen-Image) para producir imagenes con canal alfa, es decir, salida RGBA con transparencia real. Lo desarrolla el autor independiente WLuLi y se publica como un conjunto de checkpoints tipo LoRA sobre el transformer mas una rama decodificadora de alfa independiente. El modelo resuelve el problema de generar recortes con transparencia limpia sin recurrir a postprocesado de segmentacion, manteniendo la calidad del generador base.
 
-La relevancia practica esta en que la mayoria de generadores texto-a-imagen trabajan en RGB y no producen transparencia nativa; AlphaAnything anade esa capacidad sin reentrenar los modelos base. Se distribuye en cuatro checkpoints: dos para la familia FLUX.2 Klein 9B (texto a RGBA e imagen a RGBA) y dos para la familia Qwen-Image (texto a RGBA e imagen a RGBA).
+El repositorio incluye cuatro checkpoints: dos para FLUX.2 Klein 9B (texto a RGBA e imagen a RGBA) y dos para Qwen-Image-2512 y Qwen-Image-Edit-2511 (texto a RGBA e imagen a RGBA). Cada directorio contiene un LoRA de transformer (`pytorch_lora_weights.safetensors`) y un decodificador de alfa (`alpha_decoder.safetensors`) que deben cargarse conjuntamente mediante el repositorio oficial de codigo; cargar solo el LoRA en Diffusers produce RGB sin alfa.
 
-El tamano del repositorio es de 1,8 GB, lo que corresponde a los pesos de los adaptadores y decodificadores, no a los modelos base, que deben descargarse por separado. La licencia es mixta: los adaptadores FLUX quedan bajo licencia no comercial y los de Qwen-Image bajo Apache-2.0.
+La relevancia actual reside en que la generacion de capas transparentes es una necesidad creciente en pipelines de diseno grafico, composicion por capas y edicion de imagen, y estos adaptadores la habilitan sobre bases de 9B y Qwen-Image sin reentrenar el generador completo. El tamano del repositorio es de 2,8 GB y la licencia es mixta: no comercial para los adaptadores FLUX y Apache-2.0 para los de Qwen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA de transformer mas rama decodificadora de alfa sobre modelos de difusion base |
-| Parametros totales | no disponible (el repositorio contiene adaptadores, no pesos completos) |
+| Arquitectura | LoRA sobre transformer de difusion (FLUX.2 Klein 9B / Qwen-Image) mas rama decodificadora de alfa |
+| Parametros totales | no disponible (adaptadores LoRA; el modelo base FLUX.2 Klein es de 9B) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible (modelo de imagen, no de texto) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Mixta: FLUX Non-Commercial para adaptadores FLUX.2 Klein; Apache-2.0 para adaptadores Qwen-Image |
-| Formato de pesos | safetensors (`pytorch_lora_weights.safetensors`, `alpha_decoder.safetensors`) y `adapter_config.json` |
+| Licencia | mixta: FLUX Non-Commercial para adaptadores FLUX; Apache-2.0 para adaptadores Qwen |
+| Formato de pesos | safetensors (`pytorch_lora_weights.safetensors`, `alpha_decoder.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-AlphaAnything no entrena un generador desde cero. La propuesta consiste en adaptar generadores RGB preentrenados para que emitan cuatro canales en lugar de tres, mediante dos componentes por checkpoint: un LoRA aplicado al transformer del modelo base y una rama decodificadora de alfa independiente. El LoRA modifica el comportamiento del transformer para condicionar la generacion al canal de transparencia, mientras que el decodificador de alfa produce la mascara de opacidad. Los pesos se empaquetan en safetensors y se cargan con Diffusers junto al modelo base correspondiente.
+AlphaAnything no es un modelo generativo completo, sino un conjunto de adaptadores que se acoplan a generadores de difusion preentrenados. Cada checkpoint combina un LoRA aplicado al transformer del modelo base con una rama decodificadora de alfa separada que produce el canal de transparencia a partir de las representaciones internas. Los adaptadores FLUX.2 Klein se entrenaron sobre `FLUX.2-klein-base-9B` y pueden cargarse tambien sobre la variante destilada de 4 pasos `FLUX.2-klein-9B` para inferencia rapida.
 
-Los cuatro checkpoints cubren dos familias: FLUX.2 Klein Base 9B (texto a RGBA e imagen a RGBA) y Qwen-Image-2512 / Qwen-Image-Edit-2511 (texto a RGBA e imagen a RGBA). Los adaptadores entrenados sobre FLUX.2 Klein Base 9B pueden cargarse tambien sobre la variante destilada FLUX.2 Klein 9B de 4 pasos para inferencia rapida. No se dispone en la informacion proporcionada de detalles sobre el volumen de datos de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
+La revision `main` incluye adaptadores imagen-a-RGBA reentrenados con pares sinteticos de extraccion de fondo (aproximadamente el 5% de los pares de entrenamiento, construidos componiendo superposiciones de `PrismLayersPro` sobre fondos limpios generados por un modelo texto-a-imagen), lo que permite extraer tanto la capa de fondo como el primer plano. Los checkpoints originales del paper, entrenados solo sobre el split publicado de `WLuLi/AlphaAnything_Data`, se conservan bajo la etiqueta `paper`. No se detalla en la informacion disponible el numero total de tokens o pares de entrenamiento ni si se empleo RLHF o DPO.
 
 ## Capacidades
 
 - Generacion texto a RGBA: produce imagenes con canal alfa real a partir de una descripcion textual.
-- Conversion imagen a RGBA: extrae o genera transparencia a partir de una imagen de entrada, mediante los checkpoints `i2rgba`.
-- Compatibilidad con dos familias de modelos base: FLUX.2 Klein 9B y Qwen-Image-2512 / Qwen-Image-Edit-2511.
-- Inferencia rapida en 4 pasos sobre la variante destilada FLUX.2 Klein 9B, con `guidance-scale` 1.0.
-- Integracion con Diffusers y con el repositorio de codigo propio del proyecto para scripts de inferencia.
-- Control de reproducibilidad mediante semilla (`--seed`).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking, por tratarse de un modelo generativo de imagen.
+- Conversion imagen a RGBA: extrae primer plano y, en la revision actual, tambien capa de fondo limpia.
+- Composicion con transparencia: salida directamente usable en pipelines de capas sin segmentacion posterior.
+- Inferencia rapida en 4 pasos sobre la variante destilada de FLUX.2 Klein 9B.
+- Compatibilidad con dos familias de base (FLUX.2 Klein y Qwen-Image), con licencias distintas.
+- Soporte de control de semilla para reproducibilidad.
+- No se documentan capacidades de tool calling, agentes ni multilingues, por tratarse de un modelo de imagen.
 
 ## Casos de uso
 
-- Diseno grafico y assets para interfaces: generar iconos, botones y elementos de UI con fondo transparente directamente, evitando el paso manual de recorte y matting en un editor.
-- Comercio electronico y catalogos de producto: producir imagenes de producto aisladas sobre transparencia para componerlas despues sobre distintos fondos sin halos ni bordes.
-- Postproduccion y composicion: usar los checkpoints imagen a RGBA para extraer la mascara alfa de imagenes existentes y reutilizarlas en pipelines de compositing.
-- Creacion de sprites y assets para videojuegos: generar elementos con transparencia listos para motores 2D o para atlas de sprites.
-- Prototipado rapido de materiales de marketing: generar recortes transparentes de sujetos para maquetas de carteleria o presentaciones, usando la variante de 4 pasos cuando la latencia es critica.
-- Investigacion en generacion con transparencia: servir de base reproducible (paper, codigo y checkpoints publicos) para comparar metodos de extension RGB a RGBA sobre modelos de difusion abiertos.
+- Diseno grafico por capas: generar elementos con transparencia (cristales, humo, pelo, ramas) listos para componer en Photoshop o Figma sin recorte manual.
+- Creacion de assets para videojuegos: producir sprites y elementos de interfaz con alfa limpio usando el checkpoint Qwen bajo Apache-2.0 para uso comercial.
+- Extraccion de fondos en catalogo de producto: el adaptador imagen-a-RGBA separa primer plano y fondo, util para normalizar fotografia de e-commerce.
+- Composicion publicitaria: generar sujetos aislados sobre transparencia para montarlos despues sobre plantillas de marca.
+- Previsualizacion rapida en produccion: la variante de 4 pasos de FLUX.2 Klein permite iterar bocetos con alfa en segundos.
+- Automatizacion de pipelines de edicion: integrar el adaptador Qwen-Image-Edit para retocar una imagen existente y devolver el resultado con canal alfa.
+- Generacion de overlays para edicion de video: crear capas con transparencia para composicion en postproduccion.
 
 ## Benchmarks y rendimiento
 
@@ -52,30 +53,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del modelo base cargado (FLUX.2 Klein 9B o Qwen-Image-2512 / Qwen-Image-Edit-2511), no solo del adaptador.
-- GPU recomendadas: no disponibles de forma especifica; al tratarse de modelos base de 9B parametros en la familia FLUX, se requiere hardware de gama alta, aunque no se aportan cifras concretas.
-- Cabe en GPU de consumo: no disponible.
-- Opciones de despliegue: Diffusers (libreria declarada) y los scripts del repositorio de codigo del proyecto. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. Se menciona una modalidad de inferencia rapida en 4 pasos sobre la variante destilada FLUX.2 Klein 9B, sin cifras de rendimiento.
+- VRAM estimada: no disponible de forma explicita; al operar sobre bases de 9B (FLUX.2 Klein) se requiere VRAM comparable a la del modelo base, tipicamente por encima de 16-24 GB en precision completa.
+- GPU recomendadas: A100 o H100 para lotes y resoluciones altas; RTX 4090 viable para inferencia individual del base de 9B.
+- Cabe en GPU de consumo: previsiblemente en RTX 4090 y GPUs con 24 GB o mas, sujeto a la cuantizacion del modelo base (no confirmado en la informacion).
+- Despliegue: repositorio oficial `WLuLi/AlphaAnything` sobre Diffusers; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (son motores de texto).
+- Latencia y throughput: no disponibles; la variante destilada de 4 pasos reduce los pasos de difusion de forma sustancial frente al base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Base | Salida alfa | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AlphaAnything | Adaptadores RGBA sobre modelos base | no disponible (adaptadores) | no aplica | Mixta (FLUX no comercial / Apache-2.0) | Hugging Face y GitHub |
-| FLUX.2 Klein 9B | Generador texto a imagen RGB | 9B (familia) | no aplica | FLUX Non-Commercial | Hugging Face |
-| Qwen-Image-2512 | Generador texto a imagen RGB | no disponible | no aplica | Apache-2.0 | Hugging Face |
-| Qwen-Image-Edit-2511 | Generador/editor imagen RGB | no disponible | no aplica | Apache-2.0 | Hugging Face |
+| AlphaAnything (FLUX.2 Klein) | LoRA + decodificador alfa | FLUX.2 Klein 9B | Si | No comercial | Hugging Face |
+| AlphaAnything (Qwen-Image) | LoRA + decodificador alfa | Qwen-Image-2512 / Edit-2511 | Si | Apache-2.0 | Hugging Face |
+| FLUX.2 Klein base | Generador de difusion | - | No | No comercial | Hugging Face |
+| Qwen-Image-2512 | Generador de difusion | - | No | Apache-2.0 | Hugging Face |
+
+La ventaja diferencial frente a los modelos base es la salida RGBA nativa; frente a soluciones de segmentacion posterior, evita el paso separado de recorte. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere descargar y cargar por separado el modelo base correspondiente, cuyos terminos de acceso y licencia se aplican de forma adicional.
-- Licencia no comercial en los adaptadores FLUX.2 Klein: no pueden usarse en productos comerciales sin autorizacion del titular de la licencia FLUX.
-- Los adaptadores Qwen-Image son Apache-2.0, pero siguen dependiendo de las condiciones del modelo base Qwen.
-- No se documentan sesgos conocidos, tasas de alucinacion visual ni limitaciones de idioma en la informacion disponible.
-- No se aportan datos de calidad, fidelidad del canal alfa ni evaluaciones cuantitativas; conviene validar el resultado en el caso de uso concreto antes de produccion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que la validacion por parte de la comunidad es practicamente inexistente.
-- El identificador arXiv indicado (`2610.32413`) y las fechas de creacion del repositorio deben verificarse de forma independiente antes de citarlos.
+- Los adaptadores FLUX.2 Klein estan sujetos a licencia no comercial; el uso comercial requiere los adaptadores Qwen (Apache-2.0) y verificar los terminos del modelo base correspondiente.
+- Cargar solo el LoRA en Diffusers no decodifica el canal alfa; es obligatorio usar el repositorio oficial con el decodificador.
+- Los checkpoints de la revision `main` difieren de los del paper; para reproducibilidad hay que usar la etiqueta `paper`.
+- Riesgo de artefactos en bordes y halos en el canal alfa, no cuantificado en la informacion disponible.
+- No se documentan sesgos, cobertura idiomatica ni limitaciones de resolucion.
+- El modelo base se carga por separado y sus terminos de acceso y licencia aplican de forma independiente.
+- No apto para tareas de texto, razonamiento o agentes.
 
 ## Enlaces
 
@@ -83,9 +86,10 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 - Paper: https://arxiv.org/abs/2610.32413
 - Proyecto: https://wluli.github.io/AlphaAnything/
 - Codigo: https://github.com/WLuLi/AlphaAnything
-- Modelo base FLUX.2 Klein Base 9B: https://huggingface.co/black-forest-labs/FLUX.2-klein-base-9B
-- Modelo base FLUX.2 Klein 9B (4 pasos): https://huggingface.co/black-forest-labs/FLUX.2-klein-9B
-- Modelo base Qwen-Image-2512: https://huggingface.co/Qwen/Qwen-Image-2512
-- Modelo base Qwen-Image-Edit-2511: https://huggingface.co/Qwen/Qwen-Image-Edit-2511
+- Dataset: https://huggingface.co/datasets/WLuLi/AlphaAnything_Data
+- Base FLUX.2 Klein Base 9B: https://huggingface.co/black-forest-labs/FLUX.2-klein-base-9B
+- Base FLUX.2 Klein 9B (4-step): https://huggingface.co/black-forest-labs/FLUX.2-klein-9B
+- Base Qwen-Image-2512: https://huggingface.co/Qwen/Qwen-Image-2512
+- Base Qwen-Image-Edit-2511: https://huggingface.co/Qwen/Qwen-Image-Edit-2511
 - Licencia FLUX Non-Commercial: https://huggingface.co/black-forest-labs/FLUX.2-klein-base-9B/blob/main/LICENSE.md
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

@@ -2,94 +2,83 @@
 
 ## Resumen
 
-SOLRICKS/3D-Animation-Style-MiniMax-H3 es un adaptador LoRA de bajo rango publicado por el usuario SOLRICKS que se aplica sobre el modelo base MiniMaxAI/MiniMax-H3 para transferirle un estilo visual de animación renderizada en 3D. No se trata de un modelo generativo completo, sino de un ajuste fino de estilo: el repositorio pesa 0,4 GB y contiene únicamente los pesos del adaptador, por lo que para generar vídeo es imprescindible descargar y ejecutar por separado el modelo base MiniMax-H3, cuyos pesos no están incluidos.
+3D-Animation-Style-MiniMax-H3 es un adaptador LoRA publicado por SOLRICKS sobre el modelo base MiniMaxAI/MiniMax-H3, un generador de vídeo de MiniMax. El adaptador especializa el modelo base hacia un estilo visual de animación 3D, de modo que el pipeline image-to-video del modelo original produce secuencias con esa estética concreta. El repositorio ocupa 1,4 GB y se distribuye bajo la MiniMax-H3 Community License Agreement, con acceso restringido que exige aceptar las condiciones en Hugging Face.
 
-El adaptador está etiquetado para tareas de text-to-video e image-to-video, y el pipeline declarado en la ficha de Hugging Face es image-to-video. Esto significa que su flujo natural es partir de una imagen de referencia y animarla manteniendo una estética de animación 3D, o bien partir de un prompt textual cuando se combine con las capacidades del modelo base. El repositorio tiene 524 descargas y 19 likes en el momento de la consulta, con última actualización el 4 de octubre de 2026.
+El interés del artefacto es doble: por un lado, permite a estudios y creadores individuales obtener un look de animación 3D sin reentrenar el modelo completo, aprovechando la técnica LoRA para mantener un coste de almacenamiento y de ajuste muy bajo. Por otro, sirve como ejemplo de especialización estilística sobre un modelo de vídeo de gran tamaño, un patrón cada vez más habitual en flujos de producción audiovisual.
 
-Su relevancia actual radica en que permite reutilizar un modelo de vídeo de gran tamaño ya entrenado y obtener un estilo concreto sin necesidad de reentrenar desde cero, algo especialmente útil para estudios pequeños y creadores individuales que trabajan con presupuestos de cómputo limitados. El acceso está restringido: es necesario aceptar las condiciones en Hugging Face antes de poder descargar los pesos, y la licencia aplicable es la MiniMax-H3 Community License Agreement.
+La información publicada en el repositorio es escasa: no se detallan hiperparámetros de entrenamiento, composición del dataset, número de pasos ni resultados cuantitativos. Esta ficha recoge lo disponible y marca explícitamente como "no disponible" todo aquello que la model card no documenta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre el modelo base MiniMaxAI/MiniMax-H3 (arquitectura del base: no disponible en la informacion proporcionada) |
-| Parametros totales | No disponible (el repositorio ocupa 0,4 GB y contiene unicamente los pesos del adaptador) |
-| Parametros activos | No disponible (no se indica que el modelo base sea de tipo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | MiniMax-H3 Community License Agreement (etiquetada como license:other en Hugging Face) |
-| Formato de pesos | No disponible (el repositorio contiene los pesos del adaptador LoRA; el formato concreto no se detalla) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo base MiniMaxAI/MiniMax-H3, generador de vídeo |
+| Parametros totales | no disponible (el adaptador ocupa 1,4 GB en el repositorio; el modelo base no se distribuye aquí) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | minimax-h3-community-license-agreement |
+| Formato de pesos | no disponible (repositorio de 1,4 GB; no se especifica safetensors ni GGUF en la información proporcionada) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no especifica la arquitectura interna del adaptador mas alla de su naturaleza LoRA (Low-Rank Adaptation) sobre MiniMax-H3. Un LoRA introduce matrices de bajo rango entrenables en determinadas capas del modelo base y congela el resto de los pesos, de forma que el coste de almacenamiento y de entrenamiento se reduce drasticamente frente a un ajuste fino completo. En este caso el resultado ocupa 0,4 GB, coherente con un adaptador de estilo y no con una replica del modelo.
+El artefacto es un LoRA, es decir, un conjunto de matrices de bajo rango que se acoplan a las capas del modelo base MiniMaxAI/MiniMax-H3 para modificar su comportamiento generativo sin alterar los pesos originales. El pipeline declarado es image-to-video: se parte de una imagen de referencia y el modelo genera una secuencia animada coherente con ella, en este caso con estética de animación 3D.
 
-Tampoco se detallan en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o mecanismos de atencion concretos. Las etiquetas del repositorio indican que el objetivo es la transferencia de estilo de animacion 3D, pero no hay documentacion publica sobre el procedimiento de entrenamiento ni sobre los datos empleados.
+No se ha publicado información sobre el dataset de entrenamiento (número de clips, resolución, duración, procedencia), sobre los hiperparámetros del ajuste (rango del LoRA, alpha, learning rate, número de pasos) ni sobre si se aplicaron técnicas adicionales como regularización o aumento de datos. Tampoco se documenta la arquitectura interna del modelo base en esta model card; cualquier detalle sobre el transformer de difusión subyacente, el VAE o el codificador de texto debe consultarse en la ficha de MiniMaxAI/MiniMax-H3.
 
 ## Capacidades
 
-- Generacion de video a partir de una imagen de referencia (image-to-video), que es el pipeline declarado oficialmente en la ficha del repositorio.
-- Generacion de video a partir de texto (text-to-video), segun las etiquetas del repositorio, en combinacion con el modelo base.
-- Transferencia de estilo visual hacia una estetica de animacion renderizada en 3D.
-- Integracion con el modelo base MiniMax-H3, por lo que hereda las capacidades de generacion de video de este ultimo.
-- Soporte de tool calling / function calling: no aplicable a un modelo de generacion de video y no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no aplicable y no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades especiales adicionales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
+- Generación de vídeo a partir de una imagen de entrada (image-to-video) con estilo de animación 3D.
+- Transferencia de estética: aplica un look de animación tridimensional sobre el contenido y el movimiento que el modelo base infiere de la imagen.
+- Compatibilidad con el ecosistema del modelo base: al ser un adaptador, hereda las capacidades del pipeline image-to-video de MiniMax-H3.
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso; son capacidades ajenas al propósito del artefacto.
+- Capacidades multilingües: no disponibles (los idiomas del repositorio figuran como no disponibles).
+- No se documentan modos especiales como thinking, audio o visión más allá del pipeline declarado.
 
 ## Casos de uso
 
-- Previsualizacion de estilo para produccion de animacion: un estudio puede animar un storyboard o un fotograma clave con la imagen de referencia y comprobar rapidamente si la direccion de arte en 3D encaja antes de comprometer recursos en render completo.
-- Creacion de contenido para redes sociales: partiendo de una ilustracion fija, el adaptador permite generar clips animados con estetica 3D para publicaciones de formato corto, reduciendo el trabajo manual de animacion.
-- Prototipado de personajes: a partir de un diseno de personaje en imagen, se pueden generar secuencias de movimiento para validar proporciones, silueta y legibilidad del personaje en movimiento.
-- Animaticos para pitch de proyectos: productoras y agencias pueden montar animaticos con aspecto 3D finalizado para presentar ideas a clientes sin encargar una animacion completa.
-- Contenido educativo y divulgativo: generar animaciones 3D explicativas a partir de ilustraciones tecnicas o diagramas, utiles en materiales de formacion y cursos online.
-- Videojuegos y prototipado de assets: obtencion de referencias animadas de criaturas, objetos o escenarios estilizados en 3D que despues se pueden modelar y animar en un motor real.
-- Publicidad y marketing de producto: animar una imagen de producto con un acabado 3D estilizado para anuncios, siempre que la licencia del modelo base lo permita para uso comercial.
-- Iteracion creativa asistida: explorar variaciones de estilo sobre la misma imagen de entrada cambiando el prompt y los pesos del adaptador para comparar resultados.
+- Previsualización de animación 3D: un estudio parte de un fotograma clave o de un concept art y genera un clip animado para validar dirección de arte antes de producir la secuencia definitiva, aprovechando que el LoRA impone el estilo sin trabajo de modelado adicional.
+- Storyboards animados: convertir ilustraciones estáticas de un guion gráfico en secuencias breves con movimiento, útil para presentar una idea a clientes o a un equipo de producción.
+- Contenido para redes sociales: generar clips cortos con estética de animación 3D a partir de una imagen promocional, reduciendo el coste frente a una producción de animación tradicional.
+- Prototipado de videojuegos: producir animaciones de referencia para personajes u objetos a partir de arte conceptual, que luego el equipo de animación 3D refina en el motor.
+- Publicidad y motion graphics: crear variaciones animadas de un producto o mascota a partir de un render estático, con un estilo consistente entre piezas.
+- Educación y divulgación: animar diagramas o ilustraciones didácticas para explicar conceptos con un formato visual atractivo y homogéneo.
+- Investigación en adaptación estilística: servir de base para estudiar cómo los LoRA de estilo afectan a la coherencia temporal y a la fidelidad a la imagen de referencia en modelos de vídeo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas cuantitativas de calidad de video, coherencia temporal ni fidelidad de estilo, y tampoco se han encontrado en los resultados de busqueda web.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa 0,4 GB, por lo que su huella en disco y en memoria es minima; el requisito real de VRAM lo determina el modelo base MiniMax-H3, cuyas especificaciones no estan disponibles en la informacion proporcionada.
-- VRAM estimada para inferencia: no disponible, al depender integramente del modelo base y del tipo de cuantizacion empleada.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible en la informacion proporcionada; depende del modelo base.
-- Opciones de despliegue: la libreria declarada es minimax-h3. El autor publica ademas flujos de trabajo para ComfyUI en su perfil de Hugging Face (por ejemplo, SOLRICKS/LTX-2-5-ComfyUI-Workflows y SOLRICKS/comfyui-...), lo que sugiere un uso habitual en ese entorno, aunque no se detalla oficialmente para este adaptador.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible para el adaptador; depende enteramente del modelo base MiniMax-H3, cuyos requisitos deben consultarse en su ficha.
+- GPU recomendadas: no disponible en la información proporcionada; para modelos de vídeo de esta categoría suele ser necesario hardware de centro de datos (A100, H100) o GPUs de gama alta con abundante memoria, pero no se confirma en la model card.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la librería declarada es minimax-h3; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que además no son el entorno habitual para modelos de difusión de vídeo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos cuantitativos publicados para este adaptador ni para alternativas directas en la misma categoria de estilo. La siguiente tabla recoge unicamente lo que se puede afirmar con la informacion disponible.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SOLRICKS/3D-Animation-Style-MiniMax-H3 | LoRA de estilo sobre modelo de vídeo | no disponible (repo de 1,4 GB) | no disponible | MiniMax-H3 Community License | Gated en Hugging Face |
+| MiniMaxAI/MiniMax-H3 | Modelo base de vídeo | no disponible | no disponible | MiniMax-H3 Community License | Hugging Face |
+| Otros LoRA de estilo para modelos de vídeo | Adaptadores de bajo rango | variable | no aplica | depende del modelo base | Hugging Face |
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Acceso | Datos de rendimiento |
-|---|---|---|---|---|---|---|
-| SOLRICKS/3D-Animation-Style-MiniMax-H3 | LoRA de estilo sobre MiniMax-H3 | No disponible (adaptador de 0,4 GB) | No disponible | MiniMax-H3 Community License Agreement | Restringido (gated) | No disponibles |
-| MiniMaxAI/MiniMax-H3 (modelo base) | Modelo de generacion de video | No disponible | No disponible | MiniMax-H3 Community License Agreement | No disponible | No disponibles |
-| Otros adaptadores de estilo para MiniMax-H3 listados en Hugging Face | LoRA | No disponible | No disponible | No disponible | No disponible | No disponibles |
-| Alternativas de generacion de video en el ecosistema (LTX-2.5, WAN) | Modelos de generacion de video | No disponible | No disponible | No disponible | No disponible | No disponibles |
+No se dispone de datos de rendimiento comparativo entre este adaptador y alternativas equivalentes, por lo que la comparación se limita a tipo de artefacto, licencia y forma de distribución.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible. No hay documentacion sobre sesgos en el repositorio ni en los resultados de busqueda.
-- Riesgo de alucinacion: inherente a los modelos generativos de video, que pueden producir artefactos, incoherencias temporales o movimientos anatomicamente incorrectos, especialmente en secuencias largas. No se han publicado evaluaciones especificas para este adaptador.
-- Limitaciones de contexto: no disponible. Se desconoce la duracion maxima de clip y la resolucion soportada.
-- Limitaciones de idioma: no disponible. Los idiomas soportados por el modelo base no se detallan en la informacion proporcionada.
-- Licencia: el adaptador se distribuye bajo la MiniMax-H3 Community License Agreement y esta etiquetado como license:other. Es imprescindible revisar los terminos antes de cualquier uso comercial, ya que las licencias comunitarias de modelos de video suelen incluir restricciones de uso, limites de escala o requisitos de atribucion.
-- Acceso restringido: el repositorio es gated, por lo que es necesario aceptar las condiciones en Hugging Face y disponer de autenticacion valida para descargar los pesos.
-- Dependencia del modelo base: el adaptador no es autonomo. Requiere descargar MiniMaxAI/MiniMax-H3, con el coste de almacenamiento y computo que ello implica, ademas de gestionar dos licencias y dos procesos de aceptacion de condiciones.
-- Madurez del proyecto: el repositorio tiene 524 descargas y 19 likes, con una unica actualizacion registrada en octubre de 2026. No hay garantia de mantenimiento, soporte ni compatibilidad futura con nuevas versiones del modelo base.
-- Ausencia de evaluacion cuantitativa: no existen benchmarks publicados que permitan estimar la calidad del estilo transferido ni compararlo objetivamente con otras alternativas.
+- La model card no documenta sesgos conocidos; al ser un LoRA de estilo, puede heredar los sesgos del modelo base en cuanto a representación de personas, culturas y escenarios.
+- Riesgo de alucinación visual: como todo generador de vídeo, puede producir movimientos físicamente inconsistentes, artefactos temporales o detalles que no se corresponden con la imagen de entrada.
+- El estilo de animación 3D puede no generalizar bien fuera del dominio con el que se entrenó el adaptador; no se especifica qué tipos de imagen de entrada funcionan mejor.
+- Licencia MiniMax-H3 Community License Agreement: las condiciones de uso comercial, redistribución y atribución deben revisarse antes de integrar el modelo en un producto; no es una licencia de código abierto estándar.
+- Acceso restringido: es necesario aceptar las condiciones en Hugging Face y disponer de una cuenta autorizada para descargar los pesos.
+- Ausencia de documentación técnica: sin hiperparámetros ni dataset publicados, es difícil reproducir el ajuste o estimar su robustez en producción.
+- No se especifican los idiomas soportados ni el comportamiento del codificador de texto del modelo base en castellano.
 
 ## Enlaces
 
-- Pagina del modelo en Hugging Face: https://huggingface.co/SOLRICKS/3D-Animation-Style-MiniMax-H3
-- Perfil del autor SOLRICKS en Hugging Face: https://huggingface.co/SOLRICKS
-- Modelo base MiniMaxAI/MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Listado de adaptadores para MiniMaxAI/MiniMax-H3 en Hugging Face: https://huggingface.co/models?other=base_model:adapter:MiniMaxAI/MiniMax-H3
-- Repositorio awesome-ltx2 en GitHub (menciona estilos de animacion 3D aplicados a generacion de video): https://github.com/wildminder/awesome-ltx2/blob/main/README.md
-- Etiqueta T2V en Civitai (repositorio de estilos comunitarios): https://civitai.com/tag/t2v
+- Repositorio Hugging Face: https://huggingface.co/SOLRICKS/3D-Animation-Style-MiniMax-H3
+- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3

@@ -2,92 +2,91 @@
 
 ## Resumen
 
-KAM-Coder-Nano 1.5B es un modelo de generación de texto afinado a partir de Qwen 2.5 Coder 1.5B, publicado por Bahattin Yunus Çetin (usuario `bahattinyunus`) bajo licencia Apache 2.0. Se distribuye como un repositorio GGUF de aproximadamente 1 GB orientado a despliegue local con Ollama, y está especializado en la generación de código C++20 para recuperación de sistemas y en la síntesis de ganchos eBPF en Linux, dentro de un marco que el autor denomina "KAM" (active inference, free-energy principle, redes neuronales líquidas y BitNet b1.58). El modelo declara soporte para turco e inglés y está pensado para entornos edge y air-gapped.
+KAM-Coder-Nano 1.5B es un modelo de generación de texto de 1.543.714.304 parámetros (aproximadamente 1,5 mil millones) publicado por el desarrollador independiente Bahattin Yunus Çetin bajo el identificador `bahattinyunus/kam-coder-nano-1.5b-gguf`. Forma parte de la familia "KAM" (Sovereign Autonomous Cognitive Engine), un conjunto de ocho repositorios que el autor presenta como un motor cognitivo local orientado a generación de código C++20 y hooks de eBPF para Linux, con énfasis en ejecución air-gapped y en el marco teórico del principio de energía libre de Karl Friston.
 
-El modelo forma parte de una familia de siete variantes ("flota KAM") que el autor documenta en la model card, con tamaños entre 848 parámetros y 8B. La ficha que nos ocupa corresponde a la variante "Taktik Demirci", la más pequeña de la rama coder, con 1.543.714.304 parámetros reales según los safetensors del repositorio base. La model card mezcla especificaciones del modelo con las de un sistema completo de agentes (eBPF, DRFM, planificación de misiones, JIT en memoria), por lo que conviene distinguir entre lo que es el modelo de lenguaje y lo que es el sistema que lo rodea.
+El modelo se distribuye exclusivamente en formato GGUF (aproximadamente 986 MB) y está pensado para su uso con Ollama mediante el comando `ollama run hf.co/bahattinyunus/kam-coder-nano-1.5b-gguf`. La model card lo describe como el "Taktik Demirci" (herrero táctico) de la flota, especializado en síntesis de C++20 JIT en memoria y en la generación de hooks eBPF, y lo posiciona como la variante nano del modelo `kam:coder` de 7B.
 
-La relevancia actual del modelo es limitada: se publicó el 7 de noviembre de 2026, no acumula descargas ni interacciones, y no se han publicado resultados de benchmarks verificables en la información disponible. Su interés reside en el nicho (generación de código de sistemas en C++20 y eBPF para edge) y en la propuesta de arquitectura híbrida que el autor describe, no en un rendimiento demostrado frente a alternativas consolidadas.
+La relevancia del modelo es limitada y debe interpretarse con cautela: la model card mezcla especificaciones técnicas verificables (tamaño, formato, licencia) con afirmaciones de marketing no contrastadas (radar de guerra electrónica de 17,4 GHz, misiles HJI 9G, enjambre PQC ML-KEM-768, escudo DARPA ANSR CBF) que no guardan relación con las capacidades reales de un transformer de 1,5B parámetros. El modelo no cuenta con descargas significativas (241) ni likes (0), y no se ha publicado información sobre el proceso de entrenamiento, los datos utilizados ni resultados de benchmarks.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen 2.5 Coder 1.5B); la model card menciona además un diseño "tri-híbrido líquido-SSM (Conv1D + SWA + RK4 LTC)" y MoE con Top-2 de 8 expertos, sin confirmación en los pesos publicados |
-| Parámetros totales | 1.543.714.304 |
-| Parámetros activos | no disponible (la model card cita MoE Top-2 sobre 8 expertos, pero no se especifican parámetros activos) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF (el repositorio es un GGUF; no se detallan los niveles Q4/Q5/Q8 publicados); la model card menciona cuantización ternaria BitNet b1.58 en el componente Edge-MoE, no en este modelo |
-| Idiomas soportados | turco (tr), inglés (en) |
+| Arquitectura | No disponible (la model card no describe la arquitectura del transformer; menciona conceptos como "liquid neural networks", "active inference" y "BitNet b1.58" en las etiquetas, sin detallar su implementación) |
+| Parámetros totales | 1.543.714.304 (aproximadamente 1,5B) |
+| Parámetros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | GGUF (el repo contiene un único archivo de aproximadamente 986 MB; no se detallan los niveles de cuantización disponibles) |
+| Idiomas soportados | Turco (tr) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (tamaño del repo 1,0 GB; la model card indica 986 MB) |
+| Formato de pesos | GGUF (no se publican safetensors en este repositorio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se presenta como un fine-tune de Qwen 2.5 Coder 1.5B, un transformer decoder-only de 1.5B parámetros con atención causal estándar. Sobre esa base, la model card describe un conjunto de innovaciones que no se pueden verificar a partir de los pesos publicados: un esquema "tri-híbrido líquido-SSM" con convolución 1D, atención de ventana deslizante (SWA) y una red neuronal líquida resuelta con Runge-Kutta de cuarto orden (RK4 LTC), además de una capa MoE con 8 expertos y selección Top-2. También se mencionan decodificación especulativa auto-especulativa (`kam:1.5b -> kam:7b` con supuesta aceleración de 3,53x) y cuantización ternaria BitNet b1.58 con matriz Hessiana `imatrix`, pero estas técnicas parecen corresponder a otros miembros de la familia o al sistema KAM en su conjunto, no necesariamente a este GGUF.
+No se dispone de información verificable sobre la arquitectura interna del modelo. La model card no describe la estructura del transformer, el número de capas, la dimensión de los embeddings ni el mecanismo de atención. Las etiquetas del repositorio incluyen términos como `liquid-neural-networks`, `bitnet-b158`, `active-inference` y `free-energy-principle`, pero no se aporta ninguna especificación técnica que permita confirmar si estos conceptos se implementan realmente en el modelo o si son parte del marco conceptual del proyecto KAM. El recuento de parámetros (1.543.714.304) es el único dato estructural verificable y corresponde a un modelo denso de tamaño nano.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO o ajuste por instrucciones. La model card cita un script `scripts/train_kam_persona.py` en el repositorio GitHub del autor para entrenar las siete variantes, pero no detalla hiperparámetros ni corpus. El autor declara una "puntuación de benchmark cognitivo en vivo" del 100,0/100 obtenida con `evaluate_kam.py` sobre 23 pruebas unitarias y de integración; se trata de una métrica propia del sistema KAM, no de un benchmark estándar de LLM, y no es comparable con MMLU, HumanEval o GSM8K.
+Tampoco se documenta el proceso de entrenamiento: no se indica el número de tokens utilizados, la composición del dataset, si hubo fases de ajuste supervisado (SFT), RLHF o DPO, ni si el modelo es un fine-tuning de una base conocida (por ejemplo, Qwen2.5-Coder-1.5B, dado que la familia KAM utiliza modelos Qwen en otras variantes). La model card menciona una "flota" de modelos basados en Qwen 2.5 7B, Qwen3 8B y DeepSeek-R1 7B, pero no aclara la base de esta variante nano. Cualquier afirmación sobre innovaciones técnicas (decodificación especulativa, atención lineal, JIT en memoria) debe considerarse no verificada.
 
 ## Capacidades
 
-- Generación de código C++20 orientado a recuperación de sistemas y rutinas de memoria (el autor lo describe como "generador determinista de código de recuperación C++20 compatible con sandboxing AST en dos etapas").
-- Síntesis de ganchos eBPF para Linux (`kprobe`, `tracepoint`, `thermal_zone`) según la model card.
-- Generación de texto conversacional en turco e inglés.
-- Integración con Ollama mediante `ollama run hf.co/bahattinyunus/kam-coder-nano-1.5b-gguf`.
-- El sistema KAM asociado describe planificación de misiones en grafos DAG a partir de intención en lenguaje natural, análisis de PDW/DRFM y control con funciones de Lyapunov y barreras de seguridad; estas capacidades pertenecen al sistema, no se pueden atribuir al modelo de lenguaje por sí solo.
-- No se documenta soporte de tool calling o function calling en el modelo.
-- No se documenta modo thinking, visión, audio ni otras modalidades.
+- Generación de texto conversacional en turco e inglés, según la etiqueta `conversational` y los idiomas declarados.
+- Generación de código orientada, según la model card, a C++20 y a hooks de eBPF para Linux (afirmación no verificada mediante benchmarks).
+- Soporte de tool calling y agentes: la model card describe un agente ReAct + CodeAct de 6 pasos con más de 40 herramientas, pero esta funcionalidad parece residir en el framework KAM (repositorio GitHub) y no necesariamente en el modelo en sí.
+- Capacidades multilingües limitadas a turco e inglés.
+- No se declaran capacidades de visión, audio, matemáticas avanzadas ni modo de razonamiento explícito (a diferencia de otras variantes de la familia como `kam:r1-nano`, que sí incorpora etiquetas think).
+- No se documenta soporte nativo de function calling en el formato del tokenizador ni plantillas de chat específicas.
 
 ## Casos de uso
 
-- Generación de esqueletos de código C++20 para módulos de recuperación en sistemas embebidos: el modelo, afinado sobre Qwen 2.5 Coder, puede producir funciones y clases con sintaxis moderna (conceptos, rangos, `constexpr`) que luego se revisan y compilan en el pipeline; su tamaño de 1.5B permite ejecutarlo en la propia máquina de desarrollo o en el dispositivo edge.
-- Asistencia en la escritura de programas eBPF: dado que la model card lo presenta como sintetizador de ganchos eBPF, se puede usar para borrador de programas de trazado (`kprobe`, `tracepoint`) que el ingeniero valida con `bpftool` y las herramientas de verificación del kernel antes de cargarlos.
-- Autocompletado y generación de código en entornos air-gapped: al distribuirse como GGUF de ~1 GB y ejecutarse con Ollama sin conexión, encaja en estaciones de trabajo aisladas donde no se permite enviar código a APIs externas.
-- Prototipado rápido de utilidades de sistema en turco e inglés: el soporte bilingüe permite generar documentación y comentarios en turco junto al código, útil para equipos turco-parlantes.
-- Pruebas de concepto de agentes edge con el marco KAM: el repositorio GitHub del autor incluye scripts de entrenamiento y evaluación que permiten integrar el modelo como componente generador dentro de un bucle de agente local.
-- Filtrado y clasificación de texto técnico en pipelines de bajo consumo: con 1.5B parámetros y cuantización GGUF, se puede desplegar en GPUs de gama baja o en CPU para tareas de extracción y resumen de registros técnicos.
+- Generación de fragmentos de código C++20 en entornos de desarrollo locales: el modelo puede utilizarse como asistente de autocompletado o generación de funciones en un IDE, siempre que se valide la salida, dado su tamaño reducido y la ausencia de benchmarks públicos.
+- Prototipado de hooks eBPF en laboratorio: la model card lo orienta a la síntesis de código eBPF, por lo que podría emplearse para generar esqueletos de programas de trazado o filtrado, con revisión manual obligatoria antes de cargarlos en un kernel de producción.
+- Asistencia conversacional en turco para documentación técnica: al declarar soporte de turco e inglés, puede emplearse para redactar o traducir documentación de proyectos, aunque la calidad no está medida.
+- Despliegue en dispositivos de borde (edge AI): con aproximadamente 986 MB en GGUF, cabe en equipos con poca VRAM o incluso en CPU, lo que permite ejecutarlo en Raspberry Pi, mini-PC o portátiles sin GPU dedicada para tareas de generación de texto offline.
+- Entorno air-gapped: al distribuirse como GGUF y ejecutarse con Ollama de forma local, encaja en escenarios con requisitos de confidencialidad donde no se permite enviar datos a la nube.
+- Modelo de borrador para decodificación especulativa: la familia KAM incluye un modelo `kam:1.5b` descrito como "spekülatif taslak" (borrador especulativo); esta variante podría usarse de forma análoga para acelerar la inferencia de modelos mayores, aunque no se documenta dicha integración para este repositorio concreto.
+- Base para fine-tuning ligero: al ser Apache 2.0 y de tamaño nano, puede servir como punto de partida para ajustes específicos de dominio en hardware consumer, siempre que se verifique primero su calidad base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, MBPP u otros) en la información disponible. La única métrica citada es una "puntuación de benchmark cognitivo en vivo" de 100,0/100 obtenida con el script propio `evaluate_kam.py` sobre 23 pruebas unitarias y de integración del sistema KAM; no es una evaluación comparable con benchmarks de LLM y no se puede verificar de forma independiente.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni de ningún otro conjunto de evaluación, y tampoco se aportan comparaciones cuantitativas con modelos de tamaño similar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,0-1,5 GB con cuantización Q4_K_M en GGUF para un modelo de 1.5B; en FP16 serían unos 3,1 GB solo de pesos.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM (GTX 1650, RTX 3050, RTX 4060, RTX 4090); también cabe en iGPU y en CPU.
-- Cabe en GPU consumer: sí, en la práctica totalidad de GPUs dedicadas de los últimos años, e incluso en placas con memoria unificada (Apple Silicon, APUs).
-- Opciones de despliegue: Ollama (soporte explícito en la model card), llama.cpp y cualquier runtime compatible con GGUF; vLLM y TGI no se mencionan para este repositorio.
-- Latencia y throughput: no disponibles. Para un modelo de 1.5B en GGUF se puede esperar un rendimiento alto en hardware consumer, pero no se han publicado cifras concretas.
+- VRAM estimada para inferencia: aproximadamente 1 GB en cuantización de 4-5 bits (el archivo GGUF del repo pesa 986 MB); en FP16 serían necesarios unos 3 GB.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.); también puede ejecutarse en CPU.
+- Cabe en GPU consumer: sí, en la práctica totalidad de GPU consumer modernas e incluso en iGPU con memoria compartida suficiente.
+- Opciones de despliegue: Ollama (método documentado por el autor: `ollama run hf.co/bahattinyunus/kam-coder-nano-1.5b-gguf`), llama.cpp y cualquier runtime compatible con GGUF. No se documenta soporte de vLLM ni TGI para este repositorio.
+- Latencia y throughput estimados: no disponibles. No se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| KAM-Coder-Nano 1.5B | 1.543.714.304 | no disponible | Apache 2.0 | GGUF | Fine-tune de Qwen 2.5 Coder 1.5B orientado a C++20 y eBPF; sin benchmarks publicados |
-| Qwen 2.5 Coder 1.5B | 1.5B (aprox.) | 32.768 tokens (según documentación pública de Qwen) | Apache 2.0 | safetensors, GGUF | Modelo base; benchmarks públicos en HumanEval y MBPP; ecosistema amplio |
-| DeepSeek-R1-Distill-Qwen-1.5B | 1.5B (aprox.) | 32.768 tokens (según documentación pública) | MIT (según el repositorio original) | safetensors, GGUF | Razonamiento con cadena de pensamiento; benchmarks publicados por DeepSeek |
-| Nano-Coder 1.5B Agentic | 1.5B (aprox.) | no disponible | no disponible | no disponible | Fine-tune para tareas de agente de programación; sin conocimiento general |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Benchmarks públicos |
+|---|---|---|---|---|---|---|
+| KAM-Coder-Nano 1.5B | 1,54B | No disponible | tr, en | Apache 2.0 | GGUF | No |
+| Qwen2.5-Coder-1.5B | 1,54B | 32.768 tokens (versión base) | Multilingüe (incluye tr y en) | Apache 2.0 | safetensors, GGUF | Sí (HumanEval, MBPP, etc.) |
+| DeepSeek-Coder-1.3B | 1,3B | 16.384 tokens | Multilingüe | DeepSeek License (uso comercial con restricciones) | safetensors, GGUF | Sí |
+| StarCoder2-3B | 3B | 16.384 tokens | Multilingüe | BigCode OpenRAIL-M | safetensors, GGUF | Sí |
 
-La comparación con el modelo base Qwen 2.5 Coder 1.5B es la más directa: KAM-Coder-Nano hereda su arquitectura y añade un ajuste específico del que no se publican métricas. Frente a DeepSeek-R1-Distill-Qwen-1.5B, la diferencia principal es el enfoque (código de sistemas frente a razonamiento general) y la ausencia de benchmarks verificables en el caso de KAM.
+La comparación se ofrece a título orientativo: los tres modelos alternativos cuentan con model cards detalladas, benchmarks publicados y comunidades amplias, mientras que KAM-Coder-Nano 1.5B no aporta ninguna de estas garantías. No se dispone de datos para comparar rendimiento real.
 
 ## Limitaciones y advertencias
 
-- No se han publicado benchmarks estándar ni evaluaciones independientes; el único dato de rendimiento es una métrica propia del sistema KAM (23 pruebas) que no mide calidad de generación de código.
-- La model card mezcla especificaciones del modelo de lenguaje con las de un sistema de agentes completo (eBPF, DRFM, planificación de misiones, JIT en memoria); varias de las capacidades descritas no se pueden atribuir al GGUF publicado y deben tratarse con cautela.
-- El repositorio no registra descargas ni interacciones, lo que dificulta la validación por la comunidad.
-- Riesgo de alucinación en la generación de código de sistemas: los programas eBPF y las rutinas C++20 generados deben pasar por el verificador del kernel y por revisión humana antes de ejecutarse; un error en un gancho eBPF puede afectar a la estabilidad del sistema.
-- Idiomas limitados a turco e inglés; no se documenta soporte de español ni de otros idiomas.
-- Longitud de contexto no documentada; no se debe asumir la ventana de 32K del modelo base sin confirmación.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; el uso en sistemas críticos (defensa, aeroespacial) requiere validación propia.
-- La fecha de creación (noviembre de 2026) y la naturaleza del proyecto sugieren un desarrollo temprano; conviene verificar la integridad de los pesos y la reproducibilidad del entrenamiento antes de adoptarlo en producción.
+- Ausencia total de benchmarks: no hay evidencia pública de que el modelo funcione correctamente en generación de código, eBPF o conversación; la calidad es desconocida.
+- Model card con afirmaciones no verificables: mezcla especificaciones plausibles (tamaño, licencia, formato) con capacidades de defensa militar (radar EW de 17,4 GHz, misiles HJI 9G, enjambre PQC) que no pueden atribuirse a un transformer de 1,5B y que deben descartarse como reclamo de marketing.
+- Riesgo elevado de alucinación: al tratarse de un modelo nano sin datos de entrenamiento publicados, es probable que genere código C++20 o eBPF sintácticamente plausible pero incorrecto o inseguro; nunca debe cargarse código generado en un kernel de producción sin revisión y sandboxing.
+- Idiomas limitados: solo turco e inglés; el rendimiento en castellano no está garantizado ni documentado.
+- Contexto desconocido: no se especifica la longitud de ventana, lo que impide planificar su uso en tareas que requieran contexto largo.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte; la responsabilidad legal del uso recae en el integrador.
+- Ecosistema inmaduro: 241 descargas y 0 likes en el momento de la consulta; no hay informes de terceros, issues ni evaluaciones independientes.
+- Posible dependencia del framework KAM: muchas capacidades descritas (agente ReAct, memoria episódica, radar, escudo CBF) pertenecen al repositorio GitHub del proyecto y no al modelo; usar el GGUF de forma aislada probablemente no reproduzca dichas funciones.
+- Fecha de creación futura en los metadatos (2026-11-07): conviene verificar la procedencia y la integridad de los archivos antes de desplegarlo.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/bahattinyunus/kam-coder-nano-1.5b-gguf
 - Repositorio GitHub del proyecto KAM: https://github.com/bahattinyunus/kam
 - Perfil del autor en GitHub: https://github.com/bahattinyunus
-- Variante hermana KAM-1.5B Edge: https://huggingface.co/bahattinyunus/kam-1.5b-edge-gguf
-- Variante KAM-Coder 7B: https://huggingface.co/bahattinyunus/kam-coder-7b-gguf
-- Variante KAM-7B: https://huggingface.co/bahattinyunus/kam-7b-gguf
-- Variante KAM-R1 Nano 1.5B: https://huggingface.co/bahattinyunus/kam-r1-nano-1.5b-gguf
-- Variante KAM-Apex 8B: https://huggingface.co/bahattinyunus/kam-apex-8b-gguf
-- Componente KAM-Edge-MoE BitNet b1.58: https://huggingface.co/bahattinyunus/kam-edge-moe-b158
+- Modelo hermano de 7B: https://huggingface.co/bahattinyunus/kam-coder-7b-gguf
+- Modelo de razonamiento nano: https://huggingface.co/bahattinyunus/kam-r1-nano-1.5b-gguf
+- Modelo edge de 1.5B: https://huggingface.co/bahattinyunus/kam-1.5b-edge-gguf
+- Modelo MoE BitNet: https://huggingface.co/bahattinyunus/kam-edge-moe-b158

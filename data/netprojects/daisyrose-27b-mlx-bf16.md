@@ -2,55 +2,54 @@
 
 ## Resumen
 
-DaisyRose-27B es un modelo multimodal de tipo imagen-texto desarrollado por RadixArk, derivado de Qwen3.8-27B mediante aprendizaje por refuerzo (RL) exclusivamente, sin ajuste supervisado ni destilación. El entrenamiento se realizó sobre aproximadamente 1.200 tareas de agente de horizonte largo, lo que lo orienta a razonamiento multi-paso, uso de herramientas y automatización de flujos de trabajo. Conserva la arquitectura, el tokenizador, la plantilla de chat, la comprensión de imágenes y la ventana de contexto de 256K del modelo base, y razona antes de responder de forma predeterminada.
+DaisyRose-27B es un modelo de lenguaje y visión de 27.781 millones de parámetros desarrollado por RadixArk como una versión refinada mediante aprendizaje por refuerzo de Qwen3.8-27B. A diferencia de los pipelines habituales de ajuste supervisado más RLHF, RadixArk entrenó DaisyRose exclusivamente con RL sobre aproximadamente 1.200 tareas de agentes de horizonte largo, sin SFT ni destilación, conservando la arquitectura, el tokenizador, la plantilla de chat y la comprensión de imágenes del modelo base, así como su ventana de contexto de 256K tokens.
 
-La versión aquí descrita es una conversión a MLX en bfloat16 realizada por el usuario netprojects, pensada para Apple Silicon. Incluye el codificador visual y la capa propia de predicción multi-token (MTP) del modelo original, lo que permite decodificación especulativa integrada. Con 27.781.427.952 parámetros y 55,6 GB de pesos, es una build de referencia para Macs de 96 GB o más; el mismo autor publica variantes cuantizadas de 3, 4, 6 y 8 bits.
+La versión aquí descrita, publicada por el usuario netprojects, es una conversión a formato MLX en bfloat16 pensada para Apple Silicon. Incluye el codificador visual y la capa propia de predicción multi-token (MTP) de DaisyRose, lo que permite decodificación especulativa integrada. El repositorio ocupa 55,6 GB y requiere un Mac con 96 GB de memoria unificada o más para ejecutarse en bf16.
 
-Su relevancia actual radica en dos factores: por un lado, los resultados publicados por RadixArk muestran mejoras notables frente a Qwen3.8-27B en tareas de agente y de ingeniería de software (Terminal Bench 4.1 pasa de 5,6 a 12,0; SWE Bench Pro v2 de 91,3 a 94,7); por otro, esta conversión permite ejecutar localmente en hardware Apple un modelo de 27B con visión, tool calling y razonamiento explícito, algo poco habitual en ese ecosistema.
+El interés actual del modelo reside en su perfil de agente autónomo: mejora de forma notable al base en tareas de terminal y de ingeniería de software, mantiene un modo de razonamiento activado por defecto y ofrece control explícito del esfuerzo de razonamiento mediante la plantilla de chat. La licencia Apache 2.0 facilita su adopción comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (imagen-texto) basada en Qwen3.8-27B, con capa MTP propia; conversión MLX |
-| Parámetros totales | 27.781.427.952 |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer denso con capa MTP (predicción multi-token); base Qwen3.8-27B, incluye codificador visual |
+| Parametros totales | 27.781.427.952 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | 256K tokens |
-| Tipos de cuantización | bf16 (esta build); el mismo autor publica 8-bit, 6-bit, 4-bit y 3-bit en MLX |
+| Tipos de cuantizacion | bf16 (esta build); el autor publica además builds MLX de 8, 6, 4, 3 y 2.5 bits |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX, bfloat16); `model-mtp.safetensors` para la capa MTP |
+| Formato de pesos | safetensors (MLX, bfloat16), con `model-mtp.safetensors` separado |
 
 ## Arquitectura y entrenamiento
 
-DaisyRose-27B mantiene la arquitectura de Qwen3.8-27B: un transformer multimodal con codificador visual, plantilla de chat y tokenizador sin cambios (el autor de la conversión verifica que la configuración y la lista de tensores son idénticos a los de Qwen3.8-27B). Incorpora una capa propia de predicción multi-token (MTP) que actúa como modelo borrador integrado para decodificación especulativa: cada token propuesto se verifica con el modelo completo, de modo que con decodificación greedy el texto coincide con la decodificación normal salvo en empates cercanos.
+DaisyRose-27B mantiene la arquitectura del Qwen3.8-27B: un transformer denso de 27.781 millones de parámetros con tokenizador y plantilla de chat idénticos, a los que se añade un codificador visual para entrada image-text-to-text. La innovación de RadixArk no está en la arquitectura sino en el entrenamiento: el modelo se obtuvo aplicando únicamente aprendizaje por refuerzo sobre unas 1.200 tareas de agentes de horizonte largo, sin fase de ajuste supervisado ni destilación. Según el autor, el config y la lista de tensores son idénticos a los de Qwen3.8-27B.
 
-El entrenamiento del modelo base consistió únicamente en RL sobre unas 1.200 tareas de agente de horizonte largo, sin SFT ni destilación. No se dispone de información sobre el número de tokens de entrenamiento ni sobre la composición del dataset. El modelo razona por defecto antes de responder, con un parámetro `reasoning_effort` en la plantilla de chat (`xhigh` por defecto, `medium`, `low`) y la opción `enable_thinking=False` para respuestas directas.
+La conversión a MLX conserva la capa MTP propia del modelo en un fichero aparte en bfloat16, que mlx-vlm puede usar como modelo borrador para decodificación especulativa: cada token propuesto se verifica con el modelo completo, de modo que con decodificación voraz el texto coincide con la decodificación normal salvo en empates cercanos. La plantilla de chat admite los parámetros `reasoning_effort` (valores `xhigh` por defecto, `medium` y `low`) y `enable_thinking=False` para responder directamente. Las llamadas a herramientas emplean el formato XML de Qwen (`<tool_call><function=...><parameter=...>`), que el servidor de mlx-lm devuelve como `tool_calls` de OpenAI.
 
 ## Capacidades
 
-- Generación de texto y razonamiento explícito con modo de pensamiento activado por defecto y niveles de esfuerzo configurables.
-- Comprensión de imágenes (pipeline image-text-to-text), incluyendo capturas de pantalla y contenido visual técnico.
-- Tool calling y function calling en formato XML de Qwen (`<tool_call><function=...><parameter=...>`), que el servidor de mlx-lm expone como `tool_calls` compatibles con OpenAI.
-- Ejecución de agentes y razonamiento multi-paso, con especial énfasis en tareas de terminal y de ingeniería de software.
-- Generación y edición de código, verificado en las pruebas del autor de la conversión (3/3 en coding).
-- Capacidades matemáticas (prueba GSM8K con 50 preguntas en las builds cuantizadas: 44/50 en 6-bit, 45/50 en 4-bit, 43/50 en 3-bit).
-- Decodificación especulativa mediante la capa MTP integrada.
-- Capacidades multilingües: no disponible.
+- Generación de texto y razonamiento con modo de pensamiento activado por defecto (el razonamiento aparece antes de la etiqueta de cierre think).
+- Control del esfuerzo de razonamiento mediante `reasoning_effort` (`xhigh`, `medium`, `low`) y desactivación del pensamiento con `enable_thinking=False`.
+- Comprensión de imágenes y texto (pipeline image-text-to-text) a través de mlx-vlm.
+- Llamada a herramientas y funciones en formato XML de Qwen, expuesta como `tool_calls` estilo OpenAI.
+- Ejecución de tareas de agente de horizonte largo, incluyendo uso de terminal e ingeniería de software.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Decodificación especulativa mediante su propia capa MTP.
 
 ## Casos de uso
 
-- Automatización de tareas de terminal: el modelo puede interpretar la salida de una shell, planificar secuencias de comandos y corregir errores en varios pasos; sus resultados en Terminal Bench 4.1 (12,0 frente a 5,6 del base) lo sitúan como opción para agentes de operaciones en local.
-- Asistencia en ingeniería de software: con 94,7 en SWE Bench Pro v2, es adecuado para revisar parches, localizar la causa de un fallo en un repositorio y proponer cambios, integrándose en un flujo de CI/CD mediante tool calling.
-- Análisis de capturas y documentación técnica: al aceptar imagen y texto, puede extraer el error mostrado en una terminal o en una interfaz y proponer la corrección, como ilustra el ejemplo de mlx-vlm de la model card.
-- Agentes de horizonte largo en local: la ventana de 256K tokens permite mantener el estado de una tarea prolongada con muchos archivos o mensajes en contexto, sin depender de servicios en la nube.
-- Prototipado y evaluación en Apple Silicon: sirve para validar flujos de agentes con visión y razonamiento en un MacBook antes de desplegar en infraestructura mayor, usando las builds de 4 o 6 bits en equipos de 24-36 GB.
-- Procesamiento por lotes con restricciones de privacidad: al ejecutarse íntegramente en local con licencia Apache 2.0, encaja en entornos donde los datos no pueden salir del dispositivo, como análisis de documentos internos con imágenes.
-- Generación de código con decodificación acelerada: el uso de la capa MTP como borrador reduce la latencia en respuestas largas, útil en asistentes interactivos de programación.
+- Automatización de tareas de terminal: el modelo está entrenado específicamente sobre tareas de terminal de horizonte largo y obtiene 75,5 en Terminal Bench 2.1 frente a 73,0 del base, por lo que encaja en agentes que ejecutan comandos, interpretan salidas y corrigen errores de forma iterativa.
+- Ingeniería de software asistida: con 94,7 en SWE Bench Pro v2 y 46,2 en DeepSWE v1.1, es adecuado para agentes que localizan fallos, editan repositorios y validan parches en pipelines de CI/CD mediante tool calling.
+- Asistente de desarrollo en local sobre Apple Silicon: la build de 6 bits (23,1 GB) corre en Macs de 36 GB o más y permite integrar el modelo en LM Studio o mlx-lm sin depender de la nube.
+- Análisis de capturas y documentación técnica: al aceptar image-text-to-text, puede leer capturas de terminal o diagramas y responder preguntas sobre ellos, por ejemplo identificando el error mostrado en una pantalla.
+- Razonamiento científico y matemático de alta exigencia: con 90,7 en GPQA Diamond y modo de pensamiento por defecto, sirve para resolver problemas que requieren cadenas de razonamiento largas, reservando `reasoning_effort=xhigh` para los casos difíciles.
+- Agentes multi-paso con contexto extenso: la ventana de 256K tokens permite mantener historiales largos de conversación y trazas de herramientas sin truncar, útil en orquestadores que encadenan decenas de pasos.
+- Generación de código con baja latencia: la capa MTP como modelo borrador acelera la decodificación en tareas de código con salida determinista, manteniendo la verificación del modelo completo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por RadixArk para los pesos originales BF16/FP8 (no para esta conversión MLX):
+Resultados publicados por RadixArk para los pesos originales BF16/FP8, comparando con el modelo base:
 
 | Benchmark | DaisyRose-27B | Qwen3.8-27B |
 |---|---:|---:|
@@ -62,53 +61,53 @@ Resultados publicados por RadixArk para los pesos originales BF16/FP8 (no para e
 | IFBench | 82,4 | 79,5 |
 | GPQA Diamond | 90,7 | 89,2 |
 
-Fidelidad de las builds cuantizadas del mismo autor (12 prompts cortos, 953 posiciones con teacher forcing):
+Fidelidad de las builds MLX publicadas por netprojects frente a bf16:
 
-| Build | Tamaño | Bits/peso | Mismo siguiente token que bf16 | KL vs bf16 | GSM8K (50 preguntas) | Memoria pico, prompt de 8K | Mac recomendado |
-|---|---|---:|---:|---:|---:|---:|---|
-| 6-bit | 23,1 GB | 6,66 | 98,7 % | 0,0014 | 44/50 | 23,4 GB | 36 GB+ |
-| 8-bit | 29,9 GB | 8,63 | 99,5 % | 0,0004 | no disponible | 29,7 GB | 48 GB+ |
-| 4-bit | 16,3 GB | 4,70 | 95,8 % | 0,0207 | 45/50 | 17,1 GB | 32 GB+ |
-| 3-bit | 13,8 GB | 3,91 | 92,1 % | 0,0814 | 43/50 | 14,6 GB | 24 GB+ |
-| bf16 | 55,6 GB | 16 | referencia | — | no disponible | 53,4 GB | 96 GB+ |
+| Build | Tamano | Bits por peso | Mismo siguiente token que bf16 | KL vs bf16 | GSM8K (50 preguntas) | Memoria pico, prompt de 8K | Mac recomendado |
+|---|---:|---:|---:|---:|---:|---:|---|
+| 6 bits (recomendada) | 23,1 GB | 6,66 | 98,7% | 0,0014 | 44/50 | 23,4 GB | 36 GB+ |
+| 8 bits | 29,9 GB | 8,63 | 99,5% | 0,0004 | 45/50 | 29,7 GB | 48 GB+ |
+| 4 bits | 16,3 GB | 4,70 | 95,8% | 0,0207 | 45/50 | 17,1 GB | 32 GB+ |
+| 3 bits | 13,8 GB | 3,91 | 92,1% | 0,0814 | 43/50 | 14,6 GB | 24 GB+ |
+| 2,5 bits | 11,8 GB | 3,65 | 87,6% | 0,2138 | 42/50 | 13,8 GB | 24 GB+ |
+| bf16 | 55,6 GB | 16 | referencia | – | – | 53,4 GB | 96 GB+ |
 
 ## Requisitos de hardware
 
-- Esta build bf16 ocupa 55,6 GB en disco y requiere unos 53,4 GB de memoria pico para un prompt de 8K tokens en modo texto; el autor recomienda un Mac de 96 GB o más.
-- Para contextos más largos que 8K la memoria necesaria aumenta proporcionalmente; los 256K tokens de contexto no caben en configuraciones de memoria moderada.
-- Alternativas del mismo autor para equipos menores: 6-bit (23,4 GB de pico, Mac de 36 GB+), 8-bit (29,7 GB, Mac de 48 GB+), 4-bit (17,1 GB, Mac de 32 GB+) y 3-bit (14,6 GB, Mac de 24 GB+).
-- En un Mac de 32 GB se puede elevar el límite de memoria de GPU con `sudo sysctl iogpu.wired_limit_mb=27000`, dejando varios GB para macOS y aplicaciones; con contexto corto suele bastar para la build de 6 bits (y la de 4 bits en un equipo de 24 GB).
-- Despliegue: `mlx-lm>=0.32.2` para texto y servidor compatible con OpenAI (`mlx_lm.server`); `mlx-vlm>=0.7.11` para imagen. No se mencionan vLLM, llama.cpp, Ollama ni TGI para esta conversión.
-- Decodificación acelerada: pasar el mismo repositorio como `--draft-model` con `--draft-kind mtp` en mlx-vlm.
-- Latencia y throughput: no disponible (las mediciones del autor se realizaron en un MacBook Pro M5 Max de 128 GB con mlx 0.32.4, mlx-lm 0.32.2 y mlx-vlm 0.7.11, pero no se publican cifras de tokens por segundo).
+- VRAM o memoria unificada: 53,4 GB de pico para esta build bf16 con prompt de 8K tokens; 23,4 GB para la de 6 bits y 17,1 GB para la de 4 bits.
+- GPU recomendadas: Apple Silicon exclusivamente (mlx). Medido en un MacBook Pro M5 Max de 128 GB; para bf16 se recomienda un Mac de 96 GB o más.
+- GPU de consumo: no aplica a esta build; está pensada para Macs. En Macs de 24 GB caben las builds de 3 y 2,5 bits, y con el límite de memoria GPU elevado (`sudo sysctl iogpu.wired_limit_mb=27000` en un Mac de 32 GB) la de 6 bits funciona en 32 GB y la de 4 bits en 24 GB con contextos cortos.
+- Despliegue: mlx-lm (versión 0.32.2 o superior) para texto, con servidor compatible con la API de OpenAI; mlx-vlm (0.7.11 o superior) para imagen y para usar la capa MTP como modelo borrador; LM Studio como opción de interfaz.
+- Latencia y throughput: no disponibles de forma numérica; la decodificación especulativa con MTP reduce el tiempo de generación en salidas deterministas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / plataforma | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| DaisyRose-27B (esta build) | 27,8B | 256K | Apache 2.0 | MLX bf16, Apple Silicon | Visión, tool calling, MTP, modo thinking |
-| Qwen3.8-27B (base) | no disponible | 256K | no disponible | no disponible | Referencia de los benchmarks; sin el entrenamiento RL de RadixArk |
-| DaisyRose-27B 6-bit (mismo autor) | 27,8B | 256K | Apache 2.0 | MLX, 23,1 GB | 98,7 % de coincidencia con bf16; recomendada para 36 GB+ |
-| DaisyRose-27B 4-bit (mismo autor) | 27,8B | 256K | Apache 2.0 | MLX, 16,3 GB | 95,8 % de coincidencia; para Macs de 32 GB+ |
+| DaisyRose-27B (esta build, MLX bf16) | 27,8B | 256K | Apache 2.0 | Hugging Face, MLX | Entrenado solo con RL sobre tareas de agente; incluye visión y MTP |
+| Qwen3.8-27B | 27,8B | 256K | no disponible en la información | Hugging Face | Modelo base; DaisyRose lo supera en todos los benchmarks publicados |
+| Builds MLX cuantizadas del mismo modelo | 27,8B | 256K | Apache 2.0 | Hugging Face, MLX | 8, 6, 4, 3 y 2,5 bits; la de 6 bits es la recomendada por el autor |
 
-No se dispone de datos sobre otros modelos comparables de la misma categoría en la información proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo entrenado solo con RL sobre unas 1.200 tareas de agente: puede mostrar un rendimiento desigual fuera de ese dominio y no se documenta el comportamiento en conversación general.
-- Riesgo de alucinación inherente a los modelos generativos; no se han publicado evaluaciones específicas de factualidad para esta versión.
-- El modo thinking está activado por defecto y consume muchos tokens; en problemas difíciles hay que reservar espacio suficiente para el razonamiento, lo que incrementa la latencia y el coste.
-- La build bf16 requiere 96 GB de RAM en Apple Silicon; en equipos menores hay que recurrir a las cuantizadas, con la consiguiente pérdida de fidelidad (92,1 % de coincidencia en 3 bits).
-- La decodificación con MTP puede divergir ligeramente del texto de la decodificación normal en empates cercanos, incluso con greedy.
-- Idiomas soportados no documentados; no se garantiza un comportamiento multilingüe equivalente al del modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero los resultados de benchmarks citados son cifras del editor para los pesos BF16/FP8 originales, no mediciones de esta conversión MLX.
-- El repositorio no registra descargas ni valoraciones en el momento de la consulta; se trata de una conversión reciente (19 de noviembre de 2026) sin validación comunitaria amplia.
+- Sesgos conocidos: no disponibles en la información proporcionada; al derivar de Qwen3.8-27B hereda los sesgos de su base y de los datos de entrenamiento por RL.
+- Riesgo de alucinación: presente como en cualquier modelo de lenguaje; el modo de pensamiento por defecto puede alargar las respuestas y, en problemas difíciles, consumir muchos tokens antes de concluir.
+- Idiomas soportados: no documentados; no se garantiza un rendimiento multilingüe homogéneo.
+- Contexto: la ventana de 256K exige más memoria que la indicada para prompts de 8K; los requisitos de memoria crecen con la longitud del contexto.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base RadixArk/DaisyRose-27B y de Qwen3.8-27B antes de redistribuir.
+- Producción: esta build está atada a Apple Silicon y a las versiones mínimas de mlx-lm y mlx-vlm; en otras plataformas hay que usar los pesos originales. La decodificación con MTP puede divergir ligeramente del texto normal en empates cercanos.
+- La build de 2,5 bits pierde la capacidad de visión (solo texto) y su fidelidad baja al 87,6% de coincidencia con bf16.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/netprojects/DaisyRose-27B-MLX-bf16
 - Modelo base: https://huggingface.co/RadixArk/DaisyRose-27B
-- Build 6-bit: https://huggingface.co/netprojects/DaisyRose-27B-MLX-6bit
-- Build 8-bit: https://huggingface.co/netprojects/DaisyRose-27B-MLX-8bit
-- Build 4-bit: https://huggingface.co/netprojects/DaisyRose-27B-MLX-4bit
-- Build 3-bit: https://huggingface.co/netprojects/DaisyRose-27B-MLX-3bit
+- Build de 6 bits: https://huggingface.co/netprojects/DaisyRose-27B-MLX-6bit
+- Build de 8 bits: https://huggingface.co/netprojects/DaisyRose-27B-MLX-8bit
+- Build de 4 bits: https://huggingface.co/netprojects/DaisyRose-27B-MLX-4bit
+- Build de 3 bits: https://huggingface.co/netprojects/DaisyRose-27B-MLX-3bit
+- Build de 2,5 bits: https://huggingface.co/netprojects/DaisyRose-27B-MLX-2.5bit
+- Librería mlx-lm: https://github.com/ml-explore/mlx-lm
+- Librería mlx-vlm: https://github.com/Blaizzy/mlx-vlm

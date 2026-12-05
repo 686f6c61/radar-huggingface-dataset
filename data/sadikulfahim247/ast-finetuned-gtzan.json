@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "sadikulfahim247/ast-finetuned-gtzan",
+  "slug": "sadikulfahim247-ast-finetuned-gtzan",
+  "author": "sadikulfahim247",
+  "url": "https://huggingface.co/sadikulfahim247/ast-finetuned-gtzan",
+  "created_at": "2026-12-05T04:01:03.000Z",
+  "updated_at": "2026-12-05T04:01:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "audio-spectrogram-transformer",
+    "audio-classification",
+    "ast",
+    "gtzan",
+    "music-genre-classification",
+    "en",
+    "dataset:marsyas/gtzan",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 86196490,
+  "parameters_human": "86.2M",
+  "storage_bytes": 344814656,
+  "storage_human": "345 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

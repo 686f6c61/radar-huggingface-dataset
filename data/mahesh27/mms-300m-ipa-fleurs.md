@@ -2,79 +2,93 @@
 
 ## Resumen
 
-El modelo `mahesh27/mms-300m-ipa-fleurs` es una adaptación del modelo `facebook/mms-300m`, un sistema de reconocimiento de voz multilingüe desarrollado por Meta AI. El modelo base, MMS-300m, se preentrenó con el objetivo de aprendizaje autosupervisado de Wav2Vec2 sobre aproximadamente 500 000 horas de audio en más de 1400 idiomas. Esta variante concreta, publicada por el usuario `mahesh27`, incorpora el sufijo "ipa-fleurs", lo que sugiere un ajuste fino orientado a la transcripción fonética en Alfabeto Fonético Internacional (IPA) y al dataset FLEURS, aunque la model card no proporciona detalles adicionales.
+mms-300m-ipa-fleurs es un modelo de reconocimiento automatico del habla (ASR) especializado en transcripcion fonetica segun el Alfabeto Fonetica Internacional (IPA). Lo desarrolla el investigador V.S.D.S. Mahesh Akavarapu (usuario mahesh27 en Hugging Face) como parte de un trabajo presentado en Findings de EMNLP 2026, en colaboracion con Michael Daniel y Gerhard Jäger. El modelo parte de facebook/mms-300m, el modelo multilingue de Meta basado en wav2vec2, y lo reajusta sobre el corpus FLEURS para producir transcripciones foneticas en lugar de texto ortografico.
 
-Con 316 543 214 parámetros y un tamaño de repositorio de 1,6 GB en formato safetensors, el modelo se presenta como una opción ligera para tareas de reconocimiento de voz. Sin embargo, la ausencia de documentación específica en la model card limita la verificación de sus capacidades reales. A pesar de ello, su base en MMS-300m garantiza un punto de partida sólido para aplicaciones de ASR multilingüe, especialmente si el ajuste fino se ha realizado correctamente sobre datos fonéticos.
+La relevancia del modelo reside en su enfoque: en lugar de transcribir palabras, genera la representacion fonetica de la senal de audio en 85 idiomas, lo que lo hace util para tareas de alineamiento forzado, evaluacion de sistemas de sintesis de voz, documentacion de lenguas y analisis linguistico. Cubre un rango amplio de idiomas, desde lenguas con muchos recursos como el ingles, el espanol o el aleman hasta lenguas con pocos recursos como el wolof, el luganda o el zulú.
 
-La relevancia de este modelo radica en su potencial para tareas de transcripción fonética y reconocimiento de voz en entornos con recursos limitados, dado su tamaño moderado. No obstante, al carecer de métricas publicadas y de una descripción clara del proceso de entrenamiento, cualquier uso en producción debe ir precedido de una evaluación exhaustiva.
+El modelo tiene 316,5 millones de parametros, un tamano contenido que permite desplegarlo en hardware modesto, y se distribuye con licencia Apache 2.0, lo que facilita su uso comercial. Su arquitectura es CTC sobre wav2vec2, con adaptadores por idioma que se cargan dinamicamente para cada codigo de lengua.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Wav2Vec2 (transformer encoder) |
-| Parametros totales | 316 543 214 |
+| Arquitectura | wav2vec2 con cabecera CTC y adaptadores por idioma (base: facebook/mms-300m) |
+| Parametros totales | 316.543.214 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (entrada de audio, ventana variable) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el modelo base MMS-300m soporta más de 1400 idiomas) |
+| Longitud de contexto | no disponible (modelo de audio; ventana de entrada dependiente de la senal, sin contexto textual definido) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; se puede cuantizar a fp16, int8 o int4 con herramientas genericas, pero el autor no documenta variantes) |
+| Idiomas soportados | 85 idiomas (afr, amh, ara, ast, aze, bel, bul, ben, cat, ceb, ckb, cmn, ces, cym, dan, deu, ell, eng, spa, est, fas, ful, fin, fra, gle, glg, hau, heb, hin, hrv, hun, hye, ind, ita, jpn, jav, kat, kaz, khm, kan, kor, kir, lug, lao, lit, lav, mri, mkd, mal, mon, mar, msa, mlt, mya, nob, nep, nld, nya, orm, ori, pan, pol, pus, por, ron, rus, slv, sna, som, swe, swa, tam, tel, tgk, tha, tur, ukr, urd, uzb, vie, wol, xho, yor, yue, zul) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `facebook/mms-300m` emplea la arquitectura Wav2Vec2, un encoder transformer que procesa señales de audio muestreadas a 16 kHz. El preentrenamiento se realizó mediante el objetivo de aprendizaje contrastivo de Wav2Vec2 sobre un corpus masivo de 500 000 horas de audio en más de 1400 idiomas. La variante `mahesh27/mms-300m-ipa-fleurs` parte de ese checkpoint y, según su nombre, ha sido sometida a un ajuste fino adicional con datos del dataset FLEURS y posiblemente con anotaciones en IPA. Sin embargo, la model card no especifica el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas como RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales más allá de las inherentes a Wav2Vec2.
+El modelo sigue la arquitectura wav2vec2, un transformer convolucional y de autoatencion que procesa directamente la forma de onda de audio y produce una secuencia de estados ocultos. Sobre esa representacion se anade una cabecera CTC (Connectionist Temporal Classification) que emite simbolos IPA sin necesidad de alineamiento previo entre audio y transcripcion. El modelo base facebook/mms-300m aporta el preentrenamiento multilingue masivo de Meta sobre habla de cientos de idiomas.
+
+El reajuste se realiza sobre el corpus google/fleurs, que contiene grabaciones de lectura en 102 idiomas, y sobre el dataset derivado mahesh27/fleurs-ipa, que proporciona las transcripciones foneticas de referencia en IPA y la segmentacion por palabras. El autor emplea adaptadores por idioma: el modelo principal se mantiene congelado y cada codigo de lengua (por ejemplo de_de para aleman) carga un adaptador especifico, lo que permite cubrir 85 idiomas con un unico checkpoint de 1,6 GB. No se documenta en la model card el numero exacto de horas de entrenamiento, la composicion detallada del dataset ni si se aplicaron tecnicas de RLHF o DPO, algo esperable en un modelo discriminativo de ASR.
+
+La innovacion principal es el objetivo de salida: en lugar de texto ortografico, el modelo emite fonemas IPA, lo que permite alineamientos foneticos directos mediante herramientas como ctc-segmentation. El ejemplo de la model card muestra una prediccion en aleman con errores acusticos localizados (por ejemplo, la confusion de consonantes en nombres propios como Hongkong o Kowloon), lo que indica que el modelo captura la estructura fonetica general pero no es perfecto en segmentos de baja frecuencia.
 
 ## Capacidades
 
-- Reconocimiento de voz automático (ASR) sobre audio de entrada, heredado del modelo base MMS-300m.
-- Potencial transcripción fonética en IPA, según el nombre del modelo, aunque no se confirma en la documentación.
-- Soporte multilingüe amplio, derivado del preentrenamiento en más de 1400 idiomas (si el ajuste fino no ha degradado esta capacidad).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni generación de texto; el modelo está orientado exclusivamente a audio.
+- Reconocimiento automatico del habla con salida en alfabeto fonetico internacional (IPA) para 85 idiomas.
+- Transcripcion fonetica a nivel de fonema, no de palabra, lo que permite analisis linguistico fino.
+- Soporte multilingue mediante adaptadores por idioma cargados dinamicamente con load_adapter(codigo_de_lengua).
+- Alineamiento forzado audio-fonema mediante CTC, compatible con la libreria ctc-segmentation.
+- Generacion de segmentacion por palabras a partir de la salida fonetica (el dataset de referencia incluye word_segmented).
+- Inferencia sobre audio en crudo con muestreo estandar de 16 kHz, sin necesidad de transcripcion previa.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente discriminativo de ASR.
+- No dispone de modo thinking, vision ni audio generativo; solo entrada de audio y salida de secuencia de fonemas.
 
 ## Casos de uso
 
-- Transcripción fonética de habla para lingüística: el modelo podría utilizarse para convertir grabaciones de voz en secuencias IPA, facilitando el estudio de dialectos y lenguas minoritarias. Requiere verificar que el ajuste fino realmente produce salidas IPA.
-- Reconocimiento de voz multilingüe en entornos con pocos recursos: gracias a su tamaño moderado (316M parámetros), puede desplegarse en hardware modesto para transcribir audio en idiomas con poca representación.
-- Preprocesamiento de audio para pipelines de NLP: extraer transcripciones de reuniones, entrevistas o contenido multimedia para su posterior análisis con modelos de lenguaje.
-- Asistencia a personas con discapacidad auditiva: generación de subtítulos en tiempo real si la latencia es aceptable, aunque no se dispone de datos de rendimiento.
-- Investigación en fonética comparada: comparación de pronunciaciones entre variantes dialectales mediante la transcripción IPA.
-- Evaluación de calidad de síntesis de voz: transcribir audio generado por TTS para comprobar la fidelidad fonética.
+- Documentacion de lenguas con pocos recursos: el modelo cubre idiomas como wolof, luganda, zulu o xhosa, y permite obtener transcripciones foneticas de grabaciones de campo para trabajos de linguistica descriptiva sin necesidad de un fonetista presente en cada sesion.
+- Alineamiento forzado en corpus de habla: usando la salida CTC y ctc-segmentation se pueden obtener limites temporales por fonema, utiles para construir corpus alineados para entrenar sistemas de sintesis de voz (TTS) o reconocedores acusticos.
+- Evaluacion de sistemas TTS: comparar la transcripcion fonetica del audio sintetizado con la del audio de referencia permite medir la fidelidad fonetica de un sintetizador de forma objetiva.
+- Investigacion en fonetica comparada: el modelo permite procesar grandes volumenes de audio en 85 idiomas y extraer inventarios foneticos observados, lo que facilita estudios tipologicos a escala.
+- Preprocesamiento para pipelines de ASR ortografico: la salida IPA puede servir como representacion intermedia para normalizar pronunciaciones y mejorar el reconocimiento en lenguas con ortografia irregular.
+- Analisis de acento y pronunciacion: en aplicaciones de aprendizaje de idiomas, el modelo puede comparar la produccion fonetica del estudiante con la referencia y senalar desviaciones concretas.
+- Investigacion en traduccion automatica del habla: la representacion fonetica intermedia compartida entre idiomas puede alimentar sistemas de traduccion speech-to-speech con menos dependencia de la ortografia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se dispone de métricas como WER, CER o comparativas con otros modelos de ASR.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tasas de error de fonemas (PER), tasas de error de palabras (WER) ni comparaciones cuantitativas con otros modelos. El unico ejemplo cualitativo es una prediccion en aleman sobre una muestra de FLEURS, que presenta errores en segmentos especificos pero reproduce la estructura fonetica general de la frase.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 316M parámetros en FP32, el modelo ocupa aproximadamente 1,27 GB en memoria. Con cuantización a FP16 o int8, el uso se reduce a unos 0,63 GB o 0,32 GB respectivamente, aunque no se ofrecen archivos cuantizados en el repositorio.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM puede ejecutar el modelo en FP32. Una RTX 3060, RTX 4060 o similar es suficiente. Para despliegues en CPU, es viable con 8 GB de RAM.
-- Compatibilidad con GPU de consumo: sí, cabe en GPUs de gama media y baja.
-- Opciones de despliegue: al ser un modelo Wav2Vec2, puede cargarse con la librería `transformers` de Hugging Face. También es posible servirlo con frameworks como `vLLM` (aunque está pensado para LLM, no para audio) o mediante `TGI`; la opción más natural es usar `transformers` con pipelines de audio. No se ha confirmado compatibilidad con `llama.cpp` u `Ollama`, que están orientados a modelos de texto.
-- Latencia y throughput: no disponible. Depende del hardware y de la longitud del audio de entrada.
+- VRAM estimada para inferencia: aproximadamente 1,3 GB en fp32 (316 millones de parametros), alrededor de 0,7 GB en fp16 y menos de 0,5 GB en int8. El checkpoint completo ocupa 1,6 GB en disco.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; una NVIDIA T4, RTX 3060, RTX 4090, A100 o H100 funcionan sin problema, aunque las GPU de gama alta no aportan ventajas significativas dado el tamano reducido del modelo.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (GTX 1650 en adelante) e incluso en CPU para inferencia por lotes pequenos.
+- Opciones de despliegue: transformers con AutoModelForCTC y AutoProcessor, exportacion a ONNX, y potencialmente llama.cpp no aplica por ser un modelo de audio; vLLM y TGI no estan orientados a wav2vec2, por lo que la via practica es transformers o un servidor propio con ONNX Runtime.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera inferencia en tiempo real o mas rapida en GPU consumer, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Idiomas | Salida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `mahesh27/mms-300m-ipa-fleurs` | 316M | audio | no especificado | Apache 2.0 | Hugging Face |
-| `facebook/mms-300m` | 300M | audio | >1400 | CC-BY-NC 4.0 (según el modelo base) | Hugging Face |
-| `openai/whisper-small` | 244M | audio | 96 | MIT | Hugging Face |
+| mahesh27/mms-300m-ipa-fleurs | 316,5 M | 85 | Fonemas IPA | Apache 2.0 | Hugging Face |
+| facebook/mms-300m | 316,5 M | 100+ | Texto ortografico | Apache 2.0 | Hugging Face |
+| facebook/wav2vec2-large-xlsr-53 | 317 M | 53 (fine-tuning) | Texto ortografico | Apache 2.0 | Hugging Face |
+| openai/whisper-small | 244 M | 99 | Texto ortografico | MIT | Hugging Face |
 
-Nota: la licencia del modelo base `facebook/mms-300m` es CC-BY-NC 4.0, pero el repositorio de `mahesh27` declara Apache 2.0. Esta discrepancia debe verificarse antes de un uso comercial. Whisper-small es una alternativa popular con soporte multilingüe y buenos resultados, aunque su licencia es MIT.
+La diferencia clave frente a estos modelos es el tipo de salida: mms-300m-ipa-fleurs produce fonemas IPA, mientras que mms-300m, XLSR-53 y Whisper producen texto ortografico. Para tareas de transcripcion convencional, Whisper o mms-300m son opciones mas directas; para alineamiento fonetico y analisis linguistico, este modelo cubre una necesidad que los otros no abordan. No se dispone de comparaciones de rendimiento cuantitativas entre ellos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene información sobre el proceso de ajuste fino, el dataset utilizado ni las métricas de rendimiento. Esto impide evaluar la calidad del modelo y su idoneidad para tareas específicas.
-- No se han publicado resultados de benchmarks, por lo que no se puede comparar objetivamente con otros sistemas de ASR.
-- El modelo base MMS-300m tiene una licencia CC-BY-NC 4.0, que restringe el uso comercial. Aunque el repositorio de esta variante declara Apache 2.0, es necesario confirmar que el autor tenía derechos para relicenciar el modelo derivado.
-- Riesgo de alucinación en la transcripción: como cualquier modelo de ASR, puede generar salidas incorrectas, especialmente en idiomas o acentos poco representados.
-- Sesgos potenciales: el preentrenamiento en 1400 idiomas puede tener desequilibrios en la representación de ciertas lenguas, lo que afectaría a la precisión en idiomas minoritarios.
-- No se especifican limitaciones de contexto de audio; la ventana de entrada depende de la implementación de Wav2Vec2 y del preprocesado.
-- El modelo no está diseñado para generación de texto ni para tareas de razonamiento; su uso se limita a la transcripción de audio.
+- El modelo no ha sido evaluado con metricas publicas de error fonetico (PER) en la model card, por lo que su calidad real por idioma es desconocida.
+- El ejemplo de la model card muestra errores evidentes en nombres propios y segmentos de baja frecuencia (Hongkong transcrito como ʁonkoŋɡ, Kowloon como koflun), lo que sugiere fragilidad ante vocabulario poco comun.
+- La cobertura de 85 idiomas no implica calidad uniforme: los idiomas con menos datos en FLEURS probablemente rinden peor que los mayoritarios.
+- Requiere cargar el adaptador correcto por idioma con load_adapter; usar el codigo equivocado degrada la salida sin aviso explicito.
+- No es un modelo generativo ni conversacional: no admite instrucciones en lenguaje natural, tool calling ni razonamiento multi-paso.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene validar el rendimiento en el dominio concreto antes de produccion.
+- El modelo base facebook/mms-300m puede arrastrar sesgos de los datos de preentrenamiento de Meta, especialmente en la representacion de variedades dialectales no presentes en FLEURS.
+- No se documentan limitaciones de contexto textual porque el modelo no procesa texto, pero la ventana de audio efectiva de wav2vec2 limita la duracion de las muestras procesables en una sola pasada.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/mahesh27/mms-300m-ipa-fleurs
+- Modelo en Hugging Face: https://huggingface.co/mahesh27/mms-300m-ipa-fleurs
 - Modelo base: https://huggingface.co/facebook/mms-300m
-- README del modelo base: https://huggingface.co/facebook/mms-300m/blob/main/README.md
+- Dataset de referencia: https://huggingface.co/datasets/mahesh27/fleurs-ipa
+- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
+- Paper (Findings EMNLP 2026): https://aclanthology.org/2026.findings-emnlp.279/
+- Libreria ctc-segmentation: https://github.com/lumaku/ctc-segmentation

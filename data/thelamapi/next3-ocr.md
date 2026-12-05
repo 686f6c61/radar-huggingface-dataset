@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Next3-OCR es un modelo vision-lenguaje especializado en transcripcion literal de documentos, desarrollado por Lamapi (cuenta `thelamapi` en Hugging Face, fundada por Ersin Sarp Yigit). Es el primer modelo de OCR de la serie Next 3 y parte del checkpoint `thelamapi/next-ocr` como base, sobre el que se ha aplicado un ajuste fino en dos etapas. Resuelve la extraccion de texto verbatim en documentos turcos e ingleses, tickets y escritura manuscrita, un nicho donde los motores clasicos de OCR (Tesseract, EasyOCR) rinden de forma notablemente inferior.
+Next3-OCR es un modelo de vision-lenguaje especializado en transcripcion literal de documentos, desarrollado por Lamapi (thelamapi) como primera entrega de su serie Next 3. Se construye sobre el checkpoint `thelamapi/next-ocr`, que a su vez emplea la arquitectura `Qwen3VLForConditionalGeneration`, con aproximadamente 8.770 millones de parametros en BF16. Su proposito es resolver la digitalizacion fiable de documentos en turco e ingles, incluyendo facturas, recibos y escritura manuscrita, un nicho donde los motores OCR clasicos rinden de forma notablemente inferior.
 
-Tecnicamente es un `Qwen3VLForConditionalGeneration` de aproximadamente 8.770 millones de parametros en BF16, exportado como checkpoint completo de safetensors fragmentado (17,5 GB en el repositorio). El modelo congela el codificador visual y entrena solo adaptadores QLoRA de 4 bits sobre las proyecciones de atencion y MLP del modelo de lenguaje, lo que permite un ajuste eficiente sobre una base multimodal ya preentrenada.
+El modelo se distribuye como un checkpoint completo de Transformers en safetensors, fusionado desde un adaptador LoRA mediante `merge_and_unload`, y esta afinado en dos etapas: una primera de separacion de identidad y tarea, y una segunda de ajuste fino sobre datos OCR reales. Frente a su baseline, mejora la precision de caracteres del 75,81% al 80,04% y reduce el CER estricto de 0,2419 a 0,1996 en el conjunto de prueba bloqueado del autor.
 
-Su relevancia actual radica en dos factores: la licencia Apache 2.0, que permite uso comercial sin restricciones adicionales, y una mejora medible frente a su predecesor y a los motores OCR tradicionales en un conjunto de prueba bloqueado (24 imagenes reales mas 10 sondas de identidad), con un 80,04 % de precision por caracter y un CER estricto de 0,1996.
+Su relevancia actual radica en la combinacion de licencia Apache 2.0, pesos abiertos y soporte nativo en la libreria Transformers, lo que permite desplegarlo en infraestructura propia sin dependencias de API externas. No obstante, el modelo es muy reciente (publicado en noviembre de 2026), con un volumen de descargas bajo y una validacion externa todavia limitada.
 
 ## Especificaciones tecnicas
 
@@ -16,87 +16,87 @@ Su relevancia actual radica en dos factores: la licencia Apache 2.0, que permite
 | Parametros totales | 8.767.123.696 (~8,77B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 en el checkpoint publicado; entrenado con QLoRA de 4 bits (NF4 + computo BF16); otras cuantizaciones no disponibles |
+| Tipos de cuantizacion | checkpoint publicado en BF16; el entrenamiento uso QLoRA 4-bit NF4 con computo BF16; no se documentan otros formatos publicados |
 | Idiomas soportados | turco (tr), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (checkpoint Transformers fragmentado, 17,5 GB) |
+| Formato de pesos | safetensors (checkpoint Transformers fragmentado en shards) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre la arquitectura Qwen3-VL, un transformer multimodal que combina un codificador visual con un modelo de lenguaje para tareas de imagen-a-texto. El codificador visual permanece congelado durante todo el ajuste fino, y el entrenamiento se concentra en adaptadores QLoRA de 4 bits (NF4 con computo en BF16) aplicados a las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj` del modelo de lenguaje.
+El modelo sigue la arquitectura Qwen3-VL para generacion condicional, con un codificador visual congelado y un modelo de lenguaje ajustado mediante QLoRA de 4 bits (NF4 con computo en BF16) sobre las proyecciones de atencion y MLP (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`). El checkpoint final se exporta fusionando el adaptador sobre el modelo base recargado en BF16 completo en la revision fijada `5790b6dd78f415cd7e7e73f6a5101fc07507e7f0`, mediante `merge_and_unload(safe_merge=True)`.
 
-El entrenamiento se estructura en dos etapas. La primera (separacion de identidad y tarea) usa prompts de sistema neutros, plantillas de identidad disjuntas entre train/validacion/test, resistencia a premisas falsas y roleplay, y contraejemplos de OCR frente a identidad para evitar que la marca se filtre en las salidas de OCR. La segunda etapa realiza el ajuste fino OCR real sobre documentos turcos verificados (`moganai/TurkishOCR-Bench`), tickets reales (`naver-clova-ix/cord-v2`) y escritura manuscrita (`Teklia/IAM-line`), con seleccion de checkpoint por CER de validacion y repeticion de identidad. La exportacion final recarga el checkpoint de partida en la revision fijada `5790b6dd78f415cd7e7e73f6a5101fc07507e7f0` en BF16 completo y fusiona el adaptador mediante `merge_and_unload(safe_merge=True)`.
+El entrenamiento se organiza en dos etapas. La primera, de identidad y separacion de tarea, emplea prompts de sistema neutros, plantillas de identidad disjuntas entre train, validacion y test, y contraejemplos de resistencia a premisas falsas y roleplay para evitar que la marca se filtre en las salidas OCR. La segunda etapa realiza ajuste fino OCR sobre datos reales: documentos turcos de `moganai/TurkishOCR-Bench`, recibos de `naver-clova-ix/cord-v2` y lineas manuscritas de `Teklia/IAM-line`, con seleccion de checkpoint por CER de validacion y repeticion de ejemplos de identidad. No se documenta el volumen total de tokens ni la composicion completa del dataset.
 
 ## Capacidades
 
-- Extraccion de texto verbatim de imagenes de documentos, en orden de lectura.
-- OCR de documentos turcos e ingleses, incluidos tickets y recibos.
-- Reconocimiento de escritura manuscrita (entrenado con lineas de IAM).
-- Generacion conversacional multimodal mediante plantilla de chat (`apply_chat_template`).
-- Separacion de identidad: responde a sondas de identidad neutras sin filtrar la marca en las transcripciones (100 % de precision de identidad reportada).
-- Resistencia a premisas falsas y roleplay en los prompts.
-- Soporte de `image-text-to-text` como pipeline declarado en Transformers.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo thinking, vision adicional o audio: no disponible.
+- Transcripcion literal de texto en imagenes de documentos, respetando el orden de lectura.
+- OCR sobre documentos impresos, recibos y escritura manuscrita en turco e ingles.
+- Generacion de texto multimodal a partir de instrucciones conversacionales con imagen adjunta.
+- Procesamiento mediante plantilla de chat (`apply_chat_template`) con soporte de prompts de sistema.
+- Mantenimiento de identidad estable ante prompts neutros (100% de precision en las pruebas de identidad del autor).
+- Resistencia a premisas falsas y a intentos de roleplay que pretendan alterar la salida OCR.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Digitalizacion de archivos administrativos turcos: el modelo transcribe documentos escaneados en turco en orden de lectura, adecuado para expedientes y formularios donde se requiere el texto literal y no una interpretacion.
-- Procesamiento de tickets y recibos: entrenado con `cord-v2`, puede extraer lineas de concepto, importes y datos del comercio de recibos reales para alimentar sistemas de contabilidad o gastos.
-- Reconocimiento de manuscrito en formularios: con las lineas de `Teklia/IAM-line` en el entrenamiento, sirve para digitalizar notas y campos manuscritos en ingles.
-- Pipeline bilingue turco-ingles: util en empresas con documentacion en ambos idiomas que necesitan un unico modelo en lugar de dos motores separados.
-- Preprocesado para RAG documental: la transcripcion verbatim alimenta indices de busqueda o bases vectoriales antes de la recuperacion, con la ventaja de una licencia Apache 2.0 sin coste por token.
-- Extraccion de texto en entornos con requisitos de privacidad: al ser un modelo de 8,77B desplegable en infraestructura propia, permite procesar documentos sensibles sin enviarlos a APIs externas.
-- Verificacion asistida de campos numericos o legales: como paso previo a la revision humana, el modelo reduce el trabajo manual, aunque el autor advierte verificar siempre los campos criticos.
+- Digitalizacion de facturas y recibos: el modelo transcribe de forma literal los campos de un ticket o factura escaneada, lo que permite alimentar sistemas de contabilidad y extraccion de datos estructurados sin OCR intermedio.
+- Procesamiento de documentos administrativos turcos: gracias a su ajuste sobre `TurkishOCR-Bench`, resulta adecuado para digitalizar formularios, contratos y expedientes en turco en entornos de back office.
+- Archivo de manuscritos: su entrenamiento con `IAM-line` lo hace util para transcribir lineas de escritura manual en proyectos de preservacion documental o investigacion historica.
+- Automatizacion de entrada de datos en logistica: lectura de albaranes y etiquetas impresas en ingles y turco para poblar sistemas ERP o WMS.
+- Verificacion documental en KYC: extraccion del texto de documentos de identidad o justificantes para revision humana posterior, con la advertencia de validar siempre campos numericos y legales.
+- Pipelines de enriquecimiento documental: integracion en flujos batch que convierten PDF e imagenes en texto indexable para motores de busqueda o sistemas RAG.
+- Procesamiento on-premise con requisitos de soberania de datos: al ser Apache 2.0 y ejecutable con Transformers, puede desplegarse en infraestructura propia sin enviar documentos a terceros.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre un conjunto de prueba bloqueado identico para todos los modelos: 24 imagenes reales (10 documentos turcos de `moganai/TurkishOCR-Bench`, 7 tickets de `naver-clova-ix/cord-v2` y 7 lineas manuscritas de `Teklia/IAM-line`), mas 10 sondas de identidad con prompt neutro no vistas.
+Resultados publicados por el autor sobre un conjunto de prueba bloqueado de 24 imagenes reales (10 documentos turcos, 7 recibos CORD-v2 y 7 lineas manuscritas IAM), mas 10 pruebas de identidad con prompt neutro:
 
-| Modelo | Precision por caracter (↑) | CER estricto (↓) | WER estricto (↓) | Precision caracter turco (↑) | Precision de identidad (↑) |
+| Modelo | Precision de caracteres | CER estricto | WER estricto | Precision de caracteres en turco | Precision de identidad |
 |---|---|---|---|---|---|
-| Next3-OCR (Lamapi) | 80,04 % | 0,1996 | 0,3368 | 36,73 % | 100,0 % |
-| Next-OCR (base) | 75,81 % | 0,2419 | 0,4229 | 26,82 % | 0,0 % |
-| EasyOCR (tr+en) | 50,65 % | 0,4935 | 0,7805 | 27,51 % | N/A |
-| Tesseract OCR (tur+eng) | 53,24 % | 0,4676 | 0,662 | 33,29 % | N/A |
+| Next3-OCR (Lamapi) | 80,04% | 0,1996 | 0,3368 | 36,73% | 100,0% |
+| Next-OCR (baseline) | 75,81% | 0,2419 | 0,4229 | 26,82% | 0,0% |
+| EasyOCR (tr+en) | 50,65% | 0,4935 | 0,7805 | 27,51% | no aplica |
+| Tesseract OCR (tur+eng) | 53,24% | 0,4676 | 0,662 | 33,29% | no aplica |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados en benchmarks estandar de la comunidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: en torno a 18 GB solo para pesos, mas overhead de activaciones y del codificador visual; se recomienda al menos 24 GB.
-- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX 4090 (24 GB) para BF16; en GPUs de 16 GB seria necesario cuantizar, aunque el autor no publica variantes GGUF ni cuantizadas.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) en BF16; en RTX 4080 o 3090 (16-24 GB) con margen ajustado o cuantizacion no oficial.
-- Opciones de despliegue: Transformers con `device_map="auto"` (metodo documentado); vLLM, TGI, llama.cpp u Ollama no estan confirmados en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: en torno a 17,5 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda un minimo de 24 GB.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB, justa en BF16 con `device_map="auto"` y lotes pequenos).
+- En GPU de consumo: cabe en RTX 4090 y RTX 3090 en BF16 con una sola imagen por peticion; en GPUs de 16 GB seria necesario cuantizar, aunque no se publican pesos GGUF ni AWQ oficiales.
+- Opciones de despliegue: Transformers con `Qwen3VLForConditionalGeneration` y `AutoProcessor`; compatible con endpoints de Hugging Face. No se documenta soporte oficial en vLLM, TGI, llama.cpp u Ollama.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision caracter (benchmark del autor) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Next3-OCR | ~8,77B | no disponible | 80,04 % | Apache 2.0 | Hugging Face (Transformers) |
-| Next-OCR (base) | ~8B (segun README; safetensors del base no verificado) | no disponible | 75,81 % | Apache 2.0 / badge MIT en README | Hugging Face |
-| EasyOCR (tr+en) | no disponible | no aplica | 50,65 % | Apache 2.0 | Libreria Python |
-| Tesseract OCR (tur+eng) | no disponible | no aplica | 53,24 % | Apache 2.0 | Motor OCR local |
+| Next3-OCR | ~8,77B | no disponible | VLM OCR turco/ingles | Apache 2.0 | Hugging Face, Transformers |
+| Next-OCR (baseline) | no disponible | no disponible | VLM OCR turco/ingles | Apache 2.0 (README muestra badge MIT) | Hugging Face |
+| EasyOCR | no aplica (pipeline CNN+RNN) | no aplica | OCR clasico multi-idioma | Apache 2.0 | pip, codigo abierto |
+| Tesseract OCR | no aplica (motor LSTM) | no aplica | OCR clasico | Apache 2.0 | paquetes de sistema |
+
+Frente a EasyOCR y Tesseract, Next3-OCR obtiene una precision de caracteres sustancialmente mayor (80,04% frente a 50,65% y 53,24%) en el conjunto del autor, a costa de un coste computacional muy superior al requerir una GPU moderna. La comparacion con otros VLM OCR de pesos abiertos (por ejemplo, variantes de Qwen2.5-VL o PaddleOCR-VL) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Escaneos muy densos, de baja resolucion (DPI bajo) o severamente degradados pueden producir errores de caracter; el autor recomienda verificar siempre los campos numericos y legales en produccion.
-- La precision por caracter en turco es notablemente baja (36,73 %) en el conjunto de prueba, pese a superar a los competidores; el rendimiento en turco real dista de ser fiable para uso sin supervision.
-- El conjunto de evaluacion es muy reducido (24 imagenes), por lo que las cifras tienen alta varianza y no deben extrapolarse a dominios no representados.
-- Idiomas limitados a turco e ingles; no se declara soporte para castellano ni otras lenguas.
-- Riesgo de alucinacion en documentos con texto ambiguo o imagenes de baja calidad, comun en modelos vision-lenguaje.
-- No se documentan sesgos especificos ni evaluaciones de sesgo.
-- Ambiguedad de licencia en el modelo base: el YAML lista Apache 2.0 pero el README muestra una insignia MIT; el modelo derivado declara Apache 2.0.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente de la comunidad.
-- No se publican variantes cuantizadas (GGUF, AWQ, GPTQ), lo que limita el despliegue en hardware modesto.
+- Escaneos muy densos, de baja resolucion o severamente degradados pueden seguir produciendo errores de caracteres.
+- Los campos numericos y legales deben verificarse siempre en flujos de produccion; el autor lo advierte explicitamente.
+- La precision de caracteres en turco es baja en terminos absolutos (36,73%), lo que limita su uso en documentos turcos complejos sin revision humana.
+- El conjunto de evaluacion es muy reducido (24 imagenes), por lo que las cifras deben tomarse como indicativas y no como garantia de rendimiento general.
+- Cobertura linguistica limitada a turco e ingles; no se documenta soporte de espanol ni de otros idiomas.
+- No se documenta la longitud de contexto, lo que impide planificar documentos de muchas paginas sin pruebas previas.
+- Ambiguedad de licencia en el checkpoint base: el YAML declara Apache 2.0 mientras el README muestra un badge MIT; conviene aclararlo antes de un uso comercial critico.
+- Modelo muy reciente y con poca traccion (222 descargas, 2 likes), sin validacion independiente conocida.
+- Riesgo de alucinacion inherente a los modelos generativos: puede inventar texto ausente en la imagen, especialmente en regiones ilegibles.
+- No se documentan sesgos especificos, pero al entrenarse sobre un corpus limitado puede degradarse ante dominios, tipografias o idiomas no representados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/thelamapi/next3-ocr
-- Modelo base: https://huggingface.co/thelamapi/next-ocr
-- Perfil del desarrollador: https://huggingface.co/thelamapi
-- Dataset de documentos turcos: https://huggingface.co/datasets/moganai/TurkishOCR-Bench
-- Dataset de tickets: https://huggingface.co/datasets/naver-clova-ix/cord-v2
-- Dataset de manuscrito: https://huggingface.co/datasets/Teklia/IAM-line
+- Checkpoint base: https://huggingface.co/thelamapi/next-ocr
+- Perfil del autor: https://huggingface.co/thelamapi
+- Dataset TurkishOCR-Bench: https://huggingface.co/datasets/moganai/TurkishOCR-Bench
+- Dataset CORD-v2: https://huggingface.co/datasets/naver-clova-ix/cord-v2
+- Dataset IAM-line: https://huggingface.co/datasets/Teklia/IAM-line

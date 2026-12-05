@@ -5,7 +5,7 @@
   "author": "Javier-grau",
   "url": "https://huggingface.co/Javier-grau/bert-ner-conll",
   "created_at": "2026-12-04T16:18:26.000Z",
-  "updated_at": "2026-12-04T16:18:55.000Z",
+  "updated_at": "2026-12-04T17:45:42.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 1,
   "trending_score": 0,
   "parameters": 107726601,
   "parameters_human": "107.7M",

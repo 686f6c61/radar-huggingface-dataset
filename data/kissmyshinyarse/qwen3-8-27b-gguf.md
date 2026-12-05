@@ -2,85 +2,101 @@
 
 ## Resumen
 
-Qwen3.8-27B-GGUF es una cuantización GGUF del modelo Qwen3.8-27B de Alibaba, publicada por el usuario KissMyShinyArse en Hugging Face. Esta versión concreta emplea una técnica experimental de cuantización llamada Q8_CR (ConvRot), que sustituye los pesos Q8 de la cuantización UD-Q8_K_XL de Unsloth por una representación rotada que reduce la pérdida de perplejidad y mejora la estabilidad numérica respecto a las cuantizaciones Q8_0 y Q8_K_XL convencionales. El modelo base, Qwen3.8-27B, es la generación más reciente de la familia Qwen open-source de Alibaba, construida sobre la arquitectura de Qwen3.5 y orientada a tareas de codificación, trabajo profesional, investigación y agentes de largo horizonte.
+Qwen3.8-27B-GGUF es una cuantizacion experimental del modelo Qwen3.8-27B de Alibaba Qwen, publicada por el usuario KissMyShinyArse. No se trata de un modelo nuevo ni de un ajuste fino, sino de una conversion a formato GGUF que sustituye los pesos de la capa Q8 del cuantizado UD-Q8_K_XL de Unsloth por pesos Q8_CR (ConvRot), una variante de cuantizacion con rotacion de convolucion que requiere un parche especifico en llama.cpp.
 
-Esta ficha se centra en la cuantización Q8_CR, que es una prueba de concepto limitada a CUDA y requiere un parche específico en llama.cpp. Aunque el repositorio solo contiene esta variante, el modelo base admite otras cuantizaciones (Q4_K_M, IQ4_XS, Q8_0, etc.) que permiten ejecutarlo en GPUs de consumo con requisitos de VRAM más modestos. La relevancia actual radica en que Qwen3.8-27B ofrece capacidades de nivel frontier en un formato de 27B parámetros, con licencia Apache 2.0 y una ventana de contexto de 262.144 tokens, lo que lo convierte en una opción atractiva para despliegues locales y aplicaciones de producción.
+El modelo base cuenta con 27.320.697.856 parametros (aproximadamente 27,3 mil millones) y se distribuye bajo licencia Apache 2.0. El repositorio ocupa 31,5 GB y acumula 303 descargas en el momento de la consulta, con una actualizacion reciente en noviembre de 2026.
+
+La relevancia de esta publicacion es fundamentalmente metodologica: el autor la presenta explicitamente como una prueba de concepto para validar la viabilidad de Q8_CR como esquema de cuantizacion, comparando su perplejidad y divergencia KL frente a UD-Q8_K_XL y Q8_0. No esta pensada como sustituto de produccion del modelo original, sino como material de investigacion para quienes experimentan con tecnicas de cuantizacion en llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (basada en Qwen3.5) |
-| Parametros totales | 27.320.697.856 (27,3B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 262.144 tokens (segun fuentes) |
-| Tipos de cuantizacion | Q8_CR (esta), Q8_0, UD-Q8_K_XL, Q4_K_M, IQ4_XS, 2-bit (otras variantes) |
-| Idiomas soportados | No disponible |
+| Arquitectura | no disponible (heredada del modelo base Qwen3.8-27B) |
+| Parametros totales | 27.320.697.856 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q8_CR (ConvRot), con variantes Q5_CR, Q6_CR y Q8_CR en el repositorio de llama.cpp TurboQuant; el repo incluye pesos BF16 para recuantizar |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (BF16 y Q8_CR) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B es un transformer denso desarrollado por Alibaba, construido sobre la arquitectura de Qwen3.5. Segun la informacion disponible, incorpora mejoras sustanciales en codificacion, trabajo profesional, investigacion y tareas agénticas de largo horizonte. No se han publicado detalles especificos sobre el dataset de entrenamiento, el numero de tokens procesados ni el uso de tecnicas como RLHF o DPO en la informacion proporcionada.
+No se dispone de informacion sobre la arquitectura interna del modelo base Qwen3.8-27B en la documentacion proporcionada. El repositorio unicamente documenta el proceso de cuantizacion, no el entrenamiento del modelo original. Se sabe que el punto de partida es el cuantizado UD-Q8_K_XL publicado por Unsloth, sobre el que se sustituyen los pesos Q8 por Q8_CR (ConvRot).
 
-La cuantizacion Q8_CR es una innovacion tecnica en el ambito de la compresion de modelos. En lugar de usar la cuantizacion Q8_0 estandar, que almacena los pesos en 8 bits con escala por tensor, Q8_CR aplica una rotacion de los pesos (ConvRot) antes de la cuantizacion, lo que reduce la perdida de informacion y mejora la perplejidad. Segun la tabla de la model card, esta variante consigue una perplejidad de 6,9565 en el conjunto de prueba, con una diferencia de perplejidad (ΔPPL) de solo 0,0062 respecto al modelo BF16 original, y un porcentaje de coincidencia en top-p del 99,263%. Es una prueba de concepto que requiere un parche en llama.cpp y solo funciona con CUDA.
+La innovacion tecnica del repositorio es el esquema Q8_CR, que aplica una rotacion de convolucion a los pesos antes de la cuantizacion a 8 bits. Segun los datos del autor, esta transformacion reduce la divergencia respecto al modelo de referencia: el KLD medio baja a 0,00037 frente a 0,00083 de UD-Q8_K_XL y 0,00095 de Q8_0, y el porcentaje de coincidencia en top-p sube al 99,263 % frente al 98,992 % y 98,742 % respectivamente. El coste es un incremento minimo de perplejidad (6,9565 frente a 6,9537 del baseline), pero con mejor fidelidad distribucional global.
+
+El proceso de cuantizacion requiere compilar llama.cpp en el commit 749f688fcaa4c472ec034b08cb8a907c45cfaa02, aplicar el parche q8_cr.patch incluido en el repositorio y usar el binario llama-quantize modificado. La inferencia es exclusiva para CUDA: en sistemas sin GPU NVIDIA el modelo falla al cargar con el error "failed to find a compatible buffer type". Para velocidad completa es necesario offload de todas las capas (-ngl 99); el offload parcial funciona pero resulta extremadamente lento porque cada matmul rotado se ejecuta en GPU con copia de activaciones y pesos por capa.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: el modelo base es capaz de mantener conversaciones coherentes y resolver tareas de razonamiento complejo, aunque no se han publicado benchmarks especificos en la informacion disponible.
-- Codificacion: segun las fuentes, Qwen3.8-27B esta especialmente optimizado para tareas de programacion, incluyendo generacion de codigo, depuracion y refactorizacion.
-- Tareas agénticas de largo horizonte: el modelo puede ejecutar secuencias de acciones multi-paso, lo que lo hace adecuado para agentes autonomos que requieren planificacion y ejecucion prolongada.
-- Capacidades multimodales: el blog de yottalabs menciona un "vision encoder sorpresa", lo que sugiere que el modelo base puede procesar imagenes ademas de texto, aunque esta capacidad no esta confirmada en la model card.
-- Conversacion: el tag "conversational" indica que el modelo esta disenado para interacciones dialogicas.
-- Soporte de tool calling: no se menciona explicitamente, pero es comun en modelos de la familia Qwen reciente; no se puede confirmar con la informacion disponible.
+- Generacion de texto conversacional: la etiqueta "conversational" del repositorio indica uso previsto para dialogos multi-turno.
+- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" sugiere integracion con la infraestructura de Inference Endpoints de Hugging Face.
+- Capacidades del modelo base: no disponibles en la informacion proporcionada; al tratarse de un cuantizado de Qwen3.8-27B, heredaria las del original, pero no se documentan aqui.
+- Tool calling y function calling: no disponible.
+- Razonamiento multi-paso y agentes: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Asistente de programacion local: un desarrollador puede ejecutar Qwen3.8-27B en su estacion de trabajo con una GPU de 24 GB (usando cuantizaciones Q4_K_M) para obtener sugerencias de codigo, explicaciones y refactorizaciones sin enviar datos a la nube, gracias a la licencia Apache 2.0 y al enfoque en codificacion del modelo.
-- Agente autonomo para automatizacion de tareas: gracias a su capacidad para tareas agénticas de largo horizonte, el modelo puede orquestar flujos de trabajo complejos, como la gestion de correos electronicos, la programacion de citas o la recopilacion de informacion de multiples fuentes, ejecutando pasos secuenciales con contexto prolongado.
-- Analisis de documentos extensos: con una ventana de contexto de 262.144 tokens, el modelo puede procesar libros completos, informes anuales o codigo fuente de proyectos grandes en una sola pasada, extrayendo resumenes, detectando patrones o respondiendo preguntas sobre el contenido.
-- Chatbot de atencion al cliente: el modelo puede mantener conversaciones multi-turno con memoria de largo plazo, gestionando consultas complejas y derivando a agentes humanos cuando sea necesario, todo ello con la ventaja de poder desplegarse en infraestructura propia.
-- Generacion de documentacion tecnica: a partir de especificaciones o codigo fuente, el modelo puede redactar manuales, guias de usuario o comentarios de API, aprovechando su entrenamiento en codificacion y lenguaje natural.
-- Investigacion academica: el modelo puede ayudar a revisar literatura cientifica, resumir articulos, generar hipotesis o estructurar experimentos, gracias a su capacidad de razonamiento y procesamiento de texto largo.
+- Investigacion en cuantizacion: el caso de uso principal y explicito del repositorio. Sirve para reproducir los experimentos de KLD y perplejidad del autor y evaluar si Q8_CR mejora la fidelidad frente a Q8_0 en cargas de trabajo reales.
+- Validacion de pipelines llama.cpp personalizados: util para equipos que mantienen forks de llama.cpp y necesitan un caso de prueba con un parche no upstream, comprobando que la compilacion con GGML_CUDA y el commit fijado funciona correctamente.
+- Benchmarking de fidelidad distribucional: el modelo permite medir top-p agreement y divergencia KL contra el BF16 de referencia en tareas de generacion libre, como paso previo a adoptar Q8_CR en otros modelos.
+- Despliegue conversacional en GPU dedicada: con licencia Apache 2.0 y 27,3 mil millones de parametros, puede servir como backend de chat en una unica GPU con suficiente VRAM, siempre que se acepte la dependencia del parche y de CUDA.
+- Comparacion de esquemas de cuantizacion en produccion: util para decidir entre Q8_0, UD-Q8_K_XL y Q8_CR segun el equilibrio entre tamano en disco (27,05 GiB frente a 29,30 GiB) y calidad medida.
+- Formacion y docencia: ejemplo practico de como una transformacion lineal (rotacion) afecta al error de cuantizacion, adecuado para explicar tecnicas de cuantizacion post-entrenamiento con metricas concretas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye metricas de perplejidad (PPL) y divergencia KLD para comparar cuantizaciones, pero no hay datos de MMLU, HumanEval, GSM8K u otros benchmarks estandar. Se recomienda consultar la documentacion oficial de Qwen3.8-27B para obtener resultados de evaluacion.
+Los unicos datos publicados son las metricas de fidelidad de cuantizacion del autor, no benchmarks de tareas (MMLU, HumanEval, GSM8K). No se han publicado resultados de benchmarks de tareas en la informacion disponible.
+
+| Cuantizacion | Tamano (GiB) | PPL | Ratio PPL | Delta PPL | KLD medio | RMS delta p (%) | Same top-p (%) |
+|---|---|---|---|---|---|---|---|
+| UD-Q8_K_XL-Q8_to_Q8_CR (este repo) | 29,30 | 6,9565 | 1,00089 | 0,0062 | 0,00037 | 0,587 | 99,263 |
+| Q8_CR | 27,05 | 6,9585 | 1,00118 | 0,0082 | 0,00043 | 0,598 | 99,099 |
+| UD-Q8_K_XL (Unsloth, baseline) | 29,30 | 6,9537 | 1,00049 | 0,0034 | 0,00083 | 0,823 | 98,992 |
+| Q8_0 | 27,05 | 6,9560 | 1,00082 | 0,0057 | 0,00095 | 0,942 | 98,742 |
 
 ## Requisitos de hardware
 
-- La cuantizacion Q8_CR de este repositorio ocupa 29,30 GiB, por lo que requiere al menos 32 GB de VRAM en una GPU NVIDIA. Modelos como RTX 4090 (24 GB) no son suficientes para esta variante concreta.
-- Es una prueba de concepto limitada a CUDA: la inferencia falla en sistemas sin NVIDIA GPU con el error "failed to find a compatible buffer type". Se recomienda descargar todas las capas a la GPU (`-ngl 99`) para un rendimiento optimo; la descarga parcial provoca una degradacion severa de la velocidad.
-- Para GPUs de 24 GB, se pueden usar cuantizaciones alternativas como Q4_K_M (17,1 GB) o IQ4_XS (para 16 GB). Para 12 GB existen opciones de 2 bits.
-- El despliegue requiere compilar llama.cpp con el parche proporcionado en el repositorio. No se menciona compatibilidad con vLLM, Ollama u otros motores de inferencia para esta cuantizacion especifica.
-- La latencia y el throughput dependen de la GPU utilizada; no se proporcionan datos concretos en la informacion disponible.
+- VRAM estimada: el fichero Q8_CR ocupa 29,30 GiB y el Q8_CR puro 27,05 GiB; con overhead de contexto y cache KV se recomienda al menos 32-40 GB de VRAM para offload completo.
+- GPU recomendadas: A100 40 GB o 80 GB, H100, L40S 48 GB. En consumer, RTX 4090 (24 GB) no permite offload completo del Q8_CR; seria necesario offload parcial, que el autor advierte que resulta extremadamente lento.
+- Cabe en consumer GPU: no de forma completa en 24 GB. Solo con cuantizaciones menores (Q5_CR o Q6_CR, disponibles en llama-cpp-turboquant) o con offload parcial aceptando latencia alta.
+- Opciones de despliegue: exclusivamente llama.cpp compilado con el parche q8_cr.patch y GGML_CUDA activado, en el commit 749f688fcaa4c472ec034b08cb8a907c45cfaa02. No es compatible con vLLM, TGI, Ollama ni llama.cpp estandar sin el parche.
+- Latencia y throughput: no disponibles. El autor solo indica que el offload completo (-ngl 99) es necesario para velocidad plena y que el parcial es "extremadamente lento".
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-27B (BF16) | 27,3B | 262.144 | Apache 2.0 | safetensors | Modelo original sin cuantizar |
-| Qwen3.8-27B Q8_0 | 27,3B | 262.144 | Apache 2.0 | GGUF | Cuantizacion estandar de 8 bits, 27,05 GiB |
-| Qwen3.8-27B UD-Q8_K_XL | 27,3B | 262.144 | Apache 2.0 | GGUF | Cuantizacion de Unsloth, 29,30 GiB |
-| Qwen3.8-27B Q8_CR (esta) | 27,3B | 262.144 | Apache 2.0 | GGUF | Cuantizacion experimental con ConvRot, 29,30 GiB |
-
-La comparativa se limita a variantes del mismo modelo base porque no se dispone de datos de otros modelos de tamano similar en la informacion proporcionada. La cuantizacion Q8_CR ofrece una perplejidad ligeramente mejor que Q8_0 y UD-Q8_K_XL, pero a costa de requerir un parche especifico y ser exclusiva de CUDA.
+| Qwen3.8-27B-GGUF (este repo) | 27,3 B | no disponible | GGUF Q8_CR / BF16 | Apache 2.0 | Requiere parche y CUDA; prueba de concepto |
+| Qwen3.8-27B UD-Q8_K_XL (Unsloth) | 27,3 B | no disponible | GGUF Q8_K_XL | Apache 2.0 | Baseline sin parche; KLD 0,00083 |
+| Qwen3.8-27B Q8_0 (Unsloth) | 27,3 B | no disponible | GGUF Q8_0 | Apache 2.0 | Estandar, compatible con llama.cpp upstream; KLD 0,00095 |
+| Qwen3.8-27B BF16 (Unsloth) | 27,3 B | no disponible | GGUF BF16 | Apache 2.0 | Referencia de maxima fidelidad; mayor tamano |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion Q8_CR es una prueba de concepto: no se recomienda para entornos de produccion sin una validacion exhaustiva, ya que requiere un parche no oficial en llama.cpp y solo funciona con CUDA.
-- El modelo base puede presentar sesgos y alucinaciones tipicos de los modelos de lenguaje grandes, aunque no se han documentado casos especificos en la informacion disponible.
-- La ventana de contexto de 262.144 tokens puede degradar el rendimiento si se utiliza al maximo, y el consumo de memoria KV-cache aumenta proporcionalmente.
-- No se ha confirmado el soporte de tool calling ni de funciones agénticas avanzadas en esta cuantizacion concreta; estas capacidades dependen del modelo base y de la implementacion del motor de inferencia.
-- La licencia Apache 2.0 permite uso comercial, pero la cuantizacion Q8_CR al ser experimental podria tener restricciones adicionales no documentadas.
-- El repositorio tiene muy pocas descargas (2) y ningun like, lo que indica una adopcion limitada y una validacion comunitaria escasa.
+- Prueba de concepto: el propio autor la etiqueta como tal; no esta pensada para produccion sin validacion adicional.
+- Dependencia de CUDA: en sistemas sin GPU NVIDIA la carga falla con "failed to find a compatible buffer type".
+- Dependencia de un parche no upstream: requiere el commit 749f688fcaa4c472ec034b08cb8a907c45cfaa02 y q8_cr.patch; cualquier actualizacion de llama.cpp puede romper la compatibilidad.
+- Offload parcial inviable en la practica: el rendimiento se degrada drasticamente porque cada matmul rotado copia activaciones y pesos a la GPU.
+- Perplejidad ligeramente superior al baseline UD-Q8_K_XL (6,9565 frente a 6,9537), aunque con mejor KLD y top-p agreement.
+- Sin datos de benchmarks de tareas: no hay MMLU, HumanEval, GSM8K ni evaluaciones de seguridad publicadas para esta cuantizacion.
+- Idiomas y sesgos: no documentados en el repositorio; se desconocen los sesgos heredados del modelo base y las limitaciones linguisticas.
+- Riesgo de alucinacion: no evaluado especificamente para esta cuantizacion; la cuantizacion a 8 bits suele preservar el comportamiento del original, pero no hay mediciones.
+- Licencia Apache 2.0 permite uso comercial, pero la obligacion de mantener el aviso de licencia y la falta de garantias del autor se aplican igualmente.
+- Repositorio con 0 likes y 303 descargas: comunidad muy reducida, sin soporte ni issues documentados.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/KissMyShinyArse/Qwen3.8-27B-GGUF
-- Modelo base en Hugging Face: https://huggingface.co/Qwen/Qwen3.8-27B
-- Cuantizaciones de Unsloth (referencia): https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
-- Blog sobre cuantizaciones GGUF: https://www.orcarouter.ai/blog/qwen-3-8-27b-gguf
-- Guia de ejecucion local: https://www.yottalabs.ai/post/how-to-run-qwen-3-8-27b-locally-ollama-gguf-single-gpu-2026
-- Instalador de un clic en GitHub: https://github.com/qwen3-8-27b/qwen3-8-27b
-- ModelScope (GGUF de Unsloth): https://www.modelscope.cn/models/unsloth/Qwen3.8-27B-GGUF
+- Documento de investigacion: https://huggingface.co/KissMyShinyArse/Qwen3.8-27B-GGUF/raw/main/RESEARCH.md
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Cuantizados de referencia Unsloth: https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
+- UD-Q8_K_XL (baseline): https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/blob/main/Qwen3.8-27B-UD-Q8_K_XL.gguf
+- Q8_0 de Unsloth: https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/blob/main/Qwen3.8-27B-Q8_0.gguf
+- Pesos BF16 para recuantizar: https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/tree/main/BF16
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- Fork con soporte Q5_CR, Q6_CR y Q8_CR: https://github.com/TheTom/llama-cpp-turboquant

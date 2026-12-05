@@ -2,85 +2,86 @@
 
 ## Resumen
 
-Qwen3-ASR-0.6B-gguf es una redistribución en formato GGUF del modelo de reconocimiento automático del habla Qwen3-ASR-0.6B, desarrollado originalmente por el equipo Qwen de Alibaba Cloud. Esta variante concreta la publica el usuario softsay como fuente de descarga propia para su producto SoftSay, y no implica ningún entrenamiento ni conversión por su parte: el archivo es una copia sin modificar del GGUF Q8_0 generado por el proyecto Handy para el runtime transcribe.cpp.
+Qwen3-ASR-0.6B-gguf es una conversión a formato GGUF del modelo de reconocimiento automático del habla Qwen3-ASR-0.6B, desarrollado originalmente por el equipo Qwen de Alibaba Cloud. Esta versión concreta la publica el usuario softsay como parte de la infraestructura del producto SoftSay, una aplicación de transcripción para Macs con Apple Silicon, y corresponde al modelo que dicha aplicación descarga cuando el usuario selecciona el nivel "Balanced" en sus ajustes.
 
-El modelo resuelve la tarea de transcripción de voz a texto (pipeline `automatic-speech-recognition`) con un tamaño reducido: 782.452.240 parámetros según los pesos en safetensors del modelo base, lo que lo sitúa en la categoría de 0,6B-0,8B. Su interés práctico reside en que, al estar cuantizado en Q8_0 y empaquetado en un único archivo de 850.423.456 bytes (unos 0,85 GB), puede ejecutarse en hardware modesto mediante transcribe.cpp, sin necesidad de GPUs de datacenter.
+El modelo original es un sistema de ASR de aproximadamente 782 millones de parámetros (según los pesos en safetensors), pensado para transcripción de audio a texto con soporte conversacional. Esta conversión no reentrena ni ajusta los pesos: únicamente transforma los pesos originales al formato GGUF y los cuantiza a Q8_0, lo que reduce el peso del fichero a unos 850 MB y facilita su ejecución en hardware de consumo, en particular en equipos Apple Silicon mediante la librería transcribe.cpp.
 
-La relevancia actual es la de un componente de infraestructura más que la de un modelo de investigación: es una pieza lista para integrar en aplicaciones de dictado, subtitulado o asistentes de voz que necesiten transcripción local con licencia Apache 2.0. La información pública disponible sobre esta ficha es escasa (0 descargas y 0 likes en el momento de la consulta, sin idiomas declarados en los metadatos), por lo que varios apartados técnicos se marcan como no disponibles.
+Su relevancia práctica radica en que ofrece una vía sencilla de ejecutar un modelo ASR moderno y de licencia Apache 2.0 en local, sin depender de servicios en la nube, con un tamaño manejable y una integración directa en una aplicación de escritorio de transcripción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen3-ASR-0.6B; no se detalla la arquitectura en la información proporcionada) |
-| Parametros totales | 782.452.240 (según safetensors del modelo base) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base Qwen3-ASR; arquitectura interna no detallada en la información proporcionada) |
+| Parámetros totales | 782.452.240 (pesos safetensors del modelo base) |
+| Parámetros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (única variante publicada en este repositorio) |
-| Idiomas soportados | no disponible (los metadatos no declaran idiomas) |
+| Tipos de cuantización | Q8_0 (única cuantización publicada en este repo) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo `Qwen3-ASR-0.6B-Q8_0.gguf`, 850.423.456 bytes, SHA-256 `f081b2d5e23bd669d92cc331d722a8a0681943b8e6f34b48996fd5c319b5acd8`) |
+| Formato de pesos | GGUF (fichero `Qwen3-ASR-0.6B-Q8_0.gguf`, 850.423.584 bytes) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna, los datos de entrenamiento, el número de tokens procesados ni las técnicas de alineación (RLHF/DPO) empleadas en Qwen3-ASR-0.6B en la documentación proporcionada. La model card de esta ficha es únicamente una nota de redistribución y no incluye detalles técnicos del modelo original.
+No se dispone de detalles sobre la arquitectura interna del modelo base Qwen3-ASR-0.6B en la información proporcionada. Por la naturaleza de la tarea (reconocimiento automático del habla) y el tamaño de parámetros, se trata de un modelo especializado en conversión de audio a texto, pero no se documentan aquí ni el tipo de encoder acústico, ni el decoder, ni la composición del dataset de entrenamiento, ni si hubo etapas de RLHF o DPO.
 
-Lo que sí se conoce es el proceso de empaquetado: la conversión a GGUF la realizó el proyecto Handy para transcribe.cpp, y softsay replica el archivo en la revisión `e4e16599b900eb0cb36e524514756bb92eb092b7` del repositorio `handy-computer/Qwen3-ASR-0.6B-gguf` sin modificarlo. La cuantización aplicada es Q8_0, es decir, pesos de 8 bits por bloque, lo que preserva prácticamente la precisión del modelo original a costa de un tamaño cercano al de los pesos en punto flotante de 16 bits para un modelo de este orden de magnitud.
+Lo que sí se documenta es el proceso de esta conversión concreta: softsay tomó los pesos originales del commit `5eb144179a02acc5e5ba31e748d22b0cf3e303b0` del repositorio Qwen/Qwen3-ASR-0.6B, los convirtió a GGUF y los cuantizó a Q8_0 sin reentrenamiento ni ajuste fino. El resultado es un único fichero de 850.423.584 bytes con hash SHA-256 `020c15e84c5559f9c0f9799f78637963d329d67e72ae33479aa904fddb4af7be`, ejecutable con la librería transcribe.cpp.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (transcripción de audio a texto), tarea declarada en el pipeline del repositorio.
-- Ejecución local mediante el runtime transcribe.cpp, orientado a despliegues ligeros.
-- Integración como componente seleccionable dentro de la aplicación SoftSay (el archivo se descarga desde la configuración de la app).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión o audio más allá de la transcripción: no disponible.
-- Modo thinking u otras capacidades especiales: no disponible.
+- Reconocimiento automático del habla (transcripción de audio a texto), tarea principal del modelo.
+- Modo conversacional, según la etiqueta `conversational` del repositorio.
+- Ejecución local en Apple Silicon mediante transcribe.cpp, integrada en la aplicación SoftSay.
+- Cuantización Q8_0 que preserva en gran medida la precisión del modelo original con un tamaño de fichero reducido.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento explícito.
+- Cobertura multilingüe: no disponible.
 
 ## Casos de uso
 
-- Dictado por voz en aplicaciones de escritorio: con un GGUF Q8_0 de 0,85 GB ejecutable mediante transcribe.cpp, el modelo puede transcribir audio en local sin depender de servicios en la nube, lo que resulta adecuado para herramientas de productividad que priorizan la privacidad.
-- Subtitulado de vídeo y podcasts: al ser un modelo de 0,6B, permite procesar lotes de audio en máquinas sin GPU dedicada, generando transcripciones que después se sincronizan como subtítulos.
-- Asistentes de voz integrados en aplicaciones: la licencia Apache 2.0 y el formato GGUF facilitan incrustar el modelo en productos comerciales de terceros, como hace SoftSay, sin obligaciones de copyleft.
-- Transcripción de reuniones y notas de voz: el tamaño reducido permite mantener el modelo residente en memoria mientras la aplicación captura audio de forma continua, reduciendo la latencia de arranque en comparación con modelos de mayor tamaño.
-- Procesamiento por lotes de archivos de audio en servidores modestos: un único archivo de 0,85 GB se distribuye y despliega con facilidad en contenedores, lo que simplifica pipelines de transcripción masiva donde el coste por hora de GPU es crítico.
-- Evaluación y prototipado de ASR: al ser una réplica verificable por hash del GGUF de Handy, sirve como artefacto reproducible para comparar runtimes (transcribe.cpp frente a otras implementaciones) sobre el mismo modelo base.
+- Transcripción de reuniones en local: el modelo puede convertir el audio de una reunión en texto sin enviar datos a servicios externos, lo que resulta adecuado para entornos con requisitos de privacidad y para su ejecución en un Mac con Apple Silicon.
+- Dictado por voz en aplicaciones de escritorio: al integrarse mediante transcribe.cpp, puede alimentar funciones de dictado en editores de texto o herramientas de productividad, con una latencia baja al ejecutarse en el propio equipo.
+- Generación de subtítulos para vídeo: la transcripción automática del audio permite producir pistas de subtítulos para contenido pregrabado, con un coste marginal nulo una vez descargado el modelo.
+- Actas y notas de entrevistas: investigadores y periodistas pueden transcribir entrevistas largas en local, manteniendo la confidencialidad de las fuentes y evitando cuotas de servicios en la nube.
+- Accesibilidad: conversión de audio a texto para personas con discapacidad auditiva en entornos donde no se quiere depender de una API externa.
+- Procesamiento por lotes de archivos de audio: al ser un fichero GGUF único y ligero, puede desplegarse en pipelines que transcriban grandes volúmenes de grabaciones en máquinas de sobremesa o portátiles.
+- Integración en productos de terceros: al estar bajo Apache 2.0, puede incorporarse en aplicaciones comerciales de transcripción sin obligaciones de apertura del código propio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; como referencia orientativa, el archivo Q8_0 ocupa 850.423.456 bytes (unos 0,85 GB), por lo que los pesos caben holgadamente en cualquier GPU consumer con 2 GB o más de memoria, aunque el consumo real depende del runtime y del procesamiento de audio.
-- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, el modelo es apto para GPUs consumer (RTX 3060, RTX 4060, RTX 4090) e incluso para ejecución en CPU.
-- Cabe en GPU consumer: sí, por el tamaño del archivo; la información no detalla requisitos concretos por modelo de GPU.
-- Opciones de despliegue: transcribe.cpp (runtime para el que fue convertido); no se documentan otras opciones (vLLM, llama.cpp, Ollama, TGI) para este archivo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM/RAM estimada: el fichero Q8_0 ocupa unos 850 MB, por lo que la inferencia requiere del orden de 1 a 2 GB de memoria disponible, dependiendo de la implementación y del audio procesado.
+- GPU recomendadas: no se especifican; el caso de uso documentado es Apple Silicon (Macs con chip M-series) mediante transcribe.cpp.
+- ¿Cabe en GPU de consumo? Sí, por tamaño (menos de 1 GB de pesos) cabría en cualquier GPU de consumo moderna, aunque no se documenta soporte CUDA específico en esta conversión.
+- Opciones de despliegue: transcribe.cpp (librería indicada en el repositorio). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI para este modelo ASR.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| softsay/Qwen3-ASR-0.6B-gguf (esta ficha) | 782.452.240 | no disponible | GGUF Q8_0 | Apache 2.0 | Hugging Face, réplica de handy-computer |
-| handy-computer/Qwen3-ASR-0.6B-gguf | 782.452.240 (mismo modelo base) | no disponible | GGUF | Apache 2.0 (heredada) | Hugging Face, origen de la conversión |
-| Qwen/Qwen3-ASR-0.6B | 782.452.240 | no disponible | safetensors (según metadatos del base) | Apache 2.0 | Hugging Face, modelo original |
+| Qwen3-ASR-0.6B-gguf (esta ficha) | 782 M | no disponible | Apache 2.0 | GGUF Q8_0 | Hugging Face |
+| Qwen/Qwen3-ASR-0.6B (original) | 782 M | no disponible | Apache 2.0 | safetensors | Hugging Face |
+| Whisper (variantes pequeñas) | no disponible en esta búsqueda | no disponible | MIT | varios | Hugging Face / OpenAI |
+| Otros modelos ASR ligeros | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre otros modelos ASR comparables (por ejemplo, Whisper de OpenAI u otros) en la documentación proporcionada, por lo que no se incluyen datos de rendimiento comparativo.
+La comparación detallada con alternativas de la misma categoría no está disponible en la información proporcionada; los datos de Whisper y otros modelos ASR ligeros no se han verificado en esta búsqueda y no deben tomarse como cifras contrastadas.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, tasas de alucinación ni comportamiento por idioma; los metadatos no declaran idiomas soportados, lo que impide garantizar cobertura multilingüe sin evaluarla previamente.
-- El modelo está especializado en transcripción; no debe esperarse de él razonamiento, generación de código ni tool calling, capacidades no declaradas.
-- Solo se publica la cuantización Q8_0; no hay variantes Q4, Q5 u otras en este repositorio, lo que limita el ajuste fino de memoria frente a precisión.
-- El archivo depende del runtime transcribe.cpp; no se garantiza su funcionamiento en otros motores de inferencia GGUF sin verificación adicional.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar los archivos `LICENSE` y `NOTICE` del repositorio y respetar las condiciones del modelo base Qwen.
-- Este repositorio es una réplica de un tercero (softsay) sin cambios respecto al original de Handy; para producción conviene fijar la revisión y verificar el SHA-256 publicado para asegurar la integridad del archivo.
-- El repositorio presenta 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria documentada sobre su funcionamiento.
+- La model card no documenta sesgos conocidos del modelo base; al ser una conversión sin ajuste, hereda los sesgos del Qwen3-ASR-0.6B original.
+- Riesgo de alucinación en la transcripción: como todo modelo ASR, puede generar texto plausible que no corresponde al audio, especialmente con ruido de fondo o acentos no representados en el entrenamiento.
+- Cobertura de idiomas no documentada en esta ficha; conviene verificar el comportamiento en castellano antes de usarlo en producción.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero es recomendable revisar los ficheros `LICENSE` y `NOTICE` del repositorio por si el modelo base añade condiciones adicionales.
+- Esta conversión concreta la mantiene un tercero (softsay) y no el equipo Qwen; la actualización y el soporte dependen del autor de la conversión.
+- Solo se publica la cuantización Q8_0; no hay variantes Q4, Q5 ni de menor tamaño para equipos con menos memoria.
+- La librería de ejecución indicada es transcribe.cpp, menos extendida que llama.cpp u otras alternativas, lo que puede limitar la integración en pipelines existentes.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/softsay/Qwen3-ASR-0.6B-gguf
-- Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
-- Repositorio GGUF de origen (Handy): https://huggingface.co/handy-computer/Qwen3-ASR-0.6B-gguf
-- Runtime transcribe.cpp: https://github.com/handy-computer/transcribe.cpp
-- Sitio de SoftSay: https://softsay.ai
+- Repositorio Hugging Face de esta conversión: https://huggingface.co/softsay/Qwen3-ASR-0.6B-gguf
+- Modelo base original: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
+- Producto SoftSay (autor de la conversión): https://softsay.ai
+- Librería transcribe.cpp: no disponible en la información proporcionada

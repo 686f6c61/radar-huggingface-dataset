@@ -2,114 +2,107 @@
 
 ## Resumen
 
-Este repositorio es una redistribucion en formato GGUF del modelo meta-llama/Llama-3.1-8B-Instruct, publicada por el usuario 1bit-MONSTER. No se trata de un modelo nuevo ni de un ajuste fino: el fichero incluido es la cuantizacion Q4_K_M elaborada por bartowski, reempaquetada junto con mediciones de rendimiento del motor de inferencia propio del autor (1bit engine) sobre hardware Strix Halo con backend Vulkan. El modelo base es un transformer decoder-only denso de 8.030.261.312 parametros desarrollado por Meta, disenado para tareas de instruccion y conversacion.
+Este repositorio es un espejo (re-host) del cuantizado GGUF Q4_K_M de Llama-3.1-8B-Instruct publicado originalmente por bartowski. El autor, 1bit-MONSTER, no ha realizado conversion ni cuantizacion alguna: redistribuye los bytes de bartowski en una revision concreta y anade mediciones de rendimiento de su propio motor de inferencia (1bit engine) sobre hardware AMD Strix Halo. El modelo subyacente es el instruct de Meta con 8.030.261.312 parametros, una ventana de contexto de 128.000 tokens y licencia Llama 3.1 Community.
 
-El interes practico del repositorio es acotado pero concreto: ofrece un artefacto GGUF listo para desplegar en equipos con poca VRAM, acompanado de cifras de throughput medidas (1200 tok/s en prefill de 512 tokens y 33,1 tok/s en generacion de 128 tokens) que permiten estimar su viabilidad en produccion. Su relevancia es limitada por tratarse de un espejo con 0 descargas y 0 likes en el momento de la consulta, sin benchmarks propios publicados y con fecha de creacion poco habitual (26 de septiembre de 2026).
+La relevancia practica del repositorio es doble. Por un lado, ofrece un artefacto GGUF listo para usar con llama.cpp y derivados (Ollama, LM Studio, llama-cpp-python) en un unico fichero de aproximadamente 4,9 GB, lo que lo hace desplegable en GPUs de consumo con 8 GB de VRAM o en configuraciones de CPU con suficiente RAM. Por otro, documenta cifras de throughput medidas en un APU AMD Ryzen AI Max+ 395 con GPU integrada Radeon 8060S, un escenario poco cubierto por las fichas habituales centradas en NVIDIA.
 
-La licencia aplicable es la Llama 3.1 Community License, heredada del modelo original, que exige atribucion "Built with Llama" y una licencia adicional si el producto supera los 700 millones de usuarios activos mensuales. Este repositorio no anade ninguna capacidad sobre el modelo de Meta mas alla del empaquetado y las metricas de rendimiento del motor 1bit.
+Conviene subrayar que no se trata de un modelo nuevo ni de una cuantizacion propia: es un espejo con benchmarks de un tercero. Para evaluar el modelo en si, la referencia canonica es la model card de Meta y el repositorio de bartowski; este repositorio aporta valor como artefacto listo para descarga y como dato de rendimiento en hardware AMD.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (familia Llama 3.1) |
-| Parametros totales | 8.030.261.312 (8,03 mil millones) |
-| Parametros activos | No aplica: modelo denso, no MoE |
-| Longitud de contexto | 128.000 tokens en el modelo base; en la practica limitada por el motor GGUF y la memoria disponible |
-| Tipos de cuantizacion | Q4_K_M (unico fichero publicado en el repositorio) |
-| Idiomas soportados | No disponible en la model card de este repositorio; el modelo base declara 8 idiomas (ingles, aleman, frances, italiano, portugues, hindi, espanol y tailandes) |
-| Licencia | Llama 3.1 Community License |
+| Arquitectura | Transformer decoder-only (Llama 3.1), segun modelo base |
+| Parametros totales | 8.030.261.312 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 128.000 tokens (modelo base; no verificado en esta ficha) |
+| Tipos de cuantizacion | Q4_K_M (unico fichero publicado en este repo) |
+| Idiomas soportados | no disponible en la informacion proporcionada (el modelo base declara 8 idiomas oficiales) |
+| Licencia | llama3.1 (Llama 3.1 Community License) |
 | Formato de pesos | GGUF (fichero `Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf`) |
-| Tamano del repositorio | 4,9 GB |
+| Tamano del repo | 4,9 GB |
 | Modelo base | meta-llama/Llama-3.1-8B-Instruct |
-| Cuantizacion original | bartowski/Meta-Llama-3.1-8B-Instruct-GGUF |
-| Motor de referencia | 1bit engine (backend Vulkan) |
+| Origen de la cuantizacion | bartowski/Meta-Llama-3.1-8B-Instruct-GGUF (revision bf5b95e96dac0462e2a09145ec66cae9a3f12067) |
+| Etiquetas adicionales | imatrix, endpoints_compatible, conversational |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde integramente al modelo base de Meta: un transformer decoder-only denso con atencion de consultas agrupadas (GQA), normalizacion RMSNorm, activacion SwiGLU y embeddings rotatorios (RoPE). El repositorio no documenta ninguna modificacion estructural, ningun ajuste fino adicional ni ningun proceso de alineacion propio; el entrenamiento, el RLHF y el DPO son los descritos por Meta para Llama 3.1 8B Instruct, que segun la documentacion oficial de Meta se entreno sobre aproximadamente 15 billones de tokens.
+La arquitectura corresponde integramente al modelo base de Meta: un transformer decoder-only denso de 8.000 millones de parametros con atencion por cabezas agrupadas (GQA) y tokenizador BPE de 128.256 entradas. El repositorio no aporta informacion sobre el entrenamiento original (numero de tokens, composicion del dataset, fases de RLHF o DPO); esos detalles deben consultarse en la model card de meta-llama/Llama-3.1-8B-Instruct.
 
-La unica aportacion tecnica del autor es el reempaquetado del fichero GGUF de bartowski y la publicacion de mediciones de rendimiento sobre el motor 1bit. El tag `imatrix` aparece en los metadatos del repositorio, aunque la model card atribuye la cuantizacion a bartowski sin detallar la receta exacta empleada. La cuantizacion Q4_K_M reduce los pesos a aproximadamente 4 bits por parametro con escalas de 6 bits en determinados tensores, lo que introduce una perdida de precision respecto a los pesos originales en fp16 que no se cuantifica en la informacion disponible.
-
-No se documentan innovaciones tecnicas propias como decodificacion especulativa, atencion lineal ni arquitecturas hibridas. El unico elemento diferencial es el motor de inferencia 1bit, orientado a ejecucion sobre GPUs integradas AMD mediante Vulkan.
+La unica innovacion tecnica documentada aqui es de proceso, no de modelo: la cuantizacion Q4_K_M de bartowski, que emplea una matriz de importancia (imatrix) para guiar la asignacion de bits por tensor, y las mediciones realizadas con el motor 1bit sobre el backend HRX (ruta llama.cpp con `--device HRX0 -ngl 99`, es decir, todas las capas descargadas en la GPU integrada). El autor indica que una version anterior con backend Vulkan fue retirada.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en el registro de instrucciones, heredada del ajuste de Meta sobre Llama 3.1 8B Instruct.
-- Razonamiento de proposito general, resumen, reescritura, clasificacion y extraccion de informacion a partir de texto.
-- Generacion y explicacion de codigo en lenguajes habituales, con calidad propia de un modelo de 8.000 millones de parametros.
-- Soporte nativo de tool calling y function calling en el modelo base, con plantillas de chat especificas para invocacion de herramientas.
-- Capacidad de seguir instrucciones estructuradas y formatos de salida definidos por el usuario.
-- Multilingue segun la declaracion del modelo de Meta (8 idiomas), aunque este repositorio no documenta evaluacion propia por idioma.
-- No dispone de capacidades de vision, audio ni modo de razonamiento extendido (thinking mode): el modelo base es exclusivamente de texto.
+- Generacion de texto conversacional multi-turno, con plantilla de chat propia de Llama 3.1 Instruct.
+- Razonamiento y respuesta a instrucciones en formato instruct.
+- Generacion de codigo y tareas de programacion (capacidad heredada del modelo base).
+- Matematicas y resolucion de problemas de varios pasos.
+- Soporte de tool calling y function calling mediante el formato de herramientas de Llama 3.1.
+- Capacidad de actuar como agente en flujos multi-paso (heredada del modelo base).
+- Capacidades multilingues: el modelo base declara soporte oficial para 8 idiomas; la informacion de este repositorio no detalla la lista.
+- No incluye vision, audio ni modo de razonamiento explicito con etiquetas think.
 
 ## Casos de uso
 
-- Despliegue en equipos de sobremesa con GPU de gama media: el fichero Q4_K_M ocupa aproximadamente 4,9 GB, por lo que cabe en GPUs consumer de 8 GB o mas mediante llama.cpp, Ollama o LM Studio, sin necesidad de infraestructura en nube.
-- Asistente conversacional local con contexto largo: gracias a los 128.000 tokens de ventana del modelo base, se pueden procesar documentos extensos o historiales de conversacion largos, siempre que la memoria disponible permita alojar la cache KV correspondiente.
-- Generacion de codigo en pipelines de desarrollo: el soporte de instrucciones estructuradas permite integrarlo en tareas de autocompletado, generacion de pruebas unitarias o revision de diffs, ejecutandolo en local para evitar enviar codigo propietario a servicios externos.
-- Extraccion de datos estructurados: conversion de texto libre (correos, informes, contratos) a JSON o tablas siguiendo un esquema definido, con la ventaja de que el procesamiento no sale del equipo.
-- Clasificacion y enrutado de tickets de soporte: uso como clasificador de intenciones o prioridad en un sistema interno, con coste marginal cero una vez desplegado.
-- Prototipado rapido en investigacion: al ser un GGUF de un modelo ampliamente estudiado, sirve como linea base reproducible en experimentos de prompting, evaluacion de cuantizaciones o comparacion de motores de inferencia.
-- Evaluacion de hardware integrado: el repositorio publica cifras de rendimiento sobre Strix Halo con Vulkan, por lo que resulta util como referencia para medir el motor 1bit en GPUs integradas AMD frente a otras soluciones.
-- Traduccion y adaptacion de textos: el modelo base declara soporte para espanol, ingles, aleman, frances, italiano, portugues, hindi y tailandes, lo que cubre flujos internos de traduccion entre esos idiomas.
+- Asistente conversacional local: el fichero Q4_K_M de 4,9 GB cabe en GPUs de consumo con 8 GB de VRAM, lo que permite desplegar un chatbot privado sin conexion externa mediante llama.cpp u Ollama.
+- Prototipado rapido de aplicaciones con tool calling: el formato de herramientas de Llama 3.1 permite integrar el modelo en agentes que consultan APIs, bases de datos o servicios internos sin reentrenamiento.
+- Generacion de codigo en entornos con GPU modesta: con 8.000 millones de parametros y cuantizacion de 4 bits, es viable en estaciones de trabajo con una RTX 3060/4060 o similar, sirviendo como autocompletado o revisor de parches en local.
+- Procesamiento de documentos largos: la ventana de 128.000 tokens del modelo base permite resumir o extraer informacion de contratos, informes o transcripciones extensas, siempre que la VRAM o RAM disponible soporte el contexto completo (el KV cache crece de forma lineal).
+- Despliegue en hardware AMD integrado: las mediciones del autor (1.748 tok/s de prefill y 45 tok/s de generacion en un Ryzen AI Max+ 395) lo hacen adecuado para asistentes en mini-PC o portatiles sin GPU discreta.
+- Evaluacion comparativa de motores de inferencia: al ser un artefacto estandar de llama.cpp, sirve como referencia reproducible para medir throughput entre backends (HRX, Vulkan, CUDA, ROCm) sobre el mismo fichero.
+- Clasificacion y etiquetado de texto por lotes: con 45 tok/s de generacion en el hardware medido, un pipeline offline puede procesar decenas de miles de documentos al dia en una sola maquina.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible para este repositorio. La model card unicamente incluye mediciones de throughput del motor 1bit sobre hardware Strix Halo con backend Vulkan:
+El repositorio no publica resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K). Si publica mediciones de throughput del motor 1bit sobre AMD Strix Halo:
 
-| Metrica | Valor medido |
-|---|---|
-| Prefill (pp512) | 1200 tok/s |
-| Generacion (tg128) | 33,1 tok/s |
-| Hardware | Strix Halo (GPU integrada AMD) |
-| Backend | Vulkan, motor 1bit |
-| Comando de referencia | `1bit serve -m Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf --device vulkan` |
+| Metrica | Valor | Hardware / configuracion |
+|---|---|---|
+| Prefill pp512 | 1.748 ± 307 tok/s | Ryzen AI Max+ 395, Radeon 8060S, llama.cpp build 5776842df, `-ngl 99` |
+| Generacion tg128 | 45 ± 0,3 tok/s | Mismo hardware y configuracion |
+| Prefill pp512 (Vulkan, retirado) | 1.200 tok/s | Backend Vulkan, septiembre de 2026 |
+| Generacion tg128 (Vulkan, retirado) | 33,1 tok/s | Backend Vulkan, septiembre de 2026 |
 
-No hay datos de MMLU, HumanEval, GSM8K ni de ninguna otra tarea de evaluacion, ni para los pesos cuantizados ni comparados con el modelo base en fp16.
+Las cifras se obtuvieron con `llama-bench -p 512 -n 128 -r 3` el 27 de noviembre de 2026, en una maquina compartida, con una sola ventana de ejecucion. La desviacion estandar de 307 tok/s en prefill indica una varianza alta, probablemente por contencion de recursos en el equipo compartido.
 
 ## Requisitos de hardware
 
-- Pesos: aproximadamente 4,9 GB en Q4_K_M, segun el tamano del repositorio.
-- VRAM estimada para inferencia: en torno a 6 GB para pesos y overhead del runtime con contextos cortos. La cache KV anade memoria adicional: con GQA y 32 capas en fp16, cada token consume del orden de 128 KiB, lo que supone aproximadamente 1 GB para 8.000 tokens de contexto, 4 GB para 32.000 y 16 GB para 128.000 (estimaciones calculadas a partir de la configuracion del modelo base, no publicadas por el autor).
-- GPUs recomendadas: RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB, RTX 4070 y superiores, RTX 4090, A100 y H100 para contextos largos o concurrencia alta.
-- Cabe en GPU consumer: si, en cualquier GPU con 8 GB o mas de VRAM si se limita el contexto; con 12-16 GB se dispone de margen para contextos de decenas de miles de tokens.
-- Hardware integrado: el autor reporta ejecucion funcional sobre Strix Halo con backend Vulkan, que es el escenario principal documentado.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y el motor 1bit (Vulkan). Para vLLM o TGI seria necesario convertir los pesos a safetensors u otro formato soportado, ya que el repositorio solo publica GGUF.
-- Latencia y throughput: 1200 tok/s en prefill de 512 tokens y 33,1 tok/s en generacion sobre Strix Halo. No hay mediciones publicadas para GPUs dedicadas.
+- VRAM estimada: aproximadamente 5 GB para el fichero Q4_K_M mas overhead del runtime y KV cache. Con contexto de 8.192 tokens el KV cache anade del orden de 1 GB adicional; con 128.000 tokens puede superar los 15 GB y forzar offload a RAM.
+- GPU de consumo compatibles: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090, RX 7600 16 GB o superiores. En tarjetas de 8 GB cabe con contextos moderados.
+- GPU de datacenter: A100, H100, L40S y similares, aunque el modelo es pequeno para ese hardware y el cuello de botella sera la latencia, no la memoria.
+- Hardware integrado: validado en AMD Ryzen AI Max+ 395 con Radeon 8060S mediante el motor 1bit (ruta llama.cpp, `--device HRX0 -ngl 99`).
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python, y servidores compatibles con la API de OpenAI (la etiqueta `endpoints_compatible` sugiere compatibilidad con endpoints). vLLM y TGI no consumen GGUF de forma nativa; para esos motores conviene usar los pesos safetensors del modelo base.
+- Latencia y throughput: 45 tok/s de generacion y 1.748 tok/s de prefill en el hardware AMD medido. En una RTX 4090 se espera un throughput de generacion claramente superior, aunque el repositorio no aporta esa medicion.
 
 ## Comparativa con modelos similares
 
-Los datos de los modelos comparados corresponden a informacion publica de sus respectivos repositorios y no han sido verificados en este repositorio.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| 1bit-MONSTER/Llama-3.1-8B-Instruct-GGUF (este) | 8,03 mil millones | 128.000 tokens (modelo base) | Llama 3.1 Community License | GGUF Q4_K_M | Espejo con metricas de throughput propias; 0 descargas |
-| meta-llama/Llama-3.1-8B-Instruct | 8,03 mil millones | 128.000 tokens | Llama 3.1 Community License | safetensors | Original sin cuantizar; mayor huella de memoria |
-| bartowski/Meta-Llama-3.1-8B-Instruct-GGUF | 8,03 mil millones | 128.000 tokens | Llama 3.1 Community License | GGUF (multiples cuantizaciones) | Fuente directa del fichero reempaquetado; mas opciones de cuantizacion |
-| Mistral 7B Instruct v0.3 | 7,25 mil millones | 32.000 tokens | Apache 2.0 | safetensors, GGUF | Licencia permisiva, contexto menor |
-| Qwen2.5 7B Instruct | 7,62 mil millones | 128.000 tokens | Apache 2.0 | safetensors, GGUF | Alternativa con licencia permisiva y contexto equivalente |
+| Este repositorio (Llama-3.1-8B-Instruct Q4_K_M) | 8,03 B | 128.000 (modelo base) | GGUF Q4_K_M, 4,9 GB | Llama 3.1 Community | Espejo de bartowski con mediciones en AMD |
+| bartowski/Meta-Llama-3.1-8B-Instruct-GGUF | 8,03 B | 128.000 | GGUF, multiples cuantizaciones (Q2 a Q8) | Llama 3.1 Community | Fuente original; ofrece mas opciones de cuantizacion |
+| Mistral-7B-Instruct-v0.3 (GGUF) | 7,25 B | 32.768 | GGUF | Apache 2.0 | Menor contexto, licencia mas permisiva |
+| Qwen2.5-7B-Instruct (GGUF) | 7,62 B | 131.072 | GGUF | Apache 2.0 | Contexto comparable y licencia permisiva; calidad segun benchmarks publicados por el autor, no verificada aqui |
 
-La ventaja diferencial de este repositorio frente a los anteriores no es de rendimiento del modelo, sino de disponibilidad de metricas de inferencia sobre un motor concreto y una plataforma de hardware especifica.
+La ventaja principal de este artefacto frente a las alternativas es la combinacion de contexto largo, ecosistema Llama (amplia compatibilidad de herramientas) y un unico fichero ya cuantizado. La desventaja es la licencia Llama 3.1, menos permisiva que Apache 2.0 para productos a gran escala.
 
 ## Limitaciones y advertencias
 
-- El repositorio no publica ningun benchmark de calidad; no es posible verificar desde la informacion disponible si la cuantizacion Q4_K_M degrada de forma apreciable las capacidades del modelo base.
-- Se trata de una redistribucion de terceros: el autor no es Meta ni bartowski, y no hay garantia de que el fichero coincida bit a bit con el GGUF original de bartowski.
-- El repositorio presenta 0 descargas y 0 likes, y una fecha de creacion atipica (26 de septiembre de 2026), lo que sugiere un artefacto sin validacion por parte de la comunidad.
-- Riesgo de alucinacion propio de los modelos de 8.000 millones de parametros, especialmente en tareas de razonamiento factual, matematicas complejas o contextos muy largos.
-- La ventana de 128.000 tokens es teorica: en la practica la cache KV en fp16 a esa longitud requiere del orden de 16 GB adicionales, por lo que los contextos largos exigen hardware con mucha memoria o tecnicas de cuantizacion de la cache.
-- La licencia Llama 3.1 Community License impone obligaciones de atribucion ("Built with Llama"), condiciones de uso aceptable y una licencia comercial adicional si el producto o servicio supera los 700 millones de usuarios activos mensuales. No es una licencia de codigo abierto permisiva y debe revisarse antes de un despliegue comercial.
-- No se documentan evaluaciones multilingues propias; el rendimiento real por idioma puede diferir del declarado para el modelo base.
-- Al publicarse solo en GGUF, no se puede desplegar directamente en motores que requieren safetensors (vLLM, TGI) sin una conversion previa.
-- Las cifras de throughput corresponden a un unico hardware concreto (Strix Halo, Vulkan) y no son extrapolables a otras GPUs o backends.
+- No es una cuantizacion propia: el autor re-hostea los bytes de bartowski sin modificarlos. Cualquier problema de calidad del cuantizado es atribuible al original.
+- La licencia Llama 3.1 Community exige atribucion "Built with Llama" y una licencia comercial separada si el producto o servicio supera los 700 millones de usuarios activos mensuales.
+- Riesgo de alucinacion inherente a un modelo de 8.000 millones de parametros: no es fiable como fuente de verdad sin verificacion externa, especialmente en dominios especializados.
+- La ventana de 128.000 tokens es teorica: en la practica, el KV cache a esa longitud excede la VRAM de GPUs de consumo y degrada la calidad de recuperacion en el centro del contexto.
+- Solo se publica la cuantizacion Q4_K_M; no hay variantes Q5, Q6, Q8 ni de menor precision en este repositorio. Para otras cuantizaciones hay que acudir al repositorio de bartowski.
+- Las mediciones de rendimiento proceden de una unica maquina compartida, con una sola repeticion y una desviacion estandar alta en prefill; no deben tomarse como cifras de referencia estables.
+- La lista de idiomas no se detalla en este repositorio; el modelo base declara 8 idiomas oficiales, con rendimiento desigual fuera del ingles.
+- El modelo no tiene vision, audio ni modo de razonamiento extendido; para esas capacidades hay que recurrir a otras familias.
+- El motor 1bit referenciado es un proyecto del mismo autor; su soporte y mantenimiento no estan garantizados a largo plazo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/1bit-MONSTER/Llama-3.1-8B-Instruct-GGUF
+- Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/Llama-3.1-8B-Instruct-GGUF
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Licencia Llama 3.1 Community License: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct/blob/main/LICENSE
+- Licencia Llama 3.1: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct/blob/main/LICENSE
 - Cuantizacion original de bartowski: https://huggingface.co/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF
-- Motor 1bit engine: https://github.com/1bit-MONSTER/engine
-- Paper de la familia Llama 3: https://arxiv.org/abs/2407.21783
-- Repositorio de referencia de llama.cpp: https://github.com/ggml-org/llama.cpp
+- Motor 1bit: https://github.com/1bit-MONSTER/engine
+- Pagina de familias del autor: https://huggingface.co/1bit-MONSTER#families
+- Punto de entrada del autor: https://huggingface.co/1bit-MONSTER#start-here

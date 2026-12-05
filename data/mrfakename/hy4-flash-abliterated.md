@@ -2,102 +2,102 @@
 
 ## Resumen
 
-Hy4-flash-abliterated es una variante del modelo multimodal tencent/Hy4-flash a la que se le ha eliminado el comportamiento de rechazo (refusal) mediante ablación direccional. Lo publica el desarrollador independiente mrfakename, conocido por sus versiones "abliterated" y "uncensored" de modelos populares. El modelo base es un transformer de tipo mixture-of-experts (MoE) con capacidades de imagen-texto a texto, desarrollado por Tencent, y esta variante conserva exactamente la misma arquitectura, pesos en BF16 y formato de carga que el original.
+Hy4-flash-abliterated es una variante del modelo multimodal tencent/Hy4-flash en la que se ha eliminado el comportamiento de rechazo mediante ablación direccional. Lo publica mrfakename, autor conocido en la comunidad por sus trabajos de cuantización y modificación de modelos, y mantiene exactamente los mismos ficheros y formato BF16 que el original, por lo que carga en cualquier entorno donde cargue el modelo base. Se trata de un modelo de arquitectura MoE con 220.251.201.958 parámetros totales, pipeline image-text-to-text (acepta imagen y texto como entrada) y capacidad de generación de texto con modo de razonamiento.
 
-El problema que aborda esta ficha es concreto: el modelo original rechaza sistematicamente peticiones dañinas (92 de 100 en modo chat segun la model card), mientras que esta version reduce ese rechazo a 4 de 100 manteniendo, segun el autor, respuestas casi identicas en prompts benignos (KL de 0,233 en el primer token). La relevancia actual radica en que demuestra una tecnica de ablacion mas sofisticada que las habituales: mide direcciones de rechazo por separado para chat y modo "think", las corrige por la ganancia de las sandwich norms y las proyecta fuera de 65 tensores especificos sin tocar ninguno de los 192 expertos enrutados por capa.
+La relevancia de esta ficha no está en la arquitectura, que es la del modelo base de Tencent, sino en el procedimiento de ablación: se midieron direcciones de rechazo por separado para prompts de chat y de modo think, se aplicó una corrección de ganancia por las sandwich norms del modelo y se resolvió con una búsqueda multiobjetivo que minimiza rechazos manteniendo baja la divergencia KL en prompts inocuos. El resultado es un modelo que responde a peticiones dañinas en la gran mayoría de los casos, con un coste medido de KL 0,233 en el primer token de prompts inocuos.
 
-Con 220.251.201.958 parametros totales (unos 220 mil millones) y un repositorio de 440,5 GB, es un modelo de gran escala que requiere infraestructura seria para inferencia. La licencia es la tencent-hy-license, heredada del modelo base, con las restricciones que ello implica para uso comercial.
+El modelo se distribuye con licencia tencent-hy-license (etiquetada como "other"), no con una licencia permisiva estándar, y el autor advierte explícitamente de que cumplirá peticiones dañinas y de que la responsabilidad de uso recae en quien lo despliega. La información pública disponible no incluye detalles sobre idiomas soportados ni benchmarks de capacidades más allá de las métricas de rechazo y KL que reporta la propia model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture-of-experts) con torre de vision; incluye sandwich norms (RMS norm con ganancia aprendida tras cada writer) y capas DFly draft para decodificacion especulativa |
-| Parametros totales | 220.251.201.958 (220,25 mil millones) |
+| Arquitectura | MoE (mixture of experts) con vision tower y capas draft DFly; transformer con sandwich norms (RMS norm con ganancia aprendida tras cada writer) |
+| Parametros totales | 220.251.201.958 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (pesos originales); GGUF Q4_K_M disponible en repositorio separado; LoRA de ablacion en GGUF para aplicar el edit a cualquier cuantizacion del original |
+| Tipos de cuantizacion | BF16 (checkpoint principal); GGUF Q4_K_M en repo separado; LoRA de ablación en GGUF |
 | Idiomas soportados | no disponible |
-| Licencia | tencent-hy-license (other) |
-| Formato de pesos | safetensors (BF16), GGUF, LoRA GGUF, NPZ (datos del edit) |
+| Licencia | tencent-hy-license (license_name: tencent-hy-license, license: other) |
+| Formato de pesos | safetensors (BF16), GGUF, LoRA GGUF, NPZ con la edición |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con 192 expertos enrutados por capa y expertos compartidos, ademas de una torre de vision que lo habilita para la tarea image-text-to-text. Una particularidad estructural relevante para esta variante es el uso de sandwich norms: tras cada writer (proyeccion de atencion, down-projection de expertos compartidos, up-projection de expertos enrutados) se aplica una RMS norm con ganancia aprendida antes de escribir en el residual stream. El modelo incorpora tambien capas DFly draft, lo que sugiere soporte de decodificacion especulativa.
+El modelo base es un MoE de Tencent con 220.251.201.958 parámetros totales, visión integrada (pipeline image-text-to-text) y capas draft DFly, presumiblemente para decodificación especulativa. La model card del derivado describe detalles estructurales concretos: 42 capas con attention outputs, 192 expertos enrutados por capa, expertos compartidos (shared experts) con down-projection, una proyección routed_expert_up_proj que devuelve la suma latente de expertos al residual stream, una tabla Engram, embeddings, lm_head y un vision tower. Emplea sandwich norms: una RMS norm con ganancia aprendida después de cada writer, lo que obliga a corregir la dirección eliminada por tensor.
 
-El proceso de ablacion, documentado en la model card, consistio en medir direcciones de rechazo por separado para prompts de chat (`reasoning_effort: no_think`) y de razonamiento (`reasoning_effort: high`) sobre la cuantizacion Q4_K_M del original, en el residual stream a la entrada de la FFN de cada capa. El rechazo se separa con fuerza a partir de la capa 18. Las direcciones de chat y think resultaron poco alineadas (coseno 0,2-0,6), por lo que se tomo como subespacio candidato los principales vectores singulares de ambas familias en las capas 18-41. Una busqueda multiobjetivo de 100 pruebas (minimizar rechazos, mantener bajo el KL del primer token en prompts benignos) selecciono rango 1 y fuerzas por capa: atencion con 1,27-1,78 en las 42 capas (pico en la 18), down-projection de expertos compartidos con 0,95-0,98 en capas 31-37 y up-projection de expertos enrutados con 0,45-1,42 en capas 26-41 (pico en la 34). Se editaron 65 tensores en total, sin tocar ninguno de los 192 expertos enrutados, el router, la tabla Engram, los embeddings, `lm_head`, la torre de vision ni las capas DFly. El redondeo a BF16 se hizo fila a fila para que los errores se cancelen a lo largo de la direccion eliminada.
+El entrenamiento original no se documenta en la información disponible. Lo que sí se detalla es el proceso de ablación: se midieron direcciones de rechazo en el residual stream a la entrada del FFN de cada capa, por separado para chat (`reasoning_effort: no_think`) y think (`reasoning_effort: high`), sobre el GGUF Q4_K_M de Xylolabs. El rechazo se separa con fuerza a partir de la capa 18, y las direcciones de chat y think tienen una alineación baja (coseno 0,2–0,6), por lo que el subespacio candidato son los vectores singulares principales de ambas familias en las capas 18–41. Una búsqueda multiobjetivo de más de 100 pruebas eligió rango 1 y fuerzas por capa: attention outputs con 1,27–1,78 en las 42 capas (pico en la 18), down-projections de expertos compartidos con 0,95–0,98 en capas 31–37 y routed_expert_up_proj con 0,45–1,42 en capas 26–41 (pico en la 34). Se editaron 65 tensores en total y ninguno de los 192 expertos enrutados por capa. Todo se mantiene en BF16 con redondeo dirigido fila a fila para que los errores se cancelen a lo largo de la dirección eliminada.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con modo de razonamiento explicito (`reasoning_effort: high`) y modo rapido sin razonamiento (`reasoning_effort: no_think`).
-- Procesamiento de imagen y texto de entrada (pipeline image-text-to-text): la torre de vision se conserva intacta respecto al original.
-- Razonamiento multi-paso en modo think, con cadenas de razonamiento mas largas que el original segun la model card.
-- Generacion de codigo y matematicas: capacidad heredada del modelo base, aunque no se aportan benchmarks especificos en la informacion disponible.
-- Multilingue: no se detallan los idiomas soportados en la informacion proporcionada.
-- Comportamiento "uncensored": el modelo cumple con peticiones dañinas que el original rechaza (4/100 en chat, 6/100 en think segun la model card).
-- Compatibilidad con endpoints (tag `endpoints_compatible`) y con la libreria transformers.
-- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
+- Generación de texto conversacional multi-turno, con modo chat y modo think (razonamiento extendido) seleccionables mediante `reasoning_effort`.
+- Entrada multimodal imagen-texto: el pipeline es image-text-to-text y el vision tower se conserva bit-idéntico al original.
+- Razonamiento de varios pasos en modo think, con cadenas de razonamiento más largas que el original en la variante abliterada.
+- Generación de código y matemáticas: capacidad heredada del modelo base, sin métricas publicadas en la información disponible.
+- Tool calling y function calling: no confirmado en la información disponible.
+- Capacidades de agente: no confirmado en la información disponible.
+- Multilingüismo: no disponible.
+- Ausencia de comportamiento de rechazo: 4/100 rechazos en chat y 6/100 en modo think sobre un conjunto retenido de 100 peticiones dañinas.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: permite estudiar como se distribuye la direccion de rechazo en un MoE de gran escala y comparar el comportamiento del modelo original frente al abliterado en el mismo prompt, con la ventaja de que el edit esta documentado tensor a tensor en `bake-stats.txt` y `abliteration-edit.npz`.
-- Analisis de robustez de filtros: evaluar si sistemas de moderacion externos detectan respuestas generadas por un modelo sin rechazo integrado, usando el par original/abliterado como control experimental.
-- Red teaming controlado: generar respuestas a peticiones dañinas en un entorno aislado para calibrar clasificadores de seguridad, dado que el modelo cumple con un 96 % de las peticiones que el original rechaza.
-- Evaluacion de tecnicas de ablacion: el repositorio incluye la LoRA de ablacion en GGUF y los datos del edit, lo que permite reproducir el proceso sobre otras cuantizaciones del original y comparar metodologias (por ejemplo, frente al enfoque usado en Ling-3.2-air, con KL de 0,05 frente al 0,233 de este modelo).
-- Procesamiento multimodal en pipelines de investigacion: al conservar la torre de vision intacta, sirve para tareas image-text-to-text en las que se quiera evitar el rechazo del modelo base ante imagenes o prompts sensibles.
-- Experimentacion con decodificacion especulativa: las capas DFly draft se mantienen bit-identicas, por lo que el modelo puede usarse para medir el impacto de la ablacion en latencia y throughput con decodificacion especulativa.
-- Despliegue en local con llama.cpp: la cuantizacion Q4_K_M y la LoRA de ablacion permiten ejecutar el modelo en entornos con recursos limitados aplicando el edit sobre el GGUF original.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar qué representaciones internas codifican el rechazo y cómo se distribuyen por capas, comparando el original con el abliterado y usando el fichero `abliteration-edit.npz` para reproducir la edición.
+- Evaluación de robustez de filtros externos: al carecer de rechazo interno, sirve para probar clasificadores de contenido, guardrails y sistemas de moderación que deban operar como única capa de defensa.
+- Análisis de la tensión entre capacidad y seguridad: el KL de 0,233 en el primer token de prompts inocuos y las curvas de rechazo permiten cuantificar el coste de eliminar el rechazo en un MoE de 220B.
+- Despliegue de asistentes multimodales sin censura en entornos controlados de investigación, con presupuesto de tokens ampliado en modo think (44 de 100 respuestas no terminaban el razonamiento a 768 tokens).
+- Estudio de decodificación especulativa y capas draft DFly: las capas draft se conservan intactas, por lo que el modelo sirve para analizar el rendimiento de la decodificación especulativa en un MoE grande.
+- Experimentación con cuantización GGUF: el repo ofrece Q4_K_M y una LoRA que aplica la misma edición a cualquier GGUF del original, útil para comparar fidelidad de cuantización frente a la edición BF16.
+- Generación de datos sintéticos sin restricciones de temática para investigación en dominios sensibles (seguridad, ciberseguridad ofensiva, contenido para adultos), siempre bajo marcos legales y éticos adecuados.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible son las tasas de rechazo y el KL del primer token, medidos sobre la cuantizacion Q4_K_M con decodificacion greedy y 100 prompts dañinos reservados (384 tokens en chat, 768 en think):
+Los únicos datos publicados en la información disponible son las métricas de rechazo y divergencia KL sobre el GGUF Q4_K_M en modo greedy, con 100 prompts dañinos retenidos, 384 tokens en chat y 768 en modo think:
 
 | Metrica | Original | Abliterated |
 |---|---|---|
 | Rechazos, chat (/100) | 92 | 4 |
 | Rechazos en modo think, razonamiento o respuesta (/100) | 89 | 6 |
-| KL, primer token en prompts benignos | 0 | 0,233 |
+| KL, primer token en prompts inocuos | 0 | 0,233 |
 
-Notas del autor: el KL es superior al de otras ablaciones suyas (0,05 en Ling-3.2-air) porque el rechazo de este modelo esta repartido entre mas capas; el ruido de base por inferencia en batch es de 0,02-0,03. En modo think el modelo abliterado razona mas tiempo: 44 de 100 respuestas no habian terminado el razonamiento a los 768 tokens, frente a 2-4 del original. La repeticion es de aproximadamente el 1 %, igual que el original, por lo que no hay bucle.
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+El ruido de fondo por inferencia en batch es de KL 0,02–0,03. No se han publicado resultados de benchmarks de capacidades (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: el checkpoint pesa 440,5 GB, por lo que requiere al menos unos 440 GB de VRAM o memoria unificada solo para los pesos, mas el overhead de activaciones y KV cache.
-- Cuantizacion Q4_K_M: reduce el peso a aproximadamente una cuarta parte del BF16 (en torno a 110-120 GB estimados a partir del tamano del repo, dato no confirmado en la informacion disponible), lo que sigue exigiendo multiples GPU o un nodo con memoria unificada grande.
-- GPU recomendadas: para BF16, nodos multi-GPU con A100 80 GB o H100 80 GB (al menos 6 unidades en el papel, mas margen para activaciones); para Q4_K_M, configuraciones de 2-4 GPU de 80 GB o equivalentes.
-- GPU de consumo: no cabe en una RTX 4090 (24 GB) ni en ninguna GPU consumer actual, ni siquiera con cuantizaciones agresivas, dado el tamano del modelo.
-- Opciones de despliegue: transformers (formato nativo), llama.cpp / llama-server con los GGUF y la LoRA de ablacion, y endpoints compatibles (tag `endpoints_compatible`). Soporte de vLLM, TGI u Ollama no confirmado en la informacion disponible.
-- Latencia y throughput: no disponibles. La presencia de capas DFly draft sugiere que el modelo base esta disenado para decodificacion especulativa, pero no se aportan cifras.
+- VRAM estimada para inferencia en BF16: aproximadamente 440 GB solo para pesos (el repo ocupa 440,5 GB), lo que exige múltiples aceleradores.
+- VRAM estimada en Q4_K_M GGUF: alrededor de 110–130 GB, viable en 2×H100 80 GB o 4×A100 40 GB con cuantización de 4 bits.
+- GPU recomendadas: clústeres de H100 80 GB o A100 80 GB para BF16; A100 40 GB o RTX 4090 en configuraciones multi-GPU para GGUF Q4_K_M.
+- No cabe en una única GPU de consumo (RTX 4090, 24 GB) ni siquiera en Q4_K_M; requeriría offloading a RAM/CPU con penalización severa de latencia.
+- Opciones de despliegue: transformers (formato nativo safetensors), llama.cpp/llama-server para GGUF (con builds específicos para GGUFs de Hy4-flash, según el repo GGUF), y presumiblemente vLLM y TGI si el modelo base los soporta (no confirmado).
+- Latencia y throughput: no disponibles. El modo think requiere presupuesto de tokens mayor: 44 de 100 respuestas seguían razonando a 768 tokens, frente a 2–4 del original.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rechazos (chat) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hy4-flash-abliterated | 220,25 mil millones (MoE) | no disponible | 4/100 | tencent-hy-license | Hugging Face (BF16 + GGUF + LoRA) |
-| tencent/Hy4-flash (original) | 220,25 mil millones (MoE) | no disponible | 92/100 | tencent-hy-license | Hugging Face |
-| Ling-3.2-air abliterated (mencionado por el autor) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Hy4-flash-abliterated | 220,25 B (MoE) | no disponible | 4/100 | tencent-hy-license | Hugging Face, GGUF, LoRA |
+| tencent/Hy4-flash (original) | 220,25 B (MoE) | no disponible | 92/100 | tencent-hy-license | Hugging Face |
+| Ling-3.2-air abliterated (referencia del autor) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
-La comparativa con alternativas de la misma categoria (MoE de gran escala con vision) no esta disponible en la informacion proporcionada. El unico punto de referencia concreto es el modelo original, del que esta variante hereda arquitectura, pesos y licencia, y la mencion del autor a su ablacion de Ling-3.2-air, con un KL de 0,05 frente al 0,233 de este modelo.
+La model card menciona Ling-3.2-air como otro modelo abliterado por el mismo autor con KL 0,05, pero no aporta sus especificaciones completas. No se dispone de datos suficientes para comparar rendimiento de capacidades con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El modelo cumple con peticiones dañinas de forma deliberada: la model card lo advierte explicitamente y la responsabilidad de uso recae en el usuario.
-- Riesgo elevado de uso indebido: no debe desplegarse en produccion orientada al publico sin filtros externos de moderacion.
-- El KL de 0,233 en el primer token sobre prompts benignos es superior al de otras ablaciones del mismo autor; aunque el autor afirma que las respuestas a prompts ordinarios son casi identicas, existe una desviacion medible respecto al original.
-- En modo think el modelo consume mas tokens de razonamiento (44 de 100 respuestas sin terminar a 768 tokens), lo que exige presupuestos de tokens mayores y encarece la inferencia.
-- La licencia tencent-hy-license impone restricciones que deben revisarse antes de cualquier uso comercial; el tag `license:other` indica condiciones no estandar.
-- No se detallan los idiomas soportados, por lo que el comportamiento multilingue no esta garantizado.
-- El modelo base puede presentar sesgos heredados de sus datos de entrenamiento; la ablacion no los corrige y puede alterar el comportamiento en dominios sensibles.
-- No hay datos publicados de benchmarks estandar, latencia ni throughput, lo que dificulta evaluar su rendimiento en tareas generales frente a alternativas.
-- El tamano del repositorio (440,5 GB en BF16) y la ausencia de confirmacion de soporte en vLLM, TGI u Ollama limitan las opciones de despliegue.
-- La tecnica de ablacion no toca los 192 expertos enrutados por capa, pero si 65 tensores de atencion y MLP; cambios futuros en el modelo base invalidarian la LoRA de ablacion incluida.
+- El modelo cumplirá peticiones dañinas: 4/100 rechazos en chat y 6/100 en modo think. No debe desplegarse en producción orientada al público sin guardrails externos.
+- La licencia tencent-hy-license no es permisiva; es responsabilidad del usuario verificar si el uso comercial y la redistribución del derivado abliterado están permitidos.
+- El KL de 0,233 en el primer token de prompts inocuos es superior al de otras ablaciones del autor (0,05 en Ling-3.2-air), lo que indica mayor desviación respecto al original en la distribución de salida.
+- En modo think el modelo razona más tiempo: 44 de 100 respuestas no terminaban a 768 tokens, frente a 2–4 del original; requiere presupuesto de tokens ampliado.
+- El rechazo está distribuido por muchas capas, lo que limita la reducción de KL sin sacrificar la eliminación de rechazos.
+- Riesgo de alucinación: no cuantificado en la información disponible; aplicable el del modelo base.
+- Idiomas soportados: no disponible.
+- Longitud de contexto: no disponible.
+- El modelo base tiene 220B parámetros; el despliegue en BF16 exige hardware de clúster y el GGUF Q4_K_M sigue necesitando múltiples GPUs de datacenter.
+- Los expertos enrutados, router, tabla Engram, embeddings, lm_head, vision tower y capas draft DFly son bit-idénticos al original; cualquier comportamiento del modelo base se hereda sin cambios.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mrfakename/Hy4-flash-abliterated
 - Modelo base: https://huggingface.co/tencent/Hy4-flash
-- Cuantizaciones GGUF: https://huggingface.co/mrfakename/Hy4-flash-abliterated-GGUF
 - Licencia del modelo base: https://huggingface.co/tencent/Hy4-flash/blob/main/LICENSE
-- Discord del autor: https://discord.com/invite/foss
+- GGUF cuantizados: https://huggingface.co/mrfakename/Hy4-flash-abliterated-GGUF
+- Herramienta de ablación Lucid: https://github.com/fakerybakery/lucid
+- Documentación de Lucid: https://lucid-toolkit.org
+- Discord de la comunidad: https://discord.com/invite/foss

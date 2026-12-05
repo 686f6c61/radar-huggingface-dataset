@@ -2,110 +2,113 @@
 
 ## Resumen
 
-KeenSQL1.0 es un modelo de 9B parámetros especializado en text-to-SQL para bases de datos SQLite, desarrollado por Keendata. Se trata de un ajuste fino del modelo base Qwen3.5-9B, orientado a operar dentro de un bucle de agente que inspecciona el esquema, ejecuta consultas de sondeo y emite una sentencia SQL final. El modelo resuelve el problema de traducir preguntas en lenguaje natural a SQL sobre esquemas reales, un escenario donde los LLM genéricos suelen fallar por falta de conocimiento del esquema y de capacidad de verificación.
+KeenSQL1.0 es un modelo de lenguaje de aproximadamente 9.000 millones de parametros especializado en Text-to-SQL para bases de datos SQLite, desarrollado por Keendata. Se construye a partir de Qwen3.5-9B mediante un ajuste fino supervisado (SFT) de parametros completos seguido de un entrenamiento con refuerzo (GRPO con penalizacion KL respecto a la referencia) sobre recompensas basadas en ejecucion. El modelo no es un generador de SQL de un solo tiro: esta disenado para operar dentro de un bucle de agente que inspecciona el esquema, lanza consultas de sondeo y finalmente emite una unica sentencia SQL.
 
-La arquitectura subyacente es Qwen3.5 con atención híbrida (lineal y completa), 32 capas, dimensión oculta 4096 y una ventana de contexto de 262.144 tokens. El entrenamiento parte de un checkpoint SFT (paso global 308) y aplica 40 pasos de reinforcement fine-tuning con GRPO y penalización KL contra la referencia, usando recompensas basadas en ejecución. El resultado es un modelo que mejora de forma modesta pero consistente la precisión de ejecución sobre el punto de partida SFT.
+La relevancia actual del modelo reside en su enfoque de protocolo de agente con herramientas: dado un enunciado en lenguaje natural, un esquema de base de datos y evidencia opcional, el modelo alterna llamadas a una herramienta `sqlite_query` (hasta 8 turnos) hasta producir la respuesta final. Este diseno lo alinea con el paradigma de agentes que razonan y actuan sobre entornos, en lugar de modelos que responden de memoria.
 
-Es relevante ahora porque demuestra un patrón concreto de especialización mediante RL sobre un modelo abierto: en lugar de un modelo generalista, se obtiene un agente text-to-SQL con protocolo de herramientas definido y métricas de ejecución publicadas. La licencia Apache 2.0 y el tamaño de 9B lo hacen desplegable en infraestructura moderada, aunque con requisitos estrictos de formato de chat y bucle de agente.
+Arquitectonicamente hereda de Qwen3.5 una atencion hibrida lineal/completa con 32 capas, 4096 dimensiones ocultas, 16 cabezas de atencion y 4 cabezas KV, mRoPE parcial (0.25) y un vocabulario de 248.320 tokens. Su ventana de contexto alcanza 262.144 tokens. El checkpoint final corresponde al paso global 240 del entrenamiento por refuerzo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3.5 híbrida (atención lineal y completa), `Qwen3_5ForConditionalGeneration`, 32 capas, hidden 4096, 16 cabezas Q / 4 KV, head_dim 256, mRoPE (partial 0.25) |
-| Parametros totales | ~9B |
+| Arquitectura | Qwen3.5 hibrida (atencion lineal/completa), `Qwen3_5ForConditionalGeneration` |
+| Parametros totales | 9.409.813.744 (~9B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 262.144 tokens (modelo); 25.680 tokens en el protocolo de agente |
+| Longitud de contexto | 262.144 tokens |
 | Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (archivo único bf16, 760 tensores, ~17,5 GB) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Qwen3.5-9B, un transformer con atención híbrida que combina capas de atención lineal y atención completa. La configuración incluye 32 capas, dimensión oculta de 4096, 16 cabezas de consulta y 4 cabezas KV con dimensión de cabeza 256, mRoPE con fracción parcial de 0.25 y un vocabulario de 248.320 tokens. El checkpoint conserva una torre de visión heredada de la arquitectura multimodal de Qwen3.5, pero no se utiliza: el modelo es solo texto en la práctica.
+El modelo parte de Qwen3.5-9B, un transformer hibrido con atencion lineal y atencion completa combinadas, 32 capas, 4096 dimensiones ocultas, 16 cabezas de atencion con 4 cabezas KV (head_dim 256) y mRoPE con fraccion parcial de 0.25. El vocabulario es de 248.320 tokens. Aunque el checkpoint conserva la torre de vision de la arquitectura multimodal de Qwen3.5, esta no se utiliza: el modelo es de texto en la practica.
 
-El entrenamiento parte de un checkpoint SFT obtenido tras ajuste fino de parámetros completos de Qwen3.5-9B (paso global 308). Sobre ese punto de partida se ejecutan 40 pasos de optimizador de reinforcement fine-tuning (RFT) con GRPO y una penalización KL contra el modelo de referencia, usando recompensas basadas en la ejecución correcta de las consultas. Cada paso procesa 128 grupos de preguntas con 8 rollouts cada uno, es decir, 1024 trayectorias por paso. El protocolo de agente empleado durante entrenamiento, rollout y evaluación usa una plantilla de chat modificada que emite una cabecera de asistente plana sin bloque `think`; el autor advierte que usar la plantilla estándar de Qwen produce un desajuste de formato y degrada sustancialmente la precisión.
+El entrenamiento se realizo en dos fases. Primero, un SFT de parametros completos sobre Qwen3.5-9B que alcanzo el paso global 286. Despues, un ajuste fino por refuerzo de 240 pasos de optimizador con GRPO, usando 8 grupos de preguntas x 3 candidatos x 8 rollouts por paso, optimizador AdamW con learning rate 1e-6, warmup de 7 pasos y decaimiento coseno hasta 0.3x. La penalizacion KL respecto al modelo de referencia se controla con un objetivo de 0.03 nats/token y un coeficiente adaptativo en el rango [0.02, 0.5]. Las recompensas se basan en la ejecucion real de las consultas SQL generadas.
+
+Una innovacion destacable es la modificacion de la plantilla de chat: el autor sustituye la plantilla estandar de Qwen3.5 por una variante de "cabecera plana" que no emite bloque de razonamiento (etiquetas think). El motivo es que la plantilla original marca el ultimo turno de usuario no-tool con un bloque think vacio y cerrado, lo que actua como senal de "turno final" que un rollout no puede reproducir. Cargar el modelo con la plantilla por defecto provoca un desajuste entre entrenamiento e inferencia y degrada la precision de forma sustancial.
 
 ## Capacidades
 
-- Generación de sentencias SQL para SQLite a partir de preguntas en lenguaje natural y un esquema proporcionado.
-- Bucle de agente multi-turno con hasta 8 llamadas a herramienta más una respuesta final.
-- Uso de la herramienta `sqlite_query`, que ejecuta una única sentencia SQL y devuelve filas o un error.
-- Inspección de esquema y consultas de sondeo para verificar hipótesis antes de emitir la respuesta final.
-- Emisión de la respuesta final como bloque `sql` en lugar de una llamada a herramienta.
-- Razonamiento multi-paso dentro del bucle de agente, con alternancia estricta de turnos (una llamada por turno, observación devuelta como mensaje de usuario envuelto en `<observation>`).
-- Capacidad de autoconsistencia: la evaluación usa votación mayoritaria sobre k muestras.
-- Idioma: inglés únicamente.
-- No dispone de capacidades de visión, audio ni tool calling genérico más allá de la herramienta SQL definida.
+- Generacion de SQL para SQLite a partir de lenguaje natural, con soporte de evidencia opcional.
+- Bucle de agente multi-turno: inspeccion de esquema, consultas de sondeo y emision de la respuesta final.
+- Uso de herramientas (tool calling) mediante la herramienta `sqlite_query`, que acepta una unica sentencia SQL y devuelve filas o un error.
+- Protocolo de agente estricto: maximo 8 llamadas a herramienta mas 1 respuesta final, 2048 tokens por turno y 2048 tokens por observacion.
+- Razonamiento iterativo guiado por observaciones del entorno (resultado de las consultas ejecutadas).
+- Autoconsistencia: el modelo genera diversidad suficiente para que el voto mayoritario sobre k muestras mejore la fiabilidad.
+- Capacidad multilingue limitada al ingles (unico idioma declarado).
+- No dispone de vision, audio ni modo de razonamiento explicito (thinking mode); la torre de vision existe pero no se usa.
 
 ## Casos de uso
 
-- Asistente de consultas sobre bases de datos SQLite internas: el modelo recibe el esquema y la pregunta, ejecuta sondeos para validar columnas y valores, y devuelve una sentencia SQL ejecutable. Adecuado por su protocolo de agente específico para este flujo.
-- Generación de SQL en herramientas de BI y analítica self-service: integrado en un backend que expone el esquema de la base de datos y valida la consulta antes de ejecutarla, permite a usuarios no técnicos formular preguntas en inglés y obtener SQL revisable.
-- Automatización de tareas de exploración de datos: el bucle de inspección de esquema y consultas de sondeo resulta útil para descubrir la estructura de bases de datos desconocidas antes de generar la consulta final.
-- Evaluación y benchmarking de pipelines text-to-SQL: sirve como referencia de un agente entrenado con RL sobre recompensas de ejecución, útil para comparar contra modelos generalistas en BIRD u otros conjuntos.
-- Prototipado de agentes de datos en investigación: el modelo documenta un protocolo completo (turnos, límites de tokens, envoltorio de observaciones) que puede reproducirse para estudiar el efecto del RL en la fiabilidad por muestra.
-- Generación asistida de consultas en entornos de desarrollo: con revisión humana obligatoria, puede acelerar la escritura de SQL sobre SQLite en flujos de trabajo internos donde el esquema es conocido y estable.
-- Educación y formación en SQL: como generador de consultas de referencia sobre esquemas de ejemplo, siempre con validación posterior por parte del usuario.
+- Analitica de negocio sobre SQLite: un analista formula preguntas en lenguaje natural sobre una base de datos local y el modelo, operando en el bucle de agente, inspecciona el esquema y devuelve la consulta SQL ejecutable. Es adecuado porque su entrenamiento por recompensa de ejecucion penaliza consultas que no se ejecutan.
+- Generacion de consultas en pipelines de datos: integrado como paso previo a la ejecucion, el modelo produce SQL validado contra el esquema real antes de lanzarlo en un job de ETL, reduciendo errores de sintaxis y de nombres de columnas.
+- Asistentes de BI embebidos: en una aplicacion de business intelligence sobre SQLite, el modelo puede gestionar la traduccion pregunta-SQL de forma interactiva, usando las observaciones de consultas de sondeo para corregir supuestos sobre el esquema.
+- Educacion y formacion en SQL: el modelo puede explicar y construir consultas paso a paso, mostrando el proceso de inspeccion del esquema y las consultas de sondeo, lo que resulta util en entornos de aprendizaje.
+- Automatizacion de tareas de extraccion de datos: dado un esquema y una pregunta concreta, el agente ejecuta consultas de sondeo para verificar tipos y valores antes de emitir la consulta final, lo que mejora la robustez en bases de datos poco documentadas.
+- Evaluacion de calidad de esquemas: el modelo puede usarse para detectar ambiguedades en el diseno de una base de datos SQLite, ya que sus consultas de sondeo revelan supuestos que fallan cuando el esquema es confuso.
+- Prototipado rapido de interfaces de consulta: equipos que construyen un chatbot interno sobre una base de datos SQLite pueden desplegar el modelo con el protocolo de agente para obtener respuestas verificables por ejecucion.
 
 ## Benchmarks y rendimiento
 
-Evaluación en BIRD dev (1.534 preguntas) con autoconsistencia, temperatura 0.7 y máximo 8 llamadas a herramienta:
+Resultados publicados en la model card sobre BIRD dev (1.534 preguntas, autoconsistencia):
 
-| Checkpoint | sc_ex (k=8) | pass@8 | protocol rate |
+| Checkpoint | sc_ex (k=8) | pass@8 | tasa de protocolo con todos los intentos |
 |---|---|---|---|
-| Punto de partida SFT | 0,6904 | 0,8044 | 0,8918 |
-| RFT paso 15 | 0,7021 | 0,7679 | 0,9922 |
-| RFT paso 25 | 0,7014 | 0,7868 | 0,9335 |
-| KeenSQL1.0 (RFT paso 40) | 0,7034 | 0,8025 | 0,9654 |
+| Punto de partida SFT (paso 286) | 0.6851 | 0.7992 | 0.8801 |
+| RFT paso 120 | 0.6930 | 0.7621 | 0.9720 |
+| KeenSQL1.0 (RFT paso 240) | 0.7053 | 0.7901 | 0.8911 |
 
-Desglose por dificultad en BIRD dev (sc@8):
+A mayores presupuestos de muestreo (paso 240): sc_ex@16 = 0.7112, sc_ex@32 = 0.7125, pass@32 = 0.8305.
 
-| Dificultad | Preguntas | Punto de partida SFT | KeenSQL1.0 | Delta |
+Desglose por dificultad (BIRD dev, sc@8):
+
+| Dificultad | Preguntas | SFT inicial | KeenSQL1.0 | Delta |
 |---|---|---|---|---|
-| simple | 925 | 0,7524 | 0,7557 | +0,33 |
-| moderate | 464 | 0,5991 | 0,6293 | +3,02 |
-| challenging | 145 | 0,5862 | 0,6069 | +2,07 |
+| simple | 925 | 0.7351 | 0.7514 | +1.63 |
+| moderate | 464 | 0.6207 | 0.6466 | +2.59 |
+| challenging | 145 | 0.5724 | 0.6000 | +2.76 |
 
-Split interno reservado (320 preguntas, n=2, temperatura 0.7): la precisión de ejecución ponderada pasó de 0,6609 en el punto de partida SFT a un máximo de 0,7063 en el paso 16 y a 0,6672 en el paso 40. El autor señala que la mejora sobre BIRD dev es de aproximadamente +1,3 puntos de sc_ex respecto al punto de partida SFT, con mayor ganancia en preguntas de dificultad challenging.
+Split interno retenido (323 preguntas, n=2, temperatura 0.7): precision de ejecucion ponderada de 0.6502 en el punto de partida SFT, 0.7167 en el pico (paso 120) y 0.6796 en el paso 240. El autor advierte que este split interno discrepa del conjunto completo BIRD dev y que sus oscilaciones entre pasos (aproximadamente mas o menos 1.5 puntos) estan dominadas por ruido de muestreo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 17,5 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se recomienda al menos 24 GB para el modelo en bf16 con contexto moderado.
-- Cuantización: no se publican pesos cuantizados; sería necesario generarlos (por ejemplo, GGUF o GPTQ) a partir del safetensors bf16.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bf16 con contexto limitado. Para contexto largo cercano a los 25.680 tokens del protocolo, se recomienda A100/H100 por la memoria de caché KV.
-- En GPU de consumo: cabe en RTX 4090 (24 GB) en bf16 si se limita el contexto; en GPUs de 16 GB requeriría cuantización a 8 bits o inferior, no publicada.
-- Opciones de despliegue: transformers (librería indicada por el autor), con soporte de `trust_remote_code` para la plantilla de chat personalizada. vLLM, TGI o llama.cpp no están documentados para este checkpoint; requerirían verificar compatibilidad con la arquitectura Qwen3.5 y con la plantilla modificada.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: con pesos en bfloat16 (9.4B parametros) se requieren aproximadamente 19-20 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, alrededor de 24 GB en adelante para contexto moderado.
+- Cuantizacion: la model card no publica variantes cuantizadas; para reducir requisitos habria que generar versiones GGUF/AWQ por cuenta propia (no disponibles oficialmente).
+- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX 4090 (24 GB) para precision reducida o contexto corto. En consumer GPU de 24 GB puede caber en bfloat16 con contexto limitado, aunque el contexto maximo de 262.144 tokens excede con creces esa memoria.
+- Opciones de despliegue: transformers (libreria declarada); el tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo Hugging Face. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KeenSQL1.0 | ~9B | 262.144 (25.680 en protocolo de agente) | Agente text-to-SQL SQLite con RL | Apache 2.0 | Hugging Face |
-| Qwen3.5-9B (base) | ~9B | 262.144 | LLM generalista | no disponible en la información | Hugging Face |
-| Alternativas text-to-SQL especializadas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| KeenSQL1.0 | ~9B | 262.144 | Text-to-SQL agente sobre SQLite, RL por ejecucion | apache-2.0 | Hugging Face, 181 descargas |
+| Qwen3.5-9B (base) | ~9B | 262.144 | Modelo generalista multimodal | no disponible en la informacion | Hugging Face (referenciado como base) |
+| Alternativas Text-to-SQL especializadas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de modelos comparables en la información proporcionada para establecer una comparación cuantitativa.
+No se dispone en la informacion proporcionada de modelos comparables de la misma categoria con datos verificables de parametros, contexto y rendimiento, por lo que la comparativa se limita al modelo base y se indica "no disponible" para el resto.
 
 ## Limitaciones y advertencias
 
-- Solo SQLite: entrenado y evaluado exclusivamente sobre bases de datos SQLite; otros dialectos no están probados.
-- El esquema debe proporcionarse en el prompt; el modelo no se conecta a una base de datos por sí mismo.
-- Requiere el bucle de agente y el presupuesto de turnos: cargado como modelo de chat plano sin el protocolo de herramienta, la calidad cae drásticamente.
-- La plantilla de chat es modificada y debe usarse la del repositorio; la plantilla estándar de Qwen provoca desajuste de formato y degradación sustancial de la precisión.
-- Los pasos finales del entrenamiento quedaron diluidos: desde el paso 30, entre el 60 % y el 75 % de cada lote era padding por falta de preguntas con señal de aprendizaje; los pasos 31-40 aportaron poco y el paso 40 se conservó por obtener la mejor puntuación entre los checkpoints evaluados, no por ser claramente mejor que el paso 25.
-- No está ajustado en seguridad más allá de lo que aportara el modelo SFT base; no hay garantía contra la generación de SQL destructivo. Nunca debe ejecutarse su salida contra una base de datos de producción sin revisión.
-- Riesgo de alucinación en nombres de columnas, tablas o valores no presentes en el esquema; el bucle de sondeo mitiga pero no elimina este riesgo.
-- Idioma limitado al inglés.
-- La mejora sobre el punto de partida SFT es modesta (+1,3 puntos de sc_ex en BIRD dev) y pass@k prácticamente no cambia; el RL mejoró la fiabilidad por muestra, no el techo de capacidad.
-- La diversidad de salida aumentó durante el entrenamiento, por lo que la tasa de protocolo y el consenso por votación mayoritaria requieren el ajuste de 8 muestras para ser útiles.
+- Solo SQLite: entrenado y evaluado exclusivamente sobre bases de datos SQLite; otros dialectos no han sido probados.
+- El esquema debe proporcionarse en el prompt: el modelo no se conecta a ninguna base de datos por si mismo.
+- Requiere el bucle de agente: cargado como un modelo de chat plano, sin el protocolo de herramienta y el presupuesto de turnos, la calidad cae de forma acusada.
+- Plantilla de chat obligatoria: debe usarse la plantilla propia del repositorio (cabecera plana, sin bloque think); la plantilla estandar de Qwen3.5 provoca un desajuste entre entrenamiento e inferencia y degrada la precision.
+- Deriva en el entrenamiento tardio: a partir del paso 120 aproximadamente, la penalizacion KL alcanzo su punto de operacion, aumento la diversidad de salida y cayo el consenso de autoconsistencia. Para maxima estabilidad, el autor recomienda evaluar tambien el paso 120.
+- La autoconsistencia exige k mayor o igual a 8 para compensar; con k=2 los resultados son considerablemente peores.
+- pass@8 es ligeramente inferior al del punto de partida SFT (0.7901 frente a 0.7992): el refuerzo mejoro la fiabilidad por muestra bajo voto mayoritario, no el techo de capacidad.
+- Validacion limitada: el split interno retenido es pequeno (323 preguntas) y de un conjunto estrecho de bases de datos, con ruido de muestreo de aproximadamente mas o menos 1.5 puntos.
+- Idioma: solo ingles declarado; el rendimiento en castellano no esta documentado.
+- Riesgo de alucinacion de esquema: al no conectarse a la base de datos, el modelo depende de la inspeccion via herramienta; fuera del bucle puede inventar tablas o columnas.
+- Uso comercial: la licencia apache-2.0 lo permite, pero el autor no ofrece garantias sobre precision en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Keendata/KeenSQL1.0
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Benchmark BIRD: no se proporciona enlace en la información disponible
-- Paper o blog del autor: no disponible en la información proporcionada
-- Repositorio de código: no disponible en la información proporcionada
+- Benchmark BIRD: no disponible en la informacion proporcionada
+- Paper o blog del autor: no disponible en la informacion proporcionada
+- Repositorio de codigo: no disponible en la informacion proporcionada
+- Demo: no disponible en la informacion proporcionada

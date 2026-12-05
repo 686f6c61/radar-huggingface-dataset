@@ -2,96 +2,90 @@
 
 ## Resumen
 
-Inkling-2-mini-BF16-3MPER0RR-Abliterated es una conversión de pesos a BF16 con ablación de rechazos (abliteration) del modelo Thinking Machines Inkling-2-Mini, publicada por el usuario 3MPER0RR. El checkpoint original se distribuye en precisiones propietarias (NVFP4, MXFP8 y otros formatos), y esta versión lo reempaqueta en precisión mixta dominante BF16/F32 para hacerlo consumible directamente con la librería transformers sin necesidad de kernels de cuantización de bajo nivel. La ablación se hereda del checkpoint intermedio OpenUncensored/Inkling-2-Mini-Uncensored.
+Inkling-2-mini-BF16-3MPER0RR-Abliterated es una conversion a BF16 del checkpoint OpenUncensored/Inkling-2-Mini-Uncensored, que a su vez deriva del modelo original thinkingmachines/Inkling-2-Mini. El autor de esta version, 3MPER0RR, ha descomprimido los pesos originales en NVFP4 y MXFP8 a una mezcla de precision BF16 y F32, y ha heredado la "abliteracion" (eliminacion de la direccion de rechazo en el espacio de activaciones) del checkpoint intermedio. El resultado es un modelo multimodal de tipo image-text-to-text con arquitectura de transformer con bucles (looped transformer) y mezcla de expertos (MoE).
 
-El modelo conserva la arquitectura denominada "Inkling 2 loop" y una configuración de tipo Mixture-of-Experts, con 26.386.412.544 parámetros totales según los safetensors publicados. El pipeline declarado es image-text-to-text, lo que indica capacidades multimodales de entrada imagen y texto. La licencia es Apache 2.0, lo que permite uso comercial y modificación, aunque la model card limita explícitamente el uso previsto a investigación, experimentación e inferencia.
+El modelo cuenta con 26.386.412.544 parametros totales segun los safetensors publicados, y el repositorio ocupa 53,5 GB, lo que es coherente con un checkpoint dominante en BF16 (2 bytes por parametro) mas algunos tensores en F32. La licencia es Apache 2.0 tanto en el modelo base como en esta conversion.
 
-La relevancia de esta ficha es doble: por un lado, documenta una ruta práctica para ejecutar un modelo MoE multimodal cuyos pesos originales no son directamente compatibles con el ecosistema transformers estándar; por otro, advierte de que se trata de un checkpoint derivado, con cero descargas y cero likes en el momento de la consulta, sin benchmarks publicados y sin garantías de fidelidad respecto al modelo base. El tamaño del repositorio (70 GB) refleja la conversión a BF16 de un modelo cuyos pesos originales estaban comprimidos.
+Su relevancia actual reside en que permite ejecutar en precision BF16 un modelo originalmente distribuido en formatos de cuantizacion de baja precision (NVFP4/MXFP8), lo que facilita la investigacion sobre el comportamiento del modelo sin las perdidas asociadas a dichos formatos, y en que la abliteracion elimina los mecanismos de rechazo, algo relevante para estudios de seguridad y alineamiento. No se dispone de informacion sobre el numero de parametros activos, la longitud de contexto ni los idiomas soportados en la documentacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Inkling 2 loop, Mixture-of-Experts (MoE) |
+| Arquitectura | Inkling 2 loop / looped transformer con Mixture-of-Experts (MoE) |
 | Parametros totales | 26.386.412.544 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Pesos publicados en BF16 dominante con tensores F32 (precision mixta); no se documentan GGUF ni otras cuantizaciones |
+| Tipos de cuantizacion | BF16 dominante con tensores F32 (mixed precision); checkpoint original en NVFP4/MXFP8 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers), BF16/F32 |
-| Pipeline | image-text-to-text |
-| Modelo base | thinkingmachines/Inkling-2-Mini |
-| Checkpoint intermedio | OpenUncensored/Inkling-2-Mini-Uncensored |
-| Tamano del repositorio | 70,0 GB |
-| Autoria de la conversion | 3MPER0RR |
-| Fecha de publicacion | 2026-11-25 |
+| Formato de pesos | safetensors (BF16/F32), libreria transformers |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es "Inkling 2 loop" con configuración de mezcla de expertos. El término "loop" sugiere un esquema de reutilización de capas o iteración recurrente sobre un bloque compartido, pero la información disponible no detalla el número de capas, la dimensión oculta, el número de expertos ni la estrategia de enrutamiento, por lo que estos datos deben considerarse no disponibles. El pipeline image-text-to-text confirma que el modelo acepta imágenes además de texto, aunque no se especifica el codificador visual ni la resolución de entrada.
+La arquitectura es un "looped transformer" (transformer con bucles) combinado con Mixture-of-Experts, segun las etiquetas y la model card. Un looped transformer reutiliza bloques de capas en varias iteraciones, lo que aumenta la profundidad efectiva sin incrementar proporcionalmente el numero de parametros; la componente MoE permite escalar la capacidad total manteniendo un coste de computo por token menor que el de un modelo denso equivalente. No se especifican en la informacion disponible el numero de expertos, el numero de capas, la dimension oculta ni el numero de iteraciones del bucle.
 
-Respecto al entrenamiento, no hay información sobre el número de tokens, la composición del dataset, el uso de RLHF, DPO u otras técnicas de alineamiento. Lo único documentado es el proceso de conversión: los pesos originales en NVFP4, MXFP8 y otros formatos propietarios se han convertido a un checkpoint de precisión mixta dominante BF16, con algunos tensores en F32. La ablación de rechazos se hereda del checkpoint OpenUncensored, lo que implica una modificación de las direcciones de activación asociadas a comportamientos de negativa; el método concreto de ablación no se describe en la model card.
+El entrenamiento original corresponde a Thinking Machines (modelo base thinkingmachines/Inkling-2-Mini), pero no se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Esta version concreta no ha sido reentrenada: es una conversion de precision del checkpoint OpenUncensored/Inkling-2-Mini-Uncensored, que ya incorporaba la abliteracion. La innovacion tecnica destacable es la descompresion de los tensores NVFP4/MXFP8 originales a BF16/F32, lo que preserva mejor la fidelidad numerica para inferencia e investigacion.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato multi-turno, según la etiqueta "conversational" del repositorio.
-- Procesamiento conjunto de imagen y texto (image-text-to-text), lo que habilita tareas de descripción de imágenes, respuesta a preguntas visuales y razonamiento sobre documentos escaneados.
-- Razonamiento de múltiples pasos, coherente con la naturaleza MoE y con el modelo base Inkling-2-Mini.
-- Generación de código y matemáticas: capacidad esperable por el perfil del modelo base, aunque no se documentan evaluaciones específicas en esta conversión.
-- Comportamiento con rechazos atenuados: la ablación reduce las negativas del modelo a peticiones que el checkpoint original rechazaría.
-- Compatibilidad con endpoints: la etiqueta endpoints_compatible indica que el checkpoint puede servirse en infraestructura de inferencia estándar.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de audio: no disponibles.
+- Generacion de texto conversacional multi-turno (etiqueta "conversational").
+- Procesamiento de imagen y texto de entrada (pipeline image-text-to-text), es decir, capacidad de vision.
+- Razonamiento y generacion de texto derivados del modelo base, si bien no se detallan capacidades especificas de codigo o matematicas en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; no se listan idiomas.
+- Modo "thinking": no confirmado en la informacion disponible; el modelo base se etiqueta como thinkingmachines pero no se detalla un modo de razonamiento explicito.
+- Comportamiento sin rechazo (abliterado): el modelo hereda la eliminacion de la direccion de rechazo, lo que afecta a su comportamiento ante solicitudes que el modelo original rechazaria.
 
 ## Casos de uso
 
-- Investigación sobre ablación y alineamiento: el checkpoint permite comparar el comportamiento del modelo base frente a la versión ablacionada en tareas de rechazo, utilidad y seguridad, usando el mismo pipeline de transformers y pesos en BF16 para aislar el efecto de la modificación.
-- Evaluación de fidelidad de conversión de pesos: sirve para medir la degradación introducida al pasar de NVFP4/MXFP8 a BF16 en un MoE multimodal, comparando perplejidad y calidad de generación contra el checkpoint original.
-- Procesamiento de documentos con imagen y texto: al aceptar entradas image-text-to-text, puede emplearse para extraer y razonar sobre contenido de capturas, formularios o figuras en un pipeline de análisis documental.
-- Prototipado de asistentes conversacionales multimodales: su formato conversacional y su ventana de contexto no documentada lo hacen adecuado para pruebas de concepto en las que se prioriza la disponibilidad de pesos BF16 frente a la optimización de latencia.
-- Generación asistida de código en entornos de investigación: integrable en cuadernos y scripts de transformers para experimentar con prompts de programación, sin garantías de rendimiento en producción.
-- Estudio de sesgos y contenido no filtrado: al tratarse de una versión ablacionada, es útil en entornos controlados para auditar qué tipos de peticiones deja de rechazar el modelo y con qué calidad responde.
-- Servicio en endpoints compatibles: la etiqueta endpoints_compatible permite desplegarlo en infraestructuras de inferencia que acepten checkpoints de transformers en BF16, útil para pruebas internas de integración.
+- Investigacion sobre abliteracion: comparar el comportamiento de esta version con el modelo original para estudiar como la eliminacion de la direccion de rechazo afecta a las respuestas en tareas sensibles, usando el checkpoint BF16 como referencia de mayor fidelidad numerica.
+- Evaluacion de fidelidad de cuantizacion: al estar convertido desde NVFP4/MXFP8 a BF16, sirve para medir la perdida de calidad introducida por los formatos de baja precision originales frente a la inferencia en BF16.
+- Analisis de arquitecturas looped transformer: permite estudiar el comportamiento de un transformer con bucles y MoE en tareas de vision-lenguaje sin las restricciones de hardware que impone la cuantizacion de baja precision.
+- Prototipado de asistentes multimodales: el pipeline image-text-to-text permite construir demos de descripcion de imagenes y dialogo sobre contenido visual, aunque requiere verificar el contexto real disponible.
+- Experimentacion con modelos Apache 2.0: al ser licencia permisiva, se puede integrar en pipelines de investigacion y productos internos sin las restricciones de licencias no comerciales.
+- Fine-tuning posterior: el formato safetensors en BF16 es adecuado como punto de partida para ajuste fino con transformers, al evitar los problemas de compatibilidad de los formatos NVFP4/MXFP8.
+- Despliegue en endpoints compatibles: la etiqueta endpoints_compatible sugiere su uso en infraestructuras de inferencia gestionadas, previa verificacion de requisitos de memoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni evaluaciones multimodales, y el repositorio registra cero descargas y cero likes, por lo que tampoco existen evaluaciones de la comunidad.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: los 26.386 millones de parámetros requieren aproximadamente 52,8 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se necesitan del orden de 60-70 GB, coherente con el tamaño del repositorio de 70 GB.
-- GPU recomendadas para BF16 completo: H100 de 80 GB, A100 de 80 GB o dos A100 de 40 GB con paralelismo de tensor.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en RTX 3090 (24 GB) en BF16 sin técnicas de offload a CPU o memoria unificada. No se publican cuantizaciones GGUF en este repositorio, de modo que el despliegue en consumer GPU requeriría generar cuantizaciones propias a partir de los pesos BF16.
-- Opciones de despliegue: transformers con accelerate para reparto entre GPUs; vLLM y TGI son opciones plausibles si aceptan la arquitectura "Inkling 2 loop", algo que no se confirma en la información disponible. Ollama y llama.cpp no son viables sin conversión previa a GGUF.
-- Latencia y throughput: no disponibles. Al ser un MoE, el coste por token depende del número de parámetros activos, dato que no se ha publicado.
+- VRAM estimada para inferencia en BF16: aproximadamente 53 GB solo para los pesos (26.386 millones de parametros x 2 bytes), mas el overhead de activaciones y cache KV; en la practica se recomienda al menos 60-80 GB de VRAM para contexto moderado.
+- En F32 el requisito se duplicaria (unos 105 GB), por lo que no es viable en GPUs de 80 GB sin offloading.
+- GPU recomendadas: A100 80 GB, H100 80 GB, o configuraciones multi-GPU (por ejemplo, 2 x RTX 4090 de 24 GB con tensor parallelism o 4 x RTX 3090).
+- No cabe en una unica GPU de consumo de 24 GB en BF16; seria necesario cuantizar a 8 o 4 bits (no se proporcionan versiones GGUF en este repositorio).
+- Opciones de despliegue: transformers (libreria declarada), vLLM y TGI si el modelo base es compatible, llama.cpp/Ollama solo si se generan conversiones GGUF adicionales (no incluidas).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Inkling-2-mini-BF16-3MPER0RR-Abliterated | 26,4 B (MoE) | no disponible | Apache 2.0 | safetensors BF16/F32 | Repositorio con 0 descargas |
-| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | no disponible en la información | NVFP4/MXFP8 y otros | Modelo upstream oficial |
-| OpenUncensored/Inkling-2-Mini-Uncensored | no disponible | no disponible | Apache 2.0 | no disponible | Checkpoint intermedio ablacionado |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Inkling-2-mini-BF16-3MPER0RR-Abliterated | 26,4 B (MoE, activos no disponibles) | no disponible | Apache 2.0 | Conversion BF16 abliterada de Inkling-2-Mini |
+| thinkingmachines/Inkling-2-Mini (original) | no disponible | no disponible | no disponible | Modelo base sin abliterar, pesos en NVFP4/MXFP8 |
+| OpenUncensored/Inkling-2-Mini-Uncensored | no disponible | no disponible | Apache 2.0 | Checkpoint intermedio abliterado del que deriva esta version |
 
-La comparación con alternativas de otros fabricantes no puede establecerse con rigor porque no se dispone de datos de benchmarks ni de especificaciones de contexto del modelo base. La única comparación fiable es interna a la propia familia Inkling-2-Mini: el modelo upstream, el checkpoint ablacionado intermedio y esta conversión BF16.
+No se dispone de informacion suficiente sobre modelos alternativos de la misma categoria (mismo tamano o misma tarea multimodal MoE) para establecer una comparativa cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Checkpoint derivado sin validación publicada: cero descargas y cero likes en el momento de la consulta, sin benchmarks ni evaluaciones de terceros que confirmen la fidelidad respecto al modelo base.
-- La conversión de NVFP4/MXFP8 a BF16 puede introducir diferencias numéricas respecto a los pesos originales; no se documenta ningún estudio de degradación.
-- La ablación heredada elimina parte de los rechazos del modelo, lo que incrementa el riesgo de generar contenido dañino, sesgado o inexacto sin advertencia; no es apto para aplicaciones de cara al público sin filtros adicionales.
-- Riesgo de alucinación no cuantificado: al no haber evaluaciones, no puede estimarse la tasa de respuestas inventadas en tareas factuales o matemáticas.
-- Idiomas soportados no documentados: no puede garantizarse un rendimiento adecuado en castellano ni en otros idiomas distintos del inglés.
-- Longitud de contexto no disponible: impide planificar casos de uso que dependan de ventanas largas, como análisis de documentos extensos o conversaciones prolongadas.
-- Número de parámetros activos no disponible: no puede estimarse el coste real de inferencia de la configuración MoE.
-- Aunque la licencia Apache 2.0 permite uso comercial, la model card restringe el uso previsto a investigación, experimentación e inferencia; conviene revisar las condiciones del modelo base y del checkpoint intermedio antes de un despliegue productivo.
-- Ausencia de cuantizaciones oficiales: el despliegue en hardware de consumo exige trabajo adicional de conversión y validación.
+- La abliteracion elimina los mecanismos de rechazo del modelo, lo que puede producir respuestas ante solicitudes daninas o sensibles; no es adecuado para despliegues en produccion orientados al publico sin filtros externos.
+- Riesgo de alucinacion inherente a los modelos generativos; no se han publicado evaluaciones de fidelidad.
+- No se dispone de informacion sobre sesgos conocidos, idiomas soportados ni limitaciones de contexto.
+- La conversion de NVFP4/MXFP8 a BF16 puede introducir diferencias numericas respecto al checkpoint original, aunque en principio reduce la perdida frente a la cuantizacion de baja precision.
+- El repositorio ocupa 53,5 GB, lo que dificulta su uso en entornos con almacenamiento o ancho de banda limitados.
+- Aunque la licencia es Apache 2.0, el uso comercial debe verificar las condiciones del modelo base y del checkpoint intermedio, asi como las obligaciones de atribucion.
+- El numero de descargas (204) y likes (1) es bajo, lo que sugiere poca validacion comunitaria; conviene realizar pruebas propias antes de confiar en el modelo.
+- No se incluyen conversiones GGUF ni versiones cuantizadas, por lo que el despliegue en hardware de consumo requiere trabajo adicional.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/3MPER0RR/Inkling-2-mini-BF16-3MPER0RR-Abliterated
+- Hugging Face: https://huggingface.co/3MPER0RR/Inkling-2-mini-BF16-3MPER0RR-Abliterated
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Checkpoint intermedio ablacionado: https://huggingface.co/OpenUncensored/Inkling-2-Mini-Uncensored
-- Aviso de investigación del autor: https://huggingface.co/3MPER0RR/Inkling-2-mini-BF16-3MPER0RR-Abliterated/blob/main/Disclaimer.md
-- Texto de la licencia Apache 2.0: https://huggingface.co/datasets/choosealicense/licenses/blob/main/markdown/apache-2.0.md
+- Checkpoint intermedio: https://huggingface.co/OpenUncensored/Inkling-2-Mini-Uncensored
+- Aviso de investigacion: https://huggingface.co/3MPER0RR/Inkling-2-mini-BF16-3MPER0RR-Abliterated/blob/main/Disclaimer.md
+- Licencia Apache 2.0: https://huggingface.co/datasets/choosealicense/licenses/blob/main/markdown/apache-2.0.md

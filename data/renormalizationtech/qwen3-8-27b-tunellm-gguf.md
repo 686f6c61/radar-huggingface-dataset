@@ -2,103 +2,101 @@
 
 ## Resumen
 
-RenormalizationTech/Qwen3.8-27B-tuneLLM-GGUF es una cuantización en formato GGUF del modelo Qwen/Qwen3.8-27B, publicada por RenormalizationTech dentro de su proyecto tuneLLM. Se trata de una extracción estrictamente de texto: el autor ha eliminado los componentes de visión y MTP (multi-token prediction) del modelo original y ha generado un único binario cuantizado en Q4_K_M, pensado para su uso con llama.cpp. El paquete no incluye adaptadores de tarea, adaptadores fusionados ni técnicas de activation steering, por lo que es una conversión directa de los pesos upstream.
+Qwen3.8-27B tuneLLM GGUF es una cuantizacion de solo texto del modelo Qwen/Qwen3.8-27B, publicada por RenormalizationTech dentro de su proyecto tuneLLM. El paquete redistribuye un unico binario GGUF en cuantizacion Q4_K_M (16.742.036.832 bytes) obtenido a partir de los pesos originales de Qwen, excluyendo los componentes de vision y MTP (multi-token prediction) del modelo base. No incorpora adaptadores de tarea, adaptadores fusionados ni activation steering: es una conversion pura de pesos con extraccion text-only y cuantizacion.
 
-El modelo base cuenta con 26.895.998.464 parámetros (aproximadamente 26,9 mil millones), y el archivo GGUF final ocupa 16.742.036.832 bytes (unos 16,7 GB). La revisión upstream está fijada al commit `37561816e66b5b9153b1b64c10968c18c1e6f4a0` de Qwen/Qwen3.8-27B, lo que garantiza reproducibilidad. La licencia es Apache 2.0, heredada del modelo original.
+El modelo base pertenece a la familia Qwen3.5 (tag `qwen3_5` en el repo) y cuenta con 26.895.998.464 parametros reales segun safetensors. La ficha del autor no detalla la longitud de contexto nativa del modelo original ni la composicion del dataset de entrenamiento; unicamente se documenta el procedimiento de cuantizacion y una evaluacion descriptiva de alcance reducido sobre MMLU y GSM8K.
 
-La relevancia de esta ficha es doble: por un lado, permite ejecutar un modelo de ~27B en GPUs de consumo mediante cuantización Q4_K_M; por otro, el autor documenta de forma inusualmente rigurosa el proceso de evaluación (paridad de tokens entre Hugging Face y llama.cpp, desactivación de caché de prompt, modo "nonthinking" explícito), lo que facilita la auditoría del resultado. No obstante, las métricas publicadas son subconjuntos pequeños y descriptivos, no benchmarks independientes.
+La relevancia de esta publicacion es fundamentalmente metodologica: el autor documenta de forma exhaustiva la procedencia (revision upstream fijada, hashes de llama.cpp, entorno Python, hardware empleado) y hace publicos tanto los resultados como los fallos de validacion (por ejemplo, un diagnostico de equivalencia de logits que excedio la tolerancia). Es un artefacto util para quien necesite ejecutar el modelo en llama.cpp con trazabilidad estricta, no un modelo nuevo con capacidades adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5, según tag `qwen3_5`); detalles internos no disponibles |
-| Parametros totales | 26.895.998.464 (~26,9B) |
+| Arquitectura | Transformer decoder-only (familia Qwen3.5); componentes de vision y MTP excluidos en este paquete |
+| Parametros totales | 26.895.998.464 (26,9 mil millones) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (el ejemplo de uso emplea `-c 8192`) |
-| Tipos de cuantizacion | Q4_K_M (único binario publicado); referencia interna BF16 GGUF no distribuida |
+| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de despliegue usa `-c 8192`) |
+| Tipos de cuantizacion | GGUF Q4_K_M (unico binario publicado); referencia interna BF16 GGUF no incluida; NF4 via bitsandbytes usada solo en evaluacion |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (`Qwen3.8-27B-text-Q4_K_M.gguf`) |
-| Tamaño del repo | 16,7 GB |
-| Modelo base | Qwen/Qwen3.8-27B (revisión `37561816e66b5b9153b1b64c10968c18c1e6f4a0`) |
-| Modalidad | Solo texto (visión y MTP excluidos) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá del tag `qwen3_5`, que sitúa el modelo en la familia Qwen3.5. El autor no documenta el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base. Lo que sí se especifica es el proceso de modificación aplicado: extracción solo-texto de los pesos upstream, exclusión de los componentes de visión y de multi-token prediction (MTP), y cuantización a Q4_K_M mediante llama.cpp. No se empleó importance matrix en el proceso de cuantización, y el archivo se generó a partir del modelo original en alta precisión, de forma independiente al checkpoint NF4 de bitsandbytes.
+El paquete deriva de Qwen/Qwen3.8-27B, un transformer decoder-only de la familia Qwen3.5 con 26,9 mil millones de parametros. El autor no documenta en esta ficha el numero de tokens de entrenamiento, la composicion del corpus ni si el modelo base empleo RLHF, DPO u otras tecnicas de alineamiento; esa informacion corresponderia a la model card del modelo original de Qwen, no incluida en la informacion proporcionada. La unica transformacion aplicada aqui es la extraccion de la ruta text-only (exclusion de vision y MTP) y la cuantizacion a Q4_K_M sin importance matrix.
 
-Un aspecto técnico destacable es la fijación de la build de llama.cpp mediante revisión y hashes de binario en `provenance.json`, así como la verificación de paridad exacta de tokens entre el tokenizador de Hugging Face y el endpoint `/tokenize` de llama.cpp. El autor advierte explícitamente que la ruta de evaluación emplea renderizado HF del prompt con `enable_thinking=False` y que el comportamiento por defecto de la plantilla de chat de llama.cpp puede diferir y no fue evaluado.
+El proceso de evaluacion documentado es inusualmente detallado: se fija la revision upstream `37561816e66b5b9153b1b64c10968c18c1e6f4a0`, se verifica paridad exacta de tokens entre el tokenizer de Hugging Face y el servidor de llama.cpp, se desactiva la reutilizacion de cache de prompt y se emplea generacion greedy con `enable_thinking=False` y limite de 512 tokens. El entorno registrado incluye PyTorch 2.12.0+cu130, Transformers 5.23.0, bitsandbytes 0.49.2, PEFT 0.21.0 y Accelerate 1.12.0, sobre una RTX A6000 de 48 GB (dos GPU para la referencia BF16 local). El autor advierte explicitamente que el diagnostico de equivalencia de logits con cache completa en NF4 excedio la tolerancia (diferencia absoluta maxima observada de 0,125) y que ese fallo se mantiene sin resolver.
 
 ## Capacidades
 
-- Generación de texto conversacional en modo chat, con soporte para plantilla de chat de Qwen y desactivación explícita del modo "thinking".
-- Razonamiento y respuesta a preguntas de conocimiento general (evaluado con MMLU en subconjunto reducido).
-- Resolución de problemas matemáticos de tipo GSM8K, incluyendo un modo "numeric fallback" para extracción de respuesta numérica.
-- Comprensión de documentos largos y respuesta a preguntas sobre texto (evaluado con QASPER en subconjunto de desarrollo).
-- Inferencia local vía llama.cpp con soporte de Flash Attention (`-fa on`) y offload completo a GPU (`-ngl 99`).
-- Compatibilidad con endpoints HTTP de llama.cpp (`/tokenize`, `/completion`), lo que permite integración en servicios propios.
-- Capacidades de visión y multi-token prediction: no disponibles en este paquete (excluidas deliberadamente).
-- Soporte de tool calling / function calling: no documentado en la información proporcionada.
-- Capacidades de agente multi-paso: no documentadas.
-- Capacidades multilingües: no documentadas (idiomas no disponibles).
+- Generacion de texto conversacional en modo no-thinking (la ruta evaluada y documentada).
+- Razonamiento y respuesta a preguntas de opcion multiple (evaluado con MMLU en subconjunto reducido).
+- Razonamiento matematico basico y resolucion de problemas aritmeticos (evaluado con GSM8K en subconjunto reducido).
+- Comprension de documentos largos y extraccion de evidencia textual (evaluado con QASPER, 35 preguntas de desarrollo y subconjunto primario de 27 preguntas por brazo).
+- Compatibilidad con endpoints tipo OpenAI (`endpoints_compatible` en los tags del repo).
+- Soporte de plantilla de chat de Qwen con control explicito de modo thinking mediante `enable_thinking`.
+- Capacidades de vision: no disponibles en este paquete (excluidas deliberadamente).
+- Capacidades de audio: no disponibles.
+- Tool calling / function calling: no documentado en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion proporcionada.
+- Capacidades multilingues: no documentadas en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue local de un LLM de ~27B en una única GPU de 48 GB: con Q4_K_M y `-ngl 99`, el modelo cabe holgadamente en una RTX A6000 (48 GB) o en una A100 40/80 GB, y permite servir peticiones con llama-server en un puerto local sin dependencias de la nube.
-- Asistente conversacional autoalojado: el modelo acepta plantillas de chat de Qwen y puede gestionar conversaciones multi-turno; el ejemplo de la model card muestra cómo renderizar el prompt con `apply_chat_template` y validar la paridad de tokens antes de enviar la petición.
-- Evaluación reproducible de cuantizaciones: el paquete incluye `evaluation.json`, `provenance.json` y comandos de reproducción, lo que lo convierte en un caso útil para estudiar el impacto de Q4_K_M frente a BF16 en un mismo backend (llama.cpp) y para auditar la metodología de medición.
-- Procesamiento de documentos científicos y Q&A sobre texto: la inclusión de QASPER en la pantalla de evaluación sugiere un uso orientado a responder preguntas sobre artículos y documentación técnica, con la cautela de que el propio autor advierte que el modelo puede producir afirmaciones científicas no respaldadas.
-- Generación de código y matemáticas en pipelines internos: aunque no se documenta tool calling, el modelo puede integrarse en scripts Python que invoquen el endpoint `/completion` de llama.cpp para tareas de resolución de problemas y generación de texto estructurado.
-- Prototipado e investigación en entornos con recursos limitados: al ser un único archivo GGUF de 16,7 GB, se puede descargar y ejecutar en estaciones de trabajo con una sola GPU consumer de gama alta (por ejemplo, RTX 4090 de 24 GB con offload parcial), lo que facilita experimentos de prompting y comparativas de cuantización sin infraestructura dedicada.
+- Despliegue local en llama.cpp con trazabilidad estricta: el paquete incluye revision fijada, hashes de binario y comandos de reproduccion, lo que permite montar un servidor de completado verificable en entornos donde la procedencia del artefacto es un requisito. Adecuado por su enfasis en procedencia y verificacion.
+- Evaluacion comparativa de cuantizaciones: el autor publica resultados Q4_K_M frente a NF4 y BF16 GGUF sobre los mismos subconjuntos, lo que sirve como referencia para estudiar el impacto de la cuantizacion en tareas de conocimiento y matematicas, con la cautela de que las muestras son pequenas.
+- Procesamiento de documentos cientificos: el uso de QASPER como conjunto de evaluacion sugiere un encaje natural en pipelines de extraccion de evidencia textual de articulos, con prompts renderizados por el tokenizer de Hugging Face para garantizar paridad de tokens.
+- Asistente de texto en hardware de gama alta para consumo: con 16,7 GB de pesos en Q4_K_M, cabe en GPU consumer de 24 GB (por ejemplo, RTX 4090) usando `-ngl 99`, lo que permite servir un modelo de 27B en una sola tarjeta.
+- Reproduccion de experimentos academicos: la documentacion de entorno, revisiones y comandos de evaluacion facilita replicar las mediciones en laboratorio, incluyendo la verificacion de paridad de tokens entre tokenizer y servidor.
+- Base para estudios de alineamiento o adaptacion: al ser un paquete sin adaptadores ni steering, sirve como punto de partida limpio para investigaciones que necesiten aplicar sus propias tecnicas sobre los pesos cuantizados.
+- Despliegue en endpoints compatibles con la API de OpenAI: el tag `endpoints_compatible` permite integrarlo en infraestructura existente que consuma dicho contrato, con las limitaciones de contexto y modo thinking documentadas.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor corresponden a subconjuntos fijos y pequeños (32 ítems para MMLU y GSM8K), con generación greedy en modo "nonthinking" y un límite de 512 tokens. No son benchmarks independientes ni representativos del rendimiento global del modelo.
+Los unicos datos publicados son subconjuntos descriptivos fijos, con batch uno, generacion greedy no-thinking y limite de 512 tokens. No constituyen un benchmark independiente final.
 
-| Representación en runtime | MMLU general | GSM8K numeric fallback | GSM8K strict |
+| Runtime | MMLU general | GSM8K numeric fallback | GSM8K strict |
 |---|---:|---:|---:|
 | HF/bitsandbytes NF4 (nativo) | 30/32 | 26/32 | 26/32 |
 | llama.cpp Q4_K_M | 29/32 | 27/32 | 26/32 |
 | llama.cpp BF16 GGUF (referencia local) | 29/32 | 26/32 | 25/32 |
 
-El autor señala que la comparación NF4 frente a Q4 mezcla representación y backend, por lo que la comparación válida es Q4_K_M frente al BF16 GGUF local (mismo backend). No se ejecutó una referencia BF16 en Transformers, por lo que el efecto aislado de la cuantización NF4 no se ha medido. La pantalla incluye además 35 preguntas de desarrollo de QASPER (27 por brazo en el subconjunto principal de texto completo), cuyos denominadores exactos y puntuaciones de evidencia textual están en `evaluation.json`. No se han publicado resultados de benchmarks estándar (MMLU completo, HumanEval, etc.) en la información disponible.
+Ademas, el screen incluye 35 preguntas de desarrollo de QASPER; el subconjunto primario de texto completo tiene 27 preguntas por brazo. El autor advierte que estos datos solapan con fixtures de desarrollo y retencion, que NF4 y llama.cpp difieren tanto en representacion como en backend, y que no se ejecuto una referencia BF16 en Transformers, por lo que el efecto propio de la cuantizacion NF4 no se aislo. No se publican resultados de benchmarks estandar (MMLU completo, HumanEval, GSM8K completo) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el binario Q4_K_M ocupa 16,7 GB; con overhead de contexto y KV cache, se recomienda al menos 20-24 GB de VRAM para `-c 8192` con offload completo.
-- GPU recomendadas: RTX A6000 (48 GB, usada por el autor), A100 40/80 GB, H100; en consumer, RTX 4090 (24 GB) o RTX 3090 (24 GB) con offload completo ajustado, y GPUs de 16 GB solo con offload parcial a CPU.
-- Cabe en GPU consumer: sí, en RTX 4090/3090 de 24 GB con contexto moderado; en GPUs de 16 GB requiere offload parcial.
-- Opciones de despliegue: llama.cpp (build fijada en `provenance.json`), con `llama-server` como servidor HTTP; no se documenta soporte para vLLM, TGI u Ollama en la información proporcionada.
-- Latencia y throughput: no disponibles. El autor indica que los tiempos registrados incluyen carga del modelo y tareas, con jobs concurrentes y una referencia BF16 sharded, por lo que limitan las comparaciones de velocidad; no se reclama un benchmark aislado de TTFT.
+- VRAM estimada para inferencia: aproximadamente 16,7 GB solo para pesos en Q4_K_M, mas overhead de contexto KV; con `-c 8192` y `-fa on` conviene reservar del orden de 20-22 GB en total.
+- GPU recomendadas: RTX A6000 48 GB (hardware usado en la evaluacion), A100 40/80 GB, H100; tambien valido en RTX 4090 24 GB para el binario Q4_K_M.
+- Cabe en GPU consumer: si, en tarjetas de 24 GB (RTX 4090, RTX 3090) con `-ngl 99`; en 16 GB no cabe el binario completo en VRAM y requeriria offload parcial a CPU.
+- Opciones de despliegue: llama.cpp (`llama-server`) con revision fijada en `provenance.json`; el autor proporciona comandos exactos. No se documentan vLLM, TGI ni Ollama en la informacion proporcionada.
+- Latencia y throughput: no se publican cifras aisladas de TTFT ni tokens por segundo; el autor indica que los tiempos registrados incluyen carga del modelo y las tareas, con jobs concurrentes y una referencia BF16 sharded, por lo que no son comparables como benchmark de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| RenormalizationTech/Qwen3.8-27B-tuneLLM-GGUF | ~26,9B | no disponible | Apache 2.0 | GGUF Q4_K_M | Solo texto; visión y MTP excluidos |
-| Qwen/Qwen3.8-27B (base) | ~26,9B | no disponible | Apache 2.0 | safetensors | Modelo original completo; incluye visión y MTP |
-| Otras cuantizaciones GGUF de Qwen3.8-27B | ~26,9B | no disponible | Apache 2.0 | GGUF | No disponibles en la información proporcionada |
+| Qwen3.8-27B tuneLLM GGUF (este) | 26,9 mil millones | no disponible | GGUF Q4_K_M | Apache 2.0 | Solo texto, sin adaptadores, evaluacion descriptiva reducida |
+| Qwen/Qwen3.8-27B (base) | 26,9 mil millones | no disponible | safetensors (BF16) | Apache 2.0 | Incluye vision y MTP; referencia upstream |
+| Referencia BF16 GGUF local | 26,9 mil millones | no disponible | GGUF BF16 | Apache 2.0 | No publicada; usada solo como control interno |
 
-No se dispone de datos de benchmarks comparables con alternativas de la misma categoría en la información proporcionada, por lo que no se incluyen cifras de rendimiento frente a otros modelos.
+No se dispone de datos de benchmarks comparables con otros modelos de la misma categoria en la informacion proporcionada, por lo que no se incluyen alternativas adicionales.
 
 ## Limitaciones y advertencias
 
-- El autor advierte explícitamente que el modelo puede producir afirmaciones científicas no respaldadas y que la pequeña pantalla de evaluación no establece fiabilidad científica.
-- Las métricas publicadas son subconjuntos fijos y pequeños (32 ítems) que solapan fixtures de desarrollo y retención; no constituyen un benchmark final independiente.
-- No se aisló el efecto de la cuantización NF4: no se ejecutó una referencia BF16 en Transformers, y la comparación NF4/Q4 mezcla representación y backend.
-- El diagnóstico de logits estrictos con caché NF4 superó la tolerancia (diferencia absoluta máxima observada de 0,125); su fallo se conserva en la documentación y no se establece equivalencia numérica.
-- La ruta de evaluación usa renderizado HF del prompt con `enable_thinking=False`; el comportamiento por defecto de la plantilla de chat de llama.cpp puede diferir y no fue evaluado.
-- Los componentes de visión y MTP están excluidos: no se pueden usar capacidades multimodales ni de predicción multi-token con este paquete.
-- No se documentan sesgos conocidos, idiomas soportados ni limitaciones de contexto específicas.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar los términos del modelo base y las obligaciones de atribución.
-- El autor no empleó importance matrix en la cuantización, lo que puede afectar la calidad en comparación con cuantizaciones que sí la usan.
+- La evaluacion publicada usa subconjuntos muy pequenos (32 preguntas en MMLU y GSM8K, 35 en QASPER) que solapan con fixtures de desarrollo; no es un benchmark independiente ni permite conclusiones de rendimiento general.
+- El diagnostico de equivalencia de logits con cache completa en NF4 excedio la tolerancia (diferencia absoluta maxima de 0,125) y el fallo permanece sin resolver; la paridad de tokens y las comprobaciones de recarga funcional no demuestran equivalencia numerica.
+- El autor advierte que el modelo puede producir afirmaciones cientificas no respaldadas; el screen no establece fiabilidad cientifica.
+- El paquete excluye vision y MTP, por lo que no puede usarse para tareas multimodales ni para decodificacion especulativa basada en MTP.
+- Los resultados solo aplican a la ruta de tokens renderizada explicitamente con el tokenizer de Hugging Face y thinking desactivado; el comportamiento por defecto de la plantilla de chat de llama.cpp puede diferir y no fue evaluado.
+- No se documentan sesgos conocidos, cobertura idiomatica ni limitaciones de contexto en la informacion proporcionada.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en produccion; la trazabilidad depende de usar la revision fijada de llama.cpp y los hashes publicados.
+- El binario se distribuye como un unico archivo GGUF; no hay variantes de cuantizacion adicionales (Q5, Q8, IQ) en este repo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RenormalizationTech/Qwen3.8-27B-tuneLLM-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Repositorio tuneLLM: https://github.com/RenormalizationTech/tuneLLM
-- Revisión upstream fijada: `37561816e66b5b9153b1b64c10968c18c1e6f4a0` (Qwen/Qwen3.8-27B)
-- Archivos de procedencia y evaluación: `provenance.json` y `evaluation.json` en el repositorio de Hugging Face
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada
+- Revision upstream fijada: `37561816e66b5b9153b1b64c10968c18c1e6f4a0`
+- Commit verificado del artefacto: `8cce64fc0767c8efea134468b23079ef2d693a8c`
+- Archivos de procedencia y evaluacion citados en la model card: `provenance.json`, `evaluation.json`, `verification.json` (alojados en el repositorio de Hugging Face)

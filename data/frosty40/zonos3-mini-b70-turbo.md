@@ -2,107 +2,125 @@
 
 ## Resumen
 
-ZONOS3-Mini-B70-Turbo es un conjunto de dos parches de rendimiento para el runtime `zonos3.cpp` (backend Vulkan) del modelo de síntesis de voz Zyphra/ZONOS3-Mini. No se redistribuyen pesos: el repositorio contiene únicamente modificaciones al código (MIT) que aceleran la inferencia del modelo original (Apache 2.0) sobre GPU Intel Arc. El problema que resuelve es la escalabilidad en streaming de muchas voces simultáneas sobre una única tarjeta Intel Arc Pro B70, un escenario poco cubierto por los runtimes habituales, orientados a CUDA.
+ZONOS3-Mini-B70-Turbo es una receta de servicio (serving recipe) publicada por el usuario Frosty40 sobre el modelo de síntesis de voz ZONOS3-Mini de Zyphra. No se trata de un modelo nuevo entrenado desde cero: los pesos son los GGUFs originales de Zyphra, sin modificar, y lo que aporta este repositorio son parches de rendimiento sobre el servidor `zonos3.cpp` (basado en ggml) junto con binarios precompilados para Vulkan, CUDA y Metal. El objetivo es aumentar el número de peticiones concurrentes que el servidor puede atender sin cortes en la reproducción y reducir el tiempo hasta el primer audio.
 
-Según la model card, el runtime estándar sostiene 8 voces en vivo sin cortes, mientras que con estos parches una sola Arc Pro B70 mantiene 20 voces simultáneas sin interrupciones de reproducción, con la misma calidad de voz y los mismos ficheros GGUF. La mejora se apoya en cambios en los kernels Vulkan de ggml (ejecución de capas MoE y atención en un único dispatch para todo el lote) y en el runtime (reutilización de grafos GPU del decodificador de audio, remuestreo vectorizado y muestreo top-k optimizado).
+El modelo subyacente es un sistema de text-to-speech de aproximadamente 886 millones de parámetros en formato GGUF, orientado a síntesis de voz en streaming con control de hablante mediante embeddings. La receta Turbo está pensada para escenarios de emisión continua, como radios personales, DJ automáticos o lectura de noticias, donde importa más la estabilidad bajo carga que la calidad puntual de una sola locución.
 
-El modelo subyacente, ZONOS3-Mini de Zyphra, es un sistema text-to-speech de arquitectura MoE con decodificador de audio y encoder de hablante; el repositorio documenta latencia de primer audio de 28 ms (frente a 43 ms en stock) y un throughput de 39,4 segundos de audio por segundo a 16 voces. La licencia de los parches es MIT; los pesos del modelo son Apache 2.0 y se descargan del repositorio de Zyphra.
+La relevancia de esta ficha radica en que documenta una optimización práctica de inferencia TTS sobre hardware muy diverso (Intel Arc Pro B70, DGX Spark, RTX 4080, Mac mini M4 Pro), con métricas reproducibles de stalls, throughput y latencia. La licencia de los pesos es Apache 2.0, mientras que los parches, voces, estudio y servidores son MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TTS con backbone transformer MoE (modelo Zyphra/ZONOS3-Mini); parches sobre runtime zonos3.cpp con backend ggml Vulkan |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (el modelo base usa capas mixture-of-experts, sin cifra publicada en la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se usan los GGUF oficiales de Zyphra: `backbone-ptq.gguf`, `zac-keep2.gguf`, `spk-encoder.gguf`, `steer.gguf`) |
-| Idiomas soportados | no disponible (la evaluacion documentada usa prompts en ingles) |
-| Licencia | Parches: MIT. Modelo base Zyphra/ZONOS3-Mini: Apache 2.0 |
-| Formato de pesos | GGUF (descargados del repositorio de Zyphra, no redistribuidos) |
+| Arquitectura | Modelo TTS neuronal servido mediante `zonos3.cpp` sobre ggml (backbone GGUF + decoder `zac-keep2` + encoder de hablante) |
+| Parametros totales | 886.172.520 (dato de safetensors del repo) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Pesos GGUF PTQ (`backbone-ptq.gguf`); niveles concretos no disponibles |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 para los pesos de Zyphra; MIT para parches, voces, estudio y servidores |
+| Formato de pesos | GGUF (`backbone-ptq.gguf`, `zac-keep2.gguf`, `spk-encoder.gguf`, `steer.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningún modelo: distribuye dos parches sobre el runtime `zonos3.cpp` en el commit `a50e14117d99181ba7f28047b451ba03ba1a09a9`. El primer parche (`vulkan-b70-turbo.patch`) modifica el backend Vulkan de ggml para que los lotes de 16, 20, 24 y 32 voces permanezcan en los kernels rápidos de matriz-vector, cada capa mixture-of-experts se ejecute como un único dispatch GPU para todo el lote y la atención de muchas voces se resuelva en un dispatch que suma en el mismo orden que para una sola voz. El segundo (`zonos3-b70-turbo.patch`) actúa sobre el runtime: el decodificador de audio reutiliza sus grafos GPU entre fragmentos en lugar de reconstruirlos, sube las entradas de cada fragmento en una sola transferencia, el remuestreador a 44,1 kHz omite los taps del filtro que son cero y se vectoriza en Linux, el modelo de lenguaje lee la salida de todas las voces en una transferencia y el muestreo top-k localiza candidatos más rápido manteniendo los mismos tokens para las mismas puntuaciones.
+El repositorio no entrena un modelo nuevo: redistribuye los pesos GGUF de Zyphra/ZONOS3-Mini y añade dos parches (`turbo-ggml.patch` y `turbo-runtime.patch`) aplicados en tiempo de configuración de CMake sobre el commit `a50e14117d99181ba7f28047b451ba03ba1a09a9` del repositorio Zyphra/ZONOS3-Mini. El servidor resultante se compila contra ggml con backend Vulkan, CUDA o Metal según la máquina, e incluye un estudio web y una API HTTP compatible con `/v2/generate` y `/v1/audio/speech` de OpenAI.
 
-No se detallan datos de entrenamiento, número de tokens ni procesos de RLHF/DPO, ya que el modelo base es de Zyphra y este repositorio no lo modifica. La validación se hizo con Whisper large-v3 (faster-whisper, int8) transcribiendo 48 tomas a 16 voces y comparando con el texto del prompt tras la normalización inglesa de Whisper, con un 0,0 % de word error rate tanto en stock como en turbo; los 12 prompts de `prompts_heldout_v1.jsonl` no se usaron para ajustar los parches.
+La pila de inferencia combina un backbone cuantizado post-entrenamiento (`backbone-ptq.gguf`), un decoder `zac-keep2`, un encoder de hablante (`spk-encoder.gguf`) y un fichero de control (`steer.gguf`). El servidor admite streaming, batching (`--batch 40` en los benchmarks) y embeddings de hablante por petición. No se detallan en la información disponible los datos de entrenamiento, el número de tokens, la composición del dataset ni si hubo RLHF o DPO; esa información correspondería a la model card original de Zyphra. La innovación destacable de esta receta es la mejora de planificación y batching del runtime, que multiplica la concurrencia sin stalls en el hardware probado.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en streaming con salida WAV, mediante el servidor HTTP de Zyphra.
-- API compatible con OpenAI en el endpoint `/v1/audio/speech`, además de la API propia `/v2/generate` con soporte de streaming.
-- Servicio concurrente de hasta 20 voces simultáneas sin cortes sobre una Intel Arc Pro B70 (24 voces con un corte máximo de 58 ms).
-- Clonación de voz mediante embedding de hablante por petición (el repositorio advierte que debe usarse solo con consentimiento del titular de la voz).
-- Control de generación mediante semilla (`seed`) y formato de salida (`format: wav`).
-- No se documentan capacidades de razonamiento, código, matemáticas, visión, tool calling ni agentes: el pipeline es exclusivamente text-to-speech.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Síntesis de voz (text-to-speech) a partir de texto, con salida en formato WAV y streaming de audio.
+- Control de hablante mediante embedding por petición (`spk-encoder`), lo que permite fijar o variar la voz.
+- API HTTP compatible con el endpoint `/v2/generate` de Zyphra y con `/v1/audio/speech` de OpenAI.
+- Estudio web integrado accesible en `http://127.0.0.1:1919` para pruebas manuales.
+- Batching de peticiones concurrentes (`--batch 40`) con garantía de ausencia de stalls hasta 33 peticiones simultáneas en Intel Arc Pro B70.
+- Soporte de backend Vulkan (Linux x86_64 y arm64), CUDA (NVIDIA) y Metal (Apple silicon).
+- Semilla configurable (`seed`) para reproducibilidad de la generación.
+- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
 
 ## Casos de uso
 
-- Atención al cliente con agentes de voz concurrentes: un único servidor sobre Arc Pro B70 puede mantener 20 conversaciones habladas simultáneas sin cortes, suficiente para un equipo de soporte de tamaño medio con una sola GPU.
-- Centralita y locuciones telefónicas: el endpoint compatible con OpenAI `/v1/audio/speech` permite sustituir proveedores cloud en un sistema IVR existente sin cambiar el cliente HTTP.
-- Generación de audiolibros y contenido largo: el streaming con 39,4 segundos de audio por segundo a 16 voces permite sintetizar horas de narración en minutos, con latencia de primer audio de 28 ms.
-- Doblaje y localización de vídeo: la clonación de voz por embedding de hablante permite mantener una voz consistente entre tomas y fragmentos del mismo proyecto.
-- Pruebas de accesibilidad y lectura de pantalla: la baja latencia de primer audio (28 ms) hace viable la lectura por voz interactiva en interfaces de usuario.
-- Despliegue en infraestructura Intel sin CUDA: al usar el backend Vulkan de ggml, el servicio funciona en estaciones con GPU Arc sin depender de NVIDIA, útil en entornos con hardware Intel homologado.
-- Evaluación de runtimes TTS en producción: los scripts y resultados en `results/` y `scripts/` permiten reproducir la comparativa stock/turbo con Whisper como verificador automático de calidad.
+- Radio personal o emisora automática: el servidor Turbo mantiene hasta 33 peticiones simultáneas sin cortes en una Arc Pro B70, lo que permite encadenar locuciones de DJ, cuñas y noticias en emisión continua sin que el oyente perciba pausas.
+- Lectura de noticias bajo demanda: con un tiempo hasta el primer audio de 23 ms (mediana) y streaming, el modelo puede empezar a hablar casi inmediatamente tras recibir el texto, adecuado para boletines generados al vuelo.
+- Asistentes de voz en local para escritorio: al ejecutarse sobre Vulkan, CUDA o Metal y caber en un Mac mini M4 Pro de 24 GB, permite integrar TTS en aplicaciones de escritorio sin depender de la nube.
+- Generación de audiolibros o podcasts por lotes: el throughput de 53 segundos de audio por segundo a 16 peticiones concurrentes en la B70 permite procesar guiones largos en un tiempo muy inferior al de reproducción.
+- Accesibilidad y lectores de pantalla: la baja latencia (23 ms al primer audio) y la compatibilidad con la API de OpenAI facilitan sustituir servicios TTS comerciales en herramientas de accesibilidad.
+- Integración en pipelines existentes compatibles con OpenAI: al exponer `/v1/audio/speech`, se puede apuntar cualquier cliente que ya use la API de OpenAI Audio a este servidor local cambiando la URL base.
+- Pruebas de voz y demos interactivas: el estudio web incluido y los embeddings de hablante por petición permiten comparar voces y semillas sin escribir código.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre una Intel Arc Pro B70 (Mesa 26.2.6, Vulkan SDK 1.4.363.1, Linux 7.0) con Ryzen 9 5950X, `--batch 32`, streaming, decodificador `zac-keep2` y embedding de hablante en cada petición. Stock y turbo usan el mismo commit, ficheros y prompts, alternados en dos rondas de cuatro mediciones. Un corte se define como un hueco de reproducción para un reproductor con 200 ms de búfer.
+Resultados publicados en la model card, medidos con `--batch 40`, streaming, decoder `zac-keep2` y embedding de hablante por petición. Stock y Turbo usan el mismo commit y los mismos ficheros de modelo.
 
-| Voces simultaneas | Stock: corte maximo | Turbo: corte maximo |
+Peticiones simultáneas sin stalls (4 rondas):
+
+| Máquina | Backend | Stock | Turbo |
+|---|---|---|---|
+| Intel Arc Pro B70 | Vulkan | 8 | 33 |
+| NVIDIA DGX Spark (GB10) | Vulkan | 16 | 20 |
+| NVIDIA DGX Spark (GB10) | CUDA | 16 | 16 |
+| NVIDIA RTX 4080 | Vulkan | 8 | 12 |
+| NVIDIA RTX 4080 | CUDA | 8 | 12 |
+| Mac mini Apple M4 Pro (24 GB) | Metal | 12 | 16 |
+| NVIDIA RTX 3090 | — | no ejecutado en esta release | no ejecutado en esta release |
+
+Métricas en Intel Arc Pro B70 (Mesa 26.2.6, Vulkan SDK 1.4.363.1, Linux 7.0, Ryzen 9 5950X):
+
+| Métrica | Stock | Turbo |
+|---|---|---|
+| Peticiones simultáneas sin stalls en todas las rondas | 8 | 33 |
+| Segundos de audio generados por segundo, 16 peticiones concurrentes (media de 4 rondas) | 18,3 | 53,0 |
+| Tiempo hasta el primer audio, una petición (mediana de 10) | 43 ms | 23 ms |
+| Word error rate, 48 tomas, 16 peticiones concurrentes | 0,0 % | 0,0 % |
+
+Stalls máximos por número de peticiones concurrentes en la B70:
+
+| Peticiones a la vez | Stock: stall máximo | Turbo: stall máximo |
 |---|---|---|
 | 8 | ninguno | ninguno |
-| 12 | 321 ms | ninguno |
-| 16 | 489 ms | ninguno |
-| 20 | 745 ms | ninguno |
-| 24 | 873 ms | 58 ms |
+| 12 | 286 ms | ninguno |
+| 16 | 486 ms | ninguno |
+| 24 | 878 ms | ninguno |
+| 32 | 1.196 ms | ninguno |
+| 33 | 1.166 ms | ninguno |
+| 34 | 1.225 ms | 98 ms |
+| 36 | 1.237 ms | 133 ms |
+| 40 | 1.395 ms | 215 ms |
 
-| Metrica | Stock | Turbo |
-|---|---|---|
-| Voces en vivo sin cortes en todas las rondas | 8 | 20 |
-| Audio servido a 16 voces (segundos por segundo, media de 4 rondas) | 18,3 | 39,4 |
-| Tiempo hasta el primer audio, una voz (mediana de 10) | 43 ms | 28 ms |
-| Word error rate, 48 tomas a 16 voces | 0,0 % | 0,0 % |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, por no ser aplicables a un modelo text-to-speech.
+No se han publicado resultados de benchmarks estándar de TTS (MOS, WER sobre corpus públicos, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- GPU: Intel Arc Pro B70 (una unidad soporta las cifras publicadas); el backend es Vulkan, por lo que se requiere soporte de Vulkan y `glslc` (Vulkan SDK de LunarG o paquetes de la distribución como `libvulkan-dev` y `glslc`).
-- VRAM estimada: no disponible en la información proporcionada.
-- CPU de referencia en las pruebas: Ryzen 9 5950X; sistema Linux 7.0 con Mesa 26.2.6.
-- Cabe en GPU de consumo: no disponible (las pruebas se hicieron sobre GPU profesional Intel Arc Pro B70; no se documenta comportamiento en Arc de consumo ni en GPU NVIDIA/AMD).
-- Despliegue: compilación con CMake (`-DGGML_VULKAN=ON -DCMAKE_BUILD_TYPE=Release`) y ejecución de `zonos3-server` con `--gpu --batch 32 --port 1919`; requiere toolchain de Rust (cargo) y compilador de C++.
-- Arranque: la primera ejecución compila shaders GPU (unos 40 segundos); las siguientes arrancan en unos 2 segundos.
-- Latencia y throughput: 28 ms hasta el primer audio con una voz; 39,4 segundos de audio por segundo con 16 voces; sin cortes hasta 20 voces.
+- VRAM estimada: no disponible de forma explícita; el repo ocupa 1,3 GB y los pesos suman unos 886 M de parámetros en GGUF, por lo que la huella es moderada y cabe en GPUs de consumo con holgura.
+- GPU validadas en la model card: Intel Arc Pro B70, NVIDIA DGX Spark (GB10), NVIDIA RTX 4080, Mac mini Apple M4 Pro (24 GB). RTX 3090 no se probó en esta release.
+- Cabe en GPU de consumo: sí, según las pruebas con RTX 4080 y Mac mini M4 Pro.
+- Backends de despliegue: Vulkan (Linux x86_64 y arm64), CUDA (NVIDIA) y Metal (macOS 14 o superior). El servidor es `zonos3.cpp` compilado desde fuente o mediante los binarios incluidos en `bin/`.
+- Requisitos de sistema para los binarios Vulkan: driver Vulkan (Mesa o NVIDIA), `libvulkan1` y glibc 2.38 o superior.
+- Latencia: 23 ms hasta el primer audio en la B70 (mediana), frente a 43 ms en stock.
+- Throughput: 53,0 segundos de audio por segundo a 16 peticiones concurrentes en la B70.
+- Arranque: la primera ejecución compila shaders de GPU (unos 40 segundos); las siguientes arrancan en unos 2 segundos.
+- Despliegue alternativo: no se documenta soporte de vLLM, TGI, llama.cpp estándar ni Ollama; el servidor es específico (`zonos3-server`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Voces concurrentes sin cortes | Latencia primer audio | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ZONOS3-Mini-B70-Turbo (estos parches) | Parches de runtime Vulkan sobre ZONOS3-Mini | 20 (Arc Pro B70) | 28 ms | MIT (parches) / Apache 2.0 (modelo) | Hugging Face, requiere compilar |
-| ZONOS3-Mini stock (Zyphra, zonos3.cpp) | Runtime TTS Vulkan | 8 (Arc Pro B70) | 43 ms | Apache 2.0 | Hugging Face (Zyphra/ZONOS3-Mini) |
-| Otros modelos TTS open source | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La información proporcionada solo permite comparar con el runtime stock de Zyphra sobre el mismo hardware y los mismos pesos; no hay datos de otros sistemas TTS en el material disponible.
+No se dispone en la información proporcionada de datos de otros modelos TTS comparables (parámetros, contexto, benchmarks, licencia) para construir una tabla fiable. La comparación directa más relevante es contra la versión stock del mismo ZONOS3-Mini servida con `zonos3.cpp` sin parches, que ya se recoge en las tablas de benchmarks: el Turbo multiplica por cuatro la concurrencia sin stalls en la B70 (8 a 33), casi triplica el throughput de audio (18,3 a 53,0 s/s) y reduce a la mitad el tiempo hasta el primer audio (43 a 23 ms), con el mismo WER de 0,0 %.
 
 ## Limitaciones y advertencias
 
-- Los parches están validados únicamente sobre Intel Arc Pro B70 con Vulkan en Linux; no hay datos de comportamiento en otras GPU, en Windows ni en otros backends.
-- Las cifras de rendimiento provienen de un único equipo (Ryzen 9 5950X, Mesa 26.2.6, Vulkan SDK 1.4.363.1) y de dos rondas de cuatro mediciones; la variabilidad en otros sistemas no está documentada.
-- La calidad se evaluó con 12 prompts en inglés y Whisper large-v3 como transcriptor; el soporte multilingüe y el comportamiento en otros idiomas no están documentados.
-- Riesgo de alucinación y sesgos: no evaluados en la información disponible; al ser un modelo TTS, el riesgo se traslada a pronunciación incorrecta o entonación inadecuada, no verificada fuera del conjunto de pruebas.
-- La clonación de voz debe usarse solo con consentimiento del titular de la voz, según advierte explícitamente la model card.
-- Licencia: los parches son MIT, pero el modelo subyacente es Apache 2.0 de Zyphra y no se redistribuye; el uso comercial queda sujeto a los términos de Zyphra.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en noviembre de 2026; no hay evidencia de uso en producción por terceros.
-- El despliegue exige compilar desde fuente con CMake, toolchain de Rust y SDK de Vulkan, lo que añade complejidad frente a un binario precompilado.
+- No es un modelo nuevo: los pesos son de Zyphra y cualquier mérito o limitación del modelo base aplica igual. Los parches solo afectan al servidor.
+- Los benchmarks se limitan a un conjunto reducido de máquinas y a un commit concreto; el rendimiento en otras GPUs, drivers o versiones de Mesa/Vulkan puede diferir.
+- El WER de 0,0 % corresponde a 48 tomas con prompts concretos y no equivale a una evaluación exhaustiva de inteligibilidad en todos los dominios.
+- No se documentan idiomas soportados; la cobertura multilingüe del modelo base no está confirmada en esta información.
+- No se documentan sesgos, tasas de alucinación ni comportamiento en textos adversariales; al ser TTS, el riesgo principal es de pronunciación incorrecta o prosodia deficiente, no de alucinación de contenido.
+- La licencia Apache 2.0 permite uso comercial de los pesos, pero los parches, voces, estudio y servidores son MIT; conviene revisar `licenses/` en el repo para cumplir ambas.
+- Los binarios precompilados requieren glibc 2.38 o superior en Linux y macOS 14 o superior en Apple silicon.
+- El servidor no es compatible con stacks estándar como vLLM, TGI u Ollama; la integración debe hacerse vía su API HTTP.
+- La primera ejecución compila shaders (unos 40 segundos), lo que puede afectar a despliegues en contenedores efímeros.
 
 ## Enlaces
 
-- Repositorio del modelo en Hugging Face: https://huggingface.co/Frosty40/ZONOS3-Mini-B70-Turbo
-- Modelo base Zyphra/ZONOS3-Mini: https://huggingface.co/Zyphra/ZONOS3-Mini
-- Runtime zonos3.cpp (commit fijado): https://github.com/Zyphra/ZONOS3-Mini
-- Resultados y scripts de evaluación: carpeta `results/` y `scripts/` del repositorio del modelo
-- Prompts de evaluación: `prompts_heldout_v1.jsonl` del repositorio del modelo
+- Repositorio Hugging Face: https://huggingface.co/Frosty40/ZONOS3-Mini-B70-Turbo
+- Modelo base: https://huggingface.co/Zyphra/ZONOS3-Mini
+- Repositorio de código del servidor: https://github.com/Zyphra/ZONOS3-Mini
+- Commit de referencia: https://github.com/Zyphra/ZONOS3-Mini/commit/a50e14117d99181ba7f28047b451ba03ba1a09a9
+- Vídeo de demostración: https://huggingface.co/Frosty40/ZONOS3-Mini-Turbo/resolve/main/media/hi-this-is-zonos.mp4

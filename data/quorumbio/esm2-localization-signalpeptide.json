@@ -52,6 +52,31 @@
   "removal_pattern": null,
   "renamed_to": "quorumbio/esm2-protein-subcellular-localization-signal-peptide",
   "renamed_at": "2026-11-23T11:50:44.999Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Protein subcellular localization (10 classes, multi-label)",
+      "dataset": "Swiss-Prot homology-partitioned split (test)",
+      "metric": "Macro AUROC",
+      "value": 0.926
+    },
+    {
+      "task": "Protein subcellular localization (10 classes, multi-label)",
+      "dataset": "Swiss-Prot homology-partitioned split (test)",
+      "metric": "Macro F1 (validation-chosen thresholds)",
+      "value": 0.65
+    },
+    {
+      "task": "Signal peptide presence",
+      "dataset": "Swiss-Prot homology-partitioned split (test)",
+      "metric": "AUROC",
+      "value": 0.994
+    },
+    {
+      "task": "Signal peptide presence",
+      "dataset": "Swiss-Prot homology-partitioned split (test)",
+      "metric": "MCC (validation-chosen threshold)",
+      "value": 0.956
+    }
+  ],
   "sources": []
 }

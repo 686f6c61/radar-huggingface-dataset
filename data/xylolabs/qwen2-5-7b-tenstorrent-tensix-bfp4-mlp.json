@@ -53,5 +53,31 @@
   "renamed_to": "Xylolabs/Qwen2.5-7B-Tenstorrent-Tensix",
   "renamed_at": "2026-11-28T06:41:09.438Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Xylolabs/Qwen2.5-7B-Tenstorrent-Tensix · Hugging Face",
+      "url": "https://huggingface.co/Xylolabs/Qwen2.5-7B-Tenstorrent-Tensix",
+      "snippet": "Qwen2.5-7B-Tenstorrent-Tensix Like 0 Follow Xylolabs Inc. 35 Text Generation Safetensors English tenstorrent tensix tt-metal …Read more"
+    },
+    {
+      "title": "Xylolabs/Qwen2.5-7B-Instruct-Tenstorrent-Tensix · Hugging Face",
+      "url": "https://huggingface.co/Xylolabs/Qwen2.5-7B-Instruct-Tenstorrent-Tensix",
+      "snippet": "Xylolabs / Qwen2.5-7B-Instruct-Tenstorrent-Tensix Like 0 Follow Xylolabs Inc. 34 Text Generation Safetensors English …Read more"
+    },
+    {
+      "title": "Qwen2.5-7B-Tenstorrent-Tensix-BFP4-MLP - friendli.ai",
+      "url": "https://friendli.ai/models/Xylolabs/Qwen2.5-7B-Tenstorrent-Tensix-BFP4-MLP",
+      "snippet": "This is the pretrained model: it continues text. Its tokenizer keeps the base model's chat template, but the model is not instruction …Read more"
+    },
+    {
+      "title": "Qwen2.5-7B-Instruct-Tenstorrent-Tensix-BFP4-MLP - friendli.ai",
+      "url": "https://friendli.ai/models/Xylolabs/Qwen2.5-7B-Instruct-Tenstorrent-Tensix-BFP4-MLP",
+      "snippet": "It runs Qwen2.5-7B only on 2 or 4 chips (N300 and larger), so this path is not tested here. If you run it, pass --use_hf_rope (without it …Read more"
+    },
+    {
+      "title": "tensix-bfp-gptq/configs/qwen25-7b.toml at main - GitHub",
+      "url": "https://github.com/XylolabsInc/tensix-bfp-gptq/blob/main/configs/qwen25-7b.toml",
+      "snippet": "Quantize Hugging Face LLMs to Tenstorrent TT-NN's BFP4/BFP8 formats (bfloat4_b, bfloat8_b) with GPTQ, for Tensix NPUs - …Read more"
+    }
+  ]
 }

@@ -5,7 +5,7 @@
   "author": "AngelSlim",
   "url": "https://huggingface.co/AngelSlim/GLM-5.3-Flash-DFly2-B6",
   "created_at": "2026-11-26T04:49:26.000Z",
-  "updated_at": "2026-11-26T04:52:26.000Z",
+  "updated_at": "2026-12-04T04:26:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 9,
-  "downloads_30d": 500,
+  "downloads_30d": 569,
   "trending_score": 0,
   "parameters": 10339281506,
   "parameters_human": "10.34B",

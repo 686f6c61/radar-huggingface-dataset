@@ -49,16 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "chroma-Semi-Anime - V1 | Chroma LoRA | Civitai",
-      "url": "https://civitai.red/models/1992501/chroma-semi-anime?modelVersionId=2255319",
-      "snippet": "Overview Chroma-Semi-Anime is a premium LoRA that brings semi-anime characters to life with stunning photorealistic details. It excels at creating cute, sexy, and fantasy-themed anime girls with diverse body types, outfits, and accessories. Whether you want: Casual everyday fashion Provocative poses Fantasy or magical settings …this model delivers high-quality semi-anime results with careful ..."
-    },
-    {
-      "title": "SeeSee21 (Sebastian) - Hugging Face",
-      "url": "https://huggingface.co/SeeSee21",
-      "snippet": "👋 Welcome to my profile! I’m currently working on several AI-related projects, including optimized checkpoints, streamlined workflows, and custom LoRAs. I also enjoy creating AI-generated images ..."
-    }
-  ]
+  "sources": []
 }

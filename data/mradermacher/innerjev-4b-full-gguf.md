@@ -2,116 +2,101 @@
 
 ## Resumen
 
-InnerJev-4B-Full-GGUF es una coleccion de cuantizaciones en formato GGUF generadas por mradermacher a partir del modelo jylin001206/InnerJev-4B-Full, un modelo de lenguaje de aproximadamente 4.841 millones de parametros (4,84B) orientado a toma de decisiones y entrenado mediante destilacion propia (self-distillation), segun las etiquetas declaradas por el autor original. El repositorio no contiene pesos nuevos ni un modelo distinto: reproduce el modelo base en una matriz de cuantizaciones que van desde Q2_K (2,2 GB) hasta f16 (9,8 GB), pensadas para su ejecucion en llama.cpp y entornos compatibles con GGUF.
+InnerJev-4B-Full-GGUF es la distribucion en formato GGUF del modelo jylin001206/SII-Decision-4B-Full, un modelo de lenguaje de aproximadamente 4.840 millones de parametros (4,84B) orientado especificamente a la toma de decisiones (decision-making) y entrenado mediante destilacion propia (self-distillation) sobre el dataset jylin001206/SII-Decision-4B-Training-Data. La cuantizacion la firma mradermacher, un conocido publicador de versiones GGUF de modelos open source, que ofrece un abanico de 13 cuantizaciones estaticas desde Q2_K hasta f16.
 
-Su relevancia practica es la de facilitar el despliegue local del modelo base en hardware de consumo: los ficheros Q4_K_S y Q4_K_M (3,0 y 3,2 GB) estan marcados por el cuantizador como "fast, recommended", mientras que Q6_K y Q8_0 se reservan para escenarios donde prima la fidelidad de los pesos. Adicionalmente, el repositorio incluye dos ficheros mmproj (0,5 GB en Q8_0 y 0,8 GB en f16) descritos como "multi-modal supplement", lo que apunta a que el modelo base incorpora un proyector multimodal, aunque la model card no detalla dicha capacidad.
+El modelo base pertenece a la familia SII-Decision, cuyo proposito declarado es el razonamiento estructurado en escenarios de decision, con etiquetas propias del autor como "sii_decision" y "decision-making". Se distribuye bajo licencia Apache 2.0 y esta declarado unicamente para ingles. Al tratarse de una cuantizacion, la ficha se centra en el paquete GGUF y en las caracteristicas heredadas del modelo original, que no publica en la model card detalles sobre arquitectura interna, contexto o datos de entrenamiento mas alla del dataset de destilacion.
 
-La licencia es Apache 2.0 y el unico idioma declarado es el ingles. No se han publicado datos de contexto maximo, composicion del dataset, proceso de alineamiento ni resultados de benchmarks en la informacion disponible, por lo que cualquier evaluacion de calidad debe hacerse por prueba directa.
+La relevancia actual de esta ficha es doble: por un lado, permite ejecutar un modelo de 4,84B en hardware de consumo gracias a las cuantizaciones Q4_K_M (3,2 GB) y Q5_K_M (3,6 GB); por otro, documenta una familia de modelos especializados en decision-making que no cuenta con benchmarks publicados, lo que obliga a evaluar su calidad de forma empirica antes de usarlo en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el autor no la especifica; los tags mencionan decision-making y self-distillation) |
-| Parametros totales | 4.841.450.496 (4,84B, dato real de safetensors) |
-| Parametros activos | no aplica (no hay indicios de arquitectura MoE) |
+| Arquitectura | no disponible (modelo base transformer; detalles no publicados en la model card) |
+| Parametros totales | 4.841.450.496 (4,84B) |
+| Parametros activos | no disponible (no se declara como MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | mmproj-Q8_0, mmproj-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; ademas mmproj-Q8_0 y mmproj-f16 (suplemento multimodal) |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (repositorio de cuantizaciones); el modelo base publica pesos en safetensors para transformers |
-
-Detalle de ficheros y tamanos declarados por el cuantizador:
-
-| Fichero | Tipo | Tamano (GB) | Nota del autor |
-|---|---:|---:|---|
-| InnerJev-4B-Full.Q2_K.gguf | Q2_K | 2,2 | |
-| InnerJev-4B-Full.Q3_K_S.gguf | Q3_K_S | 2,4 | |
-| InnerJev-4B-Full.Q3_K_M.gguf | Q3_K_M | 2,6 | lower quality |
-| InnerJev-4B-Full.Q3_K_L.gguf | Q3_K_L | 2,8 | |
-| InnerJev-4B-Full.IQ4_XS.gguf | IQ4_XS | 3,0 | |
-| InnerJev-4B-Full.Q4_K_S.gguf | Q4_K_S | 3,0 | fast, recommended |
-| InnerJev-4B-Full.Q4_K_M.gguf | Q4_K_M | 3,2 | fast, recommended |
-| InnerJev-4B-Full.Q5_K_S.gguf | Q5_K_S | 3,5 | |
-| InnerJev-4B-Full.Q5_K_M.gguf | Q5_K_M | 3,6 | |
-| InnerJev-4B-Full.Q6_K.gguf | Q6_K | 4,1 | very good quality |
-| InnerJev-4B-Full.Q8_0.gguf | Q8_0 | 5,3 | fast, best quality |
-| InnerJev-4B-Full.f16.gguf | f16 | 9,8 | 16 bpw, overkill |
-| InnerJev-4B-Full.mmproj-Q8_0.gguf | mmproj-Q8_0 | 0,5 | multi-modal supplement |
-| InnerJev-4B-Full.mmproj-f16.gguf | mmproj-f16 | 0,8 | multi-modal supplement |
+| Formato de pesos | GGUF (repo de cuantizaciones); pesos originales en safetensors en el modelo base |
+| Tamano del repo | 45,4 GB (incluye todas las cuantizaciones) |
+| Cuantizaciones ponderadas/imatrix | no disponibles segun el autor de la cuantizacion |
+| Fecha de creacion | 2026-10-02 |
+| Ultima actualizacion | 2026-10-15 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion tecnica sobre la arquitectura del modelo base en la documentacion proporcionada. La model card de esta cuantizacion se limita a indicar que se trata de "static quants of https://huggingface.co/jylin001206/InnerJev-4B-Full", es decir, cuantizaciones estaticas generadas con el pipeline habitual de mradermacher (indicadores internos: quantize_version 2, output_tensor_quantised 1, convert_type hf). No se declara numero de tokens de entrenamiento, composicion del dataset ni si hubo fases de RLHF o DPO.
+La model card del repositorio GGUF no detalla la arquitectura interna del modelo base. Por el numero de parametros (4,84B) y la libreria declarada (transformers), se trata de un modelo transformer de escala media, pero no se especifica si emplea atencion completa, atencion lineal, atencion de ventana deslizante ni el numero de capas o dimensiones ocultas. Tampoco se indica la longitud de contexto nativa, un dato critico que el usuario debe verificar en el repositorio del modelo base antes de desplegarlo.
 
-Las etiquetas del repositorio aportan las unicas pistas sobre el proceso de entrenamiento: "decision-making" como dominio de aplicacion y "self-distillation" como tecnica, ademas de un dataset asociado identificado como jylin001206/InnerJev-4B-Training-Data. La presencia de ficheros mmproj en el repositorio sugiere la existencia de un proyector multimodal en el modelo base, pero el autor no documenta que modalidades cubre ni como se entreno. Tampoco hay datos sobre mecanismos de atencion, decodificacion especulativa u otras optimizaciones.
+En cuanto al entrenamiento, la model card solo declara el dataset jylin001206/SII-Decision-4B-Training-Data y la tecnica de self-distillation, sin indicar el numero de tokens, la composicion del corpus, ni si hubo fases de RLHF, DPO o SFT. La presencia de archivos mmproj (suplemento multimodal) en el repositorio sugiere que el modelo base podria tener capacidad de vision, aunque la model card no lo confirma ni lo describe. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o modos de razonamiento extendido.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, segun el tag "conversational" del repositorio.
-- Toma de decisiones (decision-making), dominio declarado explicitamente en los tags del modelo.
-- Entrenamiento mediante self-distillation, segun los tags; implica un proceso de transferencia desde un modelo maestro o desde trayectorias propias, no verificado en la documentacion.
-- Soporte multimodal potencial: la inclusion de ficheros mmproj-Q8_0 y mmproj-f16 etiquetados como "multi-modal supplement" indica compatibilidad con entrada visual en runtimes que soporten mmproj, aunque la model card no especifica la modalidad ni la resoluucion de imagen.
+- Generacion de texto conversacional en ingles, segun la etiqueta "conversational" del repositorio.
+- Razonamiento orientado a la toma de decisiones (decision-making), proposito declarado del modelo base.
+- Posible soporte multimodal (vision) por la presencia de ficheros mmproj-Q8_0 y mmproj-f16, aunque no confirmado en la documentacion.
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible"), lo que facilita su despliegue en plataformas de inferencia gestionada.
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun el campo language; no se declara soporte de otros idiomas.
-- Modo de razonamiento explicito (thinking mode), audio o video: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local en ingles: con cuantizaciones Q4_K_S o Q4_K_M (3,0-3,2 GB) el modelo cabe en GPUs de gama media y en equipos con 8 GB de VRAM o incluso CPU, lo que permite desplegar un chatbot privado sin enviar datos a servicios externos.
-- Clasificacion y enrutado de decisiones: dado el tag "decision-making", puede emplearse como componente de un sistema que deba elegir entre opciones discretas (por ejemplo, asignar prioridad a tickets o seleccionar una accion), siempre que se valide su calidad con un conjunto de evaluacion propio, ya que no hay benchmarks publicados.
-- Prototipado rapido en entornos de investigacion: el rango de cuantizaciones permite comparar el impacto de la precision (de Q2_K a f16) sobre la misma tarea sin cambiar de modelo ni de tokenizador.
-- Experimentacion multimodal: los ficheros mmproj permiten probar entrada de imagen en llama.cpp u otros runtimes compatibles con proyector, util para evaluar si el modelo base hereda capacidades de vision.
-- Generacion de texto en pipelines por lotes: el tamano reducido de los ficheros Q4 y Q5 facilita el despliegue de multiples instancias en una sola GPU para tareas de generacion masiva o sintesis de datos.
-- Educacion e investigacion sobre cuantizacion: el repositorio sirve como caso de estudio de cuantizacion estatica en GGUF, comparando perplejidad y consumo de memoria entre los 11 niveles ofrecidos.
-- Ejecucion en dispositivos con recursos muy limitados: Q2_K (2,2 GB) y Q3_K_S (2,4 GB) permiten ejecutar el modelo en mini-PC o portatiles sin GPU dedicada, asumiendo la perdida de calidad que el propio autor advierte para Q3_K_M.
+- Evaluacion de modelos especializados en decision-making: usar el modelo como banco de pruebas para comparar su comportamiento en tareas de eleccion entre alternativas frente a modelos generalistas de 4B, aprovechando su entrenamiento especifico y su licencia Apache 2.0.
+- Prototipado local en portatil o estacion de trabajo: con la cuantizacion Q4_K_M (3,2 GB) el modelo cabe en GPUs de consumo con 6-8 GB de VRAM, lo que permite iterar sobre prompts de decision sin coste de API.
+- Sistemas de recomendacion conversacional: el modelo puede generar justificaciones estructuradas de una decision (por ejemplo, seleccion de un plan o producto) en ingles, integrado en un backend que valide la salida.
+- Clasificacion y enrutamiento de tickets: dado su enfoque en decision-making, puede emplearse para etiquetar y derivar consultas a la cola adecuada, con la ventaja de que la inferencia local evita enviar datos sensibles a terceros.
+- Fine-tuning ligero sobre dominio propio: al ser un modelo de 4,84B con licencia Apache 2.0, es viable aplicar LoRA o QLoRA sobre el para adaptar el comportamiento de decision a un dominio concreto (finanzas, soporte tecnico) sin restricciones comerciales.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse con llama.cpp u Ollama de forma totalmente local, encaja en escenarios donde no se permite salida de datos a la nube, como auditoria interna o analisis de documentos confidenciales en ingles.
+- Experimentacion con cuantizaciones: el repositorio ofrece 13 variantes, lo que permite medir el impacto de la cuantizacion en la calidad de las decisiones generadas, comparando Q2_K frente a Q8_0 en un conjunto de prompts fijo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra metrica, y el autor original tampoco los referencia en el material proporcionado. El unico dato cuantitativo de rendimiento es la tabla de tamanos por cuantizacion recogida en la seccion de especificaciones; la grafica de perplejidad enlazada por el cuantizador es de caracter generico y no especifica del modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (calculada a partir del tamano de fichero mas el overhead de contexto, que no se declara): Q2_K en torno a 2,5-3 GB; Q4_K_S y Q4_K_M en torno a 3,5-4,5 GB; Q6_K en torno a 4,5-5,5 GB; Q8_0 en torno a 6-6,5 GB; f16 en torno a 10,5-11,5 GB. Son estimaciones por aritmetica de tamanos, no valores medidos.
-- Cabe en GPU de consumo: si. Una RTX 3060 de 12 GB o una RTX 4060 Ti de 16 GB ejecutan sin problema hasta Q8_0; una RTX 4090 de 24 GB permite f16 con contexto amplio. Tarjetas de 8 GB (RTX 3070, RTX 4060) admiten Q4_K_S, Q4_K_M y Q5_K_M con margen ajustado.
-- GPU de datacenter: A100, H100 o L40S no son necesarias para 4,84B de parametros; se usarian unicamente para servir muchas instancias concurrentes con vLLM no aplica (vLLM consume pesos safetensors, no GGUF) o para experimentos de fine-tuning.
-- Opciones de despliegue: llama.cpp y sus derivados (llama-server, Ollama, LM Studio, text-generation-webui, kobold.cpp). Para explotar los ficheros mmproj se necesita un runtime con soporte de proyector multimodal. vLLM y TGI no consumen GGUF directamente: para esos motores habria que usar el modelo base jylin001206/InnerJev-4B-Full en safetensors.
-- Latencia y throughput: no disponible. No hay mediciones publicadas por el cuantizador ni por el autor original.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto): Q2_K ~2,2 GB; Q3_K_M ~2,6 GB; IQ4_XS ~3,0 GB; Q4_K_M ~3,2 GB; Q5_K_M ~3,6 GB; Q6_K ~4,1 GB; Q8_0 ~5,3 GB; f16 ~9,8 GB.
+- Con overhead de contexto KV cache, anadir aproximadamente 1-2 GB adicionales segun la longitud de contexto configurada.
+- GPU de consumo: cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090 y GPUs con 8 GB o mas usando Q4_K_M o inferiores. En GPUs de 6 GB es recomendable Q3_K_M o Q2_K.
+- GPU de datacenter: A100, H100 y L40S ejecutan sin problema cualquier cuantizacion, incluida f16; para f16 conviene disponer de al menos 16 GB de VRAM.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y servidores compatibles con GGUF; la etiqueta "endpoints_compatible" sugiere compatibilidad con plataformas de inferencia gestionada.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Como referencia orientativa no verificada, un modelo de 4,84B en Q4_K_M sobre una RTX 4090 suele generar decenas de tokens por segundo, pero no hay mediciones publicadas para este modelo concreto.
+- Almacenamiento: el repo completo ocupa 45,4 GB; descargar solo la cuantizacion deseada reduce el espacio necesario a entre 2,2 y 9,8 GB.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificables de modelos comparables en la informacion proporcionada (ni parametros, ni contexto, ni benchmarks de alternativas de tamano similar). El unico repositorio relacionado identificado en la busqueda es mradermacher/OneJev-4B-GGUF, un conjunto de cuantizaciones de nombre similar y presumiblemente del mismo linaje, pero sin informacion contrastada sobre su modelo base.
-
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| mradermacher/InnerJev-4B-Full-GGUF | 4,84B | no disponible | Apache 2.0 | GGUF | Objeto de esta ficha |
-| jylin001206/InnerJev-4B-Full | no disponible | no disponible | Apache 2.0 (heredada del campo del repo) | safetensors | Modelo base del que derivan estas cuantizaciones |
-| mradermacher/OneJev-4B-GGUF | no disponible | no disponible | no disponible | GGUF | Repositorio relacionado; sin datos verificados |
-| Alternativas de ~4B (Llama 3.2 3B, Qwen2.5 3B/7B, Phi-3.5-mini, Gemma 2 2B) | — | — | — | — | No se incluyen por no disponer de datos de comparacion en la informacion proporcionada |
+| InnerJev-4B-Full-GGUF (este) | 4,84B | no disponible | Apache 2.0 | GGUF | Especializado en decision-making, solo ingles, sin benchmarks publicados |
+| Qwen2.5-3B-Instruct | 3,09B | 32.768 tokens (128K en variantes ampliadas) | Apache 2.0 | safetensors, GGUF | Modelo generalista multilingue con benchmarks publicados y amplio ecosistema |
+| Llama-3.2-3B-Instruct | 3,21B | 128.000 tokens | Llama 3.2 Community License | safetensors, GGUF | Generalista, multilingue, con restricciones de licencia para grandes empresas |
+| Phi-3.5-mini-instruct | 3,82B | 128.000 tokens | MIT | safetensors, GGUF | Generalista con buen rendimiento en razonamiento y codigo, benchmarks publicados |
+
+La comparativa es orientativa: no se dispone de datos de rendimiento del modelo InnerJev-4B que permitan una comparacion cuantitativa con estas alternativas. La principal ventaja diferencial del modelo es su especializacion declarada en decision-making y su licencia Apache 2.0 sin restricciones de uso comercial; su principal desventaja es la ausencia de benchmarks y de documentacion tecnica detallada frente a los modelos generalistas citados.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se declaran arquitectura, contexto, dataset ni proceso de alineamiento, lo que impide evaluar sesgos, robustez o adecuacion a dominios concretos.
-- Sin benchmarks publicados: no hay ninguna referencia cuantitativa de calidad; cualquier decision de adopcion deberia basarse en evaluacion propia.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin datos de entrenamiento ni de alineamiento no puede acotarse su magnitud.
-- Idiomas: solo se declara ingles. El uso en castellano no esta soportado ni evaluado y probablemente degrade de forma notable.
-- Perdida de calidad por cuantizacion: el propio autor marca Q3_K_M como "lower quality" y Q2_K como el nivel mas agresivo; Q3_K_S y Q3_K_M (2,4-2,6 GB) no estan recomendados cuando la precision importa.
-- No hay cuantizaciones ponderadas ni imatrix disponibles: el cuantizador indica que "weighted/imatrix quants seem not to be available (by me) at this time", de modo que no existe la variante de mayor calidad por nivel de bits que suele ofrecerse en otros repositorios.
-- Trazabilidad limitada del modelo base: el autor original no publica model card detallada, y el dataset de entrenamiento solo se referencia por identificador.
-- Capacidad multimodal no confirmada: los ficheros mmproj sugieren vision, pero sin documentacion no puede garantizarse que funcione ni con que formatos de imagen.
-- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales, pero no exime de cumplir las obligaciones de atribucion correspondientes.
-- Metadatos del repositorio poco fiables para planificacion: 0 descargas y 0 likes en el momento de la consulta, y fechas de creacion y actualizacion (2026-10-02) que conviene verificar antes de citarlas.
+- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de su calidad en MMLU, HumanEval, GSM8K ni en tareas de decision; cualquier afirmacion de rendimiento debe validarse empiricamente.
+- Documentacion tecnica incompleta: se desconoce la longitud de contexto, la arquitectura exacta y el volumen de datos de entrenamiento, lo que dificulta planificar su uso en produccion.
+- Solo ingles declarado: no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
+- Riesgo de alucinacion: como cualquier modelo de 4,84B sin benchmarks publicados, puede generar justificaciones de decision plausibles pero incorrectas; se recomienda validacion humana en decisiones de alto impacto.
+- Sesgos desconocidos: el dataset de self-distillation no esta documentado en composicion, por lo que no es posible evaluar sesgos de genero, raza o dominio.
+- Cuantizaciones de baja calidad: Q2_K y Q3_K_S degradan notablemente la calidad; el propio autor de la cuantizacion recomienda Q4_K_S o Q4_K_M para uso general.
+- Cuantizaciones ponderadas (imatrix) no disponibles: el autor indica que no las ha generado, lo que limita la calidad de las cuantizaciones de baja precision frente a alternativas con imatrix.
+- Soporte multimodal incierto: la presencia de ficheros mmproj sugiere vision, pero no esta documentada ni confirmada; no debe asumirse en produccion.
+- Licencia Apache 2.0: permite uso comercial sin restricciones, pero el modelo base y el dataset de entrenamiento deben verificarse por si tuvieran condiciones adicionales no reflejadas en la model card.
+- Fecha de creacion futura (2026-10-02): dato anomalo en los metadatos del repositorio que conviene tener en cuenta al evaluar la madurez del proyecto.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/InnerJev-4B-Full-GGUF
-- Modelo base: https://huggingface.co/jylin001206/InnerJev-4B-Full
-- Dataset de entrenamiento: https://huggingface.co/datasets/jylin001206/InnerJev-4B-Training-Data
-- Pagina de resumen y descargas del cuantizador: https://hf.tst.eu/model#InnerJev-4B-Full-GGUF
-- Repositorio relacionado (OneJev-4B-GGUF): https://huggingface.co/mradermacher/OneJev-4B-GGUF
-- Perfil del cuantizador: https://huggingface.co/mradermacher
-- Peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica comparativa de perplejidad por tipo de cuantizacion: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizacion: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Modelo base: https://huggingface.co/jylin001206/SII-Decision-4B-Full
+- Dataset de entrenamiento: https://huggingface.co/datasets/jylin001206/SII-Decision-4B-Training-Data
+- Pagina de descarga del autor de la cuantizacion: https://hf.tst.eu/model#InnerJev-4B-Full-GGUF
+- Guia de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y peticiones de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
+- Empresa del autor de la cuantizacion: https://www.nethype.de/

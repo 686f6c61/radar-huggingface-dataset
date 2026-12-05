@@ -2,96 +2,93 @@
 
 ## Resumen
 
-Qwen3-14B-GGUF es una redistribución del modelo Qwen3-14B de Alibaba Qwen en formato GGUF, publicada por el usuario 1bit-MONSTER bajo licencia Apache 2.0. El repositorio contiene una única cuantización Q4_K_M (archivo `Qwen3-14B-Q4_K_M.gguf`) y su propósito declarado es servir como artefacto de referencia para el motor de inferencia propio del autor (1bit engine), con mediciones de rendimiento realizadas sobre hardware Strix Halo.
+Qwen3-14B-GGUF es un espejo (re-host) del fichero cuantizado Q4_K_M que Qwen publicó para su modelo Qwen3-14B, distribuido por el usuario 1bit-MONSTER junto con mediciones de rendimiento para su propio motor de inferencia. No se trata de una cuantización propia: el autor declara explícitamente que no ha cuantizado, convertido ni modificado los bytes originales de Qwen, sino que redistribuye el GGUF oficial en la revisión `530227a7d994db8eca5ab5ced2fb692b614357fd`.
 
-El modelo subyacente, Qwen3-14B, es un transformer denso de 14.768.307.200 parámetros (aproximadamente 14,8 mil millones) desarrollado por el equipo Qwen de Alibaba. La relevancia de esta ficha radica en que permite ejecutar un modelo de esa escala en hardware de consumo mediante cuantización de 4 bits, si bien conviene señalar que la model card no documenta la longitud de contexto, los idiomas soportados ni los datos de entrenamiento del modelo base.
+El modelo subyacente, Qwen3-14B, es un transformer denso de 14.768.307.200 parámetros desarrollado por el equipo Qwen de Alibaba, con licencia Apache 2.0 y capacidades conversacionales, de razonamiento y de generación de código. Esta ficha describe la variante GGUF Q4_K_M, es decir, el modelo base comprimido a 4 bits por peso en formato K-quant, lo que reduce el peso del repositorio a unos 9 GB.
 
-El repositorio tiene un volumen reducido (35 descargas, 9,0 GB de tamaño) y no incluye información sobre benchmarks, composición del dataset de entrenamiento ni métodos de alineación. Cualquier dato técnico que no aparezca en la model card o en los metadatos de Hugging Face se marca explícitamente como no disponible en esta ficha.
+La relevancia de esta publicación es doble: por un lado, ofrece un punto de descarga alternativo del GGUF oficial; por otro, incluye una advertencia de calidad poco habitual en espejos de cuantizaciones, en la que el propio autor sitúa el fichero por debajo de su umbral de aceptación (93,1 % de coincidencia top-1 frente al BF16). Es, por tanto, un artefacto útil para ejecución local en hardware limitado, pero no la opción recomendada cuando la fidelidad respecto al modelo original es prioritaria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen3-14B; detalles no disponibles) |
+| Arquitectura | Transformer denso (modelo base Qwen3-14B) |
 | Parametros totales | 14.768.307.200 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (unica incluida en el repo) |
-| Idiomas soportados | No disponible |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_K_M (unico fichero incluido en el repo) |
+| Idiomas soportados | no disponible en la informacion proporcionada |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
-| Modelo base | Qwen/Qwen3-14B |
-| Tamano del repositorio | 9,0 GB |
-| Fecha de creacion | 2026-09-26 |
-| Ultima actualizacion | 2026-11-27 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a la del modelo base Qwen3-14B: un transformer denso de aproximadamente 14,8 mil millones de parámetros. La model card de esta redistribución no aporta información sobre el número de capas, dimensión oculta, mecanismos de atención ni innovaciones específicas del modelo original. Tampoco se documenta si el modelo base emplea atención lineal, decodificación especulativa u otras optimizaciones.
+El artefacto distribuido en este repositorio es un fichero GGUF cuantizado en Q4_K_M derivado de Qwen3-14B. La arquitectura corresponde, por tanto, a la del modelo base: un transformer denso de aproximadamente 14,77 mil millones de parámetros. El autor del espejo no aporta detalles sobre la composición del dataset de entrenamiento, el número de tokens procesados ni las etapas de alineación (RLHF, DPO u otras) aplicadas por Qwen; esa información correspondería a la model card del modelo original.
 
-En cuanto al entrenamiento, no se dispone de datos sobre el volumen de tokens, la composición del dataset, el uso de RLHF o DPO, ni las fases de preentrenamiento y postentrenamiento del modelo Qwen3-14B original. La única información técnica verificable en este repositorio es la cuantización Q4_K_M aplicada a los pesos, que reduce el tamaño a aproximadamente 9 GB a costa de una pérdida de precisión numérica no cuantificada en la documentación.
+La innovación técnica documentada en esta publicación no está en el modelo, sino en el proceso de verificación: el autor mide la divergencia entre el GGUF Q4_K_M y el BF16 de referencia mediante coincidencia top-1 y divergencia KL sobre 16 fragmentos de 512 tokens de wikitext-2, ejecutando en CPU. El resultado es 93,1 % de coincidencia top-1 y KLD media de 0,0270, por debajo del umbral interno del 95 % que el autor exige a una cuantización que publicita. También se documentan métricas de inferencia en un dispositivo Strix Halo con backend Vulkan (594 tok/s en prefill de 512 tokens y 23,0 tok/s en generación de 128 tokens), aunque el propio autor advierte que ese backend se ha retirado del motor y que las cifras están pendientes de remedición en la ruta HRX GPU.
 
 ## Capacidades
 
-- Generación de texto conversacional: los tags del repositorio incluyen `conversational`, lo que indica uso previsto para diálogo.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` sugiere que el artefacto puede servirse mediante infraestructura de inferencia estándar.
-- Ejecución en el motor 1bit engine mediante la ruta GPU HRX (`1bit serve -m Qwen3-14B-Q4_K_M.gguf --device hrx`).
-- Capacidades específicas del modelo base (razonamiento, código, matemáticas, tool calling, agentes, multilingüismo) no están documentadas en esta model card; deben consultarse en la documentación de Qwen/Qwen3-14B.
+- Generación de texto conversacional multi-turno, según la etiqueta `conversational` del repositorio.
+- Razonamiento y resolución de problemas, heredados de la familia Qwen3.
+- Generación de código y matemáticas, capacidades propias del modelo base Qwen3-14B.
+- Compatibilidad con endpoints (`endpoints_compatible`), lo que facilita su integración en servidores de inferencia con API compatible.
+- Ejecución en el motor 1bit mediante el comando `1bit serve -m Qwen3-14B-Q4_K_M.gguf --device hrx`.
+- Soporte de tool calling, agentes o modo thinking: no disponible en la informacion proporcionada para esta variante GGUF; debe consultarse la model card de Qwen3-14B.
 
 ## Casos de uso
 
-- Despliegue local en hardware Strix Halo: el autor proporciona mediciones específicas para esta plataforma (594 tok/s en prefill de 512 tokens y 23,0 tok/s en generación de 128 tokens), lo que lo hace adecuado para prototipos en equipos con GPU integrada de AMD.
-- Asistente conversacional autoalojado: al estar en formato GGUF y licencia Apache 2.0, puede integrarse en servicios de chat internos sin dependencia de APIs externas.
-- Evaluación de motores de inferencia: el repositorio sirve como banco de pruebas reproducible para comparar el rendimiento del 1bit engine frente a otras implementaciones de llama.cpp.
-- Experimentación académica con modelos de ~14B: el tamaño de 9 GB permite iterar sobre ajustes de prompts y evaluaciones sin necesidad de clústeres multi-GPU.
-- Base para cuantizaciones adicionales: al partir de un GGUF Q4_K_M verificado, sirve como referencia para generar variantes Q5, Q6 o Q8 con herramientas estándar.
-- Pruebas de compatibilidad de endpoints: el tag `endpoints_compatible` facilita su uso en pipelines que consumen modelos servidos mediante APIs compatibles con OpenAI.
+- Despliegue local en estaciones de trabajo con GPU de consumo: el fichero Q4_K_M de unos 9 GB cabe en tarjetas con 12-16 GB de VRAM, permitiendo ejecutar un modelo de 14B sin infraestructura de servidor.
+- Prototipado rápido de asistentes conversacionales: la etiqueta `conversational` y la compatibilidad con endpoints permiten levantar un servicio de chat en minutos con llama.cpp u Ollama.
+- Evaluación comparativa de motores de inferencia: las métricas de prefill y generación publicadas (594 tok/s pp512, 23,0 tok/s tg128 en Strix Halo) sirven como referencia para comparar backends alternativos.
+- Pruebas de pipelines de generación de código en local: al derivar de Qwen3-14B, el modelo conserva capacidad de generación de código, útil para asistentes de autocompletado en entornos sin conexión.
+- Investigación sobre el impacto de la cuantización: el par de datos top-1 (93,1 %) y KLD (0,0270) frente al BF16 permite estudiar la degradación introducida por Q4_K_M en tareas de modelado de lenguaje.
+- Educación y experimentación con modelos abiertos: licencia Apache 2.0 y formato GGUF facilitan su uso en cursos y talleres sin restricciones de redistribución.
+- Baseline en entornos de recursos limitados: cuando no se dispone de VRAM para Q8_0 o BF16, este fichero permite obtener una aproximación funcional del modelo a coste reducido, aceptando la pérdida de fidelidad documentada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. El único dato de rendimiento medido es de inferencia:
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio únicamente incluye métricas de fidelidad de la cuantización y de velocidad de inferencia:
 
-| Metrica | Valor | Hardware / backend |
+| Metrica | Valor | Condiciones |
 |---|---|---|
-| pp512 (prefill 512 tokens) | 594 tok/s | Strix Halo, Vulkan (medido en 2026-09) |
-| tg128 (generacion 128 tokens) | 23,0 tok/s | Strix Halo, Vulkan (medido en 2026-09) |
-
-Nota: el autor indica que el backend Vulkan fue eliminado del motor y que las cifras sobre la ruta HRX están pendientes de remedición, por lo que estos valores deben tomarse como referencia histórica.
+| Coincidencia top-1 vs BF16 | 93,1 % | 16 x 512 tokens, wikitext-2, CPU, 2026-11-29 |
+| KLD media vs BF16 | 0,0270 | mismas condiciones |
+| Prefill (pp512) | 594 tok/s | Strix Halo, backend Vulkan (retirado) |
+| Generacion (tg128) | 23,0 tok/s | Strix Halo, backend Vulkan (retirado) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 9 GB para la cuantización Q4_K_M incluida, más overhead del contexto y del motor de inferencia (cifra exacta no disponible).
-- GPU recomendadas: el autor valida Strix Halo (GPU integrada AMD) mediante la ruta HRX; no se documentan otras GPU.
-- Cabe en GPU de consumo: sí, en tarjetas con 12 GB o más de VRAM (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090) siempre que el motor soporte GGUF; no verificado por el autor.
-- Opciones de despliegue: 1bit engine (ruta HRX), llama.cpp y derivados compatibles con GGUF (Ollama, LM Studio) de forma genérica; el autor solo documenta el primero.
-- Latencia y throughput: 23,0 tok/s de generación y 594 tok/s de prefill en Strix Halo con backend Vulkan (medición de 2026-09, backend retirado).
+- VRAM estimada: en torno a 9-10 GB para el fichero Q4_K_M completo, más overhead de contexto KV; con contexto largo la demanda crece de forma proporcional.
+- GPU recomendadas: tarjetas con 12 GB o más de VRAM (RTX 3060 12 GB, RTX 4070 Ti, RTX 4090, A100, H100). En GPUs de 8 GB no cabe el modelo completo y requeriría offload parcial a CPU.
+- Cabe en GPU de consumo: sí, en modelos con 12 GB o más; en 8 GB solo con capas descargadas a RAM y penalización de velocidad.
+- Opciones de despliegue: llama.cpp, Ollama y servidores compatibles con endpoints; el autor documenta además el motor propietario 1bit (`1bit serve --device hrx`).
+- Latencia y throughput: las únicas cifras publicadas son 594 tok/s de prefill y 23,0 tok/s de generación en Strix Halo con Vulkan, backend que el autor indica que ya no está disponible; no hay mediciones vigentes para la ruta HRX GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| 1bit-MONSTER/Qwen3-14B-GGUF (este) | 14,8 B | No disponible | GGUF Q4_K_M | Apache 2.0 | Hugging Face, 35 descargas |
-| Qwen/Qwen3-14B (base) | 14,8 B | No disponible en esta ficha | Safetensors y GGUF | Apache 2.0 | Hugging Face (oficial) |
-| Qwen/Qwen3-14B-GGUF (oficial) | 14,8 B | No disponible en esta ficha | GGUF (multiples cuantizaciones) | Apache 2.0 | Hugging Face (oficial) |
-
-La comparativa se limita al ecosistema Qwen3-14B porque la información proporcionada no incluye datos de modelos alternativos de otros fabricantes. No se dispone de métricas de calidad comparadas.
+| Qwen3-14B-GGUF Q4_K_M (este repo) | 14,77 B | no disponible | GGUF | Apache 2.0 | Espejo del GGUF oficial; 93,1 % top-1 vs BF16 |
+| Qwen/Qwen3-14B-GGUF (original) | 14,77 B | no disponible | GGUF | Apache 2.0 | Fuente original de los bytes redistribuidos |
+| Qwen/Qwen3-14B (BF16) | 14,77 B | no disponible | safetensors | Apache 2.0 | Referencia de calidad; requiere ~30 GB en BF16 |
+| Otras cuantizaciones del mismo modelo (Q8_0 o superiores) | 14,77 B | no disponible | GGUF | Apache 2.0 | Recomendadas por el propio autor para uso con calidad |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, tasas de alucinación ni evaluaciones de seguridad del modelo base.
-- No se especifican los idiomas soportados; el rendimiento multilingüe es desconocido.
-- La longitud de contexto no está indicada, lo que impide planificar casos de uso con ventanas largas sin consultar la documentación de Qwen3-14B.
-- La cuantización Q4_K_M introduce pérdida de precisión respecto a los pesos originales; no se cuantifica esa degradación.
-- Las cifras de rendimiento corresponden a un backend (Vulkan) que el autor declara eliminado; las mediciones sobre HRX están pendientes, por lo que no deben usarse para planificación de capacidad en producción.
-- El repositorio tiene muy poca tracción (35 descargas, 0 likes) y un único contribuidor, lo que reduce la garantía de mantenimiento a largo plazo.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar los términos del modelo base Qwen3-14B por si existieran condiciones adicionales no reflejadas en esta redistribución.
-- El tag `endpoints_compatible` no garantiza compatibilidad con todas las APIs; conviene validar el servidor concreto antes de integrarlo.
+- El autor califica explícitamente el fichero como por debajo de su umbral de calidad: 93,1 % de coincidencia top-1 frente al 95 % exigido. Para uso sensible a la fidelidad recomienda Q8_0 o superior.
+- No es una cuantización propia del distribuidor: es un espejo de bytes de Qwen, por lo que cualquier problema del GGUF original se hereda sin cambios.
+- Las métricas de velocidad publicadas corresponden a un backend Vulkan ya retirado del motor; no reflejan el rendimiento actual en la ruta HRX GPU.
+- No se documentan sesgos, idiomas soportados ni comportamiento en contextos largos en la información disponible; deben consultarse en la model card de Qwen3-14B.
+- Riesgo de alucinación inherente a los modelos de lenguaje de 14B, potencialmente amplificado por la pérdida de fidelidad de la cuantización Q4_K_M.
+- La licencia Apache 2.0 permite uso comercial y redistribución, pero conviene verificar los términos del modelo base y de cualquier componente adicional de Qwen.
+- El repositorio tiene un volumen de descargas bajo (305) y ningún like, lo que reduce la validación comunitaria disponible sobre el artefacto.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/Qwen3-14B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-14B
-- GGUF oficial de Qwen: https://huggingface.co/Qwen/Qwen3-14B-GGUF
-- Motor 1bit engine: https://github.com/1bit-MONSTER/engine
+- GGUF original de Qwen: https://huggingface.co/Qwen/Qwen3-14B-GGUF
+- Motor 1bit: https://github.com/1bit-MONSTER/engine
 - Familias del autor: https://huggingface.co/1bit-MONSTER#families
 - Punto de entrada del autor: https://huggingface.co/1bit-MONSTER#start-here

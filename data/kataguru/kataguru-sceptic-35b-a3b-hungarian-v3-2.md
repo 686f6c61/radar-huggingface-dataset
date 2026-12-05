@@ -2,99 +2,103 @@
 
 ## Resumen
 
-Kataguru-Sceptic-35B-A3B-Hungarian-v3.2 es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) especializado en húngaro, desarrollado por el usuario kataguru como parte de su linea "Sovereign Language Editions". Se construye sobre el modelo base Kataguru-Sceptic-35B-A3B-v3.1, un modelo multiproposito de 35B parametros totales y 3B parametros activos por token, y anade dos expertos dedicados al hungaro sobre los 254 expertos originales, que permanecen congelados. El objetivo declarado es preservar intactas las capacidades de razonamiento cientifico, codigo y tool calling del modelo base mientras se incorpora competencia nativa en hungaro.
+Kataguru-Sceptic-35B-A3B-Hungarian-v3.2 es un modelo de lenguaje multimodal de tipo Mixture-of-Experts (MoE) desarrollado por Datasein Oy (Finlandia), con Jari Katajisto como arquitecto jefe. Se construye sobre el modelo base Kataguru-Sceptic-35B-A3B-v3.1 y añade dos expertos nativos de húngaro (magyar) a los 254 expertos congelados del núcleo original, resultando en 256 expertos por capa a lo largo de 40 capas. El objetivo declarado es ofrecer un modelo "soberano" para húngaro, finés e inglés orientado a automatización industrial, programación de PLC/CNC y desarrollo de sistemas.
 
-La innovacion principal es la arquitectura que el autor denomina "254 + 2": en lugar de un continued pre-training clasico que sobrescribe todos los parametros, se expanden las 40 capas MoE de 254 a 256 expertos, anadiendo el experto #254 (gramatica y terminologia tecnica hungara) y el #255 (literatura y traduccion bidireccional EN-HU), junto con una calibracion contrastiva del router. El modelo declara un contexto de 262K tokens, codificador de vision de 27 capas y cabeza especulativa MTP en la capa 40.
+El modelo se posiciona como un coder industrial de pila completa: cubre IEC 61131-3 (Structured Text de Beckhoff TwinCAT 3 y SCL de Siemens TIA Portal), G-code de CNC para Fanuc, Sinumerik 840D y Heidenhain, protocolos de campo (OPC UA, Modbus, EtherCAT, PROFINET, CANopen) y estándares de seguridad funcional (ISO 13849-1, IEC 62061). Además conserva las capacidades multimodales del modelo base, incluyendo un codificador de visión ViT de 27 capas y un motor de tool calling con AST.
 
-Es relevante ahora porque representa un enfoque poco habitual de adaptacion linguistica via expansion de expertos en lugar de fine-tuning masivo, y porque el autor publica benchmarks medidos del core (GPQA Diamond 69,70 %, BFCL V4 83,61 %, LiveCodeBench v6 37,71 %). No obstante, en el momento de redactar esta ficha el repositorio esta en cola de entrenamiento y los pesos no estan disponibles.
+Con 35.951.822.704 parámetros totales y 3B activos por token, el modelo está diseñado para inferencia eficiente con activación Top-8. Se distribuye bajo licencia Apache 2.0 en formato BF16 safetensors, con variantes cuantizadas oficiales (NVFP4, W4A16-AWQ y GGUF) para GPUs de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (denominada qwen3_5_moe por el autor), 40 capas MoE con 256 expertos por capa |
-| Parametros totales | 35B (aproximado, segun nomenclatura del modelo) |
+| Arquitectura | Transformer MoE (qwen3_5_moe), 40 capas, 256 expertos por capa, activación Top-8 |
+| Parametros totales | 35.951.822.704 |
 | Parametros activos | 3B por token |
-| Longitud de contexto | 262K tokens |
-| Tipos de cuantizacion | NVFP4-W4ATTN-AWQ Hybrid (20,3 GB), AWQ W4A16, GGUF APEX-Trio (APEX-Small, APEX-Medium, APEX-Good) con mmproj-f16 y mtp |
-| Idiomas soportados | Ingles (en), hungaro (hu), finlandes (fi) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 (maestro), NVFP4, W4A16-AWQ, GGUF (APEX-Small, APEX-Medium, APEX-Good + mmproj) |
+| Idiomas soportados | Inglés (en), húngaro (hu), finés (fi) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (previsto), AWQ, NVFP4, GGUF (previsto; pesos aun no subidos) |
+| Formato de pesos | safetensors (BF16), GGUF, AWQ, NVFP4 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer con arquitectura MoE de 40 capas, cada una con 256 expertos de los cuales se activan 3B parametros por token. La estrategia de adaptacion al hungaro consiste en congelar al 100 % los 254 expertos del core Sceptic (#0 a #253) y anadir dos expertos especialistas: el #254 orientado a gramatica hungara (18 casos gramaticales, armonia vocalica, conjugacion definida/indefinida, cadenas de sufijos uralicos, terminologia de ingenieria, PLC/CNC, medicina clinica y patentes) y el #255 orientado a prosa literaria, no ficcion moderna, dialogo natural y traduccion fiel EN-HU. Se aplica ademas una calibracion contrastiva del router para limitar la fuga de enrutamiento hacia el idioma no objetivo a menos del 0,50 %.
+El modelo es un transformer MoE con 40 capas y 256 expertos por capa. La innovación principal de la versión v3.2 es la adición de dos expertos nativos de húngaro (índices #254 y #255) a los 254 expertos congelados del núcleo Sceptic (#0..#253), que se coactivan en cada paso de token junto con la selección Top-8. Según la model card, los 254 expertos originales permanecen congelados al 100 %, preservando las capacidades del modelo base en razonamiento científico, código competitivo, tool calling agéntico y PLC/CNC.
 
-El autor declara que no se modifican el codificador de vision de 27 capas (333 tensores), la cabeza especulativa MTP de la capa 40 (785 tensores) ni la ventana de contexto de 262K. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card menciona una "certificacion de spot-check del dataset completo" y una evaluacion de 15 benchmarks mas pruebas nativas en hungaro (NYTK HuMMLU, HuCOLA, HuBoolQ, traduccion literaria y tecnica) pendientes de ejecucion.
+El modelo base Kataguru-Sceptic-35B-A3B-v3.1 reporta una media de 70,26 % en un conjunto de 15 benchmarks, con GPQA Diamond de 70,20 %, LiveCodeBench v6 de 39,43 % y BFCL V4 AST de 83,67 %. El modelo incorpora un codificador de visión ViT de 27 capas y un motor de tool calling basado en AST con etiquetas tool_call. No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO para el ajuste de la variante húngara. El modelo se describe como "uncensored".
 
 ## Capacidades
 
-- Generacion de texto y razonamiento cientifico de nivel graduate (el core reporta GPQA Diamond 69,70 %).
-- Generacion de codigo y programacion competitiva (LiveCodeBench v6 Pass@1 37,71 %).
-- Tool calling / function calling con generacion nativa de AST `<tool_call>` y deteccion de irrelevancia (BFCL V4 AST 83,61 %).
-- Capacidades multimodales de vision mediante codificador de 27 capas (entrada image-text-to-text).
-- Traduccion bidireccional EN-HU en modo dedicado `/translate`, con preservacion de parrafos y cero charlataneria.
-- Control de profundidad de razonamiento mediante etiquetas: `{REASON:spoon}` (auditoria cientifica de 7 pasos), `{REASON:einstein}` (sintesis de 10 angulos), `{REASON:low}` y `{REASON:none}`.
-- Soporte nativo de hungaro mediante etiqueta `/hu` o `chat_template_kwargs={"response_language": "hu"}`.
-- Decodificacion especulativa mediante cabeza MTP en la capa 40.
-- Multilingue en ingles, hungaro y finlandes.
+- Generación de texto y razonamiento científico (GPQA Diamond 70,20 % en el modelo base).
+- Programación industrial: IEC 61131-3 Structured Text (Beckhoff TwinCAT 3), Siemens SCL/S7-1500, G-code de CNC (Fanuc, Sinumerik 840D, Heidenhain).
+- Programación de sistemas: C++20, Rust, C embebido/RTOS, Python 3.12, C#/.NET, SQL y Bash/Linux.
+- Tool calling y function calling con cadenas AST multi-paso (BFCL V4 AST 83,67 % en el modelo base).
+- Capacidades agénticas y razonamiento multi-paso.
+- Visión multimodal: lectura de diagramas P&ID, esquemas eléctricos, pantallas de error HMI y gráficas de ingeniería mediante codificador ViT de 27 capas.
+- Multilingüe en inglés, húngaro y finés.
+- Diagnóstico de protocolos industriales: OPC UA, Modbus TCP/RTU, EtherCAT, PROFINET, CANopen.
+- Conocimiento de seguridad funcional: ISO 13849-1 (PLa–PLe), IEC 62061/IEC 61508 (SIL 1–SIL 3), STO, enclavamientos de parada de emergencia.
+- Traducción y soporte RAG.
 
 ## Casos de uso
 
-- Traduccion profesional EN-HU y HU-EN: el modo `/translate` esta disenado para traducir paginas completas de prosa literaria y documentacion tecnica preservando la estructura de parrafos, adecuado para editoriales y despachos de traduccion jurada que necesiten pre-traduccion asistida.
-- Atencion al cliente en hungaro: el experto #254 cubre conjugacion definida/indefinida y cadenas de sufijos, lo que permite conversaciones multi-turno gramaticalmente correctas con la ventana de 262K tokens para historiales largos.
-- Generacion de codigo en produccion: el soporte de tool calling con AST nativo y BFCL V4 83,61 % permite integrar el modelo en pipelines de CI/CD que necesiten invocar funciones externas o validar llamadas estructuradas.
-- Razonamiento cientifico y tecnico: con GPQA Diamond 69,70 % en el core, es util para asistencia en investigacion de posgrado, revision de literatura cientifica y sintesis de articulos tecnicos.
-- Procesamiento de documentacion industrial: el experto #254 incluye terminologia PLC/CNC, patentes y medicina clinica, lo que lo hace adecuado para extraccion y resumen de manuales tecnicos en hungaro.
-- Analisis de documentos con vision: el codificador de 27 capas permite procesar capturas de pantalla, diagramas tecnicos o formularios escaneados junto con texto en hungaro.
-- Asistencia editorial en hungaro: el experto #255 esta orientado a prosa literaria y no ficcion, util para correccion estilistica, reescritura y generacion de dialogos naturales.
+- Programación de PLC en producción: el modelo genera y audita código Structured Text para Beckhoff TwinCAT 3 y SCL para Siemens TIA Portal, incluyendo máquinas de estado deterministas, control de movimiento (MC_MoveAbsolute, MC_Power) y control PID, aprovechando su rendimiento declarado del 96,67 % en PLC/CNC.
+- Auditoría de G-code de CNC: revisión de trayectorias de herramienta, compensación de radio (G41/G42), offsets de trabajo (G54–G59) y ciclos fijos para detectar colisiones y verificar cargas de husillo en Fanuc, Sinumerik 840D y Heidenhain.
+- Diagnóstico de redes industriales: interpretación de trazas de OPC UA, Modbus, EtherCAT y PROFINET para localizar fallos de comunicación en entornos SCADA/MES, con soporte de SQL Server y WCF.
+- Asistencia en seguridad funcional: generación de documentación y verificación de enclavamientos conforme a ISO 13849-1 e IEC 62061, incluyendo STO y watchdogs de doble canal.
+- Desarrollo de sistemas embebidos: escritura de código en Rust, C++20 y C para RTOS con énfasis en seguridad de memoria y concurrencia, adecuado para firmware industrial.
+- Análisis de esquemas técnicos: uso del codificador de visión para leer diagramas P&ID, esquemas de cableado y pantallas de error HMI, y convertirlos en diagnósticos o código de corrección.
+- Agentes de automatización con tool calling: construcción de pipelines agénticos que encadenan llamadas a herramientas (BFCL V4 AST 83,67 %) para tareas de ingeniería multi-paso.
+- Atención técnica en húngaro y finés: soporte a operadores e ingenieros en su idioma nativo para consultas sobre automatización industrial, gracias a los dos expertos nativos de húngaro.
 
 ## Benchmarks y rendimiento
 
-Los benchmarks publicados corresponden al core Kataguru Sceptic 35B-A3B, heredados segun el autor al 100 % por los expertos congelados. No hay resultados especificos del modelo hungaro todavia (pendientes de la suite NYTK HuMMLU, HuCOLA, HuBoolQ y evaluacion de traduccion).
+Los datos disponibles corresponden al modelo base Kataguru-Sceptic-35B-A3B-v3.1, no a la variante húngara v3.2 de forma aislada.
 
-| Benchmark | Resultado core Sceptic 35B-A3B | Notas |
-|---|---|---|
-| Media de 15 benchmarks | 70,05 % | Bateria de produccion con CUDAGraphs |
-| GPQA Diamond | 69,70 % (138/198) | STEM nivel doctorado |
-| BFCL V4 Single-Turn AST | 83,61 % (Live AST 79,13 %) | Tool calling |
-| LiveCodeBench v6 Pass@1 | 37,71 % (66/175) | Programacion competitiva |
-| IFEval Strict | 70,24 % (prompt) / 77,70 % (instruccion) | Formato y restricciones |
-| Suite hungara (NYTK HuMMLU, HuCOLA, HuBoolQ) | Pendiente | No disponible |
+| Benchmark | Resultado |
+|---|---|
+| Media de 15 benchmarks | 70,26 % |
+| GPQA Diamond | 70,20 % |
+| LiveCodeBench v6 | 39,43 % |
+| LiveCodeBench v6 (Easy) | 90,70 % |
+| BFCL V4 AST | 83,67 % |
+| Industrial PLC/CNC | 96,67 % |
+
+No se han publicado resultados de benchmarks específicos de la variante húngara v3.2 en la información disponible.
 
 ## Requisitos de hardware
 
-- GGUF APEX-Medium: segun el autor, cabe en una GPU o Mac con 16 GB de memoria.
-- NVFP4-W4ATTN-AWQ Hybrid (20,3 GB): pensado para Blackwell RTX 5090 nativo; segun el autor, 1x GPU de 24-32 GB o 2x RTX 5090 con TP=2.
-- AWQ W4A16: universal para vLLM, orientado a 1x GPU de 24-32 GB.
-- Los benchmarks del core se midieron en 2x RTX 5090 con TP=2 y CUDAGraphs habilitados.
-- Opciones de despliegue previstas: vLLM (AWQ y NVFP4), llama.cpp y Ollama (GGUF con mmproj-f16 y mtp).
+- Pesos BF16 completos: aproximadamente 67,5 GB, requieren GPU con 80 GB (A100, H100) o múltiples GPUs.
+- NVFP4: aproximadamente 20,9 GiB, cabe en una GPU única de 24 GB (serie RTX 4090, RTX 5090 o Blackwell).
+- W4A16-AWQ: aproximadamente 19,5 GiB, cabe en una GPU única de 24 GB.
+- GGUF APEX-Trio: variantes APEX-Small, APEX-Medium y APEX-Good con mmproj, preparadas para GPU de 16 GB.
+- Opciones de despliegue: transformers (librería nativa), vLLM (variante AWQ), llama.cpp/Ollama (GGUF), y variante NVFP4 para GPUs Blackwell.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo se declara compatible con la familia qwen3_5_moe y comparte espacio con versiones anteriores del propio autor (v2.6, v3.1) y sus variantes GGUF, pero no se han publicado comparativas directas con alternativas de terceros.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Kataguru-Sceptic-35B-A3B-Hungarian-v3.2 | 35B (3B activos) | 262K | Apache 2.0 | Pre-release (pesos no subidos) |
-| Kataguru-Sceptic-35B-A3B-v3.1 | 35B (3B activos) | no disponible | Apache 2.0 | Disponible (modelo base) |
-| Kataguru-Sceptic-35B-A3B-v2.6 | 35B (3B activos) | no disponible | Apache 2.0 | Disponible en GGUF |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| Kataguru-Sceptic-35B-A3B-Hungarian-v3.2 | 35,95B | 3B | no disponible | Apache 2.0 | MoE 256 expertos, multimodal, foco industrial |
+| Kataguru-Sceptic-35B-A3B-v3.1 | no disponible | 3B | no disponible | Apache 2.0 | Modelo base, 254 expertos |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables de modelos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Pre-release: los pesos no estan subidos al repositorio; el autor indica una ETA de menos de un mes para la publicacion.
-- Los benchmarks publicados corresponden al core, no al modelo hungaro final; la evaluacion nativa en hungaro esta pendiente.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado; el autor menciona "epistemic honesty" como pilar del core pero no aporta metricas especificas.
-- La fuga de enrutamiento hacia el idioma no objetivo se declara por debajo del 0,50 %, pero no se ha verificado de forma independiente.
-- El modelo esta orientado a hungaro, ingles y finlandes; el rendimiento en otros idiomas no esta documentado.
-- Licencia Apache 2.0 permite uso comercial, pero al tratarse de un pre-release conviene verificar los terminos finales y los pesos antes de integrarlo en produccion.
-- La nomenclatura de arquitectura (qwen3_5_moe) no se detalla en la model card; conviene validar compatibilidad con frameworks antes del despliegue.
+- Sesgos conocidos: no documentados en la información disponible; el modelo se declara "uncensored", lo que puede implicar menor filtrado de contenido sensible.
+- Riesgo de alucinación: no cuantificado; como todo modelo generativo, puede producir código o diagnósticos incorrectos, especialmente en dominios de seguridad funcional donde los errores tienen consecuencias físicas.
+- Limitaciones de contexto: la longitud de contexto no se especifica en la información disponible.
+- Limitaciones de idioma: solo se declaran inglés, húngaro y finés; el rendimiento en otros idiomas no está garantizado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y los expertos congelados pueden estar sujetos a las condiciones de su licencia original, que no se detalla.
+- Caveat para producción: los benchmarks reportados corresponden al modelo base v3.1, no a la variante húngara v3.2; conviene validar el rendimiento real en húngaro antes de desplegar.
+- El modelo no debe usarse como sustituto de la verificación humana en código de seguridad funcional (SIL/PLe).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Hungarian-v3.2
+- Modelo en Hugging Face: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Hungarian-v3.2
 - Modelo base: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-v3.1
-- Version GGUF del base: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-v3.1-GGUF
-- Version anterior GGUF v2.6: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-v2.6-GGUF/tree/main
+- Variante NVFP4: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Hungarian-v3.2-NVFP4
+- Variante W4A16-AWQ: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Hungarian-v3.2-W4A16-AWQ
+- Variante GGUF: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Hungarian-v3.2-GGUF
+- Ejemplos de uso: https://huggingface.co/spaces/kataguru/Kataguru-Sceptic-35B-Usage-Examples
+- Guía de IA soberana: https://huggingface.co/spaces/kataguru/Kataguru-Sovereign-AI-Guide

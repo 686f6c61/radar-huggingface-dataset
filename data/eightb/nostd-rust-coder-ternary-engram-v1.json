@@ -67,20 +67,20 @@
     {
       "task": null,
       "dataset": null,
-      "metric": "Held-out Rust Validation Cross-Entropy",
-      "value": 1.9184
+      "metric": "Held-out Mega-Rust Validation Cross-Entropy (v2)",
+      "value": 2.1151
     },
     {
       "task": null,
       "dataset": null,
-      "metric": "Linger-and-Lose Canary Exact Recall",
-      "value": 0.0625
+      "metric": "Linger-and-Lose Canary Exact Recall (v2)",
+      "value": 0.375
     },
     {
       "task": null,
       "dataset": null,
       "metric": "BITCOS Effective Bits-Per-Weight",
-      "value": 1.55604
+      "value": 1.54974
     }
   ],
   "sources": []

@@ -2,84 +2,94 @@
 
 ## Resumen
 
-DeepSeek V4 Flash 0731 Vision (NVFP4) es un checkpoint de desarrollo publicado por WebBrain que añade capacidades de visión al modelo de texto DeepSeek V4 Flash 0731. Conecta el backbone de razonamiento y agente de DeepSeek con el encoder de visión MoonViT extraído de Kimi-K2.6, mediante un proyector PatchMerger entrenado por WebBrain. El objetivo es dotar a los agentes de navegador de comprensión del estado visual de la web: capturas de pantalla, gráficos, dashboards y la posición y apariencia de los controles.
+DeepSeek V4 Flash 0731 Vision NVFP4 es un checkpoint multimodal desarrollado por WebBrain que añade capacidad de visión al modelo de lenguaje DeepSeek V4 Flash 0731. La propuesta conecta el backbone de razonamiento y agentes de DeepSeek con el codificador visual MoonViT-3d extraído de Kimi-K2.6, mediante un proyector PatchMerger entrenado por WebBrain. El resultado es un modelo image-text-to-text que mantiene congelados tanto el backbone de texto como la torre de visión, entrenando únicamente el proyector de 40,1 millones de parámetros que une ambos mundos.
 
-El modelo tiene 304.637.403.566 parámetros (304,6 mil millones) y se distribuye en formato safetensors con precisión mixta: los pesos de los expertos enrutados están en NVFP4, mientras que atención, expertos compartidos, cabeza y MTP conservan los formatos fuente (FP8 y otros) del checkpoint original 0731. No es un checkpoint todo-NVFP4. La integración de visión es experimental y requiere un paquete de modelo/procesador externo y una revisión específica de SGLang con un parche de fuente. El repositorio pesa 176,5 GB y contiene 48 shards de texto sin cambios más los componentes de visión añadidos.
+El checkpoint parte de la conversión NVFP4 de MJPansa, que preserva el modelo original de DeepSeek con precisión mixta: los pesos de los expertos enrutados están en NVFP4, mientras que atención, expertos compartidos, cabeza y rutas MTP conservan los formatos de origen descritos en `config.json` y `hf_quant_config.json`. El paquete completo ocupa 176,5 GB y contiene 304.637.403.566 parámetros totales según los safetensors publicados.
 
-## Especificaciones tecnicas
+La relevancia de este checkpoint es doble: por un lado demuestra una técnica de acoplamiento visión-lenguaje de bajo coste (solo se entrena el proyector, no el backbone), y por otro está optimizado para hardware Blackwell con SGLang como motor de servicio. El autor advierte que no es una arquitectura multimodal estándar de Transformers ni de SGLang, y que requiere un parche de código fuente y un modelo/procesador externos para funcionar. La integración se considera experimental.
+
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con encoder de visión MoonViT-3d y proyector PatchMerger (integracion no estandar) |
-| Parametros totales | 304.637.403.566 (304,6 B) |
+| Arquitectura | Transformer multimodal con backbone DeepSeek V4 Flash (MoE, según nomenclatura de expertos enrutados) y torre de visión MoonViT-3d; proyector PatchMerger |
+| Parametros totales | 304.637.403.566 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el modelo base DeepSeek V4 Flash 0731 declara 1M de contexto segun fuentes externas, no confirmado para este checkpoint) |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados), FP8 y formatos fuente en atencion, expertos compartidos, cabeza y MTP |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NVFP4 para expertos enrutados; FP8 y otros formatos de origen para atención, expertos compartidos, cabeza y MTP (precisión mixta); torre de visión y proyector en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | other |
-| Formato de pesos | safetensors (48 shards de texto + vision_tower.safetensors + mm_projector.safetensors) |
+| Formato de pesos | safetensors (48 shards de texto + `vision_tower.safetensors` + `mm_projector.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint combina tres componentes de distinta procedencia. El backbone de texto es una copia exacta de la conversion NVFP4 de MJPansa sobre DeepSeek V4 Flash 0731, que es un modelo MoE con mecanismos DSpark y MTP (multi-token prediction). La torre de vision es MoonViT-3d, extraida de Kimi-K2.6, con 329 tensores BF16 y congelada. El proyector PatchMerger de WebBrain, con 40.119.040 parametros en 6 tensores BF16, fue entrenado con el backbone y la torre congelados. Su operacion es: LayerNorm -> fusion de parches 2x2 -> Linear(4608, 4608) -> GELU -> Linear(4608, 4096).
+El modelo combina tres piezas. El backbone de texto es DeepSeek V4 Flash 0731, que conserva los tensores DSpark/MTP del checkpoint original de DeepSeek. La torre de visión es MoonViT-3d, extraída de Kimi-K2.6 en 329 tensores BF16 y mantenida congelada. El puente entre ambos es un proyector PatchMerger entrenado por WebBrain con 6 tensores BF16 y 40.119.040 parámetros, que ejecuta la secuencia LayerNorm, fusión de parches 2x2, Linear(4608, 4608), GELU y Linear(4608, 4096). Durante el entrenamiento del proyector, tanto el backbone de texto como la torre de visión permanecieron congelados.
 
-Los IDs de routing de los tokens de texto se preservan intactos. Las posiciones de imagen reciben IDs de routing deterministas de una paleta de 64 IDs incluida en el repositorio. La integracion soporta un unico marcador literal `<image>` y como maximo 512 tokens de imagen fusionados. No es una arquitectura multimodal estandar de Transformers ni de SGLang; requiere el paquete externo de modelo/procesador y la revision de SGLang fijada en la documentacion de despliegue. El estado de validacion indica que aun no se ha vuelto a ejecutar una prueba completa de carga/arranque en GPU y de generacion de imagenes para este checkpoint ensamblado.
+La integración preserva los identificadores de enrutamiento de los tokens de texto; las posiciones de imagen reciben identificadores deterministas de una paleta de 64 IDs incluida en el repositorio. El modelo admite un único marcador literal `<image>` y un máximo de 512 tokens de imagen fusionados. El checkpoint de texto es de precisión mixta: los pesos de expertos enrutados están en NVFP4 y el resto de rutas conserva los formatos de origen, por lo que no se trata de un checkpoint íntegramente NVFP4. El paquete incluye un recibo de conversión (`conversion-receipt.json`) y un manifiesto del adaptador de visión (`VISION_ADAPTER_MANIFEST.json`) con hashes SHA-256 verificables.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: hereda las capacidades del modelo base DeepSeek V4 Flash 0731, incluyendo razonamiento multi-paso y comportamiento agente.
-- Comprension de imagenes: procesa capturas de pantalla, graficos, dashboards y editores enriquecidos a traves del encoder MoonViT y el proyector PatchMerger.
-- Soporte de tool calling y function calling: disponible a traves del backbone de texto, aunque no se detalla en la documentacion del checkpoint.
-- Capacidades de agente: el modelo base esta disenado para tareas de agente, y la vision se anade para que el agente pueda interpretar el estado visual de la web.
-- Capacidades multilingues: no documentadas para este checkpoint; se desconoce si el modelo base las conserva.
-- Modo vision: integracion experimental con un unico marcador `<image>` y hasta 512 tokens de imagen fusionados.
+- Generación de texto y razonamiento heredados del backbone DeepSeek V4 Flash 0731.
+- Comprensión de imágenes: capturas de pantalla, gráficos, paneles de control y editores enriquecidos, orientada a agentes de navegador.
+- Integración de un marcador `<image>` por petición, con hasta 512 tokens de imagen fusionados.
+- Preservación de los identificadores de enrutamiento de tokens de texto y asignación determinista de IDs de enrutamiento a posiciones de imagen.
+- Soporte de los tensores DSpark/MTP del checkpoint original de DeepSeek.
+- Capacidades de tool calling, agentes y razonamiento multi-paso: no confirmadas explícitamente en la información disponible, aunque el backbone de origen está descrito por el autor como orientado a razonamiento y agentes.
+- Capacidades multilingües: no disponible.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Agentes de navegador: el caso principal. Un agente puede recibir capturas de pantalla de una pagina web, interpretar la posicion y apariencia de los controles, y decidir la siguiente accion sin depender solo del texto extraido.
-- Analisis de dashboards y graficos: el modelo puede leer paneles de control con graficos y tablas visuales, extrayendo tendencias o valores relevantes para tareas de monitorizacion.
-- Asistencia en editores enriquecidos: comprender el estado visual de editores WYSIWYG, como la posicion del cursor, el formato aplicado o los elementos insertados, para automatizar tareas de maquetacion.
-- Verificacion visual de interfaces: comparar una captura de pantalla con un estado esperado para detectar errores de renderizado o cambios no deseados en una aplicacion web.
-- Automatizacion de pruebas de interfaz: generar descripciones de lo que se ve en pantalla y usarlas como entrada para pipelines de testing visual.
-- Extraccion de informacion de imagenes tecnicas: diagramas de arquitectura, esquemas o capturas de terminales, donde el texto extraido por OCR no es suficiente.
+- Agentes de navegador que interpretan el estado visual de la web: el modelo puede procesar capturas de pantalla para localizar controles, leer paneles de control y entender editores enriquecidos, que es precisamente el escenario para el que WebBrain lo construyó.
+- Automatización de tareas sobre gráficos y dashboards: al recibir una imagen de un panel, el modelo puede describir tendencias y responder preguntas sobre los datos representados, combinando la percepción visual con el razonamiento del backbone.
+- Extracción de información de documentos escaneados o PDFs renderizados como imagen: el marcador `<image>` permite adjuntar una página y formular preguntas sobre su contenido, con el límite de 512 tokens de imagen fusionados.
+- Asistencia en edición de contenido visual: el modelo puede razonar sobre la disposición y apariencia de elementos en una captura para guiar acciones posteriores de un agente.
+- Evaluación comparativa de modelos abiertos en tareas visión-lenguaje: el checkpoint sirve como referencia para medir el coste y la calidad de añadir visión a un backbone de texto congelado mediante un proyector entrenado.
+- Investigación sobre acoplamiento de encoders visuales y backbones MoE: la combinación MoonViT + PatchMerger + DeepSeek V4 Flash es un caso reproducible de entrenamiento de solo proyector con backbone congelado, útil para estudiar transferencia entre modalidades.
+- Despliegue en hardware Blackwell con SGLang: entornos que ya operan infraestructura Blackwell pueden servir el modelo con el parche de código y el modelo/procesador externos incluidos en el repositorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni evaluaciones de vision-language. El estado de validacion indica que las pruebas de paridad de texto y generacion de imagenes en hardware Blackwell aun no se han ejecutado para este checkpoint ensamblado.
+No se han publicado resultados de benchmarks en la información disponible. El autor menciona un benchmark propio de frontera entre modelos abiertos americanos y chinos en el que DeepSeek V4 Flash destacó por su relación calidad-coste, pero no se proporcionan cifras en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 111,3 GB segun la entrada de LLM Explorer (dato externo, no confirmado por WebBrain).
-- GPU recomendadas: hardware Blackwell (serie B200 o similar) por la cuantizacion NVFP4 y FP8; no se mencionan GPUs concretas en la documentacion.
-- No cabe en GPUs de consumo: con 304,6 B de parametros y 176,5 GB de repositorio, se requiere hardware profesional o de centro de datos.
-- Opciones de despliegue: SGLang con una revision especifica y un parche de fuente externo; no es compatible con vLLM, Ollama ni llama.cpp sin modificaciones.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible con precisión; el repositorio ocupa 176,5 GB y los pesos de texto suman más de 300.000 millones de parámetros en precisión mixta, por lo que se requiere hardware de centro de datos.
+- GPU recomendadas: hardware Blackwell, según la model card (tags `blackwell` y `nvfp4`); no se detallan modelos concretos.
+- ¿Cabe en GPU de consumo? No disponible; por el tamaño del checkpoint y el requisito de NVFP4/Blackwell, no es esperable que quepa en GPU de consumo convencionales.
+- Opciones de despliegue: SGLang con modelo y procesador externos y parche de código fuente; no es compatible con Transformers estándar ni con SGLang estándar según el autor.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Visión | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4-Flash-0731-Vision-NVFP4 (WebBrain) | 304,6 B | no disponible | Si (MoonViT) | other | Hugging Face |
-| DeepSeek-V4-Flash-0731 (DeepSeek) | 304,6 B (aprox.) | 1M (segun DeepWiki) | No | other | Hugging Face |
-| Kimi-K2.6 (Moonshot AI) | no disponible | no disponible | Si (MoonViT) | other | Hugging Face |
-
-La comparativa se basa en los modelos base citados en la model card. DeepSeek V4 Flash 0731 es el origen del backbone de texto, y Kimi-K2.6 aporta la torre de vision. Este checkpoint es el unico de los tres que combina ambos, pero su integracion es experimental y no ha sido validada completamente.
+| DeepSeek V4 Flash 0731 Vision NVFP4 (este) | 304.637.403.566 | no disponible | Sí (MoonViT-3d + PatchMerger) | other | Hugging Face, 218 descargas, 33 likes |
+| DeepSeek V4 Flash 0731 (original) | no disponible | no disponible | No (solo texto) | no disponible | Hugging Face (deepseek-ai) |
+| MJPansa DeepSeek V4 Flash 0731 NVFP4 | no disponible | no disponible | No | no disponible | Hugging Face |
+| Kimi-K2.6 | no disponible | no disponible | Sí (MoonViT-3d de origen) | no disponible | Hugging Face (moonshotai) |
 
 ## Limitaciones y advertencias
 
-- Checkpoint de desarrollo: no es una version estable ni recomendada para produccion sin validacion previa.
-- Validacion incompleta: no se ha ejecutado una prueba completa de carga en GPU y generacion de imagenes para el checkpoint ensamblado.
-- Integracion experimental: requiere un paquete de modelo/procesador externo y un parche de fuente para SGLang; no funciona con Transformers ni SGLang estandar.
-- Limitaciones de vision: soporta un unico marcador `<image>` y como maximo 512 tokens de imagen fusionados; no se garantiza el comportamiento con multiples imagenes.
-- Licencia "other": los terminos exactos no estan especificados; hay que revisar la licencia del modelo base y de los componentes antes de cualquier uso comercial.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fiabilidad; el modelo puede inventar contenido visual o textual, especialmente en tareas de razonamiento complejo.
-- Sesgos y limitaciones de idioma: no documentados; se desconoce el comportamiento en lenguas distintas del ingles o el chino.
+- Integración experimental: no es una arquitectura multimodal estándar de Transformers ni de SGLang; requiere parche de código fuente y modelo/procesador externos.
+- Estado de construcción incompleto: las pruebas de paridad de texto y de generación de imágenes en hardware Blackwell objetivo con la imagen SGLang aún no se han ejecutado según la model card.
+- Soporte limitado de imágenes: un único marcador `<image>` por petición y un máximo de 512 tokens de imagen fusionados.
+- Precisión mixta: solo los expertos enrutados están en NVFP4; otras rutas conservan formatos de origen, lo que complica la reproducibilidad exacta del rendimiento.
+- Licencia "other": no se especifican términos de uso comercial en la información disponible; es necesario consultar el texto de la licencia antes de un despliegue en producción.
+- Idiomas soportados: no disponibles; no se puede garantizar cobertura multilingüe.
+- Riesgo de alucinación: inherente a los modelos de lenguaje; no se documentan evaluaciones específicas de fidelidad visual.
+- Sesgos conocidos: no documentados en la información disponible.
+- Dependencia de hardware Blackwell y SGLang: limita la portabilidad a infraestructuras más convencionales.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/webbrain-one/DeepSeek-V4-Flash-0731-Vision-NVFP4
-- Modelo base de texto: https://huggingface.co/MJPansa/DeepSeek-V4-Flash-0731-NVFP4
-- Modelo base original: https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731
-- Encoder de vision (Kimi-K2.6): https://huggingface.co/moonshotai/Kimi-K2.6
-- Blog de WebBrain sobre la brecha entre modelos abiertos: https://www.webbrain.one/blog/american-chinese-open-model-frontier-gap-benchmark
-- Documentacion de despliegue SGLang: https://huggingface.co/webbrain-one/DeepSeek-V4-Flash-0731-Vision-NVFP4/blob/main/docs/SGLANG_DEPLOYMENT.md
+- Modelo en Hugging Face: https://huggingface.co/webbrain-one/DeepSeek-V4-Flash-0731-Vision-NVFP4
+- Modelo base NVFP4: https://huggingface.co/MJPansa/DeepSeek-V4-Flash-0731-NVFP4
+- Commit del modelo base: https://huggingface.co/MJPansa/DeepSeek-V4-Flash-0731-NVFP4/commit/64d64cd89bc63a66aa46506da89d7821f7491c62
+- Modelo original DeepSeek: https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731
+- Kimi-K2.6 (origen de MoonViT-3d): https://huggingface.co/moonshotai/Kimi-K2.6
+- Commit de Kimi-K2.6: https://huggingface.co/moonshotai/Kimi-K2.6/commit/7eb5002f6aadc958aed6a9177b7ed26bb94011bb
+- WebBrain: https://webbrain.one/
+- Blog del benchmark de frontera: https://www.webbrain.one/blog/american-chinese-open-model-frontier-gap-benchmark
+- Manifiesto del adaptador de visión: https://huggingface.co/webbrain-one/DeepSeek-V4-Flash-0731-Vision-NVFP4/blob/main/VISION_ADAPTER_MANIFEST.json
+- Recibo de conversión: https://huggingface.co/webbrain-one/DeepSeek-V4-Flash-0731-Vision-NVFP4/blob/main/conversion-receipt.json

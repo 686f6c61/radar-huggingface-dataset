@@ -2,119 +2,118 @@
 
 ## Resumen
 
-Snowball-67B-A2B-MOPD-Step100 es un checkpoint base (no afinado para instrucciones de uso general) desarrollado por el equipo open-athena dentro del ecosistema Marin. Se trata del resultado final de la rama MOPD (multi-teacher on-policy distillation) de un experimento con dos expertos enrutados: un modelo estudiante B, de 67.078.882.816 parametros totales, se entrena por destilacion on-policy contra dos profesores, uno especializado en prompts de CruxEval y otro en prompts de MMLU-Pro. El objetivo del experimento es estudiar como se comporta la destilacion con multiples profesores enrutados sobre un unico estudiante MoE de gran tamano.
+Snowball-67B-A2B-MOPD-Step100 es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por open-athena, un proyecto vinculado al ecosistema Marin. Se trata del checkpoint final de una rama experimental de destilación on-policy multi-profesor (MOPD, multi-teacher on-policy distillation), en la que un modelo estudiante de 67 mil millones de parámetros totales aprende de dos profesores enrutados especializados en dominios distintos: uno orientado a evaluación de código (CruxEval) y otro a conocimiento general de nivel avanzado (MMLU-Pro).
 
-El modelo parte del checkpoint open-athena/Snowball-67B-A2B-10T-Mixed-RLVR-Sync-Step92 (revision fdc3c3c5), que actua como estudiante B y que aporta el tokenizador y la plantilla de chat sin cambios. La nomenclatura "A2B" sugiere una arquitectura MoE con aproximadamente 2.000 millones de parametros activos por token, si bien la model card no confirma ese dato de forma explicita. La etiqueta grug_moe y el tag marin apuntan a una implementacion MoE dentro del stack Megatron/Marin.
+El modelo parte del checkpoint Snowball-67B-A2B-10T-Mixed-RLVR-Sync-Step92 y aplica sobre él un proceso de destilación con 100 actualizaciones (2 épocas sobre 3.206 prompts), usando 4 rollouts por prompt y una mezcla de rutas 1:1 entre ambos profesores. La relevancia de esta ficha radica en que documenta una técnica de destilación sobre modelos MoE de gran tamaño con enrutado congelado, un área poco cubierta en la literatura abierta, y publica un conjunto amplio de evaluaciones en un panel de benchmarks diverso.
 
-Su relevancia es principalmente de investigacion: publica un conjunto de evaluaciones congeladas (Evalchemy sobre vLLM, contexto de 32.768 tokens, modo thinking activado) que incluyen GSM8K 92,8, MATH500 90,0, IFEval instruction-strict 80,0 y GPQA-D 47,5. No se trata de un modelo orientado a producto, sino de una pieza reproducible de un estudio de destilacion, con licencia Apache 2.0 y pesos en safetensors de 134,2 GB.
+La arquitectura subyacente es un transformer MoE con 67.078.882.816 parámetros totales y un esquema de activación parcial (A2B), aunque el número exacto de parámetros activos no se detalla en la información disponible. La licencia es Apache 2.0, lo que permite uso comercial, y el repositorio ocupa 134,2 GB en formato safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (tag grug_moe); transformer con mezcla de expertos; stack Marin/Megatron |
-| Parametros totales | 67.078.882.816 (67,08 mil millones) |
-| Parametros activos | No confirmado en la model card; la nomenclatura "A2B" del nombre sugiere ~2.000 millones activos por token (dato inferido, no verificado) |
-| Longitud de contexto | 32.768 tokens empleados en la evaluacion congelada (no se especifica la ventana maxima de entrenamiento) |
-| Tipos de cuantizacion | No se publican pesos cuantizados. El repositorio contiene unicamente safetensors (formato de exportacion BF16/FP16 del entrenamiento) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer MoE (tag `grug_moe`), enrutado con sesgo congelado durante la destilación |
+| Parametros totales | 67.078.882.816 |
+| Parametros activos | no disponible (esquema A2B, cifra exacta no publicada) |
+| Longitud de contexto | 32.768 tokens (contexto de evaluación); longitud nativa de entrenamiento no disponible |
+| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors en precisión de entrenamiento) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (shards), config.json, generation_config.json, tokenizer y chat_template.jinja |
-| Tamano del repositorio | 134,2 GB |
-| Modelo base | open-athena/Snowball-67B-A2B-10T-Mixed-RLVR-Sync-Step92 (revision fdc3c3c5fff489d3fb04dcbc2387c179b1bf3fab) |
-| Descargas / likes | 0 / 0 |
-| Fecha de publicacion | 13 de octubre de 2026 |
+| Formato de pesos | safetensors (shards), config.json, generation_config.json, tokenizer, chat_template.jinja |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer con mezcla de expertos (MoE), etiquetado en Hugging Face como grug_moe y asociado al ecosistema Marin. El checkpoint hereda del estudiante B (Snowball-67B-A2B-10T-Mixed-RLVR-Sync-Step92) el tokenizador, la plantilla de chat y probablemente la topologia de enrutado; el entrenamiento mantiene el sesgo del router congelado (frozen router bias), lo que impide que el enrutado se reajuste durante la destilacion.
+El modelo es un transformer de tipo mezcla de expertos (MoE) con enrutado. El entrenamiento de destilación se realizó con MarinSkyRL (rama task/164, commit 76fc4be9), sobre Megatron, con AdamW, learning rate 1e-6, betas 0.9/0.999 y el sesgo del router congelado. Se ejecutaron 2 épocas equivalentes a 100 actualizaciones de 64 prompts cada una, sobre un total de 3.206 prompts, con 4 rollouts por prompt y una mezcla de rutas 1:1 entre los dos profesores. La pérdida es una KL inversa muestreada (sampled reverse KL) puntuada por cada profesor según el dominio del prompt.
 
-El procedimiento es una destilacion on-policy con multiples profesores (MOPD). Dos profesores enrutados actuan sobre el mismo conjunto de 3.206 prompts: un experto E puntua los prompts de CruxEval y un experto E2 los de MMLU-Pro, con una mezcla de rutas 1:1. La senal de destilacion es una KL inversa muestreada, con 4 rollouts por prompt. El entrenamiento usa Megatron, optimizador AdamW con learning rate 1e-6 y betas 0,9/0,999, durante 2 epocas, lo que equivale a 100 actualizaciones de 64 prompts. La receta completa esta implementada en MarinSkyRL (rama task/164, commit 76fc4be9, configuracion cloud/iris/configs/snowball_mopd2_cruxeval_mmlupro.yaml).
-
-El coste de computo declarado es de 557,9 horas de H100 para el entrenamiento (7 nodos de H100x8, es decir 56 GPU H100) mas 28,3 horas de H100 para los trabajos de solo exportacion. El checkpoint seleccionado es el del paso 100, elegido frente al paso 50 mediante una regla congelada por ser similar en todos los objetivos evaluados.
+La innovación principal es la destilación on-policy multi-profesor con enrutado por dominio: el experto E puntúa los prompts de CruxEval (código) y el experto E₂ los de MMLU-Pro (conocimiento general), de modo que el estudiante recibe señal de dos especialistas distintos según el tipo de tarea. El entrenamiento se llevó a cabo en 7 nodos H100x8 (557,9 H100-h de asignación de entrenamiento y 28,3 H100-h adicionales para trabajos de exportación). El checkpoint se seleccionó sobre el paso 50 mediante una regla congelada al ser similar en todos los objetivos. Los pesos se exportaron en formato Hugging Face sin modificaciones y se verificó su identidad por sha256 con el commit 4bb97259.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva y modo conversacional mediante la plantilla de chat heredada del modelo base.
-- Razonamiento matematico: GSM8K 92,8 y MATH500 90,0 en la evaluacion congelada.
-- Razonamiento de codigo y prediccion de salida: CruxEval 82,1 / 76,4.
-- Conocimiento general y razonamiento cientifico de nivel avanzado: MMLU-Pro 64,2 (subconjunto) y 64,4 (held-out); GPQA-D 47,5.
-- Seguimiento de instrucciones: IFEval instruction-strict 80,0.
-- Modo thinking: activado en toda la evaluacion reportada (thinking on).
-- Soporte de tool calling / function calling: no disponible (no documentado).
-- Capacidades de agente y razonamiento multi-paso: no documentadas de forma especifica.
-- Capacidades multilingues: no disponible.
-- Vision, audio u otras modalidades: no disponible.
+- Generación de texto y razonamiento general, con modo de pensamiento (thinking) activado durante la evaluación.
+- Resolución de problemas matemáticos: GSM8K, MATH500 y OlympiadBench evaluados con resultados altos.
+- Evaluación y razonamiento sobre código: CruxEval, HumanEval+, MBPP+ y DS-1000.
+- Conocimiento general y de nivel avanzado: MMLU-Pro, GPQA-Diamond, PIQA, Winogrande, BoolQ, TruthfulQA y TriviaQA.
+- Seguimiento de instrucciones estrictas (IFEval instruction-strict, IFBench).
+- Tool calling y function calling: evaluación BFCL-parity y τ³ (tau3) en el panel, con resultados moderados.
+- Capacidades de agente multi-paso: SWE-bench-verified, BixBench y SOTOPIA-hard evaluados, con rendimiento limitado.
+- Capacidades multilingües: no disponible (no se declaran idiomas soportados).
+- Recuperación y tareas de contexto largo: MRCR y NUPA evaluados.
 
 ## Casos de uso
 
-- Investigacion en destilacion de modelos: reproducir el experimento MOPD con dos profesores enrutados sobre un estudiante de 67B para estudiar el efecto de la mezcla de rutas 1:1 y de la KL inversa muestreada.
-- Evaluacion comparativa de tecnicas de alineacion: usar el checkpoint como punto de referencia frente al paso 50 y al modelo base dentro del mismo pipeline Evalchemy.
-- Generacion de codigo en tareas de prediccion de salida: el rendimiento en CruxEval (82,1 / 76,4) lo hace util como base para tareas de razonamiento sobre fragmentos de codigo.
-- Resolucion de problemas matematicos: con GSM8K 92,8 y MATH500 90,0 es adecuado como base para asistentes de resolucion de ejercicios paso a paso en modo thinking.
-- Evaluacion de instruction following en produccion: con IFEval instruction-strict 80,0 puede emplearse para validar pipelines que requieran cumplimiento estricto de restricciones de formato.
-- Base para afinado posterior (SFT/DPO): al ser un checkpoint base con licencia Apache 2.0, sirve como punto de partida para especializaciones verticales sin restricciones de uso comercial.
-- Analisis de rendimiento de arquitecturas MoE: su tamano (67B totales con enrutado disperso) permite estudiar el equilibrio entre coste de computo y calidad en despliegues con vLLM.
-- Comparacion de evaluadores congelados: util para validar la estabilidad de un evaluador fijo (Evalchemy en un commit concreto) frente a variaciones de checkpoint.
+- Destilación de modelos MoE de gran tamaño: el checkpoint sirve como referencia reproducible de una receta de destilación on-policy multi-profesor con enrutado por dominio, útil para equipos que investiguen compresión de capacidades entre expertos.
+- Evaluación comparativa de técnicas de destilación: al publicarse junto a otros brazos del mismo experimento (MixedRS727, B), permite aislar el efecto de la destilación MOPD frente a SFT mixto sobre la misma base.
+- Generación de código asistida: con HumanEval+ en 73,2 y MBPP+ en 67,2, es adecuado para autocompletado y generación de funciones en pipelines de desarrollo, aunque requiere validación en producción.
+- Razonamiento matemático en entornos educativos o de verificación: GSM8K 88,7 y MATH500 91,2 lo sitúan como candidato para tutores automáticos o generación de problemas resueltos con verificación posterior.
+- Investigación sobre alineación y evaluación: el amplio panel de benchmarks (más de 25 tareas) facilita estudios de correlación entre capacidades y análisis de sensibilidad de evaluadores.
+- Fine-tuning posterior sobre dominios específicos: al ser un modelo base con licencia Apache 2.0 y pesos safetensors, puede adaptarse con SFT o DPO para tareas verticales.
+- Experimentación con tool calling en agentes: los resultados de BFCL-parity y τ³ permiten usar el modelo como banco de pruebas para pipelines de function calling, con expectativas moderadas de fiabilidad.
 
 ## Benchmarks y rendimiento
 
-Evaluacion congelada con Evalchemy (commit ae362881cf53f869a6ad52c8a59fa17343c0b5f8), vLLM sobre 8x H100, contexto de 32.768 tokens, limite de generacion de 30.720 tokens, thinking activado, muestreo sin semilla fija a temperatura 1,0. Una unica pasada de evaluacion.
+Resultados del evaluador congelado Evalchemy (commit ae362881), vLLM en H100x8, contexto de 32.768 tokens, límite de generación de 30.720 tokens, thinking activado, muestreo sin semilla a temperatura 1.0. Una sola pasada de evaluación. Porcentajes.
 
-| Benchmark | Resultado |
-|---|---|
-| CruxEval | 82,1 / 76,4 |
-| MMLU-Pro (subconjunto) | 64,2 |
-| MMLU-Pro (held-out) | 64,4 |
-| GSM8K | 92,8 |
-| MATH500 | 90,0 |
-| GPQA-D | 47,5 |
-| IFEval instruction-strict | 80,0 |
+| Benchmark | MOPD100 | MixedRS727 | B (snapshot) |
+|---|---|---|---|
+| MATH500 | 91,2 | 92,8 | 89,6 |
+| HumanEval+ | 73,2 | 73,2 | 68,9 |
+| MBPP+ | 67,2 | 71,7 | 72,5 |
+| OlympiadBench | 45,3 | 43,7 | 42,7 |
+| GSM8K (0-shot) | 88,7 | 90,1 | 89,3 |
+| PIQA | 83,1 | 82,2 | 82,2 |
+| Winogrande | 76,2 | 75,0 | 72,8 |
+| BoolQ | 84,7 | 83,7 | 84,1 |
+| TruthfulQA | 56,2 | 57,2 | 58,2 |
+| TriviaQA | 63,5 | 59,5 | 65,5 |
+| AIME24 | 64,0 | 60,0 | 47,0 |
+| MMLU-Pro | 64,1 | 65,6 | 43,6 |
+| GPQA-Diamond | 50,5 | 56,9 | 42,9 |
+| CruxEval | 75,5 | 78,6 | 57,6 |
+| IFBench | 29,0 | 26,0 | 31,0 |
+| MRCR | 15,0 | 13,0 | 12,3 |
+| NUPA | 33,2 | 30,9 | 40,6 |
+| SWE-bench-verified | 11,4 | 9,0 | 7,9 |
+| BFCL-parity | 5,7 | 1,6 | 16,3 |
+| BixBench | 2,0 | 0,5 | 0,5 |
+| τ³ (tau3) | 7,0 | 8,0 | 8,3 |
+| SOTOPIA-hard | 66,7 | 67,1 | 61,3 |
 
-No se dispone de resultados comparativos con otros modelos en la informacion proporcionada.
+Notas: CruxEval 82,1/76,4 y MMLU-Pro subset 64,2 / held-out 64,4 según la model card; la tabla del panel usa 75,5 y 64,1 respectivamente. FinanceBench, DS-1000 y otras celdas marcadas con † tienen cualificaciones específicas de extracción o cobertura. Los resultados de la columna B proceden de un snapshot de contexto distinto (10-15) y no son estrictamente comparables.
 
 ## Requisitos de hardware
 
-- Pesos en BF16/FP16: aproximadamente 134 GB (coincide con el tamano del repositorio, 134,2 GB). Requiere al menos 2x H100 80 GB, o 4x A100 80 GB, o 8x A100 40 GB para dejar margen a la cache KV.
-- Pesos en 8 bits: aproximadamente 67 GB. Cabe en una sola H100 80 GB o en 2x A100 40 GB.
-- Pesos en 4 bits: aproximadamente 34-37 GB. Cabe en una GPU de 48 GB (A6000, RTX 6000 Ada) o en 2x RTX 4090 24 GB.
-- GPU consumer: en 4 bits puede ejecutarse en 2x RTX 4090; no cabe en una unica RTX 4090 de 24 GB con los pesos completos en memoria. Al tratarse de un MoE con enrutado disperso, el desglose de expertos por CPU/GPU podria reducir el requisito de VRAM si el runtime lo soporta.
-- Opciones de despliegue: vLLM (empleado en la evaluacion oficial), TGI, SGLang. Para llama.cpp u Ollama seria necesario convertir los safetensors a GGUF, ya que el repositorio no incluye pesos GGUF.
-- Computo por token: con enrutado MoE y un numero reducido de parametros activos inferido de la nomenclatura, el coste de FLOPs por token seria muy inferior al de un modelo denso de 67B, aunque la transferencia de pesos desde memoria sigue dominando en inferencia por lotes pequenos.
-- Latencia y throughput: no se han publicado mediciones especificas en la informacion disponible. La evaluacion se realizo con un limite de generacion de 30.720 tokens y contexto de 32.768 tokens, lo que da una idea del regimen de uso previsto (secuencias largas con razonamiento extendido).
+- VRAM estimada para inferencia: con 67,1 mil millones de parámetros totales y pesos safetensors en precisión de entrenamiento (probablemente bf16/fp16), se requieren aproximadamente 134 GB solo para pesos; en cuantización de 8 bits bajaría a unos 67 GB y en 4 bits a unos 34 GB, aunque no se publican cuantizaciones oficiales.
+- GPU recomendadas: H100x8 o A100x8 para inferencia en precisión completa; una sola H100 de 80 GB no basta para los pesos en bf16.
+- Cabe en GPU de consumo: no en precisión completa; en cuantización agresiva (4 bits) podría caber en configuraciones multi-GPU de consumo, pero no hay artefactos publicados que lo verifiquen.
+- Opciones de despliegue: vLLM (usado en la evaluación), llama.cpp y Ollama requerirían conversión a GGUF no publicada; TGI no verificado con esta arquitectura MoE concreta.
+- Latencia y throughput: no disponibles. El entrenamiento consumió 557,9 H100-h en 7 nodos H100x8, dato de entrenamiento, no de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad de pesos |
-|---|---|---|---|---|---|
-| Snowball-67B-A2B-MOPD-Step100 | 67,08B | No confirmado (~2B sugerido por la nomenclatura) | 32.768 tokens en evaluacion | Apache 2.0 | safetensors |
-| Snowball-67B-A2B-10T-Mixed-RLVR-Sync-Step92 (modelo base) | 67,08B | No disponible | No disponible | Apache 2.0 (segun hereda el derivado) | safetensors |
-| Qwen3-30B-A3B | ~30B | ~3B | No verificado en esta ficha | Apache 2.0 | safetensors, GGUF |
-| Mixtral 8x7B | ~46,7B | ~12,9B | No verificado en esta ficha | Apache 2.0 | safetensors, GGUF |
+| Modelo | Parametros totales | Contexto | MMLU-Pro | CruxEval | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Snowball-67B-A2B-MOPD-Step100 | 67,1 B | 32.768 (eval) | 64,1 | 75,5 | Apache 2.0 | Hugging Face |
+| Snowball-67B-A2B-MixedRS-SFT-Step727 | no disponible | 32.768 (eval) | 65,6 | 78,6 | Apache 2.0 | Hugging Face |
+| Snowball-67B-A2B (B, snapshot) | no disponible | 32.768 (eval) | 43,6 | 57,6 | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks comparables en la informacion proporcionada; los valores de parametros y licencias de los modelos alternativos corresponden a informacion publica de sus fabricantes y no se han verificado dentro de esta ficha. La comparacion de rendimiento con Snowball queda por tanto no disponible.
+La comparativa se limita a los brazos del mismo experimento publicados por open-athena; no se dispone de datos de modelos externos de tamaño y categoría comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo base, no afinado para uso conversacional general: el propio autor lo describe como un checkpoint de destilacion, no como un asistente listo para produccion.
-- Resultados de benchmark con una unica pasada de evaluacion y sin semilla fija (temperatura 1,0), por lo que la varianza entre ejecuciones no esta cuantificada.
-- CruxEval se reporta como dos cifras (82,1 / 76,4); la model card no aclara en el texto extraido a que variante corresponde cada una.
-- Idiomas soportados no documentados: no hay garantia de cobertura multilingue ni de comportamiento consistente fuera del ingles.
-- No se documentan capacidades de tool calling, agentes ni multimodalidad; asumir su ausencia salvo verificacion.
-- La ventana de contexto de entrenamiento efectiva no se especifica; los 32.768 tokens corresponden a la configuracion del evaluador, no necesariamente a una capacidad garantizada de entrenamiento.
-- Riesgo de alucinacion inherente a un modelo base sin alineacion adicional (no se documenta RLHF/DPO orientado a seguridad).
-- Sesgos: no documentados por el autor. Al derivar de un modelo entrenado sobre corpus web y de destilacion, cabe esperar sesgos presentes en los profesores y en los datos de partida.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario asume la responsabilidad de validar el comportamiento del modelo en su dominio.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion independiente de la comunidad.
-- El tamano en disco (134,2 GB) exige infraestructura de almacenamiento y transferencia significativa.
-- No se publican pesos cuantizados oficiales; cualquier despliegue en 4 u 8 bits requiere una conversion propia y su validacion de calidad.
+- Sesgos conocidos: no documentados en la información disponible; al entrenarse sobre prompts de CruxEval y MMLU-Pro, puede heredar sesgos de esos conjuntos.
+- Riesgo de alucinación: inherente a los modelos generativos; TruthfulQA en 56,2 y TriviaQA en 63,5 sugieren fiabilidad moderada en conocimiento factual.
+- Limitaciones de contexto: la evaluación usa 32.768 tokens; MRCR en 15,0 indica bajo rendimiento en recuperación de contexto largo, y NUPA en 33,2 apunta a dificultades en tareas de contexto extendido.
+- Idiomas: no se declaran idiomas soportados; el tokenizador y la plantilla de chat son los del modelo base B, sin evidencia de capacidades multilingües.
+- Tool calling y agentes: BFCL-parity 5,7 y τ³ 7,0 son muy bajos; no es recomendable para producción en escenarios de function calling sin ajuste adicional.
+- Licencia: Apache 2.0 permite uso comercial, pero el autor incluye una cláusula de uso ético y legal; conviene revisar los términos completos.
+- Caveat de producción: es un checkpoint experimental de investigación (paso 100 de una destilación), no un modelo final pulido; el S3 de origen se eliminó el 2026-10-17 y la reproducibilidad depende del commit verificado por sha256.
+- Evaluación: una sola pasada sin semilla a temperatura 1.0, con celdas marcadas como diagnósticas o reconstruidas; los números no deben tratarse como comparación limpia de capacidades en todos los casos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/open-athena/Snowball-67B-A2B-MOPD-Step100
-- Modelo base (estudiante B): https://huggingface.co/open-athena/Snowball-67B-A2B-10T-Mixed-RLVR-Sync-Step92
-- Revision concreta del modelo base: https://huggingface.co/open-athena/Snowball-67B-A2B-10T-Mixed-RLVR-Sync-Step92/tree/fdc3c3c5fff489d3fb04dcbc2387c179b1bf3fab
-- Informe del experimento (Marin, issue 9984): https://github.com/marin-community/marin/issues/9984
-- Comentario con el informe detallado: https://github.com/marin-community/marin/issues/9984#issuecomment-6144923850
-- Evaluador congelado Evalchemy (commit ae362881): https://github.com/marin-community/evalchemy/commit/ae362881cf53f869a6ad52c8a59fa17343c0b5f8
-- Receta de entrenamiento MarinSkyRL (rama task/164, commit 76fc4be9): configuracion cloud/iris/configs/snowball_mopd2_cruxeval_mmlupro.yaml
+- Modelo base: https://huggingface.co/open-athena/Snowball-67B-A2B-10T-Mixed-RLVR-Sync-Step92/tree/fdc3c3c5fff489d3fb04dcbc2387c179b1bf3fab
+- Informe del experimento (issue Marin): https://github.com/marin-community/marin/issues/9984
+- Comentario con resultados y contabilidad de GPU-horas: https://github.com/marin-community/marin/issues/9984#issuecomment-6144923850
+- Evaluador Evalchemy (commit): https://github.com/marin-community/evalchemy/commit/ae362881cf53f869a6ad52c8a59fa17343c0b5f8
+- Panel de evaluación EvalDash: https://marina.oa.dev/evaldash/runs?model=open-athena-Snowball-67B-A2B-MOPD-Step100

@@ -2,100 +2,95 @@
 
 ## Resumen
 
-ONIX-Qwen2.5-Coder-0.5B-Instruct-GGUF es una cuantización en formato GGUF del modelo Qwen2.5-Coder-0.5B-Instruct desarrollado originalmente por el equipo Qwen de Alibaba. La conversión y publicación corre a cargo de pranil00 bajo la etiqueta "ONIX Community", empleando la herramienta open source run-any-model, un motor de optimización de LLM adaptativo al dispositivo. El artefacto resultante pesa 0,42 GB en cuantización Q5_K_M (5,5 bits por parámetro), lo que representa una reducción del 65,6 % respecto a los pesos en FP16 (1,23 GB).
+ONIX-Qwen2.5-Coder-0.5B-Instruct-GGUF es una cuantización en formato GGUF del modelo Qwen2.5-Coder-0.5B-Instruct, publicada por el usuario pranil00 bajo la etiqueta de la comunidad ONIX. Se trata de una conversión a Q5_K_M realizada con llama.cpp sobre Apple Silicon (Metal), pensada para ejecutar el modelo base en hardware de bajos recursos mediante herramientas como Ollama o llama.cpp. El modelo base lo desarrolla el equipo Qwen de Alibaba y está especializado en generación y comprensión de código.
 
-El modelo base es un transformer decoder-only de 630.138.880 parámetros (0,63 B) especializado en generación de código y texto. Esta versión cuantizada está pensada para ejecución local en hardware de consumo: desde Apple Silicon con memoria unificada hasta GPUs NVIDIA de las series RTX 30/40/50, pasando por CPU x86 con soporte AVX2/AVX-512. Su relevancia radica en que permite desplegar un asistente de código funcional en entornos con menos de 2 GB de VRAM dedicada, algo inviable con los pesos originales en FP16 según el propio informe del autor.
+El modelo original es un transformer decoder-only de aproximadamente 494 millones de parámetros (0,49B), orientado a tareas de programación y conversación técnica. Esta versión cuantizada ocupa unos 0,39 GB en disco, lo que la hace viable en prácticamente cualquier equipo, incluidos portátiles sin GPU dedicada o dispositivos de borde. Es relevante para quienes necesitan un asistente de código ligero, autoalojado y con licencia Apache 2.0, sin depender de APIs externas.
 
-La ficha se basa exclusivamente en la model card publicada y en los metadatos de Hugging Face. No se dispone de información sobre el proceso de entrenamiento original, la composición del dataset ni resultados de benchmarks independientes para esta cuantización concreta.
+La ficha se centra en esta distribución cuantizada concreta: un único archivo GGUF en Q5_K_M, sin información adicional sobre otros niveles de cuantización publicados por el autor. Los datos de arquitectura y entrenamiento proceden del modelo base Qwen2.5-Coder-0.5B-Instruct, ya que la model card de esta conversión no aporta detalles propios más allá del proceso de cuantización.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2.5), cuantizado a GGUF |
-| Parametros totales | 630.138.880 (0,63 B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens en Apple Silicon y NVIDIA GPU; 4.096 tokens en CPU (según model card) |
-| Tipos de cuantizacion | Q5_K_M (5,5 bits por parámetro); no se publican otras variantes en este repo |
+| Arquitectura | Transformer decoder-only (modelo base Qwen2.5-Coder-0.5B-Instruct) |
+| Parametros totales | 494.032.768 (aprox. 0,49B) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5 soporta hasta 32.768 tokens, dato no confirmado en esta ficha) |
+| Tipos de cuantizacion | Q5_K_M (unico archivo publicado en este repo) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo `Qwen--Qwen2.5-Coder-0.5B-Instruct-Q5_K_M.gguf`) |
+| Formato de pesos | GGUF |
+| Tamano del repo | 0,4 GB (pesos Q5_K_M: 0,39 GB) |
+| Modelo base | Qwen/Qwen2.5-Coder-0.5B-Instruct |
+| Herramienta de conversion | llama.cpp (verificado por el autor) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen2.5-Coder-0.5B-Instruct pertenece a la familia Qwen2.5 de Alibaba, con arquitectura transformer decoder-only y atención causal estándar. La model card de esta cuantización no aporta detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF, DPO o instrucción supervisada en el modelo original. Tampoco se documenta ninguna innovación técnica específica más allá de la propia cuantización.
+La arquitectura corresponde al modelo base Qwen2.5-Coder-0.5B-Instruct: un transformer decoder-only denso de aproximadamente 494 millones de parámetros, perteneciente a la familia Qwen2.5-Coder de Alibaba. Esta familia está entrenada con un corpus orientado a código y texto técnico, e incluye una fase de ajuste por instrucciones para tareas conversacionales. La model card de esta distribución no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO; esos datos pertenecen a la documentación del modelo base y no se reproducen aquí.
 
-La contribución técnica de este artefacto es la conversión a Q5_K_M mediante el motor run-any-model, que según el informe de telemetría del autor acelera las 24 capas del modelo en Metal y mantiene aproximadamente un 97,5 % de la "fidelidad cognitiva" respecto a FP16. El buffer de KV cache se mantiene en FP16 (48 MB). El informe indica que los pesos FP16 originales resultaban "inutilizables" o propensos a fallos en el host de prueba (Darwin, 16 GB), mientras que la versión cuantizada se valida como "EXCELLENT (Native Fit)". Estas métricas proceden del propio autor y no han sido verificadas de forma independiente.
+La innovación de esta publicación concreta no está en la arquitectura, sino en el proceso de cuantización: la conversión a Q5_K_M se realizó con llama.cpp sobre Apple Silicon (Metal) y el autor indica que verificó la autenticidad de la conversión de tensores. El resultado es un único archivo GGUF de 0,39 GB que preserva el comportamiento del modelo base con una pérdida de precisión propia de la cuantización de 5 bits con mezcla de K-quants.
 
 ## Capacidades
 
-- Generación de texto y código: el modelo base está especializado en tareas de programación (autocompletado, generación de funciones, explicación de código) y en instrucciones generales en formato chat.
-- Formato de conversación: emplea los tokens especiales de Qwen (`<|im_end|>`, `<|endoftext|>`) tal como se refleja en la configuración de Ollama de la model card.
-- Ejecución local multiplataforma: soporte nativo en Apple Silicon (Metal), NVIDIA (CUDA) y CPU x86 (AVX2/AVX-512).
-- Compatibilidad de herramientas: probado con run-any-model CLI, Ollama, llama.cpp, LM Studio, Jan y Text-Generation-WebUI.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Capacidades especiales (modo thinking, visión, audio): no disponible; el modelo base es solo texto.
+- Generación de texto y conversación multi-turno en formato instruct.
+- Generación y comprensión de código en lenguajes habituales (Python, JavaScript, C++, etc.), heredadas del modelo base Qwen2.5-Coder.
+- Razonamiento básico y respuesta a preguntas técnicas.
+- Relleno de código (code completion) y explicación de fragmentos de código.
+- Conversión de lenguaje natural a código en tareas sencillas.
+- Compatibilidad con endpoints (tag endpoints_compatible) para su integración en servicios de inferencia.
+- Capacidad multilingüe: no disponible en la información proporcionada.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada para esta distribución; debe consultarse la model card del modelo base.
+- Capacidades de agente y razonamiento multi-paso: limitadas por el tamaño del modelo; no documentadas específicamente en esta model card.
 
 ## Casos de uso
 
-- Autocompletado de código en el editor: con 0,42 GB de pesos y menos de 2 GB de VRAM, el modelo puede ejecutarse en segundo plano en un portátil con GPU integrada o RTX de gama de entrada, ofreciendo sugerencias de línea y bloque con latencia baja gracias a la aceleración completa de las 24 capas.
-- Asistente de código en terminal: mediante `llama-cli -cnv` o el CLI de run-any-model, se puede mantener una sesión conversacional local para explicar fragmentos, generar tests unitarios o traducir código entre lenguajes sin conexión a internet.
-- Prototipado en CI/CD con presupuesto mínimo: al caber en 2,49 GB de RAM en CPU, puede integrarse en runners de integración continua para generar documentación de APIs, resúmenes de diffs o mensajes de commit automáticos.
-- Educación y entornos sin GPU: estudiantes con equipos modestos pueden desplegarlo vía Ollama o LM Studio para practicar prompting y aprender fundamentos de LLM sin depender de servicios en la nube.
-- Herramienta de escritorio embebida: aplicaciones de escritorio (plugins de IDE, herramientas de notas) pueden distribuir el GGUF de 0,42 GB como recurso y cargarlo en memoria unificada en macOS o VRAM en Windows/Linux.
-- Filtrado y transformación de código en pipelines: tareas de reformateo, generación de docstrings o conversión de snippets se benefician de la ventana de 8.192 tokens en GPU, suficiente para archivos de tamaño medio.
-- Evaluación comparativa de cuantizaciones: sirve como referencia ligera para medir el impacto de Q5_K_M frente a FP16 en tareas de código, dado el informe de retención del 97,5 % publicado por el autor.
+- Autocompletado de código en el editor: el modelo, con 0,39 GB en Q5_K_M, puede ejecutarse localmente en un portátil y ofrecer sugerencias de línea o de bloque con baja latencia, integrándose en plugins de VS Code o Neovim mediante llama.cpp u Ollama.
+- Asistente de código autoalojado en entornos sin conexión: al ser un GGUF de pequeño tamaño, se puede desplegar en máquinas aisladas o en el borde para ayudar a desarrolladores que trabajan con código sensible sin enviar datos a la nube.
+- Explicación y documentación de fragmentos de código: el modelo puede recibir una función y generar comentarios o documentación técnica, útil en pipelines de revisión de código donde se requiere un paso automático de documentación.
+- Chatbot técnico de soporte interno: con su formato instruct, puede gestionar conversaciones sobre APIs, errores de compilación o dudas de sintaxis, aunque su ventana de contexto efectiva debe validarse con el modelo base.
+- Prototipado rápido de asistentes conversacionales: gracias a la compatibilidad con Ollama y llama.cpp, sirve para validar flujos de conversación y prompts antes de migrar a modelos mayores, con un coste de hardware mínimo.
+- Educación y aprendizaje de programación: puede generar ejemplos de código y explicaciones paso a paso en entornos docentes con recursos limitados, donde no es viable ejecutar modelos de mayor tamaño.
+- Pruebas de integración en CI/CD: se puede invocar desde scripts para tareas ligeras como generar mensajes de commit, resúmenes de diffs o comprobaciones de estilo, siempre con revisión humana posterior.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente incluye el informe de telemetría del autor con métricas de memoria y compresión, no de calidad en tareas (MMLU, HumanEval, GSM8K, etc.):
-
-| Métrica | Baseline (FP16) | Cuantizado (Q5_K_M) | Cambio |
-|---|---|---|---|
-| Precisión de bits | 16,0 bits/param | 5,5 bits/param | -65,6 % |
-| Tamaño de pesos | 1,23 GB | 0,42 GB | -65,6 % |
-| Buffer KV cache | 48,0 MB (FP16) | 48,0 MB (FP16) | Optimizado |
-| RAM residente total | 1,30 GB | 0,49 GB | -62,4 % |
-| Capas aceleradas | 0 % (riesgo de fallo) | 24/24 | Óptimo |
-| Calidad estimada | 100,0 % baseline | 97,5 % retenida | -2,5 % |
-
-Estos datos proceden del propio autor y no han sido validados de forma independiente.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 1,92 GB de VRAM dedicada en NVIDIA GPU (según model card); 0,49 GB de memoria unificada en Apple Silicon; 2,49 GB de RAM libre en CPU.
-- GPU recomendadas: NVIDIA RTX series 30/40/50 (CUDA acelerado); Apple Silicon M1/M2/M3/M4/M5 (Metal acelerado).
-- Cabe en GPU de consumo: sí, en cualquier RTX 30/40/50 con al menos 2 GB de VRAM, y en Macs con chip Apple Silicon.
-- Opciones de despliegue: run-any-model CLI, Ollama (con Modelfile proporcionado), llama.cpp (`llama-cli -c 4096 -ngl 99 -cnv`), LM Studio, Jan y Text-Generation-WebUI.
-- Latencia y throughput: no disponible; la model card no publica tokens por segundo ni latencias medidas.
+- VRAM estimada para inferencia: aproximadamente 0,5-1 GB con la cuantización Q5_K_M, incluyendo overhead de contexto y caché KV.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria libre; funciona en iGPU y en Apple Silicon (el autor la cuantizó en Metal). Para mayor throughput, una RTX 3060 o superior es más que suficiente.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU de consumo de los últimos años, e incluso en CPU sin GPU dedicada.
+- Opciones de despliegue: Ollama (`ollama run pranil00/ONIX-Qwen2.5-Coder-0.5B-Instruct-GGUF`), llama.cpp (`llama-cli -m Qwen2.5-Coder-0.5B-Instruct-Q5_K_M.gguf`), y otros runners compatibles con GGUF como llama-cpp-python o servidores basados en llama.cpp.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; al tratarse de un modelo de 0,49B en 5 bits, se espera una latencia muy baja en CPU moderna y aún menor en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| ONIX-Qwen2.5-Coder-0.5B-Instruct-GGUF (Q5_K_M) | 0,63 B | 8.192 (GPU) / 4.096 (CPU) | GGUF | Apache 2.0 | Hugging Face (repo de 0,5 GB) |
-| Qwen2.5-Coder-0.5B-Instruct (original) | 0,63 B | no disponible en esta ficha | safetensors (FP16/BF16) | Apache 2.0 | Hugging Face (Qwen) |
-| Qwen2.5-Coder-1.5B-Instruct | 1,5 B aprox. | no disponible en esta ficha | safetensors, GGUF (comunidad) | Apache 2.0 | Hugging Face (Qwen y derivados) |
-| Qwen2.5-Coder-7B-Instruct | 7 B aprox. | no disponible en esta ficha | safetensors, GGUF (comunidad) | Apache 2.0 | Hugging Face (Qwen y derivados) |
+| ONIX-Qwen2.5-Coder-0.5B-Instruct-GGUF (esta ficha) | 0,49B | no disponible | GGUF Q5_K_M | Apache 2.0 | Cuantizacion comunitaria del base Qwen2.5-Coder-0.5B-Instruct |
+| Qwen/Qwen2.5-Coder-0.5B-Instruct | 0,49B | no disponible en esta ficha | safetensors | Apache 2.0 | Modelo base oficial, mayor precision, requiere mas memoria |
+| Qwen2.5-Coder-1.5B-Instruct | 1,5B | no disponible en esta ficha | safetensors / GGUF | Apache 2.0 | Misma familia, mayor capacidad a cambio de mas recursos |
+| Otros GGUF comunitarios de 0,5B | 0,49B | no disponible | GGUF | Apache 2.0 | Alternativas de cuantizacion con distintos niveles (Q4, Q8, etc.) |
 
-Los datos de los modelos comparativos no se han verificado en la información proporcionada; se indican como referencia de categoría. No se dispone de comparativas de rendimiento entre estas variantes en la documentación consultada.
+La comparación con benchmarks no es posible porque no se han publicado resultados en la información disponible. La principal diferencia frente al modelo base es el formato y el tamaño en disco; frente a modelos de mayor tamaño de la misma familia, la elección depende del presupuesto de hardware y de la calidad requerida.
 
 ## Limitaciones y advertencias
 
-- Tamaño muy reducido (0,63 B): la capacidad de razonamiento y de generación de código complejo es limitada en comparación con variantes de 7 B o superiores; es adecuada para autocompletado y tareas acotadas, no para razonamiento profundo.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; el autor declara explícitamente que no asume responsabilidad sobre los outputs y que el usuario debe auditar y validar todo el contenido generado.
-- Idiomas soportados no documentados: no se especifica la cobertura multilingüe en la model card; el modelo base Qwen2.5 tiene soporte multilingüe, pero no se confirma para esta cuantización.
-- Contexto reducido en CPU: 4.096 tokens frente a 8.192 en GPU, lo que puede limitar el análisis de archivos grandes en despliegues sin aceleración.
-- Métricas de calidad no verificadas: el 97,5 % de retención de calidad es una estimación del autor, no un benchmark independiente.
-- Licencia: Apache 2.0 permite uso comercial, pero la model card incluye un descargo de responsabilidad absoluto que traslada toda la responsabilidad de validación al implementador.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación por parte de la comunidad; conviene verificar la integridad del GGUF antes de usarlo en producción.
-- Fecha de creación del repositorio: 25 de noviembre de 2026, según los metadatos de Hugging Face.
+- La cuantización Q5_K_M introduce una pérdida de precisión respecto al modelo base en safetensors; puede afectar a tareas de código que requieren exactitud sintáctica alta.
+- Con 0,49B de parámetros, la capacidad de razonamiento complejo, la coherencia en contextos largos y la calidad en código difícil son limitadas en comparación con modelos de mayor tamaño.
+- Riesgo de alucinación en APIs, funciones y librerías: el modelo puede inventar nombres de métodos o firmas; se recomienda validación automática del código generado.
+- No hay información sobre sesgos específicos de esta distribución; los sesgos del modelo base deben consultarse en su model card.
+- Idiomas soportados no documentados en esta ficha; el rendimiento multilingüe puede degradarse fuera del inglés y del chino, idiomas predominantes en la familia Qwen.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar la model card del modelo base por si hubiera condiciones adicionales.
+- La model card no documenta la longitud de contexto efectiva de esta conversión; debe validarse empíricamente antes de usarla en producción con prompts largos.
+- El repositorio tiene muy pocas descargas (209) y ningún like, y fue creado y actualizado el mismo día; la trazabilidad y el mantenimiento a largo plazo no están garantizados.
+- No se especifican parámetros de generación recomendados (temperatura, top_p) en la model card; conviene ajustarlos según el caso de uso.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/pranil00/ONIX-Qwen2.5-Coder-0.5B-Instruct-GGUF
+- Repositorio Hugging Face: https://huggingface.co/pranil00/ONIX-Qwen2.5-Coder-0.5B-Instruct-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct
-- Organización ONIX en Hugging Face: https://huggingface.co/ONIX
-- Repositorio run-any-model: https://github.com/PranilShah-08/run-any-model
+- llama.cpp (herramienta de cuantización e inferencia): https://github.com/ggerganov/llama.cpp
+- Ollama: https://ollama.com
+- Repositorio de la familia Qwen2.5-Coder: https://github.com/QwenLM/Qwen2.5-Coder

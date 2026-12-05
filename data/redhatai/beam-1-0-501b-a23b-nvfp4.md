@@ -2,99 +2,104 @@
 
 ## Resumen
 
-Beam-1.0-501B-A23B es un modelo de lenguaje de tipo mixture-of-experts (MoE) disperso desarrollado por Reflection. Con 501.300 millones de parametros totales y 23.400 millones de parametros activos por token, se distribuye como checkpoint cuantizado en NVFP4 (FP4 de NVIDIA) del modelo instruction-tuned original. Forma parte de una familia que incluye tambien checkpoints en BF16 y FP8, y esta pensado para tareas de razonamiento, ingenieria de software y uso agentico de herramientas.
+Beam-1.0-501B-A23B-NVFP4 es la versión cuantizada en NVFP4 del modelo Beam-1.0-501B-A23B desarrollado por Reflection. Se trata de un modelo de lenguaje de tipo mixtura de expertos (MoE) dispersa con 501.300 millones de parámetros totales y 23.400 millones de parámetros activos por token, lo que le permite ofrecer una capacidad de cómputo cercana a la de un modelo denso de gran tamaño con un coste de inferencia mucho menor. Esta ficha concreta es la distribución NVFP4 (formato de 4 bits con escalado por bloques) publicada por RedHatAI, pensada para despliegues en hardware NVIDIA Blackwell o compatible con FP4, y forma parte de una familia que también incluye checkpoints en BF16 y FP8.
 
-La propuesta diferencial del modelo es la eficiencia en tokens de razonamiento: segun el autor, alcanza calidad de solucion comparable a modelos abiertos lideres consumiendo aproximadamente tres veces menos tokens de inferencia en tareas de razonamiento. Esto resulta especialmente relevante para despliegues agenticos de largo horizonte, donde el coste por tarea crece con el numero de pasos y tokens generados.
+El modelo está orientado a tres áreas principales: razonamiento eficiente en tokens, ingeniería de software y uso de herramientas en modo agente. Reflection destaca que Beam alcanza una calidad de solución comparable a la de modelos abiertos líderes consumiendo aproximadamente un tercio de los tokens de razonamiento en tiempo de inferencia, lo que se traduce en menor latencia y menor coste por tarea en pipelines agénticos. Soporta una ventana de contexto de 1 millón de tokens y fue desarrollado predominantemente para inglés.
 
-El modelo soporta una ventana de contexto de 1 millon de tokens, emplea atencion GQA con compuertas y sliding window attention, y esta desarrollado predominantemente en ingles. La licencia es Apache 2.0, lo que permite uso comercial amplio. Este checkpoint concreto, publicado por RedHatAI, es una conversion NVFP4 optimizada para inferencia de bajo coste en hardware Blackwell.
+La relevancia de esta versión NVFP4 radica en que reduce el peso del repositorio a unos 293,6 GB, haciendo viable el despliegue de un modelo de 501B en nodos con múltiples GPU de 80 GB o 141 GB, algo que en BF16 requeriría aproximadamente el doble de memoria. La licencia Apache 2.0 facilita su uso comercial y su integración en productos propietarios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE disperso (3 capas densas + 49 capas MoE) |
+| Arquitectura | Transformer MoE dispersa con atención GQA con compuerta y sliding window attention |
 | Parametros totales | 501.267.612.352 (501,3B) |
 | Parametros activos | 23,4B |
 | Longitud de contexto | 1.000.000 tokens |
-| Tipos de cuantizacion | NVFP4 (este checkpoint); BF16 y FP8 disponibles en la familia |
-| Idiomas soportados | Ingles (predominante) |
+| Tipos de cuantizacion | NVFP4 (4 bits, modelopt); la familia incluye BF16 y FP8 |
+| Idiomas soportados | Inglés (predominante) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (NVFP4) |
 | Capas | 52 (3 densas + 49 MoE) |
 | Expertos | 256 |
-| Atencion | Gated GQA + sliding window attention |
 | Vocabulario | 152.000 tokens |
 | Modalidades | Texto |
 | Plantilla de chat | Formato Harmony modificado |
-| Numerica | NVFP4 |
 | Fecha de corte de conocimiento | 30 de junio de 2026 |
-| Tamano del repositorio | 293,6 GB |
+| Modelo base | reflection/Beam-1.0-501B-A23B |
+| Tamaño del repositorio | 293,6 GB |
+| Descargas | 252 |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-Beam emplea una arquitectura transformer con mezcla de expertos dispersa: 52 capas en total, de las cuales 3 son densas y 49 son capas MoE con 256 expertos. Solo una fraccion pequena de los 501.300 millones de parametros se activa por token (23.400 millones), lo que reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamano. La atencion combina GQA con compuertas (gated GQA) y sliding window attention, una eleccion coherente con la ventana de 1 millon de tokens, ya que limita el coste cuadratico de la atencion en secuencias largas.
+Beam emplea una arquitectura de transformer con mixtura de expertos dispersa: 52 capas en total, de las cuales 3 son densas y 49 son capas MoE con 256 expertos cada una. La atención combina GQA con compuerta (gated GQA) y sliding window attention, un diseño que reduce el coste de atención en contextos muy largos y que hace viable la ventana de 1M tokens. Con 23,4B parámetros activos por token sobre un total de 501,3B, el modelo mantiene una ratio de activación de aproximadamente el 4,7 %, típica de los MoE de gran escala modernos.
 
-El vocabulario es de 152.000 tokens y la plantilla de conversacion sigue un formato Harmony modificado, orientado a estructurar canales de razonamiento, llamadas a herramientas y respuestas finales. El checkpoint esta cuantizado en NVFP4 mediante modelopt, con pesos de 4 bits y escala de bloque, lo que reduce el tamano a 293,6 GB. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas concretas de RLHF o DPO; la model card solo indica que se trata de un modelo instruction-tuned.
+La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO. Sí se indica que es un modelo ajustado por instrucciones (instruction-tuned) y que su plantilla de chat sigue un formato Harmony modificado, lo que sugiere un diseño orientado a conversaciones con roles y a la integración de llamadas a herramientas. La innovación técnica más destacada que declara el autor es la eficiencia en tokens de razonamiento: el modelo alcanza calidad comparable a modelos abiertos líderes con aproximadamente 3 veces menos tokens de razonamiento en inferencia. No se dispone de información sobre detalles del dataset ni del proceso de alineación.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, con enfasis en eficiencia de tokens de razonamiento (aproximadamente 3x menos tokens que modelos lideres para calidad comparable, segun el autor).
-- Razonamiento cientifico de nivel de posgrado, demostracion de teoremas y matematicas aplicadas.
-- Ingenieria de software: resolucion de issues reales de GitHub, operacion en entornos CLI y DevOps, integracion con arneses de codificacion agentica y generacion de codigo en varios lenguajes.
-- Uso agentico de herramientas: integracion de herramientas basadas en MCP, navegacion web y ejecucion de flujos de multiples pasos a partir de instrucciones en lenguaje natural.
-- Tareas de largo horizonte con completado multi-paso y autocorreccion durante la ejecucion agentica.
-- Soporte de tool calling / function calling a traves de la plantilla Harmony modificada.
-- Capacidades multilingues limitadas: el modelo esta desarrollado predominantemente en ingles.
-- No se documentan capacidades de vision ni de audio; las modalidades soportadas son solo texto.
+- Generación de texto y razonamiento general con modo de razonamiento eficiente en tokens.
+- Razonamiento matemático y científico de nivel graduado, incluyendo demostración de teoremas y matemáticas aplicadas.
+- Ingeniería de software: resolución de issues reales de GitHub, operación en entornos CLI y DevOps, e integración con arneses de codificación agéntica.
+- Generación de código en múltiples lenguajes.
+- Uso de herramientas en modo agente: tareas de horizonte largo, integración de herramientas basada en MCP y navegación web.
+- Ejecución de flujos de trabajo multi-paso a partir de instrucciones en lenguaje natural.
+- Razonamiento multi-paso con transferencia a depuración, planificación y autocorrección durante la ejecución agéntica.
+- Capacidades multilingües limitadas: el modelo está desarrollado predominantemente para inglés.
+- Soporte de tool calling / function calling a través de la plantilla Harmony modificada.
+- No se declaran capacidades de visión ni de audio.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: la ventana de 1 millon de tokens permite mantener conversaciones multi-turno con historial extenso y documentacion de producto adjunta, reduciendo la perdida de contexto en sesiones largas.
-- Generacion de codigo en produccion: su soporte de tool calling y su integracion con arneses agenticos permiten insertarlo en pipelines de CI/CD para resolver issues, proponer parches y validar cambios contra el repositorio.
-- Agentes autonomos de operaciones (DevOps): el modelo puede operar en entornos CLI, ejecutar comandos y encadenar pasos de diagnostico y remediacion, con la ventaja de consumir menos tokens de razonamiento por tarea.
-- Razonamiento cientifico y matematico asistido: resolucion de problemas de nivel de posgrado, demostracion de teoremas y calculo aplicado, util en herramientas de investigacion y educacion avanzada.
-- Automatizacion de flujos con MCP: integracion con servidores de herramientas mediante MCP para orquestar tareas de multiples pasos, como consultas a bases de datos, busquedas web y generacion de informes.
-- Analisis de repositorios extensos: con 1M de tokens de contexto, el modelo puede ingerir grandes bases de codigo o documentacion tecnica completa para responder preguntas, generar resumenes o detectar inconsistencias.
-- Navegacion web agentica: ejecucion de tareas de investigacion que requieren consultar multiples paginas y sintetizar la informacion en una respuesta final.
+- Resolución automática de issues en repositorios: el modelo puede recibir el contexto del repositorio, el issue y las pruebas, y generar un parche. Su ventana de 1M tokens permite incluir archivos relevantes y trazas de CI sin truncar, y su entrenamiento específico en entornos CLI y DevOps lo hace adecuado para este flujo.
+- Agente de codificación en terminal: integrado en arneses agénticos, Beam puede ejecutar comandos, interpretar la salida y corregir errores de forma iterativa. La eficiencia en tokens de razonamiento reduce el coste por tarea en comparación con modelos que consumen muchos más tokens de pensamiento.
+- Automatización de DevOps: diagnóstico de fallos en pipelines, análisis de logs extensos y generación de scripts de remediación. El contexto de 1M tokens permite volcar logs completos de una ejecución fallida sin resumir.
+- Asistente de investigación matemática y científica: demostración de teoremas, derivaciones y resolución de problemas de nivel graduado, con modo de razonamiento que puede activarse o limitarse según la necesidad de precisión frente a latencia.
+- Agente de navegación y extracción de información: uso de herramientas MCP y browsing para tareas de horizonte largo, como recopilar datos de varias fuentes y sintetizar un informe, manteniendo el estado de la tarea en el contexto largo.
+- Atención al cliente técnica multi-turno: conversaciones largas con historial extenso y acceso a herramientas internas (consultas a bases de datos, creación de tickets) mediante function calling, aprovechando la ventana de 1M tokens para conservar todo el historial.
+- Generación de código en producción con integración en CI/CD: el modelo puede invocarse desde pipelines para revisar cambios, sugerir pruebas o generar documentación, con la ventaja de la licencia Apache 2.0 para uso comercial sin restricciones adicionales.
+- Procesamiento de documentación técnica extensa: análisis de manuales, especificaciones y bases de código completas en una sola pasada gracias al contexto de 1M tokens.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona de forma cualitativa que Beam alcanza una calidad de solución comparable a la de modelos abiertos líderes con aproximadamente 3 veces menos tokens de razonamiento, pero no incluye tablas con métricas concretas (MMLU, HumanEval, GSM8K u otras) ni comparaciones numéricas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint NVFP4 ocupa 293,6 GB en disco, por lo que la inferencia requiere al menos esa cantidad de memoria agregada; con overhead de runtime y cache KV para contexto largo, el requisito practico es superior.
-- GPU recomendadas: hardware con soporte nativo de NVFP4, como las GPU NVIDIA Blackwell (B200, GB200). Para contextos de 1M de tokens se necesita ademas memoria para la cache KV, lo que empuja a configuraciones multi-GPU.
-- GPU de consumo: no cabe en GPU de consumo (RTX 4090, 24 GB) ni en configuraciones multi-GPU de consumo razonables, dado el tamano del checkpoint.
-- Opciones de despliegue: se espera soporte en frameworks con backend NVFP4 (por ejemplo, TensorRT-LLM y vLLM con kernels de modelopt); no se confirma en la informacion disponible el soporte de llama.cpp u Ollama para este formato.
-- Latencia y throughput: no disponibles en la informacion proporcionada. La ventaja declarada de eficiencia en tokens de razonamiento reduce el coste por tarea en cargas agenticas, aunque no se aportan cifras de tokens por segundo.
+- VRAM estimada para inferencia: el repositorio NVFP4 ocupa 293,6 GB, por lo que se necesita un mínimo de aproximadamente 300 GB de memoria de GPU para cargar los pesos, más espacio para KV cache y activaciones. Con contexto de 1M tokens, la KV cache puede crecer de forma significativa y requerirá planificación adicional.
+- GPU recomendadas: el formato NVFP4 está diseñado para hardware NVIDIA con soporte de FP4, principalmente Blackwell (B200, GB200). En GPUs Hopper (H100/H200) o Ampere puede requerir conversión o no ser compatible de forma nativa.
+- Cabe en GPU de consumo: no. El tamaño de 293,6 GB excede con mucho la VRAM de cualquier GPU de consumo actual (máximo 24-32 GB). No es viable en RTX 4090 ni similares.
+- Opciones de despliegue: al ser un checkpoint NVFP4 generado con modelopt, el despliegue esperado es mediante TensorRT-LLM o vLLM con soporte de cuantización FP4 en hardware compatible. No se indica compatibilidad con llama.cpp u Ollama para este formato.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. La eficiencia en tokens de razonamiento (aproximadamente 3 veces menos) sugiere una mejora proporcional en latencia por tarea frente a modelos que consumen más tokens de pensamiento, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Formato disponible | Notas |
-|---|---|---|---|---|---|
-| Beam-1.0-501B-A23B (NVFP4) | 501,3B / 23,4B | 1M | Apache 2.0 | NVFP4 (familia con BF16 y FP8) | Enfasis en eficiencia de tokens de razonamiento y uso agentico |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables en la informacion proporcionada |
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparativa numérica rigurosa. A modo orientativo, la familia Beam compite en la categoría de MoE de gran escala orientados a agentes y código, pero no se han facilitado los datos de los modelos alternativos necesarios para completar la tabla.
 
-No se dispone de informacion suficiente para establecer una comparativa cuantitativa con modelos alternativos de tamano o tarea similares.
+| Modelo | Parámetros totales | Parámetros activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Beam-1.0-501B-A23B-NVFP4 | 501,3B | 23,4B | 1M | Apache 2.0 | Hugging Face (RedHatAI) |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Idioma: el modelo esta desarrollado predominantemente en ingles; el rendimiento en castellano u otros idiomas no esta documentado y probablemente sea inferior.
-- Riesgo de alucinacion: como todo modelo generativo, puede producir contenido facticamente incorrecto, especialmente en tareas de razonamiento largo o cuando se le exige conocimiento posterior a su fecha de corte (30 de junio de 2026).
-- Sesgos: no se documentan evaluaciones de sesgo en la informacion disponible; se recomienda auditoria propia antes de desplegar en produccion.
-- Cuantizacion NVFP4: la conversion a 4 bits puede introducir degradacion respecto al checkpoint BF16 original; conviene validar la calidad en la tarea concreta antes de adoptarlo.
-- Requisitos de hardware: el checkpoint no es desplegable en GPU de consumo y depende de hardware con soporte NVFP4, lo que limita su adopcion a infraestructura de datacenter.
-- Contexto largo: aunque la ventana es de 1M de tokens, el coste de memoria de la cache KV y la posible perdida de calidad en posiciones lejanas deben evaluarse empiricamente.
-- Licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar los terminos del checkpoint original de Reflection y las condiciones de la conversion de RedHatAI.
-- Madurez: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que sugiere una publicacion muy reciente y poca validacion comunitaria.
+- El modelo está desarrollado predominantemente para inglés; el rendimiento en castellano u otros idiomas puede ser inferior y no está garantizado.
+- No se han publicado evaluaciones de sesgo ni de seguridad en la información disponible; como todo modelo entrenado con datos web a gran escala, es probable que presente sesgos sociales y culturales.
+- Riesgo de alucinación inherente a los modelos generativos, especialmente en tareas de razonamiento científico y matemático donde puede producir derivaciones plausibles pero incorrectas.
+- El formato NVFP4 requiere hardware compatible con FP4 (principalmente Blackwell); en otras GPUs puede no ser desplegable directamente o requerir conversión, lo que limita la portabilidad.
+- El contexto de 1M tokens implica un coste elevado de KV cache en memoria; en producción habrá que dimensionar el hardware con margen y considerar técnicas de gestión de caché.
+- Aunque la licencia es Apache 2.0 y permite uso comercial, conviene revisar los términos del modelo base y de las dependencias (modelopt, plantilla Harmony) antes de integrarlo en productos.
+- El tamaño del repositorio (293,6 GB) y la necesidad de hardware de gama alta implican un coste de infraestructura considerable; no es adecuado para prototipado rápido en estaciones de trabajo convencionales.
+- La fecha de corte de conocimiento es el 30 de junio de 2026; información posterior no está cubierta.
+- No se dispone de información sobre el proceso de alineación (RLHF/DPO) ni sobre evaluaciones de robustez frente a jailbreaks.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/RedHatAI/Beam-1.0-501B-A23B-NVFP4
-- Modelo original (familia Beam): https://huggingface.co/reflection/Beam-1.0-501B-A23B
-- Organizacion en Hugging Face: https://huggingface.co/reflection
-- GitHub: https://github.com/reflection-oss
+- Hugging Face (esta versión): https://huggingface.co/RedHatAI/Beam-1.0-501B-A23B-NVFP4
+- Modelo base: https://huggingface.co/reflection/Beam-1.0-501B-A23B
+- Organización Reflection en Hugging Face: https://huggingface.co/reflection
+- GitHub de Reflection: https://github.com/reflection-oss
 - Blog de lanzamiento: https://reflection.ai/blog
-- Documentacion: https://developers.reflection.ai/introduction
-- Informe tecnico: no disponible (anunciado como proximo)
+- Documentación para desarrolladores: https://developers.reflection.ai/introduction
+- Informe técnico: anunciado como "coming", no disponible aún

@@ -2,90 +2,95 @@
 
 ## Resumen
 
-Saru LLM 1.5B es un modelo de lenguaje ajustado por ilterisYucel sobre la base Qwen2.5-1.5B-Instruct mediante QLoRA/SFT. Su proposito es muy concreto: extraer informacion estructurada en formato JSON a partir de documentos de mediacion (arabuluculuk) en turco, convirtiendo texto libre procedente de documentos UDF, PDF, DOCX o XLS en un esquema fijo de 21 campos. No es un modelo conversacional de proposito general, sino un extractor especializado de un unico dominio.
+Saru LLM 1.5B es un ajuste fino por QLoRA/SFT del modelo Qwen2.5-1.5B-Instruct, publicado por el usuario ilterisYucel en Hugging Face. Su proposito es muy concreto: extraer informacion estructurada en formato JSON a partir de documentos de mediacion turcos (textos convertidos desde UDF, PDF, DOCX o XLS) y volcarla en un esquema fijo de 21 campos que incluye datos como el nombre del colegio de mediacion, numero de expediente, mediador, partes implicadas, materia del conflicto, resultado, fechas, importes y un resumen del expediente.
 
-El modelo resuelve un problema acotado pero real en el ambito juridico-administrativo turco: la digitalizacion y normalizacion de expedientes de mediacion. Con 1.543.714.304 parametros (1,5B), un contexto de entrenamiento maximo de 2048 tokens y un ajuste de solo 3 epocas sobre 412 ejemplos de entrenamiento, se posiciona como una herramienta ligera y desplegable en hardware de consumo, no como un modelo de razonamiento general.
+No es un modelo conversacional de proposito general, sino un extractor de dominio restringido. Se entreno sobre un corpus sintetico de documentos de mediacion, con QLoRA de 4 bits, en una unica GPU de consumo (RTX 5050 Laptop de 8 GB) durante unos 37 minutos. El resultado es un adaptador LoRA de rango 16 sobre el modelo base, que se distribuye tambien en formato GGUF para su uso con llama.cpp.
 
-Su relevancia actual radica en su tamano reducido y su licencia Apache 2.0, que permiten ejecutarlo localmente con llama.cpp en una GPU de portatil de 8 GB. La contrapartida es un alcance muy limitado: el propio autor advierte que el ajuste es de tarea unica y que las capacidades generales de instruccion pueden degradarse.
+Su relevancia practica radica en que demuestra un flujo de trabajo reproducible para digitalizar y estructurar expedientes administrativos o juridicos con recursos minimos, aunque con un alcance limitado: 1.543 millones de parametros, contexto de entrenamiento de 2048 tokens y una evaluacion sobre solo 69 ejemplos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B-Instruct) |
-| Parametros totales | 1.543.714.304 (1,5B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2048 tokens (maximo de entrenamiento); ventana nativa del modelo base no especificada en la informacion disponible |
-| Tipos de cuantizacion | GGUF (incluye q4_0 segun el ejemplo de uso); QLoRA 4-bit NF4 para entrenamiento |
-| Idiomas soportados | Turco (dominio de entrenamiento); resto no disponible |
+| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-1.5B-Instruct) con adaptador LoRA |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 2048 tokens en entrenamiento; el ejemplo de despliegue usa `-c 8192` en llama.cpp |
+| Tipos de cuantizacion | QLoRA 4-bit NF4 en entrenamiento; GGUF (p. ej. `q4_0`) para inferencia; safetensors del adaptador y del modelo base |
+| Idiomas soportados | Turco (dominio de entrenamiento); el modelo base soporta multilingue, pero el ajuste esta orientado al turco |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (modelo completo) y GGUF; adaptador PEFT/LoRA en `adapter/` |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA en `adapter/`), GGUF, modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1,5B parametros, y se ajusta mediante QLoRA con cuantizacion 4-bit NF4. La configuracion de LoRA es r=16, alpha=32, con 3 epocas, learning rate 2e-4 y longitud de secuencia 2048. El entrenamiento se realizo en una RTX 5050 Laptop de 8 GB de VRAM en aproximadamente 37 minutos, lo que da una idea clara de la escala del ajuste.
+El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only denso de 1.543 millones de parametros, y anade un adaptador LoRA con rango r=16 y alpha=32. El entrenamiento se realizo con QLoRA en 4 bits NF4, 3 epocas, tasa de aprendizaje 2e-4 y longitud de secuencia de 2048 tokens, sobre una RTX 5050 Laptop de 8 GB durante aproximadamente 37 minutos. El corpus de entrenamiento es sintetico: documentos de mediacion generados artificialmente, con datos sinteticos en los campos identificativos, y no se publica en el repositorio.
 
-El corpus de entrenamiento esta compuesto por documentos de mediacion **sinteticos**, con datos sinteticos en los campos identificativos. Se uso un conjunto de 412 ejemplos de entrenamiento y 69 de evaluacion. La perdida de evaluacion del modelo base fue de 0,957 y tras el ajuste bajo a 0,175 sobre las 69 filas de evaluacion. El autor indica que la coincidencia de campos en conjuntos reales deterministas mejora respecto al modelo base, aunque no se publican cifras concretas de esa mejora. No se menciona uso de RLHF ni DPO; el proceso es SFT supervisado sobre el esquema de extraccion.
+La innovacion tecnica no esta en la arquitectura, sino en el enfoque: un ajuste fino de tarea unica (structured extraction) sobre un esquema cerrado de 21 campos, con instrucciones en turco y salida JSON validable mediante `response_format` o JSON-schema. La perdida de evaluacion paso de 0.957 en el modelo base a 0.175 tras el ajuste fino sobre 69 ejemplos, y el autor indica que la coincidencia de campos en conjuntos reales deterministas mejora respecto al base, aunque no aporta cifras detalladas.
 
 ## Capacidades
 
-- Extraccion estructurada de 21 campos desde texto de documentos de mediacion en turco: `buro_adi`, `dosya_no`, `basvuru_no`, `arabulucu_adi`, `arabulucu_sicil_no`, `basvurucular[]`, `karsi_taraflar[]`, `uyusmazlik_konusu`, `sonuc`, `surec_baslangic`, `surec_bitis`, `tutanak_tarihi`, `tutanak_yeri`, `ilk_toplanti_tarihi`, `ilk_toplanti_saati`, `ilk_toplanti_yeri`, `tutar`, `ucret_talep_tarihi`, `taraf_sayisi`, `aciklama` y `dosya_ozeti`.
-- Generacion de un resumen del expediente (`dosya_ozeti`) junto a los campos estructurados.
-- Salida en JSON valido, pensada para combinarse con `response_format` / JSON-schema en llama.cpp.
-- Soporte de inferencia local mediante llama.cpp con la flag `--jinja` y servidor compatible con endpoints.
-- Capacidades conversacionales generales: limitadas y potencialmente degradadas por el ajuste de tarea unica.
-- Tool calling, agentes, vision, audio o modo thinking: no disponibles en la informacion proporcionada.
+- Extraccion de JSON estructurado desde texto de documentos de mediacion turcos, con 21 campos definidos.
+- Generacion de un campo de resumen (`dosya_ozeti`) junto con los campos estructurados.
+- Salida compatible con JSON-schema y `response_format`, lo que permite validacion determinista.
+- Uso con llama.cpp mediante `llama-server` y plantilla Jinja (`--jinja`).
+- Distribucion como adaptador PEFT/LoRA sobre el modelo base, ademas de GGUF.
+- Capacidades residuales del modelo base (generacion de texto, instrucciones generales) potencialmente degradadas por el ajuste de tarea unica.
+- No se documenta soporte de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Digitalizacion de expedientes de mediacion: el modelo recibe el texto extraido de un PDF o DOCX y devuelve un JSON con los 21 campos del esquema, lo que permite poblar bases de datos sin transcripcion manual.
-- Normalizacion de archivos historicos: conversion de documentos UDF o XLS antiguos a un formato estructurado uniforme para su consulta posterior.
-- Pre-relleno de formularios administrativos: a partir del texto del acta, se generan los campos de numero de expediente, fecha, lugar y partes implicadas para que un operador los revise.
-- Extraccion de resumenes de expediente: el campo `dosya_ozeti` permite generar una sintesis breve del caso para indices o paneles de busqueda.
-- Pipeline de validacion con revision humana: el modelo actua como primer paso de extraccion y un revisor valida los campos criticos, aprovechando su bajo coste de ejecucion en local.
-- Prototipado en entornos con requisitos de privacidad: al ejecutarse en una GPU de 8 GB con llama.cpp, permite procesar documentos en infraestructura propia sin enviar datos a servicios externos.
-- Extraccion por lotes en servidor modesto: con `-c 8192 -t 4 -np 1` en llama-server, puede atender peticiones secuenciales de documentos cortos en hardware de gama media.
+- Digitalizacion de expedientes de mediacion: el modelo convierte el texto extraido de un PDF o DOCX en un JSON con los 21 campos del esquema, lo que permite poblar una base de datos o un gestor documental sin introduccion manual.
+- Validacion y control de calidad documental: al devolver JSON validable contra un esquema, se puede comprobar automaticamente que un expediente contiene los campos obligatorios antes de archivarlo.
+- Pipeline de ingestion con llama.cpp: desplegado con `llama-server` en un puerto local, se integra como servicio de extraccion detras de un orquestador que envia el texto del documento y recibe el JSON.
+- Analisis agregado de mediaciones: una vez estructurados los campos (resultado, importe, fechas, materia), se pueden calcular estadisticas de resultados o duraciones por tipo de conflicto.
+- Prototipado en hardware de consumo: al caber en una GPU de 8 GB en cuantizacion 4 bits, sirve para pilotos de extraccion documental en equipos de sobremesa o portatiles sin infraestructura dedicada.
+- Investigacion sobre SFT de tarea unica: el repositorio documenta el flujo completo (QLoRA, LoRA r=16, corpus sintetico, evaluacion con 69 ejemplos) y sirve como referencia para adaptar modelos pequenos a dominios administrativos.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Modelo base | Saru LLM 1.5B (fine-tuned) |
-|---|---|---|
-| Loss de evaluacion (69 filas) | 0,957 | 0,175 |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor solo reporta la perdida de evaluacion:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato cuantitativo es la perdida de evaluacion sobre el conjunto sintetico de 69 ejemplos.
+| Metrica | Modelo base | Modelo ajustado |
+|---|---|---|
+| Loss de evaluacion (69 ejemplos) | 0.957 | 0.175 |
+
+No se aportan cifras de exactitud por campo, F1 de extraccion ni comparaciones con otros extractores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en cuantizacion q4_0, un modelo de 1,5B ocupa del orden de 1 GB de pesos; con contexto de 2048-8192 tokens el consumo total se mantiene por debajo de 2-3 GB.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM; el autor entreno en una RTX 5050 Laptop de 8 GB.
-- Cabe en GPU consumer: si, incluidas GTX 1650, RTX 3050, RTX 4060 y similares; tambien es viable en CPU.
-- Opciones de despliegue: llama.cpp (llama-server con `--jinja` y `response_format`), y por extension cualquier runtime compatible con GGUF; el adaptador PEFT esta disponible para cargar sobre el modelo base con transformers.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: aproximadamente 1 GB en cuantizacion 4 bits (GGUF `q4_0`), en torno a 3 GB en fp16 para el modelo completo.
+- GPU recomendadas: cualquier GPU con 4 GB o mas para cuantizacion 4 bits; RTX 3060, RTX 4060, RTX 4090 o superiores sin problema. El autor entreno en una RTX 5050 Laptop de 8 GB.
+- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 4-8 GB de VRAM.
+- Opciones de despliegue: llama.cpp (`llama-server` con `--jinja`), y por extension cualquier runtime compatible con GGUF (Ollama, etc.). El adaptador PEFT requiere cargar el modelo base Qwen2.5-1.5B-Instruct con transformers y PEFT.
+- Latencia y throughput: no disponibles. El autor solo indica un tiempo de entrenamiento de unos 37 minutos en una RTX 5050 Laptop.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Saru LLM 1.5B | 1,5B | 2048 (entrenamiento) | Extraccion estructurada de mediacion en turco | Apache 2.0 | Hugging Face |
-| Qwen2.5-1.5B-Instruct | 1,5B | no disponible en esta ficha | Instruccion general multilingue | Apache 2.0 | Hugging Face |
-| Otros extractores especializados en turco | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Saru LLM 1.5B | 1.543 M | 2048 (entrenamiento) | Extraccion JSON de mediacion en turco (LoRA sobre Qwen2.5) | Apache 2.0 | Hugging Face (adaptador + GGUF) |
+| Qwen2.5-1.5B-Instruct | 1.543 M | 32.768 tokens (modelo base) | Instrucciones generales, multilingue | Apache 2.0 | Hugging Face |
+| Qwen2.5-3B-Instruct | ~3.000 M | 32.768 tokens | Instrucciones generales, mayor capacidad | Apache 2.0 | Hugging Face |
+| Llama 3.2 1B Instruct | ~1.200 M | 128.000 tokens | Instrucciones generales, multilingue | Licencia Llama 3.2 | Hugging Face |
 
-La comparacion mas directa es con su modelo base: Saru LLM mejora la perdida de evaluacion en la tarea especifica (0,957 a 0,175) a costa de un ajuste muy estrecho. No se dispone de datos de benchmarks que permitan compararlo con alternativas de extraccion estructurada de otros autores.
+La comparacion es aproximada: Saru LLM es un ajuste de tarea unica, mientras que los alternativos son modelos generalistas. Para extraccion estructurada en turco, el base Qwen2.5-1.5B-Instruct es el punto de referencia directo, y el ajuste reporta mejor loss (0.175 frente a 0.957) sobre el conjunto de evaluacion del autor.
 
 ## Limitaciones y advertencias
 
-- Alcance de tarea unico: es un SFT estrecho para extraccion; el seguimiento general de instrucciones puede haberse degradado.
-- Contexto limitado: el maximo de entrenamiento es de 2048 tokens, por lo que los documentos largos se truncan y pueden perder campos.
-- Datos sinteticos: el corpus de entrenamiento es sintetico, lo que puede provocar fallos en variantes de documento no vistas o en casos reales con formatos atipicos.
-- Evaluacion de pequena escala: solo 69 ejemplos de evaluacion, insuficiente para garantizar robustez en produccion.
-- Riesgo en partes multiples y apoderados: el autor advierte de posibles errores en documentos con varios comparecientes o representantes.
-- Privacidad: las salidas no son anonimas; no debe procesarse datos personales sin base legal y se recomienda validacion determinista y revision humana.
-- No es asesoramiento juridico: los resultados requieren supervision humana obligatoria.
-- Licencia: Apache 2.0 permite uso comercial, pero la responsabilidad sobre el tratamiento de datos personales recae en el desplegador.
+- Contexto de entrenamiento limitado a 2048 tokens; los documentos mas largos se truncan, con perdida de informacion.
+- Ajuste fino de tarea unica y estrecho: el seguimiento general de instrucciones puede degradarse respecto al modelo base.
+- Puede fallar en documentos con multiples apoderados o representantes y en variantes de documento no vistas durante el entrenamiento.
+- Entrenado con solo 412 ejemplos de entrenamiento y evaluado con 69, un conjunto de evaluacion muy pequeno; las cifras de rendimiento no son concluyentes.
+- Corpus de entrenamiento sintetico: el comportamiento sobre documentos reales puede diferir del reportado.
+- Las salidas no son anonimas; no debe usarse para tratar datos personales sin base legal y sin revision humana.
+- La salida no constituye asesoramiento juridico; se exige validacion determinista y revision humana en produccion.
+- No se documentan sesgos especificos, pero al derivar de Qwen2.5-1.5B-Instruct hereda los sesgos del modelo base.
+- Riesgo de alucinacion en campos no presentes en el documento; conviene validar contra el esquema y contra el texto de origen.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre exactitud ni idoneidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ilterisYucel/saru-llm-1.5b
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Notas de entrenamiento (referenciadas por el autor): repositorio `saruapp/arabuluculuk-monorepo`, archivo `docs/FINE-TUNE-RUN-2026-11-26.md` (no se proporciona URL directa en la informacion disponible)
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
+- Repositorio de PEFT: https://github.com/huggingface/peft

@@ -2,93 +2,89 @@
 
 ## Resumen
 
-Mistral-0.5B-init es un checkpoint de Mistral con inicializacion aleatoria publicado por el usuario iamtatsuki05 (proyecto MIREI). No es un modelo entrenado ni utilizable para inferencia real: se trata del punto de partida de un ablation sobre la configuracion del decoder en la serie de 0,5B en ingles. Reutiliza la configuracion y el tokenizador de `instruction-pretrain/InstructLM-500M`, por lo que su valor es experimental y de reproducibilidad, no de uso final.
+Mistral-0.5B-init es un checkpoint de Mistral con inicializacion aleatoria publicado por iamtatsuki05 (Tatsuki Okada) como punto de partida del ablation de configuracion de decoder en ingles de la serie MIREI. No es un modelo entrenado ni utilizable para generacion: reutiliza la configuracion y el tokenizer de instruction-pretrain/InstructLM-500M y sirve como referencia de inicializacion en un estudio academico sobre embeddings de frases con arquitecturas encoder y decoder.
 
-El modelo cuenta con 567.854.592 parametros reales (518M segun la model card, 469M sin embeddings), una dimension de embedding de 1536 y una longitud maxima de secuencia de 2048 tokens. Emplea arquitectura Mistral clasica con RoPE y un tokenizador de vocabulario 32.000.
+El modelo forma parte de una investigacion presentada en NLP2026 y en el preprint arXiv 2611.41554, que analiza que hace fuertes a los embeddings de frases basados en decoder y compara arquitecturas encoder y decoder bajo condiciones controladas. La relevancia es por tanto metodologica: permite reproducir el punto de partida del ablation y aislar el efecto de la configuracion del decoder frente a la del encoder.
 
-Su relevancia es acotada: sirve como referencia base para comparar configuraciones de decoder (Mistral frente a Qwen2.5 en la misma serie) antes del entrenamiento. Cualquier uso en produccion debe descartarse, ya que los pesos son aleatorios y la generacion sera incoherente.
+Arquitectura Mistral con 567.854.592 parametros totales (518M segun la model card, 469M sin embeddings), dimension de embedding 1536, vocabulario de 32.000 tokens, codificacion posicional RoPE y longitud maxima de secuencia de 2.048 tokens. El repo ocupa 1,1 GB y los pesos estan en safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Mistral (transformer decoder-only) |
-| Parametros totales | 567.854.592 (518M segun model card) |
+| Parametros totales | 567.854.592 (518M segun model card; 469M sin embeddings) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | no disponible (checkpoint bfloat16 para entrenamiento/ablation) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16; compatible con cuantizacion estandar de transformers, no documentada por el autor) |
 | Idiomas soportados | ingles |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
-| Dimension de embedding | 1.536 |
-| Tokenizador | Mistral, vocabulario 32.000 |
-| Codificacion posicional | RoPE |
-| Parametros sin embeddings | 469M |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un transformer decoder-only con la arquitectura Mistral, equipado con RoPE como codificacion posicional y flash attention 2 en la configuracion de referencia. La dimension de embedding es 1536 y el contexto maximo es de 2048 tokens. No incorpora innovaciones tecnicas adicionales respecto a la familia Mistral.
+Se trata de un transformer decoder-only con la configuracion Mistral: dimension de embedding 1536, vocabulario de 32.000 tokens con tokenizer Mistral y codificacion posicional RoPE. La longitud maxima de secuencia es de 2.048 tokens. El checkpoint tiene inicializacion aleatoria: no ha pasado por preentrenamiento supervisado, fine-tuning, RLHF ni DPO, y por tanto no contiene conocimiento linguistico ni factual aprendido.
 
-El checkpoint es de inicializacion aleatoria: no ha recibido preentrenamiento, ajuste supervisado ni RLHF/DPO. Segun la model card, forma parte de un ablation sobre la configuracion del decoder en la serie de 0,5B en ingles, y reutiliza el tokenizador de `instruction-pretrain/InstructLM-500M`. Por tanto, no hay datos de entrenamiento, numero de tokens ni composicion del dataset que reportar.
+El proposito del checkpoint es servir como estado inicial reproducible del ablation de configuracion de decoder en ingles de 0,5B dentro de la serie MIREI. La model card lo describe explicitamente como el punto de partida del ablation y no como un modelo utilizable. Los detalles de datos de entrenamiento del ablation completo (numero de tokens, composicion del dataset, objetivos de entrenamiento) no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- No dispone de capacidades funcionales: los pesos son aleatorios y la generacion de texto sera incoherente.
+- No dispone de capacidades generativas utiles: al tener pesos aleatorios, la salida es ruido estadistico sin coherencia linguistica.
 - No soporta tool calling ni function calling.
 - No soporta agentes ni razonamiento multi-paso.
-- Soporte multilingue limitado al ingles por diseno del tokenizador y del ablation.
-- No dispone de modo de razonamiento (thinking mode), vision ni audio.
-- Utilidad real: servir como inicializacion controlada y reproducible para experimentos de entrenamiento sobre configuracion de decoder.
+- No tiene capacidades multilingues: solo declara ingles y su tokenizer es el de Mistral.
+- No dispone de modo thinking, vision ni audio.
+- Su unica funcion practica es servir como inicializacion de referencia para reproducir experimentos de la serie MIREI.
 
 ## Casos de uso
 
-- Reproducibilidad de ablations: punto de partida fijo para comparar Mistral frente a Qwen2.5 en la serie de 0,5B con identicas condiciones de inicializacion.
-- Investigacion academica sobre arquitecturas: permite aislar el efecto de la configuracion del decoder sin interferencia de pesos preentrenados.
-- Validacion de pipelines de entrenamiento: comprobar que el bucle de entrenamiento, el guardado de checkpoints y la carga con `transformers` funcionan antes de lanzar entrenamientos costosos.
-- Pruebas de integracion de infraestructura: verificar el despliegue con `flash-attn`, `accelerate` y `device_map` en entornos de investigacion.
-- Benchmarking de inicializacion: medir estadisticas de activaciones y gradientes en un modelo de 0,5B sin sesgos de preentrenamiento.
-- Docencia y experimentacion educativa: estudiar el comportamiento de un transformer desde cero con un coste computacional bajo.
-- No es adecuado para atencion al cliente, generacion de codigo en produccion, analisis de documentos ni ninguna tarea generativa real.
+- Reproduccion de experimentos academicos: usar el checkpoint como estado inicial identico al del ablation publicado para reentrenar la configuracion de decoder y comparar resultados con los del paper.
+- Ablation controlada de arquitectura: comparar esta configuracion Mistral de 0,5B con iamtatsuki05/Qwen2.5-0.5B-init bajo el mismo pipeline de entrenamiento y evaluacion de embeddings de frases.
+- Estudio de inicializacion: analizar el efecto de la inicializacion aleatoria frente a checkpoints preentrenados en la calidad final de los embeddings.
+- Validacion de pipelines de entrenamiento: comprobar que el codigo de entrenamiento carga correctamente pesos, tokenizer y configuracion antes de lanzar ejecuciones costosas.
+- Referencia de configuracion: tomar la configuracion Mistral de 1536 dimensiones y 2.048 tokens de contexto como base para definir variantes en estudios de escalado.
+- Docencia e investigacion: material de partida para practicas sobre entrenamiento de transformers desde cero en entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al ser un checkpoint de inicializacion aleatoria, no tiene sentido evaluar MMLU, HumanEval ni GSM8K: los resultados serian equivalentes a una linea base sin aprendizaje.
+No se han publicado resultados de benchmarks en la informacion disponible. Al ser un checkpoint con inicializacion aleatoria, no procede evaluar MMLU, HumanEval, GSM8K ni metricas equivalentes: cualquier resultado seria equivalente al azar.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1,1 GB en bfloat16 para los pesos (tamano del repo), mas activaciones segun batch y longitud de secuencia.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para inferencia con bfloat16 o fp16; por ejemplo, RTX 3060, RTX 4060, RTX 4090, A100 o H100.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna de 4 GB o mas.
-- Opciones de despliegue: `transformers` con `accelerate` y `flash-attn` segun la model card; compatible con text-generation-inference y endpoints. No se documenta soporte explicito para llama.cpp, Ollama o vLLM en la informacion disponible.
-- Latencia y throughput: no disponibles; al ser un modelo de 0,5B el coste por token es bajo, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: en bfloat16, aproximadamente 1,1 GB de pesos mas overhead de activaciones; cabe en cualquier GPU consumer con 4 GB o mas.
+- En cuantizacion de 8 bits, alrededor de 0,6 GB; en 4 bits, alrededor de 0,3 GB.
+- GPU recomendadas: cualquier GPU moderna; no requiere A100 ni H100. Una RTX 3060 o superior es mas que suficiente.
+- Cabe en GPU consumer: si, incluidas GTX 1650, RTX 3050 y superiores.
+- Opciones de despliegue: transformers con accelerate y flash-attn 2.7.3 o superior (requisitos declarados por el autor), text-generation-inference por los tags del repo, y conversion a GGUF para llama.cpp u Ollama.
+- Latencia y throughput estimados: no disponibles; al no ser un modelo entrenado, las mediciones carecen de interes practico.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Estado | Licencia |
-|---|---|---|---|---|
-| Mistral-0.5B-init (este) | 518M (469M sin emb.) | 2.048 | Inicializacion aleatoria | MIT |
-| Qwen2.5-0.5B-init | 494M (357M sin emb.) | no disponible | Inicializacion aleatoria | no disponible |
-| InstructLM-500M | no disponible | no disponible | Modelo entrenado (fuente del tokenizador) | no disponible |
+| Modelo | Arquitectura | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|---|
+| iamtatsuki05/Mistral-0.5B-init | Mistral | 518M (567,9M reales) | 2.048 | MIT | Inicializacion aleatoria |
+| iamtatsuki05/Qwen2.5-0.5B-init | Qwen2.5 | 494M | no disponible | no disponible | Inicializacion aleatoria |
+| instruction-pretrain/InstructLM-500M | no disponible | ~500M | no disponible | no disponible | Modelo entrenado (fuente de tokenizer y configuracion) |
 
-La comparativa se limita a los modelos de la misma serie de ablations de MIREI. No se dispone de datos de rendimiento para comparar, ya que ninguno de los checkpoints de inicializacion ha sido evaluado.
+La comparativa con modelos de produccion de tamano similar (Qwen2.5-0.5B, SmolLM2-360M, Gemma-2-2B) no es significativa porque este checkpoint no ha sido entrenado. Los datos de rendimiento de esas alternativas no se incluyen por no estar en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los pesos son aleatorios: el modelo no genera texto coherente y no debe usarse en produccion ni en demos publicas.
-- Riesgo de alucinacion total: cualquier salida es esencialmente ruido estadistico.
-- Sesgos conocidos: no evaluables, al no haber entrenamiento; los sesgos heredados dependeran del futuro entrenamiento.
-- Limitacion de idioma: disenado unicamente para ingles.
-- Limitacion de contexto: 2048 tokens, inferior a los estandares actuales de modelos comparables.
-- Licencia MIT: permite uso comercial, pero el estado del checkpoint lo hace irrelevante para produccion.
-- Requiere `transformers>=4.51.0`, `accelerate>=1.6.0`, `sentencepiece>=0.2.0` y `flash-attn>=2.7.3` segun la model card.
-- Fecha de creacion declarada en 2026-07-13; verificar la vigencia del proyecto MIREI antes de basarse en el.
+- Pesos con inicializacion aleatoria: el modelo no genera texto coherente y no debe usarse en produccion bajo ninguna circunstancia.
+- La model card lo declara explicitamente como no utilizable; cualquier despliegue como chatbot o servicio generaria salidas sin sentido.
+- Solo soporta ingles segun la declaracion del autor.
+- Contexto limitado a 2.048 tokens, insuficiente para tareas de contexto largo.
+- Riesgo de alucinacion total: sin conocimiento aprendido, toda salida es esencialmente aleatoria.
+- Sesgos: no evaluables en un checkpoint sin entrenar; no se han publicado analisis.
+- Licencia MIT: permite uso comercial y modificacion sin restricciones, pero eso no convierte al modelo en funcional.
+- Requiere transformers 4.51.0 o superior, accelerate 1.6.0 o superior, sentencepiece 0.2.0 o superior y flash-attn 2.7.3 o superior para el codigo de ejemplo del autor.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/iamtatsuki05/Mistral-0.5B-init
-- Coleccion MIREI en Hugging Face: https://huggingface.co/collections/iamtatsuki05/mirei
-- Repositorio GitHub: https://github.com/iamtatsuki05/MIREI
-- Modelo hermano Qwen2.5-0.5B-init: https://huggingface.co/iamtatsuki05/Qwen2.5-0.5B-init
-- Modelo fuente del tokenizador: https://huggingface.co/instruction-pretrain/InstructLM-500M
+- Coleccion MIREI: https://huggingface.co/collections/iamtatsuki05/mirei
+- GitHub: https://github.com/iamtatsuki05/MIREI
+- Checkpoint hermano Qwen2.5-0.5B-init: https://huggingface.co/iamtatsuki05/Qwen2.5-0.5B-init
+- Modelo fuente de configuracion y tokenizer: https://huggingface.co/instruction-pretrain/InstructLM-500M
+- Preprint arXiv: https://arxiv.org/abs/2611.41554
 - Licencia MIT: https://opensource.org/license/mit/
-- Cita (NLP2026): articulo de Okada y Sugimoto sobre analisis de arquitecturas encoder/decoder en embeddings de frases.

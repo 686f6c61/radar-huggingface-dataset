@@ -53,6 +53,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "CAPTCHA Visual Grounding",
+      "dataset": "VenusBench-CAPTCHA (val.jsonl, 39 grounding samples)",
+      "metric": "IoU@0.5",
+      "value": 79.5
+    },
+    {
+      "task": "CAPTCHA Visual Grounding",
+      "dataset": "VenusBench-CAPTCHA (val.jsonl, 39 grounding samples)",
+      "metric": "Mean IoU",
+      "value": 0.669
+    }
+  ],
   "sources": []
 }

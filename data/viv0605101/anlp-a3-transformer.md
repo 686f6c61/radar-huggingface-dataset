@@ -2,100 +2,88 @@
 
 ## Resumen
 
-`Viv0605101/anlp-a3-transformer` es un modelo de pesos abiertos extremadamente pequeno (801.536 parametros, es decir, unos 0,8 millones) publicado en Hugging Face Hub por el usuario Viv0605101 el 25 de octubre de 2026. Por el identificador (`anlp-a3`, compatible con una tercera practica de la asignatura de procesamiento de lenguaje natural) y por la ausencia casi total de documentacion, todo apunta a un artefacto de caracter academico o experimental, no a un modelo listo para produccion. El repositorio ocupa 0,0 GB y las descargas y likes registrados son cero.
+`Viv0605101/anlp-a3-transformer` es un modelo de investigacion publicado en Hugging Face como parte de la asignacion 3 de la asignatura Advanced NLP (ANLP) del IIIT Hyderabad. Se trata de un decodificador de cifrados: recibe texto cifrado y produce el texto en claro correspondiente. No es un modelo de lenguaje generalista, sino un componente especializado con un front end fijo que elimina el flujo de clave y un transformer que reconstruye los caracteres desconocidos a partir del contexto decodificado.
 
-Las etiquetas del repositorio (`cipher`, `deltanet`, `mamba`, `model_hub_mixin`) sugieren una implementacion didactica de arquitecturas de atencion lineal o modelos de espacio de estados, probablemente un ejercicio de comparacion entre variantes tipo DeltaNet y Mamba, empaquetado con `PyTorchModelHubMixin`. Conviene subrayar que esa interpretacion procede unicamente de las etiquetas: la model card no describe la arquitectura, el tokenizador, el dataset ni el procedimiento de entrenamiento.
+El modelo es deliberadamente pequeno (2.952.998 parametros segun los pesos en safetensors, aunque la model card declara 802.304 parametros, discrepancia probablemente debida a que los tensores incluyen capas auxiliares o buffers contabilizados en el recuento de safetensors). Se entreno durante 2.000 pasos y reporta resultados muy altos en su tarea: 99,17 % de exact match en el split de test y 99,987 % de precision por caracter.
 
-La relevancia del modelo es, por tanto, formativa y de infraestructura: sirve como ejemplo minimo de publicacion de un modelo PyTorch en el Hub y como banco de pruebas para pipelines de inferencia, pero no dispone de datos publicados que permitan evaluar su calidad. Su interes ahora mismo es el de cualquier artefacto de investigacion reproducible de bajo coste: se puede descargar, inspeccionar y ejecutar en cualquier maquina.
+Su relevancia es acotada: sirve como referencia academica de como combinar un preprocesado determinista (tablas de simbolos, eliminacion de keystream) con un transformer pequeno para tareas de traduccion simbolica. No esta pensado para uso en produccion ni para tareas genericas de NLP.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en la model card. Las etiquetas (`deltanet`, `mamba`, `cipher`) apuntan a una variante de atencion lineal o modelo de espacio de estados, sin confirmar |
-| Parametros totales | 801.536 (0,8 M) |
-| Parametros activos | No aplica (no hay indicios de arquitectura MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible. Al ser un modelo PyTorch en safetensors, es tecnicamente convertible a fp16, int8 o GGUF, pero no se han publicado conversiones |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (libreria `pytorch`, integracion `PyTorchModelHubMixin`) |
+| Arquitectura | Transformer encoder-decoder (decodificador de cifrados con front end recurrente fijo) |
+| Parametros totales | 2.952.998 (safetensors); la model card declara 802.304 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 8-bit (tag del repo); no se documentan otras |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors, PyTorch (pytorch_model_hub_mixin) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura interna, el numero de capas, la dimension del modelo, el mecanismo de atencion ni la funcion de perdida. La model card se limita al texto autogenerado por `PyTorchModelHubMixin`, con los campos Code, Paper y Docs marcados como "More Information Needed". Las unicas pistas son las etiquetas del repositorio: `mamba` y `deltanet` remiten a familias de modelos de espacio de estados y de atencion lineal con regla delta, y `cipher` podria referirse al nombre del proyecto, a una tarea de cifrado o a un identificador interno del autor.
+La arquitectura combina dos etapas. Primero, un front end fijo (no aprendido) que aplica una recurrencia para eliminar el flujo de clave del cifrado y consulta tablas por posicion (`sym_table`) calculadas sobre el split de entrenamiento, que mapean cada simbolo a un token de letra o a un token desconocido. Despues, una red transformer copia los tokens conocidos y rellena los desconocidos usando el contexto ya decodificado. El modelo no aprende la clave criptografica: la clave se elimina mecanicamente en el front end.
 
-Tampoco se documenta el corpus de entrenamiento: se desconoce el numero de tokens, la composicion del dataset, si hubo fases de ajuste supervisado, RLHF o DPO, y si se aplicaron tecnicas como decodificacion especulativa o atencion linear. Con 801.536 parametros, cualquier entrenamiento realista habria sido de alcance muy reducido (juguetes sinteticos, corpus de caracteres o unas pocas horas de computo en CPU o en una unica GPU). Cualquier afirmacion sobre su entrenamiento mas alla de esto seria especulacion.
+El entrenamiento consistio en 2.000 pasos. No se detalla en la informacion disponible el numero de tokens, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO (poco probables en este contexto academico). Existen ramas anteriores del mismo experimento (`rule-inputs` y `step-inputs`) que corresponden a variantes con entradas de candidatos por reglas y con entradas de paso y posicion.
 
 ## Capacidades
 
-- Generacion de texto: tecnicamente posible con los pesos cargados en PyTorch, pero sin tokenizador publicado ni datos de evaluacion no se puede verificar ningun comportamiento linguistico.
-- Razonamiento y matematicas: no disponible; no hay evidencia publicada de ninguna de estas capacidades.
-- Codigo: no disponible; no hay evidencia de entrenamiento en codigo.
-- Tool calling / function calling: no disponible; no hay plantilla de chat, formato de herramientas ni documentacion al respecto.
-- Agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; se desconoce incluso el vocabulario empleado.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
-- Series temporales o senales: dada la posible naturaleza de espacio de estados (`mamba`), podria haberse disenado para secuencias, pero no hay confirmacion en la model card.
-- Uso como objeto de estudio: es la unica capacidad verificable, la de servir como ejemplo reproducible de publicacion y carga de un modelo PyTorch minimo.
+- Decodificacion de texto cifrado a texto en claro para el esquema de cifrado concreto del experimento.
+- Copia exacta de tokens conocidos y reconstruccion contextual de simbolos desconocidos.
+- Evaluacion mediante exact match, precision por caracter, precision por palabra y distancia de Levenshtein media.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- No dispone de capacidades multilingues documentadas.
+- No dispone de modo thinking, vision ni audio.
+- No es un modelo de chat ni de generacion libre de texto.
 
 ## Casos de uso
 
-- Docencia y practicas de posgrado: el modelo sirve como ejemplo completo de ciclo de vida de un artefacto de aprendizaje automatico (entrenamiento acotado, empaquetado con `PyTorchModelHubMixin`, publicacion en el Hub y carga desde `from_pretrained`), sin coste de computo relevante.
-- Pruebas unitarias de pipelines de inferencia: al ocupar unos pocos megabytes, se puede incorporar en la bateria de tests de un servicio que carga modelos desde el Hub para verificar rutas de descarga, cache, versionado y fallback ante model cards incompletas.
-- Validacion de integraciones de `huggingface_hub`: util para comprobar el comportamiento de `PyTorchModelHubMixin` en un repositorio real, incluida la gestion de ficheros safetensors y de metadatos ausentes.
-- Prototipado de convertidores de formato: sirve como caso de prueba ligero para escribir y depurar scripts de conversion a GGUF, ONNX o TorchScript antes de aplicarlos a modelos de mayor tamano.
-- Benchmarking de infraestructura y no del modelo: permite medir latencia de arranque, tiempo de carga en frio y sobrecarga de framework (PyTorch frente a otras alternativas) sin que el coste de inferencia contamine la medicion.
-- Reproducibilidad de experimentos academicos: sirve para fijar una referencia exacta de pesos y comprobar que una implementacion propia de DeltaNet o Mamba (segun corresponda) produce la misma salida que los pesos publicados, si el autor facilitase el codigo.
-- Auditoria de licencias y gobernanza: caso practico para probar herramientas internas que detectan modelos sin licencia, sin idiomas declarados o sin benchmarks antes de permitir su adopcion.
+- Docencia e investigacion en NLP: reproducir el experimento de la asignacion ANLP 3 ejecutando `bash scripts/part1/test_assn.sh`, que descarga el modelo y decodifica el split de test.
+- Estudio de hibridos simbolico-neuronales: analizar como un front end determinista (eliminacion de keystream y tablas de simbolos) reduce la carga del transformer a solo rellenar huecos contextuales.
+- Benchmark de decodificacion de cifrados: usar los resultados reportados (99,17 % exact match en test) como linea base para comparar variantes con front ends distintos (`rule-inputs`, `step-inputs`).
+- Analisis de robustez: medir la degradacion con distancia de Levenshtein (0,115 en test frente a 0,012 en validacion) para estudiar generalizacion fuera del split de entrenamiento.
+- Reutilizacion del patron de tablas por posicion: el buffer `sym_table` y el enfoque de mapeo simbolo-a-token pueden adaptarse a otros problemas de sustitucion simbolica con vocabulario cerrado.
+- Reproducibilidad academica: verificar los resultados del informe `2024122002_a3.pdf` incluido en el repositorio con el commit a5ab590 del codigo fuente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados reportados en la model card:
 
-No existen datos de MMLU, HumanEval, GSM8K, MT-Bench ni de ninguna otra evaluacion en la model card, ni tablas comparativas con modelos de referencia. Tampoco se han publicado metricas de perplexity, throughput o latencia.
+| Split | Exact match (%) | Precision por caracter (%) | Precision por palabra (%) | Levenshtein medio |
+|---|---|---|---|---|
+| Validacion | 99,31 | 99,999 | 99,99 | 0,012 |
+| Test | 99,17 | 99,987 | 99,10 | 0,115 |
+
+No se han publicado comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3,2 MB en fp32 (801.536 parametros x 4 bytes), 1,6 MB en fp16 y 0,8 MB en int8, sin contar el estado del optimizador (innecesario en inferencia) ni la cache de contexto.
-- Memoria adicional por contexto: no estimable, porque se desconoce la longitud de contexto y si el modelo usa atencion cuadratica o un estado recurrente de tamano fijo.
-- GPU recomendadas: ninguna en particular. Cualquier GPU con al menos unos pocos cientos de megabytes libres es sobradamente suficiente; tambien una CPU convencional.
-- GPU de consumo: cabe en cualquier tarjeta consumer, incluida una GTX 1050, una RTX 3060 o una iGPU moderna, y tambien en Raspberry Pi y dispositivos similares.
-- Opciones de despliegue: carga directa con `PyTorchModelHubMixin` en PyTorch. vLLM, TGI, llama.cpp u Ollama no estan soportados de forma nativa sin trabajo previo (falta tokenizador, configuracion de arquitectura y pesos en el formato esperado).
-- Latencia y throughput: no disponibles. Con 0,8 M de parametros, la latencia estara dominada por el coste fijo de arranque del framework y por el bucle de decodificacion en Python, no por el computo matricial.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 dado el numero de parametros (unos 12 MB de pesos en fp32 para 3 M de parametros); la variante 8-bit reduce aun mas el consumo.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente (GTX 1650, RTX 3060, RTX 4090); tambien es viable en CPU.
+- Cabe holgadamente en cualquier GPU consumer e incluso en entornos sin GPU.
+- Opciones de despliegue: PyTorch nativo mediante `pytorch_model_hub_mixin`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-La comparacion es dificil porque el modelo apenas tiene documentacion. Se ofrecen alternativas de escala parecida o de la misma familia arquitectonica, con los datos de sus model cards publicas (no verificados en esta ficha mediante ejecucion):
-
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Viv0605101/anlp-a3-transformer | 0,8 M | No disponible | Probable SSM / atencion lineal (segun etiquetas) | No disponible | Hub, sin docs |
-| roneneldan/TinyStories-1M | ~1 M | 2.048 tokens (GPT-Neo) | Transformer decoder | Consultar model card | Hub, con docs y demo |
-| state-spaces/mamba-130m-hf | 130 M | No disponible en la card | SSM selectivo (Mamba) | Apache 2.0 (consultar) | Hub |
-| HuggingFaceTB/SmolLM-135M | 135 M | 2.048 tokens | Transformer decoder | Apache 2.0 (consultar) | Hub, con card completa |
-
-La diferencia clave no es de rendimiento sino de documentacion y trazabilidad: los tres modelos alternativos publican arquitectura, tokenizador y proceso de entrenamiento, mientras que este repositorio no permite ni siquiera reconstruir la tokenizacion.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de decodificacion de cifrados con front end fijo y transformer pequeno.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay arquitectura, tokenizador, configuracion de contexto ni hiperparametros, lo que impide reproducir el entrenamiento o la inferencia.
-- Licencia no declarada: sin licencia explicita no se concede permiso de uso comercial ni de redistribucion; en la practica, el modelo debe tratarse como no apto para produccion hasta que el autor la aclare.
-- Idiomas no declarados: se desconoce que idioma o idiomas puede producir, e incluso si fue entrenado con texto natural.
-- Riesgo de alucinacion: no evaluable, pero con 0,8 M de parametros la capacidad de generar contenido factual es practicamente nula; cualquier salida coherente seria anecdtica.
-- Sesgos: no documentados y no evaluables; no hay analisis de sesgo ni de toxicidad.
-- Idiomas y contexto: sin datos, no se puede garantizar el comportamiento en secuencias largas ni en dominios concretos.
-- Trazabilidad y mantenimiento: cero descargas y cero likes en el momento de la consulta, sin historial de versiones documentado; el riesgo de que el repositorio se elimine o quede sin mantenimiento es alto.
-- Confusion potencial de etiquetas: `cipher` y `anlp-a3` apuntan a un contexto academico; no debe presentarse como un modelo de codificacion ni de cifrado sin evidencia.
-- Advertencia de seguridad: al no haber tokenizador ni codigo asociado, cargar pesos de origen desconocido con `torch.load` o pickles no verificados conlleva riesgo de ejecucion de codigo; conviene limitarse a safetensors y a `weights_only=True`.
+- Modelo de proposito academico: no esta disenado ni validado para uso en produccion.
+- Especifico de un esquema de cifrado concreto: el front end asume un keystream eliminable por recurrencia y tablas de simbolos calculadas sobre el split de entrenamiento; no generaliza a otros cifrados sin reentrenar.
+- No aprende la clave: si el esquema cambia o el keystream no es eliminable mecanicamente, el enfoque falla.
+- Discrepancia en el recuento de parametros entre la model card (802.304) y los safetensors (2.952.998); conviene verificarlo antes de reutilizarlo.
+- Licencia no declarada: no hay autorizacion explicita para uso comercial; debe contactarse con el autor.
+- Idiomas y contexto no documentados.
+- Riesgo de alucinacion en los tokens desconocidos que el transformer rellena por contexto, aunque los resultados reportados muestran una tasa de error muy baja en los splits evaluados.
+- Sin soporte documentado de tool calling, agentes ni modo conversacional.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Viv0605101/anlp-a3-transformer
-- Documentacion de `PyTorchModelHubMixin` citada en la model card: https://huggingface.co/docs/huggingface_hub/package_reference/mixins#huggingface_hub.PyTorchModelHubMixin
-- Codigo del autor: no disponible ("More Information Needed" en la model card)
-- Paper: no disponible ("More Information Needed" en la model card)
-- Documentacion adicional: no disponible ("More Information Needed" en la model card)
-- Demos o espacios asociados: no disponible
-- Referencia de la familia Mamba (etiqueta del repo): https://huggingface.co/state-spaces/mamba-130m-hf
-- Referencia de atencion lineal tipo DeltaNet (etiqueta del repo): no se ha localizado un enlace concreto en la informacion proporcionada
+- Codigo y comandos: https://code.iiit.ac.in/advanced-nlp/m26-assignment3-vidvathama.babu (commit a5ab590)
+- Informe incluido en el repositorio: `2024122002_a3.pdf`
+- Ramas con etapas anteriores: `rule-inputs`, `step-inputs`

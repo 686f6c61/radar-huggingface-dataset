@@ -2,96 +2,96 @@
 
 ## Resumen
 
-Qwen3.8-27B-HTML-LoRA-GGUF es un adaptador LoRA en formato GGUF publicado por el usuario wesjos sobre el modelo base Qwen/Qwen3.8-27B. No se trata de un modelo completo, sino de un adaptador de 21 MB en precisión f16 con 128 tensores que se monta en tiempo de ejecución sobre cualquier cuantización GGUF del modelo base mediante llama.cpp, sin necesidad de fusionar pesos. Su propósito es especializar al modelo en la generación de fragmentos HTML con componentes visuales (`.ai-view`, `.card`, `.modern-table`, SVG en línea) para interfaces de chat que renderizan la salida en vivo.
+Qwen3.8-27B-HTML-LoRA-GGUF es un adaptador LoRA en formato GGUF publicado por el usuario wesjos sobre el modelo base Qwen/Qwen3.8-27B. No se trata de un modelo completo, sino de un adaptador de 21 MB en precisión f16 con 128 tensores que modifica el comportamiento del modelo base para que genere contenido HTML visual (tarjetas, tablas comparativas, SVG en línea, callouts) en lugar de texto plano. El adaptador se monta en tiempo de ejecución sobre cualquier cuantización GGUF del modelo base mediante llama.cpp, sin necesidad de fusionar pesos.
 
-El adaptador se distribuye junto a una plantilla de chat (`chat_template.jinja`) que inyecta la frase de activación del modo HTML, un WebUI en FastAPI con frontend de página única y una grabación de demostración de 28 segundos. La licencia declarada es Apache-2.0 y los idiomas soportados según la model card son inglés y chino.
+La relevancia de esta ficha es acotada: se trata de un ajuste fino comunitario, con 175 descargas y 0 likes en el momento de la consulta, orientado a un caso de uso muy específico (generación de interfaces HTML renderizables). El adaptador incluye un chat template obligatorio que incorpora la frase de activación que hace entrar al modelo en modo HTML, y el autor advierte que el nivel de esfuerzo de razonamiento xhigh no funciona bien con este LoRA.
 
-La relevancia de esta ficha es doble: por un lado, documenta un patrón de despliegue poco habitual (LoRA GGUF montada en caliente, con conmutación en runtime vía API HTTP); por otro, ilustra las peculiaridades de los adaptadores GGUF en llama.cpp, donde la plantilla de chat no se incluye en el adaptador y debe pasarse explícitamente o el modelo nunca entra en el modo para el que fue entrenado.
+El modelo base Qwen3.8-27B pertenece a la familia Qwen, con soporte declarado de inglés y chino, licencia Apache-2.0 y arquitectura transformer con capacidad multimodal (el quickstart menciona un fichero mmproj para visión). El adaptador hereda la licencia Apache-2.0 del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre transformer Qwen3.8-27B |
-| Parámetros totales | 10.485.760 (según safetensors del repo); 21 MB en f16 con 128 tensores |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 131.072 tokens (configuración de despliegue documentada por el autor); el modelo base anuncia 262k según fuentes externas |
-| Tipos de cuantización | f16 para el adaptador; el modelo base admite cuantizaciones GGUF (recomendada UD-Q4_K_M) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre transformer Qwen3.8-27B; 16 capas de atención completa con proyecciones q/k/v/o |
+| Parametros totales | 10.485.760 (adaptador LoRA); el modelo base Qwen3.8-27B no reporta su recuento en la informacion disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 131.072 tokens en la configuracion de ejemplo del autor (-c 131072); contexto nativo del modelo base no disponible |
+| Tipos de cuantizacion | Adaptador en f16; el modelo base admite GGUF (recomendado UD-Q4_K_M) y mmproj-F16 para vision |
 | Idiomas soportados | en, zh |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (adaptador LoRA); el modelo base también en GGUF; existe un adaptador PEFT en bf16 en el repo hermano |
+| Formato de pesos | GGUF (adaptador LoRA); el modelo base en GGUF y el adaptador PEFT en bf16 estan referenciados |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es una LoRA de rango bajo compuesta por 128 tensores: 16 capas de atención completa, cada una con las proyecciones q, k, v y o, y por cada una los pares a/b propios de LoRA. El valor `adapter.lora.alpha` es 32, lo que se traduce en una escala de runtime de 2.0. Al ser un adaptador, no redefine la arquitectura del modelo base: hereda el transformer de Qwen3.8-27B, incluyendo su codificador de visión, que el autor aprovecha pasando `--mmproj mmproj-F16.gguf` al servidor.
+El adaptador es un LoRA de rango bajo con 128 tensores que cubren las proyecciones q, k, v y o de 16 capas de atención completa del modelo base Qwen3.8-27B. El valor `adapter.lora.alpha` es 32, lo que produce una escala en tiempo de ejecución de 2.0. El adaptador pesa 21 MB en f16 y se distribuye como GGUF compatible con llama.cpp, lo que permite montarlo sobre cualquier cuantización del modelo base sin fusionar pesos y activarlo o desactivarlo en caliente mediante la API de llama-server.
 
-No se dispone de información sobre el dataset de entrenamiento, el número de tokens utilizados, la composición de los datos ni si hubo etapas de RLHF o DPO. La model card únicamente documenta el resultado del entrenamiento: la capacidad de emitir fragmentos HTML con clases CSS concretas y SVG en línea. Una innovación operativa destacable es el montaje en caliente del adaptador: llama.cpp permite activarlo y desactivarlo con una petición POST a `/lora-adapters` sin reiniciar el servidor ni recargar el modelo, lo que facilita alternar entre el comportamiento base y el modo HTML. El autor advierte además de que la decodificación especulativa MTP (`--spec-type draft-mtp`) debe desactivarse con este LoRA, porque la cabeza draft fue entrenada sobre el modelo base y su tasa de acierto se desploma, resultando mediblemente más lenta.
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens utilizados, la composición de los datos ni si hubo etapas de RLHF o DPO. El autor no documenta innovaciones técnicas de decodificación ni cambios en el mecanismo de atención; la única modificación relevante es el ajuste de comportamiento hacia la generación de HTML estructurado, acompañado de un chat template que inyecta la frase de activación "You are Mario-html. You are a helpful assistant who generates nice visual content.".
 
 ## Capacidades
 
-- Generación de fragmentos HTML estructurados con componentes visuales predefinidos: `.ai-view`, `.card`, `.modern-table`.
-- Generación de gráficos SVG en línea, incluyendo ejes, asíntotas, puntos de inflexión y tablas de referencia.
-- Modo de razonamiento configurable con tres niveles (`low`, `medium`, `high`) mediante `reasoning_effort`; el autor desaconseja `xhigh` para este LoRA.
-- Soporte de visión cuando el backend arranca con `--mmproj` (botón "Add Image" en el WebUI).
-- Conversación multi-turno con contexto largo (hasta 131.072 tokens en la configuración documentada).
-- Conmutación en runtime del adaptador (encendido/apagado) sin reinicio del servidor.
-- Salida como fragmento HTML, no como documento completo con `<!DOCTYPE html>`; para páginas completas hay que pedirlo explícitamente o editar la frase de sistema.
-- Idiomas: inglés y chino según la model card; el comportamiento en castellano no está documentado.
+- Generación de HTML visual estructurado: tarjetas, callouts, tablas comparativas, SVG en línea y páginas renderizables bajo clases como `.ai-view`, `.card` y `.modern-table`.
+- Generación de texto conversacional multi-turno heredada del modelo base Qwen3.8-27B.
+- Soporte de tool calling y function calling, demostrado en la model card con un paso `run_command` que renderiza una especificación de sandbox como rejilla de tarjetas.
+- Capacidad multimodal si se carga el fichero `mmproj-F16.gguf` junto al modelo base (visión).
+- Modo de razonamiento con niveles low, medium y high configurables desde la WebUI incluida; el autor advierte que xhigh no es adecuado para este LoRA.
+- Capacidades multilingües limitadas a inglés y chino según los metadatos.
+- Conmutación en caliente del adaptador (encendido/apagado) sin reiniciar el servidor.
+- Integración con OpenWebUI, demostrada en la grabación incluida.
 
 ## Casos de uso
 
-- Asistentes conversacionales con renderizado visual en vivo: el modelo emite fragmentos HTML que el frontend pinta en un panel lateral, adecuado para explicaciones técnicas con tarjetas, tablas y gráficos SVG sin postprocesado.
-- Generación de explicaciones matemáticas visuales: la demostración con la función sigmoide produce bloque de fórmula, gráfico SVG con asíntotas y punto de inflexión, tarjetas de propiedades y tabla de referencia en una sola respuesta.
-- Documentación técnica interactiva: el modelo puede generar comparativas en tablas `.modern-table` y avisos en `.card` directamente consumibles por un visor web.
-- Prototipado rápido de interfaces de chat con contenido enriquecido: el WebUI incluido (FastAPI más frontend de página única) sirve como base para integrar el adaptador en un producto interno sin escribir el renderizador desde cero.
-- Alternancia entre modo base y modo HTML en producción: gracias a la conmutación en caliente vía `/lora-adapters`, un mismo servidor puede atender peticiones normales y peticiones de generación visual según el caso.
-- Evaluación de adaptadores LoRA GGUF en pipelines de investigación: el patrón de montaje sin fusión y la verificación por `/props` y `/lora-adapters` facilitan experimentos reproducibles con distintas escalas del adaptador.
+- Generación de dashboards HTML en tiempo real: el adaptador produce páginas con tarjetas, tablas y SVG que la WebUI incluida renderiza en el panel derecho, adecuado para prototipado rápido de interfaces de datos.
+- Asistentes conversacionales con salida visual: en lugar de devolver texto plano, el modelo responde con páginas renderizables, útil en chats internos donde se quiere mostrar información estructurada (comparativas, timelines, avisos).
+- Explicaciones técnicas ilustradas: la model card muestra el caso "what does sigmoid look like", donde el modelo genera un bloque de fórmula, una gráfica SVG con asíntotas y punto de inflexión, tres tarjetas de propiedades y una tabla de referencia.
+- Integración en OpenWebUI como modelo con chip propio (`qwen-3.8-27b`): permite a equipos que ya usan OpenWebUI disponer de respuestas visuales sin cambiar de interfaz.
+- Generación de especificaciones de sandbox y documentación técnica renderizable: el ejemplo con `run_command` muestra cómo el modelo transforma una especificación en una rejilla de tarjetas `.ai-view`.
+- Prototipado de componentes UI: el adaptador puede producir fragmentos HTML con clases predefinidas que luego se integran en un frontend, reduciendo el trabajo manual de maquetación.
+- Evaluación de técnicas de adaptación LoRA en producción: al poder activarse y desactivarse en caliente vía `/lora-adapters`, sirve para comparar el comportamiento con y sin adaptador sobre el mismo servidor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor únicamente reporta métricas de inferencia medidas en una RTX 4090 de 24 GB con Q4_K_M y el LoRA montado:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Métrica | Valor |
-|---|---|
-| VRAM ocupada | 21,5 GiB (contexto 131.072, KV en q8, mmproj incluido) |
-| Throughput | ~40 tok/s (1 slot, contexto de 131k) |
-| Ejemplo de demo | 2.448 tokens a ~42 tok/s |
+El autor únicamente reporta una métrica operativa en la grabación de demostración: 2.448 tokens generados a aproximadamente 42 tokens por segundo en su entorno de prueba. No se especifica el hardware utilizado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 21,5 GiB con Q4_K_M, contexto de 131.072 tokens, KV cache en q8 y mmproj cargado (medición del autor en RTX 4090).
-- GPU recomendadas: RTX 4090 de 24 GB es la configuración validada por el autor; para contextos menores o cuantizaciones más agresivas cabría en GPUs de 16-24 GB, aunque no hay mediciones publicadas.
-- Cabe en GPU de consumo: sí, en RTX 4090 con la configuración documentada; en GPUs de 16 GB requeriría reducir contexto o cuantizar más el modelo base.
-- Opciones de despliegue: llama.cpp (`llama-server`) con `--lora`, `--mmproj`, `--chat-template-file`, `-c 131072`, `-ngl 99`, `-fa on`, `--jinja`; WebUI propio en FastAPI sobre el endpoint OpenAI `/v1/chat/completions`.
-- Latencia y throughput: ~40 tok/s en el escenario medido; la decodificación especulativa MTP empeora el rendimiento con este LoRA y debe desactivarse.
+- El adaptador en sí ocupa 21 MB en f16, por lo que su huella de VRAM es despreciable frente al modelo base.
+- El requisito real lo marca Qwen3.8-27B: con cuantización UD-Q4_K_M se estima un uso de VRAM en el rango de 16-18 GB, aunque no se dispone de cifras oficiales en la información proporcionada.
+- GPU recomendadas: no disponible de forma explícita; por tamaño del modelo base, cabría esperar A100, H100 o RTX 4090 para cuantizaciones altas, y GPUs consumer de 24 GB para Q4.
+- Cabe en GPU consumer con cuantizaciones Q4 si el modelo base tiene 27B parámetros y se dispone de 24 GB de VRAM; no confirmado por el autor.
+- Opciones de despliegue: llama.cpp (llama-server) es el soporte principal, con `--lora`, `--chat-template-file`, `--mmproj`, `-ngl 99`, `-fa on` y `--jinja`. También se documenta integración con OpenWebUI.
+- Throughput reportado: aproximadamente 42 tokens por segundo con 2.448 tokens generados en la demo; latencia no disponible.
+- El chat template (`chat_template.jinja`) es obligatorio: sin él, llama.cpp usa el template del GGUF base y el modelo nunca entra en modo HTML.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| wesjos/Qwen3.8-27B-HTML-LoRA-GGUF | LoRA GGUF sobre Qwen3.8-27B | 10,5 M en adaptador; base de 27B | 131.072 (config. del autor); 262k anunciado para la base | Apache-2.0 | Hugging Face, 119 descargas |
-| wesjos/Qwen3.8-27B-HTML-LoRA | Adaptador PEFT bf16 | no disponible | hereda del base | Apache-2.0 | Hugging Face (repo hermano) |
-| AMAImedia/Qwen3.8-27B-LoRA | LoRA sobre Qwen3.8-27B | no disponible | hereda del base | no disponible | Hugging Face |
-| Qwen/Qwen3.8-27B | Modelo completo | 27B (nominal) | 262k según fuente externa | Apache-2.0 | Hugging Face |
+| wesjos/Qwen3.8-27B-HTML-LoRA-GGUF | LoRA GGUF sobre Qwen3.8-27B | 10,5 M (adaptador) | 131.072 (config. ejemplo) | Apache-2.0 | Hugging Face, 175 descargas |
+| Qwen/Qwen3.8-27B (base) | Modelo completo | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| wesjos/Qwen3.8-27B-HTML-LoRA | Adaptador PEFT bf16 | no disponible | no disponible | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No se dispone de información sobre benchmarks comparativos con otras alternativas de la misma categoría (adaptadores LoRA para generación de HTML). La comparación se limita a variantes del mismo autor y al modelo base.
 
 ## Limitaciones y advertencias
 
-- El adaptador GGUF no incluye plantilla de chat: sin `--chat-template-file chat_template.jinja` el modelo nunca entra en modo HTML, porque llama.cpp usa la plantilla estándar del GGUF base, que carece de la frase de activación.
-- El autor desaconseja el nivel de razonamiento `xhigh` con este LoRA; el valor por defecto de la plantilla es `medium`.
-- La salida es un fragmento HTML, no un documento completo; para páginas completas hay que solicitarlo explícitamente o modificar la frase de sistema.
-- La decodificación especulativa MTP degrada el rendimiento con el adaptador montado y debe desactivarse.
-- Idiomas documentados: inglés y chino; no hay evidencia de calidad en castellano.
-- No se han publicado datos sobre sesgos, tasa de alucinación ni evaluación de seguridad del adaptador.
-- Licencia Apache-2.0 declarada, sin restricciones comerciales conocidas más allá de las del modelo base, cuyos términos conviene verificar por separado.
-- El adaptador depende de una versión concreta del modelo base (Qwen3.8-27B); no es portable a otras familias sin reentrenamiento.
-- El repo tiene 0,0 GB de tamaño reportado y 0 likes, con 119 descargas: validación comunitaria muy limitada.
+- Es un adaptador, no un modelo autónomo: requiere descargar por separado un GGUF de Qwen3.8-27B y montarlo con `--lora`.
+- El chat template es obligatorio y no viene embebido en el GGUF del adaptador (10 claves de metadatos, sin `tokenizer.chat_template`); sin `--chat-template-file chat_template.jinja` el modelo no entra en modo HTML.
+- El nivel de esfuerzo de razonamiento xhigh no funciona bien con este LoRA, según advierte el autor.
+- Idiomas limitados a inglés y chino; no hay soporte declarado de castellano.
+- No se documentan sesgos conocidos, pero al ser un ajuste comunitario sin evaluación publicada, el riesgo de alucinación y de sesgos heredados del modelo base no está cuantificado.
+- No hay benchmarks publicados que permitan validar la calidad de la generación HTML frente a alternativas.
+- El repositorio tiene 0 likes y 175 descargas, lo que indica una validación comunitaria muy limitada.
+- La licencia Apache-2.0 permite uso comercial, pero el adaptador hereda las limitaciones y posibles restricciones del modelo base Qwen3.8-27B, que no se detallan en la información disponible.
+- El contexto de 131.072 tokens es una configuración de ejemplo del autor, no una garantía del adaptador; el contexto efectivo depende del GGUF base utilizado.
 
 ## Enlaces
 
-- Hugging Face del adaptador GGUF: https://huggingface.co/wesjos/Qwen3.8-27B-HTML-LoRA-GGUF
-- Adaptador PEFT bf16 (repo hermano): https://huggingface.co/wesjos/Qwen3.8-27B-HTML-LoRA
+- Hugging Face del adaptador: https://huggingface.co/wesjos/Qwen3.8-27B-HTML-LoRA-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- LoRA alternativo sobre el mismo base: https://huggingface.co/AMAImedia/Qwen3.8-27B-LoRA
-- Guía de despliegue local de Qwen3.8-27B: https://www.yottalabs.ai/post/how-to-run-qwen-3-8-27b-locally-ollama-gguf-single-gpu-2026
+- Adaptador PEFT bf16 del mismo autor: https://huggingface.co/wesjos/Qwen3.8-27B-HTML-LoRA
+- Demo en vídeo (28 s): https://huggingface.co/wesjos/Qwen3.8-27B-HTML-LoRA-GGUF/resolve/main/demos/demo.mp4
+- Demo en OpenWebUI (12 s): https://huggingface.co/wesjos/Qwen3.8-27B-HTML-LoRA-GGUF/blob/main/demos/openwebui-test.mp4
+- Captura sigmoid: https://huggingface.co/wesjos/Qwen3.8-27B-HTML-LoRA-GGUF/blob/main/demos/sigmoid-explainer.jpg
+- Captura sloth: https://huggingface.co/wesjos/Qwen3.8-27B-HTML-LoRA-GGUF/blob/main/demos/sloth-visual.jpg

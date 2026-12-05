@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 181,
+  "downloads_30d": 186,
   "trending_score": 0,
   "parameters": 314614274,
   "parameters_human": "314.6M",
@@ -53,31 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Query - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Query",
-      "snippet": "This disambiguation page lists articles associated with the title Query. If an internal link incorrectly led you here, you may wish to …"
-    },
-    {
-      "title": "Home - Query",
-      "url": "https://www.query.ai/",
-      "snippet": "Query is a federated search platform for security data providing expanded data visibility without centralization."
-    },
-    {
-      "title": "Query - definition of query by The Free Dictionary",
-      "url": "https://www.thefreedictionary.com/query",
-      "snippet": "query , inquiry, enquiry - A query is a single question; an inquiry (or enquiry) may be a single question or extensive investigation (i.e. …"
-    },
-    {
-      "title": "QUERY | definition in the Cambridge English Dictionary",
-      "url": "https://dictionary.cambridge.org/us/dictionary/english/query",
-      "snippet": "QUERY meaning: 1. a question, often expressing doubt about something or looking for an answer from an authority…. Learn more."
-    },
-    {
-      "title": "QUERY Definition & Meaning | Dictionary.com",
-      "url": "https://www.dictionary.com/browse/query",
-      "snippet": "A query is a question, or the search for a piece of information. The Latin root quaere means \"to ask\" and it's the basis of the words …"
-    }
-  ]
+  "sources": []
 }

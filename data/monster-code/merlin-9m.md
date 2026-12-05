@@ -2,76 +2,93 @@
 
 ## Resumen
 
-Merlin-9M es un modelo de decisión (decision-model) publicado por Monster-Code en Hugging Face bajo el identificador `Monster-Code/Merlin-9M`. Por su nombre y etiquetado, se trata de un modelo de muy pequeño tamaño (9 millones de parámetros, según la nomenclatura habitual del autor) orientado a tareas de toma de decisiones y generación de texto en inglés. El repositorio ocupa aproximadamente 0,2 GB y se distribuye con acceso restringido (gated), lo que obliga a aceptar las condiciones de uso en la plataforma antes de poder descargarlo.
+Merlin-9M es un modelo de texto a voz (text-to-speech) publicado por Monster-Code en Hugging Face bajo el identificador `Monster-Code/Merlin-9M`. A pesar del sufijo "9M" en el nombre, los pesos reales en formato safetensors suman 1.728.801.536 parametros (aproximadamente 1,73 mil millones), lo que sugiere que la cifra del nombre hace referencia a otra magnitud (posiblemente horas de audio de entrenamiento, tokens de audio o una convencion interna del autor) y no al numero de parametros del modelo. La model card no esta disponible en la informacion proporcionada, por lo que muchos detalles tecnicos deben marcarse como no disponibles.
 
-La información pública disponible es muy limitada: la model card no aporta detalles sobre arquitectura, datos de entrenamiento ni resultados de evaluación, y las etiquetas de Hugging Face solo indican `decision-model`, `decision`, `en` y una licencia de tipo `other`. La librería declarada es `merlin`, lo que sugiere que el modelo requiere un runtime propio del autor y no es directamente compatible con los stacks estándar (transformers, llama.cpp, vLLM).
+El modelo se distribuye con la etiqueta de arquitectura `lfm3` y `custom_code`, lo que implica que requiere cargar codigo personalizado del repositorio para su ejecucion. La libreria declarada es `merlin`, un paquete propio del autor que no forma parte del ecosistema estandar de Hugging Face (transformers). El repositorio ocupa 7,6 GB y el acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
 
-Su relevancia actual es acotada y experimental: se trata de un modelo de nicho, con muy pocas descargas (201) y me gusta (2), pensado probablemente para prototipos de agentes o sistemas de decisión de bajo coste computacional. Cualquier evaluación seria exige revisar la model card tras aceptar las condiciones de acceso, ya que los datos públicos no permiten verificar capacidades ni rendimiento.
+Su relevancia actual es limitada pero resulta interesante como ejemplo de modelo TTS de autor independiente con arquitectura derivada de la familia LFM (Liquid Foundation Models), adaptada a sintesis de voz. Con solo 203 descargas y 2 likes en el momento del registro, es un modelo de nicho, sin benchmarks publicados ni documentacion tecnica extensa en la informacion disponible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | 9M (según el nombre del modelo; no confirmado en la model card) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | lfm3 con custom_code (arquitectura derivada de la familia LFM; detalles no disponibles) |
+| Parametros totales | 1.728.801.536 (aprox. 1,73 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | other (condiciones no especificadas; acceso gated) |
-| Formato de pesos | no disponible (repo de 0,2 GB; librería `merlin`) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en) |
+| Licencia | other (terminos personalizados; requiere revision en el repositorio) |
+| Formato de pesos | safetensors |
+| Pipeline | text-to-speech |
+| Libreria | merlin |
+| Tamano del repositorio | 7,6 GB |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna del modelo en la información disponible. Las etiquetas de Hugging Face (`decision-model`, `decision`) y la librería `merlin` apuntan a un modelo especializado en tareas de decisión más que a un LLM generativo de propósito general, pero no se confirma si se basa en un transformer, en una red feed-forward o en otra topología.
+La etiqueta `lfm3` apunta a una arquitectura de la familia LFM (Liquid Foundation Models), que en sus variantes publicas combina capas de atencion con componentes de tipo convolucional o de estado recurrente para reducir el coste computacional en secuencias largas. Sin embargo, la informacion proporcionada no incluye la model card ni documentacion tecnica, por lo que no es posible confirmar la composicion exacta de capas, el mecanismo de atencion, ni si se trata de un modelo puramente transformer o de una arquitectura hibrida.
 
-Tampoco hay datos sobre el corpus de entrenamiento (número de tokens, composición, filtrado), sobre si se aplicaron técnicas de alineación como RLHF o DPO, ni sobre innovaciones técnicas destacables. El tamaño del repositorio (0,2 GB) es coherente con un modelo de pocos millones de parámetros en precisión completa o media, pero no permite inferir el formato exacto de los pesos.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset de audio, la presencia de RLHF/DPO, ni innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, vocoder asociado, etc.). La presencia de `custom_code` indica que la implementacion no es compatible directamente con `transformers` sin cargar modulos del repositorio, lo que anade friccion al despliegue. Cualquier afirmacion adicional sobre el entrenamiento seria especulativa y no se incluye.
 
 ## Capacidades
 
-- Generación de texto en inglés, según la etiqueta de pipeline `text-generation`.
-- Toma de decisiones (`decision-model`), presumiblemente en entornos de agente o clasificación de acciones.
-- Soporte de tool calling / function calling: no disponible.
+- Sintesis de voz (text-to-speech) a partir de texto en ingles, segun el pipeline declarado.
+- Generacion de audio hablado; no se especifica si soporta control de hablante, emocion, prosodia o clonacion de voz.
+- Idioma: unicamente ingles declarado en los metadatos.
+- Soporte de tool calling / function calling: no disponible (no es una capacidad esperable en un modelo TTS).
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Capacidades multilingues: no disponibles; solo ingles.
+- Capacidades especiales (modo thinking, vision, audio de entrada): no disponibles.
 
 ## Casos de uso
 
-- Prototipado de agentes ligeros: por su tamaño de 9M parámetros, el modelo puede ejecutarse en CPU o en GPUs de gama baja para experimentar con bucles de decisión sin coste de infraestructura elevado.
-- Clasificación de acciones en pipelines de automatización: si el modelo está entrenado para decidir entre opciones discretas, encaja en sistemas de enrutamiento o selección de herramientas dentro de un flujo mayor.
-- Experimentación académica con modelos de decisión: útil como baseline pequeño para comparar con políticas más grandes en entornos simulados.
-- Filtrado previo en sistemas de dos etapas: un modelo de 9M puede actuar como primer filtro barato antes de invocar un LLM grande, reduciendo coste por consulta.
-- Pruebas de integración con la librería `merlin`: sirve para validar el runtime del autor antes de adoptarlo en un proyecto mayor.
-- Docencia y demostraciones: su reducido tamaño y su licencia restrictiva lo hacen adecuado para entornos controlados de aprendizaje, no para producción abierta.
+- Lectura de articulos y documentacion: el modelo puede convertir texto en ingles a audio para sistemas de lectura asistida, aprovechando el pipeline TTS declarado; requiere validar la calidad de prosodia con muestras propias.
+- Accesibilidad para personas con discapacidad visual: integracion en lectores de pantalla o aplicaciones de sintesis de voz en ingles, siempre que la licencia `other` lo permita tras revisar los terminos.
+- Generacion de narracion para contenido audiovisual: produccion de voz en off para videos, podcasts o audiolibros en ingles, con la ventaja de ser un modelo pequeno (1,73 B) desplegable en hardware modesto.
+- Prototipado de asistentes conversacionales: combinacion con un LLM de texto para construir un asistente por voz en ingles, usando Merlin-9M como etapa final de sintesis.
+- Pruebas de investigacion en TTS: al ser un modelo de autor independiente con arquitectura LFM, puede servir como base para experimentos academicos sobre sintesis de voz con arquitecturas no estandar.
+- Sistemas de anuncios o avisos automatizados: generacion de mensajes hablados en ingles para aplicaciones de domotica, transporte o telefonia, donde la latencia y el coste por inferencia importan mas que la naturalidad absoluta.
+- Evaluacion comparativa de arquitecturas TTS: util para investigadores que quieran contrastar la familia LFM frente a modelos transformer clasicos en tareas de sintesis.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; con 9M parámetros, la inferencia en fp32 ocuparía del orden de decenas de MB, pero no se confirma el formato de pesos.
-- GPU recomendadas: no disponible; por tamaño, cualquier GPU consumer moderna (RTX 3060 en adelante) debería ser suficiente, aunque no hay validación oficial.
-- ¿Cabe en GPU consumer? Sí, previsiblemente, dado el tamaño del repositorio (0,2 GB).
-- Opciones de despliegue: la librería declarada es `merlin`; no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 6,9 GB solo para pesos (1,73 B x 4 bytes), mas overhead de activaciones y del vocoder si existe.
+- VRAM estimada en fp16/bf16: alrededor de 3,5 GB para pesos, con margen adicional para activaciones.
+- VRAM estimada en cuantizacion de 8 bits: en torno a 1,8 GB para pesos; en 4 bits, aproximadamente 0,9 GB. No se confirma que existan pesos cuantizados oficiales.
+- GPU recomendadas: cualquier GPU consumer con 8 GB o mas (RTX 3060, RTX 4060, RTX 4070) deberia poder alojar el modelo en fp16; para fp32 se recomienda 12 GB o mas (RTX 4070 Ti, RTX 4080, RTX 4090). En entornos de servidor, A100 o H100 ofrecen margen sobrado y mayor throughput.
+- Cabe en GPU consumer: si, previsiblemente en la mayoria de GPU con 8 GB o mas en fp16.
+- Opciones de despliegue: al requerir `custom_code` y la libreria `merlin`, no se garantiza compatibilidad con vLLM, llama.cpp, Ollama o TGI. El despliegue previsible es mediante el codigo del propio repositorio con PyTorch.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (decision-model de ~9M parámetros) con datos verificables de parámetros, contexto o rendimiento.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Merlin-9M (Monster-Code) | 1,73 B | no disponible | other | Hugging Face, gated | Arquitectura lfm3, solo ingles, sin benchmarks |
+| Kokoro-82M | 82 M | no aplica (TTS) | Apache 2.0 | Hugging Face, abierto | TTS ligero y muy popular; mucho menor tamano |
+| XTTS-v2 (Coqui) | aprox. 467 M | no aplica (TTS) | CPML (no comercial) | Hugging Face, abierto | Multilingue y clonacion de voz; licencia restrictiva |
+| Bark (Suno) | aprox. 1 B | no aplica (TTS) | MIT | Hugging Face, abierto | Generacion de audio y musica; mas pesado en inferencia |
+
+La comparativa es orientativa: no se dispone de datos de rendimiento de Merlin-9M que permitan una comparacion cuantitativa con estos modelos.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo.
-- Licencia `other`: no se especifican los términos de uso comercial; hay que revisar la model card y el acuerdo de acceso antes de cualquier despliegue en producción.
-- Idiomas: solo se declara inglés; no hay evidencia de soporte para castellano u otras lenguas.
-- Sesgos conocidos: no disponibles; sin model card detallada no se puede evaluar el sesgo del corpus de entrenamiento.
-- Riesgo de alucinación: no evaluado; al ser un modelo de decisión de pequeño tamaño, la fiabilidad en tareas abiertas es incierta.
-- Limitaciones de contexto: se desconoce la ventana de contexto; no debe asumirse soporte para contextos largos.
-- Madurez: con 201 descargas y 2 me gusta, es un modelo de nicho sin validación comunitaria significativa.
-- Dependencia del runtime `merlin`: la falta de compatibilidad con stacks estándar incrementa el coste de integración y el riesgo de abandono del proyecto.
+- Acceso restringido: es necesario aceptar condiciones en Hugging Face; no es un modelo de descarga directa.
+- Licencia `other`: los terminos exactos no estan disponibles en la informacion proporcionada; es imprescindible revisarlos antes de cualquier uso comercial.
+- Solo ingles: no se declara soporte multilingue, lo que limita su uso en castellano u otros idiomas.
+- Sin model card ni documentacion tecnica en la informacion disponible: se desconocen el dataset de entrenamiento, los sesgos y las limitaciones conocidas.
+- Riesgo de alucinacion y artefactos de audio: no documentado; en modelos TTS es habitual encontrar errores de pronunciacion, prosodia y artefactos en textos largos o con caracteres especiales.
+- Dependencia de `custom_code` y de la libreria `merlin`: dificulta la integracion con herramientas estandar y aumenta el riesgo de incompatibilidades futuras.
+- Sin benchmarks publicados: no es posible evaluar su calidad objetiva frente a alternativas.
+- Modelo de nicho con muy poca traccion (203 descargas, 2 likes): soporte comunitario limitado y mayor riesgo de abandono.
+- El nombre "9M" no coincide con el numero real de parametros (1,73 B), lo que puede inducir a error en la planificacion de recursos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Monster-Code/Merlin-9M
+- No se han encontrado en la informacion proporcionada otros enlaces (papers, blogs, repositorios o demos) asociados al modelo.

@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "MuseCarlosia/imdb-sentiment-nn",
+  "renamed_at": "2026-12-05T03:13:32.721Z",
   "benchmarks": [],
   "sources": []
 }

@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 152,
+  "downloads_30d": 196,
   "trending_score": 0,
   "parameters": 119477664,
   "parameters_human": "119.5M",
@@ -48,26 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "DAG-UPB (Data Analytics Group at UPB) - Hugging Face",
-      "url": "https://huggingface.co/DAG-UPB/datasets",
-      "snippet": "NLP in Economics"
-    },
-    {
-      "title": "amazon/chronos-2 · Hugging Face",
-      "url": "https://huggingface.co/amazon/chronos-2",
-      "snippet": "Time Series Forecasting model with 0.1B parameters. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "chronos-forecasting · PyPI",
-      "url": "https://pypi.org/project/chronos-forecasting/",
-      "snippet": "Chronos-2: Our latest model with significantly enhanced capabilities. It offers zero-shot support for univariate, multivariate, and covariate-informed forecasting tasks."
-    },
-    {
-      "title": "Introducing Chronos-2: From univariate to universal forecasting",
-      "url": "https://www.amazon.science/blog/introducing-chronos-2-from-univariate-to-universal-forecasting",
-      "snippet": "To address this limitation, we are introducing Chronos-2, a foundation model designed to handle arbitrary forecasting tasks — univariate, multivariate, and covariate informed — in a zero-shot manner. Chronos-2 leverages in-context learning (ICL) to enable these capabilities without additional training."
-    }
-  ]
+  "sources": []
 }

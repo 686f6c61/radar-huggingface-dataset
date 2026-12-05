@@ -2,106 +2,94 @@
 
 ## Resumen
 
-LFM2.5-24B-A2B-Uncensored-int4-ov es una conversión a formato OpenVINO IR con cuantización int4 del modelo LiquidAI/LFM2.5-24B-A2B, publicada por el usuario blaj. Sobre los pesos del modelo base se ha fusionado un adaptador LoRA de rango 1 de tipo abliteration (`r24-all-14-39-perlayer`) que elimina parcialmente los mecanismos de rechazo del modelo original. El resultado se distribuye como un grafo OpenVINO stateful de 12,7 GB, pensado para ejecutarse en GPUs integradas Intel Arc mediante OpenVINO GenAI.
+LFM2.5-24B-A2B-Uncensored-int4-ov es una conversion a formato OpenVINO IR con cuantizacion INT4 de un modelo derivado de LFM2.5-24B-A2B, el modelo de lenguaje de tipo Mixture-of-Experts desarrollado originalmente por Liquid AI. La version aqui descrita ha sido producida por el usuario blaj, que parte del checkpoint pottokao/LFM2.5-24B-A2B-Uncensored, una variante "abliterated" (sin los mecanismos de rechazo habituales) del modelo original de Liquid AI. El resultado es un artefacto optimizado para inferencia en hardware Intel, principalmente GPUs Arc, mediante el runtime OpenVINO GenAI.
 
-El modelo base es un transformer MoE de Liquid AI con arquitectura `Lfm2MoeForCausalLM`: 40 capas, de las cuales 30 son convolucionales (`conv`) y 10 son de atención completa, con 64 expertos y enrutamiento top-4. Esta ficha describe la conversión de blaj, no el modelo original de Liquid AI, por lo que muchos datos del modelo base (idiomas, composición del dataset, benchmarks de razonamiento) no están disponibles en la información proporcionada.
+El modelo resuelve el problema de desplegar un MoE de gran tamano (24 mil millones de parametros totales con aproximadamente 2 mil millones activos por token) en hardware de consumo o estaciones de trabajo Intel, gracias a la cuantizacion weight-only asimetrica en INT4 con grupo de tamano 128 y respaldo INT8. El repositorio ocupa 37,9 GB e incluye el grafo IR, tokenizer y detokenizer nativos, configuracion de origen y plantilla de chat.
 
-La relevancia de esta publicación es fundamentalmente de infraestructura: documenta con detalle el proceso de exportación por capas para evitar OOM con un checkpoint de 45 GB en una máquina de 30 GB de RAM, y muestra cómo injertar el bloque MoE generado por `optimum-cli` para obtener una mejora de 3,4× en el rendimiento del MoE (de 1,36 ms a 0,40 ms por capa) gracias a las pasadas de fusión `ConvertTiledMoeBlockTo3GatherMatmuls` y `FuseMOEExperts`.
+La relevancia actual radica en dos aspectos: por un lado, demuestra el flujo de conversion de modelos MoE hibridos a OpenVINO con soporte de paged attention en GPU; por otro, la naturaleza "uncensored" del checkpoint base lo hace interesante para investigacion sobre alineamiento y evaluacion de sesgos, aunque con implicaciones claras de responsabilidad para uso en produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | `Lfm2MoeForCausalLM` (transformer MoE híbrido conv + atención) |
-| Parámetros totales | no disponible (checkpoint fp16/BF16 de 45 GB) |
-| Parámetros activos | no disponible (64 expertos, top-4) |
+| Arquitectura | MoE hibrida (lfm2_moe, familia LFM2.5 de Liquid AI) |
+| Parametros totales | 24B (aproximado, segun nombre del modelo) |
+| Parametros activos | ~2B (aproximado, segun nombre del modelo) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | int4 (group-size 128, ratio 1.0, all-layers) |
+| Tipos de cuantizacion | INT4 asimetrica weight-only, group size 128, ratio 1.0, respaldo INT8 asimetrico |
 | Idiomas soportados | no disponible |
-| Licencia | LFM Open License v1.0 (etiquetada como `other` en Hugging Face) |
-| Formato de pesos | OpenVINO IR (`openvino_model.xml` / `.bin`), 12,7 GB |
+| Licencia | LFM Open License v1.0 (license: other) |
+| Formato de pesos | OpenVINO IR (grafo + BIN), tokenizer y detokenizer nativos |
+| Tamano del repositorio | 37,9 GB |
+| Runtime | OpenVINO GenAI / OVMS (revision paged-attention) o firma Optimum (revision main) |
+| Hardware objetivo | Intel Arc GPU (probado con OpenVINO/GenAI 2026.4 y OVMS 2026.4.1) |
+| Precisión de KV cache | f16 (recomendado en los ejemplos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura híbrida de 40 capas: 30 capas de convolución corta (`shortconv`) y 10 capas de atención completa con 8 cabezas KV de dimensión 64. El bloque MoE contiene 64 expertos con enrutamiento top-4. El estado interno del grafo OpenVINO mantiene, por cada capa convolucional, un estado de `conv_L_cache - 1 == 2` tokens, y por cada capa de atención una caché KV de 8 × 64.
+El modelo subyacente pertenece a la familia LFM2.5 de Liquid AI, etiquetada en el repositorio como `lfm2_moe`, lo que indica una arquitectura Mixture-of-Experts. Con 24B parametros totales y aproximadamente 2B activos por token, el modelo sigue el patron de escalado eficiente en computo: alta capacidad de almacenamiento con coste de inferencia reducido por token. La model card no detalla la composicion exacta del dataset de entrenamiento, el numero de tokens vistos ni si hubo fases de RLHF o DPO; esa informacion corresponde al checkpoint upstream de Liquid AI y no se reproduce en este repositorio.
 
-La edición aplicada es un LoRA de rango 1 de abliteration (`atomic.abliterate`) sobre las capas 14 a 39, con alpha 1.0 y escala de usuario 1.75, que afecta a 1690 pesos incluyendo los 64 expertos de cada bloque MoE, además de `attn_output` y `shortconv.out_proj`. El adaptador está fusionado en los pesos del IR, no se carga en tiempo de ejecución. La conversión se realizó capa a capa (una capa por exportación con `optimum-cli`, ~35 s por capa) y posteriormente se injertaron los grafos con `graft.py`; el bloque MoE se extrajo del exportador porque la implementación manual con `GroupedMatMul` por lotes no se fusiona en el plugin de GPU.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base utilizó RLHF o DPO.
+La innovacion tecnica destacable de esta ficha no esta en el entrenamiento sino en la conversion y el empaquetado. La cuantizacion se realizo con Optimum Intel y NNCF en modo weight-only asimetrico INT4 con grupo de 128 y precision de respaldo INT8. El autor proporciona dos revisiones: `main`, con la firma de entrada original de Optimum y atencion SDPA con estado, y `paged-attention`, que anade `position_ids` por token para que la reescritura de paged attention de OpenVINO GenAI funcione correctamente en GPU. El autor documenta que la revision PA produce logits no identicos bit a bit a SDPA, pero coincide en el token top en prefill y en tres pasos de decodificacion forzada sobre una replay de 2.072 tokens, y que supero dos pruebas de tool calling con prompts de mas de 2.000 tokens en OVMS GPU.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (pipeline `text-generation`).
-- Razonamiento y respuesta a instrucciones heredados del modelo base LFM2.5-24B-A2B.
-- Comportamiento "uncensored": el adaptador de abliteration reduce los rechazos del modelo original ante peticiones que el modelo base declinaría.
-- Ejecución stateful en OpenVINO con caché de convolución y KV interna.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo thinking en la información disponible.
-- Capacidades multilingües: no disponibles.
+- Generacion de texto conversacional multi-turno, con plantilla de chat incluida en el repositorio.
+- Razonamiento y generacion de codigo, heredados del modelo base LFM2.5.
+- Soporte de tool calling / function calling, verificado por el autor en pruebas con OVMS GPU sobre prompts largos.
+- Capacidad de operar como modelo de agentes en flujos multi-paso, segun la verificacion de tool-call y readback documentada.
+- Inferencia con paged attention en GPU Intel Arc mediante OpenVINO GenAI, con prefix caching configurable (desactivado en el ejemplo del autor).
+- Modo "uncensored": el checkpoint base ha sido abliterated, por lo que no aplica los rechazos tipicos del modelo original.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Vision, audio o thinking mode: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en equipos con GPU integrada Intel Arc: el grafo de 12,7 GB cabe en un equipo con 30 GB de RAM y GPU Arc 130V/140V, permitiendo ejecutar un MoE de 24B en hardware de consumo sin GPU dedicada.
-- Prototipado de asistentes conversacionales sin filtros editoriales: útil para investigación sobre comportamiento de modelos abliterated y análisis de sesgos, no para despliegues de cara al público.
-- Evaluación de pipelines OpenVINO GenAI: sirve como referencia práctica de conversión por capas, injerto de bloques MoE y uso de `LLMPipeline` con un solo stream.
-- Generación de texto en streaming de un solo usuario: con 37,8–43,6 tok/s en un Core Ultra 7 258V, es adecuado para uso interactivo individual, no para servir a múltiples usuarios concurrentes.
-- Investigación sobre cuantización int4: permite medir la degradación de calidad frente al checkpoint BF16 original en tareas concretas.
-- Docencia y experimentación con arquitecturas híbridas conv/atención: el modelo permite estudiar el comportamiento de las capas shortconv frente a las de atención completa en un entorno OpenVINO.
+- Despliegue en estaciones de trabajo con GPU Intel Arc: el formato OpenVINO IR INT4 permite ejecutar un MoE de 24B en hardware Intel consumer o profesional sin GPU NVIDIA, usando el pipeline `LLMPipeline` de OpenVINO GenAI con KV cache en f16.
+- Servicio de inferencia con OVMS: la revision `paged-attention` esta pensada para grafos `HttpLLMCalculator` con `pipeline_type: LM_CB`, lo que permite montar un endpoint compatible con OpenAI sobre GPU Intel para aplicaciones internas.
+- Investigacion sobre alineamiento y abliteration: al ser una variante sin rechazos, sirve para estudiar como cambia el comportamiento del modelo al eliminar los mecanismos de seguridad, comparando respuestas frente al LFM2.5 original.
+- Evaluacion de tool calling en produccion: el autor verifico llamadas a herramientas con prompts de mas de 2.000 tokens, lo que lo hace util para prototipar agentes que consultan APIs y leen resultados.
+- Generacion de codigo asistida en entornos con hardware Intel: el modelo puede integrarse en asistentes de IDE o pipelines de CI/CD que ya dispongan de GPUs Arc, evitando dependencias de CUDA.
+- Procesamiento de conversaciones largas: la ventana de contexto del modelo base (no especificada aqui) y el soporte de paged attention con KV cache f16 permiten gestionar dialogos multi-turno con historial extenso.
+- Experimentacion con cuantizacion INT4 en MoE: el repositorio documenta el proceso Optimum + NNCF, por lo que sirve como referencia para convertir otros MoE hibridos a OpenVINO.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor de la conversión, en un solo stream sobre Intel Core Ultra 7 258V (Arc 130V/140V iGPU), 30 GB de RAM, OpenVINO GenAI 2026.4.0 en dispositivo GPU, decodificación greedy con `ignore_eos=True`:
-
-| Métrica | Esta build | Referencia LFM2-24B-A2B |
-|---|---|---|
-| Throughput | 37,8–43,6 tok/s | 51,9–57,1 tok/s |
-| Tiempo por token | 22,9–26,5 ms | 17,5–19,3 ms |
-| Tamaño del modelo | 12,7 GB | 12,5 GB |
-
-Desglose interno del decode por token (antes del cambio a SDPA):
-
-| Build | Ops MoE | Total |
-|---|---|---|
-| `GroupedMatMul` manual | `GroupedMatMulCompressed` ×38, 82,7 ms | 100,6 ms (9,9 tok/s) |
-| Bloque del exportador injertado | `MoERouterFused` ×38 + `FullyConnectedCompressed`, 22,2 ms | 23,9 ms (41,9 tok/s) |
-
-El modelo base LFM2.5-24B-A2B, según su model card, decodifica 184 tok/s en un Apple M5 Max y 114 tok/s en un AMD Ryzen AI Max+ 395. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor unicamente reporta pruebas de equivalencia funcional entre las revisiones SDPA y paged attention (logits identicos en 16 casos de prefill, padding izquierdo, decodificacion con cache y reordenamiento de beam; coincidencia del token top en una replay de 2.072 tokens), sin cifras de MMLU, HumanEval, GSM8K ni throughput medido.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: el grafo ocupa 12,7 GB; el autor lo ejecutó con 30 GB de RAM en un Core Ultra 7 258V con iGPU Arc 130V/140V.
-- GPU recomendadas: GPU integrada Intel Arc (probado); previsiblemente compatible con GPUs Intel Arc dedicadas. No hay datos de ejecución en A100, H100 o RTX 4090 con este IR.
-- GPU de consumo: el modelo está orientado a iGPU Intel Arc; no se documenta su funcionamiento en GPUs NVIDIA consumer mediante OpenVINO.
-- Despliegue: OpenVINO GenAI (`og.LLMPipeline` en dispositivo `GPU`), OpenVINO Model Server con el grafo MediaPipe incluido (`graph.pbtxt`, `ovms_config.json`). Requiere `transformers==5.4.0` para reproducir la conversión.
-- Batching: `ContinuousBatchingPipeline` no funciona con este modelo; el pase de paged attention rechaza el grafo y el estado shortconv es un único `ReadValue` por capa que no se puede compartir entre secuencias. Solo un stream.
-- Throughput medido: 37,8–43,6 tok/s en single-stream en el hardware indicado.
+- VRAM estimada: el repositorio pesa 37,9 GB en INT4, por lo que se necesita al menos esa cantidad de memoria de GPU para cargar los pesos completos; con KV cache f16 y contexto largo el consumo adicional puede ser significativo.
+- GPU recomendadas: Intel Arc (probado por el autor con OpenVINO/GenAI 2026.4 y OVMS 2026.4.1). No hay datos de compatibilidad con A100, H100 o RTX 4090 en la informacion proporcionada, aunque el formato OpenVINO esta orientado a hardware Intel.
+- GPU consumer: cabe en GPUs Intel Arc de gama alta con 48 GB o en configuraciones multi-GPU; en Arc de 16 GB o 24 GB no cabe sin offloading o cuantizacion adicional.
+- Opciones de despliegue: OpenVINO GenAI (`LLMPipeline`), OpenVINO Model Server (OVMS) con `HttpLLMCalculator`, y clientes OpenVINO nativos que alimenten `position_ids` explicitamente en la revision PA. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Formato |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| blaj/LFM2.5-24B-A2B-Uncensored-int4-ov | no disponible (MoE, 64 expertos top-4) | no disponible | 37,8–43,6 tok/s en Core Ultra 7 258V | LFM Open License v1.0 | OpenVINO IR int4 |
-| LiquidAI/LFM2.5-24B-A2B | no disponible (MoE, 64 expertos top-4) | no disponible | 184 tok/s en M5 Max; 114 tok/s en Ryzen AI Max+ 395 | LFM Open License v1.0 | safetensors (BF16) |
-| LFM2-24B-A2B (referencia del autor) | no disponible | no disponible | 51,9–57,1 tok/s en el mismo hardware | LFM Open License v1.0 | OpenVINO IR int4 (12,5 GB) |
+| blaj/LFM2.5-24B-A2B-Uncensored-int4-ov | 24B totales / ~2B activos | no disponible | OpenVINO IR INT4 | LFM Open License v1.0 | Conversion INT4 para GPU Intel; variante uncensored |
+| pottokao/LFM2.5-24B-A2B-Uncensored | 24B totales / ~2B activos | no disponible | safetensors (presumible) | LFM Open License v1.0 | Checkpoint base sin cuantizar; requiere conversion |
+| LiquidAI/LFM2.5-24B-A2B | 24B totales / ~2B activos | no disponible | safetensors (presumible) | LFM Open License v1.0 | Modelo original alineado de Liquid AI |
 
-No se dispone de datos suficientes para comparar con otras familias de modelos (p. ej. Qwen o Llama) en la información proporcionada.
+La comparacion con alternativas de otros fabricantes (por ejemplo, MoE de tamano similar de Mistral o Qwen) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored"/abliterated: se ha eliminado parcialmente la alineación de seguridad del modelo base, por lo que puede generar contenido dañino, ilegal o sexualmente explícito. No apto para aplicaciones de cara al público sin filtros adicionales.
-- La abliteration no elimina los sesgos del modelo base; puede amplificarlos al reducir los rechazos.
-- Riesgo de alucinación inherente al modelo base; no se han publicado evaluaciones de calidad tras la cuantización int4 ni tras la aplicación del LoRA.
-- Sin soporte de batching continuo: solo un stream por proceso, lo que limita el despliegue en producción multiusuario.
-- Sin localizadores de hidden states (`hidden_states_decoder_layers`): no se puede usar como objetivo DFlash ni emparejar con un draft model para decodificación especulativa.
-- La licencia LFM Open License v1.0 puede imponer restricciones al uso comercial; debe revisarse el archivo `LICENSE` antes de cualquier despliegue productivo.
-- Idiomas soportados no documentados en esta conversión.
-- El rendimiento medido (37,8–43,6 tok/s) es inferior al del modelo base en el mismo hardware y muy inferior al del modelo base en Apple M5 Max o Ryzen AI Max+ 395; el IR está optimizado para iGPU Intel Arc.
-- Conversión realizada por un tercero (blaj), no por Liquid AI; no hay garantía de soporte ni de paridad exacta con el modelo original.
+- El checkpoint base es "uncensored" (abliterated): no aplica los rechazos de seguridad del modelo original, por lo que puede generar contenido danino, ilegal o sesgado sin filtro. No es adecuado para aplicaciones de cara al publico sin capas adicionales de moderacion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan evaluaciones de factualidad en este repositorio.
+- Idiomas soportados no especificados: no se puede garantizar calidad multilingue sin evaluacion propia.
+- Longitud de contexto no documentada en esta ficha; conviene consultar la model card upstream de Liquid AI.
+- La revision `paged-attention` no es compatible con el loader hibrido LFM de Optimum Intel instalado; los clientes OpenVINO nativos deben alimentar `position_ids` explicitamente.
+- Los logits de PA y SDPA no son identicos bit a bit; para aplicaciones que requieran reproducibilidad exacta, usar la revision `main` con SDPA.
+- Licencia LFM Open License v1.0: conviene revisar los terminos exactos para uso comercial, ya que la model card la etiqueta como "other" y remite al archivo LICENSE del repositorio.
+- El modelo solo se ha probado en GPU Intel Arc con versiones concretas de OpenVINO (2026.4) y OVMS (2026.4.1); otras configuraciones no estan validadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/blaj/LFM2.5-24B-A2B-Uncensored-int4-ov
-- Modelo base: https://huggingface.co/LiquidAI/LFM2.5-24B-A2B
-- Documentación de OpenVINO GenAI: https://docs.openvino.ai/2026/openvino-workflow-generative.html
-- Repositorio de Optimum Intel (exportación OpenVINO): https://github.com/huggingface/optimum-intel
-- Repositorio de OpenVINO Model Server: https://github.com/openvinotoolkit/model_server
-- Documentación de NNCF (cuantización): https://github.com/openvinotoolkit/nncf
+- Repositorio Hugging Face: https://huggingface.co/blaj/LFM2.5-24B-A2B-Uncensored-int4-ov
+- Revision paged-attention: https://huggingface.co/blaj/LFM2.5-24B-A2B-Uncensored-int4-ov/tree/paged-attention
+- Revision main: https://huggingface.co/blaj/LFM2.5-24B-A2B-Uncensored-int4-ov/tree/main
+- Modelo base (uncensored): https://huggingface.co/pottokao/LFM2.5-24B-A2B-Uncensored
+- Modelo original de Liquid AI: https://huggingface.co/LiquidAI/LFM2.5-24B-A2B
+- Licencia LFM Open License v1.0: https://huggingface.co/blaj/LFM2.5-24B-A2B-Uncensored-int4-ov/blob/main/LICENSE

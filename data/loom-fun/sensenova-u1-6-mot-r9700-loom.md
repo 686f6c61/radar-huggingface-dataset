@@ -2,107 +2,106 @@
 
 ## Resumen
 
-SenseNova-U1.6-MoT-R9700-loom es un paquete de despliegue derivado del checkpoint SenseNova-U1.6-8B-MoT de SenseNova, publicado por el usuario loom-fun. No se trata de un modelo entrenado desde cero, sino de una adaptacion del checkpoint original (finetune/base_model sobre `sensenova/SenseNova-U1.6-8B-MoT`) empaquetada para ejecutarse sobre la GPU AMD Radeon AI PRO R9700 con 32 GiB de memoria, usando el SDK propietario `hrx-loom` (arquitectura de destino `gfx1201`, familia AMD). El paquete cubre cuatro tareas multimodales: generacion texto-a-imagen, edicion de imagen con una unica referencia, respuesta a preguntas visuales (VQA) y chat de texto.
+SenseNova-U1.6-MoT-R9700-loom es un paquete de despliegue en formato Loom que empaqueta el checkpoint de safetensors sin modificar de sensenova/SenseNova-U1.6-8B-MoT, un modelo de 8.000 millones de parametros con arquitectura Mixture of Transformers (MoT) orientado a generacion y edicion de imagenes y a respuesta de preguntas visuales. Lo publica el usuario loom-fun dentro del ecosistema Loom, un stack de inferencia para GPUs AMD (ROCm) que compila programas `.loom` y una tarjeta `model.json` para servir el modelo con `loom-serve`. El modelo base lo desarrolla SenseNova (SenseTime).
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso poco habitual de portabilidad de un modelo de difusion multimodal de 8B a hardware AMD consumer/workstation (RDNA, gfx1201) en lugar de CUDA, con presets predefinidos de resolucion y cuantizacion. Por otro, el autor aporta evidencia de validacion numerica frente a la implementacion BF16 original: 44,67 dB de PSNR RGB en generacion y 36,48 dB en edicion, con la misma semilla de ruido inicial, imagenes de 1024×1024 y 50 pasos Euler.
+El interes practico del artefacto es la portabilidad: permite ejecutar el modelo en hardware AMD de consumo y profesional, concretamente en el AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) con memoria unificada y en la AMD Radeon AI PRO R9700 (gfx1201) de 32 GB de VRAM. El repositorio ocupa 6,4 GB y ofrece presets de generacion de imagen a 256x256 y 1024x1024, ademas de un preset de edicion de imagen a 1 megapixel con imagen de referencia.
 
-El modelo base tiene 8B parametros y una arquitectura "mixture-of-transformers" (MoT), que combina un experto de generacion de imagen con una parte de texto. El paquete expone seis presets (`image-1mp`, `edit-1mp`, `image-256`, `edit-256`, `chat`, `vqa`) servidos mediante `loom-serve` con una API compatible con endpoints de generacion de imagenes y chat completions. La licencia declarada es Apache 2.0 y los idiomas soportados son ingles y chino.
+La relevancia actual es que cubre el hueco de inferencia multimodal de difusion sobre ROCm fuera de CUDA, con mediciones publicadas frente a llama.cpp ROCm (aunque la model card deja las cifras de rendimiento sin rellenar en la tabla). La licencia es MIT, lo que facilita el uso comercial tanto del empaquetado como del checkpoint subyacente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-transformers (MoT) con experto de generacion de imagen y componente de texto |
-| Parametros totales | 8B (segun el nombre del modelo base, `SenseNova-U1.6-8B-MoT`) |
+| Arquitectura | Mixture of Transformers (MoT), segun el nombre del modelo base; detalles internos no disponibles |
+| Parametros totales | 8B (segun el identificador del modelo base) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.024 tokens (presets `chat` y `vqa`) |
-| Tipos de cuantizacion | Pesos de 8 bits por filas (row-wise) en las capas feed-forward de texto para presets de imagen; BF16 para el experto de generacion y para presets `chat`/`vqa` |
-| Idiomas soportados | Ingles (en), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Paquete `hrx-loom` (`model.json` + `model.json.lock` + programas nativos Loom); checkpoint original de 35,07 GB y fichero cuantizado compartido de 6,35 GB |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el repositorio contiene safetensors; los presets Loom fijan pool de memoria, no cuantizacion declarada) |
+| Idiomas soportados | en, zh |
+| Licencia | MIT |
+| Formato de pesos | safetensors (8 shards, `model-00001-of-00008.safetensors`), empaquetado como programas `.loom` mas `model.json` |
 | Tamano del repositorio | 6,4 GB |
-| Hardware objetivo | AMD Radeon AI PRO R9700, 32 GiB, `gfx1201` |
-| SDK / libreria | `hrx-loom[hf]==0.2.0`, servidor `loom-serve` |
-| Resoluciones de imagen | 1024×1024 (`image-1mp`, `edit-1mp`) y 256×256 (`image-256`, `edit-256`) |
-| Muestreo de imagen | 50 pasos Euler, guidance 4, schedule shift 3 (fijo por preset) |
+| Libreria de inferencia | hrx-loom (version 0.3.0 para gfx1151, 0.2.0 para gfx1201) |
+| Hardware objetivo | AMD Ryzen AI Max+ 395 (gfx1151), AMD Radeon AI PRO R9700 32 GB (gfx1201) |
+| Pipeline | image-to-image (con variantes text-to-image y edicion) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un "mixture-of-transformers" de 8B parametros: en lugar de un unico transformer denso, combina modulos especializados, con un experto dedicado a la generacion de imagen y una pila de texto que alimenta las tareas de chat y VQA. El paquete de loom-fun no reentrena el modelo; es un finetune/adaptacion de despliegue sobre el checkpoint `sensenova/SenseNova-U1.6-8B-MoT` (revision `8e684596649268cd828c18bdabeadbce5dc8fef9`), con tokenizadores nativos, programas Loom compilados para `gfx1201` y una cuantizacion compartida del servicio de imagen.
+El modelo base es SenseNova-U1.6-8B-MoT, un modelo multimodal de 8.000 millones de parametros cuya denominacion "MoT" indica una arquitectura Mixture of Transformers, un esquema de mezcla de expertos aplicado a bloques transformer. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO.
 
-La innovacion tecnica principal del paquete es la estrategia de cuantizacion mixta: las capas feed-forward del torre de texto usan pesos de 8 bits por filas, mientras que el experto de generacion mantiene BF16. Esto reduce el fichero cuantizado compartido a 6,35 GB frente a los 35,07 GB del checkpoint original, manteniendo la fidelidad del decodificador de imagen. El autor valida la fidelidad con PSNR RGB frente a la implementacion BF16 original usando el mismo ruido inicial: 44,67 dB en generacion y 36,48 dB en edicion. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, ni si hubo RLHF/DPO en el modelo base.
+El artefacto publicado no reentrena ni modifica pesos: es un empaquetado de despliegue generado con el flujo loom-skills que traduce el checkpoint original a programas `.loom` y una tarjeta `model.json`. Los presets fijan hiperparametros de muestreo concretos: guidance en 1, schedule shift en 3 y 50 pasos Euler, tanto para generacion como para edicion. La gestion de memoria se controla con `--pool_backing` (fixed o elastic) y con presupuestos explicitos, como 64 GiB en Strix Halo o 32 GB en la R9700.
 
 ## Capacidades
 
-- Generacion texto-a-imagen a 1024×1024 y 256×256 con prompts en ingles y chino.
-- Edicion de imagen con una unica referencia (single-reference edit): cambio de color, recoloreado y transformaciones que preservan composicion, iluminacion y angulo de camara.
-- Respuesta a preguntas visuales (VQA) sobre imagenes preprocesadas a 256×256.
-- Chat de texto multi-turno mediante `/v1/chat/completions`.
-- Control de modo de razonamiento mediante `chat_template_kwargs.enable_thinking` (se puede desactivar el "thinking mode").
-- API HTTP compatible con endpoints de imagenes (`/v1/images/generations`) y de chat completions.
-- Cliente Python de edicion incluido (`sensenova_u16.generation.edit`) para preprocesar y empaquetar la imagen de referencia.
-- Soporte de semilla determinista (`seed`) en generacion y edicion.
-- No soporta autocorreccion intercalada nativa (native interleaved self-correction).
+- Generacion de imagenes a partir de texto: presets de 256x256 y 1024x1024 con prompt textual.
+- Edicion de imagen image-to-image: preset `edit-1mp` que acepta una imagen de referencia de 1024x1024 y una instruccion de edicion.
+- Respuesta de preguntas visuales (visual question answering), segun las etiquetas del repositorio.
+- Servicio por API HTTP compatible con el endpoint `/v1/images/generations`, con salida en `b64_json`.
+- Control de semilla (`seed`) para reproducibilidad de generaciones.
+- Soporte multilingue limitado a ingles y chino en prompts.
+- No se documentan en la informacion disponible capacidades de tool calling, agentes, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Generacion de material grafico para producto: el preset `image-1mp` produce fotografias de estudio de 1024×1024 con control de semilla, util para prototipar variaciones de packaging o renders de catalogo antes de encargar fotografia real.
-- Edicion iterativa de imagenes de catalogo: con `edit-1mp` se puede recolorear o modificar un producto manteniendo mesa, iluminacion y angulo de camara, lo que reduce el coste de retocar variantes de color en e-commerce.
-- Moderacion y descripcion automatica de imagenes: el preset `vqa` acepta una imagen a 256×256 y una pregunta en texto, adecuado para etiquetado asistido o generacion de descripciones en pipelines de contenido.
-- Asistente conversacional de texto: el preset `chat` con contexto de 1.024 tokens sirve para respuestas cortas y deterministas (`temperature=0`), por ejemplo clasificacion de intenciones o respuestas factuales en un bot interno.
-- Prototipado en hardware AMD: equipos con Radeon AI PRO R9700 pueden validar flujos de difusion multimodal sin depender de CUDA, usando `loom-fetch` y `loom-serve` como sustituto del stack habitual.
-- Evaluacion comparativa de fidelidad de cuantizacion: el paquete incluye `REPORT.md` e `info.json` con los PSNR frente a BF16, lo que permite reproducir la comparativa en un entorno AMD y medir el impacto de los pesos de 8 bits.
-- Generacion de miniaturas y assets de baja resolucion: el preset `image-256` produce PNG de 256×256 con los mismos parametros de muestreo, util para previsualizaciones rapidas en interfaces.
-- Integracion en pipelines de CI: los endpoints HTTP y el cliente Python permiten automatizar pruebas de regresion visuales con semilla fija y comparar PSNR entre versiones.
+- Generacion de ilustraciones para prototipado de producto: con el preset `image-1mp` se obtienen imagenes de 1024x1024 en un solo paso de peticion, adecuadas para maquetas y pruebas de concepto en equipos que trabajan sobre estaciones AMD.
+- Edicion iterativa de imagenes de referencia: el preset `edit-1mp` permite enviar una imagen de 1024x1024 junto con una instruccion de cambio, util para variaciones de estilo o sustitucion de elementos en catalogos.
+- Despliegue en estaciones de trabajo sin CUDA: al ejecutarse sobre Radeon AI PRO R9700 con ROCm, encaja en entornos corporativos que estandarizan hardware AMD y necesitan inferencia local de imagen.
+- Inferencia en equipos compactos con memoria unificada: el preset de 64 GiB para Ryzen AI Max+ 395 permite servir generacion de imagen en un mini-PC sin GPU dedicada, con un unico pool de memoria.
+- Automatizacion de pipelines de contenido: la API HTTP con `b64_json` y semilla fija facilita integrar la generacion en flujos batch reproducibles y en pruebas de regresion visual.
+- Asistencia visual en aplicaciones en chino o ingles: las capacidades de VQA del modelo base permiten construir interfaces de descripcion de imagenes o respuesta a preguntas sobre capturas, siempre que el idioma del usuario sea uno de los dos soportados.
+- Evaluacion comparativa de motores de inferencia: el paquete incluye un informe de cualificacion (REPORT.md) y una comparativa metodologica frente a llama.cpp ROCm, util para equipos que deciden entre ambos stacks.
 
 ## Benchmarks y rendimiento
 
-El autor no publica resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.). La unica evidencia cuantitativa disponible es la fidelidad frente a la implementacion BF16 original:
+La model card incluye una tabla comparativa frente a llama.cpp ROCm (mismo GGUF, mismo runner y mismos prompts, con espera activa en Loom), pero todas las celdas de resultados estan sin rellenar (guiones y "not recorded"). No se han publicado cifras numericas de rendimiento en la informacion disponible.
 
-| Tarea | Resolucion | Pasos | Metrica | Resultado |
-|---|---|---|---|---|
-| Generacion texto-a-imagen | 1024×1024 | 50 Euler | PSNR RGB vs. BF16 | 44,67 dB |
-| Edicion con referencia | 1024×1024 | 50 Euler | PSNR RGB vs. BF16 | 36,48 dB |
+| Metrica | llama.cpp | Loom | Margen | Roofline | % de roofline |
+|---|---|---|---|---|---|
+| decode tok/s, prompt corto | no disponible | no disponible | no disponible | no disponible | no disponible |
+| decode tok/s, contexto 2k | no disponible | no disponible | no disponible | no disponible | no disponible |
+| decode tok/s, contexto 32k | no disponible | no disponible | no disponible | no disponible | no disponible |
+| prefill tok/s, documento 1k | no disponible | no disponible | no disponible | no disponible | no disponible |
+| prefill tok/s, documento 8k | no disponible | no disponible | no disponible | no disponible | no disponible |
+| prefill tok/s, documento 32k | no disponible | no disponible | no disponible | no disponible | no disponible |
+| 4 streams, decode agregado | no disponible | no disponible | no disponible | no disponible | no disponible |
+| decodificacion especulativa | n/a | n/a | n/a | n/a | n/a |
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La metodologia declara que no hay cabezal MTP en el GGUF ni drafter publicado para este modelo exacto, por lo que la decodificacion especulativa queda descartada en ambos motores. Los margenes dentro de mas o menos el 3 % se consideran empate segun el ruido medido del mismo runner.
 
 ## Requisitos de hardware
 
-- GPU objetivo: AMD Radeon AI PRO R9700 con 32 GiB de VRAM (arquitectura `gfx1201`, familia RDNA).
-- VRAM estimada: el paquete esta disenado para caber en 32 GiB; el checkpoint original ocupa 35,07 GB en disco y el fichero cuantizado compartido 6,35 GB, por lo que se necesita espacio en disco para ambos mas la cache de descarga.
-- No hay informacion sobre funcionamiento en GPUs consumer de menos VRAM (RTX 4090, etc.); el paquete esta compilado para `gfx1201` y depende de `loom-serve` con `--device=amdgpu`.
-- Despliegue: `loom-fetch` para descargar presets y `loom-serve` como servidor HTTP; se recomienda un unico servidor activo a la vez en la tarjeta.
-- Opciones de despliegue alternativas (vLLM, llama.cpp, Ollama, TGI): no disponibles para este paquete, que usa el SDK propietario `hrx-loom`.
-- Latencia y throughput: no disponibles. La generacion usa 50 pasos Euler fijos por preset, lo que condiciona el coste por imagen.
+- VRAM estimada: no disponible de forma explicita; el preset para R9700 asume 32 GB y el de Strix Halo un presupuesto de servicio de 64 GiB sobre memoria unificada.
+- GPU soportadas: AMD Radeon AI PRO R9700 (gfx1201, 32 GB) y AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151, memoria unificada).
+- Cabe en GPU de consumo: si, en el sentido de que Strix Halo es un APU de portatil/compacto de gama alta; no se documenta soporte para GPUs de consumo discretas tipo RX 7900 o similares.
+- Despliegue: `loom-serve` del paquete `hrx-loom` (version 0.3.0 en gfx1151, 0.2.0 en gfx1201), con `loom-fetch` para materializar presets. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI para este paquete.
+- Opciones de memoria: `--pool_backing=elastic` o `fixed`, `--parameter_mode=preload`, `--memory_bytes` para fijar el presupuesto y `completion_spin_ns=4294967295` para espera activa de finalizaciones de GPU.
+- Latencia y throughput: no disponibles; las tablas de rendimiento estan sin cumplimentar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Hardware objetivo | Licencia | Formato |
-|---|---|---|---|---|---|
-| SenseNova-U1.6-MoT-R9700-loom | 8B (MoT) | 1.024 tokens | AMD R9700 (gfx1201), 32 GiB | Apache 2.0 | Paquete `hrx-loom` |
-| SenseNova-U1.6-8B-MoT (original) | 8B (MoT) | no disponible | no disponible (implementacion BF16) | Apache 2.0 | Checkpoint BF16 (35,07 GB) |
-| Alternativas de difusion texto-a-imagen de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento ni de especificaciones detalladas de alternativas comparables en la informacion proporcionada. La unica comparacion documentada es frente a llama.cpp ROCm como motor de inferencia, no frente a otros modelos.
 
-No se dispone de datos de rendimiento comparables con otros modelos de la misma categoria en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Hardware | Rendimiento |
+|---|---|---|---|---|---|
+| SenseNova-U1.6-8B-MoT (via Loom) | 8B | no disponible | MIT | AMD gfx1151 / gfx1201 | no disponible |
+| Alternativas de generacion de imagen de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo derivado de un checkpoint de terceros: la calidad final depende del modelo base `sensenova/SenseNova-U1.6-8B-MoT`, sobre el que no se documentan datos de entrenamiento ni sesgos.
-- Contexto muy limitado en chat y VQA: 1.024 tokens, insuficiente para conversaciones largas o documentos extensos.
-- Idiomas restringidos a ingles y chino; no hay evidencia de soporte de castellano.
-- Edicion limitada a una unica imagen de referencia y a resoluciones fijas por preset (1024×1024 o 256×256); no se puede cambiar la resolucion ni los parametros de muestreo sin modificar el preset.
-- No soporta autocorreccion intercalada nativa (native interleaved self-correction).
-- Dependencia de hardware y SDK especificos: requiere GPU AMD `gfx1201` (Radeon AI PRO R9700) y el paquete `hrx-loom`; no es portable a CUDA ni a GPUs consumer sin validacion.
-- Riesgo de alucinacion en VQA y chat no cuantificado por el autor; no hay benchmarks que lo midan.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en produccion ni de validacion independiente.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del checkpoint base y de los programas nativos incluidos en el paquete.
-- El servidor debe ejecutarse de uno en uno en la tarjeta; no se documenta concurrencia ni multi-tenant.
+- La model card no aporta cifras de rendimiento: la tabla frente a llama.cpp esta vacia, por lo que no se puede validar la ventaja declarada del stack Loom.
+- Idiomas limitados a ingles y chino; no hay soporte declarado de castellano para prompts ni para VQA.
+- El artefacto es especifico de hardware AMD gfx1151 y gfx1201; no es portable a CUDA ni a otras GPUs sin reempaquetado.
+- Dependencia de la libreria propietaria del ecosistema (`hrx-loom`) y de versiones concretas (0.3.0, 0.2.0); cambios de version pueden romper los presets.
+- No hay informacion sobre sesgos, tasas de alucinacion ni filtros de seguridad del modelo base en la documentacion proporcionada.
+- Riesgo de alucinacion visual y de fidelidad en edicion de imagen no cuantificado; conviene validacion humana en produccion.
+- Aunque la licencia es MIT, el uso comercial del modelo base SenseNova deberia verificarse contra la licencia original del repositorio `sensenova/SenseNova-U1.6-8B-MoT`, no solo contra la del empaquetado.
+- El modelo se distribuye como base_model finetune, pero el empaquetado no modifica pesos; cualquier ajuste fino adicional requeriria volver al checkpoint original.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/loom-fun/SenseNova-U1.6-MoT-R9700-loom
+- Repositorio Hugging Face: https://huggingface.co/loom-fun/SenseNova-U1.6-MoT-R9700-loom
 - Modelo base: https://huggingface.co/sensenova/SenseNova-U1.6-8B-MoT
-- Revision del checkpoint original: https://huggingface.co/sensenova/SenseNova-U1.6-8B-MoT/tree/8e684596649268cd828c18bdabeadbce5dc8fef9
-- Informe de validacion: `REPORT.md` (incluido en el repositorio)
-- Evidencia legible por maquina: `info.json` (incluido en el repositorio)
-- Cliente Python de edicion: `sensenova_u16/*` (incluido en el repositorio)
+- Ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Repositorio del sistema Loom (ROCm): https://github.com/ROCm/hrx-system
+- Flujo de trabajo loom-skills: https://github.com/loom-fun/loom-skills
+- Informe de medicion (REPORT.md): incluido en el repositorio, seccion "AMD Ryzen AI Max+ 395 Strix Halo (gfx1151)"

@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 169,
+  "downloads_30d": 170,
   "trending_score": 0,
   "parameters": 177854978,
   "parameters_human": "177.9M",
@@ -51,16 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Maryam033 (Maryam Zubair Ahmed) - Hugging Face",
-      "url": "https://huggingface.co/Maryam033",
-      "snippet": "Maryam033/bert-sentiment-task1 Text Classification • 0.1B•Updated about 3 hours ago"
-    },
-    {
-      "title": "BERT (language model) - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/BERT_(language_model)",
-      "snippet": "Bidirectional encoder representations from transformers (BERT) is a language model introduced in October 2018 by researchers at Google. [2][3] It learns to represent text as a sequence of vectors using self-supervised learning."
-    }
-  ]
+  "sources": []
 }

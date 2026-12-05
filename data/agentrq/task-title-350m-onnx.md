@@ -2,98 +2,111 @@
 
 ## Resumen
 
-task-title-350m-ONNX es un modelo de generacion de texto especializado en una unica tarea: generar un titulo corto (unas 6 palabras como maximo) a partir de la descripcion de una tarea, y ejecutarse integramente en el navegador. Lo publica el autor `agentrq` como parte de la infraestructura de su producto AgentRQ, donde se usa para nombrar tareas en el dispositivo sin enviar datos a ningun servidor. Es un fine-tuning completo del modelo IBM Granite 4.0 350M (licencia Apache-2.0) y se distribuye en formato ONNX cuantizado a 4 bits.
+Task-title-350m-ONNX es un modelo de generación de texto especializado en una única tarea: escribir un título corto a partir de la descripción de una tarea, en 13 idiomas y directamente en el navegador. Lo desarrolla AgentRQ y parte de IBM Granite 4.0 350M (Apache-2.0), sobre el que se ha realizado un ajuste fino completo con datos sintéticos. Su relevancia actual radica en que demuestra un caso de uso muy concreto de IA en el dispositivo (on-device) mediante transformers.js, sin enviar datos a ningún servidor.
 
-El modelo tiene 350 millones de parametros y esta empaquetado en un unico fichero `onnx/model_q4.onnx` de 280 MB. Esta disenado para funcionar con la libreria `transformers.js` sobre los dos backends de `onnxruntime-web`: WebGPU y WebAssembly, de modo que el mismo fichero sirve tanto en navegadores con aceleracion grafica como sin ella. El pipeline declarado es `text-generation` y los idiomas soportados son ingles, espanol, aleman, frances y portugues.
+El modelo se distribuye como un único archivo ONNX de 4 bits de 193 MB, pensado para ejecutarse tanto sobre WebGPU como sobre WebAssembly con onnxruntime-web. Con 350 millones de parámetros y una ventana de contexto heredada del modelo base, está optimizado para latencia baja y despliegue en cliente, no para razonamiento general ni para tareas abiertas.
 
-Su relevancia es practica: demuestra que una tarea de resumen generativo concreta puede resolverse con un modelo de 350M cuantizado que cabe en el navegador, con una calidad que, segun la evaluacion del propio autor, supera ampliamente a alternativas como FLAN-T5-base y LaMini-Flan-T5-248M en el mismo caso de uso. No es un modelo de proposito general, sino una herramienta acotada con un prompt de sistema fijo.
+La versión v3 mantiene los pesos de v2 pero reduce el vocabulario a los 49.942 tokens que usan realmente los 13 idiomas y comparte una única tabla de cuantización para entrada y salida, lo que rebaja la descarga un 32% y acelera la inferencia en WebAssembly alrededor de un 17%. La evaluación publicada es sintética y calificada por el mismo modelo que generó los datos, por lo que debe interpretarse como una cota optimista.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Granite MoE Hybrid (heredada de ibm-granite/granite-4.0-350m); pesos exportados a ONNX |
-| Parametros totales | 350M |
-| Parametros activos | no disponible (el modelo base es de tipo MoE hybrid; no se detalla el reparto activo) |
+| Arquitectura | Transformer híbrido (granitemoehybrid) derivado de IBM Granite 4.0 350M |
+| Parámetros totales | 350 M (modelo base) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (int4, block size 32, accuracy level 4, embeddings no atados); un unico fichero q4 |
-| Idiomas soportados | en, es, de, fr, pt |
+| Tipos de cuantización | 4 bits (int4 k-quant, block size 32, accuracy level 4) en ONNX |
+| Idiomas soportados | en, de, es, fr, pt, it, nl, cs, tr, ja, ko, zh, ar |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`onnx/model_q4.onnx`, 280 MB) |
+| Formato de pesos | ONNX (`onnx/model_q4.onnx`, 193 MB), compatible con WebGPU y WebAssembly |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo base IBM Granite 4.0 350M, etiquetado en Hugging Face como `granitemoehybrid`, es decir, un transformer hibrido con componentes de mezcla de expertos. Sobre esa base se ha realizado un fine-tuning completo (no un adaptador) orientado a una tarea de generacion de titulos. La exportacion se hizo con el ONNX Runtime GenAI model builder en int4, con tamano de bloque 32, nivel de precision 4 y embeddings no atados; la dimension de cabeza de la cache KV se fija en 64. Como el operador de embeddings cuantizados del builder (`GatherBlockQuantized`) no existe en la build WASM de `onnxruntime-web`, se sustituyo por operadores estandar que leen una tabla de 4 bits (dos valores por byte, escalas de bloque en fp32), lo que permite que el mismo fichero funcione en WebGPU y en WebAssembly.
+El modelo hereda la arquitectura del modelo base IBM Granite 4.0 350M, etiquetada como granitemoehybrid en el repositorio. Se ha realizado un ajuste fino completo (full fine-tuning) sobre aproximadamente 151.000 descripciones de tareas sintéticas con sus títulos en 13 idiomas, generadas con Qwen3.8-27B (build RadixArk NVFP4) siguiendo una guía de estilo escrita a mano y 50 títulos de ejemplo. No se emplearon datos de clientes ni de usuarios.
 
-El entrenamiento uso aproximadamente 9.500 descripciones de tareas sinteticas con sus titulos, en su mayoria cortos. Tanto las descripciones como los titulos se generaron con Qwen3.8-27B (Apache-2.0, en la build RadixArk NVFP4), siguiendo una guia de estilo de titulos escrita a mano y 50 titulos de ejemplo tambien manuales. No se emplearon datos de clientes ni de usuarios. El modelo se entreno con un mensaje de sistema exacto ("Write a short title for this task.") seguido del texto de la tarea; segun el autor, otros prompts funcionan peor. No se documenta el uso de RLHF ni DPO.
+La exportación se hizo con ONNX Runtime GenAI model builder en int4 k-quant. En v3 el vocabulario se recorta a los 49.942 tokens usados por los textos de entrenamiento y prueba en los 13 idiomas (más los primeros 20.000 ids y todos los bytes), y la matriz de embedding de entrada se lee de los pesos de 4 bits de la capa de salida, de modo que la tabla de palabras se almacena una sola vez. Como el operador `GatherBlockQuantized` no existe en la build WASM de onnxruntime-web, se sustituyó por operadores estándar que leen una tabla de 4 bits. El modelo se entrenó con un mensaje de sistema exacto ("Write a short title for this task.") seguido del texto de la tarea.
 
 ## Capacidades
 
-- Generacion de titulos cortos (hasta unas 6 palabras) a partir de una descripcion de tarea, en ingles, espanol, aleman, frances y portugues.
-- Resumen condensado de una instruccion o peticion en una etiqueta breve, orientado a interfaces de gestion de tareas.
-- Ejecucion local en el navegador mediante `transformers.js`, con backend WebGPU cuando hay `navigator.gpu` y WebAssembly como alternativa.
-- Inferencia determinista recomendada (`do_sample: false`) con `max_new_tokens` en torno a 20.
-- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, agentes, vision ni audio.
-- No se documenta un modo de razonamiento (thinking mode) ni capacidades especiales mas alla de la tarea de titulacion.
-- El soporte multilingue existe, pero la evaluacion de los idiomas distintos del ingles se basa en grupos muy pequenos (8-24 tareas por idioma).
+- Generación de títulos cortos a partir de descripciones de tareas, en el idioma de la descripción.
+- Soporte de 13 idiomas: inglés, alemán, español, francés, portugués, italiano, neerlandés, checo, turco, japonés, coreano, chino simplificado y árabe.
+- Ejecución en navegador mediante transformers.js, con backend WebGPU o WebAssembly.
+- Inferencia en el dispositivo sin envío de datos a servidores.
+- Decodificación greedy recomendada (`do_sample: false`) para resultados deterministas.
+- No dispone de tool calling, function calling, capacidades de agente, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Nombrado automatico de tareas en una aplicacion de gestion de proyectos: el modelo recibe la descripcion escrita por el usuario y devuelve un titulo breve; al ejecutarse en el navegador, la descripcion no sale del dispositivo.
-- Etiquetado de tickets de soporte en el cliente: se puede generar un asunto corto a partir del cuerpo del ticket antes de enviarlo, reduciendo datos personales que viajan al servidor.
-- Resumen de entradas de un backlog o de notas rapidas: convierte una frase larga e informal ("pls bump go to 1.26 and update the dockerfile too") en una etiqueta accionable ("Bump Go to 1.26").
-- Aplicaciones web offline o con requisitos de privacidad estrictos: al no requerir backend, encaja en herramientas que deben funcionar sin conexion o en entornos donde no se permite enviar texto a servicios externos.
-- Generacion de titulos en interfaces multilingues: cubre en, es, de, fr y pt con el mismo binario de 280 MB, util para productos con usuarios en varios paises.
-- Prototipado rapido de funciones de resumen en el navegador: sirve como componente de demostracion o validacion de concepto para equipos que evaluan `transformers.js` y WebGPU sin montar infraestructura de inferencia.
-- Preprocesado ligero en pipelines de documentacion: generar encabezados cortos para issues, commits o entradas de changelog a partir de descripciones breves.
+- Nombrado automático de tareas en herramientas de gestión de proyectos: al crear una tarea a partir de una descripción libre, el modelo genera un título conciso en el idioma del usuario, con la ventaja de que el texto no sale del navegador.
+- Resumen de tickets de soporte: convertir el cuerpo de un ticket en un título de una línea para listados y bandejas de entrada, reduciendo la fricción de lectura en equipos multilingües.
+- Etiquetado de entradas en aplicaciones de notas o correo: generar asuntos o títulos a partir del primer párrafo, en cliente, sin coste de servidor ni exposición de contenido.
+- Aplicaciones web offline o con requisitos de privacidad estrictos: al ejecutarse sobre WebAssembly, funciona sin GPU y sin conexión una vez cacheado el modelo, útil en entornos sanitarios o corporativos con datos sensibles.
+- Prototipado rápido de funciones de IA en frontend: un equipo puede integrar el pipeline con unas pocas líneas de JavaScript y sin infraestructura de inferencia propia.
+- Normalización de títulos en pipelines de datos internos: procesar lotes de descripciones de tareas en 13 idiomas para homogeneizar nomenclatura antes de indexar o buscar.
+- Demostraciones educativas de IA en el dispositivo: ejemplo realista de cuantización a 4 bits y despliegue ONNX en navegador para cursos y talleres.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre 1.000 tareas sinteticas reservadas (944 en ingles, mas espanol, aleman, frances y portugues), con un modelo juez (Qwen3.8-27B) que puntua cada titulo de 1 a 5 segun la guia de estilo. En las comparaciones cara a cara se invirtio el orden y un titulo solo gana si vence en ambas pasadas.
+Evaluación sobre tareas sintéticas reservadas (1.000 por idioma, split `test`), decodificación greedy desde el archivo ONNX de 4 bits, con un modelo juez (Qwen3.8-27B) que puntúa de 1 a 5 según la guía de estilo. La tabla muestra el porcentaje de títulos calificados con 4 o 5.
 
-| Metrica | LaMini-Flan-T5-248M | FLAN-T5-base | task-title-350m-ONNX |
-|---|---|---|---|
-| Descarga en navegador | 275 MB | 275 MB | 280 MB |
-| Titulos puntuados 4-5 | 78% | 75% | 98% |
-| Puntuacion media | 3.64 | 3.62 | 4.08 |
-| ROUGE-L frente a referencia | 0.48 | 0.47 | 0.74 |
+| Idioma | v1 | v2 |
+|---|---|---|
+| Inglés | 98,0% | 98,3% |
+| Coreano | 62,9% | 97,8% |
+| Español | 94,3% | 97,6% |
+| Portugués | 90,6% | 97,4% |
+| Italiano | 93,4% | 97,4% |
+| Japonés | 74,8% | 97,2% |
+| Alemán | 90,4% | 96,2% |
+| Francés | 93,0% | 96,0% |
+| Chino | 75,2% | 95,6% |
+| Neerlandés | 91,2% | 94,0% |
+| Árabe | 32,0% | 90,4% |
+| Checo | 85,8% | 90,3% |
+| Turco | 72,2% | 89,9% |
+| Media de 13 | 81,1% | 95,2% |
 
-En enfrentamientos directos, excluyendo empates, el modelo supera a FLAN-T5-base por 216-20 y a LaMini-Flan-T5-248M por 109-5.
+En comparación cara a cara entre v2 y v3 (unos 12.700 pares, cada uno juzgado dos veces con el orden invertido), el juez no distingue entre ambas versiones en el 98% de las tareas; del resto, v2 gana 128 y v3 gana 121, sin que ningún idioma empeore claramente.
+
+Rendimiento medido: en WebAssembly (un hilo, Chromium headless sobre servidor ARM) un título en inglés tarda 4-5 s y uno en árabe, japonés o coreano 9-16 s, por tener dos o tres veces más tokens. WebGPU es considerablemente más rápido. v3 es aproximadamente un 17% más veloz que v2 (7 títulos en 61 s frente a 73 s).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero pesa 280 MB en int4; en WebGPU el consumo de memoria grafica es del orden de cientos de MB, aunque no se publica una cifra exacta.
-- GPU recomendadas: cualquier GPU integrada o dedicada accesible desde el navegador mediante WebGPU; en servidor, una GPU consumer moderna (por ejemplo, RTX 4090) es mas que suficiente para un modelo de 350M.
-- Cabe en GPU consumer: si, con margen amplio; tambien funciona en CPU mediante el backend WebAssembly de `onnxruntime-web`.
-- Opciones de despliegue: `transformers.js` con `onnxruntime-web` (WebGPU o WASM). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al tratarse de un export ONNX especifico para navegador.
-- Latencia y throughput: no disponibles; no se publican mediciones.
+- VRAM estimada: el archivo ONNX de 4 bits ocupa 193 MB; en WebGPU la memoria necesaria es del orden de unos cientos de MB, muy por debajo de cualquier GPU dedicada.
+- GPU recomendadas: cualquier GPU integrada o dedicada compatible con WebGPU (por ejemplo, Apple Silicon, Intel Iris Xe, NVIDIA GTX/RTX recientes). No requiere A100 ni H100.
+- Cabe holgadamente en GPU de consumo e incluso en dispositivos móviles con WebGPU.
+- Opciones de despliegue: transformers.js en navegador (WebGPU o WebAssembly); el archivo ONNX también puede ejecutarse con onnxruntime en otros entornos, aunque el soporte está pensado para onnxruntime-web.
+- Latencia: 4-5 s por título en inglés en WebAssembly de un solo hilo; 9-16 s en árabe, japonés y coreano. En WebGPU, notablemente inferior (sin cifra concreta publicada).
+- Throughput: 7 títulos en 61 s en WebAssembly (v3), aproximadamente 0,11 títulos por segundo en ese entorno.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad en la tarea (media 1-5) | Licencia | Formato / despliegue |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| task-title-350m-ONNX | 350M | no disponible | 4.08 | Apache-2.0 | ONNX int4, navegador (WebGPU/WASM) |
-| FLAN-T5-base | no disponible en la informacion | no disponible | 3.62 | no disponible en la informacion | modelo T5; usado como referencia en la evaluacion del autor |
-| LaMini-Flan-T5-248M | 248M | no disponible | 3.64 | no disponible en la informacion | modelo T5 destilado; usado como referencia en la evaluacion del autor |
+| agentrq/task-title-350m-ONNX | 350 M | no disponible | Título de tareas, 13 idiomas, ONNX en navegador | Apache-2.0 | Hugging Face |
+| ibm-granite/granite-4.0-350m | 350 M | no disponible | Modelo base generalista | Apache-2.0 | Hugging Face |
+| Qwen3.8-27B | 27 B | no disponible | Modelo generalista usado como generador y juez de los datos | Apache-2.0 | Hugging Face |
 
-La comparacion se limita a las alternativas incluidas en la evaluacion del autor; no se dispone de datos frente a otros modelos de titulacion o resumen de tamano similar.
+La comparación con alternativas de la misma categoría (modelos especializados en titulación en navegador) no está disponible en la información proporcionada. Frente al modelo base, la diferencia principal es la especialización en una única tarea y el empaquetado ONNX de 4 bits para cliente.
 
 ## Limitaciones y advertencias
 
-- Modelo de tarea unica: esta entrenado con un mensaje de sistema concreto ("Write a short title for this task."); otros prompts funcionan peor y no debe usarse como modelo de proposito general.
-- La evaluacion es sintetica: el conjunto de prueba lo genero la misma familia de modelos que produjo los datos de entrenamiento y lo juzgo ese mismo modelo, por lo que los resultados pueden estar sesgados al alza.
-- Los grupos no ingleses son muy pequenos (8-24 tareas por idioma), de modo que las conclusiones sobre espanol, aleman, frances y portugues son debiles.
-- Los titulos a veces son demasiado tersos y omiten detalles como el nombre de un fichero.
-- Riesgo de alucinacion: al ser un modelo pequeno y especializado, puede inventar terminos o simplificar en exceso descripciones ambiguas; conviene validar la salida en flujos criticos.
-- No se documentan sesgos especificos, pero al entrenarse con datos sinteticos generados por otro modelo hereda los sesgos de estilo de ese generador y de la guia de estilo manual.
-- Licencia Apache-2.0: permite uso comercial, pero el autor indica que es una version modificada del modelo de IBM y no ofrece garantias.
-- El export depende de `onnxruntime-web`; cambios en los backends WebGPU/WASM o en los operadores soportados pueden afectar a la ejecucion.
-- No hay datos publicados de latencia, throughput ni consumo de memoria en produccion.
+- El modelo solo funciona bien con el mensaje de sistema exacto con el que fue entrenado; otros prompts rinden peor.
+- Se recomienda generar al menos 32 tokens nuevos: en árabe, japonés y coreano, con 20 tokens casi la mitad de los títulos quedan cortados a mitad de palabra.
+- No debe usarse `no_repeat_ngram_size`: en transformers.js cuenta también el prompt y fuerza a cambiar versiones o cifras copiadas de la tarea (por ejemplo, "v2.4.1" pasa a "v2.4.2"). Aproximadamente 1 de cada 2.000 títulos repite una frase en lugar de terminar, por lo que conviene recortarlo tras la generación.
+- La evaluación es sintética, escrita y juzgada por la misma familia de modelos que generó los datos de entrenamiento, por lo que las puntuaciones son optimistas respecto a texto real.
+- Árabe, checo y turco son los idiomas más débiles (90,4%, 90,3% y 89,9% en v2).
+- Riesgo de alucinación limitado por la naturaleza de la tarea, pero puede inventar cifras o versiones al reformular el título.
+- Licencia Apache-2.0: permite uso comercial, pero al ser una versión modificada de IBM Granite conviene conservar los avisos de atribución correspondientes.
+- En transformers.js debe cargarse una etiqueta de versión concreta (por ejemplo, `v3`), no `main`, porque la caché del navegador indexa por URL y no descargaría versiones nuevas.
+- No soporta tool calling, agentes, visión, audio ni razonamiento multi-paso; no es un modelo de propósito general.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/agentrq/task-title-350m-ONNX
-- Modelo base: https://huggingface.co/ibm-granite/granite-4.0-350m
-- Modelo generador de datos de entrenamiento: https://huggingface.co/Qwen/Qwen3.8-27B
-- Build NVFP4 usada para generar los datos: https://huggingface.co/RadixArk/Qwen3.8-27B-NVFP4
-- Producto del autor: https://agentrq.com
+- Modelo base IBM Granite 4.0 350M: https://huggingface.co/ibm-granite/granite-4.0-350m
+- Dataset de entrenamiento: https://huggingface.co/datasets/agentrq/task-titles-synthetic
+- Qwen3.8-27B (generador y juez de los datos): https://huggingface.co/Qwen/Qwen3.8-27B
+- Build RadixArk NVFP4 de Qwen3.8-27B: https://huggingface.co/RadixArk/Qwen3.8-27B-NVFP4
+- Sitio del autor (AgentRQ): https://agentrq.com

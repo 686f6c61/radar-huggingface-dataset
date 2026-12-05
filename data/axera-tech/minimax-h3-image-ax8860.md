@@ -2,93 +2,107 @@
 
 ## Resumen
 
-MiniMax-H3-Image-AX8860 es una conversión del modelo de generación y edición de imágenes MiniMax-H3-Image, publicada por AXERA-TECH, para ejecutarse íntegramente sobre la NPU AX8860. El repositorio no contiene un modelo de lenguaje ni un modelo multimodal de propósito general, sino un conjunto de pesos y programas compilados (AXModel) que implementan un pipeline completo de difusión: codificador de texto, DiT, VAE de imagen y codificador visual de referencia. Todos los componentes se ejecutan en la NPU, sin intervención de CPU para las operaciones matriciales principales.
+MiniMax-H3-Image-AX8860 es una conversión del modelo de generación y edición de imágenes MiniMax-H3-Image (publicado originalmente por Comfy-Org) para ejecutarse íntegramente sobre la NPU del SoC AX8860 de AXERA. El autor de la conversión es AXERA-TECH, y el resultado es un paquete de pesos en safetensors más programas NPU precompilados (AXModel) y un binario de inferencia en C++ (axdiffusion.cpp) que expone CLI, servidor HTTP compatible con OpenAI Images y A1111, y una interfaz web.
 
-La relevancia del artefacto es de despliegue: demuestra que un modelo de difusión de gran tamaño (DiT de 50 capas con hidden 5376 y FFN 14336, más un codificador de texto derivado de Qwen3-VL-32B) puede ejecutarse en hardware de borde con cuantización NVFP4 en las capas lineales y bf16 en normas, embeddings y VAE. El muestreo es de 6 pasos Euler con destilación y sin CFG, lo que reduce el coste computacional por imagen de forma drástica frente a pipelines de 20-50 pasos.
+El modelo resuelve dos tareas: texto a imagen con resoluciones libres (múltiplos de 32, desde 256 px hasta unos 16,7 megapíxeles, p. ej. 4096×4096) y edición por imagen de referencia con 1 a 3 imágenes de entrada y proporciones entre 1:1 y 3:1. La arquitectura es un DiT de 50 capas con hidden 5376, 56 cabezas de 128 dimensiones, FFN de 14336 y patchificación 1×2×2, acompañado de un text encoder basado en las 50 primeras capas de Qwen3-VL-32B, un ViT de 27 capas para las referencias y un VAE de imagen 2D ViT de 24 capas con latente de 24 canales y 16× de submuestreo.
 
-El repositorio ocupa 32,2 GB y está pensado para el runtime C++ axdiffusion.cpp, que ofrece CLI, servidor HTTP compatible con las APIs de OpenAI Images y A1111, y una interfaz web. La licencia es la MiniMax-H3-Image Community License, con exclusiones territoriales explícitas (UE, Reino Unido, Corea del Sur y Estados Unidos), un dato crítico para cualquier evaluación de uso comercial en España.
+Su relevancia actual es la eficiencia: muestreo destilado en 6 pasos Euler sin CFG, cuantización NVFP4 en las capas lineales del DiT y del text encoder, y kernels compilados por tramos de longitud de secuencia. En el AX8860 (SDK 0.6.0, NPU de 4 núcleos) genera una imagen de 1024×1024 en 6,7 s y una de 4096×4096 en 167,4 s, con un consumo de memoria NPU de 30,8 GiB en reposo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusión latente con DiT (transformer de 50 capas) + codificador de texto Qwen3-VL-32B (primeras 50 capas) + VAE de imagen 2D ViT + codificador visual ViT 27 capas |
-| Parametros totales | no disponible (el repositorio ocupa 32,2 GB; no se declara el recuento) |
+| Arquitectura | DiT (diffusion transformer) de 50 capas + text encoder Qwen3-VL-32B (50 capas) + ViT de referencia (27 capas) + VAE de imagen (24 capas) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; secuencia máxima de 16896 tokens (texto + imagen) en text2img y 20480 en edición con referencias |
-| Tipos de cuantizacion | NVFP4 en capas lineales de DiT y codificador de texto; bf16 en normas, embeddings, AdaLN, cabeceras PDD, VAE y ViT |
-| Idiomas soportados | no disponible (el codificador de texto es Qwen3-VL, multilingüe, pero no se declara lista de idiomas) |
-| Licencia | MiniMax-H3-Image Community License (excluye UE, Reino Unido, Corea del Sur y Estados Unidos) |
-| Formato de pesos | safetensors (NVFP4 empaquetado en uint8 con escalas E4M3 + escala global FP32; bf16 nativo) y AXModel compilados para NPU |
+| Longitud de contexto | secuencia de hasta 16896 tokens en texto a imagen (texto + ancho/32 × alto/32); hasta 20480 en edición (texto + salida + referencias) |
+| Tipos de cuantizacion | NVFP4 en capas lineales del DiT y del text encoder; bf16 en norms, embeddings, AdaLN, cabezas PDD, VAE y ViT |
+| Idiomas soportados | no disponible (el text encoder es Qwen3-VL, multilingüe, pero la model card no declara lista de idiomas) |
+| Licencia | MiniMax-H3-Image Community License (excluye UE, Reino Unido, Corea y EE. UU.) |
+| Formato de pesos | safetensors (NVFP4 empaquetado en uint8 + escalas E4M3 y global FP32; bf16 nativo) y AXModel compilado para NPU AX8860 |
 
 ## Arquitectura y entrenamiento
 
-El pipeline combina cuatro redes. El codificador de texto es un Qwen3-VL-32B truncado a sus primeras 50 capas, que emite el hidden no normalizado de la capa 50; en edición, las características de las imágenes de referencia se inyectan mediante un ViT de 27 capas con hidden 1152, patch 16 y 64 patches en el lado corto. El generador es un DiT de 50 bloques con hidden 5376, 56 cabezas de 128 dimensiones, FFN de 14336 y patchificación 1×2×2. El VAE de imagen es un ViT 2D de 24 capas, 16 cabezas de 64, ancho 1024, latent de 24 canales y downsampling 16×, con codificación y decodificación por bloques de 256 px.
+El modelo sigue un esquema de difusión latente con un transformer (DiT) como red de ruido. El DiT tiene 50 bloques con hidden 5376, 56 cabezas de 128 dimensiones, FFN de 14336 y patchificación 1×2×2 sobre el latente del VAE. El muestreo está destilado a 6 pasos Euler con sigma de 1,0 a 0,0 y sin classifier-free guidance, lo que reduce el coste computacional a la mitad frente a un esquema con CFG. La modulación AdaLN de los 6 pasos está precalculada en los pesos, y se incluyen 6 cabezas PDD (probablemente un mecanismo de predicción/decodificación destilada) por variante de texto a imagen y de edición.
 
-El muestreo está destilado a 6 pasos Euler con sigma de 1.0 a 0.0 y sin classifier-free guidance, y la modulación AdaLN de los 6 pasos está precalculada. La conversión de AXERA-TECH aplica cuantización NVFP4 a las capas lineales del DiT y del codificador de texto, recorta el codificador de texto a 50 capas, pasa el ViT a bf16 y divide los tensores por capa con renombrado. No se dispone de información sobre el dataset de entrenamiento original, el número de tokens vistos ni si hubo RLHF o DPO; esos datos corresponden al modelo original MiniMax-H3-Image y no se detallan en esta model card.
+El text encoder son las 50 primeras capas de Qwen3-VL-32B, de las que se toma el hidden no normalizado de la capa 50; en edición, las características de las imágenes de referencia se inyectan a través del ViT. El ViT de referencia tiene 27 capas, hidden 1152 y patch 16, con 64 patches en el lado corto. El VAE es un ViT 2D de 24 capas, 16 cabezas de 64, ancho 1024, latente de 24 canales y 16× de submuestreo, con codificación y decodificación por bloques de 256 px. La conversión de AXERA cuantiza a NVFP4 las capas lineales del DiT y del text encoder, recorta el text encoder a 50 capas, pasa el ViT a bf16 y divide los tensores por capa y por tramos de secuencia (`seqNNNNN`) para que la NPU seleccione el kernel mínimo suficiente. No se dispone de información sobre el dataset de entrenamiento, el número de tokens ni si hubo RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto a imagen con resoluciones desde 256 px hasta aproximadamente 16,7 megapíxeles (4096×4096, 6272×2688), con ancho y alto múltiplos de 32.
-- Edición de imagen con 1 a 3 imágenes de referencia, con relaciones de aspecto de 1:1 a 3:1 y tamaño de salida especificable libremente.
-- Carga dinámica de LoRA en formatos diffusers/PEFT, ComfyUI y kohya, con apilamiento de varias LoRA sin recargar el modelo base.
-- Soporte de rangos LoRA de 64 y 128, con selección automática de kernel y truncado por SVD por encima de 128.
-- Ejecución íntegra en NPU de todos los componentes (texto, DiT, VAE y ViT de referencia).
-- Servicio HTTP compatible con las APIs de OpenAI Images y A1111, además de interfaz web y CLI.
-- No se declaran capacidades de tool calling, agentes, audio ni razonamiento textual: el modelo es exclusivamente de imagen.
+- Texto a imagen con resolución libre en múltiplos de 32, desde 256 px hasta unos 16,7 megapíxeles (4096×4096, 6272×2688, 3840×2176, etc.).
+- Edición de imagen por referencia con 1 a 3 imágenes de entrada, en proporciones de 1:1 a 3:1, y tamaño de salida libre hasta 4096×4096.
+- Soporte de LoRA dinámico en formatos diffusers/PEFT, ComfyUI y kohya, con apilado de varios LoRA sin recargar el modelo base; ranks de 64 y 128 con selección automática y truncado SVD por encima de 128.
+- Aceleración opcional de imágenes grandes: generación a media resolución y refinado con 1 o 2 pasos adicionales, aplicable solo a texto a imagen y con salida de al menos 3 megapíxeles.
+- Servidor HTTP compatible con las APIs de OpenAI Images y A1111, además de CLI e interfaz web.
+- No se declaran capacidades de tool calling, agentes, audio ni visión general más allá del uso de imágenes de referencia para edición.
 
 ## Casos de uso
 
-- Generación de ilustraciones a alta resolución en estación de trabajo con NPU: el pipeline produce 2048×2048 en 26,5 s y 4096×4096 en 161,8 s, adecuado para iteración interactiva en un equipo local sin GPU dedicada.
-- Edición de producto con imágenes de referencia: con una referencia 1:1 y salida 1024×1024 el coste es de 22,1 s, lo que permite flujos de retoque guiado por imagen en catálogos de comercio electrónico.
-- Personalización de estilo mediante LoRA: al poder apilar varias LoRA sin recargar el modelo base, se pueden mantener estilos de marca o de personaje y combinarlos por petición con un sobrecoste de 3-6 % en el DiT para rangos de hasta 64.
-- Integración en pipelines creativos vía API compatible con A1111: herramientas existentes de automatización de imagen pueden apuntar al servidor axdiffusion-server sin cambios de cliente.
-- Prototipado de aplicaciones de imagen en dispositivos de borde: el consumo residente de 30,8 GiB en NPU y el arranque de unos 23 s permiten desplegar un servicio de generación en hardware empotrado con NPU AX8860.
-- Composición multi-referencia: con 2 referencias 1:1 y salida 1024×1024 en 43,2 s se pueden fusionar elementos de varias imágenes en una sola salida, útil para maquetación y previsualización de conceptos.
+- Generación de ilustración editorial a alta resolución: el modelo produce 3840×2176 en 65,9 s y 4096×4096 en 167,4 s, suficiente para portadas o láminas sin reescalado posterior.
+- Prototipado rápido de conceptos: a 512×512 tarda 2,7 s y a 1024×1024 6,7 s, lo que permite iterar decenas de variantes por prompt en una sesión de diseño.
+- Edición de producto con imagen de referencia: con una foto 1:1 de entrada y una instrucción de cambio de color o accesorio, la salida a 1024×1024 tarda 21,3 s, adecuada para catálogos de e-commerce.
+- Composición multi-referencia: con 2 imágenes 1:1 como referencia y salida a 1024×1024 en 37,7 s, útil para mezclar estilo y sujeto en una sola generación.
+- Personalización de estilo mediante LoRA: el apilado de LoRA sin recarga del modelo base (7,0 s a 1024×1024 con rank ≤ 64) permite mantener varias líneas de estilo y alternarlas en un mismo servidor.
+- Despliegue en borde sin GPU: al ejecutarse íntegramente en la NPU del AX8860 con 30,8 GiB de memoria NPU, encaja en escenarios de privacidad donde las imágenes no pueden salir del dispositivo.
+- Integración en pipelines existentes: el servidor HTTP compatible con OpenAI Images y A1111 permite sustituir un backend en la nube por el dispositivo local sin reescribir los clientes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (FID, CLIP score, etc.) en la información disponible. Los únicos datos medidos son de latencia en hardware AX8860 con SDK 0.6.0, 4 núcleos NPU, 6 pasos y prompt de 22 tokens:
+No se han publicado resultados de benchmarks de calidad (FID, CLIP score, MMLU, etc.) en la información disponible. Los únicos datos son tiempos de inferencia medidos en el AX8860 con SDK 0.6.0, 4 núcleos NPU y 6 pasos:
 
-| Tarea | Resolución | Tiempo total | DiT 6 pasos | VAE decode |
-|---|---|---|---|---|
-| Texto a imagen | 512×512 | 2,7 s | 2,2 s | 0,36 s |
-| Texto a imagen | 1024×1024 | 6,3 s | 5,5 s | 0,64 s |
-| Texto a imagen | 2048×2048 | 26,5 s | 23,2 s | 3,1 s |
-| Texto a imagen | 4096×4096 | 161,8 s | 150,0 s | 11,4 s |
-| Texto a imagen + LoRA r64 | 1024×1024 | 6,6 s | 5,8 s | 0,64 s |
-| Edición, 1 ref. 1:1 | 1024×1024 | 22,1 s | 16,8 s | no desglosado |
-| Edición, 1 ref. 16:9 | 3840×2176 | 114,4 s | 95,9 s | no desglosado |
-| Edición, 1 ref. 1:1 | 4096×4096 | 214,3 s | 194,4 s | no desglosado |
+| Resolucion (texto a imagen) | Tiempo total | DiT 6 pasos | VAE decode |
+|---|---|---|---|
+| 512×512 | 2,7 s | 2,2 s | 0,36 s |
+| 1024×1024 | 6,7 s | 5,9 s | 0,64 s |
+| 1376×768 | 6,9 s | 5,9 s | 0,80 s |
+| 1440×1440 | 11,5 s | 9,6 s | 1,8 s |
+| 2048×2048 | 27,4 s | 24,1 s | 3,1 s |
+| 2720×1536 | 27,2 s | 24,1 s | 2,9 s |
+| 3840×2176 | 65,9 s | 60,0 s | 5,6 s |
+| 3072×3072 | 76,9 s | 70,1 s | 6,5 s |
+| 4096×4096 | 167,4 s | 155,5 s | 11,5 s |
+| 1024×1024 + LoRA (rank ≤ 64) | 7,0 s | 6,2 s | 0,64 s |
+| 2048×2048 + LoRA (rank ≤ 64) | 29,1 s | 25,8 s | 3,1 s |
 
-Datos operativos adicionales: arranque con todos los pesos en memoria NPU de aproximadamente 23 s, memoria NPU residente de 30,8 GiB (34 GiB tras usar edición), primera compilación de una combinación LoRA de unos 4 s y sobrecoste de edición con LoRA de 3-6 % (rank ≤ 64) o 14 % (rank ≤ 128).
+| Edicion (referencia) | Tiempo total | DiT 6 pasos |
+|---|---|---|
+| 1024×1024, 1 ref. 1:1 | 21,3 s | 17,2 s |
+| 1024×1024, 1 ref. 4:3 | 25,7 s | 20,3 s |
+| 1024×1024, 1 ref. 16:9 | 35,3 s | 26,7 s |
+| 1024×1024, 2 ref. 1:1 | 37,7 s | 30,3 s |
+| 2048×2048, 1 ref. 1:1 | 45,2 s | 38,6 s |
+| 3840×2176, 1 ref. 16:9 | 110,8 s | 97,2 s |
+| 4096×4096, 1 ref. 1:1 | 218,6 s | 197,2 s |
+
+Con la aceleración de imágenes grandes activada, 2048×2048 baja de 27,4 s a 19,8 s (1 paso de refinado) o 23,8 s (2 pasos), y 4096×4096 de 167,4 s a 88,6 s o 114,4 s respectivamente.
 
 ## Requisitos de hardware
 
-- NPU AX8860 con SDK 0.6.0 y 4 núcleos; el pipeline está compilado específicamente para esta plataforma y no se declara compatibilidad con otras NPU o GPU.
-- Memoria NPU: 30,8 GiB residentes en modo texto a imagen y hasta 34 GiB tras usar edición, lo que exige el modelo de mayor capacidad de la plataforma.
-- Almacenamiento: 32,2 GB para los pesos y programas; el arranque carga todos los pesos en memoria NPU en unos 23 s.
-- No se documenta despliegue en vLLM, llama.cpp, Ollama ni TGI; el runtime previsto es axdiffusion.cpp (CLI, servidor HTTP y web).
-- No se proporcionan estimaciones de VRAM para GPU ni de throughput en otros aceleradores.
+- NPU AX8860 (SDK 0.6.0) con 4 núcleos; el modelo está compilado específicamente para este SoC y no funciona en GPU convencional sin reconversión.
+- Memoria NPU: 30,8 GiB en reposo tras cargar todos los pesos (unos 23 s de arranque); tras usar edición, aproximadamente 34 GiB.
+- No cabe en GPU de consumo: los pesos ocupan 32,5 GB de repositorio y el consumo de memoria NPU supera ampliamente los 24 GB de una RTX 4090. No se proporcionan datos para A100 o H100 porque los binarios son AXModel.
+- Opciones de despliegue: binario `axdiffusion-cli` (CLI) y `axdiffusion-server` (HTTP compatible con OpenAI Images y A1111, más interfaz web en el puerto configurado, por defecto 18500). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: según la tabla anterior; el servidor mantiene el proceso residente y reutiliza los kernels entre peticiones. La primera edición en un proceso añade unos 6 s de carga de kernels, y la primera combinación de LoRA añade unos 4 s de construcción de caché.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos de difusión ni datos de calidad que permitan situar MiniMax-H3-Image-AX8860 frente a alternativas como FLUX, SDXL o los modelos originales de MiniMax. La comparación solo puede establecerse en términos de despliegue: frente a pipelines en GPU, esta conversión prioriza ejecución en NPU con cuantización NVFP4 y muestreo de 6 pasos, a costa de un formato de pesos y runtime propietarios de la plataforma.
+No disponible. La información proporcionada no incluye comparaciones con otros modelos de difusión ni datos de calidad que permitan una comparación rigurosa. Como referencia estructural, el modelo base es Comfy-Org/MiniMax-H3-Image, del que esta versión es una conversión cuantizada y compilada para NPU; no se dispone de sus especificaciones completas ni de alternativas comparables en la misma información.
 
 ## Limitaciones y advertencias
 
-- La licencia excluye expresamente su uso, copia, modificación, distribución o exhibición en la Unión Europea, Reino Unido, Corea del Sur y Estados Unidos; su uso comercial desde España queda por tanto prohibido por los términos citados.
-- El repositorio está atado a la NPU AX8860 y al runtime axdiffusion.cpp; no es portable a GPU u otras NPU sin reconversión.
-- La cuantización NVFP4 en DiT y codificador de texto puede introducir pérdida de fidelidad frente al modelo original en bf16; no se publican métricas de degradación.
-- El muestreo sin CFG y con 6 pasos limita el control fino sobre la adherencia al prompt en comparación con pipelines de más pasos y guidance.
-- No se declaran sesgos, tasas de alucinación visual ni cobertura idiomática del codificador de texto; la evaluación de sesgos queda pendiente.
-- Los resultados en NPU pueden variar ligeramente entre ejecuciones del mismo input, según advierte el autor.
-- El repositorio no incluye LoRA; su uso requiere obtenerlos por separado y verificar compatibilidad de formato.
-- No se ofrece información sobre el dataset de entrenamiento ni sobre filtros de seguridad del modelo original.
+- Licencia restrictiva: la MiniMax-H3-Image Community License excluye expresamente la Unión Europea, el Reino Unido, Corea del Sur y Estados Unidos; no se permite usar, copiar, modificar, distribuir ni mostrar el modelo ni sus salidas en esas regiones. Revisar el archivo LICENSE para el resto de condiciones.
+- El modelo está compilado para el SoC AX8860; no es portable a otras NPU ni a GPU sin reconversión y recompilación de los kernels.
+- La cuantización NVFP4 en el DiT y el text encoder puede degradar el detalle fino frente al modelo original en bf16; la model card no cuantifica esta pérdida.
+- El text encoder se ha recortado a las 50 primeras capas, lo que puede limitar la comprensión de prompts largos o complejos respecto al modelo completo.
+- La aceleración de imágenes grandes reduce el detalle y, con 2 pasos de refinado, puede introducir artefactos en piel en retratos; solo está disponible para texto a imagen y con salida de al menos 3 megapíxeles.
+- Determinismo limitado: la propia model card advierte de que ejecuciones repetidas de la misma entrada pueden diferir en detalles menores en la NPU.
+- No se declaran idiomas soportados ni evaluación de sesgos; el comportamiento multilingüe depende del text encoder Qwen3-VL y no está documentado.
+- Riesgo de alucinación visual y de fidelidad limitada en la edición con referencias: no se ofrecen métricas de consistencia entre la imagen de referencia y la salida.
+- El consumo de memoria NPU (30,8–34 GiB) deja poco margen para otras cargas en el mismo SoC.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/AXERA-TECH/MiniMax-H3-Image-AX8860
-- Runtime de inferencia axdiffusion.cpp: https://github.com/AXERA-TECH/axdiffusion.cpp
-- Documentación de la API HTTP: https://github.com/AXERA-TECH/axdiffusion.cpp/blob/main/docs/api.md (referenciada en la model card)
-- Modelo original: MiniMax-H3-Image (Powered by MiniMax-H3-Image); no se proporciona URL en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/AXERA-TECH/MiniMax-H3-Image-AX8860
+- Modelo base: https://huggingface.co/Comfy-Org/MiniMax-H3-Image
+- Repositorio del motor de inferencia axdiffusion.cpp: https://github.com/AXERA-TECH/axdiffusion.cpp
+- No se han encontrado en la información proporcionada papers, blogs ni demos adicionales.

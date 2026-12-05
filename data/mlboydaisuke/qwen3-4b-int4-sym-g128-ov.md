@@ -2,109 +2,110 @@
 
 ## Resumen
 
-Qwen3-4B-int4-sym-g128-ov es una exportación del modelo Qwen/Qwen3-4B (revisión `1cfa9a7`) al formato OpenVINO IR, con pesos cuantizados a int4 simétrico, tamaño de grupo 128 y ratio 1.0. El autor, mlboydaisuke, la publica como artefacto listo para ejecutarse con OpenVINO GenAI sobre la NPU integrada de los procesadores Intel Core Ultra. No se trata de un modelo nuevo, sino de una conversión de pesos optimizada para inferencia en hardware de bajo consumo.
+Qwen3-4B-int4-sym-g128-ov es una exportación a formato OpenVINO IR del modelo Qwen/Qwen3-4B, cuantizada a int4 simétrico con tamaño de grupo 128 y ratio 1.0, realizada por el usuario mlboydaisuke. El objetivo concreto de esta exportación es permitir la inferencia del modelo sobre la NPU integrada de los procesadores Intel Core Ultra, un escenario en el que la exportación oficial `OpenVINO/Qwen3-4B-int4-ov` (basada en AWQ) no producía respuestas utilizables en el hardware probado por el autor.
 
-La relevancia de esta ficha radica en su propósito práctico: el autor documenta que la exportación equivalente de OpenVINO (`OpenVINO/Qwen3-4B-int4-ov`, con AWQ) no producía respuestas utilizables en su NPU con OpenVINO GenAI 2026.4.1 y el driver NPU 32.0.100.4841, mientras que esta variante sin AWQ sí responde. El repositorio incluye mediciones reales de decodificación (21,7 tokens/s en frío, 22,0 en caliente) y prefill (18,5 tokens/s) sobre un Intel Core Ultra 9 386H, lo que lo convierte en una referencia útil para quien quiera desplegar Qwen3-4B en NPU Intel.
+El modelo base, Qwen3-4B, es un transformer denso de 4 mil millones de parámetros desarrollado por el equipo Qwen de Alibaba, con capacidades de razonamiento en modo thinking y soporte multilingüe. Esta versión mantiene la licencia Apache 2.0 del original y se distribuye como un repositorio de 2,3 GB con los pesos en formato OpenVINO IR, pensado para su uso con OpenVINO GenAI.
 
-El modelo base Qwen3-4B es un transformer denso de 4 mil millones de parámetros con modo de razonamiento (bloque `<think>`) y una ventana de contexto amplia, distribuido bajo licencia Apache 2.0. Esta exportación conserva esas capacidades, pero las limita al ecosistema OpenVINO y al formato IR.
+La relevancia de esta ficha radica en que documenta un caso práctico de despliegue de un LLM de 4B en hardware de consumo sin GPU dedicada, con métricas medidas de velocidad de decodificación, prefill y consumo de memoria en una NPU Intel. Es un ejemplo útil para desarrolladores que quieran ejecutar modelos de razonamiento en portátiles con Intel Core Ultra.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base Qwen3-4B); exportado como OpenVINO IR |
+| Arquitectura | Transformer denso (Qwen3), exportado a OpenVINO IR |
 | Parametros totales | 4 mil millones (modelo base Qwen3-4B) |
 | Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (depende del modelo base Qwen3-4B) |
-| Tipos de cuantizacion | int4 simetrico, group size 128, ratio 1.0, backup_mode int8_asym; awq False, scale_estimation False |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen3-4B) |
+| Tipos de cuantizacion | int4 simetrico, group size 128, ratio 1.0, backup_mode int8_asym; sin AWQ ni scale estimation |
 | Idiomas soportados | no disponible en la informacion proporcionada |
-| Licencia | apache-2.0 |
-| Formato de pesos | OpenVINO IR (.xml + .bin), libreria openvino, pipeline openvino-genai |
+| Licencia | Apache 2.0 |
+| Formato de pesos | OpenVINO IR (.xml + .bin), exportado con optimum-cli |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen3-4B, un transformer denso de 4 mil millones de parámetros desarrollado por el equipo Qwen (Alibaba). Esta publicación no entrena ni afina el modelo: únicamente lo convierte a OpenVINO IR mediante `optimum-cli export openvino` con `--task text-generation-with-past --weight-format int4 --sym --ratio 1.0 --group-size 128`. La conversión se realizó con optimum-intel 2.2.0, optimum 2.3.0, nncf 3.4.0, openvino 2026.4.1, openvino-tokenizers 2026.4.1.0, transformers 5.5.4 y torch 2.14.0 sobre Python 3.12.10 en Windows 11 Home.
+El modelo subyacente es Qwen3-4B, un transformer denso de la familia Qwen3. Esta exportación no reentrena ni modifica los pesos más allá de la cuantización: se parte de la revisión `1cfa9a7` del repositorio oficial y se aplica una cuantización de solo pesos a int4 simétrico con tamaño de grupo 128 y ratio 1.0, usando optimum-intel 2.2.0, nncf 3.4.0 y openvino 2026.4.1. La exportación se realizó con la tarea `text-generation-with-past`, de modo que el grafo incluye la caché KV para decodificación incremental.
 
-La innovación técnica destacable no está en el entrenamiento, sino en la decisión de exportar sin AWQ. Según el autor, la versión con AWQ (`OpenVINO/Qwen3-4B-int4-ov`) generaba un token de parada (`<|endoftext|>`) como primer token en la NPU, produciendo respuestas vacías o repetitivas, mientras que en CPU funcionaba correctamente. Esta exportación sin AWQ responde en NPU, aunque el autor no identificó la causa raíz (apunta a diferencias en las versiones de las herramientas de exportación). Los metadatos `rt_info` del IR confirman: mode int4_sym, group_size 128, ratio 1.0, awq False, scale_estimation False, backup_mode int8_asym. No se dispone de información sobre el dataset de entrenamiento del modelo base en la documentación proporcionada.
+La innovación técnica principal de esta ficha no está en el entrenamiento, sino en el proceso de cuantización: se eligió int4 simétrico con grupo 128 en lugar de AWQ porque la variante AWQ oficial no generaba respuestas válidas en la NPU probada (producía un token de parada como primer token o repetía una palabra indefinidamente). Los metadatos del IR (`rt_info`) confirman `mode int4_sym`, `group_size 128`, `ratio 1.0`, `awq False`, `scale_estimation False` y `backup_mode int8_asym`. No se dispone de información sobre el dataset de entrenamiento original de Qwen3-4B en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional en modo chat, con plantilla de chat propia del modelo base.
-- Razonamiento explícito mediante bloque `<think>`: el modelo inicia sus respuestas con una línea de pensamiento antes de la respuesta final.
-- Razonamiento multi-paso y matemáticas (heredadas de Qwen3-4B; no verificadas en esta exportación).
-- Generación de código (heredada del modelo base; no verificada en esta exportación).
-- Soporte de tool calling y function calling: no confirmado en la información proporcionada para esta exportación.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Inferencia en NPU Intel mediante OpenVINO GenAI `LLMPipeline(<folder>, "NPU", CACHE_DIR=<dir>)`.
-- Ejecución también en CPU con el mismo IR (documentado por el autor en los logs de diagnóstico).
+- Generación de texto conversacional en formato chat, con plantilla de chat propia incluida en el repositorio.
+- Modo de razonamiento (thinking) activado por defecto: las respuestas comienzan con una línea de etiquetas think y el bloque de razonamiento, tal como se observó en las pruebas del autor.
+- Razonamiento multi-paso dentro del bloque de pensamiento, aunque en las pruebas con límite de 128 tokens las respuestas quedaban truncadas dentro de dicho bloque.
+- Capacidades heredadas del modelo base Qwen3-4B (código, matemáticas, multilingüismo), si bien no se documentan explícitamente en esta model card.
+- Inferencia en NPU Intel mediante OpenVINO GenAI `LLMPipeline` con dispositivo "NPU".
+- Soporte de caché de compilación (`CACHE_DIR`) para acelerar cargas posteriores.
+- No se documenta soporte de tool calling, function calling ni agentes en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local en portátiles con Intel Core Ultra: el modelo se ejecuta en la NPU integrada con un working set pico de 5.560 MiB, lo que permite mantener conversaciones sin GPU dedicada y con bajo consumo energético.
-- Demos y prototipos de IA en el dispositivo (on-device AI): el autor lo emplea precisamente para explicar conceptos de IA local en entornos de demostración, con respuestas generadas íntegramente en el portátil.
-- Aplicaciones de privacidad estricta: al no requerir conexión a servicios en la nube, encaja en escenarios donde los datos del usuario no deben salir del equipo (salud, legal, entornos corporativos cerrados).
-- Evaluación comparativa de hardware NPU: sirve como referencia reproducible para medir rendimiento de NPU Intel (decode 21,7 tokens/s, prefill 18,5 tokens/s) frente a otras configuraciones.
-- Generación de texto por lotes en equipos de sobremesa sin GPU: el IR funciona también en CPU, lo que permite reutilizar el mismo artefacto en estaciones de trabajo sin acelerador dedicado.
-- Chat con razonamiento visible: útil en herramientas educativas o de depuración donde interesa mostrar el bloque `<think>` del modelo para inspeccionar su cadena de razonamiento (con la advertencia de que, con 128 tokens nuevos, la respuesta puede quedar truncada dentro del bloque de pensamiento).
+- Asistentes conversacionales en portátiles con Intel Core Ultra: el modelo puede ejecutarse íntegramente en la NPU integrada, liberando la CPU y la GPU para otras tareas, con una velocidad de decodificación de unos 22 tokens/s medida en el hardware del autor.
+- Procesamiento de documentos con contexto medio: las pruebas de "needle in a haystack" con pasajes de hasta 1.000 tokens y una pregunta al final mostraron acierto en 160 de 160 prompts, lo que lo hace adecuado para extracción de datos concretos de textos cortos o medianos.
+- Aplicaciones de privacidad por diseño: al ejecutarse en local sobre la NPU, los datos del usuario no salen del dispositivo, lo que encaja en escenarios de salud, legal o recursos humanos con requisitos de confidencialidad.
+- Prototipado de agentes de razonamiento en hardware sin GPU: el modo thinking permite experimentar con cadenas de razonamiento en un portátil convencional, aunque con límites de tokens que conviene configurar explícitamente.
+- Educación y demostraciones de IA en el dispositivo: útil para talleres y cursos que quieran mostrar inferencia de un LLM de 4B en NPU sin infraestructura cloud.
+- Evaluación comparativa de backends: sirve como referencia para comparar el rendimiento de OpenVINO GenAI en NPU frente a CPU o GPU en el mismo equipo, con métricas reproducibles (decode, prefill, latencia al primer token, memoria pico).
+- Generación de texto asistida en aplicaciones de escritorio: integrable mediante la API de OpenVINO GenAI en herramientas nativas de Windows, con una carga en caliente de 3,3 a 4,1 segundos.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor sobre un Intel Core Ultra 9 386H (driver NPU 32.0.100.4841, Windows 11 Home build 26200.9711, 31,5 GB RAM), con OpenVINO GenAI 2026.4.1, prompt `short-chat` de edge-llm-bench (19 tokens), greedy, máximo 128 tokens nuevos:
+Los datos disponibles son mediciones del autor en un portátil concreto, no benchmarks estándar de la comunidad. Se presentan tal cual, indicando el contexto.
 
-| Metrica | Valor |
+| Metrica | Valor medido |
 |---|---|
-| Decode en frio | 21,7 tokens/s (mediana de 2 ejecuciones, dispersión 0,1 %) |
-| Decode en caliente | 22,0 tokens/s |
-| Prefill en frio | 18,5 tokens/s; 1026 ms hasta el primer token |
-| Working set pico | 5.560 MiB (proceso) |
-| Tiempo de carga | 10,6 s en la primera ejecución; 3,6 s en las siguientes (mismo CACHE_DIR) |
-| Primera carga registrada | 128,7 s (2026-11-08) |
-| Verificación de salida | 6/6 PASS; 128 y 128 tokens nuevos por respuesta |
+| Equipo | Intel Core Ultra 9 386H, NPU driver 32.0.100.5540, Windows 11 Home build 26200.9711, 31,5 GB RAM |
+| Decodificacion en frio | 22,0 tokens/s (mediana de 2 ejecuciones, dispersion 0,2 %) |
+| Decodificacion en caliente | 22,5 tokens/s |
+| Prefill en frio | 18,6 tokens/s; 1.022 ms hasta el primer token |
+| Memoria pico del proceso | 5.562 MiB |
+| Tiempo de carga | 3,6 s (primera), 3,3 s y 4,1 s (posteriores con cache) |
+| Primera carga con cache vacia | 38,4 s |
+| Verificacion de salida | 6/6 PASS (text check de edge-llm-bench) |
+| Acuerdo con el modelo original (20 preguntas, thinking off) | 19 de 20 primeras lineas coincidentes (umbral de aprobado: 18) |
+| Hechos en prompts largos | 160 de 160 correctos en NPU y en CPU en f32, con los mismos tokens de respuesta que el modelo original |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible para esta exportación.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: working set pico medido de 5.560 MiB en el proceso de inferencia; el repositorio ocupa 2,3 GB en disco.
-- Hardware de referencia: Intel Core Ultra 9 386H con NPU integrada y driver 32.0.100.4841; 31,5 GB de RAM en el equipo de prueba.
-- GPU dedicadas: no aplica; esta exportación está orientada a NPU Intel y CPU. No se documenta soporte en A100, H100 ni RTX 4090 para este artefacto.
-- ¿Cabe en hardware de consumo? Sí, en portátiles y mini-PC con Intel Core Ultra (NPU integrada), con el consumo de memoria indicado.
-- Opciones de despliegue: OpenVINO GenAI (`LLMPipeline` con dispositivo "NPU" o "CPU"), con `CACHE_DIR` para acelerar cargas posteriores. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI para este formato IR.
-- Latencia y throughput: 21,7 tokens/s de decodificación en frío y 22,0 en caliente; 1026 ms hasta el primer token; carga de 3,6 s con caché en caliente.
+- VRAM/ memoria: el proceso consumió un pico de 5.562 MiB de memoria de trabajo en la NPU; el repositorio ocupa 2,3 GB en disco.
+- Hardware validado: NPU integrada de Intel Core Ultra 9 386H con driver 32.0.100.5540. No se documentan pruebas en otras NPU o GPU.
+- GPU dedicada: no es necesaria; el modelo está pensado para ejecutarse en la NPU integrada. No se aportan datos de rendimiento en GPU.
+- Cabe en hardware de consumo: sí, en portátiles con Intel Core Ultra y al menos 8 GB de RAM; el autor usó 31,5 GB, pero el consumo observado sugiere que 8-16 GB podrían ser suficientes (no verificado).
+- Despliegue: OpenVINO GenAI 2026.4.1 con `LLMPipeline(<carpeta>, "NPU", CACHE_DIR=<dir>)`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 22 tokens/s de decodificación y 1.022 ms hasta el primer token en el hardware medido; la primera carga sin caché tarda 38,4 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato / backend | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3-4B-int4-sym-g128-ov (este) | 4B | no disponible | OpenVINO IR int4 | Apache 2.0 | Responde en NPU Intel; mediciones publicadas |
-| OpenVINO/Qwen3-4B-int4-ov | 4B | no disponible | OpenVINO IR int4 (AWQ) | Apache 2.0 | Según el autor, falla en NPU con OpenVINO GenAI 2026.4.1 (respuesta vacía o repetitiva); funciona en CPU |
-| Qwen/Qwen3-4B (original) | 4B | no disponible | safetensors (bf16/fp16) | Apache 2.0 | Pesos sin cuantizar; requiere mayor memoria y no está optimizado para NPU |
+| Qwen3-4B-int4-sym-g128-ov (este) | 4B | no disponible | OpenVINO IR int4 sim, NPU | Apache 2.0 | Responde correctamente en la NPU probada; 22 tok/s |
+| OpenVINO/Qwen3-4B-int4-ov | 4B | no disponible | OpenVINO IR int4 AWQ | Apache 2.0 | En la misma NPU no dio respuestas utilizables segun el autor |
+| Qwen/Qwen3-4B (original) | 4B | no disponible | safetensors, transformers | Apache 2.0 | Referencia de calidad; en CPU fp32 sirvio de base para el test de acuerdo (19/20) |
 
-No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada.
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo se ha validado en una configuración concreta: Intel Core Ultra 9 386H, driver NPU 32.0.100.4841, OpenVINO GenAI 2026.4.1 y Windows 11. Otros drivers o versiones pueden comportarse de forma distinta.
-- La cuantización int4 sin AWQ ni scale_estimation puede degradar la calidad respecto al modelo base en tareas complejas; no se han publicado evaluaciones de calidad para esta exportación.
-- Con el límite de 128 tokens nuevos usado en las pruebas, todas las respuestas terminan dentro del bloque `<think>` sin llegar a `</think>`, por lo que la respuesta final puede quedar truncada si no se amplía el presupuesto de generación.
-- Riesgo de alucinación inherente al modelo base Qwen3-4B; no se documentan mitigaciones específicas en esta exportación.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Idiomas soportados: no disponibles en la información proporcionada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-4B y de las herramientas de exportación utilizadas.
-- El autor no identificó la causa raíz del fallo de la variante AWQ en NPU, por lo que la reproducibilidad del comportamiento en otros equipos no está garantizada.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción por terceros.
+- Las mediciones proceden de una única sesión y un único equipo; no son extrapolables a otras NPU, drivers o versiones de OpenVINO.
+- El modo thinking está activo por defecto y, con un límite de 128 tokens nuevos, todas las respuestas de las pruebas quedaron truncadas dentro del bloque de razonamiento, sin llegar a la etiqueta de cierre. En producción conviene aumentar `max_new_tokens` o desactivar el modo thinking.
+- El test de acuerdo con el modelo original mide coincidencia de la primera línea, no corrección factual.
+- No se documentan idiomas soportados ni comportamiento multilingüe específico de esta exportación.
+- No se documenta soporte de tool calling, function calling ni uso agéntico.
+- La cuantización int4 puede degradar tareas de razonamiento complejo o matemáticas respecto al modelo en fp32/bf16; no se aportan métricas de esta degradación.
+- Riesgo de alucinación inherente al modelo base; no se han publicado evaluaciones de sesgo en esta exportación.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los términos del modelo base Qwen3-4B y las licencias de las herramientas de exportación (optimum-intel, nncf, OpenVINO).
+- El autor advierte de que la variante AWQ oficial falló en su NPU; esto sugiere sensibilidad al driver y a la versión de OpenVINO, por lo que conviene validar en el hardware destino antes de desplegar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mlboydaisuke/Qwen3-4B-int4-sym-g128-ov
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Variante AWQ de referencia: https://huggingface.co/OpenVINO/Qwen3-4B-int4-ov
-- Guía de OpenVINO GenAI para NPU: https://docs.openvino.ai/2026/openvino-workflow-generative/inference-with-genai/inference-with-genai-on-npu.html
-- Repositorio windows-llm-zoo: https://github.com/john-rocky/windows-llm-zoo
-- Benchmark edge-llm-bench: https://github.com/john-rocky/edge-llm-bench
-- Log de diagnóstico en NPU (variante AWQ): https://github.com/john-rocky/windows-llm-zoo/blob/894114e9bdc9346ce66927d667a6743a12df190c/raw/diag/q4npu.log
-- Log de diagnóstico en CPU (variante AWQ): https://github.com/john-rocky/windows-llm-zoo/blob/894114e9bdc9346ce66927d667a6743a12df190c/raw/diag/q4cpu.log
-- Log de la primera carga de esta exportación: https://github.com/john-rocky/windows-llm-zoo/blob/894114e9bdc9346ce66927d667a6743a12df190c/raw/diag/q4sym.log
-- Resultados medidos: https://github.com/john-rocky/windows-llm-zoo/blob/894114e9bdc9346ce66927d667a6743a12df190c/results/Qwen3-4B/openvino-genai_npu_npu-sym-g128.json
-- Ejecuciones cronometradas: https://github.com/john-rocky/windows-llm-zoo/tree/894114e9bdc9346ce66927d667a6743a12df190c/raw/walk-timed-b/Qwen3-4B/openvino-genai_npu_npu-sym-g128/
-- Script de ejecución: https://github.com/john-rocky/windows-llm-zoo/blob/894114e9bdc9346ce66927d667a6743a12df190c/pc/run_ovgenai.py
+- Exportación oficial AWQ: https://huggingface.co/OpenVINO/Qwen3-4B-int4-ov
+- Guia de OpenVINO GenAI para NPU: https://docs.openvino.ai/2026/openvino-workflow-generative/inference-with-genai/inference-with-genai-on-npu.html
+- Registros de las ejecuciones: https://huggingface.co/mlboydaisuke/Qwen3-4B-int4-sym-g128-ov/tree/main/records/2026-11-11
+- Registro del test needle: https://huggingface.co/mlboydaisuke/Qwen3-4B-int4-sym-g128-ov/blob/main/records/2026-11-13/npu_needle_answers.json
+- Script de ejecucion: https://github.com/john-rocky/windows-llm-zoo/blob/894114e9bdc9346ce66927d667a6743a12df190c/pc/run_ovgenai.py
+- edge-llm-bench: https://github.com/john-rocky/edge-llm-bench
+- windows-llm-zoo: https://github.com/john-rocky/windows-llm-zoo
+- Registro del test de acuerdo (QA20): https://github.com/john-rocky/windows-model-zoo/blob/68e4476d02d7d34422284202ff2d7fd008d3a134/models/Qwen3-4B/results/task-openvino-genai_npu_npu-sym-g128.json

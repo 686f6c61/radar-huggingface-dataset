@@ -2,95 +2,97 @@
 
 ## Resumen
 
-YOLOv10n TFLite es un conjunto de tres exportaciones cuantizadas en formato TFLite del modelo de detección de objetos YOLOv10n, la variante más pequena de la familia YOLOv10 desarrollada originalmente por el proyecto THU-MIG. El repositorio, publicado por el usuario anan19990108, no contiene pesos en formato PyTorch ni safetensors, sino tres ficheros `.tflite` de aproximadamente 2,95 MiB cada uno, pensados para inferencia en CPU y en dispositivos de borde mediante el runtime LiteRT (antes TensorFlow Lite).
+YOLOv10n TFLite es un conjunto de tres exportaciones en formato TFLite del detector de objetos YOLOv10n, la variante "nano" de la familia YOLOv10 publicada por el grupo THU-MIG (Universidad de Tsinghua). El modelo original es un detector de objetos en tiempo real con arquitectura YOLO sin NMS (non-maximum suppression), y estas exportaciones lo convierten a TensorFlow Lite con distintos grados de cuantizacion para su despliegue en entornos de inferencia ligera, principalmente CPU y dispositivos de borde.
 
-El interés del artefacto reside en su reducido tamano y en la oferta de tres niveles de cuantizacion: una variante completamente entera con entrada y salida INT8 (504 tensores cuantizados), una variante con nucleo cuantizado pero fronteras FP32 (503 tensores) y una variante parcialmente cuantizada (77 tensores) que conserva la cabeza de salida en coma flotante. Todas comparten la misma interfaz de entrada `[1,640,640,3]` y salida `[1,300,6]`, lo que facilita el intercambio entre variantes sin reescribir el codigo de preprocesado y postprocesado.
+El repositorio, publicado por el usuario anan19990108, no contiene pesos nuevos ni un modelo reentrenado: son conversiones de los checkpoints oficiales `yolov10n.pt` (Ultralytics v8.3.0 y THU-MIG v1.1) verificadas contra 65 tensores de peso convolucionales. El autor de las exportaciones es Andrew Chiao. El interes practico esta en disponer de un detector de 640x640 con salida fija de 300 detecciones en un fichero de menos de 3 MiB, apto para moviles, Raspberry Pi y microcontroladores con LiteRT.
 
-La relevancia practica es la de un modelo de deteccion listo para desplegar en entornos sin GPU, con un peso inferior a 3 MiB. No obstante, la model card advierte de que no se han publicado metricas de precision ni latencias por dispositivo, y de que la licencia exacta de estos binarios concretos esta pendiente de verificar, mas alla de que el proyecto YOLOv10 original se distribuye bajo AGPL-3.0.
+Los tres ficheros difieren en el tipo de dato de entrada y salida y en el numero de tensores cuantizados: la variante completa INT8 (504 tensores cuantizados), la de nucleo cuantizado con entrada y salida FP32 (503) y una parcialmente cuantizada (77). El modelo no incluye model card de rendimiento ni resultados de precision etiquetados; la validacion se limita a una comprobacion tensorial en CPU con LiteRT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv10n (detector de objetos de una etapa, sin NMS) exportado a TFLite |
-| Parametros totales | no disponible (el repo solo indica el tamano de los binarios) |
+| Arquitectura | YOLOv10n (detector de objetos CNN, sin NMS) |
+| Parametros totales | no disponible (variante nano de YOLOv10; el fichero TFLite pesa ~2,95 MiB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | INT8 completa (entrada/salida INT8), nucleo INT8 con E/S FP32, cuantizacion parcial INT8 (77 tensores) |
-| Idiomas soportados | no disponible (no aplica) |
-| Licencia | no disponible para estos binarios; el proyecto YOLOv10 original usa AGPL-3.0 |
-| Formato de pesos | TFLite (`.tflite`), tres variantes de aproximadamente 2,95-2,98 MiB |
-| Entrada | `[1,640,640,3]`, RGB normalizado a [0,1] |
-| Salida | `[1,300,6]` (caja + puntuacion + clase, segun convencion del export) |
-| Runtime | LiteRT / TensorFlow Lite (`ai-edge-litert`) |
-| Fecha de creacion | 2026-03-30 |
-| Fecha de actualizacion | 2026-11-25 |
+| Longitud de contexto | no aplica (modelo de vision, entrada fija 640x640x3) |
+| Tipos de cuantizacion | INT8 completo (entrada/salida INT8), nucleo INT8 con E/S FP32, cuantizacion parcial INT8 (77 tensores) |
+| Idiomas soportados | no aplica (deteccion de objetos; sin capacidades linguisticas) |
+| Licencia | AGPL-3.0 segun el marcador embebido de Ultralytics; terminos de redistribucion de los ficheros TFLite sin verificar |
+| Formato de pesos | TFLite (`.tflite`), tres variantes; checksums SHA-256 incluidos |
 
 ## Arquitectura y entrenamiento
 
-YOLOv10 es una familia de detectores de objetos de una etapa que introduce el entrenamiento consistente dual (dual assignments) para eliminar la necesidad de supresion no maxima (NMS) en la inferencia. La variante "n" es la de menor capacidad de la familia, disenada para despliegue en tiempo real en hardware limitado. El repositorio no documenta ni el checkpoint exacto de partida ni el proceso de entrenamiento; unicamente indica que las exportaciones TFLite fueron preparadas por Andrew Chiao a partir del proyecto THU-MIG YOLOv10.
+El modelo subyacente es YOLOv10n, un detector de una etapa con backbone CNN y cabeza de deteccion que elimina la necesidad de NMS en postproceso mediante asignacion dual consistente (consistent dual assignments) durante el entrenamiento. La red procesa una imagen de 640x640 píxeles y produce directamente un tensor de salida `[1, 300, 6]`, donde las 300 filas corresponden a detecciones y las 6 columnas codifican coordenadas y clase (la convencion exacta de coordenadas y de identificadores de clase, segun la propia model card, queda pendiente de confirmar contra la exportacion original).
 
-El proceso de conversion aplicado es una cuantizacion post-entrenamiento con calibracion representativa, que produce los tres grafos descritos. La variante completamente entera expone tensiones de entrada y salida INT8 con escala 1/255 y punto cero -128 en la entrada, y escala aproximada 0,310396 con punto cero -128 en la salida. Las otras dos variantes mantienen tensores en coma flotante en la cabeza de salida, incluida la operacion Top-K, por lo que no son enteramente enteras de extremo a extremo. No se documenta ninguna innovacion adicional de arquitectura mas alla de la propia de YOLOv10.
+No se aportan datos sobre el entrenamiento: ni numero de tokens (no aplica), ni composicion del dataset (COCO es el habitual en YOLOv10, pero no se confirma en la informacion disponible), ni si hubo ajuste posterior. La innovacion tecnica relevante en este repositorio es la propia conversion a TFLite: se preservan 65 tensores de peso convolucionales de los checkpoints oficiales dentro de la tolerancia de cuantizacion, y se ofrecen tres niveles de cuantizacion para adaptarse a distintos backends de LiteRT. Las variantes con cuantizacion mas agresiva mantienen tensores en coma flotante en la cabeza de salida, incluido el Top-K.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes RGB de 640x640, con hasta 300 detecciones por imagen en la salida.
-- Inferencia en CPU sin GPU mediante el runtime LiteRT, con un modelo de menos de 3 MiB.
-- Tres modos de cuantizacion intercambiables para adaptarse a hardware con o sin soporte de operadores INT8.
-- Ejecucion en dispositivos de borde y microcontroladores con recursos muy limitados, gracias al tamano reducido del binario.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto: es exclusivamente un detector de objetos.
-- No dispone de capacidades multilingues ni de procesamiento de lenguaje natural.
-- No incorpora modo de razonamiento extendido, vision-lenguaje ni audio.
+- Deteccion de objetos en imagenes RGB de 640x640 con salida fija de 300 detecciones.
+- Inferencia en CPU mediante el interprete LiteRT (`ai-edge-litert`), sin necesidad de GPU.
+- Tres perfiles de cuantizacion para equilibrar precision y compatibilidad de backend.
+- Entrada y salida INT8 nativas en la variante completa, con escala de entrada 1/255 y punto cero -128.
+- Despliegue en dispositivos de borde y moviles gracias al tamano reducido (~2,95 MiB por fichero).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es exclusivamente un detector visual.
+- No incluye modo thinking, vision generativa ni audio.
 
 ## Casos de uso
 
-- Deteccion de objetos en tiempo real en dispositivos moviles: la variante INT8 completa permite ejecutar el detector en Android o iOS mediante LiteRT con un binario de menos de 3 MiB, sin necesidad de GPU.
-- Vigilancia y videovigilancia en el borde: el modelo puede procesar fotogramas de camaras IP en un dispositivo empotrado (Raspberry Pi, Jetson Nano) y filtrar eventos localmente antes de enviarlos a la nube.
-- Control de aforo y conteo de personas: integrado en un pipeline de captura periodica, el modelo detecta personas en imagenes de 640x640 y permite estimar ocupacion en espacios cerrados.
-- Automatizacion industrial y control de calidad: deteccion de defectos o piezas en cadenas de montaje con hardware de bajo coste, donde el reducido tamano del modelo permite desplegarlo en PLCs o gateways industriales.
-- Robots de bajo consumo y drones: la variante de nucleo cuantizado con E/S FP32 simplifica la integracion con frameworks de vision existentes que trabajan en coma flotante, manteniendo el coste computacional bajo.
-- Prototipado rapido de pipelines de vision: las tres variantes permiten comparar el impacto de la cuantizacion en la precision y la latencia sin cambiar el codigo de preprocesado, ya que comparten la misma interfaz de entrada y salida.
-- Sistemas de alerta en el borde con conectividad intermitente: el modelo puede ejecutarse de forma autonoma en el dispositivo y activar alertas locales, reduciendo la dependencia de la nube.
+- Deteccion de objetos en tiempo real en moviles y tablets: la variante INT8 completa permite ejecutar el detector en el interprete LiteRT de Android o iOS con un fichero de menos de 3 MiB, adecuado para apps de realidad aumentada o escaneo de productos.
+- Vigilancia y analitica de video en dispositivos de borde: sobre Raspberry Pi o cámaras IP con CPU, la variante de nucleo cuantizado con E/S FP32 simplifica la integracion con pipelines que ya trabajan en coma flotante.
+- Automatizacion industrial y control de calidad: deteccion de defectos o piezas en cadenas de montaje donde la latencia y el consumo importan mas que la precision maxima, aprovechando la salida fija de 300 detecciones sin NMS.
+- Sistemas de conteo y aforo: conteo de personas o vehiculos en imagenes fijas o flujos de baja cadencia, con la ventaja de que la salida ya viene postprocesada sin NMS.
+- Prototipado rapido en notebooks y entornos sin GPU: el ejemplo de la model card ejecuta el modelo en CPU con `ai-edge-litert`, `numpy` y `Pillow`, lo que facilita pruebas de concepto.
+- Despliegue en microcontroladores con LiteRT for Microcontrollers: la variante parcialmente cuantizada (77 tensores INT8) reduce los requisitos de operadores cuantizados y puede encajar en hardware con soporte limitado de kernels INT8.
+- Preprocesado en pipelines de vision mas amplios: usar el detector como etapa de regiones de interes antes de un clasificador o de un modelo OCR.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que la precision etiquetada y la latencia por dispositivo no estan reportadas, y que las tres exportaciones unicamente superaron una comprobacion de tensores en CPU con LiteRT.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que la precision etiquetada y la latencia en dispositivo no se han reportado, y que la validacion se limita a una comprobacion tensorial en CPU con LiteRT para las tres exportaciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en las variantes INT8, que estan disenadas para ejecucion en CPU. En caso de ejecutarse en GPU, el modelo ocupa menos de 3 MiB de memoria, por lo que cualquier GPU moderna es sobradamente suficiente.
-- GPU recomendadas: no se especifican; el modelo esta optimizado para CPU. Cualquier GPU con soporte de LiteRT (por ejemplo, mediante delegados GPU) podria utilizarse, pero no hay datos de rendimiento publicados.
-- Compatibilidad con GPU de consumo: si, cabe en cualquier GPU de consumo, aunque el caso de uso previsto es CPU y dispositivos de borde.
-- Opciones de despliegue: LiteRT / TensorFlow Lite (`ai-edge-litert`), con posibilidad de usar delegados de CPU, GPU o NPU segun la plataforma. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles. La model card no reporta mediciones por dispositivo.
+- VRAM estimada para inferencia: no aplica en el caso habitual; el modelo esta pensado para CPU. En GPU, el fichero de ~3 MiB ocupa un espacio despreciable, pero no se documenta soporte GPU de LiteRT para estas variantes.
+- GPU recomendadas: no disponibles; el diseno apunta a CPU y aceleradores de borde (NPU/DSP de moviles, Edge TPU en teoria, aunque no se confirma compatibilidad).
+- Cabe en cualquier GPU de consumo e incluso en entornos sin GPU; el requisito real es memoria RAM del orden de decenas de MB para el interprete y los tensores intermedios.
+- Opciones de despliegue: interprete LiteRT (`ai-edge-litert`), LiteRT for Microcontrollers, TensorFlow Lite clasico y, potencialmente, delegados de Android NNAPI o GPU (no verificados en la informacion disponible).
+- Latencia y throughput: no disponibles; no se han publicado mediciones en dispositivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Entrada | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| YOLOv10n TFLite (este repo) | no disponible | Imagen 640x640 | TFLite (INT8/FP32) | no disponible (proyecto original AGPL-3.0) | Hugging Face, 126 descargas |
-| YOLOv10n original (THU-MIG) | no disponible en la informacion | Imagen 640x640 | PyTorch | AGPL-3.0 | GitHub THU-MIG |
-| YOLOv8n | no disponible en la informacion | Imagen 640x640 | PyTorch, ONNX, TFLite | AGPL-3.0 | Ultralytics |
-| YOLOv5n | no disponible en la informacion | Imagen 640x640 | PyTorch, ONNX, TFLite | GPL-3.0 | Ultralytics |
+| YOLOv10n TFLite (este repositorio) | variante nano, ~2,95 MiB | 640x640 | TFLite INT8/FP32 | AGPL-3.0 (marcador embebido) | Exportacion cuantizada, sin NMS, 300 detecciones |
+| YOLOv10n original (jameslahm/yolov10n) | variante nano | 640x640 | PyTorch (`.pt`) | AGPL-3.0 | Modelo de referencia de THU-MIG, requiere conversion para borde |
+| YOLOv8n | variante nano | 640x640 | PyTorch, exportable a TFLite/ONNX | AGPL-3.0 | Predecesor de la familia, con NMS en postproceso |
+| YOLO11n | variante nano | 640x640 | PyTorch, exportable | AGPL-3.0 | Generacion posterior de Ultralytics, tambien exportable a TFLite |
 
-La comparacion se limita a la categoria de detectores de objetos de una etapa y baja capacidad. No se dispone de datos de precision ni de latencia para este repositorio, por lo que no es posible establecer una comparacion cuantitativa con las alternativas.
+No se dispone de datos de precision ni latencia para establecer una comparacion cuantitativa fiable entre estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se han publicado metricas de precision (mAP) ni de latencia, por lo que no es posible evaluar el impacto real de la cuantizacion en la calidad de deteccion.
-- La model card advierte de que las convenciones de coordenadas de las cajas y de los identificadores de clase deben confirmarse contra la exportacion original; el ejemplo de la model card solo comprueba la forma del tensor de salida.
-- La licencia exacta de estos binarios concretos esta pendiente de verificar. El proyecto YOLOv10 original usa AGPL-3.0, lo que impone obligaciones de copyleft en caso de uso comercial o distribucion.
-- El modelo es exclusivamente de vision; no procesa texto ni tiene capacidades de razonamiento, agentes o tool calling.
-- La variante completamente entera expone tensiones INT8 en la entrada y la salida, lo que exige un preprocesado y postprocesado manual de la cuantizacion; las otras dos variantes mantienen la cabeza de salida en coma flotante y no son enteramente enteras.
-- No se documenta el checkpoint de partida ni el conjunto de calibracion, lo que dificulta reproducir la conversion o auditar el proceso.
-- El repositorio tiene un tamano de 0.0 GB y un unico like, lo que sugiere un artefacto de caracter experimental sin validacion comunitaria extensa.
-- Riesgo de sesgos y alucinaciones: al ser un detector de objetos, no genera texto, pero puede producir falsos positivos o falsos negativos en funcion del dominio de las imagenes, especialmente tras la cuantizacion INT8.
+- La licencia AGPL-3.0 embebida en las exportaciones impone obligaciones copyleft fuertes; el uso comercial en productos propietarios requiere evaluacion legal o licencia comercial de Ultralytics.
+- Los terminos de redistribucion de los propios ficheros TFLite estan sin verificar segun la model card.
+- No hay resultados de precision (mAP) ni de latencia publicados; no se puede garantizar el rendimiento en produccion sin una evaluacion propia.
+- La convencion de coordenadas de la salida y de los identificadores de clase no esta confirmada contra la exportacion original, lo que puede provocar errores de interpretacion si se usa a ciegas.
+- La variante completamente INT8 solo acepta entrada INT8 con escala 1/255 y punto cero -128; un preprocesado incorrecto degrada la deteccion sin aviso.
+- Las variantes con cuantizacion mas agresiva mantienen la cabeza de salida en coma flotante, por lo que no son totalmente INT8 y pueden no ser compatibles con aceleradores que exigen grafos completamente cuantizados.
+- Riesgo de sesgo y alucinacion heredado del dataset de entrenamiento original (no documentado aqui); en deteccion de objetos esto se traduce en falsos positivos y clases infrarrepresentadas.
+- El repositorio tiene un mantenimiento minimo (1 like, 218 descargas) y no ofrece garantias de soporte.
+- El ejemplo de la model card estira la imagen a 640x640 en lugar de aplicar letterbox, lo que altera la relacion de aspecto y puede afectar a la precision.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/anan19990108/yolov10n-tflite
-- Variante INT8 entrada/salida: https://huggingface.co/anan19990108/yolov10n-tflite/resolve/main/yolov10n_full_integer_quant.tflite
-- Variante nucleo cuantizado, E/S FP32: https://huggingface.co/anan19990108/yolov10n-tflite/resolve/main/yolov10n_integer_quant.tflite
-- Variante parcialmente cuantizada, E/S FP32: https://huggingface.co/anan19990108/yolov10n-tflite/resolve/main/yolov10n_int8.tflite
+- Repositorio Hugging Face: https://huggingface.co/anan19990108/yolov10n-tflite
+- Variante INT8 completa: https://huggingface.co/anan19990108/yolov10n-tflite/resolve/main/yolov10n_full_integer_quant.tflite
+- Variante nucleo cuantizado con E/S FP32: https://huggingface.co/anan19990108/yolov10n-tflite/resolve/main/yolov10n_integer_quant.tflite
+- Variante parcialmente cuantizada: https://huggingface.co/anan19990108/yolov10n-tflite/resolve/main/yolov10n_int8.tflite
 - Checksums SHA-256: https://huggingface.co/anan19990108/yolov10n-tflite/blob/main/SHA256SUMS
-- Proyecto YOLOv10 original (THU-MIG): https://github.com/THU-MIG/yolov10
+- Resultados de evaluacion: https://huggingface.co/anan19990108/yolov10n-tflite/blob/main/evaluation/results.json
+- Checkpoint Ultralytics v8.3.0: https://github.com/ultralytics/assets/releases/download/v8.3.0/yolov10n.pt
+- Checkpoint THU-MIG v1.1: https://github.com/THU-MIG/yolov10/releases/download/v1.1/yolov10n.pt
+- Repositorio THU-MIG YOLOv10: https://github.com/THU-MIG/yolov10
+- Model card original YOLOv10n: https://huggingface.co/jameslahm/yolov10n
+- Ultralytics 8.3.248 en PyPI: https://pypi.org/project/ultralytics/8.3.248/
+- Licencia Ultralytics: https://www.ultralytics.com/license

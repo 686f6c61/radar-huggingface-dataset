@@ -2,80 +2,88 @@
 
 ## Resumen
 
-Noxl es un modelo de lenguaje hibrido no-transformer desarrollado por el usuario mel0k1 y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un proof-of-concept que combina varias familias de arquitecturas recurrentes y de atencion lineal en una sola pila: capas de espacio de estados selectivo (Mamba-2 SSD), regla delta con compuerta (Gated DeltaNet), atencion lineal con compuerta al estilo RWKV-7 y memoria neural de largo plazo al estilo Titans, intercaladas de forma dispersa con bloques feed-forward de mezcla de expertos (MoE). No emplea atencion softmax en ninguna capa.
+Noxl es un modelo de lenguaje experimental de tipo híbrido no-transformer desarrollado por el usuario mel0k1. Su propuesta central es sustituir por completo la atención softmax por una mezcla de mecanismos de mezcla de secuencia de tiempo lineal: capas SSM selectivas (Mamba-2 SSD), reglas delta con compuertas (Gated DeltaNet), Gated DeltaNet-2, atención lineal estilo RWKV-7, celdas de memoria matricial xLSTM (mLSTM), retención multi-escala (RetNet), convoluciones largas implícitas de Hyena, Kimi Delta Attention, la recurrencia completa de RWKV-7, una capa de espacio de estados estilo Mamba-3, una capa de entrenamiento en tiempo de test (TTT) y una memoria neural a largo plazo estilo Titans, intercaladas de forma dispersa con bloques feed-forward de mezcla de expertos.
 
-El modelo tiene 3.130.380 parametros totales, un vocabulario de 65 tokens a nivel de caracter (tiny shakespeare) y una dimension de modelo de 128 con 6 capas. Su proposito declarado no es competir como modelo de lenguaje, sino demostrar que la pila hibrida entrena de forma limpia, que sus rutas recurrente y paralela coinciden exactamente y que genera texto coherente a nivel de caracter con un presupuesto minimo de parametros.
+El repositorio aloja dos checkpoints entrenados: uno de 11,15 M de parámetros sobre TinyStories (vocabulario BPE de 4k, d_model 256, 6 capas, con MoE en las capas 1/3/5) y otro de 3,13 M de parámetros sobre Tiny Shakespeare a nivel de carácter. El checkpoint principal reporta una pérdida de validación de 2,90 frente a 3,10 de la programación base, lo que sugiere que la mezcla de mixers aporta una mejora medible en ese régimen de escala.
 
-Es relevante ahora como referencia tecnica para investigadores que exploran alternativas a la atencion softmax: cada mixer mantiene un estado recurrente de tamano fijo, lo que hace que el entrenamiento sea lineal en la longitud de secuencia y la generacion sea O(1) por token sin cache KV. El checkpoint se entreno en unos 5,5 minutos sobre una CPU de 2 nucleos, lo que lo convierte en un banco de pruebas accesible para validar implementaciones.
+Es relevante ahora porque concentra en un único código varias de las arquitecturas recurrentes y lineales más discutidas del momento (Mamba-2, DeltaNet, RWKV-7, xLSTM, Titans), lo que lo convierte en un banco de pruebas útil para investigar alternativas a la atención cuadrática. No obstante, se trata de un proyecto de investigación a pequeña escala, sin benchmarks estándar publicados ni idiomas declarados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida no-transformer: Mamba-2 SSD, Gated DeltaNet, GLA estilo RWKV-7 y Titans, con MoE intercalado |
-| Parametros totales | 3.130.380 |
-| Parametros activos | top-2 de 4 expertos + 1 compartido en capas MoE (1, 3 y 5); total de expertos no disponible |
-| Longitud de contexto | no disponible (entrenado con secuencias de 128 tokens) |
+| Arquitectura | Híbrida no-transformer: mezcla de SSM, atención lineal, memoria matricial y convoluciones implícitas, con MoE disperso |
+| Parametros totales | 3.130.380 (checkpoint demo); 11,15 M (checkpoint TinyStories) |
+| Parametros activos | no disponible (MoE top-2 de 4 expertos más 1 compartido, sin recuento de activos publicado) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (entrenado a nivel de caracter sobre tiny shakespeare, en ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (checkpoint PyTorch; embeddings atados a la LM head) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (partido en partes con script `join_model.py` para el checkpoint principal) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una pila de 6 capas con d_model=128, 4 cabezas de dimension 32 y d_state=32 con n_groups=2. El orden de capas es ssd, deltanet, ssd, gla, ssd, titans. Las capas 0, 2 y 4 incorporan FFN densas con SwiGLU; las capas 1, 3 y 5 usan MoE con top-2 de 4 expertos mas 1 experto compartido. Cada mixer mantiene un estado recurrente de tamano fijo, lo que elimina el cache KV en generacion y hace que el coste de entrenamiento sea lineal en la longitud de secuencia. Los embeddings estan atados a la LM head, por lo que el tensor `lm_head.weight` no se guarda en el checkpoint y debe reutilizarse el de embeddings al cargar.
+Noxl no usa atención softmax en ninguna capa. Cada mixer mantiene un estado recurrente de tamaño fijo, de modo que el entrenamiento es de tiempo lineal y la generación cuesta O(1) por token sin caché KV. La intercalación por capas sigue recetas híbridas de Jamba, Zamba, Kimi Linear y Gated DeltaNet-2, combinando mecanismos complementarios de memoria: SSD (Mamba-2) con decaimiento escalar por cabeza y conv causal depthwise; DeltaNet con memoria de pesos rápidos de valor matricial; Gated DeltaNet-2 con compuertas de borrado y escritura desacopladas por canal; GLA de la familia RWKV-7; mLSTM de xLSTM con denominador estabilizado; RetNet con retención multi-escala; Hyena con filtros generados por una MLP pequeña; KDA con decaimiento por canal; la recurrencia completa de RWKV-7; Mamba-3 con discretización trapezoidal exponencial y estado complejo como rotaciones 2x2; TTT con un modelo lineal por cabeza entrenado por descenso de gradiente dentro del forward; y Titans con una matriz de memoria persistente actualizada en línea.
 
-El entrenamiento se realizo sobre tiny shakespeare a nivel de caracter (1115K caracteres), durante 550 pasos con batch de 8 y secuencia de 128, optimizador AdamW con learning rate 1e-3 y schedule coseno, y weight decay 0.1. La perdida paso de 4,27 inicial a 1,55 final. El entrenamiento completo se ejecuto en una CPU de 2 nucleos en aproximadamente 5,5 minutos. Las implementaciones son PyTorch de referencia, no kernels fusionados. No se documenta uso de RLHF, DPO ni datos de instruccion.
+Los bloques feed-forward son de mezcla de expertos con top-2 de 4 expertos más un experto compartido siempre activo (estilo DeepSeek) y pérdida de equilibrio de carga estilo switch. En el checkpoint TinyStories, la programación de capas es `ssd3,kda,ssd3,rwkv7,ssd3,gd2` con MoE en las capas 1/3/5. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto a nivel de caracter en ingles arcaico/estilo Shakespeare, con coherencia limitada a secuencias cortas.
-- Modelado autoregresivo con estado recurrente de tamano fijo: generacion O(1) por token sin cache KV.
-- Entrenamiento lineal en longitud de secuencia gracias a los mixers recurrentes y de atencion lineal.
-- Verificacion de equivalencia entre rutas recurrente y paralela de la pila hibrida (objetivo declarado del checkpoint).
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues declaradas.
-- No dispone de modo thinking, vision ni audio.
+- Generación de texto autorregresiva con coste O(1) por token y estado recurrente de tamaño fijo.
+- Modelado de secuencias largas en tiempo lineal durante el entrenamiento, gracias a los algoritmos chunkwise-parallel de cada mixer.
+- Memoria en contexto persistente vía Titans y TTT, que siguen aprendiendo en tiempo de test.
+- Mezcla de expertos con enrutado top-2 más experto compartido para capacidad efectiva mayor que el recuento de parámetros activos.
+- Entrenamiento a nivel de carácter y a nivel de subpalabra (BPE 4k) según checkpoint.
+- No se documentan tool calling, function calling, capacidades de agente, multilingüismo, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Validacion de implementaciones de arquitecturas hibridas: sirve como referencia para comprobar que una implementacion propia de Mamba-2 SSD, Gated DeltaNet, GLA o Titans produce las mismas salidas que la de referencia en un checkpoint pequeno y reproducible.
-- Investigacion sobre alternativas a la atencion softmax: permite experimentar con mezclas de mixers recurrentes y de atencion lineal en un entorno de bajo coste (5,5 minutos en CPU) antes de escalar.
-- Pruebas de entrenabilidad y estabilidad: la curva de perdida y el checkpoint permiten comparar inicializaciones, schedules o combinaciones de capas con un coste minimo.
-- Docencia y divulgacion: ejemplo didactico de una pila no-transformer completa con MoE, util para explicar espacio de estados, reglas delta y atencion lineal con un modelo que cabe en cualquier maquina.
-- Benchmark de inferencia sin cache KV: sirve para medir latencia por token y consumo de memoria de un modelo con estado recurrente fijo frente a un transformer equivalente.
-- Generacion de texto creativo a nivel de caracter como demo: produce fragmentos estilo Shakespeare para ilustrar el comportamiento del modelo, sin pretension de calidad.
+- Investigación en alternativas a la atención: el código permite sustituir o reordenar mixers por capa y comparar pérdida de validación, como muestra la mejora de 3,10 a 2,90 en TinyStories.
+- Experimentación con arquitecturas recurrentes lineales: sirve para reproducir Mamba-2, DeltaNet, RWKV-7, xLSTM o RetNet en un mismo marco y medir su comportamiento conjunto.
+- Prototipado de modelos pequeños en hardware modesto: con 3,13 M y 11,15 M de parámetros, el entrenamiento y la inferencia caben en una GPU de consumo o incluso en CPU.
+- Docencia y divulgación: el checkpoint char-level de Tiny Shakespeare es un ejemplo didáctico de modelo generativo de texto mínimo y reproducible.
+- Estudio de memoria en tiempo de test: las capas Titans y TTT permiten investigar adaptación en línea sin reentrenamiento completo.
+- Evaluación de MoE disperso a pequeña escala: la configuración top-2 de 4 más experto compartido sirve para analizar equilibrio de carga y enrutado en modelos de juguete.
+- Generación de texto creativo breve a nivel de carácter o subpalabra, limitada al dominio de los datos de entrenamiento (cuentos infantiles o Shakespeare).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la perdida de entrenamiento (4,27 inicial, 1,55 final) sobre tiny shakespeare a nivel de caracter.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento es la pérdida de validación del checkpoint TinyStories: 2,90 con la programación de nuevos mixers frente a 3,10 de la programación base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 para 3,13M parametros; el checkpoint ocupa practicamente 0 GB en el repositorio.
-- GPU recomendadas: no requiere GPU; se entreno y ejecuta en CPU.
-- Cabe en cualquier GPU consumer e incluso en CPU de 2 nucleos.
-- Opciones de despliegue: PyTorch con el paquete `noxl` del repositorio de GitHub; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el entrenamiento de 550 pasos con batch 8 y secuencia 128 tardo aproximadamente 5,5 minutos en CPU de 2 nucleos.
+- VRAM estimada para inferencia: inferior a 1 GB para ambos checkpoints en precisión completa (3,13 M y 11,15 M de parámetros).
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; también es viable en CPU.
+- Cabe en cualquier GPU de consumo (GTX 1050, RTX 3060, RTX 4090) e incluso en entornos integrados.
+- Opciones de despliegue: al ser un modelo PyTorch con implementaciones propias, requiere el código del repositorio; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (hibridos no-transformer de ~3M parametros a nivel de caracter) ni se aportan datos de rendimiento frente a alternativas.
+| Modelo | Parámetros | Contexto | Arquitectura | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Noxl | 3,13 M / 11,15 M | no disponible | Híbrida no-transformer con MoE | Apache-2.0 | Hugging Face y GitHub |
+| Mamba-2 | no disponible en la información | no disponible | SSM selectivo | no disponible | paper y código públicos |
+| Gated DeltaNet | no disponible en la información | no disponible | Regla delta con compuertas | no disponible | paper público |
+| RWKV-7 | no disponible en la información | no disponible | Atención lineal recurrente | no disponible | paper público |
+
+La comparación cuantitativa con alternativas no está disponible porque Noxl no publica benchmarks ni especificaciones de escala comparables.
 
 ## Limitaciones y advertencias
 
-- Modelo proof-of-concept: no es un modelo de lenguaje competitivo; su objetivo es demostrar entrenabilidad y correccion, no calidad de generacion.
-- Entrenado solo 550 pasos sobre 1115K caracteres de tiny shakespeare; el vocabulario de 65 tokens y el dominio limitado restringen severamente cualquier uso real.
-- Generacion a nivel de caracter con coherencia limitada; el ejemplo de la model card muestra texto gramaticalmente incorrecto.
-- Riesgo alto de alucinacion y de salidas sin sentido fuera del dominio de Shakespeare.
-- Sin datos sobre sesgos; el corpus de entrenamiento es un unico texto literario en ingles.
-- Idiomas: solo ingles a nivel de caracter; no hay soporte multilingue.
-- Implementaciones de referencia en PyTorch, no kernels fusionados; el rendimiento no representa el de una implementacion optimizada.
-- Licencia Apache 2.0 permite uso comercial, pero la calidad y el alcance del modelo lo hacen inadecuado para produccion.
-- Los embeddings estan atados a la LM head; es necesario reutilizar `embed.weight` al cargar el checkpoint para evitar errores de state_dict.
+- Modelo de investigación a muy pequeña escala (millones de parámetros), no apto para producción ni para tareas de propósito general.
+- Sin benchmarks estándar (MMLU, HumanEval, GSM8K) publicados, por lo que su calidad real frente a modelos convencionales es desconocida.
+- Idiomas soportados no declarados; los datos de entrenamiento (TinyStories, Tiny Shakespeare) son en inglés y de dominio muy restringido.
+- Riesgo elevado de alucinación y de generar texto incoherente fuera del dominio de entrenamiento.
+- Longitud de contexto no documentada; los mixers mantienen estado fijo, pero no se especifica la ventana efectiva.
+- Los checkpoints se distribuyen en partes sin LFS y requieren ejecutar `join_model.py` para reconstruir el archivo safetensors.
+- Licencia Apache-2.0 permite uso comercial, pero la madurez del proyecto y la ausencia de garantías desaconsejan su uso en entornos productivos.
+- No se documentan sesgos concretos; al entrenar con corpus infantiles y de Shakespeare, los sesgos reflejarán esos dominios.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mel0k1/Noxl
-- Repositorio de codigo: https://github.com/mel0k1/Noxl
+- Repositorio GitHub: https://github.com/mel0k1/Noxl
+- Mamba-2 (Dao y Gu, 2024): https://arxiv.org/abs/2405.21060
+- Gated DeltaNet (Yang et al., 2024): https://arxiv.org/abs/2412.06464
+- Gated DeltaNet-2 (Hatamizadeh et al., 2026): https://arxiv.org/abs/2605.22791

@@ -5,7 +5,7 @@
   "author": "OneScience-Group",
   "url": "https://huggingface.co/OneScience-Group/flex_ddG_tutorial",
   "created_at": "2026-09-08T01:22:55.000Z",
-  "updated_at": "2026-09-08T01:24:02.000Z",
+  "updated_at": "2026-12-02T07:48:44.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 7,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

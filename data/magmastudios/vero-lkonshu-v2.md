@@ -2,90 +2,92 @@
 
 ## Resumen
 
-VERO-Lkonshu-V2 es un modelo de generación de texto de aproximadamente 1.001 millones de parámetros (1B) desarrollado por Magma Studios, con autoría atribuida a Angelo Fontela. Se presenta como una variante experimental orientada a matemáticas, tareas cotidianas, organización, programación y explicaciones claras, con soporte declarado para castellano e inglés. Su arquitectura se declara como una expansión de un modelo previo de 24 capas hasta 58 capas Transformer, añadiendo 34 capas residuales inicialmente neutras.
+VERO-Lkonshu-V2 es un modelo de lenguaje de tipo decoder-only basado en la arquitectura Qwen2, desarrollado por Magma Studios (atribuido a Angelo Fontela) y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un ajuste fino orientado a generación de texto y conversación, con soporte declarado para castellano e inglés. El checkpoint actual cuenta con 1.120.352.896 parámetros distribuidos en 66 capas Transformer, según los datos reales de los pesos en safetensors.
 
-El modelo se distribuye bajo licencia Apache 2.0 en formato safetensors y está etiquetado con la arquitectura qwen2, lo que sugiere una base derivada de la familia Qwen2. No obstante, la model card indica que el checkpoint carga correctamente pero requiere un entrenamiento de estabilización para que las capas nuevas aporten capacidad real, lo que implica que su rendimiento actual puede ser limitado o inconsistente en tareas exigentes.
+La particularidad de esta versión es que parte de un checkpoint previo de 58 capas al que se han añadido 8 capas residuales inicialmente neutras, lo que eleva el recuento de parámetros hasta los 1,12 mil millones. El propio autor advierte en la model card que esas capas nuevas necesitan una ronda adicional de entrenamiento para aportar capacidad real, por lo que la versión actual debe considerarse un paso intermedio de escalado más que un modelo final consolidado. La versión anterior queda preservada en el historial del repositorio.
 
-Es relevante ahora como ejemplo de experimentación comunitaria en torno a la expansión de profundidad de modelos pequeños, pero su estado experimental, la ausencia de benchmarks publicados y el escaso historial de uso (0 descargas, 0 likes en el momento de la consulta) aconsejan tratarlo con cautela en entornos de producción. No dispone de acceso web incorporado; cualquier consulta a información actual debe resolverse mediante herramientas externas.
+Por su tamaño, el modelo se sitúa en la franja de los modelos pequeños (aproximadamente 1B), lo que lo hace desplegable en hardware de consumo y adecuado para experimentación, prototipado rápido y tareas de generación conversacional de baja latencia. No obstante, la información pública disponible es muy escasa: no se detallan datos de entrenamiento, benchmarks ni configuración de inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (etiquetado qwen2), 58 capas |
-| Parametros totales | 1.001.053.824 |
+| Arquitectura | Transformer decoder-only (familia Qwen2), 66 capas |
+| Parametros totales | 1.120.352.896 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no confirmadas) |
 | Idiomas soportados | es, en |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 11,0 GB |
+| Modelo base | MagmaStudios/VERO-Lkonshu-V2 (checkpoint previo de 58 capas) |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un Transformer decoder-only etiquetado como qwen2. Según la model card, el modelo parte de una versión anterior de 24 capas y se amplía hasta 58 capas mediante la adición de 34 capas residuales inicialmente neutras. Este enfoque de expansión de profundidad permite aumentar la capacidad teórica del modelo sin destruir los pesos originales, pero exige un proceso de estabilización posterior para que las capas añadidas aprendan representaciones útiles. La model card no detalla el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste supervisado.
+El modelo sigue una arquitectura Transformer de tipo decoder-only compatible con Qwen2, con 66 capas. Según la model card, la versión actual amplía el checkpoint mejor entrenado de la iteración anterior (58 capas) añadiendo 8 capas residuales que se inicializan de forma neutra; el resultado es un modelo de 1.120.352.896 parámetros. Esta técnica de expansión de profundidad permite reutilizar los pesos ya entrenados y añadir capacidad, pero requiere un reentrenamiento posterior para que las capas nuevas aprendan representaciones útiles. El autor indica explícitamente que esa ronda de entrenamiento aún está pendiente.
 
-No se dispone de información sobre innovaciones técnicas adicionales como decodificación especulativa, atención lineal o mecanismos híbridos. El tamaño del repositorio (4,7 GB) es coherente con un checkpoint de ~1B parámetros en precisión de 16 bits o similar, aunque no se especifica la precisión exacta de los pesos publicados.
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni otras innovaciones técnicas (atención lineal, decodificación especulativa, etc.). Tampoco se documenta la longitud de contexto nativa ni la configuración de atención. Todo ello debe considerarse no disponible a partir de la información pública.
 
 ## Capacidades
 
-- Generación de texto conversacional en castellano e inglés.
-- Razonamiento matemático y resolución de problemas, según el enfoque declarado por el autor.
-- Programación y generación de código, dentro del ámbito de uso previsto.
-- Organización de tareas y asistencia en tareas cotidianas.
-- Explicaciones claras y divulgativas.
+- Generación de texto en castellano e inglés, según los idiomas declarados en la model card.
+- Conversación multi-turno (etiqueta `conversational` en los metadatos del repositorio).
+- Ajuste fino sobre un modelo base de la familia Qwen2, lo que hereda potencialmente las capacidades lingüísticas de dicha familia, aunque no se documentan explícitamente.
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma nativa.
-- Capacidades multilingües: limitadas a es y en según los metadatos.
-- Capacidades especiales (thinking mode, visión, audio): no disponible.
-- Acceso web: no incorporado; requiere integración externa de una herramienta de búsqueda.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multimodales (visión, audio): no disponibles; el pipeline es únicamente `text-generation`.
+- Modo de razonamiento explícito (thinking mode): no disponible.
+- Capacidades multilingües adicionales más allá de es/en: no disponibles.
 
 ## Casos de uso
 
-- Asistente conversacional en castellano para tareas cotidianas: el modelo puede gestionar diálogos multi-turno sencillos en español, aunque su contexto máximo no está documentado y conviene validar el comportamiento en conversaciones largas antes de desplegarlo.
-- Apoyo a la organización personal: generación de listas, resúmenes y planes de tareas a partir de instrucciones en lenguaje natural, aprovechando su enfoque declarado en organización.
-- Tutoría básica de matemáticas: resolución y explicación paso a paso de problemas de nivel educativo, con la advertencia de que no hay benchmarks publicados que respalden su precisión aritmética.
-- Generación de código asistida en entornos de desarrollo: borradores de funciones, explicaciones de fragmentos y sugerencias de refactorización, siempre con revisión humana dado su estado experimental.
-- Prototipado rápido de aplicaciones de IA en español: al ser un modelo de ~1B parámetros con licencia Apache 2.0, es adecuado para pruebas de concepto y experimentación local en hardware modesto.
-- Investigación sobre expansión de profundidad en Transformers: sirve como caso de estudio para analizar el efecto de añadir capas residuales neutras y el proceso de estabilización necesario.
-- Generación de documentación técnica y explicaciones divulgativas: redacción de textos explicativos claros a partir de especificaciones, con revisión posterior por parte de un editor humano.
+- Prototipado de asistentes conversacionales en castellano: el modelo puede gestionar diálogos multi-turno y servir como base para experimentar con prompts y plantillas de chat antes de escalar a modelos mayores.
+- Generación de texto de baja latencia en local: con ~1,12B parámetros, es viable ejecutarlo en GPU de consumo para tareas de redacción asistida, resúmenes o reescritura donde la latencia importa más que la calidad máxima.
+- Experimentación académica con expansión de profundidad: el checkpoint es útil para estudiar cómo se comporta un modelo al que se añaden capas neutras y cómo afecta el reentrenamiento posterior a las métricas.
+- Generación de datos sintéticos en inglés y castellano: puede emplearse para producir corpus de entrenamiento o aumentación de datos en pipelines internos, con revisión humana posterior.
+- Chatbots de dominio acotado con ajuste fino adicional: al ser Apache 2.0 y de tamaño reducido, es una base razonable para fine-tuning específico de nicho (soporte interno, FAQ) en entornos con recursos limitados.
+- Evaluación comparativa de checkpoints intermedios: útil como referencia en estudios sobre el impacto del escalado de capas en modelos pequeños, comparando esta versión con el checkpoint de 58 capas preservado en el historial.
+- Despliegue en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 facilita su integración en productos comerciales sin obligaciones de copyleft, siempre que se cumplan las condiciones de atribución.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2 GB en cuantización de 8 bits y en torno a 4 GB en FP16 para los ~1.001 millones de parámetros, sin contar la memoria adicional para el contexto y el runtime.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para FP16; para cuantizaciones de 4 bits, GPUs consumer como RTX 3060, RTX 4060 o superiores.
-- Cabe en GPU consumer: sí, previsiblemente en la mayoría de GPUs modernas con 8 GB o más, aunque no se han publicado mediciones oficiales.
-- Opciones de despliegue: al estar en safetensors y etiquetado como qwen2, es compatible con frameworks como Transformers, vLLM o TGI; para llama.cpp u Ollama sería necesaria una conversión a GGUF no publicada por el autor.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 2,2-2,5 GB solo para pesos, más overhead de activaciones y KV cache (estimación orientativa a partir de 1,12B parámetros).
+- VRAM estimada en cuantización de 8 bits: en torno a 1,2-1,5 GB; en 4 bits, en torno a 0,7-1,0 GB (estimaciones, no confirmadas por el autor).
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para FP16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes y en muchos casos sobredimensionadas.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060/4060 y superiores; también en iGPU con suficiente memoria compartida si se usa cuantización agresiva.
+- Opciones de despliegue: al ser un modelo Qwen2 en safetensors, es compatible con vLLM, TGI, llama.cpp (previa conversión a GGUF), Ollama (previa conversión) y Transformers. No se han publicado conversiones oficiales a GGUF.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| VERO-Lkonshu-V2 | ~1,0B | no disponible | Apache 2.0 | Experimental, sin benchmarks |
-| Qwen2-1.5B | ~1,5B | 32.768 tokens (según versión) | Apache 2.0 | Estable, con benchmarks publicados |
-| Llama 3.2 1B | ~1,2B | 128.000 tokens | Llama 3.2 Community License | Estable, con benchmarks publicados |
-| Gemma 2 2B | ~2,6B | 8.192 tokens | Gemma Terms of Use | Estable, con benchmarks publicados |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| VERO-Lkonshu-V2 | 1,12B | no disponible | Apache 2.0 | Hugging Face | Checkpoint experimental con capas añadidas sin reentrenar |
+| Qwen2-1.5B | 1,54B | 32.768 tokens (version base) | Apache 2.0 | Hugging Face, ampliamente distribuido | Modelo base de referencia de la familia Qwen2 |
+| TinyLlama-1.1B | 1,1B | 2.048 tokens | Apache 2.0 | Hugging Face | Entrenado con 3T tokens, benchmarks publicados |
+| SmolLM2-1.7B | 1,7B | 8.192 tokens | Apache 2.0 | Hugging Face | Alternativa moderna de tamano similar con datos publicados |
 
-La comparativa se basa en características públicas de modelos de tamaño similar; no se dispone de datos de rendimiento de VERO-Lkonshu-V2 que permitan una comparación cuantitativa. Los modelos alternativos cuentan con documentación de entrenamiento y evaluaciones publicadas, mientras que VERO-Lkonshu-V2 se encuentra en fase experimental y requiere estabilización según su propia model card.
+La comparación directa con estos modelos es limitada porque VERO-Lkonshu-V2 no publica benchmarks ni detalles de entrenamiento; los datos de los competidores proceden de sus respectivas model cards públicas.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: la model card reconoce que las 34 capas añadidas son inicialmente neutras y necesitan entrenamiento de estabilización, por lo que el rendimiento real puede ser inferior al esperado para su tamaño.
-- Ausencia de benchmarks: no hay métricas publicadas de MMLU, HumanEval, GSM8K ni similares, lo que impide evaluar su calidad de forma objetiva.
-- Riesgo de alucinación: como todo modelo generativo de pequeño tamaño y sin datos de entrenamiento documentados, es probable que invente información, especialmente en matemáticas y datos factuales.
-- Contexto no documentado: se desconoce la longitud máxima de contexto soportada, lo que dificulta planificar su uso en tareas de contexto largo.
-- Idiomas limitados: solo se declaran es y en; el rendimiento en otros idiomas no está garantizado.
-- Sin acceso web: no puede consultar información actual por sí mismo; requiere integración externa de búsqueda.
-- Historial de uso nulo: 0 descargas y 0 likes en el momento de la consulta, sin evidencia de validación por parte de la comunidad.
-- Licencia Apache 2.0: permite uso comercial, pero el estado experimental y la falta de garantías aconsejan no desplegarlo en producción sin una evaluación propia exhaustiva.
-- Sin soporte documentado de tool calling ni de agentes: no se debe asumir su uso en pipelines de herramientas sin validación previa.
+- Las 8 capas añadidas están inicialmente neutras y no han recibido entrenamiento posterior, por lo que la capacidad efectiva del modelo puede no corresponderse con su recuento de parámetros.
+- No se documentan datos de entrenamiento, composición del dataset ni proceso de alineación (RLHF/DPO), lo que impide evaluar sesgos y riesgos de alucinación con rigor.
+- Riesgo de alucinación inherente a modelos pequeños de ~1B parámetros; no apto para tareas de alta precisión sin verificación humana.
+- Longitud de contexto no documentada; no se debe asumir una ventana amplia sin verificar la configuración de atención.
+- Idiomas limitados a es y en según la model card; el rendimiento en otros idiomas no está garantizado.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las condiciones de atribución y las posibles obligaciones derivadas del modelo base Qwen2.
+- El repositorio tiene un volumen de descargas muy bajo (163) y solo 1 like, lo que sugiere escasa validación por parte de la comunidad; conviene tratar el checkpoint como experimental.
+- El campo `base_model` apunta al propio repositorio, lo que dificulta trazar la ascendencia exacta del modelo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MagmaStudios/VERO-Lkonshu-V2
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Model card del autor: incluida en el repositorio de Hugging Face
+- Paper, blog o demo oficial: no disponible

@@ -2,97 +2,100 @@
 
 ## Resumen
 
-OpenCSG Agentic-27B-V2 es un modelo de lenguaje de 27.781 millones de parámetros desarrollado por OpenCSG como un ajuste fino (LoRA SFT) del modelo base Qwen/Qwen3.8-27B. Su propósito es mejorar el comportamiento agéntico: ejecución de flujos de trabajo empresariales, uso de herramientas, function calling y reparación de código en repositorios reales. Se distribuye con pipeline image-text-to-text, lo que indica capacidades multimodales heredadas del modelo base, aunque la documentación se centra en tareas de agente y código.
+OpenCSG Agentic-27B-V2 es un ajuste fino de tipo LoRA SFT sobre el modelo base Qwen/Qwen3.8-27B, desarrollado por OpenCSG como tercera iteración pública de su familia Agentic. El modelo está orientado específicamente a tareas de agente: uso de herramientas, function calling, automatización de flujos de trabajo entre sistemas SaaS y reparación de código en repositorios reales. Con 27.781.427.952 parámetros (27B densos) y pesos en safetensors, se distribuye como un modelo multimodal image-text-to-text que hereda la torre visual del Qwen3.8 original.
 
-La propuesta metodológica del modelo es distintiva: en lugar de generar datos sintéticos de forma especulativa, parte de fallos reales registrados en la plataforma de OpenCSG, los reproduce en entornos verificables y solo incorpora trayectorias que superan un validador determinista. El resultado, según la model card, es una mejora de 30,00% a 41,67% en AutomationBench y de 85,00% a 91,67% en SWE-bench Pro respecto al modelo base, superando incluso al modelo profesor utilizado para generar las trayectorias.
+La propuesta diferencial del modelo no es arquitectónica sino metodológica: el entrenamiento se construye a partir de fallos reales registrados en la plataforma de OpenCSG, que se reproducen en entornos verificables y solo se incorporan al dataset las trayectorias que superan un validador determinista. Según la model card, esto permite que el modelo alumno supere al profesor que generó los datos (DeepSeek-V4.1-Flash) en AutomationBench, con 25/60 frente a 20/60. Es relevante ahora porque demuestra que un ajuste fino selectivo sobre un modelo de 27B puede superar a modelos de mayor escala de la misma familia en tareas agénticas concretas.
 
-Es relevante ahora porque ejemplifica una tendencia en el post-entrenamiento de agentes: el cuello de botella se desplaza de la optimización algorítmica a la calidad y verificabilidad de los datos. Además, es un modelo denso de 27B que cabe en una sola GPU de 80 GB en BF16, lo que lo hace atractivo para despliegue privado en entornos empresariales.
+El modelo se publica bajo la licencia OpenCSG Model and Dataset License, con soporte declarado solo para chino e inglés, y está pensado para despliegue en una única GPU de 80 GB en BF16. La información pública disponible es limitada: la model card está truncada y no detalla la composición completa del dataset, la longitud de contexto efectiva tras el ajuste ni la mayoría de resultados de benchmarks estándar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base Qwen3.8-27B), ajuste fino con LoRA SFT |
-| Parametros totales | 27.781.427.952 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Chino (zh), ingles (en) |
-| Licencia | opencsg-model-and-dataset-license (licencia propia, requiere acuerdo comercial para uso empresarial) |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Transformer denso heredado de Qwen3.8-27B, con torre visual (pipeline image-text-to-text) y modulo MTP |
+| Parametros totales | 27.781.427.952 (27B densos) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible (pesos publicados en BF16; no se documentan GGUF ni AWQ) |
+| Idiomas soportados | Chino (zh) e ingles (en) |
+| Licencia | OpenCSG Model and Dataset License (license: other) |
+| Formato de pesos | Safetensors (libreria transformers; compatible con vLLM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de 27B parámetros construido sobre Qwen/Qwen3.8-27B mediante LoRA SFT. La model card menciona que se incluyen pesos de un modulo MTP (multi-token prediction), lo que sugiere soporte de decodificacion especulativa o prediccion multi-token, aunque no se detallan sus caracteristicas tecnicas. El pipeline declarado es image-text-to-text, por lo que hereda capacidades de entrada de imagen y texto del modelo base, si bien la documentacion no describe el entrenamiento multimodal.
+La arquitectura subyacente es la del Qwen3.8-27B: un transformer denso de 27B parámetros con capacidad multimodal de entrada (image-text-to-text), al que OpenCSG añade un módulo MTP (multi-token prediction) cuyos pesos se distribuyen junto al modelo. El ajuste se realiza mediante LoRA SFT, no mediante preentrenamiento ni RL, y el modelo conserva la torre visual y el tokenizador del base. No se especifica en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset más allá de la descripción metodológica.
 
-El entrenamiento sigue un ciclo cerrado de "dato real de uso, reproduccion en entorno, datos de refuerzo dirigidos". Los fallos reales se reproducen en entornos con validadores deterministas (comparacion del estado final del sistema o tests ocultos); las trayectorias generadas por el modelo profesor DeepSeek-V4.1-Flash-1017 se descartan si no pasan el validador, de modo que el conjunto de entrenamiento contiene solo comportamiento correcto del profesor. La mezcla de datos combina trayectorias de remediacion (mayoria), trayectorias que el propio modelo base ya resolvia correctamente y datos generales para preservar capacidades. No se especifican el numero de tokens de entrenamiento ni la composicion exacta del dataset. El profesor fue desplegado de forma privada por OpenCSG, sin dependencia de APIs cerradas externas.
+La innovación principal es el pipeline de generación de datos, denominado por el autor como «real usage data → environment reproduction → targeted data supplementation». Los fallos reales se reproducen en entornos ejecutables con validadores deterministas (comparación del estado final del sistema en tareas de negocio, tests ocultos en tareas de código) y solo las trayectorias que pasan la validación entran en el SFT. El dataset combina tres fuentes: trayectorias de remediación (fallos resueltos), trayectorias propias correctas del modelo de 27B y datos generales, con el presupuesto asignado prioritariamente a las regiones débiles y con menor cobertura. Las trayectorias profesor se generan con DeepSeek-V4.1-Flash-1017 desplegado de forma privada, sin APIs externas. La model card cita como base metodológica EvoSyn, AutoDataBench, Kimi K2, EnvFactory/EnvScaler y el informe técnico de DeepSeek-V4.1-Flash.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en chino e ingles.
-- Entrada multimodal imagen-texto (pipeline image-text-to-text declarado).
-- Uso de herramientas y function calling, con etiquetas explicitas de tool-use y agentic.
-- Ejecucion de flujos de trabajo de automatizacion empresarial entre sistemas SaaS.
-- Reparacion de codigo en repositorios reales (orientado a SWE-bench Pro).
-- Razonamiento multi-paso y comportamiento de agente autonomo.
-- Capacidades de codigo y automatizacion de tareas de ingenieria.
-- Compatible con despliegue en vLLM (etiqueta vllm) y endpoints compatibles.
-- Modulo MTP incluido en los pesos para prediccion multi-token.
+- Generación de texto conversacional multi-turno en chino e inglés.
+- Entrada de imágenes junto a texto (pipeline image-text-to-text heredado del base).
+- Uso de herramientas y function calling, con etiquetas específicas de invocación en el formato del base.
+- Ejecución de flujos de trabajo agénticos multi-paso sobre sistemas SaaS (automatización de negocio).
+- Reparación de código en repositorios reales, orientada a tareas tipo SWE-bench.
+- Razonamiento de tipo thinking heredado del modelo base Qwen3.8.
+- Capacidad de operar como agente autónomo con validación de estado final del entorno.
+- No se documenta soporte de audio ni de salida multimodal.
 
 ## Casos de uso
 
-- Automatizacion de flujos de trabajo entre SaaS: el modelo puede orquestar acciones sobre multiples sistemas empresariales y verificar el estado final, ambito en el que obtiene 41,67% en AutomationBench, casi un 40% de mejora relativa sobre el base.
-- Reparacion de bugs en repositorios de produccion: con 91,67% en SWE-bench Pro, es adecuado para pipelines que reciben un issue, localizan el fallo y generan un parche validado por tests ocultos.
-- Agente de soporte a desarrollo en CI/CD: integrado via tool calling, puede leer logs, proponer parches y ejecutar tests en un bucle de varios pasos.
-- Automatizacion de back-office: tareas como conciliacion de datos, actualizacion de registros o generacion de informes que requieren llamadas a APIs y comprobacion del estado final del sistema.
-- Despliegue privado en empresa: al caber en una GPU de 80 GB en BF16 y no depender de APIs externas en su entrenamiento, encaja en entornos con requisitos de soberania del dato.
-- Asistente de codigo con acceso a herramientas: function calling para consultar documentacion, ejecutar comandos y validar resultados en un IDE o terminal.
-- Procesamiento de documentos con imagen y texto: gracias al pipeline image-text-to-text, puede extraer informacion de capturas o documentos escaneados y actuar sobre ella.
+- Automatización de flujos de trabajo entre sistemas SaaS: el modelo puede orquestar secuencias de llamadas a APIs de CRM, correo o gestión de tickets, validando el estado final de cada sistema; es el escenario principal de entrenamiento según AutomationBench.
+- Agente de reparación de código en CI/CD: dado un fallo de test en un repositorio, el modelo puede localizar el archivo, proponer un parche y verificar contra tests ocultos, con una tasa declarada del 91,67% en SWE-bench Pro sobre el subconjunto evaluado.
+- Asistente de atención al cliente con herramientas: puede consultar pedidos, modificar estados y escalar incidencias mediante function calling, manteniendo coherencia multi-turno en chino e inglés.
+- Automatización de back-office: generación de informes a partir de datos estructurados y ejecución de tareas repetitivas con verificación de resultado, aprovechando el modo agente.
+- Copiloto de desarrollo en IDE: sugerencias de parches y refactorizaciones con contexto de repositorio, integrable vía vLLM en un servidor interno.
+- Procesamiento de documentos con imagen: al heredar la entrada multimodal, puede extraer información de capturas o formularios escaneados y encadenar acciones sobre el resultado.
+- Despliegue privado en empresa: al caber en una GPU de 80 GB en BF16 y no depender de APIs externas en su pipeline de datos, encaja en entornos con requisitos de soberanía del dato.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Qwen3.8-27B (base) | Agentic-27B-V2 | Mejora |
-|---|---:|---:|---:|
-| AutomationBench | 18/60 (30,00%) | 25/60 (41,67%) | +11,67 pts (+38,9% rel.) |
-| SWE-bench Pro | 51/60 (85,00%) | 55/60 (91,67%) | +6,67 pts (fallos 9 a 5, -44%) |
+| Benchmark | Qwen3.8-27B (base) | Agentic-27B-V2 | Profesor (DeepSeek-V4.1-Flash) | Qwen3.8-Max-0902 |
+|---|---|---|---|---|
+| AutomationBench | 18/60 (30,00%) | 25/60 (41,67%) | 20/60 | 20/60 |
+| SWE-bench Pro | 51/60 (85,00%) | 55/60 (91,67%) | 56/60 | 45/60 |
 
-Segun la model card, el modelo supera al profesor DeepSeek-V4.1-Flash-1017 en AutomationBench (25 frente a 20) y a Qwen3.8-Max-0902 en ambos benchmarks (AutomationBench 25 frente a 20; SWE-bench Pro 55 frente a 45). Alcanza aproximadamente el 76% del resultado de Claude Opus 5.5 en AutomationBench (25 frente a 33). No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la informacion disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar en la información disponible. Las cifras anteriores corresponden a subconjuntos held-out de 60 tareas y no deben interpretarse como resultados sobre el conjunto completo de cada benchmark.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 55,6 GB para los pesos en BF16 (tamano del repo), con overhead adicional para el contexto y el modulo MTP.
-- GPU recomendadas: una GPU de 80 GB (A100 80GB, H100 80GB) para BF16, tal como indica la model card ("1 x 80GB GPU").
-- GPU de consumo: no cabe en GPUs de 24 GB en BF16; requeriria cuantizacion (no documentada) para intentarlo en RTX 4090 o similares.
-- Opciones de despliegue: vLLM (etiqueta oficial), transformers; endpoints compatibles.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: aproximadamente 55,6 GB para los pesos en BF16 (27,78B parámetros × 2 bytes), más overhead de KV cache y activaciones; en la práctica requiere una GPU de 80 GB para contexto largo.
+- GPU recomendadas: A100 80 GB, H100 80 GB, H200; en consumer GPU no cabe en BF16 (una RTX 4090 de 24 GB no es suficiente). Sería necesario cuantizar a 4 bits (aproximadamente 14-16 GB) para caber en GPUs de consumo, aunque el autor no publica pesos GGUF ni AWQ.
+- Opciones de despliegue: transformers, vLLM (etiqueta oficial del modelo), y en principio cualquier runtime compatible con safetensors y arquitectura Qwen3.8; llama.cpp u Ollama requerirían conversión a GGUF no oficial.
+- Latencia y throughput: no disponibles en la información proporcionada. El módulo MTP adjunto puede emplearse para decodificación especulativa y mejorar el throughput, pero no se documentan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | AutomationBench | SWE-bench Pro | Licencia |
-|---|---|---:|---:|---:|---|
-| Agentic-27B-V2 | 27,8B denso | No disponible | 25/60 (41,67%) | 55/60 (91,67%) | opencsg-model-and-dataset-license |
-| Qwen3.8-27B (base) | 27B denso | No disponible | 18/60 (30,00%) | 51/60 (85,00%) | No disponible en la informacion |
-| DeepSeek-V4.1-Flash-1017 (profesor) | No disponible | No disponible | 20/60 | 56/60 | No disponible |
-| Qwen3.8-Max-0902 | Mayor que 27B (no especificado) | No disponible | 20/60 | 45/60 | No disponible |
+| Modelo | Parámetros | Contexto | AutomationBench | SWE-bench Pro | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Agentic-27B-V2 | 27B densos | No disponible | 25/60 | 55/60 | OpenCSG Model and Dataset License | Hugging Face |
+| Qwen3.8-27B (base) | 27B densos | No disponible | 18/60 | 51/60 | Licencia Qwen | Hugging Face |
+| Qwen3.8-Max-0902 | No disponible (mayor escala) | No disponible | 20/60 | 45/60 | Licencia Qwen | API / Hugging Face |
+| DeepSeek-V4.1-Flash-1017 (profesor) | No disponible | No disponible | 20/60 | 56/60 | No disponible | No disponible |
+
+La comparación se limita a los datos publicados por el autor en la model card; no hay información independiente que permita verificar estos resultados ni comparar con modelos de otros proveedores en las mismas condiciones.
 
 ## Limitaciones y advertencias
 
-- Solo se declaran chino e ingles; el rendimiento en castellano no esta verificado.
-- La licencia es propia (opencsg-model-and-dataset-license) y requiere acuerdo comercial para uso empresarial; hay que revisar los terminos antes de produccion.
-- Las evaluaciones se basan en conjuntos held-out de 60 tareas, por lo que la varianza estadistica es alta.
-- No se documentan sesgos, tasas de alucinacion ni comportamiento fuera de los dominios de agente y codigo evaluados.
-- No se especifican la longitud de contexto ni las opciones de cuantizacion, lo que limita la planificacion de despliegue.
-- El modelo esta especializado en tareas agenticas; su rendimiento en tareas generales de conocimiento puede diferir del base y no se ha medido.
-- El modulo MTP y las capacidades multimodales se mencionan pero no se detallan; conviene validarlas antes de depender de ellas.
+- Los benchmarks publicados se evalúan sobre subconjuntos de 60 tareas, lo que implica un margen de error elevado; una diferencia de 1-4 tareas no es estadísticamente concluyente.
+- Los resultados proceden del propio autor y no han sido replicados de forma independiente.
+- Soporte lingüístico limitado a chino e inglés; el rendimiento en castellano no está documentado y probablemente sea inferior al del base.
+- La licencia OpenCSG Model and Dataset License es de tipo «other» y requiere revisión legal antes de uso comercial; el autor ofrece contacto para licencia comercial, lo que sugiere restricciones adicionales.
+- No se documenta la longitud de contexto efectiva tras el ajuste LoRA; el contexto del base puede no haberse preservado íntegramente.
+- Riesgo de alucinación en tool calling: aunque el entrenamiento filtra trayectorias por validador, en producción fuera de los entornos entrenados puede invocar herramientas inexistentes o con argumentos incorrectos.
+- El ajuste está sesgado hacia los dominios de los fallos reales recogidos en la plataforma de OpenCSG; el rendimiento en dominios no representados puede degradarse.
+- No se publican pesos cuantizados, lo que dificulta el despliegue en hardware de consumo.
+- No hay información sobre sesgos demográficos, de género o culturales evaluados.
+- El módulo MTP añade complejidad de despliegue y requiere soporte específico en el runtime.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/opencsg/Agentic-27B-V2
 - Repositorio de modelos OpenCSG: https://huggingface.co/opencsg
 - Licencia: https://huggingface.co/opencsg/Agentic-27B-V2/blob/main/OpenCSG%E6%A8%A1%E5%9E%8B%E4%B8%8E%E6%95%B0%E6%8D%AE%E9%9B%86%E8%AE%B8%E5%8F%AF%E5%8D%8F%E8%AE%AE.md
-- Contacto comercial: mailto:lorraineg@opencsg.com
+- Contacto para licencia comercial: lorraineg@opencsg.com
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Paper EvoSyn: https://arxiv.org/html/2610.12593
 - Paper AutoDataBench: https://arxiv.org/html/2609.35025
 - Paper Kimi K2: https://arxiv.org/html/2507.20534
-- Paper DeepSeek-V4.1-Flash: https://arxiv.org/pdf/2609.19969
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Informe técnico DeepSeek-V4.1-Flash: https://arxiv.org/pdf/2609.19969

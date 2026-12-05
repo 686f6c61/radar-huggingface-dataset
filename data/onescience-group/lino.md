@@ -1,90 +1,83 @@
 # OneScience-Group/LiNO
 
 ## Resumen
+LiNO es un modelo neuronal de operadores (neural operator) desarrollado por OneScience-Group para la predicción del estado final de la ecuación de Burgers viscosa unidimensional. No se trata de un modelo de lenguaje: es un surrogate model de dinámica de fluidos que aprende el mapeo entre un campo inicial muestreado en una malla de 256 puntos, junto con sus coordenadas espaciales, y el campo final de Burgers tras la evolución temporal. Su relevancia radica en que sustituye la integración numérica de la PDE por una pasada directa de red, reduciendo el coste computacional en escenarios de simulación repetitiva.
 
-LiNO es un modelo neuronal de operadores (neural operator) especializado en la prediccion del estado final de la ecuacion de Burgers viscosa unidimensional. Lo desarrolla OneScience-Group y se distribuye como un paquete reproducible que incluye el checkpoint entrenado (`weight/best_model.pth`), el codigo del modelo, los scripts de entrenamiento e inferencia y las utilidades de visualizacion. No es un modelo de lenguaje: es un surrogate neuronal para simulacion de dinamica de fluidos, orientado a resolver de forma aproximada y rapida un problema de EDP que de otro modo requeriria un solver numerico.
+El paquete reproduce el experimento de la publicación arXiv:2606.03262 e incluye código de modelo, configuración de entrenamiento, scripts de inferencia y visualización, resultados registrados y un checkpoint seleccionado (`weight/best_model.pth`). La arquitectura emplea ocho módulos de propagación inspirados en la propagación de la luz, con anchura 128 y scattering eficiente.
 
-El modelo se enmarca en la linea de trabajo de operadores neuronales aplicados a fluidos (la etiqueta del repositorio es `lino_burgers` y la tematica declarada es `fluid-dynamics`). Resuelve un caso concreto y acotado: predecir el campo de solucion final de Burgers 1D viscosa a partir de las condiciones iniciales, con un error relativo L2 de validacion de 0,00816638 segun la model card, frente al 0,0109 reportado en la Tabla 1 del paper asociado.
-
-Su relevancia es la de un artefacto de investigacion reproducible: permite replicar un experimento publicado con un solo comando de descarga y dos scripts de Python. No esta pensado como servicio general, no tiene pipeline declarado en Hugging Face y su repo ocupa 0,0 GB en el momento de la consulta, por lo que debe tratarse como un paquete de codigo y pesos ligero, no como un modelo fundacional.
+El modelo se distribuye con licencia Apache 2.0, está etiquetado únicamente en inglés y acumula 210 descargas en Hugging Face. Está pensado para investigadores que trabajen en operadores neuronales, fluidodinámica computacional y métodos de aprendizaje para PDEs.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo neuronal para EDP de fluidos, etiqueta `lino_burgers`; no se detalla la topologia en la informacion proporcionada) |
+| Arquitectura | Operador neuronal con ocho modulos de propagacion inspirados en la luz, anchura 128 y scattering eficiente |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se declara como MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje; opera sobre campos de la EDP de Burgers 1D) |
-| Tipos de cuantizacion | no disponible (checkpoint en PyTorch, `weight/best_model.pth`) |
-| Idiomas soportados | en (segun metadatos; sin relevancia para la tarea numerica) |
-| Licencia | apache-2.0 |
-| Formato de pesos | PyTorch (`.pth`) |
-| Libreria | pytorch |
-| Tamano del repositorio | 0,0 GB |
-| Dataset de entrenamiento | `burgers_data_R10.mat` (OneScience/fno, ModelScope) |
-| Error de validacion (L2 relativo) | 0,00816638 |
-| Error reportado en paper (Tabla 1) | 0,0109 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (entrada: malla de 256 puntos con campo inicial y coordenadas espaciales) |
+| Tipos de cuantizacion | no disponible (checkpoint en precision original `.pth`) |
+| Idiomas soportados | en (etiqueta de la model card; el modelo no procesa lenguaje) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.pth` (PyTorch) |
 
 ## Arquitectura y entrenamiento
+LiNO implementa un operador neuronal que mapea la condición inicial de la ecuación de Burgers viscosa 1D, discretizada en una malla de 256 puntos, al campo final tras la evolución temporal. La arquitectura se compone de ocho módulos de propagación inspirados en la propagación de la luz, con anchura de 128 canales y un mecanismo de scattering eficiente. La entrada combina el campo inicial con las coordenadas espaciales de la malla.
 
-La informacion disponible no detalla la topologia interna del modelo: no se especifica si es un Fourier Neural Operator (FNO), un DeepONet, una variante con attention lineal u otra familia de operadores neuronales. La etiqueta `lino_burgers` y la tematica `fluid-dynamics` situan el trabajo en el ambito de los operadores neuronales para EDP, y el paquete se describe explicitamente como reproduccion del experimento de prediccion del estado final de Burgers viscosa 1D.
-
-El entrenamiento se realizo una unica vez y los autores advierten que las cifras reportadas no constituyen garantia para otra ejecucion. Los datos provienen del dataset `OneScience/fno`, en concreto del fichero `burgers_data_R10.mat`, que el modelo lee desde `data/data/burgers_data_R10.mat`. Los hiperparametros del experimento estan en `config/config.yaml` y el entrenamiento se lanza con `scripts/train.py` sobre un entorno PyTorch con acelerador. No se documentan en la informacion proporcionada el numero de tokens, la composicion del dataset, ni si hubo tecnicas de ajuste tipo RLHF o DPO (no aplicables, por otra parte, a este tipo de modelo).
+El entrenamiento se realizó durante 500 épocas con el optimizador AdamW y un tamaño de lote de cuatro. El mejor checkpoint se seleccionó en la época 495 sobre 448 muestras de validación; la model card indica explícitamente que no se declara un conjunto de test independiente. Los datos provienen del dataset OneScience/fno, concretamente del fichero `burgers_data_R10.mat`, descargable desde ModelScope. No se especifica en la información disponible el número total de tokens ni la composición detallada del dataset, ni si se aplicaron técnicas de RLHF o DPO (no aplicables a este tipo de modelo).
 
 ## Capacidades
-
-- Prediccion del estado final de la ecuacion de Burgers viscosa 1D a partir de las condiciones iniciales del problema.
-- Inferencia por lotes mediante `scripts/inference.py` sobre el checkpoint `weight/best_model.pth`.
-- Generacion de resultados y visualizaciones con `scripts/result.py`, con salidas registradas en `results/`.
-- Reentrenamiento reproducible desde `scripts/train.py` y `config/config.yaml`.
-- No dispone de generacion de texto, razonamiento simbolico, codigo, matematicas generales, vision, audio ni capacidades multimodales.
-- No soporta tool calling, function calling ni comportamiento agentico.
-- No es multilingue en sentido funcional: la etiqueta `en` de los metadatos es administrativa.
+- Predicción del estado final de la ecuación de Burgers viscosa 1D a partir de un campo inicial en malla de 256 puntos.
+- Mapeo directo campo inicial + coordenadas espaciales → campo final, sin integración numérica explícita de la PDE.
+- Inferencia mediante script (`scripts/inference.py`) y generación de visualizaciones (`scripts/result.py`).
+- Reentrenamiento reproducible con `scripts/train.py` y configuración en `config/config.yaml`.
+- Soporte de ejecución en GPU y DCU con builds compatibles de PyTorch.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües: es un modelo específico de simulación física.
 
 ## Casos de uso
-
-- Reproduccion de resultados de investigacion: descargar el paquete con `hf download OneScience-Group/LiNO --local-dir ./LiNO`, instalar `requirements.txt` y ejecutar `scripts/inference.py` para verificar el error L2 relativo de validacion (0,00816638) frente al valor del paper (0,0109).
-- Baseline para operadores neuronales en EDP: usar el checkpoint y el error reportado como referencia contra la que comparar nuevas arquitecturas sobre el mismo dataset `burgers_data_R10.mat`.
-- Prototipado de surrogates para simulacion de fluidos: sustituir el solver numerico por la inferencia del modelo en estudios exploratorios donde se priorice velocidad sobre precision de maquina.
-- Docencia y formacion: el paquete incluye entrenamiento, inferencia y visualizacion, lo que permite montar una practica completa de operadores neuronales aplicados a una EDP concreta sin escribir infraestructura desde cero.
-- Validacion de pipelines de datos cientificos: el flujo de descarga desde ModelScope y la ruta fija `data/data/burgers_data_R10.mat` sirven para probar integraciones de gestion de datasets cientificos.
-- Punto de partida para transferencia a otros regimenes: reentrenar con `scripts/train.py` y `config/config.yaml` sobre variantes del problema de Burgers para estudiar sensibilidad al numero de Reynolds u otras condiciones.
+- Simulación rápida de flujos de Burgers: sustituir la integración numérica de la PDE por una pasada de red para obtener el estado final en milisegundos, útil en barridos paramétricos masivos.
+- Generación de datasets sintéticos: producir pares condición inicial–estado final para entrenar o validar otros surrogate models sin coste de solver.
+- Validación de métodos numéricos: comparar la salida del solver clásico con la predicción de LiNO para detectar regímenes donde el solver pierde precisión.
+- Investigación en operadores neuronales: usar el paquete como baseline reproducible (código, configuración y checkpoint incluidos) para comparar arquitecturas alternativas tipo FNO.
+- Docencia y divulgación: el paquete incluye scripts de visualización que permiten ilustrar la evolución de la PDE y el error del modelo de forma didáctica.
+- Prototipado en dinámica de fluidos computacional: evaluar la viabilidad de surrogates neuronales antes de invertir en simulaciones de mayor dimensión.
+- Reproducibilidad de publicaciones: replicar el resultado de la Tabla 1 del paper (L2 relativo 0.0109) con el checkpoint incluido, que reporta 0.00816638 en validación.
 
 ## Benchmarks y rendimiento
 
-| Metrica | LiNO | Referencia |
-|---|---|---|
-| Error L2 relativo en validacion | 0,00816638 | Paper, Tabla 1: 0,0109 |
+| Metrica | LiNO (checkpoint incluido) | Paper (Tabla 1) | Diferencia |
+|---|---|---|---|
+| L2 relativo en validación | 0.00816638 | 0.0109 | −25.1% |
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks de modelos de lenguaje, que no aplican a este modelo. Tampoco se aportan comparaciones con otros operadores neuronales sobre el mismo dataset.
+El resultado corresponde a validación sobre 448 muestras, no a un test independiente. La model card advierte que el checkpoint proviene de una ejecución completada y que otra ejecución puede diferir. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K, etc.) porque no aplican a este tipo de modelo.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible; el tamano del checkpoint no se detalla y el repo figura con 0,0 GB.
-- GPU recomendadas: no disponible. El entrenamiento requiere un entorno PyTorch con acelerador habilitado, segun la model card.
-- Viabilidad en GPU de consumo: no confirmada en la informacion proporcionada; por el caracter ligero del paquete es plausible, pero no hay dato que lo respalde.
-- Opciones de despliegue: ejecucion directa con PyTorch mediante `scripts/inference.py`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no aplicables aqui).
+- VRAM estimada para inferencia: no disponible; el checkpoint es de tamaño reducido (repo de 0.0 GB según Hugging Face, lo que sugiere pesos ligeros), por lo que probablemente cabe en cualquier GPU consumer, aunque no se confirma en la información disponible.
+- GPU recomendadas: no disponible; la model card menciona nodos con GPU/DCU compatibles con PyTorch para reentrenamiento.
+- Cabe en GPU consumer: probablemente sí por el tamaño del repo, pero no confirmado explícitamente.
+- Opciones de despliegue: PyTorch nativo mediante `scripts/inference.py`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este modelo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye comparaciones con otros operadores neuronales (FNO, DeepONet u otros) ni con solvers numericos de Burgers 1D, y no se aportan parametros, contexto ni metricas de alternativas.
+| Modelo | Tipo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LiNO | Operador neuronal (Burgers 1D) | no disponible | Malla de 256 puntos | Apache 2.0 | Hugging Face |
+| FNO (referencia del dataset OneScience/fno) | Operador neuronal de Fourier | no disponible | Malla de 256 puntos | no disponible | Dataset en ModelScope |
+| Otros surrogates de PDE | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La información proporcionada solo permite comparar con FNO como referencia del dataset de origen; no se dispone de datos de rendimiento de FNO en esta ficha para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
-
-- Ambito muy restringido: solo resuelve Burgers viscosa 1D en el regimen del dataset `burgers_data_R10.mat`; no es un modelo general de fluidos ni de EDP.
-- Entrenado una sola vez: los autores advierten explicitamente que las cifras reportadas no garantizan el comportamiento de otra ejecucion.
-- El error de validacion de la model card (0,00816638) difiere del reportado en la Tabla 1 del paper (0,0109); conviene citar ambos con su procedencia.
-- No hay informacion sobre sesgos, robustez fuera de distribucion ni degradacion con condiciones iniciales atipicas.
-- Riesgo de extrapolacion indebida: usar el modelo fuera del rango de condiciones del dataset producira predicciones sin garantia.
-- Licencia del codigo apache-2.0, pero la model card advierte que la licencia del dataset no debe inferirse de la del codigo; verificar los terminos de `OneScience/fno` antes de uso comercial o redistribucion.
-- Sin pipeline declarado en Hugging Face, sin descargas ni likes en el momento de la consulta: no hay evidencia de uso en produccion por terceros.
-- Dependencia de rutas fijas (`data/data/burgers_data_R10.mat`) y de una descarga externa desde ModelScope, lo que anade un paso manual al despliegue.
+- Modelo específico para la ecuación de Burgers viscosa 1D con parámetro R=10; no generaliza a otras PDEs, dimensiones o regímenes sin reentrenamiento.
+- El resultado reportado es de validación (448 muestras), no de test independiente; la model card lo advierte explícitamente.
+- El checkpoint proviene de una única ejecución; la reproducibilidad exacta no está garantizada.
+- Requiere descargar el dataset externo desde ModelScope (`burgers_data_R10.mat`) para ejecutar la inferencia.
+- Los scripts Slurm específicos del clúster original requieren adaptación fuera de él.
+- No se especifican sesgos, riesgos de alucinación en el sentido de modelos de lenguaje (no aplica), ni limitaciones idiomáticas más allá de la etiqueta "en".
+- La licencia Apache 2.0 cubre el código y los pesos, pero los términos de redistribución del dataset no deben inferirse de la licencia del código.
+- No apto para uso comercial como modelo de lenguaje: no procesa texto ni mantiene conversaciones.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/OneScience-Group/LiNO
 - Paper: https://arxiv.org/abs/2606.03262
-- Dataset en ModelScope: https://www.modelscope.cn/datasets/OneScience/fno
-- Repositorio de referencia del dataset (mencionado en la model card): OneScience/fno
+- Dataset (ModelScope): https://www.modelscope.cn/datasets/OneScience/fno

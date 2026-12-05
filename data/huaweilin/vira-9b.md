@@ -1,112 +1,95 @@
 # huaweilin/ViRA-9B
 
 ## Resumen
+ViRA-9B es un modelo de visión-lenguaje de 9.409.813.744 parámetros desarrollado por huaweilin (Huawei Lin) y presentado en el artículo "ViRA: Toward Ultra-High-Resolution Visual Agents via Cross-Input Relative Policy Optimization" (arXiv:2611.21605). Se construye mediante ajuste fino por aprendizaje por refuerzo sobre Qwen/Qwen3.5-9B y está diseñado como agente visual para responder preguntas sobre detalles pequeños en fotografías de alta resolución.
 
-ViRA-9B es un modelo vision-lenguaje de 9.409.813.744 parámetros desarrollado por huaweilin, construido mediante ajuste fino con aprendizaje por refuerzo sobre Qwen/Qwen3.5-9B. Su propósito específico es responder preguntas sobre detalles pequeños en fotografías de alta resolución. Para ello, el modelo funciona como un agente visual: primero observa la imagen completa bajo un presupuesto de píxeles determinado, después amplía las regiones que necesita mediante una herramienta de zoom y finalmente emite la respuesta. Esta aproximación resuelve el problema de los modelos multimodales convencionales, que al reescalar imágenes de alta resolución pierden los detalles finos necesarios para responder correctamente.
+El modelo resuelve un problema concreto: cuando la información relevante ocupa pocos píxeles dentro de una imagen grande, los modelos vision-language convencionales tienden a responder a partir del contexto global de la escena en lugar de leer el objeto específico. ViRA-9B aborda esto con un bucle de agente: primero observa la imagen completa con un presupuesto de píxeles, después amplía con una herramienta de zoom las regiones que necesita y finalmente responde.
 
-La innovación principal es el método de entrenamiento CrossRPO (cross-input relative policy optimization), que entrena sobre conjuntos de contraste: K versiones de una misma fotografía que difieren solo en un objeto pequeño, con una pregunta y una respuesta correcta distinta para cada versión. Un agente que responde adivinando a partir del contexto general de la imagen daría la misma respuesta en todas las versiones y, por tanto, no podría resolver el conjunto sin leer realmente el objeto. El modelo se distribuye con licencia Apache 2.0, soporta hasta 16,8 MP de entrada (16.384 tokens visuales de 32 x 32 px) y está disponible en formato safetensors para transformers y vLLM.
+La innovación principal es el método de entrenamiento CrossRPO (cross-input relative policy optimization), que entrena sobre conjuntos de contraste: K versiones de una misma foto que difieren solo en un objeto pequeño, con una pregunta y una respuesta correcta distinta para cada versión. Esto obliga al modelo a leer el objeto en lugar de adivinar por el resto de la imagen. El modelo soporta imágenes de hasta 16,8 MP y se distribuye con licencia Apache 2.0.
 
-El modelo es relevante ahora porque combina razonamiento agéntico multi-paso con tool calling visual en un tamaño de 9B parámetros, lo que lo hace desplegable en infraestructura moderada. Sus resultados en ViRA-Bench (63,3 % de precisión de conjunto a máxima resolución, frente al 34,6 % del modelo base con herramienta) y en ViRA-Bench-Real (77,4 % frente a 34,6 %) muestran una mejora sustancial en la tarea específica de lectura de detalles en alta resolución.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-lenguaje), basado en Qwen/Qwen3.5-9B |
-| Parámetros totales | 9.409.813.744 |
-| Parámetros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | hasta 128.000 tokens (configuración de servicio recomendada con `--max-model-len 128000`) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer vision-language (image-text-to-text) basado en Qwen3.5-9B, con bucle de agente visual y herramienta de zoom |
+| Parametros totales | 9.409.813.744 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (la model card no especifica la ventana de texto; la imagen máxima son 16.384 tokens visuales) |
+| Tipos de cuantizacion | no disponible (el repo solo contiene safetensors; no se documentan GGUF ni otras) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
+ViRA-9B parte de Qwen3.5-9B, un transformer vision-language, y se ajusta mediante aprendizaje por refuerzo con CrossRPO, con lambda = 0,5 y una recompensa basada únicamente en la corrección de la respuesta. El entrenamiento usa 3.642 elementos del dataset ViRA-Train (columna `in_vira9b_train`): 1.664 conjuntos de contraste y 1.978 imágenes individuales, en una sola pasada. En cada paso se muestrean 16 elementos con 12 rollouts por elemento, y el presupuesto de píxeles se extrae de forma log-uniforme entre 0,5 y 16,8 MP. El optimizador es AdamW con tasa de aprendizaje 1e-6.
 
-ViRA-9B parte de Qwen/Qwen3.5-9B, un modelo vision-lenguaje de 9,4 mil millones de parámetros, y se ajusta mediante aprendizaje por refuerzo con CrossRPO (cross-input relative policy optimization, λ = 0,5, recompensa basada en la corrección de la respuesta). El entrenamiento utiliza 3.642 elementos del dataset ViRA-Train (columna `in_vira9b_train`): 1.664 conjuntos de contraste y 1.978 imágenes individuales, en una sola pasada. En cada paso se generan 16 elementos con 12 rollouts por elemento, y el presupuesto de píxeles se muestrea de forma log-uniforme entre 0,5 y 16,8 MP. El optimizador es AdamW con tasa de aprendizaje 1e-6.
-
-La innovación técnica central es el entrenamiento sobre conjuntos de contraste, que fuerza al agente a leer el objeto concreto en lugar de inferir la respuesta a partir del contexto global de la imagen. El agente opera con una herramienta de zoom (`image_zoom_in_tool`) que recibe un `bbox_2d` en escala 0-1000 sobre la imagen indicada por `source` (`original_image` o `observation_k`). El recorte se extrae siempre de la fotografía a resolución completa, de modo que un recorte de un recorte no pierde resolución; si el recorte supera el presupuesto se reduce a x MP, y si es menor se amplía hasta llenar el presupuesto, con un máximo de 4x por lado y hasta seis zooms por consulta. El modo thinking está desactivado: el agente escribe su razonamiento dentro de etiquetas `<think>`, y cada respuesta tiene como máximo 4.096 tokens nuevos.
+La innovación técnica central es el entrenamiento sobre conjuntos de contraste. Cada conjunto contiene K versiones de una foto que difieren solo en un objeto pequeño, con una pregunta y una respuesta correcta distinta por versión; un agente que responde por el contexto general daría la misma respuesta en todas las versiones y no resolvería el conjunto. El modelo opera con un bucle de agente que combina una vista global con recortes ampliados mediante herramienta de zoom, y admite imágenes de entrada de hasta 16,8 MP (16.384 tokens visuales de 32 x 32 px). El modo de razonamiento ("thinking mode") está desactivado; el agente escribe su razonamiento dentro de etiquetas think.
 
 ## Capacidades
-
-- Generación de texto y razonamiento multimodal sobre imágenes de alta resolución (hasta 16,8 MP).
-- Respuesta a preguntas sobre detalles pequeños mediante zoom iterativo sobre regiones concretas.
-- Tool calling / function calling con la herramienta `image_zoom_in_tool` (hasta seis zooms por consulta).
-- Razonamiento agéntico multi-paso: el modelo decide qué regiones ampliar, encadena recortes sobre recortes y emite la respuesta final.
-- Modo de razonamiento interno mediante etiquetas `<think>` (thinking mode desactivado a nivel de configuración).
-- Respuesta a preguntas abiertas y de opción múltiple (en este último caso, la respuesta empieza por la letra de la opción).
-- Capacidades multilingües limitadas al inglés según la model card.
+- Generación de texto y razonamiento visual sobre imágenes de alta resolución.
+- Respuesta a preguntas sobre detalles pequeños mediante zoom iterativo con herramienta dedicada.
+- Razonamiento multi-paso en formato de agente: vista global, recortes y respuesta final.
+- Procesamiento de imágenes de hasta 16,8 MP con 16.384 tokens visuales.
+- Escritura de razonamiento intermedio dentro de etiquetas think (modo thinking desactivado).
+- Comprensión image-text-to-text (entrada de imagen y texto, salida de texto).
+- Soporte de tool calling limitado a la herramienta de zoom descrita en la model card; no se documentan otras herramientas.
+- Capacidades multilingües: solo inglés según la model card.
 
 ## Casos de uso
-
-- Inspección de imágenes satelitales o aéreas: el modelo puede ampliar regiones concretas de fotografías de hasta 16,8 MP para identificar objetos pequeños (vehículos, infraestructuras) que se perderían al reescalar la imagen completa.
-- Control de calidad industrial: con imágenes de alta resolución de piezas o superficies, el agente amplía zonas sospechosas y responde preguntas sobre defectos o detalles concretos, aprovechando que cada recorte se extrae a resolución completa.
-- Análisis de documentos y planos escaneados: el zoom iterativo permite leer texto o símbolos pequeños en planos, mapas o documentos técnicos digitalizados a alta resolución.
-- Verificación de detalles en imágenes médicas o de microscopía: el modelo puede localizar y ampliar regiones de interés para responder preguntas puntuales, siempre como herramienta de apoyo y no como sustituto del criterio clínico.
-- Automatización de tareas de observación con agentes: al soportar tool calling y razonamiento multi-paso, puede integrarse en pipelines donde un agente recibe una imagen y una pregunta y decide autónomamente qué regiones inspeccionar.
-- Evaluación de imágenes de producto en comercio electrónico: comprobar detalles finos (etiquetas, acabados, defectos) en fotografías de alta resolución antes de publicar o validar un anuncio.
-- Investigación en percepción visual: servir como modelo de referencia para estudiar estrategias de zoom y razonamiento agéntico sobre imágenes de alta resolución, con código de entrenamiento, evaluación e inferencia disponible.
+- Inspección de imágenes satelitales o aéreas: el modelo puede localizar un vehículo, una infraestructura o un cambio en el terreno ampliando regiones concretas dentro de una imagen de 16,8 MP, donde un modelo de una sola pasada perdería el detalle.
+- Revisión de documentación técnica y planos: permite leer etiquetas, cotas o números de pieza en planos escaneados de gran tamaño haciendo zoom sobre cada zona relevante.
+- Control de calidad industrial: detección de defectos pequeños en fotografías de alta resolución de piezas o superficies, con el bucle de zoom como mecanismo para confirmar el defecto antes de responder.
+- Análisis de imágenes médicas de alta resolución (con las cautelas correspondientes): localización de hallazgos pequeños en radiografías o fotografías dermatológicas ampliando regiones sospechosas.
+- Verificación de inventario y logística: lectura de códigos, etiquetas o matrículas en fotos de almacén de gran formato, ampliando cada objeto para responder con precisión.
+- Análisis de imágenes de teledetección medioambiental: conteo o identificación de elementos pequeños (árboles, embarcaciones, animales) en ortofotos de alta resolución mediante recortes sucesivos.
+- Asistencia en tareas de agente visual dentro de pipelines: integración como componente de un agente que decide qué región ampliar antes de emitir una respuesta, útil en sistemas de inspección automatizada.
 
 ## Benchmarks y rendimiento
+Resultados de precisión por conjunto (%) en ViRA-Bench (762 conjuntos de contraste) y ViRA-Bench-Real (78 conjuntos). Un conjunto se considera resuelto solo si se responden correctamente la imagen original y ambas variantes. El presupuesto de píxeles limita la primera vista y cada recorte. La columna "Max" corresponde a la resolución máxima de cada modelo: 16,8 MP para ViRA y Qwen, 3,8 MP para Claude Haiku 5.5 y 30,7 MP para GPT-6-Luna.
 
-Precisión de conjunto (%) en ViRA-Bench (762 conjuntos de contraste) y ViRA-Bench-Real (78 conjuntos). Un conjunto se considera resuelto solo si se responden correctamente la imagen original y ambas variantes. El presupuesto de píxeles limita la primera vista y cada recorte; Max es 16,8 MP.
+| Benchmark | Presupuesto | Qwen3.5-9B + tool | ViRA-9B | Qwen3.8-27B + tool | ViRA-27B | Claude Haiku 5.5 (max thinking) | GPT-6-Luna (max thinking) |
+|---|---|---|---|---|---|---|---|
+| ViRA-Bench | 0,5 MP | 21,1 | 38,7 | 26,5 | 64,0 | 58,8 | 46,2 |
 
-| Benchmark | Modelo | 0.5 MP | 1 MP | 2 MP | 4 MP | Max |
-|---|---|---|---|---|---|---|
-| ViRA-Bench | Qwen3.5-9B + tool | 21,1 | 26,2 | 31,4 | 34,4 | 34,6 |
-| ViRA-Bench | ViRA-9B | 38,7 | 46,9 | 55,6 | 57,5 | 63,3 |
-| ViRA-Bench-Real | Qwen3.5-9B + tool | 10,3 | 16,7 | 20,5 | 23,1 | 34,6 |
-| ViRA-Bench-Real | ViRA-9B | 31,2 | 49,6 | 57,7 | 68,8 | 77,4 |
-
-Precisión (%) en benchmarks generales de imagen única a 1 MP y a resolución máxima:
-
-| Benchmark | Qwen3.5-9B + tool (1 MP) | Qwen3.5-9B + tool (Max) | ViRA-9B (1 MP) | ViRA-9B (Max) |
-|---|---|---|---|---|
-| V* | 83,8 | 90,6 | 92,0 | 96,2 |
-| HR-Bench 4K | 76,9 | 82,5 | 87,5 | 91,0 |
-| HR-Bench 8K | 70,6 | 77,1 | 84,7 | 90,1 |
-| MME-RealWorld-Lite | 55,0 | 57,5 | 63,6 | 65,3 |
-| TreeBench | 48,9 | 49,4 | 56,3 | 57,0 |
-| O3-Bench | 34,5 | 45,2 | 50,4 | 67,0 |
-| MMStar (Max) | — | 70,7 | — | 77,1 |
-| HallusionBench (Max) | — | 73,2 | — | 79,6 |
-
-Notas metodológicas de la model card: "Qwen3.5-9B + tool" es el modelo base con una herramienta de zoom en formato DeepEyes (caja sobre la foto, recortes no ampliados). La decodificación es greedy. Los valores de ViRA-9B en ViRA-Bench, ViRA-Bench-Real, V* y HR-Bench son medias de tres ejecuciones.
+No se han publicado en la informacion disponible el resto de filas de la tabla de resultados (otros presupuestos de píxeles ni los resultados de ViRA-Bench-Real), ni resultados de benchmarks generales como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explícita en la información proporcionada. Como referencia orientativa, un modelo de 9,4B parámetros en precisión de 16 bits requiere del orden de 19 GB solo para los pesos, a lo que hay que sumar la caché KV y los tokens visuales (hasta 16.384 tokens visuales por imagen a máxima resolución).
-- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, cabría esperar que funcione en GPU profesionales tipo A100 o H100; en consumer GPU de 24 GB (por ejemplo, RTX 4090) el modelo en 16 bits quedaría muy ajustado y requeriría cuantización, dato no publicado.
-- ¿Cabe en consumer GPU? No confirmado en la información disponible; depende de la cuantización, que no está documentada.
-- Opciones de despliegue: vLLM (comando oficial de la model card: `vllm serve huaweilin/ViRA-9B --served-model-name ViRA-9B --max-model-len 128000 --limit-mm-per-prompt '{"image": 10}' --generation-config vllm`). También es compatible con transformers (librería declarada). No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. El coste por consulta crece con el número de zooms (hasta seis) y con el presupuesto de píxeles, ya que cada recorte se procesa a resolución completa.
+- VRAM estimada para inferencia en precisión completa (BF16): aproximadamente 18,8 GB solo para pesos, más memoria para activaciones y tokens visuales; se recomienda al menos 24 GB.
+- En cuantización de 8 bits: en torno a 9-10 GB de pesos; en 4 bits: en torno a 5-6 GB, aunque el autor no publica pesos cuantizados y habría que generarlos.
+- GPU recomendadas: A100 (40/80 GB) o H100 para el bucle de agente con imágenes de 16,8 MP y múltiples recortes; RTX 4090 (24 GB) para BF16 en una sola GPU con margen ajustado.
+- GPU de consumo: cabe en RTX 4090 en BF16; en RTX 3090 (24 GB) también con margen limitado; en GPUs de 16 GB requeriría cuantización.
+- Opciones de despliegue: transformers (librería indicada en el repo); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, ni pesos GGUF.
+- Latencia y throughput: no disponibles. El coste por consulta crece con el número de recortes y con el presupuesto de píxeles, ya que cada vista y cada crop consumen tokens visuales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea principal | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / resolucion maxima | ViRA-Bench 0,5 MP | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ViRA-9B | 9,41B | hasta 128.000 tokens (config. vLLM) | Agente visual para detalles en alta resolución | Apache 2.0 | Hugging Face (huaweilin/ViRA-9B) |
-| Qwen3.5-9B + tool (DeepEyes) | ~9B (no confirmado) | no disponible | Modelo base con herramienta de zoom | según Qwen3.5-9B (no disponible en la información) | Hugging Face (Qwen/Qwen3.5-9B) |
-| Qwen/Qwen3.5-9B (sin herramienta) | ~9B (no confirmado) | no disponible | Vision-lenguaje general | según model card de Qwen3.5-9B (no disponible) | Hugging Face (Qwen/Qwen3.5-9B) |
-
-La comparativa se limita al modelo base y su variante con herramienta, que son las referencias usadas en los benchmarks de la model card. No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+| ViRA-9B | 9.409.813.744 | 16,8 MP (16.384 tokens visuales) | 38,7 | Apache 2.0 | Hugging Face |
+| Qwen3.5-9B + tool | no disponible | 16,8 MP | 21,1 | no disponible | Hugging Face |
+| ViRA-27B | no disponible | 16,8 MP | 64,0 | Apache 2.0 | Hugging Face |
+| Qwen3.8-27B + tool | no disponible | 16,8 MP | 26,5 | no disponible | Hugging Face |
+| Claude Haiku 5.5 | no disponible | 3,8 MP | 58,8 | propietaria | API |
+| GPT-6-Luna | no disponible | 30,7 MP | 46,2 | propietaria | API |
 
 ## Limitaciones y advertencias
-
-- Idioma: la model card declara únicamente inglés (`en`); el rendimiento en castellano u otros idiomas no está documentado.
-- Sesgos: no se documentan sesgos específicos en la información proporcionada; al derivar de Qwen3.5-9B, puede heredar los sesgos del modelo base.
-- Alucinación: no se publican métricas específicas de alucinación más allá de HallusionBench (79,6 % a resolución máxima); en preguntas sobre detalles no visibles el modelo podría responder sin evidencia suficiente.
-- Dependencia de la herramienta de zoom: el rendimiento cae notablemente con presupuestos de píxeles bajos (38,7 % en ViRA-Bench a 0,5 MP frente a 63,3 % a máxima resolución), por lo que el despliegue debe permitir el zoom y un presupuesto adecuado.
-- Límites operativos: máximo seis zooms por consulta y 4.096 tokens nuevos por respuesta; el modo thinking está desactivado y el razonamiento se emite en etiquetas `<think>`.
-- Coste computacional: cada recorte se procesa a resolución completa (hasta 16,8 MP), lo que incrementa el uso de memoria y el tiempo de inferencia en comparación con modelos de una sola pasada.
-- Licencia: Apache 2.0 permite uso comercial, pero deben respetarse las condiciones del modelo base Qwen3.5-9B, cuya licencia no se detalla en la información proporcionada.
-- Madurez: el modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, y fue creado en noviembre de 2026; no hay evidencia de uso en producción.
+- El modelo solo declara soporte de inglés; no se documentan capacidades en castellano ni en otros idiomas.
+- El modo thinking está desactivado; el razonamiento se escribe en etiquetas think, lo que puede afectar a la interpretación de las salidas en producción.
+- Riesgo de alucinación inherente a los modelos vision-language, especialmente cuando el objeto no es legible tras el zoom; el entrenamiento con conjuntos de contraste reduce el sesgo de adivinar por el contexto, pero no lo elimina.
+- La ventana de contexto de texto no está documentada, lo que dificulta planificar conversaciones multi-turno largas.
+- El bucle de agente con múltiples recortes incrementa el coste computacional y la latencia por consulta; no se publican cifras de throughput.
+- No se publican pesos cuantizados ni integraciones con motores de inferencia habituales (vLLM, llama.cpp, Ollama, TGI), lo que limita el despliegue en entornos de producción estándar.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar los términos del modelo base Qwen3.5-9B y de los datasets asociados.
+- Solo 198 descargas y 2 likes en el momento de la ficha: ecosistema pequeño y poca validación externa.
+- Los resultados comparativos se limitan a un único presupuesto de píxeles (0,5 MP) en la información disponible; no hay datos de benchmarks generales.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/huaweilin/ViRA-9B
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Dataset de entrenamiento: https://huggingface.co/datasets/huaweilin/ViRA-Train
-- Benchmark: https://huggingface.co/datasets/huaweilin/ViRA-Bench
-- Código (entrenamiento, evaluación e inferencia): https://github.com/huawei-lin/ViRA
-- vLLM: https://github.com/vllm-project/vllm
+- Modelo ViRA-27B: https://huggingface.co/huaweilin/ViRA-27B
+- Articulo (arXiv): https://arxiv.org/abs/2611.21605
+- Codigo (GitHub): https://github.com/huawei-lin/ViRA
+- Dataset de entrenamiento ViRA-Train: https://huggingface.co/datasets/huaweilin/ViRA-Train
+- Benchmark ViRA-Bench: https://huggingface.co/datasets/huaweilin/ViRA-Bench
+- Coleccion ViRA: https://huggingface.co/collections/huaweilin/vira
+- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Licencia: https://github.com/huawei-lin/ViRA/blob/main/LICENSE

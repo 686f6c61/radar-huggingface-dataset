@@ -47,16 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "blaj/LFM2.5-24B-A2B-Uncensored-int4-ov · Hugging Face",
-      "url": "https://huggingface.co/blaj/LFM2.5-24B-A2B-Uncensored-int4-ov",
-      "snippet": "blaj / LFM2.5-24B-A2B-Uncensored-int4-ov Like 0 Text Generation OpenVINO lfm2_moe int4 intel arc lfm2.5 Mixture of Experts uncensored abliterated conversational License:lfm1.0 Model card FilesFiles and versions xet Community Copy to bucket LFM2.5-24B-A2B-Uncensored int4 OpenVINO IR Conversion details Why per-layer Why the MoE block comes from ..."
-    },
-    {
-      "title": "LFM2.5-24B-A2B-Uncensored-GGUF - Hugging Face",
-      "url": "https://huggingface.co/Ishowbackup/LFM2.5-24B-A2B-Uncensored-GGUF",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    }
-  ]
+  "sources": []
 }

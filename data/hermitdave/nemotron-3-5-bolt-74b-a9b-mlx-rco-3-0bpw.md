@@ -1,59 +1,64 @@
 # hermitdave/Nemotron-3.5-Bolt-74B-A9B-MLX-RCO-3.0bpw
 
 ## Resumen
-Nemotron-3.5-Bolt-74B-A9B-MLX-RCO-3.0bpw es una cuantizacion en formato MLX del modelo NVIDIA Nemotron-3.5-Bolt-74B-A9B-BF16, publicada por el usuario hermitdave. El modelo original es un transformer hibrido de tipo Mixture-of-Experts (MoE) con atencion Mamba y atencion completa, disenado por NVIDIA para generacion de texto y razonamiento. Esta version concreta reduce el checkpoint BF16 original (149,8 GB) a 31,41 GB mediante una asignacion de precision mixta por tensor, lo que permite ejecutarlo en equipos Apple Silicon con memoria unificada de 64 GB.
 
-La relevancia de esta ficha radica en que ejemplifica una tendencia practica: adaptar modelos MoE de gran tamano a hardware de consumo mediante tecnicas de cuantizacion avanzadas. El metodo RCO (rate-constrained optimization) distribuye el presupuesto de bits de forma desigual, asignando 2-3 bits a los expertos enrutados y manteniendo en BF16 las partes criticas (embeddings, cabecera de salida, normas y puertas del router). El resultado es un modelo de 74,33 B parametros totales con aproximadamente 9 B activos por token, ejecutable en un Mac con 64 GB de RAM unificada.
+Nemotron-3.5-Bolt-74B-A9B-MLX-RCO-3.0bpw es una cuantizacion en formato MLX del modelo NVIDIA Nemotron-3.5 Bolt 74B-A9B, un transformer hibrido de tipo MoE desarrollado por NVIDIA. El checkpoint original cuenta con 74.330 millones de parametros totales y aproximadamente 9.000 millones activos por token, lo que lo situa en la categoria de modelos grandes con coste de inferencia contenido. Esta version concreta la ha preparado Hermit Dave para ejecucion en Apple Silicon mediante MLX, aplicando una asignacion de precision mixta con el algoritmo RCO (rate-constrained optimization) de ISTA-DASLab.
 
-El checkpoint conserva unicamente la columna vertebral linguistica del modelo original. Las torres de vision y audio del modelo upstream (que es un wrapper omni) se descartan porque la implementacion `nemotron_h` de MLX no tiene contrapartida para ellas y su inclusion provoca fallos en `load_weights`. Por tanto, esta version es exclusivamente de generacion de texto.
+El interes de esta ficha reside en que permite ejecutar un modelo de 74B en un equipo de 64 GB de memoria unificada, algo inviable con el checkpoint BF16 original de 149,8 GB. La cuantizacion resultante ocupa 31,41 GB en disco con un bpw efectivo de 3,381, y ha sido validada contra un teacher BF16 con perplexity de 7,8023 en WikiText-2. Es, por tanto, una pieza relevante para quien quiera evaluar modelos de NVIDIA de gran tamano en hardware de consumo Apple sin renunciar a una calidad razonable.
+
+La arquitectura combina capas Mamba, capas MoE y capas de atencion completa en una proporcion de 40/40/8 sobre 88 bloques, con un vocabulario de 131.072 tokens y un tamano oculto de 4.096. La model card advierte de que esta version descarta las torres de vision y audio presentes en el modelo upstream.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido MoE con atencion Mamba y atencion completa (model_type: nemotron_h_puzzle) |
-| Parametros totales | 74,33 B (9.558.508.032 parametros reales en safetensors del checkpoint cuantizado) |
+| Arquitectura | Transformer hibrido: 40 bloques Mamba + 40 bloques MoE + 8 bloques de atencion completa (model_type: nemotron_h_puzzle) |
+| Parametros totales | 74.042.720.768 (74,04 B) |
 | Parametros activos | ~9 B por token |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX affine, group size 64, escalas y sesgos en bfloat16; precision mixta RCO (2-8 bits por tensor) |
-| Idiomas soportados | en |
-| Licencia | no disponible en la model card; la card remite a la licencia upstream (OpenMDW-1.1) |
-| Formato de pesos | safetensors (MLX), repo de 31,4 GB |
+| Tipos de cuantizacion | MLX affine, group size 64, escalas y sesgos en bfloat16; mezcla de 2, 3, 4, 6 y 8 bits segun modulo; bpw efectivo 3,381 |
+| Idiomas soportados | en (ingles) |
+| Licencia | no disponible en el repo; la model card remite a la licencia upstream (OpenMDW-1.1) |
+| Formato de pesos | safetensors en formato MLX (repo de 31,4 GB) |
 
 ## Arquitectura y entrenamiento
-El modelo base es un transformer hibrido con 88 bloques distribuidos en 40 bloques Mamba (atencion lineal), 40 bloques MoE y 8 bloques de atencion completa. La dimension oculta es 4096 y el vocabulario de 131.072 tokens. Cada capa MoE contiene entre 240 y 496 expertos enrutados de forma heterogenea, mas un experto compartido, con proyecciones latentes (`fc1_latent_proj` / `fc2_latent_proj`) que reducen el coste computacional del enrutamiento. No incluye cabecera MTP (NextN) en este checkpoint.
 
-La cuantizacion se realizo con RCO (rate-constrained optimization), un asignador de precision mixta con restriccion exacta de bits por peso, portado a MLX por el pipeline `rco-mlx`. La calibracion empleo una imatrix construida especificamente para este checkpoint (27.921 tensores, 1,05 M de tokens de FineWeb-Edu). La asignacion resultante es: expertos enrutados 2 bits (30 tensores) y 3 bits (50 tensores); experto compartido 4 bits (69) y 6 bits (11); MoE latente 6 bits (58) y 8 bits (22); atencion lineal Mamba 4 bits (80); atencion completa q/o 4 bits (2) y 6 bits (14), k/v 8 bits (16). Se mantienen en BF16 los embeddings, la cabecera de salida, todas las normas y las puertas del router. El resultado es un tamano efectivo de 3,381 bits por peso sobre los 74,33 B de parametros originales. No se dispone de informacion sobre el dataset de entrenamiento del modelo base, ni sobre si hubo RLHF o DPO.
+El modelo base es un transformer hibrido con 88 bloques: 40 capas Mamba (state space model), 40 capas MoE y 8 capas de atencion completa. El tamano oculto es de 4.096 y el vocabulario de 131.072 tokens. Cada capa MoE contiene entre 240 y 496 expertos enrutados de forma heterogenea, mas un experto compartido, con proyecciones latentes (`fc1_latent_proj` / `fc2_latent_proj`) que reducen el coste de los expertos. El checkpoint no incluye cabeza MTP (NextN). El modelo upstream es un wrapper omni con torres de vision y audio, pero esta conversion MLX solo carga el backbone de lenguaje porque `nemotron_h` no tiene contrapartida para esas torres.
+
+Sobre el entrenamiento del modelo original no se proporciona informacion en la model card (numero de tokens, composicion del dataset, si hubo RLHF o DPO). Lo que si se detalla es el proceso de cuantizacion: RCO, un asignador de precision mixta con restriccion exacta de bits por peso, que distribuye el presupuesto de bits segun el error de reconstruccion medido por tensor. La calibracion se realizo con un imatrix construido especificamente para este checkpoint (27.921 tensores, 1,05 M de tokens de FineWeb-Edu). La asignacion resultante es: expertos enrutados a 2 bits (30) y 3 bits (50); experto compartido a 4 bits (69) y 6 bits (11); MoE latente a 6 bits (58) y 8 bits (22); Mamba in/out a 4 bits (80); atencion completa q/o a 4 y 6 bits, y k/v a 8 bits. Se mantienen en BF16 embeddings, cabeza de salida, normas, puertas del router y los 40 tensores `gate_proj` (por un bug de coincidencia de prefijos en el pipeline, corregido en versiones posteriores de `rco-mlx`).
 
 ## Capacidades
-- Generacion de texto en ingles.
-- Razonamiento y respuesta conversacional (la model card incluye ejemplos con `apply_chat_template`).
-- Ejecucion local en Apple Silicon mediante `mlx-lm`.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- No incluye vision ni audio: las torres correspondientes se descartaron en la conversion.
-- No se documenta soporte de tool calling, function calling ni razonamiento agente multi-paso en la informacion disponible.
-- Capacidad multilingue limitada al ingles segun el campo `language`.
+
+- Generacion de texto conversacional en ingles.
+- Razonamiento y respuesta a preguntas de conocimiento general (evaluado en MMLU, ARC, HellaSwag y Winogrande).
+- Procesamiento de contexto largo gracias a la combinacion de capas Mamba y atencion completa (longitud exacta no disponible).
+- Inferencia eficiente en Apple Silicon mediante MLX, con carga de anchos de bits por modulo desde `config.json["quantization"]`.
+- No soporta vision ni audio en esta conversion: las torres correspondientes del modelo upstream se han descartado.
+- No se documenta soporte de tool calling ni de function calling en la informacion disponible.
+- No se documenta modo thinking ni capacidades de agente multi-paso.
+- Multilingue: limitado a ingles segun los metadatos del repo.
 
 ## Casos de uso
-- Prototipado local en Mac: desarrolladores con un Mac de 64 GB de memoria unificada pueden cargar el modelo con `mlx-lm` y ejecutar generacion de texto sin GPU dedicada, aprovechando los 31,41 GB en disco.
-- Evaluacion de tecnicas de cuantizacion: investigadores que comparan metodos (RCO frente a imatrix convencional) pueden usar este checkpoint como referencia reproducible, ya que la model card publica perplejidad, KL y acuerdo top-1 frente al profesor BF16.
-- Generacion de texto en ingles para tareas de redaccion y resumen: el modelo mantiene un 78,3 % de acuerdo top-1 con el profesor BF16, suficiente para tareas no criticas de generacion.
-- Investigacion sobre arquitecturas hibridas Mamba-MoE: el checkpoint permite estudiar el comportamiento de un modelo con 40 bloques Mamba y 8 de atencion completa en un entorno de recursos limitados.
-- Fine-tuning ligero o experimentacion con adaptadores: al estar en formato MLX y safetensors, se puede integrar en flujos de trabajo de MLX para experimentos de adaptacion sobre la columna vertebral linguistica.
-- Despliegue de bajo coste en entornos Apple: para servicios internos o demos que requieran un modelo de 74 B con ~9 B activos, sin infraestructura de GPU NVIDIA.
-- Benchmarking de cuantizacion: util para medir el impacto de la asignacion de bits por tipo de tensor (expertos frente a atencion) en la calidad final.
+
+- Evaluacion de modelos NVIDIA de gran tamano en hardware Apple: permite probar un 74B en un Mac con 64 GB de memoria unificada, algo imposible con el BF16 de 149,8 GB, usando `mlx_lm generate` o la API de Python de `mlx-lm`.
+- Prototipado de asistentes conversacionales en local: el modelo mantiene calidad aceptable (perplexity 7,80 frente a 6,21 del teacher BF16) y responde en ingles, adecuado para demos y pruebas de concepto sin GPU dedicada.
+- Investigacion sobre cuantizacion: sirve como caso de estudio de asignacion RCO con precision mixta por modulo, con metricas de KL y acuerdo top-1 publicadas frente a alternativas de calibracion.
+- Generacion de texto offline y privada: al ejecutarse integramente en el equipo, es apto para entornos donde no se permite enviar datos a la nube.
+- Benchmarking de pipelines MLX: util para comparar el rendimiento de `nemotron_h_puzzle` frente a otros modelos en la misma pila (Flint, LFM2.5, Qwen3.6) y validar forks de `mlx-lm`.
+- Educacion y divulgacion: permite mostrar en un portatil Apple como funciona un MoE hibrido con capas Mamba y atencion completa, sin infraestructura de centro de datos.
 
 ## Benchmarks y rendimiento
-Los datos disponibles corresponden a la validacion de la cuantizacion frente al profesor BF16 en WikiText-2 (256 × 512 = 130.816 tokens), con perplejidad del profesor de 6,2092.
+
+Validacion sobre WikiText-2 test (256 x 512 = 130.816 tokens) frente a un teacher BF16 con perplexity 6,2092 en las mismas filas:
 
 | Metrica | Esta cuantizacion | AtomicChat imatrix | Build anterior (calibracion ajena) |
 |---|---|---|---|
-| Perplejidad (WikiText-2) ↓ | 7,8023 ± 0,0549 | 7,7602 ± 0,0550 | 8,6890 ± 0,0624 |
-| Media zero-shot (5 × 400) ↑ | 0,6270 | 0,6275 | 0,5935 |
-| KL(ref ‖ quant) ↓ | 0,2729 | 0,2449 | 0,4396 |
-| Acuerdo top-1 ↑ | 78,3 % | 79,6 % | 72,7 % |
+| Perplexity (menor mejor) | 7,8023 ± 0,0549 | 7,7602 ± 0,0550 | 8,6890 ± 0,0624 |
+| Media zero-shot (5 x 400) | 0,6270 | 0,6275 | 0,5935 |
+| KL(ref ‖ quant) | 0,2729 | 0,2449 | 0,4396 |
+| Acuerdo top-1 | 78,3 % | 79,6 % | 72,7 % |
 
-Resultados zero-shot por tarea:
+Zero-shot por tarea:
 
 | Tarea | Esta cuantizacion | AtomicChat | Build anterior |
 |---|---|---|---|
@@ -63,38 +68,44 @@ Resultados zero-shot por tarea:
 | winogrande | 0,6200 | 0,6425 | 0,5700 |
 | mmlu | 0,5700 | 0,5825 | 0,5325 |
 
-No se han publicado resultados de benchmarks del modelo base BF16 en la informacion disponible, solo las metricas de degradacion de la cuantizacion.
+No se han publicado resultados de benchmarks del modelo base completo (MMLU oficial, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM/RAM estimada: 31,41 GB en disco; se valido en un Mac con 64 GB de memoria unificada (M3 Max), por lo que se requiere al menos esa cantidad para cargar el modelo con margen.
-- GPU recomendadas: Apple Silicon con memoria unificada de 64 GB o superior (validado en M3 Max). No se documenta soporte para GPU NVIDIA en esta version MLX.
-- Cabe en GPU de consumo: si, en Apple Silicon de gama alta con 64 GB o mas; no se documenta para RTX 4090 u otras GPU NVIDIA.
-- Opciones de despliegue: `mlx-lm` (MLX 0.32.x, macOS Apple Silicon). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI para este checkpoint concreto.
-- Latencia y throughput: no disponibles.
+
+- Memoria: el checkpoint ocupa 31,41 GB en disco; para inferencia en MLX se necesita memoria unificada suficiente para pesos mas cache KV y activaciones. Validado en un Mac con 64 GB (M3 Max).
+- GPU recomendadas: Apple Silicon con memoria unificada de 64 GB o superior (M3 Max, M4 Max, M2 Ultra). No es compatible con CUDA de forma nativa en este formato.
+- Cabe en GPU de consumo Apple de gama alta; no cabe en GPUs de consumo NVIDIA de 24 GB en este formato MLX sin conversion adicional.
+- Despliegue: `mlx-lm` con soporte para `nemotron_h_puzzle` (fork `feat/nemotron-h-puzzle-support` o build que lo registre). No funciona con `mlx-lm` upstream estandar. Para CUDA habria que usar el checkpoint BF16 original con vLLM o TGI, con requisitos muy superiores.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este checkpoint (MLX RCO 3,0bpw) | 74,33 B totales / ~9 B activos | no disponible | safetensors MLX | no disponible (remite a OpenMDW-1.1 upstream) | Hugging Face |
-| NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16 (upstream) | 74,33 B / ~9 B activos | no disponible | BF16 (149,8 GB) | OpenMDW-1.1 | Hugging Face |
-| Variante AtomicChat imatrix | 74,33 B / ~9 B activos | no disponible | cuantizacion MLX | no disponible | Hugging Face |
+| Nemotron-3.5-Bolt-74B-A9B-MLX-RCO-3.0bpw (esta ficha) | 74,04 B | ~9 B | no disponible | no disponible (upstream OpenMDW-1.1) | MLX, Apple Silicon |
+| Nemotron-3.5-Bolt-74B-A9B-BF16 (upstream) | 74,33 B | ~9 B | no disponible | OpenMDW-1.1 | safetensors BF16, 149,8 GB |
+| Cuantizaciones AtomicChat del mismo modelo | 74,33 B | ~9 B | no disponible | segun upstream | MLX, calibracion alternativa |
+| Build anterior de Hermit Dave (calibracion ajena) | 74,33 B | ~9 B | no disponible | segun upstream | MLX, calidad inferior |
 
-No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
+No se dispone de datos de benchmarks del modelo base frente a alternativas de otros fabricantes (Llama, Qwen, Mistral) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Solo ingles: el campo `language` declara unicamente `en`.
-- Solo texto: las torres de vision y audio del modelo upstream se descartaron; no hay capacidades multimodales.
-- Degradacion por cuantizacion: perplejidad de 7,8023 frente a 6,2092 del profesor BF16, y acuerdo top-1 del 78,3 %; inaceptable para tareas que requieran alta fidelidad al modelo original.
-- Riesgo de alucinacion: no documentado en la model card, pero inherente a modelos generativos; la cuantizacion agresiva (2-3 bits en expertos) puede incrementarlo.
-- Licencia: no disponible en la model card; la card remite a la licencia upstream OpenMDW-1.1, por lo que el uso comercial debe verificarse en el repositorio de NVIDIA.
-- Sin cabecera MTP (NextN) en este checkpoint, lo que impide decodificacion especulativa con esa cabecera.
-- Compatibilidad limitada: validado solo con `mlx-lm` en MLX 0.32.x sobre macOS Apple Silicon; no hay garantia en otros entornos.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en produccion ni validacion independiente.
-- El numero de parametros en safetensors (9.558.508.032) no coincide con los 74,33 B declarados, lo que refleja el empaquetado cuantizado; conviene tenerlo en cuenta al estimar requisitos.
+
+- Solo ingles: los metadatos declaran `en` como unico idioma; el uso en castellano no esta soportado oficialmente.
+- Sin vision ni audio: las torres del modelo upstream se han eliminado en esta conversion.
+- Sin cabeza MTP (NextN): no se puede usar decodificacion especulativa con esa cabeza.
+- Requiere un build no estandar de `mlx-lm` (`nemotron_h_puzzle` no esta en upstream); con `mlx-lm` estandar la carga falla.
+- Bug conocido en el pipeline: los 40 tensores `gate_proj` quedaron en BF16, lo que eleva el tamano y el bpw efectivo por encima del nominal (3,381 frente al objetivo de 3,0). No degrada la calidad, pero desperdicia espacio.
+- Perplexity de 7,80 frente a 6,21 del teacher BF16: hay una perdida medible de calidad respecto al modelo completo, con acuerdo top-1 del 78,3 %.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan mitigaciones especificas.
+- Sesgos: no se documentan sesgos conocidos en la informacion disponible.
+- Licencia: no disponible en el repo de esta conversion; la model card remite a la licencia upstream (OpenMDW-1.1), que conviene verificar antes de uso comercial.
+- Validacion limitada: solo WikiText-2 y cinco tareas zero-shot con 400 ejemplos cada una; no hay evaluacion en codigo, matematicas ni tareas de agente.
+- Modelo con 188 descargas y 0 likes en el momento de la consulta: ecosistema de validacion muy reducido.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/hermitdave/Nemotron-3.5-Bolt-74B-A9B-MLX-RCO-3.0bpw
+
+- Repositorio Hugging Face: https://huggingface.co/hermitdave/Nemotron-3.5-Bolt-74B-A9B-MLX-RCO-3.0bpw
 - Modelo base upstream: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16
-- Dataset de calibracion (imatrix): https://huggingface.co/datasets/hermitdave/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-imatrix
-- Repositorio RCO: https://github.com/ISTA-DASLab/RCO
+- Dataset imatrix de calibracion: https://huggingface.co/datasets/hermitdave/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-imatrix
+- Repositorio RCO (ISTA-DASLab): https://github.com/ISTA-DASLab/RCO

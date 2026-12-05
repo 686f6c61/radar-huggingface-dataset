@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "AverageFaceHugger/finetunefleet-distilbert-sms-spam",
+  "slug": "averagefacehugger-finetunefleet-distilbert-sms-spam",
+  "author": "AverageFaceHugger",
+  "url": "https://huggingface.co/AverageFaceHugger/finetunefleet-distilbert-sms-spam",
+  "created_at": "2026-12-04T20:53:36.000Z",
+  "updated_at": "2026-12-04T20:53:47.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "distilbert",
+    "spam-detection",
+    "sms",
+    "text-classification",
+    "en",
+    "dataset:ucirvine/sms_spam",
+    "base_model:distilbert/distilbert-base-uncased",
+    "base_model:finetune:distilbert/distilbert-base-uncased",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 66955010,
+  "parameters_human": "67.0M",
+  "storage_bytes": 267838465,
+  "storage_human": "268 MB",
+  "context_length": null,
+  "base_model": "distilbert-base-uncased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

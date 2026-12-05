@@ -2,100 +2,106 @@
 
 ## Resumen
 
-bison-1 MLX 4-bit es una conversión cuantizada a 4 bits para Apple Silicon del modelo de decisión bison-1 de Baseten (baselabs), un transformer denso de 31B parámetros construido sobre Gemma 4. A diferencia de un modelo conversacional, bison-1 no genera texto: recibe un `state` (contexto en lenguaje natural) y un conjunto de preguntas tipadas (`noul`, `choice` o `score`) y devuelve probabilidades sobre las opciones mediante una única pasada de prefill. Es, por tanto, un modelo de clasificación y calibración orientado a la toma de decisiones estructurada.
+bison-1 MLX 4-bit es una conversión cuantizada a 4 bits del modelo de decisión bison-1 de Baseten (baselabs), empaquetada para ejecutarse en Apple Silicon mediante la librería MLX. No es un modelo conversacional: en lugar de generar texto, puntúa opciones en un único prefill. Recibe un `state` (descripción textual de la situación) y preguntas tipadas (`noul`, `choice` o `score`), y devuelve probabilidades calibradas sobre las alternativas. El modelo base es un transformer denso de 31B parámetros construido sobre Gemma 4 (google/gemma-4-31B-it), con 30.697.345.340 parámetros reales según los safetensors.
 
-Este repositorio, publicado por pratikgx, no es un checkpoint oficial: es un port del "System One decision path" de Baseten a MLX, acompañado de los pesos cuantizados en formato affine 4-bit con group size 64, siguiendo las reglas de mlx-lm para Gemma 4. El resultado ocupa 16,08 GB en disco frente a los 60,88 GB del snapshot BF16 oficial, lo que permite ejecutar un modelo de 31B en un Mac con memoria unificada de 64 GB.
+La relevancia de esta ficha es doble. Por un lado, demuestra que un modelo de decisión de 31B puede ejecutarse localmente en un equipo de consumo de gama alta (un Mac mini M5 Pro con 64 GB de memoria unificada), reduciendo el peso de 60,88 GB en BF16 a 16,08 GB en 4 bits. Por otro, documenta con mediciones concretas el acuerdo con la API alojada de Baseten (29 de 30 decisiones idénticas en una muestra fija) y el rendimiento en JevBench (221/231). Es un caso de port comunitario, no oficial, realizado con un agente de programación.
 
-Su relevancia es doble: por un lado demuestra que modelos de decisión de gran tamaño pueden correr localmente en hardware de consumo Apple; por otro, ofrece mediciones reproducibles (JevBench, latencia, acuerdo con la API alojada) que permiten evaluar la pérdida de precisión introducida por la cuantización a 4 bits en una tarea de clasificación sensible a la calibración.
+La licencia sigue al checkpoint original: MIT y Apache 2.0. El idioma declarado es inglés. La arquitectura subyacente mantiene las particularidades de Gemma 4 que el autor replica en MLX: máscara bidireccional por bloques en las capas de atención completa y capas causales de ventana deslizante, más una cabeza de lectura slot_lm de 256 slots.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso basado en Gemma 4 (capas de atención completa con máscara bidireccional por bloques y capas causales de ventana deslizante) |
-| Parametros totales | 30.697.345.340 (≈30,7B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible (las mediciones de latencia se realizan a 513 tokens) |
-| Tipos de cuantizacion | MLX affine 4-bit, group size 64; normas sin cuantizar; embeddings y pesos Linear cuantizados cuando la última dimensión es divisible por 64 |
-| Idiomas soportados | en (inglés) |
-| Licencia | MIT y Apache 2.0 (hereda la del checkpoint oficial) |
-| Formato de pesos | safetensors (MLX), 16,08 GB en disco; el snapshot BF16 oficial ocupa 60,88 GB |
+| Arquitectura | Transformer denso basado en Gemma 4 (atención completa con máscara bidireccional por bloques y capas causales de ventana deslizante) |
+| Parametros totales | 30.697.345.340 (31B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | MLX affine 4-bit, group size 64 (normas sin cuantizar; embeddings y pesos Linear cuantizados) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | MIT y Apache 2.0 (mit-and-apache-2.0) |
+| Formato de pesos | Safetensors (MLX), 16,08 GB en disco frente a 60,88 GB en BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es bison-1 de Baseten, un transformer denso de 31B parámetros derivado de Gemma 4 (google/gemma-4-31B-it). La innovación principal no está en la arquitectura del backbone sino en el "System One decision path": el modelo no decodifica texto de forma autorregresiva, sino que puntúa las opciones en un único prefill. El motor incluido en el repositorio implementa los prompts qev-labels-v2, un mecanismo de lectura `slot_lm` con 256 slots y los overrides de atención publicados por Baseten (máscara bidireccional por bloques en las capas de atención completa y capas causales de ventana deslizante). El modelo debe evaluarse con el modo "thinking" desactivado y sin un bucle `generate` genérico de chat.
+El modelo base bison-1 es un transformer denso de 31B parámetros derivado de Gemma 4 (google/gemma-4-31B-it). Su particularidad no está en la arquitectura del backbone sino en la ruta de decisión "System One": el modelo no genera texto libre, sino que puntúa las etiquetas de las opciones en un único prefill. Para ello utiliza los prompts qev-labels-v2, una cabeza de lectura slot_lm con 256 slots y los overrides de atención publicados por Baseten (máscara bidireccional por bloques en las capas de atención completa y capas causales de ventana deslizante). El modo de pensamiento debe estar desactivado durante la inferencia.
 
-La cuantización se realizó tensor a tensor con `mx.quantize` (affine, group 64) sobre los safetensors BF16 oficiales, aplicando las reglas de mlx-lm para Gemma 4. El conversor además eleva `per_layer_config` a `global_head_dim=512` y `num_global_key_value_heads=4`, que es lo que mlx-lm espera leer en las capas de atención completa. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO en el modelo original; la model card no los detalla.
+La conversión a 4 bits se realizó tensor a tensor con `mx.quantize` (afine, group 64), siguiendo las reglas de mlx-lm para Gemma 4: las normas permanecen sin cuantizar y los embeddings y pesos Linear se cuantizan cuando la última dimensión es divisible por 64. El conversor también eleva `per_layer_config` a `global_head_dim=512` y `num_global_key_value_heads=4`, que es lo que mlx-lm lee para las capas de atención completa. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Clasificación y decisión estructurada: responde preguntas de tipo `choice` (elegir entre criterios definidos), `score` (puntuar opciones) y `noul` (sin etiquetas predefinidas), devolviendo probabilidades calibradas.
-- Puntuación en una sola pasada de prefill, sin generación de texto ni decodificación autorregresiva.
-- Lectura mediante `slot_lm` con 256 slots sobre las letras de las opciones.
-- Procesamiento de contexto en lenguaje natural (`state`) para condicionar la decisión.
-- Soporte de múltiples preguntas tipadas en una misma llamada, devueltas en el diccionario `answers`.
-- Ejecución local en Apple Silicon mediante MLX y mlx-lm.
-- No soporta tool calling, function calling, agentes multi-paso, visión, audio ni modo thinking en esta ruta de decisión.
-- Capacidad multilingüe limitada al inglés.
+- Clasificación y decisión sobre opciones: responde preguntas de tipo `choice` devolviendo una distribución de probabilidad sobre las alternativas definidas por el usuario.
+- Puntuación de opciones: preguntas de tipo `score` para valorar alternativas en una escala.
+- Preguntas de tipo `noul` (sin etiquetas predefinidas), según la convención qev-labels-v2.
+- Calibración de probabilidades: el autor reporta una diferencia media absoluta de 0,0176 frente a la API alojada de Baseten.
+- Razonamiento de un solo paso ("System One"): no hay cadena de pensamiento ni generación multi-turno.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso en el sentido conversacional.
+- Capacidades multilingües limitadas al inglés.
+- Sin capacidades de visión, audio ni modo thinking activable.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: dado el texto de una consulta de cliente como `state`, el modelo elige entre categorías (`track_order`, `cancel_order`, `billing_question`) en una sola pasada, con latencias de ~1,5 s por decisión en un M5 Pro, adecuado para triaje previo a un agente humano.
-- Clasificación de intención en asistentes conversacionales: se define un conjunto de criterios con descripciones y el modelo devuelve la distribución de probabilidad sobre ellos, lo que permite umbrales de confianza y escalado a revisión humana.
-- Evaluación y calibración de anotaciones: uso de la salida probabilística para detectar casos ambiguos en pipelines de etiquetado, comparando la confianza del modelo con la etiqueta asignada.
-- Moderación y política de contenido: puntuación (`score`) de textos frente a criterios definidos, aprovechando que la salida es una probabilidad y no texto libre.
-- Decisión sobre datos tabulares o registros estructurados descritos en el `state`: selección entre acciones predefinidas en flujos de negocio (por ejemplo, aprobar, rechazar o escalar una solicitud).
-- Prototipado local en Mac: desarrollo y validación de lógicas de decisión sin depender de una API externa, con 16 GB de pesos que caben en un equipo de 64 GB de memoria unificada.
-- Verificación de paridad con API alojada: uso del puerto para comparar decisiones locales frente a la API System One de Baseten en un conjunto fijo de ítems.
+- Enrutamiento de tickets de soporte: dado un texto de estado con la consulta del cliente, el modelo elige entre categorías como seguimiento de pedido, cancelación o facturación, devolviendo probabilidades que permiten fijar umbrales de derivación a humanos.
+- Clasificación de intención en asistentes: puntuar qué quiere el usuario en un único prefill reduce la latencia frente a un modelo generativo, adecuado para preprocesado en pipelines de atención al cliente.
+- Moderación y triaje de contenido: asignar probabilidad a categorías predefinidas (aceptable, revisar, bloquear) sobre textos cortos con criterios explícitos.
+- Decisión en sistemas de recomendación: puntuar candidatos con un `state` que describe el contexto del usuario y `criteria` que describen cada opción.
+- Evaluación automática de respuestas: usar el modo `score` para valorar la calidad de una respuesta generada por otro modelo según rúbricas definidas.
+- Clasificación de documentos en local: procesar lotes de textos en un Mac con Apple Silicon sin enviar datos a una API externa, gracias a los 16,08 GB del checkpoint cuantizado.
+- Investigación sobre calibración: comparar las probabilidades locales con las de la API alojada para estudiar deriva de cuantización en modelos de decisión.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| JevBench público (231 items) | 221/231 (easy 48/48, original 72/72, hard 101/111) |
-| JevBench en API alojada de Baseten (mismos 231 items) | 218/231 (easy 48/48, original 72/72, hard 98/111) |
-| Latencia a 513 tokens (1 warmup + 20 medidas, mediana) | 1,544 s por decisión (p95 1,591 s; 0,648 decisiones/s) |
-| Mediana por ítem en JevBench | 0,824 s |
-| Acuerdo con API alojada (slice fijo de 30 items) | 29/30 decisiones; diferencia absoluta media de probabilidad 0,0176, máxima 0,248 |
+| Benchmark / métrica | Resultado local (MLX 4-bit, M5 Pro 64 GB) | API alojada Baseten |
+|---|---|---|
+| JevBench, 231 items | 221/231 | 218/231 |
+| JevBench easy | 48/48 | 48/48 |
+| JevBench original | 72/72 | 72/72 |
+| JevBench hard | 101/111 | 98/111 |
+| Latencia mediana a 513 tokens (1 warmup + 20 medidas) | 1,544 s por decisión (p95 1,591 s; 0,648 decisiones/s) | No disponible |
+| Acuerdo con API alojada (muestra fija de 30 items) | 29/30; diferencia media absoluta de probabilidad 0,0176; máxima 0,248 | Referencia |
+| Latencia mediana por item en JevBench | 0,824 s | No disponible |
 
-Las mediciones se realizaron en un Mac mini M5 Pro con 64 GB de memoria unificada, con otra carga en ejecución, por lo que no son cifras en reposo. El único desacuerdo con la API alojada fue en `hard-opus-b-multi_hop-05`, donde el modelo local predijo 2 y la API 3, coincidiendo la etiqueta gold de JevBench con la predicción local. El autor advierte que se trata de acuerdo con la API alojada, no de paridad con el BF16 local. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Nota del autor: las mediciones no son en idle aislado (había otra carga en ejecución) y la comparación con la API alojada es de acuerdo entre runtimes, no de paridad BF16 local. El único desacuerdo fue `hard-opus-b-multi_hop-05`, donde el modelo local predijo 2, la API predijo 3 y la etiqueta gold era 2.
 
 ## Requisitos de hardware
 
-- Memoria: los pesos 4-bit ocupan 16,08 GB en disco; se requiere memoria unificada suficiente para pesos, tokenizer y buffers de inferencia, por lo que un equipo de 64 GB es el entorno validado por el autor.
-- GPU recomendadas: Apple Silicon con memoria unificada (validado en M5 Pro de 64 GB). No hay datos de ejecución en A100, H100 o RTX 4090; MLX está orientado a Apple Silicon.
-- Cabe en GPU de consumo: sí, en equipos Apple Silicon con memoria unificada suficiente; no se dispone de datos para GPUs discretas NVIDIA o AMD.
-- Despliegue: MLX 0.32.4 y mlx-lm 0.32.2 o superior, con el directorio `engine/` añadido a `PYTHONPATH`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 1,544 s de mediana por decisión a 513 tokens y 0,648 decisiones/s en el hardware de referencia.
+- VRAM/memoria unificada: 16,08 GB de pesos en 4 bits; el autor lo ejecuta en un Mac mini M5 Pro con 64 GB de memoria unificada, por lo que el modelo cabe holgadamente en esa configuración.
+- GPU recomendadas: Apple Silicon con memoria unificada suficiente (M-series Pro/Max/Ultra); no está pensado para CUDA.
+- ¿Cabe en GPU de consumo? En el ecosistema Apple, sí en equipos con 32 GB o más de memoria unificada, aunque el autor solo documenta la ejecución en 64 GB. En GPU NVIDIA de consumo no hay soporte nativo de este port MLX.
+- Opciones de despliegue: `mlx-lm` 0.32.2 o superior con el directorio `engine/` en `PYTHONPATH`; runtime medido con mlx 0.32.4. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 1,544 s por decisión a 513 tokens (p95 1,591 s; 0,648 decisiones/s) en el equipo del autor; 0,824 s de mediana por item en JevBench.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Formato |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bison-1 MLX 4-bit (este) | 30,7B | no disponible | Decisión/clasificación por puntuación | MIT y Apache 2.0 | safetensors MLX 4-bit |
-| baselabs/bison-1 (BF16 oficial) | 31B | no disponible | Decisión/clasificación por puntuación | MIT y Apache 2.0 | safetensors BF16 |
-| google/gemma-4-31B-it | 31B | no disponible | Generación de texto conversacional | no disponible en la información proporcionada | safetensors |
+| bison-1 MLX 4-bit (este) | 31B denso | No disponible | Decisión por scoring | MIT y Apache 2.0 | Hugging Face, MLX |
+| baselabs/bison-1 (BF16) | 31B denso | No disponible | Decisión por scoring | MIT y Apache 2.0 | Hugging Face, API Baseten |
+| Gemma 4 31B-it | 31B denso | No disponible | Chat generativo | No disponible en la información | Hugging Face |
+| Modelos de clasificación tipo encoder | No disponible | No disponible | Clasificación | No disponible | No disponible |
 
-La comparación directa con modelos de clasificación de propósito general no está disponible en la información proporcionada. La alternativa más cercana es el checkpoint BF16 oficial, del que este repositorio es una cuantización, y el modelo base Gemma 4, que comparte backbone pero no la ruta de decisión.
+La comparación con modelos de clasificación de menor tamaño no está documentada en la información proporcionada; el autor solo contrasta con la API alojada del mismo modelo.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de chat: usar un bucle `generate` genérico produce resultados incorrectos; debe puntuarse en las letras de los slots en un único prefill y con thinking desactivado.
-- Solo soporta inglés; no se documentan capacidades multilingües.
-- La cuantización a 4 bits introduce desviaciones de calibración: en la comparación con la API alojada se observó una diferencia absoluta media de probabilidad de 0,0176 y máxima de 0,248.
-- Las métricas de rendimiento se tomaron con otra carga en ejecución y no en condiciones de reposo, por lo que pueden variar en producción.
-- El puerto y la conversión fueron construidos con un agente de código; no es un artefacto oficial de Baseten y no se garantiza paridad con el BF16 local.
-- No se dispone de información sobre sesgos del modelo base ni sobre tasas de alucinación en esta ruta de decisión.
-- La licencia combina MIT y Apache 2.0 según el checkpoint oficial; deben revisarse `LICENSE` y `NOTICE` antes de uso comercial.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación comunitaria independiente.
+- No es un modelo conversacional: no genera texto; usar un bucle `generate` genérico produce resultados incorrectos. Debe puntuarse en las letras de slot en un único prefill y con el modo de pensamiento desactivado.
+- Solo inglés declarado; el rendimiento en otros idiomas no está documentado.
+- El port y la cuantización son comunitarios (realizados con un agente de programación), no oficiales de Baseten; pueden existir discrepancias frente al checkpoint BF16.
+- La comparación con la API alojada es de acuerdo entre runtimes, no de paridad con el BF16 local; no se ha medido la paridad BF16 frente a 4 bits.
+- Las mediciones de latencia se tomaron con otra carga en ejecución y no en idle aislado.
+- Riesgo de calibración degradada en dominios alejados de los datos de entrenamiento del modelo base; no se dispone de información sobre sesgos específicos.
+- Licencia MIT y Apache 2.0: permite uso comercial, pero conviene revisar `LICENSE` y `NOTICE` del repositorio para las condiciones exactas de atribución.
+- Dependencia de versiones concretas de mlx y mlx-lm (0.32.4 y 0.32.2 en las mediciones); versiones distintas pueden alterar los resultados.
+- No hay soporte documentado para CUDA, vLLM, llama.cpp, Ollama ni TGI.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/pratikgx/bison-1-MLX-4bit
-- Modelo base oficial: https://huggingface.co/baselabs/bison-1
-- Modelo Gemma 4 subyacente: https://huggingface.co/google/gemma-4-31B-it
+- Modelo en Hugging Face: https://huggingface.co/pratikgx/bison-1-MLX-4bit
+- Modelo base: https://huggingface.co/baselabs/bison-1
+- Gemma 4 31B-it: https://huggingface.co/google/gemma-4-31B-it
 - Dataset de benchmarks del autor: https://huggingface.co/datasets/pratikgx/bison-1-m5-pro-mac-mini-bench
-- Notas técnicas del autor: https://github.com/pratikgx/local-ai-field-notes/blob/main/notes/2026-11-21-baseten-bison-1-mlx.md
+- Notas de campo (write-up): https://github.com/pratikgx/local-ai-field-notes/blob/main/notes/2026-11-21-baseten-bison-1-mlx.md
+- Repositorio de notas: https://github.com/pratikgx/local-ai-field-notes
 - MLX: https://github.com/ml-explore/mlx
 - Baseten: https://www.baseten.co
-- baselabs: https://huggingface.co/baselabs
+- baselabs en Hugging Face: https://huggingface.co/baselabs

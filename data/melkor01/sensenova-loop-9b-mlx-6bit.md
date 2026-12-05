@@ -1,90 +1,77 @@
 # Melkor01/SenseNova-Loop-9B-MLX-6bit
 
 ## Resumen
+SenseNova-Loop-9B-MLX-6bit es una conversión comunitaria a 6 bits en formato MLX del modelo multimodal SenseNova-Loop-9B, publicado originalmente por SenseTime (bajo el identificador `sensenova/SenseNova-Loop-9B`). El trabajo lo firma el usuario Melkor01 y su objetivo es permitir la ejecución nativa del modelo en Macs con Apple Silicon mediante la librería `mlx-lm`, sin depender de CUDA ni de infraestructura en la nube. El modelo original combina un backbone de lenguaje de aproximadamente 9B parámetros con una torre de visión y una cabeza de predicción multi-token (MTP), lo que lo sitúa en la categoría de modelos multimodales image-text-to-text.
 
-SenseNova-Loop-9B-MLX-6bit es una cuantización comunitaria en 6 bits del modelo multimodal SenseNova-Loop-9B de SenseNova, empaquetada en formato MLX para ejecución nativa sobre Apple Silicon mediante Metal. La publica el usuario Melkor01 y conserva los tres componentes del checkpoint oficial en un único repositorio: el backbone de lenguaje cuantizado, la torre de visión en bfloat16 y la cabeza de Multi-Token Prediction (MTP) para decodificación especulativa.
+La arquitectura es un transformer "looped" multimodal: almacena 32 capas pero las recircula hasta 56 pasadas efectivas, lo que incrementa el cómputo de inferencia hasta un equivalente de ~14,6B parámetros manteniendo el peso en disco de un modelo de 9B. Incorpora atención híbrida en proporción 3:1 (atención lineal combinada con atención completa) y enrutamiento mHC de dos flujos. La ventana de contexto anunciada llega hasta 512K tokens.
 
-El modelo base emplea una arquitectura de transformer multimodal con bucles (looped transformer): almacena 32 capas pero ejecuta hasta 56 pasadas efectivas, con una mezcla de atención híbrida en proporción 3:1 entre atención lineal y atención completa. Esta combinación permite intercambiar memoria por cómputo, manteniendo un tamaño de pesos contenido a cambio de más pasadas de cómputo por token. El contexto declarado alcanza los 512K tokens.
-
-La relevancia de esta ficha es doble. Por un lado, ofrece una vía práctica para ejecutar un modelo de casi 9.000 millones de parámetros con visión y contexto largo en Macs de 16-24 GB de memoria unificada, algo que en bfloat16 completo requeriría bastante más memoria. Por otro lado, la cuantización es selectiva: mantiene los 96 tensores de enrutamiento mHC en float32 y las capas de normalización sin cuantizar para preservar la estabilidad de las pasadas repetidas, lo que la distingue de una cuantización uniforme ingenua.
+La relevancia de esta ficha radica en que es una de las pocas conversiones MLX que preservan todos los componentes del modelo original: backbone de lenguaje cuantizado a 6 bits (6,510 bpw), torre de visión en bfloat16 y cabeza MTP en bfloat16 para decodificación especulativa. El repositorio ocupa 8,7 GB y está pensado para equipos con 16 GB de memoria unificada como mínimo, y 24 GB o más para visión y contextos largos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con bucles (looped multimodal transformer); 32 capas almacenadas, hasta 56 pasadas efectivas; atención híbrida 3:1 (lineal:completa) |
-| Parametros totales | 8.956.947.840 (8,96 B) |
+| Arquitectura | Transformer multimodal "looped" (32 capas almacenadas, 56 pasadas efectivas), atención híbrida 3:1, enrutamiento mHC de dos flujos |
+| Parametros totales | 8.956.947.840 (~9B); cómputo de inferencia equivalente a ~14,6B |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | Hasta 512K tokens |
-| Tipos de cuantizacion | 6 bits MLX affine (6,510 bits por peso); routers mHC en float32; torre de visión en bfloat16; pesos de normalización sin cuantizar |
+| Tipos de cuantizacion | MLX affine de 6 bits (6,510 bpw) en el backbone; routers mHC en float32; visión y MTP en bfloat16 |
 | Idiomas soportados | Inglés (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX): backbone de texto, `vision.safetensors`, `mtp.safetensors` |
+| Formato de pesos | safetensors (MLX): backbone cuantizado, `vision.safetensors`, `mtp.safetensors`; requiere `custom_code` (`sensenova_loop.py`) |
 
 ## Arquitectura y entrenamiento
+El modelo base SenseNova-Loop-9B emplea una arquitectura de transformer con recirculación de capas ("looped transformer"): el bloque de 32 capas se reutiliza en varias pasadas hasta completar 56 pasos efectivos, de modo que el coste computacional en inferencia es mayor que el número de parámetros almacenados sugeriría. La atención es híbrida en proporción 3:1, combinando capas de atención lineal con capas de atención completa para reducir el coste del contexto largo. El enrutamiento mHC de dos flujos gestiona la información entre pasadas del bucle, y en esta conversión MLX sus 96 tensores se mantienen en float32 para preservar la estabilidad del proceso iterativo.
 
-El backbone es un transformer con mecanismo de bucles: el modelo almacena 32 capas físicas y las reutiliza en varias pasadas hasta completar 56 pasadas efectivas, de modo que profundidad efectiva se obtiene a coste de cómputo y no de memoria de pesos. La atención es híbrida en proporción 3:1, combinando capas de atención lineal con capas de atención completa, lo que reduce el coste del KV-cache en contextos largos. Incorpora además 96 tensores de enrutamiento mHC (multi-head routing) que la cuantización mantiene en float32 por su sensibilidad a la precisión en las pasadas repetidas. El modelo es multimodal: incluye una torre visual de 333 tensores en bfloat16 y una cabeza MTP de 15 tensores para decodificación especulativa.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron etapas de RLHF o DPO en la información proporcionada. La model card de esta cuantización tampoco detalla el proceso de calibración empleado para la cuantización affine de 6 bits. La innovación técnica destacable, más allá de la arquitectura del modelo base, es el empaquetado: la cuantización selectiva por tipo de tensor (6 bits para la mayoría de pesos, float32 para routers, bfloat16 para visión y sin cuantizar para normalizaciones) junto con la conservación de la cabeza MTP para decodificación especulativa.
+La conversión cuantiza únicamente el backbone de lenguaje a 6 bits (6,510 bpw) y deja intactos los pesos de normalización, la torre de visión (333 tensores, 869,8 MB en bfloat16) y la cabeza MTP (15 tensores, 464,0 MB en bfloat16). No se dispone en la información proporcionada de detalles sobre el volumen de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en el modelo original. La innovación destacable es la inclusión de la cabeza MTP para decodificación especulativa y la preservación de la torre de visión en un único repositorio MLX.
 
 ## Capacidades
-
 - Generación de texto conversacional en inglés y chino.
-- Razonamiento multimodal: procesamiento de entradas de imagen y texto (pipeline `image-text-to-text`), mediante la torre de visión incluida en bfloat16.
-- Modo de razonamiento explícito (thinking mode), activable mediante `enable_thinking=True` en la plantilla de chat, que genera cadena de pensamiento antes de la respuesta.
-- Decodificación especulativa mediante la cabeza MTP incluida, orientada a reducir la latencia de generación.
-- Conversaciones multi-turno con ventana de contexto de hasta 512K tokens.
-- Capacidades de razonamiento general y generación de código (el ejemplo de la model card incluye una petición de búsqueda binaria en Python).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita en la información proporcionada.
+- Razonamiento paso a paso mediante modo thinking (activado con `enable_thinking=True` en la plantilla de chat).
+- Comprensión de imágenes: pipeline image-text-to-text con torre de visión en bfloat16.
+- Decodificación especulativa mediante la cabeza MTP incluida en `mtp.safetensors`.
+- Procesamiento de contexto largo: ventana de hasta 512K tokens.
+- Ejecución nativa en Apple Silicon a través de `mlx-lm` y servidor local compatible con la API de OpenAI.
+- No se documenta en la información disponible soporte explícito de tool calling ni de razonamiento multi-paso con agentes.
 
 ## Casos de uso
-
-- Asistente documental con contexto largo: el modelo puede ingerir documentos extensos de hasta 512K tokens en una sola pasada, lo que permite resumir o consultar contratos, informes o bases de código completas sin fragmentación. En Macs de 16-24 GB conviene activar `--kv-bits 8` para aliviar la presión del KV-cache.
-- Análisis de imágenes en local: gracias a la torre de visión en bfloat16, se puede usar para describir capturas de pantalla, extraer información de diagramas o transcribir contenido de documentos escaneados sin enviar datos a servicios externos.
-- Generación de código en estación de trabajo: el modelo produce código Python y otros lenguajes, y puede integrarse en flujos de desarrollo locales en Apple Silicon para autocompletado, explicación de fragmentos o generación de tests, con la ventaja de privacidad del despliegue local.
-- Prototipado de agentes con razonamiento explícito: el modo thinking permite obtener trazas de razonamiento auditables antes de la respuesta final, útil para depurar pipelines de razonamiento multi-paso en fase de desarrollo.
-- Servidor local compatible con OpenAI: mediante `mlx_lm.server` se expone una API compatible con el formato de OpenAI en el puerto elegido, lo que permite conectar herramientas existentes (clientes de chat, IDEs, scripts) sin modificar el código.
-- Investigación sobre transformers con bucles: al mantener la arquitectura original con pasadas efectivas y routers en float32, sirve como banco de pruebas para estudiar el equilibrio memoria-cómputo de los looped transformers en hardware de consumo.
-- Procesamiento de texto bilingüe inglés-chino: adecuado para traducción asistida, resumen o atención al cliente en entornos donde se combinan ambos idiomas, aunque sin cobertura de otros idiomas.
+- Análisis de capturas de pantalla y documentos: con `vision.safetensors` y el script `generate_vision.py`, el modelo puede describir el contenido y la disposición de una imagen, útil para tareas de accesibilidad o extracción de información visual.
+- Asistente local en Mac: mediante `mlx_lm.server` se levanta un endpoint compatible con la API de OpenAI en el puerto 8080, lo que permite integrar el modelo en aplicaciones de escritorio sin enviar datos a la nube.
+- Resumen de documentos extensos: la ventana de 512K tokens permite procesar informes o transcripciones largas en una sola pasada, con la opción `--kv-bits 8` para mantener plana la memoria de la caché KV en equipos de 16-24 GB.
+- Generación de texto bilingüe inglés-chino: adecuado para traducción o redacción asistida en entornos donde solo se manejan esos dos idiomas.
+- Prototipado e investigación en transformers con recirculación de capas: el repositorio incluye `sensenova_loop.py` auditable, lo que facilita experimentar con la arquitectura looped sin infraestructura CUDA.
+- Decodificación acelerada en local: el uso de la cabeza MTP permite decodificación especulativa en Apple Silicon, reduciendo la latencia en generaciones largas frente a la decodificación autoregresiva estándar.
+- Razonamiento con modo thinking: para tareas que requieren cadenas de razonamiento explícitas, activando `enable_thinking=True` en la plantilla de chat.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- Memoria unificada recomendada: 16 GB para texto y contexto corto; 24 GB o más para contexto largo, visión o ejecución de aplicaciones en paralelo.
-- Tamaño en disco: 8,7 GB de repositorio; 8,11 GB de pesos efectivos (6,79 GB backbone de texto + 912,1 MB visión + 486,6 MB cabeza MTP).
-- Hardware compatible: Macs con Apple Silicon (M1 a M5). No se contempla ejecución en GPU NVIDIA ni en CPU x86 con esta distribución MLX.
-- GPU dedicadas (A100, H100, RTX 4090): no aplicable a este formato; la cuantización está pensada para Metal y memoria unificada.
-- Despliegue: `mlx-lm >= 0.32` con `trust_remote_code=True`; línea de comandos (`mlx_lm.generate`), API Python (`mlx_lm.load` y `generate`) y servidor compatible con OpenAI (`mlx_lm.server`). Para visión y decodificación MTP se requiere el runtime complementario `internet-projects/sensenova-loop-mlx`.
-- Latencia y throughput: no disponibles en la información proporcionada. La cabeza MTP está pensada para acelerar la decodificación especulativa, pero no se publican cifras de aceleración.
+- Memoria unificada recomendada: 16 GB para texto y contexto corto; 24 GB o más para visión, contexto largo o aplicaciones en paralelo.
+- Tamaño total en disco: 8,11 GB (6,79 GB de lenguaje + 869,8 MB de visión + 464,0 MB de MTP); el repositorio completo ocupa 8,7 GB.
+- GPU: exclusivamente Apple Silicon (M1 a M5); no hay soporte CUDA documentado para esta conversión MLX.
+- No cabe en GPUs de consumo tipo RTX 4090 mediante esta conversión, ya que el formato es MLX y está orientado a memoria unificada de Apple.
+- Despliegue: `mlx-lm >= 0.32` (CLI, Python y servidor OpenAI-compatible); visión y MTP requieren el runtime complementario `internet-projects/sensenova-loop-mlx`.
+- Requisitos de software: Python 3.11+, `pillow`, `huggingface_hub[hf_xet]` y `--trust-remote-code` por el código personalizado `sensenova_loop`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Formato / plataforma |
-|---|---|---|---|---|---|
-| SenseNova-Loop-9B-MLX-6bit (esta ficha) | 8,96 B | 512K | Texto + imagen | Apache 2.0 | MLX 6 bits, Apple Silicon |
-| SenseNova-Loop-9B (base oficial) | 8,96 B | 512K | Texto + imagen | Apache 2.0 | Safetensors (bf16 presumiblemente), multiplataforma |
-| Alternativas de ~9B en MLX | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La comparación con otros modelos de la misma categoría (modelos multimodales de ~9B cuantizados para Apple Silicon) no está disponible en la información proporcionada. Frente al checkpoint base, la diferencia principal es el tamaño (8,11 GB frente al peso completo en bfloat16, que rondaría los 18 GB) y la plataforma de ejecución (MLX frente a frameworks genéricos), a costa de una posible pérdida de calidad por la cuantización a 6 bits.
+No disponible: la información proporcionada no incluye datos de rendimiento ni comparativas con otros modelos de la misma categoría.
 
 ## Limitaciones y advertencias
-
-- Cobertura lingüística limitada a inglés y chino; no se declara soporte de castellano ni de otros idiomas.
-- Riesgo de alucinación inherente a los modelos generativos; no se han publicado evaluaciones de fidelidad en la información disponible.
-- La cuantización a 6 bits puede degradar la calidad respecto al checkpoint en bfloat16, especialmente en tareas sensibles a la precisión numérica; no se publican métricas comparativas de degradación.
-- La ejecución requiere `trust_remote_code=True`, lo que implica ejecutar código Python del repositorio (`sensenova_loop.py`); conviene revisarlo antes de usarlo en producción.
-- El soporte de visión y de decodificación MTP no funciona con `mlx-lm` estándar: necesita el runtime externo `internet-projects/sensenova-loop-mlx`, lo que añade una dependencia de mantenimiento comunitario.
-- Exclusivo de Apple Silicon; no es desplegable en servidores con GPU NVIDIA sin recurrir a otra distribución del modelo base.
-- Contexto de 512K tokens declarado, pero en la práctica limitado por la memoria unificada del equipo; con 16 GB conviene reducir el contexto o usar cuantización del KV-cache.
-- Licencia Apache 2.0 permisiva para uso comercial, pero al ser una cuantización comunitaria conviene verificar la procedencia y los términos del modelo base antes de un despliegue en producción.
+- Idiomas limitados a inglés y chino; no se documenta soporte de castellano.
+- Riesgo de alucinación inherente a los modelos generativos; no se han publicado evaluaciones que lo cuantifiquen.
 - Sesgos conocidos: no disponibles en la información proporcionada.
+- Requiere `--trust-remote-code`: el modelo carga código personalizado (`sensenova_loop.py`) que debe auditarse antes de ejecutarlo en producción.
+- La versión estándar de `mlx-lm` ignora los archivos sidecar; para visión y MTP es imprescindible el runtime externo `sensenova-loop-mlx`.
+- El backbone está cuantizado a 6 bits, lo que puede degradar la calidad frente al modelo original en bfloat16; no se documentan métricas de esa pérdida.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base `sensenova/SenseNova-Loop-9B`.
+- El contexto de 512K tokens en equipos de 16 GB exige gestión cuidadosa de la caché KV (por ejemplo, `--kv-bits 8`).
+- Conversión comunitaria (Melkor01), no oficial de SenseTime; el soporte y las actualizaciones dependen del autor.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/Melkor01/SenseNova-Loop-9B-MLX-6bit
 - Modelo base: https://huggingface.co/sensenova/SenseNova-Loop-9B
 - Runtime complementario para visión y MTP: https://github.com/internet-projects/sensenova-loop-mlx
+- README en chino: https://huggingface.co/Melkor01/SenseNova-Loop-9B-MLX-6bit/blob/main/README_CN.md
+- Código de arquitectura personalizada: https://huggingface.co/Melkor01/SenseNova-Loop-9B-MLX-6bit/blob/main/sensenova_loop.py

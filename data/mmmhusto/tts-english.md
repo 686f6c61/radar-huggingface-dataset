@@ -2,85 +2,101 @@
 
 ## Resumen
 
-TTS-English (identificador `mmmhusto/TTS-English`) es un modelo de síntesis de voz (text-to-speech) bilingüe desarrollado por el usuario mmmhusto, que genera audio en inglés y eslovaco a partir de un único conjunto de pesos acústicos compartidos. El modelo se distribuye como la versión v3.0 de la línea TTS-husto, una evolución de un modelo base en inglés (v1.0) afinado sucesivamente hasta incorporar el eslovaco. Con 41,8 millones de parámetros, es un modelo compacto orientado a síntesis local y a despliegue en navegador mediante exportación ONNX.
+Regulus es una familia de modelos de síntesis de voz (text-to-speech) desarrollada por el usuario mmmhusto, publicada bajo el identificador mmmhusto/TTS-English en Hugging Face. El modelo está diseñado para funcionar íntegramente en hardware local, sin claves de API ni cuotas por carácter, y sin que el audio salga del dispositivo. La línea cubre eslovaco (con un frontend de texto completo) e inglés (con dos voces estables), e incluye un modelo acústico de 42 millones de parámetros más un vocoder de 14 millones, exportados a ONNX.
 
-El modelo emplea un vocoder BigVGAN compartido a 24 kHz y ofrece cinco perfiles de voz: dos en inglés (`en_hifi_92_clean`, `en_dt_0`) y tres en eslovaco (`sk_muz`, `sk_cori`, `sk_dailytalk`). Incluye clonación de voz, un modo rápido de decodificación (2 pasos + Vocos, aproximadamente 9 veces tiempo real en CPU de portátil) y una receta medida para añadir nuevas voces con unos 5 minutos de audio.
+El modelo resuelve el problema de la síntesis de voz multilingüe de calidad en entornos con recursos limitados: se ejecuta con `onnxruntime` en CPU de servidor o portátil, y con `onnxruntime-web` en el navegador mediante WebGPU o WebAssembly. La arquitectura emplea flow-matching para la generación acústica, y el paquete eslovaco solo requiere `numpy`, `onnxruntime` y `soundfile`.
 
-Su relevancia radica en ser un modelo pequeño, bilingüe y desplegable en entornos con recursos limitados, con licencia CC BY-SA 4.0 y artefactos listos para inferencia local (safetensors, ONNX). No obstante, el eslovaco es experimental y se han documentado tasas de error de transcripción notables en pruebas exigentes.
+La relevancia actual radica en su enfoque en la privacidad y el despliegue offline: el audio no abandona el dispositivo, no hay costes por uso y el modelo es lo bastante pequeño (41,8 millones de parámetros totales) para caber en entornos consumer. La licencia CC BY-SA 4.0 permite uso comercial con atribución y compartir igual.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Modelo acústico TTS con vocoder BigVGAN compartido (arquitectura exacta del backbone: no disponible) |
-| Parametros totales | 41.828.490 |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Flow-matching (modelo acústico) + vocoder; exportado a ONNX |
+| Parámetros totales | 41.829.514 |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (se distribuye safetensors y exportación ONNX) |
-| Idiomas soportados | Inglés (en) y eslovaco (sk) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Inglés (en); la línea Regulus también cubre eslovaco (sk) |
 | Licencia | CC BY-SA 4.0 |
-| Formato de pesos | safetensors (modelo acústico), ONNX (demo web), pesos de vocoder BigVGAN |
+| Formato de pesos | ONNX, safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se compone de un modelo acústico (42M de parámetros en su origen inglés, denominado English Duo) y un vocoder BigVGAN compartido que sintetiza a 24 kHz. La misma base acústica genera voz en inglés y eslovaco, lo que permite compartir representaciones entre idiomas. El pipeline incluye un frontend de fonemas específico para eslovaco, distribuido aparte en `slovak-frontend.zip`.
+El modelo se compone de un modelo acústico de 42 millones de parámetros basado en flow-matching y un vocoder de 14 millones de parámetros, ambos exportados a ONNX para inferencia con `onnxruntime` y `onnxruntime-web`. La generación se realiza por frases, lo que permite iniciar la reproducción mientras se sigue generando el resto de un texto largo. Para inglés se ofrecen dos vocoders: Vocos (modo rápido en CPU) y BigVGAN (mayor calidad, requiere clonar el repositorio de NVIDIA).
 
-El entrenamiento partió del modelo base inglés (v1.0, con 590 voces, dos estilos de habla, modo rápido y clonación de voz). La v2.0 se afinó sobre dos voces (Studio 92, de Cori Samuel, y DailyTalk man). La v3.0 añade eslovaco mediante el frontend de fonemas del proyecto, ejemplos de los conjuntos Lili, SlovakSpeech y TrePal, junto con repetición de datos en inglés (replay) para evitar el olvido catastrófico. El checkpoint publicado corresponde a la evaluación tras 2.200 pasos adicionales con voz eslovaca original. No se detallan en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO.
+Los datos de entrenamiento provienen de varios conjuntos: streams-sro/trepal, vsisik/voice-dataset-lili, google/fleurs, sarulab-speech/commonvoice22_sidon, MikhailT/hifi-tts y eustlb/dailytalk. La model card no detalla el número total de tokens ni la composición exacta del dataset, ni si se emplearon técnicas de RLHF o DPO. Para eslovaco se menciona un frontend de texto completo que maneja números, fechas, horas, dinero y porcentajes con las terminaciones de caso correctas, asimilación de sonoridad, acentuación, preguntas y pausas, además de aproximadamente 360 nombres extranjeros pronunciados como lo haría un hablante nativo.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en inglés y eslovaco con pesos acústicos compartidos.
-- Cinco perfiles de voz predefinidos: dos en inglés y tres en eslovaco.
-- Clonación de voz a partir de muestras de audio.
-- Modo rápido de decodificación (2 pasos + Vocos) con rendimiento aproximado de 9 veces tiempo real en CPU de portátil.
-- Dos estilos de habla en el modelo base inglés.
-- Exportación ONNX para inferencia en navegador (demo web incluida).
-- Receta documentada para añadir nuevas voces con unos 5 minutos de habla.
-- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso (no aplica a un modelo TTS).
+- Generación de voz a partir de texto en inglés y eslovaco.
+- Dos voces en inglés: `en_hifi_92_clean` (mujer, estilo estudio/audiolibro) y `en_dt_0` (hombre, conversacional).
+- Una voz en eslovaco: `sk_a` (hombre, lectura natural).
+- Normalización de texto para inglés: números, dinero y unidades escritas con palabras.
+- Frontend de texto eslovaco completo: números, fechas, horas, dinero, porcentajes, abreviaturas, asimilación de sonoridad, acentuación, preguntas y pausas.
+- Pronunciación de aproximadamente 360 nombres extranjeros en eslovaco según la convención local.
+- Streaming por frases: permite iniciar la reproducción antes de terminar la síntesis completa.
+- Ejecución en navegador mediante `onnxruntime-web` (WebGPU o WebAssembly).
+- Ejecución en CPU de servidor o portátil con `onnxruntime`.
+- Modo rápido en CPU para inglés, aproximadamente 9 veces más rápido que tiempo real.
+- No se menciona soporte de tool calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje, sino un TTS).
 
 ## Casos de uso
 
-- Síntesis de voz local en aplicaciones de escritorio: el modelo puede ejecutarse con las dependencias de Python del proyecto y el código fuente de BigVGAN, generando audio WAV a partir de texto en inglés o eslovaco sin depender de servicios en la nube.
-- Demostración web interactiva: la exportación ONNX incluida en `web/` permite integrar la síntesis en el navegador, útil para prototipos de accesibilidad o lectura de texto en páginas.
-- Lectura de contenido en eslovaco: con los perfiles `sk_muz`, `sk_cori` y `sk_dailytalk`, el modelo puede narrar documentos o artículos, aunque el eslovaco es experimental y debe validarse la calidad por voz.
-- Generación de audio para entornos con recursos limitados: sus 41,8M de parámetros y el modo rápido lo hacen adecuado para portátiles y CPUs sin GPU dedicada.
-- Personalización de voces: la receta para añadir una voz con 5 minutos de habla permite crear perfiles propios para aplicaciones de marca o asistentes.
-- Investigación en TTS bilingüe: sirve como base para estudiar transferencia entre idiomas y el efecto del replay en el olvido catastrófico, dado que comparte pesos acústicos entre inglés y eslovaco.
-- Prototipado de asistentes de voz: la clonación de voz y los estilos de habla permiten experimentar con voces personalizadas antes de escalar a modelos mayores.
+- Lectura de noticias y artículos en eslovaco: el frontend de texto procesa correctamente fechas, horas, cantidades y nombres propios, lo que permite generar audio de boletines informativos con pronunciación natural sin intervención manual.
+- Audiolibros y narración en inglés: la voz `en_hifi_92_clean` está orientada a estilo estudio/audiolibro, y el streaming por frases permite empezar a reproducir mientras se genera el resto del capítulo.
+- Asistentes de voz en aplicaciones de escritorio: al ejecutarse con `onnxruntime` en CPU sin dependencias pesadas (solo `numpy`, `onnxruntime` y `soundfile` en el paquete eslovaco), se integra en aplicaciones de escritorio que necesitan síntesis local sin conexión.
+- Accesibilidad web: el modelo puede ejecutarse en el navegador con `onnxruntime-web` (WebGPU o WebAssembly), lo que permite ofrecer lectura en voz alta de contenido sin enviar texto a servidores externos.
+- Sistemas de navegación y anuncios en transporte: la lectura correcta de horas, números de andén y cantidades en eslovaco (por ejemplo, "Vlak odchádza o 7:45 z druhej koľaje") encaja en paneles de información al viajero que requieren síntesis offline.
+- Aplicaciones de privacidad sensible: al no salir el audio del dispositivo y no requerir API key, es adecuado para entornos sanitarios, legales o corporativos donde el texto no puede enviarse a la nube.
+- Prototipado y demos interactivas: el espacio de demostración en Hugging Face permite probar inglés y eslovaco generados localmente en el dispositivo antes de integrar el modelo en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta una evaluación cualitativa sobre 12 prompts exigentes en eslovaco, en la que los perfiles Cori y DailyTalk presentaron 26 y 31 errores de transcripción respectivamente sobre 84 palabras cada uno.
+La model card indica una tasa de error de caracteres de aproximadamente 1,3 % en frases no vistas para eslovaco. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que se trata de un modelo TTS y no de un modelo de lenguaje.
+
+| Métrica | Valor |
+|---|---|
+| Tasa de error de caracteres (eslovaco, frases no vistas) | ~1,3 % |
+| Velocidad en modo rápido CPU (inglés) | ~9x más rápido que tiempo real |
+| Frecuencia de muestreo | 24 kHz, mono |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; con 41,8M de parámetros el modelo es muy ligero y puede ejecutarse en CPU.
-- GPU recomendadas: no se especifican; por tamaño, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) sería suficiente, aunque no hay datos oficiales.
-- Cabe en GPU consumer: sí, por el reducido número de parámetros, aunque no se han publicado requisitos oficiales.
-- Opciones de despliegue: script Python del proyecto (`povedz.py`), ONNX Runtime para navegador, y dependencias de Python del proyecto con el código fuente de NVIDIA BigVGAN.
-- Latencia y throughput: el modo rápido reporta aproximadamente 9 veces tiempo real en CPU de portátil (2 pasos de decodificación + Vocos).
+- VRAM estimada para inferencia: no disponible; el modelo está pensado para ejecutarse en CPU.
+- GPU recomendadas: no se especifican; el modo navegador usa WebGPU cuando está disponible.
+- Cabe en GPU consumer: sí, por su tamaño (41,8 millones de parámetros totales); no se detallan modelos concretos.
+- Opciones de despliegue: `onnxruntime` (servidor o portátil), `onnxruntime-web` (navegador con WebGPU o WebAssembly), PyTorch para el paquete inglés (`tts_english`), y vocoder BigVGAN para mayor calidad en inglés.
+- Latencia y throughput: modo rápido en CPU aproximadamente 9 veces más rápido que tiempo real para inglés; no se detallan cifras de latencia por frase.
+- Tamaño del paquete eslovaco en `web/`: aproximadamente 110 MB; ambos paquetes juntos ocupan aproximadamente 0,5 GB.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría con datos verificables de parámetros, contexto o rendimiento.
+No se dispone de datos de benchmarks comparativos en la información proporcionada. A continuación se comparan características técnicas con alternativas de la misma categoría (TTS open source), indicando "no disponible" cuando no hay datos.
+
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| Regulus (mmmhusto/TTS-English) | 41,8 M (total) | No disponible | en, sk | CC BY-SA 4.0 | ONNX, safetensors |
+| Alternativa TTS open source 1 | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Alternativa TTS open source 2 | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se han publicado resultados de benchmarks comparativos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El eslovaco es experimental: en la evaluación con 12 prompts exigentes, los perfiles Cori y DailyTalk registraron 26 y 31 errores de transcripción sobre 84 palabras.
-- Solo se soportan inglés y eslovaco; no hay soporte multilingüe más amplio.
-- La licencia CC BY-SA 4.0 exige atribución y compartir las obras derivadas bajo la misma licencia, lo que puede condicionar el uso comercial.
-- No se dispone de información sobre sesgos de género, acento o hablante en los datos de entrenamiento.
-- Riesgo de alucinación o artefactos de audio: no documentado en la información disponible.
-- El despliegue local requiere instalar las dependencias del proyecto y el código fuente de NVIDIA BigVGAN, lo que añade complejidad frente a soluciones empaquetadas.
-- Los datos de entrenamiento incluyen conjuntos con licencias propias (SlovakSpeech CC BY-SA 4.0, Lili CC0, TrePal CC BY 4.0), cuyas condiciones de atribución deben respetarse.
-- No se documentan límites de longitud de texto ni de contexto para la síntesis.
+- La model card no documenta sesgos conocidos del modelo; no hay información disponible sobre sesgos de género, acento o idioma.
+- Riesgo de alucinación: en TTS, el equivalente es la pronunciación incorrecta o la generación de audio no fiel al texto; la tasa de error de caracteres reportada (~1,3 % en eslovaco) indica que persisten errores en frases no vistas.
+- Limitaciones de contexto o idioma: el modelo cubre inglés y eslovaco; no se documentan otros idiomas. No se especifica la longitud máxima de texto por llamada, aunque el streaming por frases mitiga este límite.
+- Restricciones de licencia: CC BY-SA 4.0 permite uso comercial con atribución y obliga a compartir las obras derivadas bajo la misma licencia; es necesario revisar las condiciones antes de integrarlo en productos propietarios.
+- El paquete inglés requiere PyTorch y `g2p_en`, además de descargar datos de NLTK una vez; el paquete eslovaco es más ligero (solo `numpy`, `onnxruntime` y `soundfile`).
+- Para la mejor calidad en inglés se necesita el vocoder BigVGAN, que requiere clonar el repositorio de NVIDIA por separado.
+- No se dispone de información sobre el número de tokens de entrenamiento ni sobre la composición exacta del dataset, lo que limita la evaluación de la cobertura lingüística.
+- El repositorio tiene 290 descargas y 0 likes en el momento de la consulta, lo que indica una adopción todavía limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mmmhusto/TTS-English
-- Repositorio de la línea TTS-husto (versión v2.0): https://huggingface.co/mmmhusto/TTS-husto/tree/v2.0
-- Demo bilingüe: https://huggingface.co/spaces/mmmhusto/TTS-English-demo
-- Dataset SlovakSpeech Male: https://huggingface.co/datasets/neurlang/slovakspeech_male_dataset
-- Dataset SlovakSpeech Female: https://huggingface.co/datasets/neurlang/slovakspeech_female_dataset
-- Dataset Lili: https://huggingface.co/datasets/vsisik/voice-dataset-lili
-- Dataset TrePal: https://huggingface.co/datasets/streams-sro/trepal
+- Demo en el navegador: https://huggingface.co/spaces/mmmhusto/TTS-English-demo
+- Página de la versión v2.1 (inglés): https://huggingface.co/mmmhusto/Regulus/tree/v2.1
+- Repositorio de BigVGAN (NVIDIA): https://github.com/NVIDIA/BigVGAN
+- Documentación de onnxruntime-web: https://onnxruntime.ai/docs/tutorials/web/

@@ -2,85 +2,100 @@
 
 ## Resumen
 
-El modelo `loom-ai-org/vits-piper-en-gb-miro-loom` es una exportación al formato GGUF del modelo de síntesis de voz VITS de Piper, concretamente la voz británica "miro" del proyecto OpenVoiceOS. Esta adaptación está pensada para el motor de inferencia loom.cpp, que permite ejecutar modelos de IA de forma local y eficiente sobre CPU, sin necesidad de GPU. El modelo conserva los pesos originales sin modificar, pero se reempaquetan en un único archivo GGUF autodescriptivo que incluye la topología del grafo, la tabla de símbolos y el script de control.
+`vits-piper-en-gb-miro-loom` es un modelo de sintesis de voz (text-to-speech) en ingles britanico, exportado al formato GGUF propio del motor loom.cpp. No es un modelo nuevo: empaqueta los pesos sin modificar de `OpenVoiceOS/pipertts_en-GB_miro`, una voz Piper compatible basada en la arquitectura VITS, en un unico fichero autodescriptivo que incluye las topologias del grafo, la tabla de simbolos y el script controlador necesario para ejecutarlo. El autor del empaquetado es `loom-ai-org`, el equipo detrás de loom.cpp y loom-py.
 
-Con 20,4 millones de parámetros y un tamaño de repositorio de 0,2 GB, se trata de un modelo ligero y adecuado para entornos con recursos limitados. A diferencia de los modelos de texto generativo, este checkpoint está especializado exclusivamente en text-to-speech (TTS) y trabaja sobre secuencias de fonemas, no sobre texto crudo. La relevancia actual reside en su integración con el ecosistema loom.cpp, que facilita el despliegue de TTS en aplicaciones embebidas, asistentes de voz y sistemas de lectura automática con un consumo mínimo de memoria.
+El modelo es deliberadamente pequeno: 15.652.419 parametros (unos 15,6 M) y un repositorio de 0,4 GB, lo que lo situa en la categoria de TTS ligero apto para ejecucion en CPU. Su funcion no es la generacion de texto ni el razonamiento, sino convertir secuencias de identificadores de fonemas en audio a 22.050 Hz. El modelo no acepta texto directamente como entrada nativa: trabaja sobre fonemas, y el paso de grafemas a fonemas (G2P) queda fuera del checkpoint, delegado al runtime o al usuario.
 
-El modelo está etiquetado para el idioma inglés (en) y hereda la licencia del modelo base de OpenVoiceOS, que se declara como "other" y debe verificarse antes de su redistribución comercial.
+Es relevante ahora por dos motivos. Primero, porque representa el patron de distribucion de modelos pequenos en formato GGUF con metadatos embebidos, que simplifica el despliegue en entornos sin GPU. Segundo, porque documenta con honestidad sus limites: la model card incluye mediciones de tasa de error de palabra (WER) sobre 30 frases de LibriSpeech que cuantifican cuanto se degrada la calidad segun la calidad del fonemizador empleado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (Variational Inference with adversarial Training for end-to-end Text-to-Speech) |
-| Parametros totales | 20.369.274 |
+| Arquitectura | VITS (variational inference with adversarial learning for end-to-end TTS), exportada a grafo GGUF de loom.cpp |
+| Parametros totales | 15.652.419 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (síntesis de voz, entrada de fonemas) |
-| Tipos de cuantizacion | GGUF (tipo de cuantizacion no especificado en la informacion disponible) |
-| Idiomas soportados | en (ingles britanico) |
-| Licencia | other (heredada del modelo base, consultar OpenVoiceOS/pipertts_en-GB_miro) |
-| Formato de pesos | GGUF (safetensors no aplica; el repo contiene un archivo `.gguf`) |
+| Longitud de contexto | no disponible (modelo TTS; procesa una frase por llamada) |
+| Tipos de cuantizacion | no disponible (el repositorio distribuye un unico GGUF sin variantes declaradas) |
+| Idiomas soportados | en (ingles britanico, voz "miro") |
+| Licencia | other (heredada del modelo base; el repositorio upstream no declara etiqueta `license:` y la model card remite a el antes de redistribuir) |
+| Formato de pesos | GGUF (`vits-piper-en-gb-miro.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-VITS es un modelo de síntesis de voz end-to-end que combina un encoder de texto, un decoder basado en flujos normalizadores (normalizing flows) y un discriminador adversarial. El modelo original de Piper fue entrenado por el proyecto OpenVoiceOS sobre datos de voz en inglés británico, con la voz denominada "miro". No se dispone de información detallada sobre el conjunto de datos de entrenamiento ni el número de tokens utilizados, ni tampoco sobre técnicas de alineación supervisada o ajuste fino adicional.
+La arquitectura subyacente es VITS, un modelo generativo end-to-end que combina un encoder de texto fonetico, un predictor de duracion, un flujo normalizador y un decoder generativo adversarial, entrenado con perdidas de reconstruccion, adversariales y de alineamiento monotono. Esta exportacion no reentrena ni modifica pesos: reproduce los mismos parametros de `OpenVoiceOS/pipertts_en-GB_miro` dentro del contenedor GGUF de loom.cpp, que anade las topologias del grafo, la tabla de simbolos para codificar fonemas y el driver de inferencia.
 
-La exportación a loom.cpp no altera los pesos del modelo; únicamente los reempaqueta en un formato GGUF autodescriptivo que incluye la tabla de símbolos (symbol table) necesaria para interpretar los fonemas. El grapheme-to-phoneme (G2P) no está incluido en el archivo, ya que se considera una propiedad del idioma y no del checkpoint. Por tanto, para usar el modelo con texto natural es necesario instalar un paquete adicional de conversión grafema-fonema, o bien proporcionar directamente los fonemas.
+No se dispone de informacion sobre el numero de tokens de audio, la composicion del corpus de entrenamiento ni si hubo etapas de ajuste fino o preferencia. La model card unicamente indica que la voz fue entrenada sobre fonemas del fonemizador espeak-ng con la voz `en-gb-x-rp`, dato relevante porque explica por que ese fonemizador produce la mejor calidad. Como innovacion de empaquetado, el GGUF es autodescriptivo y expone su propio driver mediante `model.driver_source`, lo que permite inspeccionar los argumentos aceptados sin consultar documentacion externa.
 
 ## Capacidades
 
-- Síntesis de voz a partir de secuencias de fonemas (por ejemplo, `həˈloʊ` para "hello").
-- Generación de audio en formato WAV con una frecuencia de muestreo de 22050 Hz.
-- API de alto nivel en `loom-py-rt` que permite pasar texto directamente si se instala el paquete de fonemas (`loom-py-rt[phonemes]`).
-- Integración con el motor loom.cpp para inferencia local en CPU.
-- El archivo GGUF incluye la tabla de símbolos y el script de control (driver), lo que facilita su uso sin configuración adicional.
-- No soporta tool calling, agentes ni razonamiento multi-paso; es exclusivamente un modelo de síntesis de voz.
+- Sintesis de voz a partir de identificadores de fonemas, con salida de audio a 22.050 Hz.
+- Ruta de texto directo mediante un G2P basado en reglas incluido en el runtime, pensado para ortografias superficiales y con calidad limitada en ingles.
+- Soporte de lexico externo: acepta ficheros TSV `palabra<TAB>IPA` desde ruta local, URL http(s) o `hf://`, lo que permite mejorar la fonemizacion de palabras con estres.
+- Streaming por frases: `model.text2speech.stream` emite el audio oracion a oracion, con `stream.exact = False` (las uniones difieren de una inferencia sobre el texto completo).
+- Control fino mediante la API de bajo nivel `model.infer(...)`, que pasa argumentos directamente al driver embebido.
+- No soporta tool calling, function calling, agentes, vision, audio de entrada ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Asistentes de voz en inglés británico: el modelo puede integrarse en asistentes locales que necesiten una voz natural y ligera, sin depender de servicios en la nube. Su bajo consumo permite ejecutarlo en dispositivos embebidos o en segundo plano.
-- Lectura de textos para accesibilidad: aplicaciones de lectura de pantalla o de documentos pueden convertir texto en audio de forma local, protegiendo la privacidad del usuario al no enviar datos a servidores externos.
-- Generación de audiolibros: sistemas de conversión de libros electrónicos a audio pueden usar este modelo para producir narraciones en inglés británico, con la ventaja de un tamaño reducido y una latencia baja en CPU.
-- Sistemas de respuesta interactiva de voz (IVR): centralitas telefónicas o chatbots de voz pueden utilizar este TTS para generar mensajes dinámicos sin depender de servicios de pago por uso.
-- Doblaje automatizado para vídeos: creadores de contenido pueden generar pistas de voz en inglés británico para vídeos o presentaciones, con control sobre el texto y sin necesidad de GPU.
-- Prototipos de aplicaciones de voz con loom.cpp: desarrolladores que ya usan loom.cpp para otros modelos pueden añadir esta capacidad de TTS con el mismo ecosistema, simplificando el despliegue y el mantenimiento.
+- Lectura de articulos y documentos en aplicaciones de accesibilidad: el modelo convierte texto en voz con un coste computacional minimo (15,6 M de parametros) y puede ejecutarse en el dispositivo del usuario sin depender de la nube.
+- Asistentes de voz locales para domotica: al caber en CPU y no requerir GPU, permite respuestas habladas en dispositivos embebidos o Raspberry Pi, fonemizando el texto con el lexico britanico incluido.
+- Generacion de avisos y notificaciones habladas en ingles britanico: para cadenas cortas y plantillas fijas, la latencia por frase es baja y el resultado es consistente entre llamadas.
+- Pruebas de regresion de pipelines TTS: el fichero GGUF autodescriptivo y el driver embebido facilitan fijar la version del motor y comparar la salida acustica entre revisiones de loom.cpp.
+- Doblaje y prototipado de contenido en ingles britanico: para maquetas de video o podcasts donde se necesita una voz sintetica rapida antes de recurrir a un servicio comercial.
+- Investigacion en fonemizacion: el modelo sirve como banco de pruebas para medir el impacto del G2P, ya que la model card reporta WER de 13,2 % con espeak-ng frente a 25,5 % con el G2P integrado y lexico ipa-dict sobre el mismo conjunto de 30 frases.
+- Generacion de audio para entrenamiento de modelos de reconocimiento de voz: se puede sintetizar corpus controlados en ingles britanico con vocabulario y estres conocidos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se dispone de métricas objetivas como MOS (Mean Opinion Score), velocidad de síntesis o comparaciones con otros modelos TTS en el repositorio ni en la documentación proporcionada.
+Los unicos datos publicados en la informacion disponible son mediciones de calidad de sintesis mediante la tasa de error de palabra (WER) de Whisper-small sobre 30 frases de LibriSpeech, comparando la ruta de fonemas de espeak-ng con la ruta del G2P integrado:
+
+| Configuracion | Version de loom | WER (%) |
+|---|---|---|
+| Fonemas de espeak-ng (`en-gb-x-rp`) | 1.0.0-rc17 o posterior | 13,2 |
+| G2P integrado + lexico ipa-dict | 1.0.0-rc17 o posterior | 25,5 |
+| Fonemas de espeak-ng (`en-gb-x-rp`) | anterior a rc17 | 14,9 |
+| G2P integrado + lexico ipa-dict | anterior a rc17 | 29,4 |
+
+No se han publicado resultados de benchmarks estandar de TTS (MOS, MCD, RTF) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: al tratarse de un modelo de 20,4 millones de parámetros, puede ejecutarse en CPU sin necesidad de GPU. El tamaño del archivo GGUF es de aproximadamente 0,2 GB, por lo que la memoria RAM necesaria es inferior a 1 GB.
-- GPU recomendada: no se requiere GPU; cualquier procesador moderno con soporte para instrucciones AVX2 será suficiente para una síntesis en tiempo real o casi tiempo real.
-- Compatible con hardware embebido: el bajo consumo de memoria y la ausencia de dependencias de GPU lo hacen apto para Raspberry Pi, módulos IoT y sistemas con recursos limitados.
-- Opciones de despliegue: se utiliza mediante la librería Python `loom-py-rt` (disponible en PyPI) y el motor loom.cpp. No se menciona compatibilidad con vLLM, Ollama o TGI, que están orientados a modelos de lenguaje generativo.
-- Latencia y throughput: no se proporcionan datos concretos, pero para un modelo de este tamaño en CPU se espera una latencia de decenas de milisegundos por frase corta, dependiendo del hardware.
+- VRAM estimada: practicamente nula; con 15,6 M de parametros en precision de 32 bits el modelo ocupa del orden de 60 MB, y el repositorio completo pesa 0,4 GB.
+- GPU recomendadas: no requiere GPU. Funciona en CPU; cualquier GPU consumer (e incluso iGPU) es suficiente si se desea acelerar.
+- Cabe en cualquier GPU consumer, incluida una GTX 1050 o una iGPU integrada; tambien en dispositivos ARM de una sola placa.
+- Opciones de despliegue: runtime `loom-py-rt` (PyPI, con extras `hub` y `phonemes`), sobre el motor loom.cpp. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que el formato GGUF es propio de loom.cpp y el grafo es especifico de TTS.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El streaming opera por frases, lo que sugiere que la latencia percibida depende de la longitud de cada oracion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Idioma | Licencia | Observaciones |
+| Modelo | Parametros | Idioma | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| loom-ai-org/vits-piper-en-gb-miro-loom | 20,4M | GGUF (loom.cpp) | en-GB | other | Exportación de Piper para loom.cpp |
-| OpenVoiceOS/pipertts_en-GB_miro | 20,4M | Piper (ONNX) | en-GB | other | Modelo base original de Piper |
-| Otras voces de Piper (p. ej., en_US-lessac) | ~20-30M | Piper (ONNX) | en-US | MIT (varía) | Voces alternativas del proyecto Piper |
+| vits-piper-en-gb-miro-loom | 15,6 M | en-GB | GGUF (loom.cpp) | other (heredada) | Export de Piper VITS; requiere fonemas o G2P externo |
+| OpenVoiceOS/pipertts_en-GB_miro | no disponible | en-GB | Piper (ONNX) | no declarada | Modelo base de este export; mismos pesos |
+| Otras voces Piper en-GB | no disponible | en-GB | Piper (ONNX) | variable por voz | Misma familia y arquitectura VITS; el catalogo Piper agrupa decenas de voces |
+| Coqui TTS / VITS multilingue | no disponible | multi | varios | MPL-2.0 (segun version) | Alternativa de mayor tamano y mas dependencias |
 
-La comparativa se limita a las variantes de Piper, ya que no se dispone de datos de modelos TTS equivalentes en el ecosistema loom.cpp. El modelo base y su exportación comparten los mismos pesos; la diferencia radica en el formato de empaquetado y en el motor de inferencia (ONNX vs. GGUF/loom.cpp). Otras voces de Piper pueden tener licencias distintas y tamaños similares, pero no están disponibles en formato GGUF para loom.cpp en la información proporcionada.
+La comparacion cuantitativa con alternativas no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idioma limitado: el modelo solo soporta inglés (variedad británica). No es adecuado para otros idiomas sin reentrenamiento.
-- Entrada basada en fonemas: el modelo no acepta texto directamente; requiere un paso de conversión grafema-fonema (G2P) que no está incluido en el archivo GGUF. Sin el paquete `loom-py-rt[phonemes]`, el usuario debe proporcionar los fonemas manualmente.
-- Licencia incierta: la etiqueta `license: other` y la advertencia en la model card indican que los términos deben verificarse en el repositorio del modelo base antes de cualquier redistribución comercial.
-- Riesgo de pronunciación incorrecta: al depender de un G2P externo, palabras poco comunes, nombres propios o términos técnicos pueden pronunciarse de forma errónea si el conversor no está bien entrenado.
-- Sin control fino de prosodia: VITS genera una prosodia determinista a partir de los fonemas; no se pueden ajustar parámetros como el tono, la velocidad o el énfasis de forma explícita a través de la API de alto nivel.
-- Sin soporte para otros formatos de audio: la salida se genera en WAV a 22050 Hz; no se menciona soporte para MP3, OGG u otros códecs directamente.
-- Baja adopción: el modelo tiene solo 13 descargas y 0 likes, lo que sugiere una comunidad pequeña y una validación limitada en producción.
+- Solo habla ingles britanico; no cubre otros idiomas ni acentos.
+- No acepta texto de forma nativa: la mejor calidad exige fonemas generados con espeak-ng (`en-gb-x-rp`), que es GPL-3.0 y por eso no se incluye en el paquete.
+- El G2P integrado es de reglas y comete errores en ingles: sin lexico, "time" se transcribe como /tɪm/; con el lexico ipa-dict la WER sube al 25,5 % frente al 13,2 % con espeak-ng.
+- La licencia es `other` y el repositorio upstream no declara etiqueta de licencia; es necesario verificar los terminos del modelo base antes de redistribuir o usar comercialmente.
+- El modelo no transporta su propia frecuencia de muestreo: hay que pasar `sample_rate=22050` manualmente; un valor incorrecto no provoca error, solo reproduce la voz a velocidad equivocada.
+- Requiere loom 1.0.0-rc17 o posterior para el enmarcado correcto de identificadores; versiones anteriores degradan la precision (14,9 % y 29,4 % de WER en el mismo test).
+- El streaming no es exacto: `stream.exact` es `False` y las uniones entre fragmentos difieren de una inferencia sobre el texto completo.
+- Riesgo de alucinacion acustica y artefactos en entradas largas o mal fonemizadas; no se documentan sesgos demograficos ni de otro tipo.
+- No es un modelo de lenguaje: no genera texto, no razona y no admite instrucciones.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/loom-ai-org/vits-piper-en-gb-miro-loom
-- Modelo base (OpenVoiceOS/pipertts_en-GB_miro): https://huggingface.co/OpenVoiceOS/pipertts_en-GB_miro
-- Repositorio loom.cpp: https://github.com/loom-ai-org/loom.cpp
-- Repositorio loom-py: https://github.com/loom-ai-org/loom-py
-- Repositorio loom-exporter: https://github.com/loom-ai-org/loom-exporter
+- Repositorio Hugging Face: https://huggingface.co/loom-ai-org/vits-piper-en-gb-miro-loom
+- Modelo base: https://huggingface.co/OpenVoiceOS/pipertts_en-GB_miro
+- loom.cpp: https://github.com/loom-ai-org/loom.cpp
+- loom-py: https://github.com/loom-ai-org/loom-py
+- loom-exporter: https://github.com/loom-ai-org/loom-exporter
+- Lexico ipa-dict: https://github.com/open-dict-data/ipa-dict
+- Lexico britanico incluido: https://huggingface.co/loom-ai-org/vits-piper-en-gb-miro-loom/resolve/main/lexicons/en_UK.tsv

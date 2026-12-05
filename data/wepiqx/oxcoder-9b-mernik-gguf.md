@@ -2,93 +2,96 @@
 
 ## Resumen
 
-OxCoder-9B-MERNIK-GGUF es un repositorio de cuantizaciones GGUF publicado por el usuario wepiqx sobre el modelo base OrionLLM/OxCoder-9B, un finetune orientado a codigo agentico construido sobre Qwen3.5-9B con una ventana de contexto declarada de 262K tokens. El repositorio no contiene un modelo entrenado desde cero, sino una distribucion de pesos cuantizados preparada para su uso con llama.cpp y herramientas compatibles.
+OxCoder-9B-MERNIK-GGUF es una colección de cuantizaciones GGUF del modelo OrionLLM/OxCoder-9B, un finetune orientado a programación agéntica construido sobre Qwen3.5-9B con una ventana de contexto de 262.144 tokens. El autor de las cuantizaciones es wepiqx, que aplica un método propio denominado MERNIK ("the one who measures") basado en una asignación de bits guiada por matriz de importancia (imatrix) y una cola de prioridades, evaluando cada build con tres métricas complementarias: perplejidad sobre wikitext-2-raw, divergencia KL frente a la referencia Q8 y rendimiento en tareas puntuadas como HumanEval.
 
-La particularidad del proyecto es el metodo de cuantizacion denominado MERNIK, descrito por el autor como una asignacion de precision mediante cola de prioridad guiada por matrices imatrix (calibracion de importancia por activaciones), evaluada simultaneamente con tres criterios: perplejidad sobre un conjunto canary, divergencia KL frente a la referencia y tareas puntuadas. El autor menciona una matriz de calibracion de 6500/5100 elementos y una comparativa entre finetunes sobre la misma base Qwen3.5.
+La relevancia de esta ficha es doble. Por un lado, documenta una cuantización que, según la model card, supera al Q6_K estándar en HumanEval pass@1 (90,24 % frente a 84,15 %) con un fichero de menor tamaño (6,83 GB frente a 7,36 GB). Por otro, expone una metodología de evaluación reproducible con parámetros fijos de muestreo y semillas deterministas, algo poco habitual en cuantizaciones de terceros.
 
-En el momento de redactar esta ficha, la model card indica explicitamente que los cuantizados y los resultados todavia no estan publicados ("coming soon"), por lo que el repositorio funciona como anuncio y contenedor de resultados futuros mas que como artefacto listo para produccion. No hay pesos descargables, no hay tabla de benchmarks y el contador de descargas es cero. La relevancia actual es, por tanto, la de un experimento de metodologia de cuantizacion, no la de un modelo desplegable.
+El modelo subyacente tiene 8.953.803.264 parámetros y licencia Apache 2.0. El repositorio ocupa 19,0 GB e incluye varios builds con nombres que codifican el método de asignación (6500-Q8, 6500-SMSE, 5100-Q4) y el espacio de nombres MERNIK, que agrupa las variantes experimentales del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el modelo base se describe como finetune de Qwen3.5-9B; no se detalla la arquitectura interna) |
-| Parametros totales | Aproximadamente 9.000 millones (segun la denominacion del modelo base; no se confirma en la informacion proporcionada) |
-| Parametros activos | No aplica (no se indica que sea un modelo MoE) |
-| Longitud de contexto | 262.000 tokens (262K, segun la model card del repositorio) |
-| Tipos de cuantizacion | GGUF con imatrix y "hybrid quantization" (metodo MERNIK); los niveles concretos de cuantizacion no estan publicados |
-| Idiomas soportados | Ingles (etiqueta `en` en los metadatos) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (libreria `gguf`, orientado a llama.cpp) |
+| Arquitectura | Transformer decoder-only (base Qwen3.5-9B, finetune agéntico de código) |
+| Parametros totales | 8.953.803.264 (8,95 B) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | 262.144 tokens (según model card) |
+| Tipos de cuantizacion | GGUF con asignación imatrix y cola de prioridades: builds 6500-Q8, 6500-SMSE y 5100-Q4; referencia Q6_K estándar |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (librería llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura del modelo base en los datos proporcionados. La model card del repositorio de cuantizacion describe OrionLLM/OxCoder-9B como un finetune de Qwen3.5-9B orientado a codigo agentico, con 262K tokens de contexto. No se especifica el numero de parametros exacto, la composicion del dataset de entrenamiento, el volumen de tokens utilizados ni si se aplicaron tecnicas de alineacion como RLHF, DPO o RLVR.
+La arquitectura del modelo base es un transformer decoder-only derivado de Qwen3.5-9B, con 8,95 mil millones de parámetros y un contexto declarado de 262.144 tokens. Sobre esa base, OrionLLM aplicó un finetune orientado a programación agéntica, del cual no se detallan en la información disponible ni el volumen de tokens de entrenamiento, ni la composición del dataset, ni si hubo fases de RLHF o DPO.
 
-El unico elemento tecnico distintivo documentado es el propio proceso de cuantizacion MERNIK, que el autor define como una asignacion de precision por cola de prioridad guiada por imatrix y validada con tres metricas complementarias: perplejidad sobre un conjunto canary, divergencia KL respecto al modelo de referencia en precision completa y tareas puntuadas (entre ellas HumanEval, segun las etiquetas del repositorio). Se menciona ademas una matriz de calibracion de 6500/5100 elementos y una comparacion directa entre finetunes sobre la misma base Qwen3.5. No se han publicado ni los artefactos resultantes ni los numeros de dichas mediciones.
+Lo específico de este repositorio es el proceso de cuantización. MERNIK asigna bits mediante una cola de prioridades guiada por la matriz de importancia (imatrix) del propio modelo, en lugar de aplicar una receta uniforme por tipo de tensor. Cada build se valida con tres columnas en sinergia: perplejidad como canario de degradación, divergencia KL frente a la referencia Q8 como criterio de ranking y tareas puntuadas (HumanEval) como veredicto funcional. Las variantes SMSE y SMAPE parecen corresponder a distintas funciones de error usadas en la asignación, aunque la información disponible no detalla su formulación exacta.
 
 ## Capacidades
 
-- Generacion de texto y de codigo, heredadas del modelo base OrionLLM/OxCoder-9B, segun la descripcion del autor.
-- Razonamiento agentico multi-paso: la model card califica el modelo base como "agentic coding finetune".
-- Manejo de contexto largo de hasta 262K tokens, lo que permite procesar repositorios o conversaciones extensas en una sola ventana.
-- Evaluacion orientada a codigo: la etiqueta `humaneval` sugiere que el autor mide capacidad de sintesis de funciones sobre ese benchmark, aunque no se publican resultados.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Capacidades multilingues: limitadas al ingles segun los metadatos; no se declara soporte de castellano ni de otros idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
+- Generación de texto y código en inglés, con foco en tareas de programación.
+- Razonamiento de múltiples pasos y flujos agénticos heredados del finetune del modelo base.
+- Resolución de problemas de código estilo HumanEval (funciones completas a partir de docstring).
+- Ventana de contexto de 262.144 tokens, adecuada para repositorios y conversaciones largas.
+- Compatibilidad con `llama-server --jinja`, lo que habilita plantillas de chat y presumiblemente tool calling a través del servidor de llama.cpp.
+- Etiquetas think: la model card menciona que los modelos "thinkers" reparten la masa del primer token, lo que sugiere soporte de modo de razonamiento explícito en el modelo base.
+- Capacidades multilingües: limitadas al inglés según el campo `language`.
 
 ## Casos de uso
 
-- Asistencia de codigo en editor o IDE: el modelo base esta afinado para codigo, y la ventana de 262K tokens permite cargar varios ficheros de un mismo modulo como contexto para autocompletado o refactorizacion.
-- Analisis de repositorios completos: con 262K tokens de contexto se pueden incluir arboles de directorios, ficheros de configuracion y varios modulos para tareas de auditoria o explicacion de arquitectura.
-- Despliegue local en estaciones de trabajo: al distribuirse en GGUF sobre llama.cpp, el objetivo es ejecucion en GPU de consumo o incluso CPU con cuantizaciones agresivas, sin depender de APIs externas.
-- Generacion de codigo en pipelines de CI/CD: su tamano de 9B y formato GGUF permiten integrarlo en runners con GPU dedicada para tareas de generacion de tests o parches, siempre que se confirme el soporte de tool calling.
-- Evaluacion comparativa de metodos de cuantizacion: el repositorio esta pensado como banco de pruebas del protocolo MERNIK frente a cuantizaciones de referencia, util para equipos que investigan degradacion por cuantizacion.
-- Migracion de prototipos a produccion con licencia permisiva: la licencia Apache-2.0 permite uso comercial, a diferencia de otros pesos con licencias restrictivas, lo que facilita su incorporacion en productos internos.
-- Investigacion en compresion de modelos: la combinacion de PPL, KLD y tareas puntuadas como criterio de seleccion de precision es un caso de estudio replicable en otros modelos.
-
-Nota: al no existir pesos publicados en el momento de redactar esta ficha, ninguno de estos casos puede ejecutarse todavia con este repositorio concreto.
+- Autocompletado y generación de código en IDE: el build 6500-Q8 con 90,24 % en HumanEval pass@1 es adecuado para sugerencias de funciones completas con latencia baja en GPU de consumo, gracias a sus 6,83 GB.
+- Agentes de refactorización sobre repositorios: la ventana de 262.144 tokens permite cargar varios ficheros y mantener el contexto de dependencias entre módulos en una sola sesión.
+- Evaluación de cuantizaciones en pipelines de CI: los parámetros fijos de la model card (temperatura 1.0, top_p 0.95, top_k 20, semillas fijas) permiten reproducir la comparativa entre builds y detectar regresiones.
+- Despliegue en estaciones de trabajo sin GPU de datacenter: el build 5100-Q4 ocupa 5,36 GB y mantiene 88,41 % en HumanEval, por lo que cabe en GPUs de 8 GB con margen para contexto moderado.
+- Generación de tests unitarios: el modelo puede producir casos de prueba a partir de firmas y docstrings, integrándose en flujos de `llama-server` con plantilla Jinja.
+- Asistencia a revisión de código en local: al ser Apache 2.0 y ejecutarse con llama.cpp, puede desplegarse en entornos sin conexión para cumplir requisitos de confidencialidad.
+- Prototipado de asistentes de documentación técnica: con contexto largo puede resumir y responder preguntas sobre manuales y APIs extensas en inglés.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que las mediciones de perplejidad, divergencia KL y tareas puntuadas (incluida HumanEval) estan en proceso, y que los resultados se publicaran en la misma pagina.
+Datos publicados en la model card. HumanEval con 164 tareas, pass@1, `llama-server --jinja`, temperatura 1.0 / top_p 0.95 / top_k 20 / presence 0.0, max_tokens 2048, semillas fijas. PPL y KLD con `llama-perplexity -ngl 99 -c 1024 -n 64 -b 512 --seed 7` sobre wikitext-2-raw.
+
+| Build | Tamano | PPL | KLD vs Q8 | HumanEval pass@1 |
+|---|---:|---:|---:|---:|
+| MERNIK-6500-Q8 | 6,83 GB | 7,5125 | 0,0386 | 90,24 % (148/164) |
+| MERNIK-6500-SMSE | 6,83 GB | 7,5410 | no disponible | 91,46 % (150/164) |
+| MERNIK-5100-Q4 | 5,36 GB | 7,5670 | 0,0505 | 88,41 % (145/164) |
+| Q6_K estándar | 7,36 GB | 7,6758 | 0,0116 | 84,15 % (138/164) |
+
+La model card añade un resultado de GPQA en modo reconocimiento (no estándar): 49,5 % para Ox-MSE-6500 y 49,0 % para Ox-SMAPE-5100, por debajo de Neo, lo que el autor atribuye a que los modelos con razonamiento reparten la masa del primer token. No se han publicado resultados de MMLU, GSM8K ni otros benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo denso de ~9B parametros en GGUF, una cuantizacion de 4 bits ocuparia en torno a 5-6 GB de pesos y una de 8 bits en torno a 9-10 GB; estas cifras son estimaciones derivadas del tamano, no datos publicados por el autor.
-- GPU recomendadas: no especificadas. Por tamano, el modelo seria desplegable en GPUs de consumo recientes con 12-16 GB o mas de VRAM en cuantizaciones bajas, y en GPUs profesionales (A100, H100, L40S) para cuantizaciones altas y contextos largos.
-- Compatibilidad con GPU de consumo: probable en cuantizaciones de 4-6 bits si el modelo final se mantiene en torno a 9B parametros, pero no confirmado.
-- Opciones de despliegue: llama.cpp y cualquier runtime compatible con GGUF (Ollama, LM Studio, kobold.cpp). vLLM y TGI no son los formatos objetivo del repositorio, aunque podrian usarse si se publican pesos en safetensors.
-- Latencia y throughput: no disponibles. No se han publicado mediciones.
+- VRAM estimada para inferencia: aproximadamente 7,5-8 GB para el build 6500-Q8 (6,83 GB de pesos más caché KV), unos 6 GB para el 5100-Q4 (5,36 GB de pesos) y unos 8 GB para el Q6_K estándar.
+- GPU recomendadas: RTX 4090, RTX 4080, RTX 3090 o A100/H100 para despliegues con contexto largo. Con 262.144 tokens de contexto, la caché KV crece de forma significativa y puede requerir GPUs de 24 GB o más para ventanas completas.
+- Cabe en GPU de consumo: sí, en tarjetas de 8 GB o más con cuantizaciones Q4 y contextos moderados; en 12-16 GB con Q8 y contexto amplio.
+- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`), Ollama y cualquier runtime compatible con GGUF. La model card cita `llama-server --jinja` para plantillas de chat.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Estado |
-|---|---|---|---|---|---|
-| wepiqx/OxCoder-9B-MERNIK-GGUF | ~9B (segun modelo base) | 262K | Apache-2.0 | GGUF | Cuantizados no publicados |
-| OrionLLM/OxCoder-9B | ~9B | 262K | No disponible en la informacion proporcionada | No disponible | Modelo base de referencia |
-| wepiqx/NeoHorse-1-9B-MERNIK-GGUF | ~9B | No disponible | No disponible | GGUF | Mismo protocolo MERNIK, citado por el autor |
+| Modelo | Parametros | Contexto | HumanEval pass@1 | Licencia | Formato |
+|---|---:|---:|---:|---|---|
+| OxCoder-9B-MERNIK-6500-Q8 | 8,95 B | 262.144 | 90,24 % | Apache 2.0 | GGUF |
+| OxCoder-9B-MERNIK-6500-SMSE | 8,95 B | 262.144 | 91,46 % | Apache 2.0 | GGUF |
+| OxCoder-9B Q6_K estándar | 8,95 B | 262.144 | 84,15 % | Apache 2.0 | GGUF |
+| NeoHorse (referencia del autor) | no disponible | no disponible | inferior a Ox en HumanEval según la model card | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativos entre estos modelos en la informacion proporcionada, por lo que la comparacion se limita a parametros, contexto, licencia y disponibilidad.
+La comparativa se limita a variantes del mismo modelo base y a la referencia NeoHorse citada por el autor; no se dispone de datos de modelos comparables de otros fabricantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos descargables en el momento de la consulta: la model card indica "coming soon" para los cuantizados y los resultados.
-- No hay resultados de benchmarks publicados, por lo que no es posible verificar la calidad del modelo ni la degradacion introducida por la cuantizacion.
-- La metodologia MERNIK esta descrita de forma resumida por su propio autor; no se ha sometido a revision por pares ni se han publicado detalles reproducibles mas alla de la matriz de calibracion mencionada.
-- Idioma: unicamente ingles declarado. El rendimiento en castellano no esta documentado y no deberia asumirse.
-- Riesgo de alucinacion: inherente a los modelos generativos de este tamano; no hay evaluaciones de fidelidad publicadas.
-- Sesgos: no se han publicado analisis de sesgos ni de composicion del dataset de entrenamiento del modelo base.
-- Licencia: Apache-2.0 en este repositorio, permisiva para uso comercial, pero conviene verificar la licencia efectiva del modelo base OrionLLM/OxCoder-9B, que no consta en la informacion proporcionada.
-- Contexto largo: aunque se declaran 262K tokens, no se han publicado pruebas de recuperacion de informacion (needle-in-a-haystack) que confirmen dicho rendimiento en la practica.
-- Fechas de creacion y actualizacion del repositorio (2026-09-13) resultan posteriores a la fecha habitual de consulta; conviene verificar la vigencia del contenido antes de citarlo.
-- El repositorio tiene 0 descargas y 1 like, lo que indica ausencia de validacion por parte de la comunidad.
-- La busqueda web asociada no devolvio ningun resultado relevante sobre este modelo: los enlaces recuperados correspondian a servicios de reparto de pizza y no guardan relacion con el contenido solicitado.
+- El modelo solo declara soporte de inglés; el rendimiento en castellano no está evaluado y probablemente sea inferior.
+- Riesgo de alucinación en código: HumanEval pass@1 del 90 % implica que aproximadamente 1 de cada 10 funciones generadas no pasa los tests, por lo que se requiere validación automática en producción.
+- La evaluación se realizó con temperatura 1.0 y semillas fijas; el rendimiento puede variar con otros parámetros de muestreo.
+- El resultado de GPQA en modo reconocimiento es no estándar y el propio autor advierte que no equivale a razonamiento; no debe compararse con cifras oficiales.
+- La caché KV para 262.144 tokens es muy costosa en memoria; en la práctica el contexto útil estará limitado por la VRAM disponible.
+- Los builds SMSE y SMAPE son experimentales y con menor documentación que los Q8 y Q4.
+- Licencia Apache 2.0 permite uso comercial, pero al ser una cuantización de un finetune de Qwen3.5-9B conviene verificar las condiciones del modelo base original antes de redistribuir.
+- El repositorio tiene pocas descargas (195) y likes (5), por lo que la validación comunitaria es escasa.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/wepiqx/OxCoder-9B-MERNIK-GGUF
 - Modelo base: https://huggingface.co/OrionLLM/OxCoder-9B
-- Metodo y protocolo MERNIK: https://huggingface.co/wepiqx/MERNIK
-- Repositorio con el mismo protocolo, citado por el autor: https://huggingface.co/wepiqx/NeoHorse-1-9B-MERNIK-GGUF
-- Papers, blogs, repositorios o demos adicionales: no disponible (la busqueda web no devolvio resultados relevantes)
+- Metodología MERNIK: https://huggingface.co/wepiqx/MERNIK

@@ -2,107 +2,88 @@
 
 ## Resumen
 
-Sakura-DeepSeek-V4.1-Flash-1017-Unsloth-UD-IQ3_XXS-Engram-Q3_K es un repack de cuantización GGUF publicado por el usuario webmp3 a partir del checkpoint DeepSeek-V4.1-Flash-1017, un modelo de mezcla de expertos (MoE) de 748.494.643.824 parámetros totales según los safetensors del checkpoint original. El paquete no reentrena ni repodera nada: copia los seis shards del backbone del GGUF de unsloth y sustituye únicamente las tablas de búsqueda Engram por una carga Q3_K ya cuantizada previamente, reduciendo el conjunto principal de 394,737 GB a 317,934 GB (un 19,46 % menos, 76,802 GB ahorrados).
+Sakura DeepSeek-V4.1-Flash-1017 · UD-IQ3_XXS · Engram Q3_K es un repack cuantizado del checkpoint DeepSeek-V4.1-Flash-1017, un modelo de lenguaje de tipo mixture-of-experts (MoE) desarrollado originalmente por DeepSeek y distribuido en formato GGUF por Unsloth. Este paquete concreto, publicado por el usuario webmp3 bajo el paraguas "Sakura", sustituye unicamente las tablas de busqueda Engram del backbone original por datos Q3_K ya existentes, manteniendo intactos todos los expertos enrutados y el backbone UD-IQ3_XXS. El resultado reduce el conjunto principal de ficheros de 394,737 GB a 317,934 GB, un ahorro del 19,46%.
 
-Su interés es práctico: permite ejecutar un modelo de ~748B parámetros en un espacio de disco mucho menor que el GGUF de partida, manteniendo intactos todos los expertos enrutados y todas las filas de las tablas Engram, sin poda ni recuantización adicional del backbone. La etiqueta UD-IQ3_XXS describe la receta del backbone heredado de unsloth, mientras que Q3_K describe exclusivamente las tablas Engram: no es una cuantización Q3_K del modelo completo.
+El modelo base declara 748.494.643.824 parametros totales (unos 748,5 mil millones), lo que lo situa en la categoria de modelos frontera servidos mediante arquitectura MoE. Los idiomas declarados son ingles y chino, y la licencia es MIT. El repositorio ocupa 317,9 GB y se distribuye en siete ficheros GGUF numerados que deben mantenerse juntos.
 
-La contrapartida es importante: el autor declara explícitamente que no se ha realizado ninguna prueba de inferencia completa sobre este paquete exacto. Las verificaciones cubren integridad de ficheros, formato, direccionamiento, geometría de tablas y rutas de decoder aisladas en CPU, pero no calidad de generación, perplejidad, velocidad ni encaje en hardware concreto. El modelo es relevante para quien necesite evaluar la familia DeepSeek-V4.1 Flash en un entorno con restricciones de almacenamiento, asumiendo que debe validar por su cuenta el comportamiento real.
+La relevancia de esta ficha radica en que documenta un artefacto de cuantizacion de terceros, no un modelo entrenado desde cero: el autor advierte explicitamente de que no se ha realizado ninguna prueba de inferencia completa sobre este paquete exacto, por lo que las garantias de calidad, velocidad y ajuste a hardware son limitadas. Es util para desarrolladores que evaluan opciones de despliegue de modelos MoE de gran tamano en entornos con restricciones de almacenamiento, pero debe tratarse con cautela en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE) con tablas de búsqueda Engram en las capas 1 y 14 (según model card); detalles de atención yrutado no disponibles |
-| Parametros totales | 748.494.643.824 (dato de safetensors del checkpoint base) |
+| Arquitectura | Mixture-of-experts (MoE) transformer, con capas Engram de busqueda tabular |
+| Parametros totales | 748.494.643.824 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Backbone UD-IQ3_XXS (heredado de unsloth); tablas Engram en Q3_K (GGML type 11, 110 bytes por fila de 256 valores); sin MXFP8, IQ4_NL, Q5_K ni Q6_K en las tablas Engram de este paquete |
-| Idiomas soportados | en, zh |
-| Licencia | MIT (según etiqueta del repo; condiciones del checkpoint original no disponibles) |
-| Formato de pesos | GGUF, 7 shards numerados; conjunto principal 317.934.311.867 bytes (296,099 GiB); repo completo 317,9 GB |
+| Tipos de cuantizacion | Backbone UD-IQ3_XXS; tablas Engram en Q3_K (GGML tipo 11, 110 bytes por fila de 256 valores) |
+| Idiomas soportados | Ingles (en), chino (zh) |
+| Licencia | MIT |
+| Formato de pesos | GGUF (7 ficheros shard numerados) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es DeepSeek-V4.1-Flash-1017, un MoE de 748B parámetros totales. La model card de este repack no documenta la composición del dataset de entrenamiento, el número de tokens vistos, ni si hubo RLHF, DPO u otras fases de alineación: esos datos no están disponibles en la información proporcionada. Tampoco se detalla el mecanismo de atención ni si el modelo incorpora atención lineal, decodificación especulativa u otras innovaciones del checkpoint original.
+El modelo base es un transformer de tipo mixture-of-experts con un total de 748,5 mil millones de parametros. La innovacion estructural mas destacable de esta variante son las capas Engram, presentes en las capas 1 y 14, que funcionan como tablas de busqueda con 384.006.168 y 384.016.682 filas respectivamente (768.022.850 filas en total), cada una de 256 valores. Estas tablas se almacenan en un unico fichero combinado, con la capa 1 seguida de la capa 14, y un indice de inicio de segunda capa en la fila 384.006.168.
 
-El elemento diferencial del paquete son las tablas Engram, descritas como tablas de búsqueda con mapeo de tokens, constantes de hash, tamaños de bucket y metadatos de direccionamiento. Ocupan dos capas (1 y 14), con 384.006.168 y 384.016.682 filas respectivamente, 768.022.850 filas totales y 256 valores por fila, almacenadas como una única tabla combinada (capa 1 seguida de la capa 14) con índice de corte en la fila 384.006.168. La carga Q3_K ocupa 84.482.513.500 bytes. El autor verificó 192 filas Q3 reales de ambas capas (incluidas filas centrales y finales) contra fixtures congelados, así como los límites de capa, gathers inversos y offsets de 64 bits en la ruta nativa host-gather Q3_K, pero no caracterizó el efecto de la cuantización Q3_K sobre la calidad final.
-
-En cuanto a la procedencia: el backbone proviene de la revisión `60ad3651641b5c97679c807e064ab1d7a3ca1455` de unsloth/DeepSeek-V4.1-Flash-1017-GGUF, y la carga Q3_K se reutiliza de la variante Sakura Maya-S (revisión `4a701f59f623b08a859368926cd9a210ab446941`), cuantizada a su vez desde las tablas Q6_K de peasantsmith. No se recuantiza nada en este paso: solo se ajusta la cabecera GGUF de la tabla.
+El proceso de cuantizacion de este repack no reentrena ni poda nada: los seis shards del backbone se copiaron del repositorio de Unsloth conservando tamanos y hashes LFS SHA-256, y los expertos enrutados no se modificaron. Solo se sustituyo el payload de las tablas Engram por datos Q3_K preexistentes, procedentes de la variante Sakura Maya-S, que a su vez se cuantizo desde las tablas Q6_K de peasantsmith usando GGML en el commit c7fc5094. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino, según el `pipeline_tag` y los idiomas declarados.
-- Razonamiento y generación de código: capacidades propias del checkpoint DeepSeek-V4.1-Flash subyacente; no cuantificadas en esta ficha por ausencia de benchmarks del paquete.
-- Palabras clave declaradas por el autor: `conversational`, `text-generation`, `endpoints_compatible`, `imatrix`, `mixture-of-experts`.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere despliegue vía API compatible con el runtime de referencia; no se especifica el contrato exacto.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multimodales: el autor menciona ficheros opcionales de visión fuera del conjunto principal, pero no se documenta su funcionamiento ni se han validado.
-- Modo thinking explícito: no disponible.
-- Capacidad multilingüe: limitada a en y zh según la etiqueta de idiomas; no se declara castellano.
+- Generacion de texto conversacional y continuacion de texto, segun el pipeline declarado (text-generation).
+- Razonamiento y conocimiento general heredados del checkpoint DeepSeek-V4.1-Flash-1017 original.
+- Soporte multilingue limitado a ingles y chino segun los metadatos declarados.
+- Compatibilidad con endpoints (tag endpoints_compatible), lo que sugiere integracion con APIs de inferencia estandar.
+- Capacidad de ejecucion en formato GGUF mediante runtimes compatibles con el layout DeepSeek-4.1 de Unsloth.
+- No se documentan capacidades de vision, audio, tool calling ni modo thinking en la informacion disponible para este paquete.
 
 ## Casos de uso
 
-- Evaluación de la familia DeepSeek-V4.1 Flash con presupuesto de disco reducido: el paquete ahorra 76,802 GB frente al GGUF de unsloth, lo que permite alojar el modelo en volúmenes de almacenamiento donde la variante de 394,7 GB no cabría, manteniendo todos los expertos.
-- Servicio de chat en inglés o chino con MoE de gran escala: adecuado para conversaciones multi-turno en esos dos idiomas, siempre que se valide antes la calidad de generación del paquete, no medida por el autor.
-- Investigación sobre cuantización de tablas de búsqueda: las tablas Engram en Q3_K con geometría documentada (768.022.850 filas × 256 valores) y fixtures de filas reales sirven como material para estudiar el impacto de cuantizar lookup tables frente a cuantizar pesos densos.
-- Réplica de pipelines de inferencia GGUF: útil para probar runtimes que soporten el layout DeepSeek-4.1 de unsloth, en concreto el fork de llama.cpp en el commit `b72050d03ae14bb3cb5138ecefab3f3f65157d31` (PR #30817), verificando la ruta host-gather Q3_K.
-- Archivado y distribución de checkpoints: al conservar las identidades LFS SHA-256 de los seis shards del backbone, el paquete es verificable de extremo a extremo, lo que facilita su uso en entornos con requisitos de procedencia.
-- Despliegue en clúster con offload a disco o CPU: dado el tamaño del conjunto principal (296,099 GiB), encaja en escenarios de inferencia con memoria agregada muy grande o con capas descargadas a RAM/disco, no en estaciones de trabajo monousuario.
-- Base para experimentos de cuantización incremental: al separar backbone y tablas Engram, permite sustituir solo el componente Engram por otras precisiones sin tocar los expertos.
+- Evaluacion de modelos MoE de gran escala en laboratorio: el paquete permite cargar un modelo de 748,5 mil millones de parametros en un espacio de almacenamiento reducido (317,9 GB) para experimentar con tecnicas de cuantizacion y comparar el backbone IQ3_XXS frente a las tablas Engram Q3_K.
+- Investigacion sobre cuantizacion de tablas de busqueda: util para estudiar como afecta la sustitucion de tablas Engram Q6_K por Q3_K al comportamiento del modelo, con la salvedad de que el autor no ha medido perplejidad ni calidad de generacion.
+- Despliegue en servidores con GPU de gran memoria: con 317,9 GB de pesos, encaja en nodos multi-GPU (por ejemplo, configuraciones de 8x A100 80 GB o 8x H100 80 GB) para servir generacion de texto en ingles y chino.
+- Generacion de texto en chino e ingles: el modelo declara soporte para ambos idiomas, por lo que puede emplearse en tareas de redaccion, traduccion o resumen bilingue, siempre que se valide la calidad con pruebas propias.
+- Reproduccion de pipelines de cuantizacion GGUF: el repositorio incluye manifests de build, hashes y registros de compatibilidad que sirven como referencia para ingenieros que construyen sus propios repacks.
+- Benchmarking de runtimes llama.cpp: el paquete esta pensado para el fork de danielhanchen en el commit b72050d0 (PR #30817), lo que permite comparar el rendimiento del path host-gather Q3_K nativo frente a otras implementaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-El autor indica expresamente que no se han ejecutado pruebas de inferencia completa, calidad de generación, perplejidad ni velocidad sobre este paquete exacto, y que los benchmarks del upstream y de otras variantes Sakura no son mediciones de esta release. El error de reconstrucción de filas tampoco equivale a calidad del modelo.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no se ha realizado ninguna prueba de inferencia completa, calidad de generacion, perplejidad ni velocidad sobre este paquete exacto, y que los benchmarks del upstream y de otras variantes Sakura no son mediciones de esta release.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible como medición. Como cota inferior derivada del tamaño de los pesos, el conjunto principal son 296,099 GiB (317,934 GB decimales) en disco, a los que hay que sumar caché KV y buffers de runtime; el autor advierte explícitamente que el tamaño de fichero no es consumo de RAM/VRAM ni prueba de que el paquete quepa en una máquina concreta.
-- GPU recomendadas: no disponibles. Por volumen de pesos, un despliegue íntegro en VRAM requiere agregados del orden de 300 GiB o más, lo que implica múltiples aceleradores de 80 GB (A100/H100/H200) o reparto entre VRAM, RAM y disco; no hay ninguna combinación validada por el autor.
-- ¿Cabe en GPU de consumo? No para el conjunto completo: 296,099 GiB de pesos exceden con holgura los 24 GB de una RTX 4090 o los 32 GB de una RTX 5090. Solo sería viable con offload masivo a RAM o disco, escenario no probado.
-- Opciones de despliegue: runtime que soporte el layout DeepSeek-4.1 de unsloth; el autor cita el fork de llama.cpp en `b72050d03ae14bb3cb5138ecefab3f3f65157d31` (PR #30817). Advierte que esto no cualifica a llama.cpp estándar, LM Studio ni versiones de Maya. Compatibilidad con vLLM, TGI u Ollama: no disponible.
-- Latencia y throughput: no disponibles. No se ha ejecutado ninguna prueba de velocidad.
-- Requisitos de plataforma: no se ha realizado cualificación en GPU, Windows ni AMD; las verificaciones de decoder y direccionamiento son en CPU aislada.
-- Almacenamiento: el repo completo ocupa 317,9 GB; el conjunto principal, 296,099 GiB. Los ficheros DSpark/drafter, visión, imatrix, runtime y documentación son opcionales y quedan fuera de esa cifra.
+- VRAM estimada: no disponible de forma oficial. Como referencia de orden de magnitud, el conjunto principal de ficheros pesa 296,099 GiB y el repo completo 317,9 GB, por lo que la inferencia requiere memoria agregada del mismo orden (los pesos deben residir en RAM o VRAM).
+- GPU recomendadas: no hay cualificacion oficial. Por el volumen de pesos, se necesitan configuraciones multi-GPU de clase数据中心, como 8x A100 80 GB, 8x H100 80 GB o similares; no cabe en una GPU de consumo individual.
+- GPU de consumo: no cabe en ninguna GPU consumer actual (RTX 4090 con 24 GB, etc.) al tratarse de un modelo de 748,5 mil millones de parametros.
+- Opciones de despliegue: llama.cpp en el fork de danielhanchen (commit b72050d03ae14bb3cb5138ecefab3f3f65157d31, PR #30817 de ggml-org/llama.cpp). El autor advierte que no esta cualificado para llama.cpp estandar, LM Studio ni versiones de Maya.
+- Latencia y throughput: no disponibles; no se han medido para este paquete.
 
 ## Comparativa con modelos similares
 
-Comparativa dentro de la misma familia de releases, con datos de la propia model card. No se dispone de información sobre modelos de otras familias comparables.
-
-| Release | Contenido | Tamano | Notas |
-|---|---|---|---|
-| Este paquete (UD-IQ3_XXS + Engram Q3_K) | Backbone UD-IQ3_XXS intacto + tablas Engram Q3_K | 317.934.311.867 B (296,099 GiB) | Sin prueba de inferencia completa; backbone idéntico al upstream por SHA-256 |
-| Upstream unsloth/DeepSeek-V4.1-Flash-1017-GGUF | Conjunto GGUF principal con tablas Engram originales | 394.736.596.867 B | Base directa de este repack; backbone sin cambios |
-| Variante Sakura Maya-S (Engram Q3_K, IQ2_XXS) | IQ2_XXS + Engram Q3_K | 339.478 GB (original Maya-S) | Origen de la carga Q3_K reutilizada; no es un baseline de memoria o calidad equivalente |
-| Checkpoint oficial en safetensors | Pesos completos | ~510,297 GB (paquete amplio) | Referencia de origen; cifras no comparables en calidad ni memoria |
-
-Frente a los 394,737 GB del upstream, este repack reduce un 19,46 %. Frente al checkpoint en safetensors (~510,297 GB), la reducción es aún mayor, pero la comparación no es homogénea porque el empaquetado y el alcance difieren. No hay datos de rendimiento que permitan comparar calidad entre variantes.
+| Modelo | Parametros totales | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sakura DeepSeek-V4.1-Flash-1017 UD-IQ3_XXS Engram Q3_K (este) | 748,5 mil millones | no disponible | Backbone IQ3_XXS + Engram Q3_K | MIT | GGUF, 317,9 GB |
+| Unsloth DeepSeek-V4.1-Flash-1017-GGUF (upstream directo) | 748,5 mil millones | no disponible | UD-IQ3_XXS original | MIT | GGUF, 394,7 GB |
+| Sakura Maya-S IQ2_XXS Engram Q3_K | no disponible | no disponible | IQ2_XXS + Engram Q3_K | MIT | GGUF, 339,5 GB (Maya-S original) |
+| DeepSeek-V4.1-Flash-1017 (checkpoint safetensors) | 748,5 mil millones | no disponible | safetensors (sin cuantizar) | MIT | safetensors, ~510,3 GB |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de validación de inferencia: el autor declara que no se ha ejecutado una prueba de generación completa. No hay garantía de que el paquete produzca texto coherente con el runtime indicado.
-- Sin métricas de calidad: no se han medido perplejidad, benchmarks, velocidad ni encaje en hardware. Cualquier cifra de rendimiento atribuida a este repo sería inventada.
-- Dependencia estricta de runtime: requiere un fork concreto de llama.cpp (`b72050d03ae14bb3cb5138ecefab3f3f65157d31`). No está cualificado para llama.cpp estándar, LM Studio ni versiones de Maya; usarlo con otro runtime puede fallar silenciosamente.
-- Etiqueta potencialmente engañosa: UD-IQ3_XXS describe el backbone, no el modelo completo; Q3_K se aplica solo a las tablas Engram. Asumir que todo el modelo está en Q3_K o en IQ3_XXS es un error.
-- Cobertura de verificación parcial: las comprobaciones de decoder y direccionamiento son en CPU aislada; no se ha cualificado ejecución en GPU, Windows ni AMD.
-- Muestreo insuficiente para identidad completa: se compararon 192 filas Q3 y 96 filas Q6 en variantes relacionadas; el propio autor advierte que las muestras no prueban la identidad completa del payload Q6 original.
-- Idiomas: solo en y zh. El rendimiento en castellano no está declarado ni medido.
-- Sesgos: no documentados. Al no haber evaluación del paquete, no se pueden caracterizar sesgos específicos de esta cuantización.
-- Riesgo de alucinación: inherente a los modelos generativos; sin benchmarks ni evaluación humana de este paquete, el riesgo no está cuantificado.
-- Licencia: la etiqueta del repo es MIT, pero no se proporciona la licencia del checkpoint original DeepSeek-V4.1-Flash-1017 ni de los GGUF de unsloth. Antes de un uso comercial conviene verificar los términos de toda la cadena de procedencia.
-- Repo sin tracción: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la probabilidad de que existan reportes de terceros sobre su funcionamiento.
-- Los resultados de la búsqueda web asociados a esta consulta no contenían información técnica relevante sobre el modelo y se han descartado por completo.
+- No se ha realizado ninguna prueba de inferencia completa sobre este paquete exacto: no hay garantias de calidad de generacion, perplejidad ni velocidad.
+- No se ha verificado la ejecucion en GPU, Windows ni AMD; solo se hicieron comprobaciones aisladas en CPU y de integridad de ficheros.
+- El etiquetado UD-IQ3_XXS describe el backbone, no el modelo completo; las tablas Engram estan en Q3_K, lo que puede inducir a confusion sobre el nivel real de cuantizacion.
+- El modelo solo declara soporte para ingles y chino; no hay evidencia de capacidades multilingues adicionales.
+- Riesgo de alucinacion inherente a los modelos de lenguaje de gran escala, no cuantificado para este paquete.
+- Sesgos conocidos: no documentados en la informacion disponible, pero heredados del checkpoint original de DeepSeek.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantias sobre el artefacto cuantizado; conviene validar con pruebas propias antes de produccion.
+- Requiere un runtime especifico (fork de llama.cpp de danielhanchen en el commit indicado); no es compatible con llama.cpp estandar, LM Studio ni versiones de Maya segun el autor.
+- El repositorio ocupa 317,9 GB y debe descargarse completo manteniendo los siete ficheros juntos; los ficheros opcionales (DSpark/drafter, vision, imatrix, runtime y documentacion) quedan fuera del total principal.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/webmp3/Sakura-DeepSeek-V4.1-Flash-1017-Unsloth-UD-IQ3_XXS-Engram-Q3_K-GGUF
-- Checkpoint original: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017 (revisión `1bae0e1088993b9b82de08f59de5be5a34e42170`)
-- GGUF de unsloth (base directa): https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF (revisión `60ad3651641b5c97679c807e064ab1d7a3ca1455`)
-- Variante Sakura Maya-S, origen de la carga Q3_K: https://huggingface.co/webmp3/Sakura-DeepSeek-V4.1-Flash-1017-Maya-S-IQ2_XXS-Engram-Q3_K-GGUF (revisión `4a701f59f623b08a859368926cd9a210ab446941`)
-- Fork de llama.cpp con soporte del layout DeepSeek-4.1: https://github.com/danielhanchen/llama.cpp/tree/b72050d03ae14bb3cb5138ecefab3f3f65157d31
-- PR de llama.cpp #30817: https://github.com/ggml-org/llama.cpp/pull/30817
-- Guía de Unsloth para DeepSeek-V4.1 Flash: https://unsloth.ai/docs/models/deepseek-v4.1-flash
-- Manifiesto de build: build-manifest.json (en el repositorio)
-- Registro de compatibilidad: compatibility-check.json (en el repositorio)
+- Modelo base en Hugging Face: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF
+- Checkpoint original: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- Variante Sakura Maya-S (origen del payload Q3): https://huggingface.co/webmp3/Sakura-DeepSeek-V4.1-Flash-1017-Maya-S-IQ2_XXS-Engram-Q3_K-GGUF
+- Fork de llama.cpp utilizado: https://github.com/danielhanchen/llama.cpp/tree/b72050d03ae14bb3cb5138ecefab3f3f65157d31
+- Pull request de referencia: https://github.com/ggml-org/llama.cpp/pull/30817
+- Guia de Unsloth para DeepSeek-V4.1-Flash: https://unsloth.ai/docs/models/deepseek-v4.1-flash

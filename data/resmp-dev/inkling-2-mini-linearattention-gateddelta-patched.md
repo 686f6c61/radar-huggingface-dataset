@@ -2,97 +2,106 @@
 
 ## Resumen
 
-Inkling-2-Mini-LinearAttention-GatedDelta-Patched es un artefacto experimental publicado por RESMP-DEV que aplica una modificación estructural sobre los pesos oficiales de `thinkingmachines/Inkling-2-Mini`. En concreto, sustituye las cuatro capas de atención completa del modelo base (capas 5, 11, 17 y 23) por una recurrencia con regla delta con compuerta (*gated delta-rule*), un operador de atención lineal con estado recurrente de tamano constante. El resto de la arquitectura —capas de ventana deslizante, torre de visión, expertos enrutados, compuertas de mensaje del bucle y cabeza MTP— se conserva bit a bit. El modelo tiene 26.383.040.288 parametros totales en BF16.
+Inkling-2-Mini-LinearAttention-GatedDelta-Patched es un artefacto experimental publicado por RESMP-DEV que realiza un retrofit estructural sobre los pesos oficiales de `thinkingmachines/Inkling-2-Mini`. Concretamente, sustituye las cuatro capas de atencion completa del modelo base (capas 5, 11, 17 y 23) por una recurrencia no lineal basada en la regla delta con compuerta (gated delta rule), manteniendo intactas el resto de componentes: capas de ventana deslizante, torre de vision, expertos enrutados, compuertas de mensaje del bucle y cabeza MTP.
 
-La relevancia de este checkpoint no esta en su calidad, sino en su valor como prueba de concepto reproducible. El autor lo publica explicitamente como **no entrenado**: los nuevos parametros estan en sus valores de inicializacion (la compuerta de salida del operador `gated_delta` esta a cero), de modo que las capas parcheadas no contribuyen nada y el modelo se comporta como una ablacion de atención. Su proposito declarado es que terceros puedan inspeccionar, reproducir y entrenar el parche y su ruta de recuperacion (*healing*).
+El modelo base es un transformer MoE con arquitectura `inkling2_loop`: 24 capas fisicas, un nucleo de bucle entre las capas 6 y 17 que se ejecuta tres veces por forward, y un total de 26.383.040.288 parametros. El parche anade 454.944 parametros nuevos (113.736 por capa parcheada) en precision BF16, y elimina el sesgo de posicion relativa y los sumideros de atencion aprendidos de las capas sustituidas.
 
-La arquitectura base es `inkling2_loop`, con 24 capas fisicas, un nucleo de bucle entre las capas 6 y 17 que se ejecuta tres veces por forward, y un operador multimodal de imagen-texto-a-texto. El parche anade 454.944 parametros nuevos (113.736 por capa parcheada) y elimina el sesgo de posicion relativa y los sumideros de atención aprendidos de esas capas, lo que constituye la perdida funcional que la fase de entrenamiento deberia recuperar.
+La relevancia de este checkpoint es puramente metodologica: demuestra que es posible reemplazar atencion completa por atencion lineal con estado recurrente de tamano constante, eliminando por completo la KV cache de esas capas (0 bytes por token), y publica la ruta de "curacion" (healing) para que otros puedan entrenar el parche. No es un modelo utilizable en produccion: el checkpoints no ha sido entrenado y su calidad es mediblemente peor que la del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `inkling2_loop` (transformer con nucleo de bucle, MoE, capas de atención completa y de ventana deslizante) con parche de atención lineal `gated_delta` |
-| Parametros totales | 26.383.040.288 |
+| Arquitectura | `inkling2_loop` (transformer MoE con nucleo de bucle, 24 capas fisicas, 3 pasadas de bucle); parche con recurrencia gated delta rule en capas 5, 11, 17 y 23 |
+| Parametros totales | 26.383.040.288 (26,38 mil millones) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | el artefacto se distribuye en BF16; el modelo base estaba cuantizado en NVFP4/MXFP8 |
+| Tipos de cuantizacion | BF16 (artefacto desquantizado y entrenable); el checkpoint base esta cuantizado en NVFP4/MXFP8 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, con modulo de codigo remoto propio (`modeling_inkling2_loop_patched.py`) |
+| Formato de pesos | safetensors |
+| Parametros nuevos del parche | 454.944 (113.736 por capa parcheada) |
+| KV cache de capas parcheadas | 0 bytes por token (estado recurrente de tamano constante) |
+| Precision del artefacto | BF16 |
+| Repositorio | 52,8 GB |
+| Descargas | 244 |
+| Likes | 1 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `inkling2_loop` organiza 24 capas fisicas con un nucleo de bucle (capas 6 a 17) que se recorre tres veces por forward, de forma que las capas parcheadas 11 y 17 se visitan en las posiciones 11/29/41 y 17/35/47, mientras que las capas 5 y 23 se visitan una sola vez. El parche reemplaza las cuatro capas de atención completa por una recurrencia con regla delta con compuerta y estado de tamano constante, que no mantiene cache KV (0 bytes por token en esas capas). El estado recurrente se reinicia al inicio de cada visita (`state_mode: reset`). El operador conserva las proyecciones `q_proj`, `k_proj`, `v_proj` y `o_proj` originales bit a bit, asi como las convoluciones cortas y las normas, pero descarta el sesgo de posicion relativa, los sumideros de atención aprendidos y la normalizacion de query con escala logaritmica.
+El modelo base `thinkingmachines/Inkling-2-Mini` emplea la arquitectura `inkling2_loop`, un diseno MoE con 24 capas fisicas donde el nucleo de bucle (capas 6 a 17) se ejecuta tres veces por forward pass. Esto significa que las capas parcheadas 11 y 17 se visitan en las posiciones 11/29/41 y 17/35/47 respectivamente, mientras que las capas 5 y 23 se visitan una sola vez. El estado de la recurrencia se reinicia al inicio de cada visita (`state_mode: reset`), aunque el modo `carry` permite mantenerlo entre pasadas del bucle dentro de un mismo forward.
 
-**No se ha ejecutado ningun entrenamiento**: no hay preentrenamiento continuado, ni SFT, ni RL. La compuerta de salida del operador esta inicializada a cero, por lo que el parche actua como una ablacion de atención pura. El autor documenta el dano medido en entropia cruzada (nats, ventanas de 512 tokens, calculado con el propio desplazamiento de etiquetas del modelo sobre BF16):
+El parche sustituye cada capa de atencion completa por el operador `gated_delta`, una recurrencia lineal con compuerta basada en la regla delta y estado de tamano constante. El operador reutiliza bit a bit las proyecciones `q_proj`, `k_proj`, `v_proj` y `o_proj` de las capas originales, asi como las convoluciones cortas y las normas. Sin embargo, no utiliza el sesgo de posicion relativa, los sumideros de atencion aprendidos ni la normalizacion de query con escala logaritmica de las capas reemplazadas; esa perdida funcional es precisamente lo que la fase de healing debe recuperar. La compuerta de salida del operador esta inicializada a cero, de modo que el parche sin entrenar equivale a una ablacion de atencion: las capas parcheadas no contribuyen hasta que la compuerta se entrene para abrirse.
 
-| Variante | Texto de model card | Prosa inglesa | Texto tecnico de runbook |
-|---|---|---|---|
-| Base `thinkingmachines/Inkling-2-Mini` | 1,5442 | 2,5663 | 2,0159 |
-| Este artefacto (`gated_delta`, salida con compuerta a cero) | 1,8332 | 2,8222 | 2,5312 |
-| Artefacto hermano (`latent_kv`, SVD rango 512, capas 11 y 17) | 1,6001 | 2,5737 | 2,0734 |
-
-El conversor verifico la preservacion tensor a tensor: 1099 tensores conservados con diferencia absoluta maxima 0,0 (identicos bit a bit), 24 tensores anadidos y 16 eliminados (`relative_position_bias.*` y `sink_proj.weight` de las cuatro capas parcheadas). La recarga mediante `AutoModelForImageTextToText` con `trust_remote_code=True` produjo logits identicos al modelo en memoria (diferencia maxima 0,0), con una tolerancia medida de 3,3228 obtenida perturbando cada peso BF16 en una unidad en el ultimo lugar. El registro completo esta en `patch_manifest.json`.
+El artefacto no ha recibido ningun paso de preentrenamiento continuado, SFT ni RL. El convertidor verifico la preservacion tensor a tensor contra una copia cargada independientemente del checkpoint base: 1099 tensores preservados con 0 discrepancias y diferencia absoluta maxima de 0.0 (identicos bit a bit), 24 tensores anadidos (los parametros gated delta de las capas 5, 11, 17 y 23) y 16 tensores eliminados (`relative_position_bias.*` y `sink_proj.weight` de las cuatro capas parcheadas). El artefacto se recargo mediante el codigo remoto del Hub (`AutoModelForImageTextToText`, `trust_remote_code=True`) y produjo logits identicos al modelo en memoria (diferencia absoluta maxima de 0.0). La tolerancia de recarga se midio perturbando cada peso BF16 en una unidad en el ultimo lugar y observando el cambio resultante en los logits: 3.3228 para este artefacto, frente a un desplazamiento de 9.640 causado por el propio parche.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno, heredados del modelo base, aunque degradados por el parche sin entrenar.
-- Procesamiento de imagen y texto de entrada con salida de texto (pipeline `image-text-to-text`), gracias a la torre de vision intacta.
-- Soporte de mezcla de expertos (MoE) con expertos enrutados sin modificar.
-- Cabeza MTP (multi-token prediction) conservada del modelo base.
-- Capacidades de tool calling y agentes: no documentadas en la informacion disponible.
-- Capacidades multilingues: no documentadas en la informacion disponible.
-- Modo de razonamiento extendido (*thinking*): no documentado en la informacion disponible.
+- Generacion de texto y razonamiento conversacional multi-turno (heredadas del modelo base, degradadas por el parche sin entrenar).
+- Procesamiento de imagen y texto (`image-text-to-text`), gracias a la torre de vision intacta.
+- Soporte de tool calling y function calling (heredado del modelo base, segun los tags del modelo base; no verificado en este artefacto).
+- Capacidades de agente y razonamiento multi-paso (heredadas del modelo base, no verificadas).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Capacidad especial: eliminacion total de KV cache en las capas parcheadas mediante estado recurrente de tamano constante, lo que reduce el coste de memoria a largo plazo de esas capas a un valor fijo independiente de la longitud de secuencia.
+- Modo thinking: no disponible en la informacion proporcionada.
+- Vision: si, torre de vision intacta.
 
 ## Casos de uso
 
-- Investigacion sobre atención lineal: el artefacto permite estudiar como se comporta una recurrencia con regla delta con compuerta al sustituir capas de atención completa en un transformer multimodal, comparando la entropia cruzada contra el modelo base con las cifras ya publicadas.
-- Reproduccion de la ruta de recuperacion (*healing*): un equipo puede partir de este checkpoint y ejecutar preentrenamiento continuado o SFT para entrenar la compuerta abierta y medir cuanto del dano se recupera, usando las tablas de entropia cruzada del autor como linea base.
-- Desarrollo de tecnicas de parcheo estructural: sirve como referencia metodologica para convertir capas de atención completa en operadores recurrentes conservando el resto de pesos bit a bit, con un manifiesto de preservacion verificable.
-- Benchmarking de eficiencia de cache KV: al eliminar la cache de las capas parcheadas, permite medir el ahorro de memoria en inferencia con secuencias largas frente al modelo base, aunque la calidad no sea representativa.
-- Estudio de ablaciones controladas: la compuerta a cero convierte el artefacto en una ablacion limpia de las cuatro capas de atención completa, util para analizar la contribucion de esas capas al comportamiento del modelo.
-- Formacion y experimentacion academica: adecuado para trabajos que necesiten un checkpoint de 26.000 millones de parametros con licencia Apache 2.0 y estructura modificable, sin depender de pesos propietarios.
+- Investigacion sobre atencion lineal: el artefacto sirve como banco de pruebas reproducible para estudiar como afecta la sustitucion de atencion completa por recurrencia gated delta en un transformer MoE con bucle, midiendo la degradacion en cross-entropy antes y despues del healing.
+- Desarrollo de tecnicas de healing: el checkpoint publica la ruta de entrenamiento para que terceros puedan aplicar preentrenamiento continuado o SFT sobre los 454.944 parametros nuevos y recuperar la funcionalidad perdida, comparando estrategias de inicializacion y tasas de aprendizaje.
+- Auditoria de preservacion de pesos: el `patch_manifest.json` y la prueba tensor a tensor permiten verificar la integridad de conversiones de checkpoints, un caso de uso util para pipelines de publicacion de modelos derivados.
+- Estudio de eficiencia de memoria: al eliminar la KV cache de las capas parcheadas (0 bytes por token), el artefacto permite medir el ahorro de memoria en inferencia con secuencias largas, aunque la calidad no sea apta para produccion.
+- Comparacion de operadores recurrentes: el artefacto hermano `latent_kv` (SVD de rango 512 en capas 11 y 17) permite comparar dos estrategias de sustitucion de atencion (recurrencia gated delta frente a KV latente de bajo rango) sobre el mismo modelo base y las mismas metricas.
+- Docencia y divulgacion: como ejemplo didactico de retrofit estructural y de como medir la degradacion de un parche sin entrenar mediante cross-entropy en ventanas de 512 tokens sobre tres dominios de texto (model card, prosa inglesa y runbook tecnico).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El unico dato de rendimiento publicado es la entropia cruzada en nats descrita en la seccion de arquitectura y entrenamiento, que mide el dano del parche sin entrenar frente al modelo base.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor publica unicamente mediciones de cross-entropy en nats sobre ventanas de 512 tokens, calculadas con el propio desplazamiento de etiquetas del modelo sobre el artefacto BF16:
+
+| Variante | Texto de model card | Prosa inglesa plana | Texto de runbook tecnico |
+|---|---|---|---|
+| Base `thinkingmachines/Inkling-2-Mini` | 1.5442 | 2.5663 | 2.0159 |
+| Este artefacto (`gated_delta`, salida con compuerta a cero) | 1.8332 | 2.8222 | 2.5312 |
+| Artefacto hermano (`latent_kv`, SVD rango 512, capas 11 y 17) | 1.6001 | 2.5737 | 2.0734 |
+
+Los tres textos son la propia model card del artefacto, un parrafo fijo en ingles y el runbook de este repositorio; el modelo base es la referencia para cada columna. El artefacto hermano `latent_kv` parte mucho mas cerca del base porque su KV latente de bajo rango se inicializa por SVD a partir de las proyecciones de clave y valor originales, mientras que la compuerta del `gated_delta` arranca a cero.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 52,8 GB solo para pesos, mas estado recurrente, activaciones y cache KV de las capas de ventana deslizante no parcheadas; en la practica se necesita al menos una GPU de 80 GB.
-- Cuantizacion a 8 bits: alrededor de 26-27 GB de pesos, viable en una RTX 4090 de 24 GB solo con cuantizacion mas agresiva o descarga parcial; a 4 bits, aproximadamente 13-14 GB de pesos, lo que permite ejecucion en GPUs de consumo con memoria suficiente, aunque el artefacto se distribuye en BF16 y no se documentan GGUF oficiales.
-- GPU recomendadas: A100 80 GB, H100 80 GB o H200 para BF16 sin cuantizar; multiples RTX 4090 o L40S para despliegue con tensor parallelism.
-- Cabe en GPU de consumo solo con cuantizacion por debajo de 8 bits y posiblemente con offload.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` es la via documentada; no se confirma soporte de vLLM, llama.cpp, Ollama o TGI en la informacion disponible, y el codigo remoto propio complica la integracion con motores de inferencia estandar.
+- VRAM estimada para inferencia en BF16: aproximadamente 52,8 GB solo para pesos (26,38 mil millones de parametros x 2 bytes), mas overhead de activaciones, estado recurrente y cache de atencion de las capas no parcheadas.
+- VRAM estimada en cuantizacion de 8 bits: aproximadamente 26-27 GB; en 4 bits: aproximadamente 13-14 GB (estimaciones teoricas, no verificadas por el autor).
+- GPU recomendadas: A100 80 GB, H100 80 GB o H200 para BF16 sin offloading; A100 40 GB o RTX 6000 Ada 48 GB requeririan cuantizacion u offloading parcial.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) en BF16; en cuantizacion de 4 bits podria caber en RTX 4090 o RTX 3090 (24 GB), aunque no hay datos verificados de que el codigo remoto soporte cuantizacion de este artefacto.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` y `AutoModelForImageTextToText` (unico metodo documentado por el autor). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y el uso de codigo remoto personalizado hace improbable el soporte directo en estos motores sin adaptacion.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Atención | Licencia | Estado |
+| Modelo | Parametros | Contexto | Licencia | Estado | Notas |
 |---|---|---|---|---|---|
-| Este artefacto (`gated_delta`) | 26,38 B | no disponible | Lineal con regla delta en 4 capas; ventana deslizante en el resto | Apache 2.0 | No entrenado, experimental |
-| `thinkingmachines/Inkling-2-Mini` (base) | 26,38 B | no disponible | Atención completa en 4 capas; ventana deslizante en el resto | no disponible en la informacion | Entrenado, referencia de calidad |
-| Artefacto hermano `latent_kv` (SVD rango 512) | 26,38 B | no disponible | KV latente de bajo rango en capas 11 y 17 | no disponible en la informacion | No entrenado, mas cercano al base |
+| `RESMP-DEV/Inkling-2-Mini-LinearAttention-GatedDelta-Patched` | 26,38 mil millones | no disponible | Apache 2.0 | Experimental, sin entrenar | Parche gated delta en 4 capas; 0 bytes de KV cache en capas parcheadas |
+| `thinkingmachines/Inkling-2-Mini` (base) | 26,38 mil millones | no disponible | no disponible | Entrenado | Referencia de calidad; checkpoint NVFP4/MXFP8 |
+| Artefacto hermano `latent_kv` (SVD rango 512) | 26,38 mil millones | no disponible | no disponible | Experimental, sin entrenar | Sustitucion por KV latente de bajo rango en capas 11 y 17; cross-entropy mas cercana al base |
 
-La comparacion con modelos de la misma categoria (por ejemplo, otros transformers MoE multimodales de ~26.000 millones de parametros) no esta disponible en la informacion proporcionada.
+No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Modelo no entrenado**: los parametros nuevos estan en su inicializacion y la compuerta de salida esta a cero; la calidad es peor que la del modelo base en todas las metricas publicadas. No debe usarse en produccion.
-- Perdida funcional deliberada: el parche elimina el sesgo de posicion relativa, los sumideros de atención y la normalizacion de query con escala logaritmica de las capas sustituidas, sin recuperarlos.
-- La recurrencia reinicia su estado en cada visita del bucle, lo que limita la propagacion de informacion entre pasadas del nucleo.
-- Riesgo de alucinacion elevado, agravado por el dano medido en entropia cruzada.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Idiomas soportados: no documentados; el autor solo reporta mediciones sobre texto en ingles.
-- Requiere `trust_remote_code=True` y ejecucion de codigo remoto, lo que implica riesgos de seguridad y limita el despliegue en entornos restringidos.
-- Licencia Apache 2.0 permite uso comercial del artefacto, pero su estado no entrenado lo hace inadecuado para cualquier aplicacion real sin un proceso previo de entrenamiento.
-- El modelo base estaba cuantizado en NVFP4/MXFP8; este artefacto se ha desconmutizado a BF16, lo que puede introducir diferencias numericas respecto al checkpoint original.
+- El checkpoint no ha sido entrenado: los parametros nuevos estan en sus valores de inicializacion y la compuerta de salida esta a cero, por lo que las capas parcheadas no contribuyen y la calidad es peor que la del modelo base.
+- No debe usarse en produccion bajo ninguna circunstancia; el propio autor lo advierte explicitamente.
+- La degradacion medida en cross-entropy es de aproximadamente 0,29 nats en texto de model card, 0,26 nats en prosa inglesa y 0,52 nats en texto tecnico, respecto al modelo base.
+- Perdida funcional: el operador no utiliza el sesgo de posicion relativa, los sumideros de atencion aprendidos ni la normalizacion de query con escala logaritmica de las capas reemplazadas.
+- Sesgos conocidos: no disponibles (no se han realizado evaluaciones de sesgo sobre este artefacto).
+- Riesgo de alucinacion: no evaluado; al ser un artefacto sin entrenar, la generacion de texto sera degradada y potencialmente incoherente.
+- Limitaciones de contexto o idioma: no disponibles; los idiomas soportados no se documentan.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el artefacto no es funcional sin entrenamiento previo; ademas, el modelo base puede tener sus propias restricciones no documentadas en esta ficha.
+- Requiere `trust_remote_code=True` y un modulo de codigo remoto autocentenido (`modeling_inkling2_loop_patched.py`), lo que implica riesgos de seguridad y compatibilidad con versiones futuras de `transformers`.
+- La tolerancia de recarga medida (3.3228) depende de la maquina: en otro equipo el mismo convertidor produjo una diferencia de 2.5917 por el orden de reduccion en el matmul de expertos enrutados, lo que ilustra la sensibilidad numerica del artefacto.
+- El repositorio ocupa 52,8 GB, lo que exige espacio de almacenamiento considerable y ancho de banda para su descarga.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RESMP-DEV/Inkling-2-Mini-LinearAttention-GatedDelta-Patched
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Manifiesto del parche: `patch_manifest.json` en el repositorio del modelo
-- Codigo remoto: `modeling_inkling2_loop_patched.py` en el repositorio del modelo

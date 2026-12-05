@@ -1,0 +1,54 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Llama-2-7b-NITK-2024-GGUF",
+  "slug": "mradermacher-llama-2-7b-nitk-2024-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Llama-2-7b-NITK-2024-GGUF",
+  "created_at": "2024-12-28T09:21:59.000Z",
+  "updated_at": "2026-12-05T00:14:52.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:MJ-007/Llama-2-7b-NITK-2024",
+    "base_model:quantized:MJ-007/Llama-2-7b-NITK-2024",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 26,
+  "trending_score": 0,
+  "parameters": 6738415616,
+  "parameters_human": "6.74B",
+  "storage_bytes": 59564802176,
+  "storage_human": "59.6 GB",
+  "context_length": 4096,
+  "base_model": "MJ-007/Llama-2-7b-NITK-2024",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "维基百科官方网址是什么？ - 百度知道",
+      "url": "https://zhidao.baidu.com/question/723469471435372885.html",
+      "snippet": "Jul 24, 2024 · 维基百科官方网址是什么？ 1. 维基百科网址：https://www.wikipedia.org/2. 维基百科介绍：维基百科是一个基于维基技 …Read more"
+    }
+  ]
+}

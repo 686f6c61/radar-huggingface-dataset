@@ -2,91 +2,119 @@
 
 ## Resumen
 
-Dragon-Finance-7B es un modelo de lenguaje de 7.000 millones de parámetros desarrollado por dragonlimited, orientado a tareas de análisis financiero y a actuar como núcleo de razonamiento de agentes autónomos en hardware de escritorio. Se construye como un ajuste fino (fine-tune) del modelo base Qwen2.5-Coder-7B-Instruct, del que hereda la arquitectura transformer densa y los conocimientos previos de código y tool calling. El objetivo declarado es ejecutar un asistente agéntico completo en una máquina mini-ITX con una única GPU de 8 GB de VRAM, sin dependencia de la nube ni de claves de API.
+Dragon Finance 7B es un modelo de lenguaje de 7.615.616.512 parámetros desarrollado por el usuario dragonlimited, publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un ajuste fino mediante LoRA del modelo Qwen2.5-Coder-7B-Instruct, orientado especificamente a tareas de analisis financiero, uso de herramientas (tool calling) y generacion aumentada por recuperacion (RAG) sobre corpus de la SEC EDGAR. El modelo esta disenado para ejecutarse integramente en local sobre hardware de consumo, concretamente una GPU de 8 GB de VRAM en una placa mini-ITX, sin necesidad de cuenta en la nube, clave de API ni conexion a internet durante la inferencia.
 
-La propuesta técnica central es la separación entre razonamiento y conocimiento: el modelo no memoriza el corpus financiero, sino que razona sobre texto recuperado mediante un sistema de retrieval-augmented generation (RAG) apoyado en un índice vectorial y de texto completo almacenado en disco y CPU, sin consumir VRAM. El corpus asociado, Dragon-Finance-Corpus, consta de 134.899.262 chunks de 512 tokens con solapamiento de 64, mayoritariamente procedente de SEC EDGAR.
+El objetivo declarado del autor es servir como nucleo de razonamiento de un agente autonomo capaz de leer ficheros, editar codigo, ejecutar comandos de shell y responder preguntas fundamentadas en un corpus financiero local de varios terabytes. La arquitectura es un transformer denso (no MoE) de 7B, heredado del modelo base, con un contexto que el autor situa en 32k tokens para la configuracion de referencia. El modelo se distribuye principalmente como cuantizacion GGUF Q4_K_M (4.683.073.696 bytes) para su uso con llama.cpp.
 
-Es relevante ahora por su enfoque en el despliegue local-first y de bajo consumo: cuantizado en Q4_K_M ocupa 3,5 GB y permite contexto de 32k tokens con caché KV cuantizada, lo que lo sitúa en el segmento de modelos pequeños para agentes con requisitos de privacidad estrictos. El modelo se encuentra en estado de desarrollo: la arquitectura de despliegue y evaluación están fijadas, pero los adaptadores y los pesos cuantizados aún no se han publicado.
+Es relevante ahora porque ejemplifica una tendencia de modelos pequenos, especializados y local-first que priorizan la privacidad y el coste marginal cero frente a los modelos frontier basados en API. No obstante, el propio autor advierte de que el artefacto de despliegue esta construido y verificado, pero el agente final no esta terminado, y que aun no se ha validado en el hardware objetivo de 8 GB.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer densa (hereda Qwen2.5-Coder-7B-Instruct) |
-| Parámetros totales | 7B |
-| Parámetros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32.768 tokens (configuración de despliegue documentada) |
-| Tipos de cuantización | Q4_K_M (GGUF); caché KV en q8_0 |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer denso (derivado de Qwen2.5-Coder-7B-Instruct) |
+| Parametros totales | 7.615.616.512 |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 32k tokens (configuracion de referencia declarada por el autor) |
+| Tipos de cuantizacion | GGUF Q4_K_M (publicada); f16 de control usada en la puerta de cuantizacion |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers) y GGUF (llama.cpp); pesos aún no publicados |
+| Formato de pesos | GGUF (Dragon-Finance-7B-Q4_K_M.gguf); safetensors segun metadatos de parametros |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del transformer denso Qwen2.5-Coder-7B-Instruct. La elección del base responde a la necesidad de conservar priors de código y una capacidad sólida de tool calling, habilidades que, según el autor, no pueden adquirirse de forma barata mediante post-entrenamiento. No se realiza preentrenamiento: se hereda el del modelo base, justificado por el coste estimado de preentrenar un 7B a calidad competitiva (unas 17 GPU-años en hardware de la clase objetivo). El autor descarta explícitamente una arquitectura MoE por tres motivos: la memoria residente de los expertos no cabría en 8 GB con expertos de tamaño razonable, la exposición de datos por experto se reduciría a un 2,5% en una configuración de 80 expertos con top-2, y el enrutamiento añadiría latencia en bucles agénticos con decenas de llamadas secuenciales.
+El modelo parte de Qwen2.5-Coder-7B-Instruct, un transformer denso de 7B con buenas capacidades de tool calling y priors de codigo, que el autor considera dificiles de adquirir a posteriori mediante ajuste. Sobre esa base se entrena un adaptador LoRA (version dragon-lora-v7 segun las rutas de artefactos citadas) orientado a tareas financieras, uso de herramientas y RAG sobre documentos SEC EDGAR. El autor descarta explicitamente el preentrenamiento desde cero (estima ~17 GPU-anos en hardware de la clase objetivo) y el uso de arquitecturas MoE (los expertos deben residir en memoria, lo que rompe el envelope de 8 GB).
 
-La innovación principal no está en los pesos sino en la arquitectura de conocimiento: el corpus financiero se divide en chunks de 512 tokens con 64 de solapamiento, se indexa en un índice vectorial y otro de texto completo en disco, y se consulta mediante una herramienta `search_knowledge(query, k)` dentro del bucle del agente. El despliegue previsto usa `llama-server` con atención Flash (`-fa on`), caché KV cuantizada en q8_0 y todas las capas en GPU (`-ngl 999`). No se dispone de información sobre la composición del dataset de ajuste fino, el número de tokens de entrenamiento ni si se emplearon RLHF o DPO.
+La estrategia de conocimiento es deliberada: en lugar de intentar almacenar conocimiento financiero en los pesos, el modelo se apoya en recuperacion sobre un indice local que reside en RAM, no en VRAM, de modo que el coste en memoria de GPU es cero. Se publica una cuantizacion Q4_K_M que supero una "puerta de cuantizacion": identica al control f16 dentro de una pregunta de 60 en un conjunto congelado de evaluacion. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se empleo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento sobre documentación financiera recuperada.
-- Tool calling y function calling, heredados de Qwen2.5-Coder-7B-Instruct.
-- Ejecución en bucles agénticos multi-paso: lectura de ficheros, edición de código y ejecución de comandos de shell a través de harnesses como OpenCode.
-- RAG sobre corpus local de varios terabytes mediante la herramienta `search_knowledge`.
-- Generación y edición de código, útil para tareas de análisis reproducible y automatización de pipelines financieros.
-- Operación offline, sin conexión de red en tiempo de inferencia.
-- Capacidades multilingües limitadas al inglés según la model card.
+- Generacion de texto y razonamiento orientado a dominio financiero.
+- Tool calling / function calling: el autor reporta mejora en metricas de uso de herramientas frente al modelo base (herramienta correcta 0,750 → 1,000; argumentos correctos 0,117 → 0,900).
+- Razonamiento multi-paso y soporte de agentes: disenado como nucleo de un harness agentico tipo OpenCode (lectura de ficheros, edicion de codigo, ejecucion de comandos de shell).
+- Generacion aumentada por recuperacion (RAG) sobre corpus financiero local (SEC EDGAR).
+- Capacidades de codigo heredadas del modelo base Qwen2.5-Coder.
+- Ejecucion local-first y offline: inferencia sin red, sin clave de API y sin telemetria de proveedor.
+- Idiomas: unicamente ingles declarado.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (thinking mode) en la informacion disponible.
 
 ## Casos de uso
 
-- Análisis de estados financieros de la SEC: el agente recupera los chunks relevantes del corpus EDGAR mediante `search_knowledge` y el modelo razona sobre ellos para responder preguntas sobre cifras y partidas concretas, con la ventaja de que el índice no compite por VRAM con el modelo.
-- Asistente de investigación financiera privado: un analista consulta documentos internos y públicos en una máquina mini-ITX sin que los datos salgan del equipo, lo que encaja en entornos con requisitos de confidencialidad.
-- Automatización de extracción y comparación de datos entre presentaciones: el modelo puede orquestar llamadas a herramientas para localizar, filtrar y contrastar cifras de distintos ejercicios fiscales dentro del bucle agéntico.
-- Generación de código para pipelines de datos financieros: gracias a los priors de Qwen2.5-Coder, puede escribir y editar scripts de extracción y transformación dentro de un harness agéntico que ejecuta y valida el código.
-- Despliegue en estaciones de trabajo de bajo consumo: con Q4_K_M (3,5 GB) y 32k de contexto cabe en una GPU de 8 GB, lo que permite montar un asistente financiero permanente en un equipo de escritorio silencioso y de bajo consumo.
-- Evaluación reproducible de decisiones de retrieval: el modelo se evalúa contra Dragon-Finance-Eval (2.080 pares pregunta/respuesta derivados de datos de estados financieros SEC), lo que permite usar el sistema para medir y ajustar la calidad de la recuperación en un entorno controlado.
+- Asistente financiero local para analistas: el modelo puede responder preguntas sobre filings de la SEC recuperando pasajes de un indice local en RAM, sin que los documentos abandonen la maquina, lo que encaja con requisitos de confidencialidad.
+- Agente de codigo en escritorio: integrado en un harness como OpenCode, puede leer ficheros, editar codigo y ejecutar comandos de shell, aprovechando los priors de codigo de Qwen2.5-Coder-7B.
+- Analisis de documentos EDGAR a gran escala: con un corpus local de hasta ~7 TB en NVMe y recuperacion en RAM, el modelo puede resumir y comparar informes anuales y trimestrales sin coste por token.
+- Despliegue en entornos air-gapped: en organizaciones sin acceso a internet (banca, defensa, auditoria), el modelo funciona con la red desconectada, eliminando el riesgo de exfiltracion de datos.
+- Prototipado de pipelines RAG financieros: util para desarrolladores que quieran validar arquitecturas de recuperacion y tool use sobre un modelo pequeno antes de escalar a modelos mayores.
+- Automatizacion de extraccion de datos estructurados: con tool calling afinado, puede invocar funciones que consulten bases de datos financieras y devuelvan resultados verificables, reduciendo citas fabricadas (el autor reporta cero citas fabricadas en la evaluacion del agente).
+- Uso educativo e investigacion: como ejemplo reproducible de ajuste LoRA con evaluacion documentada y artefactos verificables para estudiar tecnicas de cuantizacion y agentes locales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card referencia el conjunto de evaluación Dragon-Finance-Eval (2.080 ítems), pero la evaluación figura como pendiente en la hoja de ruta. El único dato de rendimiento declarado es un throughput aproximado de 60 tokens/s en Q4 con contexto de 32k sobre la GPU de referencia de 8 GB (~448 GB/s de ancho de banda).
+Resultados reportados por el autor sobre 60 preguntas congeladas de evaluacion (comparacion con el modelo base):
+
+| Metrica | Modelo base | Dragon Finance 7B |
+|---|---|---|
+| Herramienta correcta | 0,750 | 1,000 |
+| Argumentos correctos | 0,117 | 0,900 |
+| Respuesta correcta (answer correct) | 0,133 | 0,750 |
+| answer_ok (objetivo del plan 0,80) | no disponible | no alcanza el objetivo |
+
+Evaluacion del agente completo (mismo conjunto de 60 preguntas):
+
+| Medicion | Valor |
+|---|---|
+| Puntuacion via agente desplegado | 0,483 |
+| Referencia del benchmark | 0,767 |
+| Puntuacion en muestra regenerada (seed=11) | 0,500 |
+| Citas fabricadas | 0 (toda accession citada fue devuelta por una herramienta) |
+
+El autor corrige el 2026-11-21 que las cifras 0,483 y 0,767 se midieron sobre muestras de preguntas distintas y no reproducibles, y que una ejecucion like-for-like sobre un unico fichero congelado esta en curso. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 3,5 GB para los pesos en Q4_K_M; el resto hasta 8 GB se destina a contexto (32k) y caché KV cuantizada en q8_0.
-- GPU objetivo: tarjeta de 8 GB de VRAM de generación actual, con ancho de banda de aproximadamente 448 GB/s y consumo de unos 145 W.
-- Cabe en GPU de consumo: sí, el diseño está pensado para una GPU de 8 GB de gama mainstream, no para tarjetas de estación de trabajo.
-- RAM del sistema: 32-96 GB, ya que el índice de conocimiento reside en RAM y CPU, no en VRAM.
-- Almacenamiento: 8 TB NVMe (aproximadamente 1 TB para sistema operativo y 7 TB para el corpus local).
-- Despliegue: `llama-server` de llama.cpp con `-c 32768 -fa on -ctk q8_0 -ctv q8_0 -ngl 999 --jinja`; compatible con endpoints OpenAI (`/v1`) y con harnesses como OpenCode.
-- Throughput estimado: ~60 tokens/s en Q4 con 32k de contexto en el hardware de referencia.
-- Formato de despliegue alternativo: transformers con safetensors (pesos no publicados aún).
+- VRAM estimada: 8 GB para el build Q4_K_M con contexto util (el autor fija el envelope en 8 GB de VRAM).
+- GPU de referencia: tarjeta de 8 GB de generacion actual (~448 GB/s de ancho de banda), orientada a memoria mas que a computo.
+- Cabe en GPU de consumo: si, el diseno apunta a una GPU discreta de 8 GB en formato mini-ITX.
+- RAM del sistema: 32-96 GB, ya que el indice de conocimiento reside en RAM, no en VRAM.
+- Almacenamiento: 8 TB NVMe (~1 TB para SO, ~7 TB para corpus local).
+- Fuente de alimentacion: SFX, ~145 W para la GPU.
+- Sistema operativo: Windows o Linux.
+- Opciones de despliegue: llama.cpp (formato GGUF), compatible con endpoints; el autor cita OpenCode como harness agentico. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
+- Rendimiento estimado: ~60 tok/s a Q4 con contexto de 32k, segun el autor.
+- Estado de validacion: el autor indica que ninguna persona ha ejecutado aun el modelo en el hardware objetivo de 8 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Dragon-Finance-7B | 7B denso | 32k (despliegue) | Apache 2.0 | Agente financiero local-first con RAG | Pesos pendientes de publicación |
-| Qwen2.5-Coder-7B-Instruct | 7B denso | 32k (modelo base) | Apache 2.0 | Código y tool calling general | Disponible en Hugging Face |
-| Qwen3-MoE (referencia citada) | no disponible | no disponible | no disponible | MoE generalista | Disponible |
-| DeepSeek-V3 (referencia citada) | no disponible | no disponible | no disponible | MoE de gran escala | Disponible |
+| Dragon Finance 7B | 7,6B (denso) | 32k (declarado) | Finanzas, tool use, RAG local | Apache 2.0 | Hugging Face (GGUF Q4_K_M) |
+| Qwen2.5-Coder-7B-Instruct | 7,6B (denso) | no disponible en la informacion | Codigo y proposito general | Apache 2.0 | Hugging Face |
+| Alternativas financieras de 7B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación directa con alternativas financieras de 7B no está disponible en la información proporcionada. Los modelos MoE citados aparecen únicamente como referencia de tamaños de experto en la justificación arquitectónica del autor.
+La informacion proporcionada solo permite comparar de forma directa con el modelo base Qwen2.5-Coder-7B-Instruct, del que Dragon Finance hereda arquitectura y licencia. No se dispone de datos de otros modelos financieros comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- No es una fuente de verdad: el modelo razona sobre texto recuperado y no contiene el corpus; las cifras financieras deben verificarse contra los filings primarios.
-- No constituye asesoramiento de inversión.
-- Techo de 7B: no igualará a modelos frontera en razonamiento financiero abierto; su diseño apunta a tareas financieras fundamentadas en recuperación sobre hardware pequeño.
-- Local no equivale a barato a alto volumen: está pensado para uso personal y de equipos pequeños; un servicio de producción de alto throughput requeriría un modelo mayor y hardware superior.
-- Hereda los sesgos del modelo base y la composición del Dragon-Finance-Corpus (91% SEC EDGAR, concentrado por emisor).
-- Idiomas: solo inglés según la model card.
-- Estado de desarrollo: los adaptadores y los pesos cuantizados no están publicados, por lo que no es desplegable en el momento de redactar esta ficha.
-- Riesgo de alucinación inherente a los modelos de 7B, especialmente si el retrieval devuelve contexto irrelevante o incompleto.
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse el cumplimiento de las condiciones del modelo base Qwen2.5-Coder-7B-Instruct.
+- El agente final no esta terminado segun el propio autor: el artefacto de despliegue esta construido y verificado, pero el producto no.
+- La metrica answer_ok (0,750) no alcanza el objetivo del plan (0,80).
+- Las cifras 0,483 (agente) y 0,767 (benchmark) se midieron sobre muestras de preguntas distintas y no reproducibles; el autor lo ha corregido y una ejecucion like-for-like esta pendiente.
+- No se ha validado en el hardware objetivo de 8 GB por ningun humano.
+- Riesgo de alucinacion: aunque el autor reporta cero citas fabricadas en la evaluacion del agente, persiste el riesgo inherente en modelos de 7B, especialmente fuera del dominio financiero cubierto.
+- Idioma: solo se declara ingles; no hay soporte multilingue documentado.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en produccion.
+- Dependencia de recuperacion: el conocimiento financiero reside en un indice externo, no en los pesos; sin un corpus bien construido el rendimiento puede degradarse.
+- El modelo hereda las limitaciones del base Qwen2.5-Coder-7B-Instruct, incluida su ventana de contexto efectiva y posibles sesgos de entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dragonlimited/Dragon-Finance-7B
-- Dataset de evaluación: https://huggingface.co/datasets/dragonlimited/Dragon-Finance-Eval
+- Repositorio de estado y documentacion: https://huggingface.co/dragonlimited/dragon-state
+- Guia de construccion (DEVELOPMENT.md): https://huggingface.co/dragonlimited/Dragon-Finance-7B/blob/main/DEVELOPMENT.md
+- Indice de documentacion (00-START-HERE): https://huggingface.co/dragonlimited/dragon-state/blob/main/docs/00-START-HERE.md
+- Checkpoints y registro de runs (03-CHECKPOINTS): https://huggingface.co/dragonlimited/dragon-state/blob/main/docs/03-CHECKPOINTS.md
+- Trabajo abierto (05-OPEN-WORK): https://huggingface.co/dragonlimited/dragon-state/blob/main/docs/05-OPEN-WORK.md
+- Correcciones (07-CORRECTIONS): https://huggingface.co/dragonlimited/dragon-state/blob/main/docs/07-CORRECTIONS.md
+- Correccion sobre el conjunto de preguntas (2026-11-21): https://huggingface.co/dragonlimited/dragon-state/blob/main/docs/CORRECTION-2026-11-21-question-set.md
+- OpenCode (harness agentico): https://opencode.ai
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
-- Harness agéntico OpenCode: https://opencode.ai

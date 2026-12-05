@@ -48,14 +48,38 @@
     {
       "task": "Automatic Speech Recognition",
       "dataset": "ArmBench-ASR Common Voice 26 test",
-      "metric": "WER (normalised, beam 4 + LM)",
-      "value": 4.48
+      "metric": "WER (normalised, official ArmBench)",
+      "value": 4.34
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "ArmBench-ASR Common Voice 26 test",
+      "metric": "CER (normalised, official ArmBench)",
+      "value": 0.99
     },
     {
       "task": "Automatic Speech Recognition",
       "dataset": "ArmBench-ASR FLEURS test",
-      "metric": "WER (normalised, beam 4 + LM)",
-      "value": 5.73
+      "metric": "WER (normalised, official ArmBench)",
+      "value": 5.43
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "ArmBench-ASR FLEURS test",
+      "metric": "CER (normalised, official ArmBench)",
+      "value": 1.82
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "ArmBench-ASR combined (MCV26, FLEURS, Infocom, Poems, Movies)",
+      "metric": "WER (normalised, official ArmBench)",
+      "value": 8.31
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "ArmBench-ASR combined (MCV26, FLEURS, Infocom, Poems, Movies)",
+      "metric": "CER (normalised, official ArmBench)",
+      "value": 2.94
     }
   ],
   "sources": []

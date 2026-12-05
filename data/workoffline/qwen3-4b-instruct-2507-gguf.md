@@ -2,49 +2,52 @@
 
 ## Resumen
 
-Qwen3-4B-Instruct-2507 es un modelo de lenguaje de 4.022 millones de parametros (4B) desarrollado por Qwen (Alibaba), publicado bajo licencia Apache-2.0. Se trata de la version instruct de la familia Qwen3, correspondiente a la revision de julio de 2025 (2507), disenada para generacion de texto conversacional, razonamiento y tareas de instrucciones. El repositorio aqui descrito no es el modelo original, sino un espejo GGUF creado por el usuario WorkOffline para que su aplicacion homonima pueda descargar los pesos desde un unico punto, fijado a una revision exacta y verificado mediante SHA-256.
+Qwen3-4B-Instruct-2507 es un modelo de lenguaje de 4.022 millones de parametros desarrollado por Alibaba Qwen, perteneciente a la familia Qwen3 y publicado en su revision de julio de 2025. Se trata de un transformer denso (no MoE) orientado a instrucciones, disenado para tareas conversacionales, razonamiento y generacion de codigo en un rango de tamano que permite despliegue en hardware de consumo. La version aqui documentada es un espejo GGUF creado por el usuario WorkOffline para la aplicacion WorkOffline, que redistribuye sin modificaciones los ficheros de cuantizacion generados por Unsloth a partir del modelo original.
 
-El modelo base es un transformer denso (no MoE) de 4B parametros con licencia permisiva, lo que lo hace atractivo para despliegue en hardware de consumo y para integracion en aplicaciones de escritorio o edge. La version GGUF incluida en este repositorio es una copia byte a byte de la cuantizacion Q4_K_M publicada por unsloth, con un tamano de 2.497.281.120 bytes (aproximadamente 2,5 GB), lo que permite su ejecucion en GPUs consumer con 6-8 GB de VRAM o incluso en CPU mediante llama.cpp.
+El repositorio no aporta ninguna innovacion tecnica propia: es una copia byte a byte de los GGUF de Unsloth, fijada a una revision concreta y verificada mediante SHA-256, con el objetivo de ofrecer una fuente de descarga estable y auditable. El unico fichero incluido es la cuantizacion Q4_K_M, de 2.497.281.120 bytes (aproximadamente 2,5 GB), generada con imatrix.
 
-La relevancia de esta ficha radica en que documenta un artefacto de distribucion (un mirror GGUF) mas que un modelo nuevo: el interes tecnico esta en la trazabilidad de la cuantizacion, la verificacion criptografica y la idoneidad del Qwen3-4B-Instruct-2507 como modelo local de proposito general. No se dispone de informacion sobre la longitud de contexto, idiomas o datos de entrenamiento en la documentacion proporcionada, por lo que esos campos se marcan como no disponibles.
+Su relevancia practica radica en que permite ejecutar un modelo Instruct de la familia Qwen3 con licencia Apache 2.0 en equipos con 4-6 GB de VRAM o incluso en CPU, sin depender de la disponibilidad del repositorio upstream. Para desarrolladores que integran modelos en aplicaciones de escritorio o entornos sin conectividad, este espejo simplifica la distribucion y la verificacion de integridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3); detalles internos no disponibles en la informacion proporcionada |
-| Parametros totales | 4.022.468.096 (4B) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (incluida en este repo, 2,5 GB); otras cuantizaciones disponibles en repositorios upstream (bartowski, unsloth) segun busqueda web |
+| Arquitectura | Transformer denso (familia Qwen3, decoder-only) |
+| Parametros totales | 4.022.468.096 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_K_M (unico fichero incluido en este repo) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base original) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no incluye detalles sobre la arquitectura interna del modelo base Qwen3-4B-Instruct-2507 (numero de capas, dimensiones de atencion, tipo de atencion, etc.). Se sabe que pertenece a la familia Qwen3 de Qwen y que es un modelo denso de 4B parametros, no un Mixture of Experts. El repositorio aqui documentado no contiene pesos en safetensors sino una unica cuantizacion GGUF Q4_K_M, generada por unsloth a partir del modelo original y copiada sin modificaciones.
+La informacion disponible no detalla la arquitectura interna ni el proceso de entrenamiento del modelo base. Por la denominacion y la familia a la que pertenece, se trata de un transformer decoder-only denso de 4.022 millones de parametros, pero no se especifican en la documentacion proporcionada el numero de capas, dimensiones ocultas, cabezas de atencion, tokens de entrenamiento, composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO o aprendizaje por refuerzo con verifier. Tampoco se documentan innovaciones como decodificacion especulativa o atencion lineal.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO o innovaciones tecnicas como decodificacion especulativa o atencion lineal. El unico dato tecnico verificable del artefacto es su integridad: el archivo `Qwen3-4B-Instruct-2507-Q4_K_M.gguf` tiene 2.497.281.120 bytes y un SHA-256 de `3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597`, idéntico al publicado por unsloth en la revision `a06e946bb6b655725eafa393f4a9745d460374c9`.
+El unico detalle tecnico verificable en este repositorio es el proceso de cuantizacion: el fichero Q4_K_M fue generado por Unsloth con imatrix (matriz de importancia) y posteriormente copiado sin alteraciones. La integridad se garantiza mediante el hash SHA-256 `3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597`, que corresponde a la revision upstream `a06e946bb6b655725eafa393f4a9745d460374c9`.
 
 ## Capacidades
 
-- Generacion de texto conversacional e instrucciones de proposito general (modelo etiquetado como `conversational` y `text-generation`).
-- Razonamiento y respuesta a preguntas en formato instruct.
-- Capacidad de ejecucion local en CPU y GPU gracias al formato GGUF y a la cuantizacion Q4_K_M.
-- Compatibilidad con endpoints (`endpoints_compatible` segun los tags del repositorio), lo que sugiere integracion con APIs de inferencia.
-- Soporte de tool calling, agentes, vision, audio o modo thinking: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno, orientada a instrucciones.
+- Razonamiento y resolucion de problemas de complejidad media.
+- Generacion y explicacion de codigo en lenguajes habituales.
+- Aritmetica y matematicas basicas e intermedias.
+- Capacidad multilingue: no disponible en la informacion proporcionada (la familia Qwen3 suele incluir varios idiomas, pero no se confirma aqui).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
+- Vision o audio: no disponible (modelo exclusivamente de texto segun la informacion disponible).
 
 ## Casos de uso
 
-- Asistente conversacional local en aplicaciones de escritorio: el modelo puede ejecutarse con llama.cpp u Ollama en un equipo con 8 GB de RAM/VRAM, gestionando conversaciones multi-turno sin depender de la nube. Es adecuado por su tamano de 4B y su licencia Apache-2.0.
-- Prototipado rapido de chatbots: gracias a la cuantizacion Q4_K_M de 2,5 GB, se puede desplegar en una estacion de trabajo para validar flujos conversacionales antes de escalar a modelos mayores.
-- Generacion de texto y resumen en pipelines offline: el mirror esta pensado para descargas verificadas por SHA-256, lo que encaja en entornos con requisitos de reproducibilidad (por ejemplo, CI que descarga artefactos fijados a una revision).
-- Educacion e investigacion: modelo ligero para experimentos de prompting, evaluacion de tecnicas de cuantizacion o comparativas de rendimiento en hardware consumer.
-- Integracion en aplicaciones de escritorio tipo WorkOffline: el propio autor mantiene el repositorio para que su app descargue los pesos desde un unico punto con verificacion criptografica.
-- Despliegue en edge o entornos con GPU limitada: al caber en GPUs consumer de 6-8 GB, puede usarse para tareas de generacion de texto en local sin infraestructura dedicada.
-- Base para fine-tuning o destilacion: al ser Apache-2.0 y de 4B parametros, sirve como punto de partida para ajustes especificos de dominio, aunque para ello conviene usar los pesos safetensors originales en lugar del GGUF cuantizado.
+- Asistente conversacional local en aplicaciones de escritorio: el modelo puede gestionar dialogos multi-turno en un equipo con 4-6 GB de VRAM o en CPU, lo que lo hace adecuado para asistentes integrados que deben funcionar sin conexion.
+- Generacion de codigo en entornos de desarrollo integrado: con 4.022 millones de parametros y cuantizacion Q4_K_M, es viable ejecutarlo en portatiles para autocompletado, explicacion de funciones y generacion de tests unitarios sin enviar codigo a servicios externos.
+- Procesamiento de documentacion tecnica: resumen y reescritura de manuales, README y articulos en pipelines por lotes, aprovechando el bajo coste de inferencia del modelo cuantizado.
+- Educacion y tutoria automatizada: explicacion de conceptos de programacion o matematicas en un chatbot que corre en el dispositivo del estudiante, sin dependencia de la nube.
+- Prototipado rapido de aplicaciones LLM: al ser un GGUF de 2,5 GB, permite validar prompts, flujos de tool calling (si el modelo base lo soporta) y estrategias de chunking antes de migrar a modelos mayores.
+- Distribucion en aplicaciones con requisito de integridad: el hash SHA-256 y la revision fijada permiten verificar que el fichero descargado es exactamente el esperado, util en entornos regulados o con cadena de suministro controlada.
+- Traduccion y reescritura de textos: uso como motor de traduccion o parafraseo en herramientas ofimaticas locales, siempre que se confirme el soporte idiomatico del modelo base.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +55,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,5-3,5 GB con la cuantizacion Q4_K_M incluida (archivo de 2,5 GB mas overhead de contexto y KV cache).
-- GPU recomendadas: cualquier GPU con 6 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4090, A100, H100); el modelo es sobredimensionado para GPUs de datacenter, que lo ejecutaran con holgura.
-- Cabe en GPU consumer: si, en tarjetas con 6-8 GB de VRAM; tambien puede ejecutarse en CPU con llama.cpp, aunque con menor throughput.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el tag `endpoints_compatible` sugiere compatibilidad con endpoints de inferencia, aunque no se detalla cuales.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 3,0-3,5 GB con la cuantizacion Q4_K_M incluida (2,5 GB de pesos mas overhead de contexto y cache KV).
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM, como RTX 3050, RTX 4060, RTX 4090, A100 o H100. En GPUs de gama alta el modelo queda limitado por ancho de banda de memoria mas que por computo.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU discreta moderna con 4 GB o mas. Tambien es viable en CPU con 8 GB de RAM.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y servidores compatibles con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que requeririan los pesos originales en safetensors.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Como referencia orientativa, un modelo de 4B en Q4_K_M suele generar decenas de tokens por segundo en GPU de consumo, pero no se aportan mediciones verificadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato disponible | Notas |
 |---|---|---|---|---|---|
-| Qwen3-4B-Instruct-2507 (este, via mirror GGUF) | 4B | no disponible | Apache-2.0 | GGUF Q4_K_M | Hugging Face (mirror WorkOffline y upstream) |
-| Qwen3-4B-Instruct-2507 (original) | 4B | no disponible | Apache-2.0 | safetensors | Hugging Face (Qwen) |
-| Qwen3-4B-Instruct-2507-GGUF (unsloth) | 4B | no disponible | Apache-2.0 | GGUF (multiples cuantizaciones) | Hugging Face (unsloth) |
-| Qwen3-4B-Instruct-2507-GGUF (bartowski) | 4B | no disponible | Apache-2.0 | GGUF (imatrix) | Hugging Face (bartowski) |
+| Qwen3-4B-Instruct-2507 (este) | 4.022 M | no disponible | Apache 2.0 | GGUF Q4_K_M | Espejo verificado con SHA-256 |
+| Qwen3-4B-Instruct-2507 original (Qwen) | 4.022 M | no disponible | Apache 2.0 | safetensors | Fuente upstream del modelo |
+| Qwen3-4B-Instruct-2507-GGUF (Unsloth) | 4.022 M | no disponible | Apache 2.0 | GGUF (multiples cuantizaciones) | Origen de los ficheros copiados |
+| Otros modelos de ~4B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
-No se dispone de datos de rendimiento comparativo ni de especificaciones de contexto para establecer una comparativa cuantitativa con modelos de otros desarrolladores. Las alternativas listadas son variantes de distribucion del mismo modelo base.
+La comparativa se limita a las variantes del mismo modelo base, ya que la informacion proporcionada no incluye datos de rendimiento ni especificaciones de alternativas de otros desarrolladores.
 
 ## Limitaciones y advertencias
 
-- Este repositorio es un espejo no oficial: no lo mantiene Qwen ni unsloth, sino el usuario WorkOffline. La responsabilidad de integridad recae en la verificacion SHA-256 documentada.
-- Solo se incluye una cuantizacion (Q4_K_M); si se necesita mayor precision (Q5, Q6, Q8) o menor tamano (Q2, Q3), hay que acudir a los repositorios upstream de unsloth o bartowski.
-- La cuantizacion Q4_K_M introduce perdida de precision respecto a los pesos originales en safetensors; para evaluaciones de referencia conviene usar el modelo base sin cuantizar.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion, limitaciones de contexto o idioma del modelo base en la documentacion proporcionada.
-- Licencia Apache-2.0 permite uso comercial, pero el uso de los archivos queda sujeto a la licencia original de Qwen; se recomienda revisar el archivo `LICENSE` copiado en el repositorio.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, lo que indica que es un artefacto reciente y sin validacion comunitaria.
-- No se detallan los idiomas soportados; para aplicaciones en castellano conviene validar el comportamiento empiricamente antes de produccion.
+- El repositorio es un espejo sin modificaciones: no aporta mejoras, ajustes ni garantias adicionales sobre el modelo original de Qwen.
+- Solo se incluye la cuantizacion Q4_K_M; no hay versiones Q2, Q5, Q6, Q8 ni FP16 en este repositorio.
+- La cuantizacion Q4_K_M introduce perdida de precision respecto a los pesos originales en safetensors, con posible degradacion en tareas de razonamiento complejo o generacion de codigo extenso.
+- No se documentan sesgos conocidos, riesgos de alucinacion ni limitaciones idiomaticas especificas en la informacion proporcionada; deben consultarse la model card original de Qwen y su documentacion tecnica.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los terminos del modelo base y las condiciones de la conversion GGUF de Unsloth.
+- El autor del espejo no ofrece soporte tecnico ni garantias de disponibilidad futura del repositorio.
+- El numero de descargas (181) y de likes (0) es bajo, lo que reduce la validacion comunitaria del espejo frente a los repositorios upstream.
+- La fecha de creacion indicada (2026-11-06) es posterior a la fecha actual de referencia habitual; conviene verificar la coherencia temporal del repositorio antes de confiar en el para produccion.
 
 ## Enlaces
 
-- Repositorio del mirror: https://huggingface.co/WorkOffline/Qwen3-4B-Instruct-2507-GGUF
-- Modelo base original: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- GGUF upstream (unsloth): https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF
-- GGUF alternativo (bartowski): https://huggingface.co/bartowski/Qwen_Qwen3-4B-Instruct-2507-GGUF
-- Licencia original: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/blob/cdbee75f17c01a7cc42f958dc650907174af0554/LICENSE
+- Repositorio Hugging Face de este espejo: https://huggingface.co/WorkOffline/Qwen3-4B-Instruct-2507-GGUF
+- Modelo original de Qwen: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- GGUF originales de Unsloth: https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF
+- Licencia Apache 2.0 del modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/blob/main/LICENSE
+- Revision upstream fijada: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/blob/cdbee75f17c01a7cc42f958dc650907174af0554/LICENSE

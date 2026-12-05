@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "bartowski/OmniDimen_OmniDimen-e-GGUF",
+  "slug": "bartowski-omnidimen_omnidimen-e-gguf",
+  "author": "bartowski",
+  "url": "https://huggingface.co/bartowski/OmniDimen_OmniDimen-e-GGUF",
+  "created_at": "2026-12-05T01:37:59.000Z",
+  "updated_at": "2026-12-05T02:22:05.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "image-text-to-text",
+    "zh",
+    "en",
+    "base_model:OmniDimen/OmniDimen-e",
+    "base_model:quantized:OmniDimen/OmniDimen-e",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 26895998464,
+  "parameters_human": "26.90B",
+  "storage_bytes": 438108106080,
+  "storage_human": "438.1 GB",
+  "context_length": 262144,
+  "base_model": "OmniDimen/OmniDimen-e",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

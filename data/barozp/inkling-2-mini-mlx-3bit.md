@@ -2,120 +2,109 @@
 
 ## Resumen
 
-Inkling-2-Mini-MLX-3bit es una conversión cuantizada a 3 bits en formato MLX del modelo thinkingmachines/Inkling-2-Mini, desarrollado originalmente por Thinking Machines Lab. Se trata de un modelo de arquitectura MoE con transformer "looped" (capas del núcleo que se ejecutan varias veces por token), pensado para generación de texto, código, agentes e imágenes, y publicado con licencia Apache 2.0. Esta versión concreta la mantiene el usuario barozp y está orientada a inferencia en Apple Silicon mediante la librería mlx-lm.
+Inkling-2-Mini-MLX-3bit es una conversión cuantizada a 3 bits en formato MLX del modelo thinkingmachines/Inkling-2-Mini, desarrollado por Thinking Machines Lab. Se trata de un modelo de arquitectura MoE con transformer "looped" (las capas 6-17 se ejecutan tres veces por token) orientado a generación de código, agentes y procesamiento de imágenes. Esta versión, publicada por el usuario barozp, reduce el checkpoint original de ~20 GB a 14,65 GB manteniendo una calidad estadísticamente equivalente según los benchmarks del autor.
 
-El interés de esta release radica en que el checkpoint original ya viene comprimido: sus expertos enrutados (el 77 % de los pesos) están en NVFP4 y MXFP8, lo que suma unos 20 GB. Las conversiones a 4 bits existentes apenas reducen ese peso, porque no tocan los expertos. Esta versión re-cuantiza los propios expertos con una receta mixta (3 y 4 bits según la capa, GPTQ con act-order) y baja el conjunto a 14,65 GB, manteniéndose estadísticamente a la par del original en los benchmarks publicados.
+La relevancia de esta ficha radica en que el checkpoint original ya viene comprimido (expertos en NVFP4/MXFP8), por lo que las conversiones a 4 bits convencionales apenas reducen el tamaño. Esta build va más allá requantizando los propios expertos con una receta mixta que combina GPTQ con act-order, atención a 8 bits y proyecciones down de los expertos preservadas en su NVFP4 original. El resultado es un modelo que cabe en Macs de 24 GB con margen para contexto, algo que las builds de 4 bits (16-17 GB) no lograban con holgura.
 
-El modelo tiene 20.867.891.200 parámetros totales según los safetensors del repo, un tamaño de repositorio de 14,6 GB y una media de 4,26 bits por peso cuantizado. Está pensado para ejecutarse en Macs de 24 GB de memoria unificada, un segmento donde las alternativas de 4 bits dejan poco margen para contexto largo.
+El modelo cuenta con 20.867.891.200 parámetros totales, licencia Apache 2.0, y está pensado para inferencia en Apple Silicon mediante mlx-lm. No se dispone de información sobre parámetros activos, longitud de contexto nativa ni idiomas soportados en la documentación proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con transformer looped (capas del nucleo 6-17 ejecutadas tres veces por token) |
-| Parametros totales | 20.867.891.200 |
+| Arquitectura | MoE con transformer looped (capas 6-17 ejecutadas 3 veces por token) |
+| Parametros totales | 20.867.891.200 (~20,9 B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (probado con exito en recuperacion de aguja con prompts de 31.543 tokens) |
-| Tipos de cuantizacion | 3 bits y 4 bits mixtos con GPTQ act-order; atencion a 8 bits; embedding a 5 bits; cabeza de salida a 6 bits; expertos down de capas 0-19 en NVFP4 original |
-| Idiomas soportados | no disponible (la calibracion incluye turco, y se prueba una pregunta en turco) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX, libreria mlx-lm) |
+| Longitud de contexto | no disponible (se validó recuperación tipo needle con prompts de 31.543 tokens) |
+| Tipos de cuantizacion | 3-bit y 4-bit mixtos con GPTQ act-order; atención 8-bit; embedding 5-bit; head 6-bit; expertos down en NVFP4 original. Media de 4,26 bits por peso cuantizado |
+| Idiomas soportados | no disponible (calibración incluyó inglés, código Python y turco) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX, librería mlx-lm) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE con transformer "looped": las 12 capas del nucleo (6-17) se ejecutan tres veces por token, de modo que los errores de cuantizacion en esas capas se acumulan tres veces. Los expertos enrutados representan el 77 % de los pesos y vienen ya comprimidos en el checkpoint oficial: NVFP4 en las capas 0-19 y MXFP8 en las capas 20-23. El resto de componentes (atencion, embedding, cabeza, torre de vision, routers, controladores de bucle y normas) esta en BF16 en el original.
+El modelo base es un MoE con arquitectura de transformer "looped": las 12 capas centrales (6-17) se ejecutan tres veces por token, lo que amplifica el impacto de sus errores de cuantización y motivó que en esta conversión reciban 4 bits en lugar de 3. Los expertos enrutados constituyen el 77% de los pesos y en el checkpoint original vienen en NVFP4 (capas 0-19) y MXFP8 (capas 20-23). Incorpora además una torre de visión, routers y controladores de bucle.
 
-Esta conversion no parte de una copia BF16 en disco ni pasa por GGUF: los expertos se descomprimen uno a uno en memoria y se re-cuantizan directamente. La receta se eligio mediante una busqueda comparando divergencia KL sobre texto crudo y conversaciones con plantilla de chat. Las decisiones clave son: proyecciones gate/up de expertos en capas 0-5 y 18-23 a 3 bits (grupo 64, GPTQ act-order); las mismas proyecciones en el nucleo 6-17 a 4 bits (grupo 128) para limitar la acumulacion de error; proyecciones down de expertos en capas 0-19 conservadas byte a byte en NVFP4; atencion a 8 bits; embedding a 5 bits y cabeza a 6 bits. La calibracion de GPTQ usa 256 secuencias de 2048 tokens con mezcla de UltraChat (50 %), Python de la stdlib (20 %), Wikipedia en turco (15 %) y datos de mlx-lm.
+La conversión de barozp se realizó directamente desde el checkpoint oficial sin copia intermedia en BF16 ni cadena GGUF. La receta emplea GPTQ con act-order sobre 28 matrices de expertos, con 256 × 2048 tokens de calibración (50% UltraChat con plantilla de chat, 20% stdlib de Python, 15% Wikipedia en turco y el resto mezcla general). Las proyecciones down de los expertos en capas 0-19 se conservan byte a byte en su NVFP4 original, eliminando error añadido en esa porción. No se dispone de información sobre el número de tokens de entrenamiento del modelo base ni sobre si se aplicaron RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional y explicaciones en lenguaje natural.
-- Generacion de codigo en varios lenguajes (se evalua con prompts de Python y JavaScript).
-- Razonamiento y respuesta a preguntas de conocimiento general (MMLU, ARC-Challenge).
-- Capacidades de agente y flujos multi-paso, segun la model card del modelo base.
-- Procesamiento de imagenes: el checkpoint incluye torre de vision, aunque esta conversion no documenta pruebas multimodales.
-- Capacidades multilingues parciales: la calibracion incluye turco y se reporta una prueba de generacion en ese idioma.
-- Recuperacion de informacion en contexto largo: 3/3 en pruebas de aguja con prompts de 7.931 y 31.543 tokens.
-- Decodificacion especulativa disponible en un pack hermano (MTPLX) con la cabeza draft DSpark.
+- Generación de texto conversacional y explicaciones de dominio general.
+- Generación de código (se validó con prompts de funciones Python y listas de consejos JavaScript).
+- Procesamiento de imágenes mediante torre de visión (el modelo base se describe como orientado a "coding, agents and images").
+- Capacidades multilingües parciales: se incluyó turco en la calibración y se probó con preguntas en ese idioma.
+- Recuperación de información en contexto largo (needle retrieval exitoso con prompts de 7.931 y 31.543 tokens).
+- Soporte de decodificación especulativa mediante un pack hermano con cabeza draft DSpark (repo MTPLX).
+- No se documenta explícitamente soporte de tool calling ni de agentes multi-paso en la información disponible, aunque el modelo base se posiciona para agentes.
 
 ## Casos de uso
 
-- Asistente de codigo en local para desarrolladores con Mac: el modelo genera funciones y explicaciones a unos 38 tok/s en un M5 Pro de 24 GB, suficiente para autocompletado y chat interactivo sin enviar codigo a la nube.
-- Prototipado de agentes en Apple Silicon: al ocupar 14,6 GB tras la carga, deja margen en maquinas de 24 GB para ejecutar el bucle del agente, herramientas y contexto adicional en el mismo equipo.
-- Analisis de documentos largos: con recuperacion verificada a 31.543 tokens, sirve para resumir o consultar informes extensos, aunque conviene limitar el tamano de prefill por memoria.
-- Atencion al cliente automatizada en local: el modelo mantiene conversaciones multi-turno y su divergencia KL en modo chat (0,0729) es aceptable para respuestas de soporte de complejidad media.
-- Evaluacion e investigacion de tecnicas de cuantizacion: la model card documenta receta, calibracion y metricas de fidelidad, lo que lo convierte en una referencia reproducible para estudiar cuantizacion mixta con GPTQ en MoE.
-- Generacion de contenido multilingue ligero: con calibracion en turco e ingles, es util para borradores y traducciones informales en esos idiomas en entornos sin GPU dedicada.
-- Despliegue educativo o de demostracion: su licencia Apache 2.0 y su tamano permiten incluirlo en talleres y demos sobre Macs de gama alta.
+- Asistencia de código en local sobre Mac: el modelo puede generar funciones y snippets en Python o JavaScript directamente en Apple Silicon con ~38 tok/s, adecuado para entornos de desarrollo sin GPU dedicada.
+- Prototipado de agentes en portátil: con 14,65 GB de huella y contexto validado hasta 31K tokens, permite probar flujos de agente multi-turno en una máquina de 24 GB sin depender de la nube.
+- Análisis de documentos largos con recuperación: la prueba needle 3/3 a 31.543 tokens sugiere utilidad para resúmenes y Q&A sobre contratos, informes o código extenso.
+- Chat multilingüe con soporte de turco: útil para equipos o productos que requieran conversación en turco junto a inglés, aunque la cobertura idiomática no está documentada formalmente.
+- Inferencia privada y offline: al ejecutarse localmente con mlx-lm, es apto para escenarios con requisitos de confidencialidad donde no se puede enviar datos a APIs externas.
+- Evaluación comparativa de cuantizaciones: sirve como referencia para estudiar el impacto de recetas mixtas GPTQ en modelos MoE con capas looped, gracias a las métricas de KLD y benchmarks publicadas.
+- Generación asistida en pipelines de CI para documentación: con 956 tok/s de prefill en M5 Pro, puede procesar prompts largos (READMEs, changelogs) y producir borradores de forma interactiva.
 
 ## Benchmarks y rendimiento
 
-Resultados de calidad con lm-evaluation-harness 0.4.13, 0-shot y loglikelihood, plantilla de chat desactivada. MMLU con las primeras 50 preguntas por materia (2.847), ARC-Challenge completo (1.172), Winogrande completo (1.267) y HellaSwag con las primeras 1.000.
+Resultados publicados por el autor con lm-evaluation-harness 0.4.13, 0-shot, loglikelihood, plantilla de chat desactivada. MMLU con 2.847 preguntas, ARC-Challenge completo, Winogrande completo, HellaSwag con 1.000 ejemplos.
 
-| Tarea | Metrica | Fuente (20 GB) | Este repo (14,65 GB) | Delta | ± stderr |
+| Tarea | Métrica | Fuente (20 GB) | Este repo (14,65 GB) | Delta | ± stderr |
 |---|---|---:|---:|---:|---:|
 | mmlu | acc | 0,7954 | 0,7940 | -0,0014 | 0,0072 |
 | arc_challenge | acc_norm | 0,6971 | 0,6911 | -0,0060 | 0,0135 |
 | winogrande | acc | 0,7253 | 0,7245 | -0,0008 | 0,0126 |
 | hellaswag | acc_norm | 0,6620 | 0,6560 | -0,0060 | 0,0150 |
-| media | | 0,7200 | 0,7164 | -0,0036 | |
+| **media** | | **0,7200** | **0,7164** | **-0,0036** | |
 
-Fidelidad frente al original (teacher forcing, divergencia KL de la distribucion del siguiente token):
+Fidelidad frente a la fuente: KLD media de 0,0125 en texto crudo (24.576 tokens de wikitext-2 y Python) y 0,0729 en conversaciones con plantilla de chat (12.288 tokens de UltraChat). Concordancia top-1 del 96,36% en texto crudo y 91,17% en chat. Perplejidad 3,595 (fuente) frente a 3,623 (este repo).
 
-| Metrica | Valor |
-|---|---:|
-| KL media en texto crudo (prosa y codigo) | 0,0125 |
-| KL media en conversaciones con plantilla de chat | 0,0729 |
-| Coincidencia top-1, texto crudo / chat | 96,36 % / 91,17 % |
-| Perplejidad, fuente / este repo | 3,595 / 3,623 |
-| Recuperacion de aguja, prompt de 7.931 tokens | 3/3 |
-| Recuperacion de aguja, prompt de 31.543 tokens | 3/3 |
-
-Rendimiento en Apple M5 Pro, 24 GB de memoria unificada, mlx 0.32.4, decodificacion greedy:
-
-| Prompt | Tokens de prompt | Tokens nuevos | tok/s de generacion |
-|---|---:|---:|---:|
-| Funcion Python | 37 | 256 | 37,8 |
-| Explicacion (por que el cielo es azul) | 25 | 256 | 38,3 |
-| Pregunta en turco | 39 | 256 | 38,4 |
-| Consejos de JavaScript | 29 | 256 | 38,4 |
-| Media | | | 38,2 |
-| Prompt largo (prefill de 956 tok/s) | 3.779 | 64 | 36,5 |
+Rendimiento en Apple M5 Pro de 24 GB con mlx 0.32.4: 38,2 tok/s de media en generación, 956 tok/s de prefill con prompt de 3.779 tokens. Carga en 4 s, 14,6 GB tras cargar, pico de 16,6 GB con prompt largo.
 
 ## Requisitos de hardware
 
-- Memoria: 14,6 GB tras la carga; 14,8 GB de pico con prompts cortos y 16,6 GB con un prompt de 3.779 tokens.
-- GPU recomendadas: Apple Silicon con memoria unificada; el autor lo prueba en un M5 Pro de 24 GB. No hay datos publicados para GPU NVIDIA o AMD.
-- Cabe en Macs de 24 GB de memoria unificada, con `--prefill-step-size 512` obligatorio: con el valor por defecto de 2048 se agoto la memoria de Metal en la prueba del autor.
-- Tiempo de carga: unos 4 segundos.
-- Despliegue: mlx-lm (con la PR #2086 de mlx-lm para el soporte necesario); existe un pack hermano MTPLX con cabeza draft para decodificacion especulativa.
-- Throughput: unos 38,2 tok/s de generacion en el M5 Pro de referencia y 956 tok/s de prefill con prompts largos.
+- VRAM/unified memory estimada: 14,6 GB tras la carga, 14,8 GB de pico en prompts cortos y 16,6 GB con prompt de 3.779 tokens.
+- Cabe en Apple Silicon con 24 GB de memoria unificada (validado en M5 Pro); previsiblemente también en M4 Pro/Max y M3 Max con 24 GB o más.
+- No es un formato para GPU NVIDIA/AMD: requiere MLX, por lo que el despliegue es específico de macOS en Apple Silicon.
+- Despliegue mediante mlx-lm (versión con PR #2086 para el soporte requerido). No compatible con vLLM, llama.cpp, Ollama ni TGI en este formato.
+- Recomendación del autor: usar `--prefill-step-size 512` en Macs de 24 GB; con el valor por defecto de 2048 se agota la memoria Metal en prompts largos.
+- Throughput medido: ~38 tok/s de generación, 956 tok/s de prefill en M5 Pro.
+- Existe un pack hermano MTPLX con cabeza draft DSpark para decodificación especulativa que puede mejorar la latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tamano en disco | Contexto | Media en benchmarks | Licencia | Disponibilidad |
+| Modelo | Parámetros | Tamaño en disco | Contexto | Media benchmark | Licencia | Disponibilidad |
 |---|---|---:|---|---:|---|---|
-| barozp/Inkling-2-Mini-MLX-3bit (este) | 20,87 B | 14,65 GB | no disponible (probado a 31,5k) | 0,7164 | apache-2.0 | MLX en Hugging Face |
-| mlx-community/Inkling-2-Mini-4bit | no disponible | 17,3 GB | no disponible | 0,7136 | no disponible | MLX en Hugging Face |
-| thinkingmachines/Inkling-2-Mini (original) | 20,87 B | ~20 GB | no disponible | 0,7200 | apache-2.0 | checkpoint oficial |
+| barozp/Inkling-2-Mini-MLX-3bit (este) | ~20,9 B | 14,65 GB | no disponible | 0,7164 | Apache 2.0 | MLX |
+| thinkingmachines/Inkling-2-Mini (fuente) | ~20,9 B | ~20 GB | no disponible | 0,7200 | Apache 2.0 | Checkpoint original |
+| mlx-community/Inkling-2-Mini-4bit | ~20,9 B | 17,3 GB | no disponible | 0,7136 | Apache 2.0 | MLX |
+| barozp/Inkling-2-Mini-MTPLX-3bit | ~20,9 B | no disponible | no disponible | no disponible | Apache 2.0 | MLX con draft head |
 
-Frente al 4 bits de mlx-community, esta version ocupa 2,65 GB menos y obtiene una media ligeramente superior (0,7164 frente a 0,7136) con el mismo protocolo. Frente al original de 20 GB, la perdida media es de 0,0036, dentro de un error estandar.
+La comparativa se limita a variantes del mismo modelo base, ya que no se dispone de información sobre alternativas de otros desarrolladores en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo esta pensado para Apple Silicon y la libreria mlx-lm; no es portable a vLLM, llama.cpp, Ollama ni TGI.
-- Requiere una version de mlx-lm con la PR #2086; versiones anteriores pueden no cargar el modelo.
-- En Macs de 24 GB hay que reducir el tamano de prefill (`--prefill-step-size 512`), o la inferencia con prompts largos agota la memoria de Metal.
-- La divergencia KL en modo chat (0,0729) es notablemente mayor que en texto crudo (0,0125), y la coincidencia top-1 baja al 91,17 % en conversaciones: puede haber degradacion en respuestas conversacionales.
-- No se documentan los idiomas soportados ni los parametros activos del MoE; la evaluacion multilingue se limita a una prueba en turco.
-- Riesgo de alucinacion y sesgos del modelo base no cuantificados en la informacion disponible; la cuantizacion agresiva de los expertos puede ampliar estos efectos en dominios fuera de la calibracion (chat, codigo, turco, texto general).
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de los datos de calibracion.
-- El repo tiene muy poca traccion (2 descargas, 0 likes) y fue creado en noviembre de 2026; no hay validacion independiente de las metricas mas alla de las del autor.
+- La cuantización a 3 bits introduce degradación medible: KLD de 0,0729 en conversaciones con plantilla de chat, notablemente superior al 0,0125 en texto crudo, lo que sugiere mayor desviación en modo chat.
+- La concordancia top-1 en chat cae al 91,17%, frente al 96,36% en texto crudo: esperable cierta divergencia en respuestas conversacionales frente al modelo original.
+- Solo funciona en Apple Silicon con MLX; no es portable a ecosistemas CUDA, ROCm ni CPU convencional.
+- En Macs de 24 GB es imprescindible ajustar `--prefill-step-size` a 512; de lo contrario se produce fallo de memoria Metal con prompts largos.
+- La longitud de contexto nativa no está documentada; las pruebas needle solo confirman recuperación hasta ~31.500 tokens, no el máximo soportado.
+- Los idiomas soportados no están especificados; la inclusión de turco en calibración no garantiza calidad uniforme en ese idioma.
+- No se documenta explícitamente soporte de tool calling ni de razonamiento multi-paso, pese al posicionamiento del modelo base para agentes.
+- Riesgo de alucinación inherente a modelos de este tamaño; no se han publicado evaluaciones específicas de factualidad.
+- Sesgos conocidos no documentados; el dataset de calibración (UltraChat, stdlib, Wikipedia turca) puede introducir sesgos de dominio.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base y de los datos de calibración empleados.
+- El autor advierte de que la receta `mixed_3_4` estándar de mlx-lm produce KLD de 0,065; usar recetas genéricas de cuantización a 3 bits degradará más la calidad que esta build específica.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/barozp/Inkling-2-Mini-MLX-3bit
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Pack MTPLX con cabeza draft DSpark: https://huggingface.co/barozp/Inkling-2-Mini-MTPLX-3bit
-- Build sin censura con la misma receta: https://huggingface.co/barozp/Inkling-2-Mini-Uncensored-MLX-3bit
-- Conversion de referencia a 4 bits: https://huggingface.co/mlx-community/Inkling-2-Mini-4bit
+- Build sin censura: https://huggingface.co/barozp/Inkling-2-Mini-Uncensored-MLX-3bit
+- Build de referencia 4-bit de mlx-community: https://huggingface.co/mlx-community/Inkling-2-Mini-4bit
+- Librería mlx-lm: https://github.com/ml-explore/mlx-lm
+- PR #2086 de mlx-lm (requerido para el rendimiento reportado): https://github.com/ml-explore/mlx-lm/pull/2086
+- lm-evaluation-harness: https://github.com/EleutherAI/lm-evaluation-harness

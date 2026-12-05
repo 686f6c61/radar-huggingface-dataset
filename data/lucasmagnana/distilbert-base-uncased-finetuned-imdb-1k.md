@@ -2,90 +2,95 @@
 
 ## Resumen
 
-`distilbert-base-uncased-finetuned-imdb-1K` es un ajuste fino del modelo `distilbert-base-uncased` publicado por el usuario LucasMagnana en Hugging Face. Se trata de un modelo encoder-only de la familia DistilBERT, con 66.985.530 parametros totales, derivado de la destilacion de BERT-base y orientado a tareas de representacion del lenguaje y clasificacion. El pipeline declarado en el repositorio es `fill-mask`, aunque el nombre del modelo sugiere un ajuste sobre el dataset IMDB (probablemente con un subconjunto de 1.000 ejemplos, a juzgar por el sufijo "1K").
+distilbert-base-uncased-finetuned-imdb-1K es un ajuste fino (fine-tuning) del modelo DistilBERT base uncased, una version destilada de BERT desarrollada originalmente por Hugging Face. El modelo lo publica el usuario LucasMagnana en Hugging Face y esta orientado a la tarea de fill-mask (prediccion de tokens enmascarados). Se trata de un experimento de ajuste fino generado con la libreria Trainer de Transformers, sin documentacion adicional sobre el conjunto de datos ni los objetivos concretos del entrenamiento.
 
-El modelo se genero con la libreria `transformers` mediante `Trainer`, con hiperparametros documentados (learning rate 2e-05, batch de 8, 3 epocas, optimizador AdamW fused y scheduler lineal). La model card es practicamente vacia: no especifica el dataset de entrenamiento, no documenta resultados de evaluacion y no incluye informacion sobre usos previstos ni limitaciones. Esto lo convierte en un artefacto de experimentacion mas que en un modelo listo para produccion.
+El modelo conserva la arquitectura transformer encoder de DistilBERT, con 66.985.530 parametros totales y un tamano de repositorio de 3,2 GB. Al derivar de distilbert-base-uncased, hereda el vocabulario y el tokenizador en minusculas del modelo original, asi como su caracter multilingue limitado (predominantemente ingles). Su relevancia es limitada: se trata de un checkpoint de investigacion o prueba, no de un modelo de produccion, y su interes principal es como ejemplo de ajuste fino ligero sobre una base ampliamente conocida.
 
-Su relevancia es limitada y de nicho: sirve como ejemplo de fine-tuning de DistilBERT con `Trainer` y como posible punto de partida para tareas de enmascaramiento de tokens o clasificacion de sentimiento sobre resenas de cine, pero carece de validacion publica, de benchmarks y de documentacion suficiente para justificar su adopcion en entornos reales. La licencia Apache 2.0 facilita su reutilizacion, aunque la ausencia de datos sobre el entrenamiento limita la trazabilidad.
+La licencia Apache 2.0 permite uso comercial y modificacion, pero la ausencia de documentacion sobre datos de entrenamiento, evaluacion y limitaciones hace recomendable tratarlo con cautela en entornos reales. El nombre sugiere un ajuste sobre el dataset IMDb con un subconjunto de 1K ejemplos, aunque la model card no lo confirma.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-only (DistilBERT, destilado de BERT-base) |
+| Arquitectura | Transformer encoder (DistilBERT, destilado de BERT) |
 | Parametros totales | 66.985.530 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (heredada de distilbert-base-uncased; no documentada en la model card) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar de transformers, pero no documentada) |
-| Idiomas soportados | no disponible (el modelo base es principalmente ingles, sin confirmacion del autor) |
+| Longitud de contexto | no disponible (DistilBERT base admite hasta 512 tokens, no confirmado en la model card) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (el modelo base es predominantemente ingles) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de `distilbert-base-uncased`, un transformer encoder-only de 6 capas y 66 millones de parametros obtenido por destilacion de conocimiento de BERT-base. DistilBERT reduce el tamano de BERT-base en aproximadamente un 40% manteniendo alrededor del 97% de su rendimiento en tareas de comprension del lenguaje, segun la publicacion original de Sanh et al. (2019). La arquitectura emplea atencion multi-cabeza bidireccional, embeddings de posicion aprendidos y tokenizacion WordPiece con vocabulario de 30.522 tokens en minusculas.
+El modelo es un ajuste fino de distilbert-base-uncased, un transformer encoder de 6 capas y 66 millones de parametros obtenido mediante destilacion de BERT base. La tarea de cabecera es fill-mask, es decir, prediccion de tokens enmascarados sobre el vocabulario del tokenizador WordPiece en minusculas.
 
-El entrenamiento del ajuste fino se realizo con `Trainer` de `transformers` 5.17.0 sobre PyTorch 2.13.0+cu130, con `Datasets` 5.0.1 y `Tokenizers` 0.23.2. Los hiperparametros declarados son: learning rate 2e-05, batch de entrenamiento y evaluacion de 8, 3 epocas, semilla 42, optimizador AdamW fused con betas (0.9, 0.999) y epsilon 1e-08, y scheduler lineal. No se especifica el dataset de entrenamiento (la model card indica "unknown dataset"), aunque el nombre del modelo apunta a IMDB, probablemente con 1.000 ejemplos. No se documenta el uso de RLHF, DPO ni tecnicas de alineacion adicionales, algo esperable en un encoder de este tipo. Tampoco se detalla la composicion del corpus ni el numero de tokens procesados.
+Segun la model card, el entrenamiento se realizo con los siguientes hiperparametros: learning rate de 0,0002, tamano de batch de 8 (entrenamiento y evaluacion), semilla 42, optimizador AdamW con betas (0,9; 0,999) y epsilon 1e-08, scheduler lineal, 16 epocas y framework Transformers 5.17.0 con PyTorch 2.13.0+cu130. La model card indica explicitamente que el conjunto de datos es "unknown" y que no se proporcionan resultados de evaluacion; no hay informacion sobre composicion del dataset, numero de tokens de entrenamiento ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de representaciones contextuales de tokens, util para tareas de `fill-mask` (prediccion de tokens enmascarados) y extraccion de embeddings.
-- Clasificacion de texto mediante cabezas especificas (el ajuste sobre IMDB sugiere entrenamiento para clasificacion de sentimiento, aunque no se confirma en la model card).
-- Comprension lectora y respuesta a preguntas extractivas, capacidades heredadas del modelo base DistilBERT.
-- Inferencia de relaciones semanticas y similitud textual a partir de embeddings.
-- No soporta tool calling ni function calling: es un encoder, no un modelo generativo instruido.
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidades multilingues no garantizadas: el modelo base es principalmente ingles y el autor no documenta idiomas adicionales.
-- No dispone de modo thinking, vision ni audio.
+- Prediccion de tokens enmascarados (fill-mask) sobre texto en ingles en minusculas.
+- Representaciones contextuales de frases para tareas downstream (clasificacion, NER, similitud) mediante fine-tuning adicional.
+- Extraccion de embeddings de tokens y de secuencia a partir del encoder.
+- No dispone de capacidades de generacion de texto libre, razonamiento multi-paso ni agentes.
+- No soporta tool calling ni function calling.
+- Capacidades multilingues limitadas al vocabulario del modelo base, predominantemente ingles.
+- No incluye modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Clasificacion de sentimiento en resenas de cine: dado el nombre del modelo (IMDB), puede emplearse para predecir polaridad positiva o negativa en resenas, aunque requiere validacion previa porque no se documentan metricas.
-- Enmascaramiento de tokens para preprocesamiento: el pipeline `fill-mask` permite completar tokens ocultos en frases, util para tareas de aumento de datos o analisis linguistico.
-- Extraccion de embeddings para busqueda semantica: los vectores de la capa oculta pueden indexarse en bases vectoriales para recuperacion de documentos en ingles, con la ventaja de su bajo coste computacional (66M de parametros).
-- Prototipado rapido de pipelines NLP: sirve como baseline ligero en experimentos academicos o pruebas de concepto donde se necesita un encoder pequeno y rapido.
-- Filtrado de contenido en ingles: puede adaptarse con un ajuste adicional para moderacion de texto, clasificando fragmentos como aceptables o no aceptables.
-- Educacion y demostraciones de fine-tuning: util como ejemplo didactico de como ajustar DistilBERT con `Trainer` y publicar el resultado en Hugging Face.
-- Analisis de resenas a escala en CPU: al tener solo 66M de parametros, puede ejecutarse en entornos sin GPU para procesar lotes moderados de texto.
+- Prototipado de pipelines de fill-mask: util para validar rapidamente como se comporta un DistilBERT ajustado en tareas de prediccion de palabras enmascaradas antes de invertir en modelos mayores.
+- Base para fine-tuning downstream: el checkpoint puede servir como punto de partida para clasificacion de resenas o analisis de sentimiento, aprovechando que ya ha pasado por un ajuste sobre datos tipo IMDb.
+- Experimentos academicos de destilacion: sirve para comparar el efecto de un ajuste fino corto (16 epocas, batch 8) sobre una base destilada frente al modelo original.
+- Extraccion de caracteristicas para busqueda semantica: los embeddings del encoder pueden indexarse en un motor vectorial para recuperacion de documentos en ingles.
+- Educacion y demos: ejemplo didactico de como se publica un modelo generado con Trainer y que metadatos minimos debe incluir una model card.
+- Pruebas de integracion con la Inference API de Hugging Face: el tag endpoints_compatible permite desplegarlo en endpoints gestionados para validar flujos de fill-mask.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El `model-index` del repositorio declara una lista de resultados vacia, y la model card no incluye metricas de evaluacion (accuracy, F1, perplejidad ni ninguna otra).
+El model-index declarado por el autor no contiene resultados:
+
+| Benchmark | Resultado |
+|---|---|
+| Resultados declarados | ninguno (lista vacia) |
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 270 MB (66,9M parametros x 4 bytes), mas overhead de activaciones y tokenizador.
-- VRAM estimada en FP16: aproximadamente 135 MB; en INT8: aproximadamente 67 MB.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4060 o incluso una GTX 1650 pueden ejecutar el modelo sin problemas. Para lotes grandes, una A100 o H100 no aportan ventaja significativa por el reducido tamano.
-- Cabe holgadamente en GPU consumer y en CPU: la inferencia en CPU es viable para cargas moderadas gracias a los 66M de parametros.
-- Opciones de despliegue: `transformers` (pipeline `fill-mask`), `Optimum` para ONNX Runtime, `TorchScript`, y conversion a GGUF para `llama.cpp` aunque no es el flujo habitual para encoders. `vLLM` y `TGI` estan orientados a modelos generativos y no son la via natural para este encoder.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Por el tamano, se espera latencia de milisegundos por lote pequeno en GPU y decenas de milisegundos en CPU, pero son estimaciones no verificadas.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,27 GB solo para pesos (67 M de parametros), mas activaciones; en la practica cabe en cualquier GPU consumer con 2 GB o mas.
+- En fp16: aproximadamente 0,14 GB de pesos.
+- GPU recomendadas: cualquier GPU consumer moderna (GTX 1060 6 GB, RTX 3060, RTX 4090) o incluso CPU para inferencia por lotes pequenos.
+- Cabe holgadamente en GPU consumer y en entornos sin GPU.
+- Opciones de despliegue: transformers (pipeline fill-mask), vLLM no aplica de forma nativa para fill-mask, ONNX Runtime, TorchScript y la Inference API de Hugging Face.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo se espera latencia de milisegundos en GPU y decenas de milisegundos en CPU para secuencias cortas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `LucasMagnana/distilbert-base-uncased-finetuned-imdb-1K` | 66,9M | 512 (heredado, no documentado) | Apache 2.0 | Hugging Face, 0 descargas | Sin benchmarks ni documentacion de dataset |
-| `distilbert-base-uncased` (modelo base) | 66,4M | 512 | Apache 2.0 | Hugging Face, ampliamente usado | Modelo de referencia con evaluacion publicada en GLUE |
-| `distilbert-base-uncased-finetuned-sst-2-english` | 67M | 512 | Apache 2.0 | Hugging Face, muy popular | Ajustado para analisis de sentimiento con metricas publicadas |
-| `bert-base-uncased` | 110M | 512 | Apache 2.0 | Hugging Face, ampliamente usado | Mayor capacidad, mayor coste; referencia de la familia |
+| distilbert-base-uncased-finetuned-imdb-1K | 66.985.530 | no disponible | fill-mask | Apache 2.0 | Hugging Face |
+| distilbert-base-uncased | 66.955.392 | 512 tokens | masked LM | Apache 2.0 | Hugging Face |
+| bert-base-uncased | 109.482.240 | 512 tokens | masked LM | Apache 2.0 | Hugging Face |
+| roberta-base | 124.645.890 | 512 tokens | masked LM | MIT | Hugging Face |
+
+Los datos de parametros y contexto de los modelos comparables son los publicos de sus respectivas model cards; no se dispone de comparacion de rendimiento porque este checkpoint no publica metricas.
 
 ## Limitaciones y advertencias
 
-- La model card esta practicamente vacia: no se documenta el dataset de entrenamiento, el numero de ejemplos, la composicion del corpus ni el proceso de evaluacion.
-- No hay resultados de benchmarks ni metricas de validacion, por lo que se desconoce si el ajuste mejora o degrada el rendimiento del modelo base.
-- El nombre sugiere un ajuste sobre solo 1.000 ejemplos de IMDB, lo que puede provocar sobreajuste y baja generalizacion a otros dominios.
-- Riesgo de alucinacion no aplica en el sentido generativo (es un encoder), pero si existe riesgo de predicciones erroneas en `fill-mask` y clasificacion sin validacion.
-- Sesgos heredados de `distilbert-base-uncased`: entrenado principalmente con texto en ingles de fuentes web, puede reproducir sesgos de genero, raza y religion presentes en el corpus original.
-- Limitacion idiomatica: el modelo base es principalmente ingles; no se garantiza un rendimiento aceptable en castellano u otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la ausencia de documentacion sobre el dataset de entrenamiento impide verificar el cumplimiento de derechos de autor sobre los datos.
-- No apto para produccion sin una evaluacion independiente: al no haber metricas publicadas, cualquier despliegue requiere validacion propia sobre el dominio objetivo.
-- Compatibilidad: generado con `transformers` 5.17.0 y PyTorch 2.13.0, versiones futuras respecto a las actuales; puede requerir ajustes en entornos con versiones anteriores.
+- La model card esta generada automaticamente y no documenta el dataset, el objetivo del ajuste ni los resultados; la procedencia real de los datos de entrenamiento es desconocida.
+- Riesgo de alucinacion y sesgos heredados de distilbert-base-uncased, entrenado sobre corpus web en ingles con los sesgos asociados.
+- El modelo esta orientado a fill-mask, no a generacion de texto; usarlo fuera de esa tarea requiere fine-tuning adicional.
+- La ventana de contexto efectiva no esta documentada; el modelo base admite 512 tokens, pero no se confirma en este checkpoint.
+- El nombre sugiere un subconjunto de 1K ejemplos de IMDb, lo que implica un ajuste muy pequeno y posible sobreajuste; no hay evaluacion que lo confirme o descarte.
+- La licencia Apache 2.0 permite uso comercial, pero la falta de trazabilidad de los datos de entrenamiento traslada al usuario la responsabilidad legal sobre su uso en produccion.
+- No debe emplearse como modelo de produccion sin una evaluacion propia sobre el dominio objetivo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/LucasMagnana/distilbert-base-uncased-finetuned-imdb-1K
 - Modelo base: https://huggingface.co/distilbert-base-uncased
+- Documentacion de DistilBERT en Transformers: https://huggingface.co/docs/transformers/model_doc/distilbert
 - Paper de DistilBERT (Sanh et al., 2019): https://arxiv.org/abs/1910.01108
-- Documentacion de `transformers` sobre `fill-mask`: https://huggingface.co/docs/transformers/main/en/task_summary#masked-language-modeling
-- Dataset IMDB en Hugging Face: https://huggingface.co/datasets/stanfordnlp/imdb
+- Dataset IMDb: https://huggingface.co/datasets/imdb
+- Documentacion de Trainer: https://huggingface.co/docs/transformers/main_classes/trainer

@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "mradermacher/aipixel-tag-creator-7b-v2-GGUF",
+  "slug": "mradermacher-aipixel-tag-creator-7b-v2-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/aipixel-tag-creator-7b-v2-GGUF",
+  "created_at": "2024-12-30T15:10:53.000Z",
+  "updated_at": "2026-12-05T00:14:48.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:90pixel/aipixel-tag-creator-7b-v2",
+    "base_model:quantized:90pixel/aipixel-tag-creator-7b-v2",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 37,
+  "trending_score": 0,
+  "parameters": 6738415616,
+  "parameters_human": "6.74B",
+  "storage_bytes": 59564792192,
+  "storage_human": "59.6 GB",
+  "context_length": 4096,
+  "base_model": "90pixel/aipixel-tag-creator-7b-v2",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

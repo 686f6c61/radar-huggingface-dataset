@@ -2,97 +2,104 @@
 
 ## Resumen
 
-ThinkMorph-SSL-Instruct es un modelo multimodal unificado desarrollado por ThinkMorph que razona mediante trazas intercaladas de texto e imágenes generadas. Parte del modelo base ByteDance-Seed/BAGEL-7B-MoT y se entrena con la receta de dos etapas denominada PRIMER: una primera fase de preentrenamiento sobre Pretext-270K (270.896 trazas texto-imagen-texto sin instrucciones) y una segunda fase de instrucción sobre Instruct-181K (181.291 trazas intercaladas guiadas por preguntas). El resultado es un modelo any-to-any capaz de responder a preguntas visuales escribiendo texto y generando imágenes intermedias como parte del proceso de razonamiento.
+ThinkMorph-SSL-Instruct es un modelo multimodal any-to-any desarrollado por ThinkMorph que razona de forma intercalada con texto e imágenes. Ante una pregunta visual, el modelo piensa en texto, genera imágenes intermedias cuando resultan útiles (un recorte ampliado, un mapa de profundidad, una vista aérea, la vista desde otra posición) y después responde. Está construido sobre BAGEL-7B-MoT de ByteDance-Seed, del que hereda la arquitectura y el layout del checkpoint.
 
-El modelo resuelve tareas de razonamiento visual que requieren evidencia intermedia explícita, como reconstrucción de escenas, razonamiento espacial y razonamiento sobre evidencia visible. Su innovación principal es el uso de imágenes generadas como pasos intermedios de razonamiento, en lugar de limitarse a cadenas de texto. La arquitectura combina un transformer multimodal tipo MoT (Mixture of Transformers) con un codificador SigLIP entrenable y un VAE congelado, con un total de 14.675.840.307 parámetros almacenados en el checkpoint liberado.
+El modelo se entrena en dos etapas: primero una etapa de razonamiento pretext auto-supervisado sobre el dataset Pretext-270K, que da lugar a ThinkMorph-SSL-Base, y después un ajuste por instrucciones sobre Instruct-180K, que produce este checkpoint. La innovación central es el uso de tareas pretext para escalar el razonamiento multimodal intercalado, es decir, enseñar al modelo a generar imágenes intermedias como parte del proceso de razonamiento y no solo como salida final.
 
-Esta ficha corresponde a los pesos EMA de la etapa 2 en el paso 5.500, que son los que reporta el artículo asociado. El repositorio ocupa 29,5 GB e incluye los pesos en bfloat16, el VAE de entrenamiento y los ficheros de tokenizer. Es un modelo de investigación, no un producto listo para producción.
+Es relevante porque aborda el razonamiento espacial y de modelado del mundo mental, donde los modelos que razonan únicamente en texto obtienen resultados notablemente peores. Según la model card, mejora a BAGEL-7B-MoT con razonamiento textual en 11,33 puntos de media sobre doce benchmarks, con una ganancia especialmente marcada de 17,92 puntos en modelado del mundo mental.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal MoT (Mixture of Transformers) basado en BAGEL-7B-MoT, con codificador SigLIP y VAE |
-| Parametros totales | 14.675.840.307 (1.451 tensores en `ema.safetensors`, bfloat16) |
-| Parametros activos | no disponible (no se especifica configuracion MoE en la informacion proporcionada) |
-| Longitud de contexto | no disponible (empaquetado dinamico de hasta 16.384 tokens en etapa 1 y 20.480 tokens en etapa 2 durante entrenamiento) |
-| Tipos de cuantizacion | no disponible (solo se publican pesos en bfloat16) |
+| Arquitectura | BAGEL-7B-MoT (multimodal any-to-any, Mixture of Transformers) |
+| Parametros totales | 7B (heredados de BAGEL-7B-MoT; no se detalla el desglose) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`ema.safetensors`, `ae.safetensors`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (checkpoint con layout BAGEL, incluye VAE y tokenizer) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer multimodal unificado construido sobre BAGEL-7B-MoT. Integra un LLM, un codificador visual SigLIP (entrenable durante el ajuste) y un VAE congelado que se usa para codificar y decodificar imágenes. La inferencia de BAGEL no utiliza la capa 26 de SigLIP (`vit_select_layer = -2`), por lo que esa capa no se almacena en el checkpoint, igual que en la liberación original de BAGEL. El entrenamiento emplea dos funciones de pérdida con peso 1: entropía cruzada para texto y flow matching para imágenes.
+El modelo parte de BAGEL-7B-MoT, un transformer multimodal de tipo Mixture of Transformers (MoT) con unos 7000 millones de parametros, capaz de procesar y generar tanto texto como imágenes. ThinkMorph mantiene el mismo layout del checkpoint y se carga con el codigo de BAGEL, conservando los ficheros de VAE y tokenizer incluidos en el repositorio.
 
-El entrenamiento sigue la receta PRIMER en dos etapas. La etapa 1 (pretexto) se ejecutó en 32 GPUs (4 nodos × 8) sobre Pretext-270K, con 270.896 filas de entrenamiento, learning rate 2,83e-5, warmup de 1.000 pasos y horizonte configurado de 10.000 pasos; se libera el EMA del paso 5.500. La etapa 2 (instrucción) se ejecutó en 48 GPUs (6 nodos × 8) sobre Instruct-181K (21 subconjuntos, incluyendo ficheros de validación), inicializada desde el EMA de la etapa 1 en el paso 5.500, con learning rate 2e-5, warmup de 1.000 pasos y horizonte de 12.000 pasos; también se libera el EMA del paso 5.500. En ambas etapas se usa EMA con decay 0,9998 desde el paso 1.000 y shadow en fp32, y empaquetado dinámico de secuencias (hasta 16.384 tokens en etapa 1 y 20.480 en etapa 2). La etapa 2 filtra solo trazas que contienen una primera imagen de razonamiento y una respuesta final (`require_reasoning_image_0_and_answer`) e incluye los ficheros de validación en el entrenamiento (`include_val_in_training`).
+El entrenamiento se divide en dos fases. La primera es un razonamiento pretext auto-supervisado sobre Pretext-270K, que da lugar a ThinkMorph-SSL-Base. La segunda es un ajuste por instrucciones sobre Instruct-180K, que produce este checkpoint. El modelo se entrena con un system prompt especifico que define etiquetas think para el razonamiento intermedio, la etiqueta gen_image con declaracion de tamano de imagen para generar imagenes intermedias que pasan a formar parte del contexto, y la etiqueta answer para la respuesta textual final. No se detalla en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta de los datasets ni si se emplearon RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal con trazas intercaladas de texto e imágenes.
-- Generación de imágenes intermedias como pasos explícitos de razonamiento visual.
-- Razonamiento sobre evidencia visible en imágenes de entrada.
-- Razonamiento espacial y reconstrucción de escenas.
-- Pipeline any-to-any (entrada y salida multimodal).
-- Capacidad de responder preguntas visuales combinando texto e imágenes generadas.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso basado en herramientas: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking explícito separado: no disponible (el razonamiento se materializa como imágenes y texto intercalados).
+- Razonamiento multimodal intercalado: alterna texto e imagenes generadas dentro del mismo proceso de razonamiento.
+- Generacion de imagenes intermedias con proposito cognitivo: recortes ampliados, mapas de profundidad, vistas aereas o vistas desde otra posicion.
+- Generacion de imagenes finales como salida, con control de tamano mediante la declaracion de dimensiones.
+- Razonamiento espacial estatico y modelado del mundo mental (prediccion de estados, transformaciones y perspectivas).
+- Percepcion visual basica: reconocimiento y descripcion de contenido visual.
+- Generacion de texto y respuesta final estructurada mediante etiquetas answer.
+- Capacidad any-to-any: entrada y salida en multiples modalidades (texto e imagen).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: el propio esquema de razonamiento intercalado habilita cadenas de pasos con generacion de imagenes, aunque no se documenta integracion con frameworks de agentes.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Reconstrucción de escenas a partir de una imagen: el modelo puede generar imágenes intermedias que reconstruyan la estructura espacial de una escena antes de responder, útil en tareas de percepción visual que requieren verificación explícita de la geometría.
-- Razonamiento espacial sobre planos o diagramas: dado un esquema, el modelo puede generar pasos visuales intermedios para razonar sobre relaciones de posición, orientación y distancia entre elementos.
-- Respuesta a preguntas visuales con evidencia intermedia: en lugar de responder directamente, el modelo produce una traza texto-imagen-texto que documenta qué evidencia considera relevante, lo que facilita la auditoría del razonamiento.
-- Investigación en razonamiento multimodal intercalado: sirve como base para experimentos sobre cómo las imágenes generadas como pasos intermedios afectan a la calidad del razonamiento, gracias a los datasets Pretext-270K e Instruct-181K publicados.
-- Generación de explicaciones visuales paso a paso: para tareas educativas o de documentación donde se necesita mostrar el proceso de razonamiento con ilustraciones intermedias.
-- Prototipado de asistentes visuales que "piensan dibujando": útil para explorar interfaces donde el modelo muestra su cadena de razonamiento mediante bocetos o imágenes generadas antes de la respuesta final.
-- Evaluación comparativa de modelos any-to-any: al estar construido sobre BAGEL-7B-MoT y liberar los pesos EMA, permite reproducir y comparar la receta PRIMER frente al modelo base.
+- Razonamiento espacial en robotica y navegacion: el modelo puede generar una vista aerea o la vista desde otra posicion para razonar sobre la geometria de un entorno antes de responder, lo que resulta util para planificacion de trayectorias asistida por un modelo multimodal.
+- Analisis de imagenes medicas o tecnicas con ampliacion: ante una imagen de detalle, el modelo genera un recorte ampliado de la region relevante y razona sobre el, util para inspeccion visual asistida.
+- Estimacion de profundidad y comprension 3D: la generacion de mapas de profundidad intermedios permite abordar tareas de percepcion 3D y comprension de escenas a partir de una unica imagen.
+- Educacion y tutoria visual: el modelo puede descomponer un problema de geometria o fisica generando diagramas intermedios y explicando el razonamiento paso a paso.
+- Modelado del mundo mental para agentes: tareas que requieren inferir estados o perspectivas (que ve otro observador, como cambia una escena tras una accion) se benefician de la ganancia de 17,92 puntos en el nivel L3.
+- Generacion de material visual explicativo: produccion de imagenes intermedias que ilustran un razonamiento, aprovechables en documentacion tecnica o contenido divulgativo.
+- Investigacion en razonamiento multimodal: base para experimentos sobre razonamiento intercalado texto-imagen gracias a su licencia Apache 2.0 y a la disponibilidad de los datasets de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que las puntuaciones se rellenarán cuando la tabla principal del artículo esté finalizada, y muestra las categorías "Visible evidence", "Spatial structure" y "Scene reconstruction" con valor "TBD".
+Resultados publicados en la model card frente a BAGEL-7B-MoT con razonamiento en texto, sobre los doce benchmarks del paper:
+
+| Nivel | ThinkMorph-SSL-Instruct | BAGEL-7B-MoT (texto) | Ganancia |
+|---|---:|---:|---:|
+| L1 · Percepcion visual basica | 61,24 | 51,40 | +9,84 |
+| L2 · Comprension espacial estatica | 68,89 | 64,67 | +4,22 |
+| L3 · Modelado del mundo mental | 43,32 | 25,40 | +17,92 |
+| Global | 56,19 | 44,86 | +11,33 |
+
+El global es la media sobre los doce benchmarks, contando CV-Bench 2D y 3D una sola vez. Las puntuaciones por benchmark y el resto de baselines estan en el paper y en la pagina del proyecto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint en bfloat16 ocupa aproximadamente 29,4 GB solo para `ema.safetensors`, más unos 160 MB del VAE; se necesita al menos una GPU con 40 GB o más para cargar los pesos sin cuantización.
-- GPU recomendadas: A100 40 GB, A100 80 GB, H100 80 GB. Para el entrenamiento se usaron 32 GPUs (etapa 1) y 48 GPUs (etapa 2).
-- Cabe en GPU consumer: no de forma directa en bfloat16; no se han publicado recetas de cuantización para este modelo, por lo que no se puede confirmar su viabilidad en RTX 4090 (24 GB) u otras consumer.
-- Opciones de despliegue: código oficial de inferencia de BAGEL (https://github.com/ByteDance-Seed/Bagel) apuntando `model_path` al repositorio local, o el código de PRIMER mediante `Bagel.from_pretrained(model_path, config, training_config=...)`, que detecta `ema.safetensors` automáticamente. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles. La model card advierte de que la inferencia por defecto genera imágenes, lo que supone un coste computacional elevado.
-- Nota importante: no se debe sustituir `ae.safetensors` por el VAE de 320 MB de la liberación pública de BAGEL; hay que usar el VAE de ~160 MB incluido, procedente de `lmms-lab/BAGEL-7B-MoT-ver.LE`.
+- VRAM estimada para inferencia: el repositorio ocupa 29,5 GB, lo que incluye pesos, VAE y tokenizer; en precision completa (fp16/bf16) se requiere aproximadamente 15-16 GB solo para los pesos de 7B, mas el overhead de VAE y del pipeline de generacion de imagenes.
+- GPU recomendadas: A100 (40/80 GB) o H100 para despliegue comodo en precision completa con generacion de imagenes; GPU con 24 GB (RTX 3090/4090) podrian ser suficientes con cuantizacion, aunque no se documentan opciones de cuantizacion.
+- Cabe en GPU consumer: probablemente en RTX 3090/4090 (24 GB) en bf16 para los pesos, aunque el pipeline completo con VAE y generacion de imagenes puede exceder esa cifra; no confirmado en la informacion disponible.
+- Opciones de despliegue: el modelo se carga con el codigo de BAGEL (github.com/ByteDance-Seed/Bagel). No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThinkMorph-SSL-Instruct | 14.675.840.307 | no disponible | any-to-any con razonamiento intercalado texto-imagen | Apache-2.0 | Hugging Face (ThinkMorph/ThinkMorph-SSL-Instruct) |
-| ByteDance-Seed/BAGEL-7B-MoT | no disponible en la informacion proporcionada | no disponible | any-to-any (modelo base) | no disponible en la informacion proporcionada | Hugging Face |
-| ThinkMorph/ThinkMorph-7B | no disponible en la informacion proporcionada | no disponible | multimodal (modelo distinto, no sustituible) | no disponible en la informacion proporcionada | Hugging Face |
+| ThinkMorph-SSL-Instruct | 7B | no disponible | Razonamiento intercalado texto-imagen | Apache 2.0 | Hugging Face |
+| BAGEL-7B-MoT | 7B | no disponible | Multimodal any-to-any, razonamiento en texto | Apache 2.0 | Hugging Face |
+| ThinkMorph-SSL-Base | 7B | no disponible | Etapa pretext auto-supervisada del mismo linaje | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+La comparativa directa con BAGEL-7B-MoT es la mas relevante: mismo checkpoint de partida y misma arquitectura, con una mejora media de 11,33 puntos gracias al razonamiento intercalado con imagenes. No se dispone de datos de otros modelos comparables de razonamiento multimodal intercalado en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: no está diseñado ni validado para uso en producción.
-- Las imágenes intermedias generadas pueden omitir o alterar evidencia de la que depende la pregunta, lo que puede producir respuestas incorrectas con apariencia de razonamiento válido.
-- La inferencia por defecto genera imágenes, con un coste computacional elevado frente a modelos solo-texto.
-- ThinkMorph/ThinkMorph-7B es un modelo diferente y no puede sustituir a ThinkMorph-SSL-Instruct.
-- No se han publicado resultados de benchmarks, por lo que no es posible evaluar su rendimiento frente a alternativas.
-- Idiomas soportados no especificados; no se puede garantizar un comportamiento multilingüe adecuado.
-- Riesgo de alucinación: no documentado explícitamente en la model card, pero inherente a modelos generativos multimodales; la generación de imágenes intermedias añade una fuente adicional de error.
-- Sesgos conocidos: no documentados en la información proporcionada.
-- Licencia Apache-2.0 para los pesos, pero los datasets Pretext-270K e Instruct-181K tienen sus propios términos de origen que deben consultarse en sus respectivas model cards.
-- No se publican recetas de cuantización, lo que limita el despliegue en hardware de gama consumer.
-- El tokenizer debe usarse tal cual se distribuye en el repositorio, ya que incluye tokens especiales añadidos durante el entrenamiento.
+- Sesgos conocidos: no documentados en la informacion disponible; al heredar de BAGEL-7B-MoT puede arrastrar los sesgos de su dataset de entrenamiento.
+- Riesgo de alucinacion: presente tanto en la respuesta textual como en las imagenes intermedias generadas, que pueden no corresponder fielmente a la escena real y contaminar el razonamiento posterior.
+- Limitaciones de contexto o idioma: no se especifican la longitud de contexto ni los idiomas soportados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los datasets Pretext-270K e Instruct-180K y del modelo base BAGEL-7B-MoT.
+- Dependencia del system prompt: el modelo esta entrenado con un formato especifico de etiquetas think, gen_image y answer; usarlo fuera de ese esquema puede degradar el comportamiento.
+- Madurez: el modelo es reciente (noviembre de 2026), con 164 descargas y 1 like en el momento de la consulta, por lo que la validacion comunitaria es escasa.
+- Despliegue: requiere el codigo de BAGEL y los ficheros de VAE y tokenizer del repositorio; no hay soporte documentado para runtimes de inferencia estandar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ThinkMorph/ThinkMorph-SSL-Instruct
-- Modelo base: https://huggingface.co/ByteDance-Seed/BAGEL-7B-MoT
-- Pesos de etapa 1 (Base): https://huggingface.co/ThinkMorph/ThinkMorph-SSL-Base
+- Modelo base: https://huggingface.co/ThinkMorph/ThinkMorph-SSL-Base
+- Modelo de partida (BAGEL-7B-MoT): https://huggingface.co/ByteDance-Seed/BAGEL-7B-MoT
+- Paper: https://arxiv.org/abs/2611.32183
+- Codigo: https://github.com/ThinkMorph/ThinkMorph-SSL
+- Pagina del proyecto: https://thinkmorph.github.io/ssl/
+- Resultados: https://thinkmorph.github.io/ssl/#results
 - Dataset Pretext-270K: https://huggingface.co/datasets/ThinkMorph/Pretext-270K
-- Dataset Instruct-181K: https://huggingface.co/datasets/ThinkMorph/Instruct-181K
-- Código oficial de BAGEL: https://github.com/ByteDance-Seed/Bagel
-- Modelo ThinkMorph-7B (distinto): https://huggingface.co/ThinkMorph/ThinkMorph-7B
+- Dataset Instruct-180K: https://huggingface.co/datasets/ThinkMorph/Instruct-180K
+- Codigo de BAGEL: https://github.com/ByteDance-Seed/Bagel

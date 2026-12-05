@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 94,
+  "downloads_30d": 185,
   "trending_score": 0,
   "parameters": 772845888,
   "parameters_human": "772.8M",
@@ -51,16 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Qwen3.5 - a Qwen Collection - Hugging Face",
-      "url": "https://huggingface.co/collections/Qwen/qwen35",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "joyfox/Qwen3.5-0.8B-JEV · Hugging Face",
-      "url": "https://huggingface.co/joyfox/Qwen3.5-0.8B-JEV",
-      "snippet": "This is a compact decision model derived from Qwen3.5-0.8B. It accepts a state plus one or more dynamic questions and returns a probability distribution over the candidates of each question. The model uses a query/key decision head stored in head.safetensors. Inference code and examples are ..."
-    }
-  ]
+  "sources": []
 }

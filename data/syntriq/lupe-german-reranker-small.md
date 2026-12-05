@@ -2,53 +2,54 @@
 
 ## Resumen
 
-Lupe German Reranker small es un cross-encoder de reranking especializado en consultas en aleman, desarrollado por Syntriq Labs. Su funcion es actuar como segunda etapa en pipelines de busqueda y RAG: recibe un par consulta-pasaje y devuelve una puntuacion de relevancia que permite reordenar los candidatos recuperados por un modelo de embeddings o por BM25. El modelo esta afinado a partir de Horizon-Labs/multilingual-reranker-small, una base ModernBERT de 141 millones de parametros, y se distribuye bajo licencia Apache-2.0.
+Lupe German Reranker small es un cross-encoder de reordenación (reranking) desarrollado por Syntriq Labs, especializado en consultas en alemán sobre pasajes de documentos. Se utiliza como segunda etapa en pipelines de búsqueda y RAG: un sistema de recuperación (embeddings o BM25) obtiene entre 50 y 200 candidatos y este modelo los reordena por relevancia. El modelo parte de Horizon-Labs/multilingual-reranker-small y se ha afinado mediante destilación de un reranker profesor de mayor tamaño sobre datos alemanes.
 
-La propuesta de valor es la destilacion de un reranker mucho mayor, Qwen3-Reranker-4B, en un modelo pequeno que mantiene un rendimiento competitivo en aleman. Segun la model card, alcanza un nDCG@10 medio de 0,860 en tres conjuntos de evaluacion alemanes publicos (MIRACL-de, GermanQuAD y GermanDPR), frente a 0,882 de BAAI/bge-reranker-v2-m3, que tiene cuatro veces mas parametros. Es relevante para equipos que despliegan RAG en aleman con restricciones de latencia o de VRAM y necesitan una etapa de reranking barata pero precisa.
+Arquitectura ModernBERT con 140.641.921 parámetros (aproximadamente 141M), formato safetensors y librería sentence-transformers. Soporta entradas de hasta 8.192 tokens, aunque está entrenado con pasajes de hasta unas 260 palabras. La licencia es Apache-2.0 tanto para el modelo como para el modelo base y el profesor.
 
-El modelo esta entrenado para consultas en aleman (preguntas naturales, busquedas por palabras clave y preguntas en ingles sobre documentos alemanes). Su ventana de entrada llega hasta 8.192 tokens, aunque el entrenamiento se realizo sobre pasajes de unas 260 palabras, por lo que se recomienda trocear documentos largos antes de puntuarlos.
+Es relevante por su relación calidad/tamaño en recuperación alemana: con 141M de parámetros alcanza un nDCG@10 medio de 0,860 en tres conjuntos públicos alemanes, por encima de alternativas de tamaño similar y cercano a modelos de 308M y 568M. No obstante, el propio autor lo marca como **deprecated**: ha sido superado por syntriq/lupe-multilingual-reranker-small, que obtiene resultados iguales o mejores en todos los conjuntos medidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder basado en ModernBERT (base_model: Horizon-Labs/multilingual-reranker-small) |
-| Parametros totales | 140.641.921 (141M) |
+| Arquitectura | Cross-encoder basado en ModernBERT (modelo base Horizon-Labs/multilingual-reranker-small) |
+| Parametros totales | 140.641.921 (~141M) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | hasta 8.192 tokens de entrada; entrenado con pasajes de ~260 palabras |
 | Tipos de cuantizacion | no disponible en la informacion proporcionada |
-| Idiomas soportados | aleman (de) e ingles (en); el ingles solo como consulta sobre documentos alemanes |
+| Idiomas soportados | aleman (de) e ingles (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (libreria sentence-transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder: procesa conjuntamente la consulta y el pasaje y produce una puntuacion de relevancia, en lugar de generar embeddings independientes. Se parte de Horizon-Labs/multilingual-reranker-small, una base ModernBERT de 141M de parametros, y se afina con un objetivo de destilacion desde Qwen3-Reranker-4B. Cada par consulta-pasaje fue puntuado por el profesor y el estudiante aprende su ordenamiento mediante una perdida listwise (ListNet). Tras el entrenamiento se aplica una calibracion lineal para mapear las puntuaciones a la escala de logits del profesor.
+Se trata de un cross-encoder: recibe pares consulta-pasaje y produce una puntuación de relevancia, a diferencia de los bi-encoders que generan embeddings independientes. Está construido sobre ModernBERT y se ha afinado desde Horizon-Labs/multilingual-reranker-small. El entrenamiento consistió en una época sobre una NVIDIA H200, con learning rate 3e-05, bf16, y pasos de 8 consultas con 16 pasajes cada uno (un positivo y 15 negativos minados).
 
-Los datos de entrenamiento constan de 40.000 consultas muestreadas de un pool de 247.967: 50.121 preguntas reales de WebFAQ y 197.846 consultas sinteticas (preguntas, busquedas por palabras clave y preguntas en ingles) generadas por DeepSeek 4.1 Flash sobre pasajes de Wikipedia alemana, FineWeb-2, FinePDFs y documentos de negocio sinteticos. Los negativos duros se minaron con Snowflake/snowflake-arctic-embed-l-v2.0 (ocho de los rangos superiores, seis de los rangos 9 a 100 y uno aleatorio). El afinado se realizo en una NVIDIA H200, una epoca, learning rate 3e-05, bf16, con 8 consultas y 16 pasajes por paso. Se eliminaron articulos de Wikipedia cuyos titulos aparecen en GermanQuAD o GermanDPR, asi como pasajes que comparten dos secuencias de 8 palabras con pasajes de evaluacion, para evitar contaminacion.
+El conjunto de entrenamiento usó 40.000 consultas muestreadas de un pool de 247.967: 50.121 preguntas reales de WebFAQ y 197.846 consultas sintéticas, consultas por palabra clave y preguntas en inglés generadas por un LLM open-weight sobre pasajes de Wikipedia alemana, FineWeb-2, FinePDFs y documentos de negocio sintéticos. Los negativos duros se minaron con Snowflake/snowflake-arctic-embed-l-v2.0 (ocho de los rangos superiores, seis de los rangos 9 a 100 y uno aleatorio). Cada par consulta-pasaje fue puntuado por el profesor y el estudiante aprendió su ranking con una pérdida listwise (ListNet). Tras el entrenamiento se aplicó una calibración lineal para mapear las puntuaciones a la escala de logits del profesor. Se eliminaron artículos de Wikipedia cuyos títulos aparecen en GermanQuAD o GermanDPR, así como pasajes que comparten dos secuencias de 8 palabras con pasajes de evaluación, para evitar contaminación.
 
 ## Capacidades
 
-- Reranking de pasajes para consultas en aleman: preguntas naturales, busquedas por palabras clave y consultas en ingles sobre documentos alemanes.
-- Puntuacion de relevancia consulta-pasaje mediante CrossEncoder de sentence-transformers (`model.rank`).
-- Integracion como segunda etapa en pipelines RAG y de busqueda (recuperar 50-200 candidatos y reordenarlos).
-- Manejo de entradas de hasta 8.192 tokens, aunque optimizado para pasajes de ~260 palabras.
-- Compatible con text-embeddings-inference y endpoints de Hugging Face segun los tags del repositorio.
-- No dispone de tool calling, generacion de texto, vision ni modos de razonamiento: es exclusivamente un modelo de ranking.
+- Reordenación de pasajes para consultas en aleman: preguntas naturales, busquedas por palabra clave y preguntas en ingles sobre documentos alemanes.
+- Puntuacion de relevancia consulta-pasaje mediante cross-encoder (no genera embeddings reutilizables).
+- Segunda etapa en pipelines de recuperacion (retrieval + rerank).
+- Manejo de entradas largas de hasta 8.192 tokens, aunque rinde mejor con pasajes de hasta ~260 palabras.
+- Consultas en ingles sobre documentos en aleman (incluidas en entrenamiento, aunque no evaluadas publicamente).
+- Integracion con sentence-transformers (CrossEncoder) y text-embeddings-inference; endpoints compatibles.
+- No soporta tool calling, agentes, vision ni audio: es un modelo exclusivamente de ranking de texto.
 
 ## Casos de uso
 
-- RAG sobre documentacion interna en aleman: recuperar 50-200 fragmentos con un modelo de embeddings o BM25 y reordenarlos con este cross-encoder antes de pasarlos al LLM generador; su bajo coste (141M) permite hacerlo en cada consulta.
-- Busqueda empresarial en portales de conocimiento: reordenar resultados de busquedas por palabras clave sobre manuales, politicas y PDFs, donde el entrenamiento con documentos de negocio sinteticos y FinePDFs resulta directamente aplicable.
-- Atencion al cliente en aleman: mejorar la precision de las respuestas de un chatbot al seleccionar el pasaje mas relevante de una base de FAQ; el modelo fue entrenado con preguntas reales de WebFAQ.
-- Busqueda en Wikipedia alemana: reordenar candidatos de MIRACL-de, conjunto en el que obtiene 0,723 de nDCG@10, para asistentes de consulta enciclopedica.
-- Filtrado de contexto para modelos generativos: reducir el numero de tokens enviados al LLM descartando pasajes irrelevantes, lo que baja coste y alucinacion en sistemas RAG en produccion.
-- Consultas en ingles sobre corpus alemanes: un analista angloparlante puede preguntar en ingles sobre documentos internos en aleman, ya que este tipo de consultas formo parte del entrenamiento.
-- Evaluacion y monitorizacion de calidad de recuperacion: usar las puntuaciones calibradas para detectar consultas con baja confianza y derivarlas a revision humana.
+- RAG sobre documentacion corporativa alemana: recuperar con un embedding multilingue o BM25 los 50-200 fragmentos mas probables y reordenarlos con este modelo antes de pasarlos al LLM generador, reduciendo contexto irrelevante y coste de tokens.
+- Busqueda interna en empresas alemanas: reordenar resultados de un buscador de intranet o wiki para consultas en lenguaje natural y por palabras clave, aprovechando el entrenamiento sobre FAQ reales y documentos de negocio sinteticos.
+- Atencion al cliente automatizada: seleccionar los fragmentos de base de conocimiento mas relevantes para una consulta de usuario antes de que el modelo generativo componga la respuesta.
+- Busqueda en corpus cientificos o tecnicos en aleman: reordenar pasajes de PDFs (FinePDFs forma parte del entrenamiento) para preguntas tecnicas o de soporte.
+- Filtrado de candidatos en motores de busqueda juridica o administrativa: priorizar parrafos relevantes de expedientes y normativa alemana antes de la revision humana.
+- Soporte a usuarios que preguntan en ingles sobre documentacion en aleman: el modelo fue entrenado con preguntas en ingles sobre pasajes alemanes, lo que permite atender consultas bilingues en una unica etapa de reordenacion.
+- Evaluacion y monitorizacion de pipelines de retrieval: usar las puntuaciones calibradas para medir calidad de recuperacion y detectar consultas problematicas.
 
 ## Benchmarks y rendimiento
 
-nDCG@10 en conjuntos publicos de retrieval en aleman, segun la model card. MIRACL-de usa los candidatos de la tarea de reranking de MTEB; GermanQuAD y GermanDPR reordenan el top 100 de multilingual-e5-base. Ninguno de estos conjuntos se uso para entrenamiento ni seleccion de checkpoint.
+nDCG@10 en conjuntos publicos de recuperacion alemana. MIRACL-de usa los candidatos de la tarea de reranking de MTEB; GermanQuAD y GermanDPR reordenan el top 100 de multilingual-e5-base. Ninguno de estos conjuntos se uso para entrenamiento ni seleccion de checkpoint.
 
 | Modelo | Parametros | MIRACL-de | GermanQuAD | GermanDPR | Media |
 |---|---|---|---|---|---|
@@ -60,40 +61,52 @@ nDCG@10 en conjuntos publicos de retrieval en aleman, segun la model card. MIRAC
 | cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | 118M | 0,709 | 0,938 | 0,818 | 0,822 |
 | cross-encoder/msmarco-MiniLM-L12-en-de-v1 | 118M | 0,678 | 0,919 | 0,799 | 0,798 |
 
+Comparativa con el modelo que lo sustituye (nDCG@10, todas las consultas):
+
+| Conjunto | Consultas | Este modelo | lupe-multilingual-reranker-small |
+|---|---|---|---|
+| MIRACL-de | 221 | 0,723 | 0,747 |
+| MIRACL-en | 705 | 0,709 | 0,726 |
+| GermanQuAD | 2.204 | 0,989 | 0,989 |
+| GermanDPR | 1.025 | 0,870 | 0,870 |
+
 ## Requisitos de hardware
 
-- VRAM estimada: en bf16, aproximadamente 0,3 GB de pesos (141M parametros); con overhead de activaciones y batch pequeno, cabe holgadamente en 1-2 GB. En fp32 serian unos 0,6 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el entrenamiento se realizo en una NVIDIA H200, pero la inferencia no requiere hardware de datacenter.
-- Cabe en GPU de consumo: si, en practicamente todas las RTX (3060, 4060, 4090) e incluso en CPU para volumenes moderados.
-- Opciones de despliegue: sentence-transformers (CrossEncoder), text-embeddings-inference (segun tags del repositorio) y endpoints de Hugging Face. No se indica soporte explicito de vLLM, llama.cpp u Ollama en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: con 141M de parametros, en fp16 ocupa aproximadamente 0,3 GB de pesos; en fp32 unos 0,6 GB. El consumo real depende del tamano de lote y de la longitud de secuencia.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM libre para lotes pequenos; A100, H100 o L40S para alto throughput. El entrenamiento se realizo en una NVIDIA H200.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090, etc.), dado su reducido tamano.
+- Opciones de despliegue: sentence-transformers (CrossEncoder), text-embeddings-inference (el modelo esta marcado como compatible con endpoints), y despliegues estandar de transformers. No se indica soporte explicito de llama.cpp u Ollama en la informacion disponible.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Media nDCG@10 (de) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | nDCG@10 medio (MIRACL-de / GermanQuAD / GermanDPR) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| syntriq/lupe-german-reranker-small | 141M | 8.192 tokens | 0,860 | Apache-2.0 | Hugging Face |
-| Horizon-Labs/multilingual-reranker-small | 141M | no disponible | 0,853 | Apache-2.0 (base) | Hugging Face |
-| BAAI/bge-reranker-v2-m3 | 568M | no disponible | 0,882 | Apache-2.0 | Hugging Face |
-| Horizon-Labs/multilingual-reranker-base | 308M | no disponible | 0,875 | Apache-2.0 (base) | Hugging Face |
-| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | 118M | no disponible | 0,822 | Apache-2.0 | Hugging Face |
+| syntriq/lupe-german-reranker-small | 141M | 8.192 tokens | 0,860 | Apache-2.0 | Hugging Face (deprecated) |
+| syntriq/lupe-multilingual-reranker-small | mismo tamano y arquitectura | no disponible | igual o mejor en todos los conjuntos medidos | no disponible | Hugging Face (sucesor recomendado) |
+| Horizon-Labs/multilingual-reranker-small | 141M | no disponible | 0,853 | no disponible | Hugging Face (modelo base) |
+| BAAI/bge-reranker-v2-m3 | 568M | no disponible | 0,882 | no disponible | Hugging Face |
+| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | 118M | no disponible | 0,822 | no disponible | Hugging Face |
 
-La comparativa se limita a nDCG@10 en los tres conjuntos alemanes de la model card; no se dispone de datos de latencia ni de rendimiento en otros idiomas para el resto de modelos.
+Frente a bge-reranker-v2-m3, este modelo es cuatro veces menor y pierde 0,022 puntos de media, con un coste de inferencia muy inferior. Frente a su modelo base multilingual-reranker-small, mejora 0,007 puntos de media. La alternativa recomendada es su sucesor multilingual, que lo supera en MIRACL-de y MIRACL-en sin cambios de tamano.
 
 ## Limitaciones y advertencias
 
-- Entrenado especificamente para aleman; el ingles solo se cubre como consulta sobre documentos alemanes y no esta evaluado. Otros idiomas no se probaron.
-- Aunque acepta hasta 8.192 tokens, el entrenamiento uso pasajes de ~260 palabras; documentos largos deben trocearse para obtener el mejor rendimiento.
-- Riesgo de alucinacion no aplica directamente (no genera texto), pero las puntuaciones pueden ser poco fiables fuera de la distribucion de entrenamiento (dominios muy tecnicos, jerga, textos muy cortos).
-- Sesgos: no se documentan analisis de sesgo; el corpus de entrenamiento (Wikipedia, FineWeb-2, FinePDFs, documentos sinteticos) puede introducir sesgos de dominio y de estilo.
-- La calibracion lineal de las puntuaciones se ajusto a la escala de logits de Qwen3-Reranker-4B; los umbrales absolutos deben validarse en el dominio propio antes de usarse en produccion.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y del profesor (ambos Apache-2.0 segun la model card).
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion por terceros.
+- **Modelo obsoleto (deprecated):** el autor lo declara superado por syntriq/lupe-multilingual-reranker-small y no recibira mas actualizaciones; se mantiene online solo por compatibilidad con pipelines existentes.
+- Entrenado para aleman; las consultas en ingles sobre documentos alemanes formaron parte del entrenamiento pero no estan cubiertas por la evaluacion publica. Otros idiomas no se han probado.
+- Entrenado con pasajes de hasta ~260 palabras; aunque acepta entradas de hasta 8.192 tokens, se recomienda dividir documentos largos para obtener los mejores resultados.
+- Riesgo de alucinacion no aplica en el sentido generativo (no produce texto), pero las puntuaciones de relevancia pueden ser erroneas en dominios muy alejados de los datos de entrenamiento (Wikipedia, web, PDFs, FAQ y documentos de negocio sinteticos).
+- Sesgos potenciales derivados de la composicion del corpus (Wikipedia alemana, FineWeb-2, FinePDFs y documentos sinteticos); no se documentan analisis de sesgo en la informacion disponible.
+- Licencia Apache-2.0, permisiva para uso comercial, tanto del modelo como del modelo base y del profesor.
+- Al ser un cross-encoder, no genera embeddings reutilizables: requiere un modelo de recuperacion previo y evaluar cada par consulta-pasaje, lo que limita su uso a la etapa de reordenacion.
+- Los resultados de benchmarks se han medido con un script y candidatos concretos (top 100 de multilingual-e5-base para GermanQuAD y GermanDPR); el rendimiento en produccion puede diferir segun el retriever y el dominio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/syntriq/lupe-german-reranker-small
+- Modelo sucesor: https://huggingface.co/syntriq/lupe-multilingual-reranker-small
 - Modelo base: https://huggingface.co/Horizon-Labs/multilingual-reranker-small
-- Profesor (Qwen3-Reranker-4B): https://huggingface.co/Qwen/Qwen3-Reranker-4B
 - Modelo de minado de negativos: https://huggingface.co/Snowflake/snowflake-arctic-embed-l-v2.0
-- Resultados (imagen): https://huggingface.co/syntriq/lupe-german-reranker-small/resolve/main/assets/results.png
+- Imagen de resultados: https://huggingface.co/syntriq/lupe-german-reranker-small/resolve/main/assets/results.png
+- Repositorio sentence-transformers: https://github.com/UKPLab/sentence-transformers
+- Paper de ModernBERT (referencia de arquitectura): https://arxiv.org/abs/2412.13663

@@ -2,105 +2,104 @@
 
 ## Resumen
 
-Laplace-1-Atlas es un modelo de decisión de 27B parámetros desarrollado por Juneo Lab, construido sobre Qwen3.8-27B. Su función no es generar texto libre, sino puntuar candidatos: recibe un estado, una pregunta y un conjunto de opciones (hasta 26), y devuelve una distribución de probabilidad sobre esas opciones en un único forward pass. Está diseñado para tareas como decidir quién debe ser propietario de una tarea, quién puede ver qué recurso, si conviene actuar o preguntar primero, o si un resultado cumple el estándar exigido. También puede predecir la siguiente observación de un entorno descrito.
+Laplace-1-Atlas es un modelo de decisión de 27 000 millones de parámetros desarrollado por Juneo Lab sobre la base de Qwen3.8-27B. Su función principal no es la generación de texto libre, sino puntuar candidatos: recibe un estado, una pregunta y un conjunto de opciones, y devuelve una distribución de probabilidad sobre esas opciones en un único forward pass. Está diseñado para tareas de agente y seguridad de agentes, como decidir quién debe ejecutar una tarea, quién puede ver qué información, si conviene actuar o preguntar primero, o si un resultado cumple el estándar exigido.
 
-Esta ficha corresponde a la conversión MLX en bf16 publicada por NetProjects (Internet Projects Ltd), no afiliada a Juneo Lab ni a Alibaba Cloud. Mantiene los pesos completos en bf16 de la revisión `cf6ea86` del modelo original y sirve como referencia para el resto de builds cuantizados del mismo autor (4-bit, 6-bit y 8-bit). El repositorio ocupa 54,7 GB y requiere Apple Silicon con memoria unificada abundante.
+La versión aquí descrita es una conversión a MLX en bf16 publicada por NetProjects (Internet Projects Ltd), no afiliada a Juneo Lab ni a Alibaba Cloud. Mantiene los pesos completos en bf16 como referencia frente a las variantes cuantizadas del mismo autor (4, 6 y 8 bits). El repositorio ocupa 54,7 GB y contiene 27 356 728 560 parámetros reales según los safetensors.
 
-La relevancia del modelo reside en su enfoque: en lugar de pedir a un LLM que "razone" una decisión en lenguaje natural, expone la decisión como una clasificación sobre logits de letras, lo que facilita integrar el modelo en sistemas de agentes y control de permisos donde la salida debe ser determinista y auditable. Incluye torre de visión, aunque Juneo reporta sus resultados de decisión solo sobre texto.
+La relevancia de esta ficha radica en que ofrece una vía práctica para ejecutar un modelo de decisión de 27B en Apple Silicon mediante mlx-lm y mlx-vlm, con API compatible con OpenAI a través de `mlx_lm.server`, y con resultados de evaluación publicados sobre el benchmark JevBench (231 ítems públicos).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.8-27B), con torre de visión; no se detalla si es densa o MoE |
-| Parametros totales | 27.356.728.560 (27,36B) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer sobre Qwen3.8-27B (tag `qwen3_5`); incluye torre de visión |
+| Parametros totales | 27 356 728 560 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 (esta build); el autor publica además builds MLX de 4-bit, 6-bit y 8-bit |
+| Tipos de cuantizacion | bf16 en este build; el mismo autor publica variantes 4-bit, 6-bit y 8-bit |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX, bf16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una adaptación de Qwen3.8-27B orientada a la toma de decisiones. La innovación principal no está en la arquitectura base, sino en la interfaz: el modelo lee los candidatos como letras (A, B, C...) y la distribución sobre los logits del siguiente token correspondiente a esas letras proporciona la probabilidad de cada candidato. Este mecanismo, denominado `score_candidates` en la documentación de Juneo, se ha portado a mlx-lm manteniendo el mismo prompt. El modelo también soporta un modo de predicción de la siguiente observación de un entorno, donde se le pasa el estado y la acción como JSON y devuelve la observación siguiente.
+El modelo se construye sobre Qwen3.8-27B, un transformer denso de 27B parámetros, y conserva la torre de visión del modelo base, por lo que puede cargarse también en mlx-vlm. La innovación funcional no está en la arquitectura de atención sino en el uso del modelo: la decisión se obtiene leyendo los logits del siguiente token correspondientes a las letras que etiquetan los candidatos (A, B, C…) y aplicando softmax sobre esas posiciones. Es el helper `score_candidates` de Juneo, portado a mlx-lm con el mismo prompt.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card indica que el modelo base es JuneoAI/Laplace-1-Atlas y que la conversión MLX conserva los pesos bf16 completos. Se ha verificado que los 20 archivos de pesos de la revisión upstream coinciden con los hashes SHA-256 del Hub. La torre de visión está incluida y el modelo carga en mlx-vlm, aunque los resultados de decisión reportados son sobre texto.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada. La model card menciona que Juneo reporta sus resultados de decisión sobre texto, y que el modo thinking se desactiva (`enable_thinking: false`) tanto en la puntuación de candidatos como en la predicción del siguiente estado. El autor de la conversión verificó que los 20 archivos de pesos de la revisión upstream coinciden con los hashes SHA-256 del Hub.
 
 ## Capacidades
 
-- Puntuación de candidatos: devuelve una distribución de probabilidad sobre hasta 26 opciones en un solo forward pass, sin generación autoregresiva.
-- Toma de decisiones estructurada: propiedad de tareas, control de acceso, autorización de acciones, validación de resultados contra un estándar.
-- Predicción de la siguiente observación de un entorno: recibe estado, historial y acción en JSON y devuelve la observación siguiente.
-- Modo thinking configurable: se puede desactivar con `enable_thinking=False` en la plantilla de chat, lo que es el modo recomendado para puntuar candidatos.
-- Capacidades de visión: la torre de visión está incluida y el modelo carga en mlx-vlm; se ha verificado que las builds cuantizadas describen correctamente una imagen de prueba.
-- Integración con agentes: los tags incluyen `agents`, `agent-safety` y `decision-making`, orientados a sistemas de agentes con control de permisos.
-- Servido con API compatible con OpenAI mediante `mlx_lm.server`.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Puntuación de candidatos: devuelve una distribución de probabilidad sobre hasta 26 opciones etiquetadas por letra en un solo forward pass.
+- Predicción del siguiente estado de un entorno: dado un estado, un historial y una acción en JSON, genera la próxima observación.
+- Toma de decisiones de agente: asignación de propietario de tarea, control de acceso, decisión entre actuar o preguntar, validación de resultados frente a un estándar.
+- Seguridad de agentes: evaluación de permisos y conformidad con reglas incluidas en el estado.
+- Procesamiento de imágenes: la torre de visión está incluida y el modelo carga en mlx-vlm, aunque los resultados de decisión reportados son sobre texto.
+- API compatible con OpenAI mediante `mlx_lm.server`.
+- Modo thinking configurable (desactivado por defecto en los flujos de decisión documentados).
+- No se documentan capacidades multilingües específicas ni soporte explícito de tool calling o function calling en la información disponible.
 
 ## Casos de uso
 
-- Control de acceso y permisos en sistemas de agentes: el modelo recibe el estado con los permisos del solicitante y la acción propuesta, y devuelve la probabilidad de permitir o denegar. Es adecuado porque la decisión se reduce a una comparación de logits, lo que facilita la auditoría y el registro de la distribución de probabilidad.
-- Enrutamiento de tareas entre agentes o trabajadores: dado un estado con la tarea y los candidatos disponibles, el modelo puntúa quién debería ser el propietario. Útil en orquestadores multiagente donde se necesita una asignación rápida y determinista.
-- Validación de resultados contra un estándar: se introduce el resultado y el criterio en el estado, y los candidatos son "cumple" / "no cumple". Apropiado para pipelines de QA automatizados donde se requiere una señal probabilística antes de escalar a revisión humana.
-- Decisión de actuar o preguntar primero: en un agente conversacional, el modelo puede puntuar si la información disponible basta para actuar o si conviene solicitar aclaración, reduciendo acciones erróneas en producción.
-- Predicción de la siguiente observación en entornos simulados: con las reglas del entorno como system prompt y el estado y la acción en JSON, el modelo predice la observación siguiente. Útil para planificación de agentes en entornos con dinámica conocida.
-- Moderación y clasificación de solicitudes: los candidatos pueden ser categorías de política (permitir, revisar, bloquear) y el estado incluye las reglas de la política. La salida probabilística permite fijar umbrales de escalado.
-- Integración en macOS con MLX: al ser una build MLX, se puede desplegar en estaciones de trabajo Apple Silicon para prototipado local de sistemas de decisión sin depender de GPUs NVIDIA.
+- Control de acceso en sistemas multiagente: se pasa como estado la lista de permisos del solicitante y la acción pedida, y el modelo devuelve la probabilidad de permitir o denegar. Es adecuado porque la decisión se reduce a puntuar dos candidatos con las reglas explícitas en el estado.
+- Enrutado de tareas entre agentes: dado el estado del sistema y la descripción de cada agente candidato, el modelo asigna la tarea al propietario más probable. Aprovecha la puntuación de hasta 26 candidatos en una sola pasada.
+- Validación de resultados en pipelines: se introduce el estándar de calidad como estado y las variantes "cumple" / "no cumple" como candidatos, permitiendo un filtro automático antes de publicar artefactos.
+- Decisión actuar versus preguntar: en asistentes conversacionales, el modelo evalúa si la información disponible basta para ejecutar una acción o si conviene solicitar aclaración, reduciendo ejecuciones erróneas.
+- Simulación y predicción de entornos: con las reglas del entorno como system prompt y el estado más la acción en JSON, genera la siguiente observación, útil para pruebas de agentes en entornos sintéticos.
+- Evaluación de políticas de seguridad: se compara la distribución de probabilidad del modelo sobre decisiones permitidas y denegadas con la política escrita, detectando ambigüedades en la especificación.
+- Despliegue local en Apple Silicon: mediante `mlx_lm.server` se expone una API compatible con OpenAI para integrar el modelo en herramientas existentes sin infraestructura de GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles corresponden a JevBench (231 ítems públicos, tiers easy, original y hard, licencia MIT), evaluados con thinking desactivado y una pasada de puntuación de candidatos por ítem. Se compara la build bf16 con las cuantizadas del mismo autor:
+Resultados publicados por el autor de la conversión sobre los 231 ítems públicos de JevBench (MIT), con thinking desactivado y en un MacBook Pro M5 Max de 128 GB:
 
-| Build | Precision JevBench | easy | original | hard | Memoria pico | KL medio vs bf16 | Misma respuesta top que bf16 |
-|---|---|---|---|---|---|---|---|
-| bf16 | 91,8% | 48/48 | 71/72 | 93/111 | 53,2 GB | referencia | referencia |
-| 8-bit | 92,2% | 48/48 | 71/72 | 94/111 | 29,2 GB | 0,006 | 230/231 |
-| 6-bit | 91,8% | 48/48 | 71/72 | 93/111 | 23,0 GB | 0,008 | 231/231 |
-| 4-bit | 91,3% | 48/48 | 71/72 | 92/111 | 16,7 GB | 0,079 | 224/231 |
+| Build | Precision | easy | original | hard | Memoria pico | KL vs bf16 |
+|---|---|---|---|---|---|---|
+| bf16 (este) | 91,8% | 48/48 | 71/72 | 93/111 | 53,2 GB | referencia |
+| 8-bit | 92,2% | 48/48 | 71/72 | 94/111 | 29,2 GB | 0,006 |
+| 6-bit | 91,8% | 48/48 | 71/72 | 93/111 | 23,0 GB | 0,008 |
+| 4-bit | 91,3% | 48/48 | 71/72 | 92/111 | 16,7 GB | 0,079 |
 
-En 24 casos de decisión adicionales escritos para la verificación, todas las builds eligen el mismo candidato que bf16. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+En 24 casos de decisión adicionales escritos para la verificación, todas las variantes eligen el mismo candidato que bf16. El build de 6 bits coincide con bf16 en la respuesta principal en los 231 ítems de JevBench.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada para bf16: 53,2 GB de pico medidos en las pruebas; el repositorio ocupa 54,7 GB en disco.
-- Memoria para cuantizaciones: 4-bit aproximadamente 16,7 GB de pico; 6-bit 23,0 GB; 8-bit 29,2 GB.
-- Hardware probado: MacBook Pro M5 Max con 128 GB de memoria unificada, mlx 0.32.4, mlx-lm 0.32.2 y mlx-vlm 0.7.11.
-- GPU NVIDIA: no aplica a esta build MLX; para CUDA habría que usar los pesos originales de JuneoAI/Laplace-1-Atlas con otro runtime.
-- Consumer GPU: la build bf16 no cabe en GPUs de consumo típicas (24 GB o menos); la build 4-bit (16,7 GB de pico) podría caber en GPUs de 24 GB, aunque esta ficha describe la build MLX para Apple Silicon.
-- Opciones de despliegue: mlx-lm (`mlx_lm.generate`, `mlx_lm.server` con API compatible con OpenAI) y mlx-vlm para uso con visión.
+- VRAM o memoria unificada estimada: 53,2 GB de pico en bf16 según las pruebas del autor; el repositorio ocupa 54,7 GB en disco.
+- GPU recomendadas: Apple Silicon con memoria unificada amplia; las pruebas se realizaron en un MacBook Pro M5 Max de 128 GB.
+- Cabe en GPU de consumo: en el ecosistema Apple, sí en equipos con 64 GB o más de memoria unificada; para GPUs NVIDIA no se documenta soporte en esta conversión MLX.
+- Opciones de despliegue: mlx-lm (incluye `mlx_lm.generate` y `mlx_lm.server` con API compatible con OpenAI), mlx-vlm para uso con visión, y LM Studio según los tags del repositorio.
+- Versiones probadas: mlx 0.32.4, mlx-lm 0.32.2, mlx-vlm 0.7.11.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | JevBench | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Laplace-1-Atlas MLX bf16 (esta ficha) | 27,36B | no disponible | Puntuación de candidatos y predicción de estado | Apache 2.0 | Hugging Face, MLX |
-| Qwen3.8-27B (base) | 27B (según model card) | no disponible | LLM generativo general | no disponible en esta información | no disponible en esta información |
-| Laplace-1-Atlas MLX 6-bit (mismo autor) | 27,36B (cuantizado) | no disponible | Igual, con cuantización de 6 bits | Apache 2.0 | Hugging Face, 22,8 GB, 91,8% JevBench |
-| Laplace-1-Atlas MLX 4-bit (mismo autor) | 27,36B (cuantizado) | no disponible | Igual, con cuantización de 4 bits | Apache 2.0 | Hugging Face, 16,1 GB, 91,3% JevBench |
+| Laplace-1-Atlas MLX bf16 (este) | 27,4B | no disponible | 91,8% | apache-2.0 | Hugging Face, MLX |
+| Laplace-1-Atlas MLX 6-bit | 27,4B (cuantizado) | no disponible | 91,8% | apache-2.0 | Hugging Face, MLX |
+| Laplace-1-Atlas MLX 4-bit | 27,4B (cuantizado) | no disponible | 91,3% | apache-2.0 | Hugging Face, MLX |
+| Laplace-1-Vector MLX 6-bit | 4B | no disponible | no disponible | apache-2.0 | Hugging Face, MLX |
 
-No se dispone de información sobre otros modelos de decisión comparables de la misma categoría en la documentación proporcionada.
+No se dispone de datos de benchmarks de modelos comparables de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las probabilidades devueltas son relativas al conjunto de candidatos proporcionado, no una probabilidad calibrada de ser correcto.
-- El modelo aconseja; el sistema decide. La model card recomienda mantener comprobaciones de permisos deterministas y no delegar la decisión final únicamente al modelo.
-- El rendimiento en el tier hard de JevBench es notablemente inferior (93/111 en bf16) que en easy (48/48) y original (71/72), lo que sugiere dificultad con casos complejos.
-- La build bf16 requiere al menos 53,2 GB de memoria en el pico medido, lo que limita su despliegue a equipos Apple Silicon con memoria unificada alta.
-- La build 4-bit reduce el tamaño pero aumenta la divergencia respecto a bf16 (KL 0,079 frente a 0,006-0,008 de 8-bit y 6-bit) y discrepa en 7 de 231 ítems de JevBench.
-- No se dispone de información sobre sesgos, idiomas soportados ni riesgos de alucinación específicos del modelo.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo se distribuye sin garantías y el autor de la conversión no está afiliado a Juneo Lab ni a Alibaba Cloud.
-- El modelo no debe usarse como única fuente de verdad en decisiones de seguridad o permisos sin capas deterministas adicionales.
+- Las probabilidades devueltas son relativas al conjunto de candidatos suministrado, no una probabilidad calibrada de acierto; no deben interpretarse como confianza absoluta.
+- Las reglas que gobiernan la decisión deben incluirse explícitamente en el estado; el modelo no las infiere de conocimiento externo de forma fiable.
+- Riesgo de alucinación en la predicción del siguiente estado de un entorno, especialmente si las reglas del sistema son incompletas o ambiguas.
+- No se documentan idiomas soportados ni comportamiento multilingüe; la evaluación publicada es sobre texto en el benchmark JevBench.
+- Longitud de contexto no disponible; conviene validar empíricamente el tamaño máximo antes de usarlo en producción con estados largos.
+- Esta conversión MLX está pensada para Apple Silicon; no se documenta soporte para CUDA, vLLM o TGI.
+- El autor de la conversión no está afiliado a Juneo Lab ni a Alibaba Cloud; la licencia apache-2.0 aplica a este build, pero conviene revisar las condiciones del modelo base upstream para uso comercial.
+- El rendimiento en el tier hard de JevBench es notablemente inferior (93/111 en bf16) que en easy y original, lo que sugiere mayor fragilidad en decisiones complejas.
+- La torre de visión está incluida, pero los resultados de decisión reportados por Juneo son sobre texto; el rendimiento multimodal no está cuantificado.
 
 ## Enlaces
 
-- Hugging Face (esta build): https://huggingface.co/netprojects/Laplace-1-Atlas-MLX-bf16
+- Modelo en Hugging Face: https://huggingface.co/netprojects/Laplace-1-Atlas-MLX-bf16
 - Modelo base: https://huggingface.co/JuneoAI/Laplace-1-Atlas
-- Build 6-bit: https://huggingface.co/netprojects/Laplace-1-Atlas-MLX-6bit
-- Build 8-bit: https://huggingface.co/netprojects/Laplace-1-Atlas-MLX-8bit
-- Build 4-bit: https://huggingface.co/netprojects/Laplace-1-Atlas-MLX-4bit
+- Variante 6-bit: https://huggingface.co/netprojects/Laplace-1-Atlas-MLX-6bit
+- Variante 8-bit: https://huggingface.co/netprojects/Laplace-1-Atlas-MLX-8bit
+- Variante 4-bit: https://huggingface.co/netprojects/Laplace-1-Atlas-MLX-4bit
+- Modelo hermano Laplace-1-Vector MLX 6-bit: https://huggingface.co/netprojects/Laplace-1-Vector-MLX-6bit
 - JevBench: https://github.com/fstandhartinger/jevbench
 - NetProjects: https://netprojects.com
-- mlx-lm: no disponible como enlace en la información proporcionada
-- mlx-vlm: no disponible como enlace en la información proporcionada

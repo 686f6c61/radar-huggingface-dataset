@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "AmphionLive/AmphionLive-1.0-Talker",
+  "slug": "amphionlive-amphionlive-1-0-talker",
+  "author": "AmphionLive",
+  "url": "https://huggingface.co/AmphionLive/AmphionLive-1.0-Talker",
+  "created_at": "2026-11-27T16:03:59.000Z",
+  "updated_at": "2026-12-05T02:57:19.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "dots_tts",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 6,
+  "trending_score": 0,
+  "parameters": 2198091778,
+  "parameters_human": "2.20B",
+  "storage_bytes": 13952923626,
+  "storage_human": "14.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

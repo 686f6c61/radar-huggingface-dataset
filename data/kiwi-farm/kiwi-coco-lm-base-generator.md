@@ -2,88 +2,102 @@
 
 ## Resumen
 
-kiwi-farm/kiwi-coco-lm-base-generator es un repositorio de modelo publicado en Hugging Face por el usuario kiwi-farm bajo licencia Apache 2.0. En el momento de la consulta, el repositorio no tiene descargas ni "likes" registrados, no declara pipeline de inferencia y su model card únicamente contiene el bloque de metadatos con la licencia, sin texto descriptivo, sin arquitectura declarada y sin especificaciones de entrenamiento.
+Kiwi COCO-LM Base Generator es un modelo encoder de tipo ModernBERT desarrollado por kiwi-farm, pensado como generador de ruido dentro del marco de preentrenamiento COCO-LM. Con 79.897.600 parámetros y 6 capas, su función es producir sustituciones de tokens verosímiles que alimentan al discriminador de Kiwi COCO-LM (161M de parámetros, 22 capas) durante el preentrenamiento con Replaced Token Detection y Corrective Language Modeling. No es un modelo de generación de texto libre: es una pieza interna de un pipeline de preentrenamiento.
 
-El nombre del repositorio sugiere, por convención de nomenclatura, un modelo de lenguaje de tipo "base" orientado a generación ("lm-base-generator"), pero esto es una inferencia a partir del identificador y no un dato confirmado por el autor en la documentación disponible. No hay información pública sobre el número de parámetros, la longitud de contexto, los idiomas soportados ni el dataset de entrenamiento.
+El modelo parte de answerdotai/ModernBERT-base y aplica un reajuste de vocabulario: elimina tokens multilingües poco frecuentes del vocabulario original y los sustituye por tokens coreanos, manteniendo los pesos heredados. Después realiza preentrenamiento adicional sobre corpus coreano e inglés con la metodología COCO-LM, lo que le permite manejar entradas de hasta 8192 tokens. El resultado es un encoder bilingüe coreano-inglés con contexto largo.
 
-Dado el estado del repositorio (cero descargas, cero interacciones, model card vacía y fecha de creación y actualización idénticas), se trata de una publicación reciente y sin documentación técnica verificable. Cualquier evaluación de rendimiento, idoneidad para producción o requisitos de hardware queda pendiente de que el autor publique especificaciones. Los resultados de búsqueda web obtenidos no contienen información relacionada con este modelo: hacen referencia a entidades homónimas sin relación (la plataforma de viajes Kiwi.com, la marca de moda Kiwi Saint-Tropez y el fruto del kiwi).
+Su relevancia es acotada y práctica: sirve para reproducir o auditar el preentrenamiento de la familia Kiwi COCO-LM, y como artefacto de referencia para quien quiera estudiar adaptaciones de vocabulario sobre ModernBERT. Para tareas downstream se usa el discriminador, no este generador. La licencia Apache 2.0 facilita su reutilización, aunque su utilidad directa en producción es limitada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se ha confirmado que sea un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el repositorio no declara idiomas) |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer encoder estilo ModernBERT (6 capas, 768 dimensiones, atención con soporte de Flash Attention 2) |
+| Parametros totales | 79.897.600 (incluye embeddings de 64k x 768, aprox. 49M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 8192 tokens |
+| Tipos de cuantizacion | No disponible (no se documentan en la model card) |
+| Idiomas soportados | Coreano (ko) e inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No se especifica si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura híbrida o un modelo de espacio de estados. Tampoco hay datos sobre dimensión de embeddings, número de capas, mecanismo de atención ni estrategia de tokenización.
+La arquitectura es un encoder transformer de 6 capas y 768 dimensiones derivado de ModernBERT-base, con atención diseñada para aprovechar Flash Attention 2. El vocabulario es de 64.000 tokens en Byte-level BPE, con 26.858 tokens que contienen caracteres hangul (41,97% del vocabulario). El tokenizador se guardó en formato de transformers v5, por lo que la carga con `AutoTokenizer` puede fallar en la rama v4.x.
 
-No hay información sobre el volumen de tokens de entrenamiento, la composición del dataset, la existencia de fases de ajuste fino supervisado, RLHF o DPO, ni sobre innovaciones técnicas asociadas (decodificación especulativa, atención lineal, cuantización nativa, etc.). El único dato verificable es la licencia Apache 2.0 declarada en el bloque de metadatos.
+El entrenamiento parte de los pesos de ModernBERT-base tras recortar tokens multilingües poco frecuentes y añadir tokens coreanos, seguido de preentrenamiento adicional sobre corpus coreano e inglés. La metodología COCO-LM combina tres señales: Replaced Token Detection (detectar si un token fue sustituido), Corrective Language Modeling (reconstruir el token original) y Sequence Contrastive Learning (aprender representaciones a nivel de secuencia). El generador produce las sustituciones que el discriminador debe detectar y corregir. No se documentan en la información disponible el número exacto de tokens de entrenamiento, la composición del corpus ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-No se ha publicado información sobre las capacidades del modelo en la documentación disponible. El identificador del repositorio incluye los términos "lm-base-generator", lo que sugiere (sin confirmación del autor) capacidad de generación de texto a partir de un modelo base, pero no es posible confirmar ni desmentir lo siguiente:
-
-- Generación de texto y razonamiento: no disponible.
-- Generación de código: no disponible.
-- Capacidades matemáticas: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (el repositorio no declara idiomas).
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generación de sustituciones de tokens para preentrenamiento COCO-LM (función principal del modelo).
+- Extracción de representaciones y embeddings de secuencia y de token (pipeline `feature-extraction`).
+- Procesamiento de contexto largo de hasta 8192 tokens, útil para documentos extensos.
+- Tokenización eficiente de coreano e inglés: 2,37 tokens por palabra coreana y 1,31 tokens por palabra inglesa en la muestra documentada, sin tokens UNK en las 16 sílabas raras evaluadas.
+- Base para fine-tuning en clasificación, NER, QA y recuperación, igual que un BERT estándar.
+- No soporta de forma nativa `fill-mask` con el token de máscara, ya que fue entrenado con tokens sustituidos por el generador, no con máscaras.
+- No se documentan capacidades de tool calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-No es posible detallar casos de uso concretos y realistas sin conocer los parámetros, el contexto, los idiomas y el rendimiento del modelo. Enumerar escenarios ahora sería especulación sin base técnica. Los únicos usos que se pueden plantear de forma condicional, y siempre sujetos a validación previa, son:
-
-- Evaluación exploratoria en investigación: descargar los pesos y ejecutar pruebas de generación básica para determinar la arquitectura real y la calidad de salida antes de considerar cualquier integración.
-- Pruebas de compatibilidad de formato: verificar si los pesos están en safetensors, GGUF u otro formato y si son cargables por frameworks habituales (transformers, llama.cpp, vLLM).
-- Análisis de licencia y procedencia: revisar el cumplimiento de Apache 2.0 y la ausencia de datos sensibles en el entrenamiento, dado que el autor no ha publicado esa información.
-- Réplica de benchmarks: ejecutar pruebas estandarizadas (MMLU, GSM8K, HumanEval) para obtener métricas objetivas, ya que no existen publicadas.
-- Desarrollo de pipelines de ajuste fino: únicamente si se confirma que se trata de un modelo base y que su tamaño es viable con los recursos disponibles.
-- Ningún caso de uso en producción: no se recomienda su despliegue en entornos productivos sin documentación técnica, benchmarks y validación de sesgos.
+- Reproducción del preentrenamiento COCO-LM: el generador se usa junto al discriminador para replicar el pipeline de entrenamiento y estudiar el efecto de las señales RTD, CLM y SCL sobre ModernBERT.
+- Investigación sobre adaptación de vocabulario: sirve para analizar cómo afecta sustituir tokens multilingües por tokens coreanos en un encoder preentrenado, con métricas de tokenización y rendimiento comparables.
+- Extracción de embeddings para búsqueda semántica en coreano e inglés: con contexto de 8192 tokens puede indexar documentos largos sin truncar, usando la salida del token [CLS] o pooling medio.
+- Generación de datos sintéticos de ruido para entrenar modelos de detección de errores: sus sustituciones verosímiles alimentan tareas de corrección ortográfica o detección de anomalías textuales.
+- Fine-tuning para clasificación de documentos largos en coreano: contratos, informes o artículos que superan los 512 tokens típicos de BERT caben en una sola pasada.
+- Base para NER y relación de entidades bilingüe: el tokenizador con cobertura de hangul y la ventana larga permiten procesar párrafos completos con contexto suficiente.
+- Evaluación comparativa de encoders coreanos: como referencia en estudios de tokenización y benchmarks KLUE/GLUE frente a KLUE RoBERTa, KoELECTRA o KF-DeBERTa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los resultados publicados corresponden al discriminador (Kiwi COCO-LM), no al generador. Se incluyen como referencia del ecosistema, ya que el generador no tiene benchmarks propios documentados.
+
+| Modelo | KLUE Avg | GLUE Avg |
+|---|---|---|
+| Kiwi COCO-LM (discriminador) | 82,34 | 83,02 |
+| KLUE RoBERTa | 80,44 | 70,75 |
+| KoELECTRA | 77,79 | 69,49 |
+| A.X-Encoder | 82,91 | 74,99 |
+| KF-DeBERTa | 82,89 | 71,34 |
+| ModernBERT | 62,36 | 80,30 |
+| mmBERT | 79,33 | 81,01 |
+
+No se han publicado resultados de benchmarks del generador en la información disponible.
 
 ## Requisitos de hardware
 
-No es posible estimar requisitos de hardware de forma rigurosa sin conocer el número de parámetros del modelo. Al no estar disponible ese dato, no se puede calcular la VRAM necesaria para inferencia en fp16, int8 o int4, ni determinar si el modelo cabe en GPU de consumo (RTX 3060, 4070, 4090) o si requiere aceleradores de centro de datos (A100, H100).
-
-Del mismo modo, no hay información sobre opciones de despliegue compatibles (vLLM, llama.cpp, Ollama, TGI, transformers), ni sobre latencia o throughput. Cualquier cifra que se indicase aquí sería inventada.
+- VRAM estimada para inferencia en fp32: alrededor de 0,32 GB solo para pesos; en fp16/bf16, unos 0,16 GB. Con activaciones y contexto de 8192 tokens, el consumo puede subir a 1-2 GB.
+- Cabe holgadamente en cualquier GPU consumer: RTX 3060, RTX 4060, RTX 4090, e incluso en CPU para lotes pequeños.
+- GPU recomendadas para entrenamiento o lotes grandes: A100, H100 o L40S; para inferencia basta una RTX 3090 o superior.
+- Opciones de despliegue: transformers (v5 o superior), Text Embeddings Inference (el repo está marcado como compatible con endpoints), y exportación a ONNX. No se documenta soporte GGUF ni Ollama.
+- Se recomienda instalar Flash Attention 2 (`pip install flash-attn`) para aprovechar la arquitectura de ModernBERT.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Función |
 |---|---|---|---|---|---|
-| kiwi-farm/kiwi-coco-lm-base-generator | no disponible | no disponible | no disponible | apache-2.0 | Hugging Face, 0 descargas |
-| Alternativa 1 | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Alternativa 2 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Kiwi COCO-LM Generator | 80M | 8192 | ko, en | Apache 2.0 | Generador de ruido para COCO-LM |
+| Kiwi COCO-LM Discriminator | 161M | 8192 | ko, en | Apache 2.0 | Encoder para downstream |
+| ModernBERT-base | 149M | 8192 | en (principalmente) | Apache 2.0 | Encoder generalista |
+| KLUE RoBERTa | 110M aprox. | 512 | ko | No disponible en la información | Encoder coreano |
 
-No es posible establecer una comparativa rigurosa: la categoría del modelo (tamaño, arquitectura, tarea objetivo) no está declarada, por lo que no se puede determinar qué modelos serían comparables. Cualquier comparación con alternativas concretas sería especulativa.
+El generador no es directamente comparable en rendimiento downstream con estos modelos, ya que su rol es auxiliar en el preentrenamiento. Frente a ModernBERT-base, comparte arquitectura pero reduce capas (6 frente a 22) y adapta el vocabulario al coreano.
 
 ## Limitaciones y advertencias
 
-- Documentación inexistente: la model card solo contiene la licencia. No hay información sobre entrenamiento, datos, arquitectura ni evaluación.
-- Sesgos desconocidos: al no publicarse la composición del dataset, no se puede evaluar el sesgo demográfico, lingüístico o ideológico del modelo.
-- Riesgo de alucinación no caracterizado: no existen evaluaciones de fidelidad factual ni de tasas de alucinación.
-- Cobertura de idiomas no declarada: se desconoce si el modelo funciona en castellano, inglés u otros idiomas, y con qué calidad.
-- Longitud de contexto desconocida: no se puede planificar su uso en tareas que requieran ventanas largas.
-- Licencia: Apache 2.0 permite uso comercial y modificación, pero esa permisividad no exime de verificar la procedencia de los datos de entrenamiento ni posibles reclamaciones de terceros.
-- Estado del repositorio: cero descargas y cero interacciones, publicada y actualizada en la misma marca temporal, lo que indica ausencia de validación por parte de la comunidad.
-- No apto para producción: sin benchmarks, sin especificaciones y sin mantenimiento documentado, su uso en sistemas productivos conlleva un riesgo elevado.
-- Resultados de búsqueda no concluyentes: las consultas web devuelven entidades homónimas sin relación con el modelo, por lo que no existe cobertura externa ni análisis independiente.
+- No es un modelo de generación de texto: produce sustituciones de tokens, no respuestas coherentes ni texto libre.
+- No debe usarse con el pipeline `fill-mask` de forma directa; fue entrenado con tokens sustituidos por el generador, no con el token de máscara.
+- Requiere transformers v5 o superior; en v4.x la carga del tokenizador puede fallar.
+- El vocabulario está optimizado para coreano e inglés; el rendimiento en otros idiomas no está documentado y probablemente sea deficiente.
+- Al cargar el modelo aparecerán avisos de pesos inesperados (`rtd_head`, `scl_head`); son cabezales auxiliares de preentrenamiento y pueden ignorarse.
+- Riesgo de sesgos y alucinación: no evaluado en la información disponible; al ser un encoder, el riesgo de alucinación textual es bajo, pero los sesgos del corpus de preentrenamiento no se documentan.
+- Licencia Apache 2.0 permite uso comercial, pero no se ofrece garantía ni soporte por parte del autor.
+- El modelo tiene 170 descargas y 2 likes en el momento de la consulta, lo que indica validación comunitaria muy limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kiwi-farm/kiwi-coco-lm-base-generator
-
-No se han encontrado en la busqueda web enlaces relevantes al modelo: los resultados obtenidos corresponden a entidades homonimas sin relacion (Kiwi.com, Kiwi Saint-Tropez y el fruto del kiwi). No hay papers, blogs, repositorios de codigo ni demos asociados a este modelo en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/kiwi-farm/kiwi-coco-lm-base-generator
+- Discriminador Kiwi COCO-LM: https://huggingface.co/kiwi-farm/kiwi-coco-lm-base
+- Modelo base ModernBERT: https://huggingface.co/answerdotai/ModernBERT-base
+- Paper COCO-LM: https://arxiv.org/abs/2102.08473
+- Análisis de tokenizadores coreanos: https://github.com/bab2min/korean-tokenizer-analysis

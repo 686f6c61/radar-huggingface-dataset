@@ -2,80 +2,83 @@
 
 ## Resumen
 
-ThoxRoute-1.5B-GGUF es la distribucion cuantizada en formato GGUF (Q4_K_M) del modelo ThoxRoute-1.5B, un modelo de enrutamiento de intenciones y preferencias desarrollado por THOX.ai. No es un asistente conversacional general, sino un clasificador/enrutador que decide que ruta o modelo debe atender una peticion dentro del stack THOX (ThoxOS, MeshStack). El repositorio contiene un unico fichero de pesos de 986.047.936 bytes (~0,99 GB), pensado para inferencia on-device y en el edge con llama.cpp, Ollama y LM Studio.
+ThoxRoute-1.5B-GGUF es la versión cuantizada en formato GGUF del modelo ThoxRoute-1.5B, un enrutador de intenciones y preferencias desarrollado por THOX.ai. No se trata de un asistente conversacional general, sino de un clasificador especializado que decide a qué modelo, herramienta o ruta debe derivarse una petición dentro de la pila THOX (MeshStack, ThoxOS). El modelo base cuenta con 1.543.714.304 parámetros y esta build concreta se distribuye en cuantización Q4_K_M con un tamaño de fichero de 986.047.936 bytes (aproximadamente 0,92-0,99 GB).
 
-El modelo base cuenta con 1.543.714.304 parametros (aproximadamente 1,5B) y se distribuye bajo licencia Apache-2.0. Esta orientado a dispositivos con al menos 4 GB de RAM y a entornos local-first donde la privacidad y la ausencia de dependencia de la nube son requisitos. La ventana de contexto no se especifica en la informacion disponible.
+La relevancia del modelo reside en su enfoque local-first y on-device: está pensado para ejecutarse en dispositivos de borde con un mínimo de 4 GB de RAM, incluyendo el hardware propio de THOX (ThoxAir, ThoxMini, ThoxClip, ThoxUltra, ThoxKey). Al ser un enrutador de 1.5B parámetros en GGUF, permite tomar decisiones de routing sin depender de la nube, lo que encaja en arquitecturas de agentes y sistemas multi-modelo donde la latencia y la privacidad son críticas.
 
-Su relevancia actual radica en la tendencia hacia arquitecturas de enrutamiento local: en lugar de enviar todas las peticiones a un unico modelo grande, ThoxRoute selecciona la ruta adecuada, lo que permite optimizar coste, latencia y privacidad en despliegues de multiples modelos. El autor advierte explicitamente de que no esta alineado para seguridad ni pensado para exposicion publica directa.
+El modelo se publica bajo licencia Apache-2.0, está etiquetado únicamente para inglés y su model card advierte explícitamente de que no está alineado para seguridad ni debe exponerse directamente al público sin las salvaguardas de THOX. La información técnica disponible sobre arquitectura interna, datos de entrenamiento y evaluación es muy limitada: la propia model card indica que no se publica ningún resultado de evaluación GATE49 para este modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (no se detalla variante en la informacion disponible) |
-| Parametros totales | 1.543.714.304 (~1,5B) |
-| Parametros activos | no disponible (no es MoE segun la informacion) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (unico publicado en este repo) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | No disponible (modelo base ThoxRoute-1.5B; la model card no detalla la arquitectura interna) |
+| Parametros totales | 1.543.714.304 (1.5B) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (única build publicada en este repo) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (fichero `thoxroute-1.5b-Q4_K_M.gguf`) |
+| Formato de pesos | GGUF (fichero thoxroute-1.5b-Q4_K_M.gguf) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de tratarse de un transformer de 1,5B parametros afinado por THOX.ai sobre el modelo base Thox-ai/ThoxRoute-1.5B. La model card indica que el corpus y el procedimiento de entrenamiento se describen "tal como se publicaron en el lanzamiento" en la tarjeta del modelo base, sin que este repositorio anada entrenamiento adicional.
+La model card no proporciona detalles sobre la arquitectura interna del modelo base ThoxRoute-1.5B (si es un transformer denso, híbrido u otra variante). Se describe como un fine-tune de THOX sobre el modelo Thox-ai/ThoxRoute-1.5B, orientado a routing de intenciones y preferencias, y esta build se ha fusionado y cuantizado a Q4_K_M para su ejecución con llama.cpp, Ollama y LM Studio. El repositorio declara explícitamente que no se reclama ningún entrenamiento adicional más allá de lo descrito en la tarjeta del modelo base.
 
-El modelo es un fine-tune de THOX orientado a enrutamiento de intenciones y preferencias. No se especifican en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF, DPO u otras tecnicas de alineacion. La cuantizacion a Q4_K_M se realizo para despliegue on-device, y el autor advierte de que puede alterar decisiones de enrutamiento en los margenes. El template de chat sigue el formato ChatML (`<|im_start|>system ... <|im_end|>`).
+En cuanto a datos de entrenamiento, la model card remite al repositorio principal para el corpus y el procedimiento, y no aporta cifras de tokens, composición del dataset ni si hubo RLHF o DPO. La única indicación relevante es que los datos son mayoritariamente en inglés, lo que explica el soporte lingüístico limitado. La innovación destacable no está en la arquitectura sino en el propósito: un modelo pequeño especializado en clasificación de rutas que puede ejecutarse en dispositivos de 4 GB de RAM, con plantilla de chat basada en tokens estilo ChatML (`<|im_start|>` / `<|im_end|>`).
 
 ## Capacidades
 
-- Enrutamiento de intenciones y preferencias: clasifica la peticion del usuario y selecciona la ruta o modelo adecuado dentro del stack THOX.
-- Clasificacion de texto orientada a decision de ruta (tag `classifier`).
-- Inferencia on-device y en el edge con llama.cpp, Ollama y LM Studio.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Generacion de texto en formato conversacional (pipeline `text-generation`) segun el template ChatML.
-- Capacidad multilingue limitada: entrenado principalmente en ingles, con calidad inferior en otros idiomas.
-- No se documentan tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento extendido en la informacion disponible.
+- Routing de intenciones y preferencias: selecciona la ruta, modelo o herramienta adecuada para una petición dentro de la pila THOX.
+- Clasificación de texto orientada a decisiones de enrutamiento (etiqueta "classifier" en los tags del repo).
+- Ejecución on-device y en el borde: diseñado para dispositivos con al menos 4 GB de RAM.
+- Integración con llama.cpp, Ollama y LM Studio mediante formato GGUF.
+- Compatibilidad con endpoints (tag "endpoints_compatible") y uso conversacional básico vía plantilla de chat.
+- Soporte multilingüe limitado: solo inglés declarado; el rendimiento en otros idiomas es inferior según la propia model card.
+- No se documentan capacidades de tool calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido (thinking mode).
 
 ## Casos de uso
 
-- Enrutamiento local de peticiones en asistentes de escritorio: el modelo clasifica cada consulta y decide si enviarla a un modelo local pequeno, a uno mayor o a un servicio remoto, reduciendo coste y latencia en dispositivos con 4 GB de RAM o mas.
-- Orquestacion de multiples modelos en un mismo dispositivo: dentro de ThoxOS o MeshStack, ThoxRoute actua como despachador que selecciona el especialista adecuado (codigo, resumen, conversacion) sin exponer datos a la nube.
-- Filtrado previo de intenciones en aplicaciones de productividad: clasificar peticiones entrantes para dirigirlas a modulos concretos (calendario, notas, busqueda) con una huella de memoria inferior a 1 GB.
-- Despliegue en el edge con Ollama: usar `ollama run hf.co/Thox-ai/ThoxRoute-1.5B-GGUF:Q4_K_M` para integrar enrutamiento en flujos local-first sin infraestructura dedicada.
-- Preprocesado en pipelines de atencion al cliente: determinar la intencion de la consulta antes de invocar el modelo de respuesta, mejorando la precision de la derivacion a colas o agentes.
-- Investigacion sobre enrutamiento de preferencias: servir como componente de referencia para experimentos de seleccion de modelo y evaluacion de politicas de despacho en entornos controlados.
-- Prototipado de arquitecturas mesh: usar el modelo como nodo de decision en sistemas distribuidos de multiples modelos, con la advertencia de desplegarlo detras de los guardrails de THOX en cualquier ruta publica.
+- Enrutamiento local en asistentes de borde: el modelo decide, dentro de un dispositivo THOX, si una consulta debe ir a un modelo mayor, a una herramienta local o a un servicio remoto, sin enviar la petición a la nube.
+- Puerta de enlace en arquitecturas multi-modelo: actúa como clasificador previo en un router de LLM que distribuye peticiones entre distintos modelos según intención y preferencia del usuario.
+- Selección de herramientas en pipelines de agentes: dado un prompt, determina qué función o skill debe invocarse antes de ejecutar la lógica de negocio.
+- Filtrado y priorización de consultas en atención al cliente: clasifica la intención del usuario para dirigirla al flujo o al agente adecuado, con la ventaja de ejecutarse en local y con bajo coste.
+- Despliegue en hardware de recursos limitados: al ocupar menos de 1 GB en Q4_K_M, cabe en dispositivos con 4 GB de RAM y permite routing sin GPU dedicada.
+- Prototipado rápido con Ollama o llama.cpp: sirve para validar lógicas de enrutamiento en local antes de integrarlas en producción con las salvaguardas de THOX.
+- Sistemas con requisitos de privacidad: al no requerir conexión externa para la decisión de routing, reduce la exposición de datos sensibles en la fase de clasificación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se publica ningun resultado de THOX GATE49 para este modelo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se publica ningún resultado de evaluación GATE49 para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: aproximadamente 1 GB de pesos en Q4_K_M; el autor indica que esta dimensionado para dispositivos con al menos 4 GB de RAM.
-- GPU recomendadas: no se especifican en la informacion disponible; por tamano, cabe en GPU de consumo con 4 GB o mas de VRAM.
-- Cabe en GPU de consumo: si, por el tamano del fichero (~0,99 GB) y el requisito de 4 GB de RAM del autor.
-- Opciones de despliegue: llama.cpp (`llama-cli`), Ollama (`ollama run hf.co/Thox-ai/ThoxRoute-1.5B-GGUF:Q4_K_M`), LM Studio. Tambien disponible en la libreria de Ollama como `thox-ai/thoxroute`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/RAM estimada para inferencia: el fichero Q4_K_M ocupa 986.047.936 bytes (aproximadamente 0,92 GB); la model card lo dimensiona para dispositivos con al menos 4 GB de RAM.
+- GPU recomendadas: no se especifican GPU concretas; el modelo está orientado a ejecución on-device y CPU, no a aceleradores de datacenter.
+- Cabe en GPU de consumo: sí, por tamaño (menos de 1 GB de pesos), aunque no se documentan requisitos de VRAM específicos.
+- Encaje en hardware THOX (calculado por tamaño de fichero, no medido): ThoxAir 4 GB (presupuesto 2 GB) — cabe; ThoxMini 12 GB y ThoxClip 12 GB (presupuesto 7 GB) — cabe; ThoxUltra 16 GB (presupuesto 10 GB) — cabe; ThoxKey — host con 4 GB+ de RAM.
+- Opciones de despliegue: llama.cpp (`llama-cli`), Ollama (`ollama run hf.co/Thox-ai/ThoxRoute-1.5B-GGUF:Q4_K_M`) y LM Studio; también disponible en la librería de Ollama como `thox-ai/thoxroute`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (enrutadores de intenciones de ~1,5B) ni datos de rendimiento que permitan una comparacion rigurosa.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (enrutadores o clasificadores de intención de ~1.5B parámetros) ni datos de rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Es un enrutador, no un respondedor: selecciona rutas; la calidad de la respuesta final depende del modelo al que se enrute.
-- La cuantizacion a Q4_K_M puede cambiar las decisiones de enrutamiento en los margenes respecto al modelo base.
-- El comportamiento y los sesgos reflejan los datos de entrenamiento, mayoritariamente en ingles; la calidad en otros idiomas es inferior.
-- No esta alineado para seguridad ni pensado para exposicion publica directa; debe desplegarse detras de los guardrails de THOX en cualquier ruta publica.
-- Fuera de alcance: decisiones medicas, legales, financieras, de seguridad critica u otras de alto riesgo sin revision humana; control no supervisado de dispositivos fisicos sin paso de confirmacion.
-- Riesgo de alucinacion y de clasificacion erronea no cuantificado en la informacion disponible.
-- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte y remite al texto de la licencia para los terminos.
-- No se publica evaluacion (THOX GATE49) para este modelo, lo que limita la validacion objetiva de su rendimiento.
+- Es un enrutador, no un respondedor: selecciona rutas; la calidad de la respuesta final depende del modelo al que se derive.
+- La cuantización a Q4_K_M puede alterar decisiones de routing en los casos límite.
+- El comportamiento y los sesgos reflejan los datos de entrenamiento, mayoritariamente en inglés; la calidad en otros idiomas es inferior.
+- No está alineado para seguridad ni para exposición pública directa; debe desplegarse detrás de las salvaguardas de THOX en cualquier ruta pública.
+- Fuera de alcance: decisiones médicas, legales, financieras, de seguridad crítica u otras de alto riesgo sin revisión humana; control no supervisado de dispositivos físicos sin paso de confirmación.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar el texto de la licencia para los términos aplicables a las adiciones de THOX.
+- No se publican resultados de evaluación ni detalles de arquitectura, contexto o datos de entrenamiento, lo que limita la evaluación técnica previa a producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Thox-ai/ThoxRoute-1.5B-GGUF
+- Repositorio Hugging Face (GGUF): https://huggingface.co/Thox-ai/ThoxRoute-1.5B-GGUF
 - Modelo base: https://huggingface.co/Thox-ai/ThoxRoute-1.5B
-- Libreria de Ollama: `thox-ai/thoxroute`
+- Whitepapers y datasets de THOX: https://huggingface.co/datasets/Thox-ai/thox-whitepapers
+- Catálogo de modelos THOX: https://www.thox.ai/models
+- Programa para desarrolladores ThoxDevs: https://www.thox.ai/developers
+- Sitio de THOX: https://www.thox.ai

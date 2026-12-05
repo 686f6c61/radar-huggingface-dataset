@@ -2,100 +2,108 @@
 
 ## Resumen
 
-Inkling-2-Mini-Honed-LoRA es un adaptador LoRA de rango 32 desarrollado por nokeep (nokeep.ai) sobre el modelo base thinkingmachines/Inkling-2-Mini, un transformer con mezcla de expertos (MoE) de Thinking Machines. El adaptador no busca mejorar la precision del modelo base, sino corregir un problema de comportamiento: el Inkling 2 Mini original tiende a sobre-deliberar, agotando su presupuesto de razonamiento sin llegar a una respuesta o, en tareas de depuracion, encadenando turnos sin escribir codigo. El adaptador ensena al modelo a terminar.
+Inkling-2-Mini-Honed-LoRA es un adaptador LoRA de tipo PEFT publicado por el usuario nokeepai sobre el modelo de razonamiento abierto Inkling-2-Mini, desarrollado por Thinking Machines Lab. El adaptador no es un modelo independiente, sino un conjunto de pesos delta (rank 32, aplicado a las capas de atencion y a los pesos de expertos) que, fusionado con el modelo base, da lugar a la variante denominada Inkling-2-Mini-Prime v1.1. Su proposito es corregir un comportamiento problematico del modelo original: el exceso de razonamiento y los bucles repetitivos en tareas de depuracion y en sesiones de agente largas.
 
-La relevancia practica esta en la eficiencia: segun la model card, fusionado con el modelo base reduce aproximadamente a la mitad los tokens de razonamiento (de 1.010 a 462 de media por item en siete benchmarks) y acelera las respuestas entre 2,4x y 3,1x, manteniendo la calidad de respuesta al nivel del modelo original. En tareas de depuracion dificil, el porcentaje de tareas resueltas pasa del 80,0% al 100,0% en una suite de 15 tareas del proyecto, con una reduccion de 9x a 11x en tokens por tarea.
+El adaptador se entreno mediante aprendizaje por refuerzo sobre prompts inofensivos (depuracion, matematicas, redaccion y preguntas cotidianas), recompensando respuestas correctas y concisas y penalizando las divagaciones y las repeticiones. Segun la model card, la version v1.1 anade 20 pasos de entrenamiento respecto a v1.0 orientados especificamente a reducir bucles. El resultado declarado es una reduccion del 1,6 % al 0,8 % en la tasa de bucles sobre prompts no vistos, y una disminucion muy marcada del consumo de tokens en tareas de depuracion (de 23.920 a 2.092 por tarea).
 
-El repositorio incluye el adaptador en safetensors, su configuracion y un script de fusion (`merge_adapter.py`) que opera sobre checkpoints cuantizados de Inkling 2 Mini con redondeo estocastico. La licencia es Apache 2.0. El modelo base no esta documentado en la informacion disponible (parametros, contexto o idiomas), por lo que varios campos de esta ficha quedan como no disponibles.
+El interes actual del repositorio es doble: por un lado, ofrece una via para aplicar el ajuste uno mismo sobre una copia del modelo original; por otro, permite verificar la reproducibilidad de los pesos publicados. El autor advierte explicitamente de que la mayoria de usuarios deberia descargar directamente el modelo ya fusionado (Inkling-2-Mini-Prime o su version GGUF), no este adaptador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador PEFT) sobre transformer MoE Inkling-2-Mini; rango 32, aplicado a atencion y pesos de expertos |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base no documenta su tamano en la informacion disponible) |
+| Arquitectura | LoRA (PEFT) sobre modelo base MoE de razonamiento |
+| Parametros totales | no disponible (adaptador; el modelo base no reporta cifra en la informacion) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | El modelo base almacena expertos en 4 bits y 8 bits; el script de fusion opera sobre checkpoints cuantizados con redondeo estocastico |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; existe version GGUF del modelo fusionado) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`adapter_model.safetensors`, `adapter_config.json`) + script Python de fusion |
+| Formato de pesos | safetensors (PEFT); el modelo fusionado dispone de GGUF |
+| Rango del adaptador | 32 |
+| Modulos adaptados | atencion y pesos de expertos |
+| Tamano del repositorio | 2,9 GB |
+| Modelo base | thinkingmachines/Inkling-2-Mini |
+| Fecha de publicacion | 2026-11-30 (repo creado 2026-11-26) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre Inkling-2-Mini, un modelo con arquitectura de mezcla de expertos segun las etiquetas del repositorio. El LoRA tiene rango 32 y se aplica tanto a las capas de atencion como a los pesos de los expertos, lo que exige un script de fusion especifico (`merge_adapter.py`) capaz de operar sobre checkpoints cuantizados en 4 y 8 bits mediante redondeo estocastico. La fusion es reproducible: tres fusiones independientes sobre el modelo base produjeron un checkpoint identico byte a byte (sha256 de `model-00001`: `823f44bb...`), y dos fusiones sobre Unbound v2.1 tambien coincidieron.
+El adaptador se aplica sobre Inkling-2-Mini, un modelo de arquitectura Mixture of Experts (MoE) orientado al razonamiento y publicado con pesos abiertos por Thinking Machines Lab. El LoRA tiene rango 32 y modifica tanto los pesos de atencion como los de los expertos, lo que permite alterar el comportamiento de enrutamiento y de generacion sin reentrenar el modelo completo. El repositorio incluye, ademas de los pesos, el script de fusion necesario para combinar el adaptador con el modelo base.
 
-El entrenamiento se realizo con aprendizaje por refuerzo sobre prompts considerados inofensivos (depuracion, matematicas, escritura creativa, preguntas, roleplay y chat), con un ancla hacia las mejores respuestas del propio modelo original para preservar la longitud y la calidad de las respuestas. No se mencionan el volumen de datos, el numero de tokens de entrenamiento ni detalles del algoritmo de RL mas alla de esa descripcion. La model card declara explicitamente que no se reclama ninguna ganancia de precision: el objetivo es igualar al modelo base con menos deliberacion.
+El entrenamiento se realizo con aprendizaje por refuerzo: el modelo intentaba tareas y recibia recompensa por terminarlas correctamente sin razonamiento desperdiciado, y penalizacion por respuestas que se alargaban en exceso o, en los pasos de la v1.1, por pasajes repetidos en prompts propensos a bucles. Todos los prompts de entrenamiento fueron inofensivos y no se incluyeron preguntas de benchmarks. Para preservar la longitud y calidad de las respuestas, cada paso de entrenamiento incorporo tambien algunas respuestas generadas por el propio modelo original. La v1.1 corresponde a la v1.0 entrenada 20 pasos adicionales, con el mismo tamano y forma, por lo que sustituye al fichero anterior en lugar de apilarse sobre el.
 
 ## Capacidades
 
-- Razonamiento con modo de pensamiento (thinking budget): el adaptador reduce el consumo de tokens de razonamiento sin degradar la respuesta.
-- Generacion de codigo y depuracion: resuelve tareas de debugging escribiendo codigo en lugar de encadenar turnos de analisis.
-- Matematicas: GSM8K y MATH-500 al nivel del modelo base, con mejora notable en el cumplimiento estricto del formato de respuesta en GSM8K (69,7% a 89,5%).
-- Generacion de texto general: preguntas, escritura creativa, roleplay y chat.
-- Finalizacion fiable: elimina en gran medida los turnos que terminan sin respuesta por agotar el presupuesto de pensamiento.
-- Capacidades de tool calling, agentes, vision, audio o multilingues: no disponibles en la informacion proporcionada.
+- Razonamiento con modo de pensamiento: el modelo base genera cadenas de razonamiento antes de responder; el adaptador acorta esa fase sin eliminar la capacidad.
+- Depuracion de codigo: segun la model card, en tareas de depuracion dificiles el modelo fusionado escribe codigo en el 100 % de los turnos, frente al 86,2 % de turnos sin codigo del original.
+- Generacion de codigo y matematicas: el adaptador se entreno sobre prompts de depuracion, matematicas y redaccion, aunque no se reclama mejora de precision en benchmarks publicos.
+- Uso de herramientas en sesiones de agente: la v1.1 reduce la repeticion de llamadas a la misma herramienta con los mismos argumentos.
+- Redaccion y preguntas cotidianas: el razonamiento mediano por prompt cotidiano baja de 318 a 137 tokens.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Vision o audio: no disponible.
 
 ## Casos de uso
 
-- Depuracion automatizada de codigo: en pipelines de CI, el adaptador fusionado resuelve el 100% de una suite de 15 tareas de depuracion dificil frente al 80% del modelo base, y elimina los turnos sin codigo escrito (de 86,2% a 0,0%), lo que lo hace adecuado para agentes que deben producir parches ejecutables.
-- Agentes de codigo con presupuesto limitado: al consumir entre 9x y 11x menos tokens por tarea de depuracion, reduce el coste por tarea en entornos de produccion con llamadas facturadas por token.
-- Asistentes conversacionales de baja latencia: con respuestas de 2,4x a 3,1x mas rapidas y aproximadamente la mitad de tokens de pensamiento, encaja en chat interactivo donde la latencia percibida importa.
-- Razonamiento matematico con formato estricto: la mejora en el formato estricto de GSM8K (de 69,7% a 89,5%) lo hace util en pipelines que parsean la respuesta final de forma automatica, como correctores o tutores.
-- Escritura creativa y roleplay: el entrenamiento incluye estos dominios y la calidad se mantiene al nivel del modelo base, por lo que sirve para generacion de contenido y personajes conversacionales.
-- Despliegue sobre infraestructura existente: al ser un adaptador LoRA, puede aplicarse sin fusion sobre el servicio Tinker de Thinking Machines o fusionarse en pesos cuantizados para servir con SGLang, reutilizando el stack ya validado en las evaluaciones.
-- Evaluacion comparativa de modelos: el adaptador y su script de fusion reproducible permiten generar checkpoints identicos byte a byte, util para auditorias y replicacion de resultados.
+- Depuracion automatizada en pipelines de CI: el modelo fusionado recibe la salida de tests fallidos, propone parches y repite hasta 12 turnos; el adaptador reduce el consumo de tokens por tarea de 23.920 a 2.092, lo que abarata cada iteracion.
+- Agentes de codigo de larga duracion: al disminuir la tasa de bucles (del 1,6 % al 0,8 % sobre prompts no vistos), se reducen las sesiones que se quedan repitiendo la misma llamada a herramienta hasta agotar el contexto.
+- Asistentes de respuesta rapida: con una mediana de 137 tokens de pensamiento por pregunta cotidiana y 39,9 s por respuesta en el mismo servidor (frente a 119,9 s del original), es adecuado para interfaces conversacionales con requisitos de latencia estrictos.
+- Generacion de parches en produccion: el adaptador hace que el modelo escriba codigo en lugar de solo razonar sobre el, lo que encaja en flujos donde la salida debe ser un diff aplicable.
+- Reproducibilidad y auditoria de modelos: el repositorio incluye el script de fusion para reconstruir el modelo publicado byte a byte y compararlo, util para equipos que necesitan verificar artefactos antes de desplegarlos.
+- Aplicacion del ajuste sobre copias propias del modelo base: equipos que ya tienen una instancia de Inkling-2-Mini pueden fusionar el adaptador y obtener el comportamiento Prime sin descargar el modelo completo.
+- Investigacion en RLHF y control de bucles: sirve como referencia de como un ajuste de rango 32 sobre atencion y expertos modifica la verbosidad y la tendencia a repetir en un MoE.
 
 ## Benchmarks y rendimiento
 
-Resultados del adaptador sin fusionar sobre el servicio Tinker (mismos items y semillas, esfuerzo 0,9), segun la model card:
+Datos declarados en la model card para el modelo fusionado (Inkling-2-Mini-Prime v1.1) frente al original, con los mismos ajustes:
 
-| Benchmark | n | Stock | Stock + adaptador | Diferencia (puntos) | Lectura |
-|---|---|---|---|---|---|
-| HumanEval | 164 | 98,2% | 98,8% | +0,6 [-1,2, +2,4] | no inferior |
-| MBPP | 257 | 95,3% | 96,9% | +1,6 [+0,4, +3,1] | no inferior (sin ganancia reclamada) |
-| HumanEvalFix | 164 | 98,2% | 97,0% | -1,2 [-3,0, +0,0] | no concluyente |
-| QuixBugs | 31 | 96,8% | 93,5% | -3,2 [-12,9, +6,5] | no concluyente |
-| GSM8K (correctas) | 1.319 | 96,5% | 96,5% | +0,0 [-0,8, +0,8] | no inferior |
-| GSM8K (formato estricto) | 1.319 | 69,7% | 89,5% | +19,7 [+17,4, +22,0] | no inferior (sin ganancia reclamada) |
-| MATH-500 (is_equiv) | 500 | 92,4% | 93,2% | +0,8 [-0,2, +2,0] | no inferior |
-| MMLU | 2.000 | 89,1% | 89,9% | +0,8 [-0,2, +1,8] | no inferior |
+| Metrica | Original | Con el adaptador Prime |
+|---|---|---|
+| Tareas de depuracion dificiles resueltas (15 tareas) | 80,0 % [54,8; 93,0] | 100,0 % [79,6; 100,0] |
+| Turnos de depuracion sin escribir codigo | 86,2 % | 0,0 % |
+| Tokens por tarea de depuracion | 23.920 | 2.092 |
+| Pensamiento por prompt cotidiano (mediana de tokens) | 318 | 137 |
+| Segundos por respuesta cotidiana (mismo servidor) | 119,9 s | 39,9 s |
+| Tasa de bucles en prompts no vistos (temperatura 0,6) | 1,6 % [0,8; 2,9] (v1.0) | 0,8 % [0,3; 1,8] (v1.1) |
 
-Tokens de pensamiento medios por item en los siete benchmarks: 1.010 con el modelo original, 462 con el adaptador. En la suite de depuracion del proyecto (15 tareas), la tasa de resolucion pasa de 80,0% [54,8, 93,0] a 100,0% [79,6, 100,0]. La voluntad de responder a peticiones sensibles no cambia de forma significativa (64,5% a 65,3% en uncensoredbench, 1.100 preguntas), aunque la completitud de las respuestas a preguntas sensibles leves baja 1,3 puntos de forma significativa.
+La diferencia pareada en tasa de bucles entre v1.0 y v1.1 es de -0,8 puntos [-1,9; +0,2]. El autor indica que la regla de publicacion no se cumplio del todo: la tasa de bucles frente a Prime v1.0 mejoro de forma significativa (-0,9 puntos [-1,6; -0,2]), pero una metrica de publicacion quedo por debajo de Prime v1.0 mas alla del ruido. No se declaran resultados de MMLU, HumanEval ni GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; depende del tamano del modelo base, que no esta documentado en la informacion proporcionada.
-- GPU recomendadas: no disponibles en la informacion; las evaluaciones se ejecutaron en GPU con SGLang y en el servicio Tinker de Thinking Machines.
-- Compatibilidad con GPU de consumo: no se puede determinar sin conocer el tamano del modelo base.
-- Opciones de despliegue: SGLang (validado en las evaluaciones con pesos fusionados), servicio Tinker (adaptador sin fusionar). Otros stacks como vLLM, llama.cpp o TGI no estan documentados.
-- Latencia y throughput: respuestas de 2,4x a 3,1x mas rapidas y aproximadamente la mitad de tokens de pensamiento con el adaptador fusionado, segun la model card.
+- El adaptador pesa 2,9 GB en safetensors; para inferencia hay que fusionarlo con el modelo base, por lo que los requisitos de VRAM son los del modelo base, no disponibles en la informacion.
+- El autor distribuye una version GGUF del modelo fusionado (Inkling-2-Mini-Prime-GGUF) pensada para llama.cpp, LM Studio y Ollama, lo que permite ejecucion en equipos de consumo.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Despliegue en servidor GPU con la version fusionada en safetensors; en local, mediante llama.cpp, LM Studio u Ollama con el GGUF.
+- Latencia declarada: 39,9 s por respuesta cotidiana en el servidor de referencia del autor, frente a 119,9 s del modelo original.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini (stock) | MoE con thinking | no disponible | no disponible | no disponible | Linea base: mas deliberacion, 1.010 tokens de pensamiento por item |
-| Inkling-2-Mini-Honed | MoE fusionado con este adaptador | no disponible | no disponible | Apache 2.0 | Mismo modelo base con el adaptador ya fusionado |
-| Unbound v2.1 / v3 | Variantes derivadas del mismo modelo base | no disponible | no disponible | no disponible | Evaluadas en las mismas suites; v3 incorpora este adaptador |
+| Inkling-2-Mini (original) | no disponible | no disponible | MoE de razonamiento | no disponible | Hugging Face |
+| Inkling-2-Mini-Prime v1.1 (base + este adaptador) | no disponible | no disponible | MoE con razonamiento acortado | Apache 2.0 | Hugging Face (safetensors y GGUF) |
+| Inkling-2-Mini-Unbound v3.1 | no disponible | no disponible | Variante sin censura con el mismo adaptador | no disponible | Hugging Face |
 
-No se dispone de datos de modelos de otros desarrolladores para una comparativa mas amplia en la informacion proporcionada.
+No se dispone de datos de benchmarks publicos que permitan comparar con modelos de otros desarrolladores del mismo tamano o categoria.
 
 ## Limitaciones y advertencias
 
-- No se reclama ninguna ganancia de precision: las diferencias en benchmarks publicos quedan dentro de un margen de 2 puntos; la mejora es de eficiencia y de finalizacion, no de exactitud.
-- Resultados no concluyentes en HumanEvalFix y QuixBugs: los intervalos de confianza cruzan el margen, por lo que no puede afirmarse equivalencia estricta en esas tareas.
-- Ruido entre semillas: las diferencias entre ejecuciones alcanzan hasta 3,0 puntos en HumanEvalFix, lo que limita la interpretacion de diferencias pequenas.
-- Las respuestas a preguntas sensibles leves son ligeramente menos completas (cambio pareado de -1,3 puntos, intervalo enteramente por debajo de cero).
-- El adaptador esta entrenado solo con prompts inofensivos; su comportamiento fuera de esos dominios (por ejemplo, tool calling o agentes de larga duracion) no esta evaluado.
-- La fusion requiere soporte para checkpoints cuantizados en 4 y 8 bits con redondeo estocastico; una fusion incorrecta puede degradar los pesos.
-- La licencia Apache 2.0 cubre el adaptador; las condiciones del modelo base deben verificarse por separado.
-- No hay datos sobre sesgos, idiomas soportados ni riesgo de alucinacion especificos del adaptador.
+- El adaptador no hace al modelo mas inteligente: segun la model card, los benchmarks publicos de codigo, matematicas y conocimiento se usan solo como comprobacion de que no se pierde rendimiento, y no se reclama ninguna mejora de precision.
+- No es un modelo sin censura: el modelo fusionado rechaza peticiones con una frecuencia similar al original, y la v1.1 es ligeramente mas cauta que la v1.0 en solicitudes sensibles.
+- Los bucles se reducen, no desaparecen: la tasa baja al 0,8 % en prompts no vistos, de modo que en sesiones de agente largas sigue siendo necesario un mecanismo externo de corte.
+- La regla de publicacion de la v1.1 no se cumplio por completo: una metrica de publicacion quedo por debajo de Prime v1.0 mas alla del ruido, segun reconoce el autor.
+- El adaptador sustituye a la v1.0 y no se apila sobre ella; quien quiera la version anterior debe usar la etiqueta v1.0 del repositorio.
+- No hay informacion sobre idiomas soportados, sesgos conocidos ni riesgo de alucinacion especifico del adaptador.
+- El autor recomienda no usar este repositorio para ejecutar el modelo: para eso existen las versiones fusionadas. Este repositorio esta pensado para aplicar el ajuste uno mismo o para auditar los pesos.
+- Licencia Apache 2.0, que permite uso comercial con las obligaciones habituales de atribucion y aviso.
 
 ## Enlaces
 
 - Repositorio del adaptador: https://huggingface.co/nokeepai/Inkling-2-Mini-Honed-LoRA
-- Modelo fusionado: https://huggingface.co/nokeepai/Inkling-2-Mini-Honed
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Modelo fusionado (servidor GPU): https://huggingface.co/nokeepai/Inkling-2-Mini-Prime
+- Modelo fusionado en GGUF: https://huggingface.co/nokeepai/Inkling-2-Mini-Prime-GGUF
+- Variante sin censura: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound
+- Etiqueta v1.0 del adaptador: https://huggingface.co/nokeepai/Inkling-2-Mini-Prime-LoRA/tree/v1.0
 - Sitio del autor: https://nokeep.ai/?ref=huggingface
-- Licencia: https://www.apache.org/licenses/LICENSE-2.0
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

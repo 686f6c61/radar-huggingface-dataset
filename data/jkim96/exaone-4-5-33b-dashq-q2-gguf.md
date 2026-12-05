@@ -2,109 +2,105 @@
 
 ## Resumen
 
-Este repositorio contiene una cuantización GGUF de 2 bits del modelo EXAONE-4.5-33B, publicada por el usuario jkim96 y generada con la herramienta DASH-Q (desarrollada por JaeminK). No se trata de un modelo nuevo, sino de una versión comprimida del modelo base LGAI-EXAONE/EXAONE-4.5-33B de LG AI Research, empaquetada en formato GGUF para su uso con llama.cpp. El objetivo es reducir el peso del modelo original (35,14 GB en Q8_0) hasta ficheros de entre 9,29 GB y 12,66 GB manteniendo un coste de perplejidad contenido.
+EXAONE-4.5-33B-DASHQ-Q2-GGUF es una familia de cuantizaciones de 2 bits del modelo EXAONE-4.5-33B de LG AI Research, publicada por el usuario jkim96. El modelo base es un transformer denso de aproximadamente 32.530 millones de parametros (32,53 B) orientado a generacion de texto y conversacion, del que este repositorio ofrece cuatro variantes GGUF de baja precision (IQ2_XXS, IQ2_XS, IQ2_M y Q2_K_XL) generadas con la herramienta DASH-Q, un metodo de cuantizacion propia del autor. La relevancia de esta ficha esta en que permite ejecutar un modelo de 33 B en hardware de consumo, con tamanos de fichero que van de 9,10 GB a 12,46 GB.
 
-El modelo base EXAONE 4.5 es, según LG AI Research, el primer modelo de visión-lenguaje de pesos abiertos de la compañía, con 33 000 millones de parámetros totales (incluidos 1 200 millones correspondientes al encoder visual) y construido sobre el framework EXAONE 4.0. Esta cuantización concreta es solo de texto: el vision tower no está incluido en los ficheros GGUF.
+El autor declara que todos los ficheros usan exclusivamente tipos de tensor estandar de llama.cpp (ningun tensor por encima de 4 bits), por lo que cargan en cualquier build reciente de llama.cpp. La model card incluye mediciones de perplejidad comparativas frente a las cuantizaciones equivalentes nativas de llama.cpp con imatrix, lo que permite evaluar la perdida de calidad de forma objetiva. Esta version es solo texto: la torre de vision del modelo base no esta incluida.
 
-La relevancia de esta ficha está en que permite ejecutar un modelo de 33B en hardware de consumo. Los cuatro ficheros ofrecidos ocupan entre 2,25 y 3,06 bits por peso, usan únicamente tipos de tensor estándar de llama.cpp (ninguno por encima de 4 bits) y cargan en cualquier build reciente de llama.cpp. Los datos de perplejidad publicados muestran que DASH-Q mejora al cuantizador imatrix estándar de llama.cpp en tres de las cuatro variantes.
+El repositorio tiene un volumen de descargas modesto (219 descargas, 1 like) y fue creado el 2 de octubre de 2026, con ultima actualizacion el 4 de octubre de 2026. La licencia es "other" y hereda la del modelo base, por lo que las condiciones de uso comercial dependen de lo que establezca LGAI-EXAONE/EXAONE-4.5-33B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (framework EXAONE 4.0 de LG AI Research); el modelo base incorpora un encoder visual que no se incluye en esta cuantizacion |
-| Parametros totales | 33 063 614 784 (33B); el modelo base incluye 1 200 millones de parametros del encoder visual |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ2_XXS, IQ2_XS, IQ2_M y Q2_K_XL (2,25 / 2,56 / 2,79 / 3,06 bits por peso) |
-| Idiomas soportados | no disponible |
-| Licencia | other (hereda la licencia del modelo base LGAI-EXAONE/EXAONE-4.5-33B) |
-| Formato de pesos | GGUF (compatible con llama.cpp) |
+| Arquitectura | Transformer denso (modelo base EXAONE-4.5-33B) |
+| Parametros totales | 32.527.504.448 (32,53 B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible (ejemplo de uso con `-c 8192` en llama.cpp) |
+| Tipos de cuantizacion | IQ2_XXS (2,20 bits/peso), IQ2_XS (2,51), IQ2_M (2,74), Q2_K_XL (3,01) |
+| Idiomas soportados | No disponible |
+| Licencia | other (hereda la del modelo base LGAI-EXAONE/EXAONE-4.5-33B) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-Esta publicacion no entrena ningun modelo: es un proceso de cuantizacion post-entrenamiento aplicado al modelo base EXAONE-4.5-33B. El modelo base es un modelo de vision-lenguaje de pesos abiertos desarrollado por LG AI Research, que integra un encoder visual dedicado dentro del framework EXAONE 4.0. Cuenta con 33 000 millones de parametros totales, de los cuales 1 200 millones corresponden al encoder visual. La cuantizacion aqui descrita es text-only, ya que el vision tower no se ha incluido en los ficheros GGUF.
+El modelo base es un transformer denso de 32,53 B de parametros desarrollado por LG AI Research. La informacion disponible no detalla la composicion del dataset de entrenamiento, el numero de tokens, ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineamiento posteriores al preentrenamiento; estos datos deben consultarse en la model card del modelo base. La model card de esta cuantizacion tampoco especifica innovaciones arquitectonicas del modelo original (atencion lineal, decodificacion especulativa, mezcla de expertos, etc.), por lo que se indica como no disponible.
 
-La innovacion tecnica destacable es el propio metodo de cuantizacion DASH-Q, que produce ficheros de 2 bits usando exclusivamente tipos de tensor estandar de llama.cpp (ningun tensor por encima de 4 bits). Segun los datos del autor, DASH-Q se compara favorablemente con el cuantizador imatrix de llama.cpp: en IQ2_XS reduce la perplejidad en WikiText-2 de 8,92 a 8,40 y en C4 de 19,65 a 19,08; en IQ2_M baja de 8,23 a 7,99 (WikiText-2) y de 18,22 a 18,12 (C4); y en Q2_K_XL pasa de 8,20 a 7,88 (WikiText-2) y de 18,33 a 18,07 (C4). La unica excepcion es IQ2_XXS, donde DASH-Q obtiene peor resultado en C4 (21,80 frente a 21,02) aunque mejor en WikiText-2 (9,54 frente a 9,70). No se detalla la composicion del dataset de entrenamiento del modelo base ni si hubo RLHF o DPO.
+La innovacion tecnica destacable de este repositorio es el metodo de cuantizacion DASH-Q, desarrollado por el autor (repositorio github.com/JaeminK/dashq). Se trata de una tecnica de cuantizacion de 2 bits que produce ficheros GGUF con tipos de tensor estandar de llama.cpp y sin ningun tensor por encima de 4 bits. La model card reporta que, a tamanos comparables, DASH-Q obtiene perplejidades inferiores a las cuantizaciones imatrix nativas de llama.cpp en tres de las cuatro variantes (IQ2_XS, IQ2_M y Q2_K_XL) y ligeramente superior en IQ2_XXS sobre C4. El proceso de cuantizacion no se describe en detalle en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional en el modelo base; esta cuantizacion conserva el pipeline text-generation.
-- Razonamiento y generacion de texto de proposito general, heredados del modelo base EXAONE 4.5.
-- Capacidades multimodales (vision) en el modelo base, no disponibles en esta cuantizacion porque el vision tower no se ha incluido.
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Capacidades multilingues: no disponible (no se detallan idiomas en la informacion proporcionada).
-- Modo de razonamiento extendido (thinking): no disponible en la informacion.
+- Generacion de texto y conversacion multi-turno, segun el pipeline declarado (text-generation) y la etiqueta "conversational".
+- Razonamiento y conocimiento general: capacidades heredadas del modelo base EXAONE-4.5-33B; no se detallan areas concretas (codigo, matematicas, etc.) en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles; el modelo base es de LG AI Research (Corea del Sur) y probablemente soporta coreano e ingles, pero no se confirma en la informacion proporcionada.
+- Capacidades multimodales: no incluidas. La model card indica explicitamente que la torre de vision no esta incluida y que el modelo es solo texto.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en hardware de consumo: con ficheros de 9,29 a 12,66 GB, el modelo cabe en GPUs de 12-16 GB de VRAM, lo que permite ejecutar un modelo de 33B en un unico equipo sin servidor dedicado.
-- Despliegue en portatiles con GPU discreta o equipos de gama media: la variante IQ2_XXS (9,29 GB) puede cargarse con `-ngl 99` en tarjetas de 12 GB, habilitando asistentes de texto locales sin conexion a la nube.
-- Prototipado y evaluacion de la familia EXAONE 4.5 sin descargar los 35 GB del Q8_0, util para comparar calidad frente a tamano antes de comprometerse con una configuracion de produccion.
-- Servicio de generacion de texto autoalojado con llama.cpp: la compatibilidad con tipos de tensor estandar permite integrarlo en cualquier build reciente de llama.cpp, Ollama o LM Studio.
-- Investigacion sobre cuantizacion: los datos de perplejidad publicados (WikiText-2 y C4) permiten estudiar el impacto de la compresion a 2 bits frente al imatrix estandar de llama.cpp en un modelo de 33B.
-- Escenarios con presupuesto de VRAM ajustado donde se prioriza poder ejecutar el modelo sobre la fidelidad maxima, aceptando la degradacion de calidad propia de una cuantizacion de 2 bits.
-- Evaluacion comparativa de metodos de cuantizacion (DASH-Q frente a imatrix) en tareas de generacion de texto en ingles, dado que los conjuntos de evaluacion son WikiText-2 y C4.
+- Despliegue en hardware de consumo: con ficheros de 9,10 GB a 12,46 GB, el modelo puede ejecutarse en GPUs consumer de 12-16 GB de VRAM (por ejemplo, RTX 3060 de 12 GB con IQ2_XXS o IQ2_XS, o RTX 4060 Ti de 16 GB con Q2_K_XL) mediante llama.cpp, lo que permite disponer de un modelo de 33 B en equipos de sobremesa.
+- Prototipado y evaluacion local de un modelo de 33 B: util para investigadores que quieran probar el comportamiento de EXAONE-4.5-33B sin acceso a GPUs de datacenter, aceptando la perdida de calidad de la cuantizacion de 2 bits.
+- Generacion de texto conversacional en entornos con memoria limitada: la variante IQ2_XXS (9,10 GB) permite mantener conversaciones multi-turno en portatiles con GPU de 12 GB, con contexto configurable en llama.cpp (el ejemplo usa 8192 tokens).
+- Inferencia en CPU o entornos sin GPU dedicada: los GGUF de 2 bits son candidatos para ejecucion en CPU con llama.cpp, aunque la latencia sera alta para un modelo de 33 B; util para pruebas por lotes no interactivas.
+- Integracion en pipelines de llama.cpp: al usar solo tipos de tensor estandar, los ficheros se pueden cargar con `llama-cli`, `llama-server` (compatible con endpoints) y otras herramientas del ecosistema llama.cpp sin conversiones adicionales.
+- Comparacion de metodos de cuantizacion: las mediciones de perplejidad publicadas (WikiText-2 y C4) permiten a desarrolladores comparar DASH-Q frente a las cuantizaciones imatrix de llama.cpp y decidir que variante usar segun el equilibrio tamano/calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor unicamente reporta perplejidad, con `llama-perplexity` y contexto de 2048, sobre WikiText-2 (test) y C4 (validacion, 256 x 2048 tokens):
+La model card solo publica mediciones de perplejidad (menor es mejor), con `llama-perplexity`, contexto 2048, WikiText-2 test y C4 validation (256 x 2048 tokens). No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 | Tipo | Modelo | Tamano | WikiText-2 | C4 |
 |---|---|---|---|---|
 | Q8_0 | Referencia | 35,14 GB | 7,14 | 16,53 |
 | IQ2_XXS | llama.cpp IQ2_XXS (imatrix) | 9,27 GB | 9,70 | 21,02 |
-| IQ2_XXS | DASH-Q IQ2_XXS | 9,29 GB | 9,54 | 21,80 |
+| IQ2_XXS | DASH-Q IQ2_XXS | 9,10 GB | 9,54 | 21,80 |
 | IQ2_XS | llama.cpp IQ2_XS (imatrix) | 10,19 GB | 8,92 | 19,65 |
-| IQ2_XS | DASH-Q IQ2_XS | 10,59 GB | 8,40 | 19,08 |
+| IQ2_XS | DASH-Q IQ2_XS | 10,39 GB | 8,40 | 19,08 |
 | IQ2_M | llama.cpp IQ2_M (imatrix) | 11,49 GB | 8,23 | 18,22 |
-| IQ2_M | DASH-Q IQ2_M | 11,54 GB | 7,99 | 18,12 |
+| IQ2_M | DASH-Q IQ2_M | 11,34 GB | 7,99 | 18,12 |
 | Q2_K_XL | llama.cpp Q2_K (imatrix) | 12,42 GB | 8,20 | 18,33 |
-| Q2_K_XL | DASH-Q Q2_K_XL | 12,66 GB | 7,88 | 18,07 |
+| Q2_K_XL | DASH-Q Q2_K_XL | 12,46 GB | 7,88 | 18,07 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (peso de los ficheros; hay que sumar la cache KV segun contexto y capas descargadas a GPU): IQ2_XXS 9,29 GB, IQ2_XS 10,59 GB, IQ2_M 11,54 GB, Q2_K_XL 12,66 GB.
-- GPU recomendadas: para IQ2_XXS basta una GPU de 12 GB (por ejemplo RTX 3060 12 GB, RTX 4070). Las variantes de 11-13 GB requieren 16 GB o mas (RTX 4060 Ti 16 GB, RTX 4080, RTX 4090, A100, H100) para cargar todas las capas en VRAM con margen para el contexto.
-- Si cabe en GPU de consumo: si. Las cuatro variantes estan pensadas para ello; la mas ligera (9,29 GB) entra en tarjetas de 12 GB y las mayores en tarjetas de 16 GB.
-- Opciones de despliegue: llama.cpp (comando de ejemplo del autor: `llama-cli -m EXAONE-4.5-33B-DASHQ-IQ2_M.gguf -ngl 99 -c 8192`), y por compatibilidad GGUF tambien herramientas basadas en llama.cpp como Ollama o LM Studio.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente el tamano del fichero mas el contexto y los buffers de llama.cpp. Orientativamente, IQ2_XXS (9,10 GB) requiere unos 10-11 GB con contexto moderado; Q2_K_XL (12,46 GB) requiere unos 13-15 GB.
+- GPU recomendadas: RTX 3060 12 GB o RTX 4070 12 GB para IQ2_XXS e IQ2_XS; RTX 4060 Ti 16 GB, RTX 4080 16 GB o RTX 4090 24 GB para IQ2_M y Q2_K_XL. En datacenter, A100 o H100 permiten cargar cualquier variante con contexto amplio.
+- Cabe en GPU consumer: si, en GPUs de 12 GB o mas, con la variante adecuada al tamano de VRAM.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), y cualquier frontend compatible con GGUF (Ollama, LM Studio, etc., siempre que acepten los tipos de tensor usados). El repositorio esta etiquetado como compatible con endpoints.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-Comparativa dentro de la propia familia de cuantizaciones del mismo modelo base:
+Comparativa con las cuantizaciones imatrix nativas de llama.cpp del mismo modelo base, que son la alternativa directa:
 
-| Variante | Tipo | Tamano | Bits/peso | WikiText-2 | C4 |
+| Variante | Tamano | Perplejidad WikiText-2 | Perplejidad C4 | Formato | Licencia |
 |---|---|---|---|---|---|
-| DASH-Q IQ2_XXS | IQ2_XXS | 9,29 GB | 2,25 | 9,54 | 21,80 |
-| DASH-Q IQ2_XS | IQ2_XS | 10,59 GB | 2,56 | 8,40 | 19,08 |
-| DASH-Q IQ2_M | IQ2_M | 11,54 GB | 2,79 | 7,99 | 18,12 |
-| DASH-Q Q2_K_XL | Q2_K_XL | 12,66 GB | 3,06 | 7,88 | 18,07 |
-| imatrix (llama.cpp) | IQ2..Q2_K | 9,27-12,42 GB | - | 8,20-9,70 | 18,22-21,02 |
-| Q8_0 (referencia) | Q8_0 | 35,14 GB | 8 | 7,14 | 16,53 |
+| DASH-Q IQ2_XXS | 9,10 GB | 9,54 | 21,80 | GGUF | Hereda base (other) |
+| llama.cpp IQ2_XXS (imatrix) | 9,27 GB | 9,70 | 21,02 | GGUF | Hereda base (other) |
+| DASH-Q IQ2_XS | 10,39 GB | 8,40 | 19,08 | GGUF | Hereda base (other) |
+| llama.cpp IQ2_XS (imatrix) | 10,19 GB | 8,92 | 19,65 | GGUF | Hereda base (other) |
+| DASH-Q IQ2_M | 11,34 GB | 7,99 | 18,12 | GGUF | Hereda base (other) |
+| llama.cpp IQ2_M (imatrix) | 11,49 GB | 8,23 | 18,22 | GGUF | Hereda base (other) |
+| DASH-Q Q2_K_XL | 12,46 GB | 7,88 | 18,07 | GGUF | Hereda base (other) |
+| llama.cpp Q2_K (imatrix) | 12,42 GB | 8,20 | 18,33 | GGUF | Hereda base (other) |
 
-Comparativa con modelos base alternativos de la misma categoria (mismo tamano o misma tarea): no disponible. La informacion proporcionada no incluye datos de otros modelos comparables.
+No se dispone de datos para comparar con otros modelos de 33 B de la misma categoria (por ejemplo, variantes cuantizadas de otros modelos densos de tamano similar) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cuantizacion de 2 bits: la perdida de calidad es notable frente a la referencia Q8_0 (por ejemplo, Q2_K_XL sube la perplejidad en WikiText-2 de 7,14 a 7,88 y en C4 de 16,53 a 18,07). No es una cuantizacion apta cuando se exige maxima fidelidad.
-- Sin capacidades de vision: aunque el modelo base es vision-lenguaje, esta cuantizacion es text-only porque el vision tower no se ha incluido. No debe esperarse entrada de imagenes.
-- Licencia "other": hereda la licencia del modelo base LGAI-EXAONE/EXAONE-4.5-33B. Es imprescindible revisar los terminos del modelo base antes de cualquier uso comercial.
-- Riesgo de alucinacion: inherente a los modelos generativos; no se han publicado evaluaciones especificas de fidelidad para esta cuantizacion.
-- Idiomas soportados: no disponibles en la informacion proporcionada; no se puede confirmar cobertura multilingue.
-- Los datos de perplejidad se han medido con contexto de 2048. El comportamiento con contextos mas largos (por ejemplo, el `-c 8192` del ejemplo) no esta documentado.
-- La variante IQ2_XXS de DASH-Q empeora la perplejidad en C4 respecto al imatrix de llama.cpp (21,80 frente a 21,02), por lo que no mejora al cuantizador de referencia en todos los casos.
-- Sesgos conocidos: no disponible.
-- La ficha tiene 0 descargas y 0 likes en el momento de la consulta, y el repositorio no incluye evaluaciones de tareas mas alla de la perplejidad.
+- Perdida de calidad por cuantizacion: la perplejidad de las variantes de 2 bits es notablemente superior a la referencia Q8_0 (7,14 en WikiText-2 frente a 7,88-9,54), lo que implica degradacion en tareas sensibles a la precision.
+- La variante IQ2_XXS empeora la perplejidad en C4 respecto a la imatrix nativa (21,80 frente a 21,02), por lo que DASH-Q no es uniformemente mejor en todas las configuraciones.
+- Solo texto: la torre de vision del modelo base no esta incluida; no se pueden realizar tareas multimodales.
+- Idiomas soportados no documentados en esta ficha; verificar en la model card del modelo base antes de usar en produccion multilingue.
+- Licencia "other" heredada del modelo base: es imprescindible revisar las condiciones de LGAI-EXAONE/EXAONE-4.5-33B antes de cualquier uso comercial.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por la cuantizacion agresiva de 2 bits.
+- Repositorio con muy poca traccion (219 descargas, 1 like) y creado recientemente; no hay evidencia de validacion independiente de las mediciones publicadas.
+- No se documentan sesgos conocidos ni limitaciones de contexto especificas en la informacion proporcionada.
 
 ## Enlaces
 
-- Hugging Face (esta cuantizacion): https://huggingface.co/jkim96/EXAONE-4.5-33B-DASHQ-Q2-GGUF
+- Repositorio Hugging Face: https://huggingface.co/jkim96/EXAONE-4.5-33B-DASHQ-Q2-GGUF
 - Modelo base: https://huggingface.co/LGAI-EXAONE/EXAONE-4.5-33B
-- Repositorio DASH-Q: https://github.com/JaeminK/dashq
-- GitHub EXAONE 4.5: https://github.com/LG-AI-EXAONE/EXAONE-4.5
-- Coleccion jkim96 EXAONE-4.5-33B: https://huggingface.co/collections/jkim96/jkim96-exaone-45-33b
-- Cuantizacion DASHQ INT3-g128 del mismo autor: https://huggingface.co/jkim96/EXAONE-4.5-33B-DASHQ-INT3-g128
-- ModelScope EXAONE-4.5-33B: https://www.modelscope.cn/models/LGAI-EXAONE/EXAONE-4.5-33B
-- Ficha local-ai-zone EXAONE 4.5 33B GGUF: https://local-ai-zone.github.io/models/exaone-4-5-33b.html
+- Repositorio de la herramienta DASH-Q: https://github.com/JaeminK/dashq
+- Banner DASH-Q: https://raw.githubusercontent.com/JaeminK/dashq/main/assets/dashq_banner.png

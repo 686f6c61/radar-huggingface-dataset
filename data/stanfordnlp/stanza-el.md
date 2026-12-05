@@ -2,51 +2,53 @@
 
 ## Resumen
 
-Stanza-el es el paquete de modelos de procesamiento del lenguaje natural para griego (código ISO `el`) desarrollado por el grupo Stanford NLP dentro del proyecto Stanza. Stanza es una colección de herramientas de analisis linguistico que cubre desde la tokenizacion hasta el analisis sintactico y el reconocimiento de entidades nombradas, y este repositorio contiene los pesos especificos para el griego listos para usarse con la libreria `stanza`.
+Stanza-el es el paquete de modelos de procesamiento del lenguaje natural para griego moderno del proyecto Stanza, desarrollado por el Stanford NLP Group. Stanza es una coleccion de herramientas de analisis linguistico que cubre desde la tokenizacion hasta el analisis sintactico y el reconocimiento de entidades nombradas, con modelos de estado del arte para mas de 70 idiomas. Este repositorio concreto contiene los pesos y configuraciones necesarios para procesar texto en griego con el pipeline de Stanza.
 
-El modelo se publica como un pipeline de `token-classification` en Hugging Face, pero internamente agrupa varios modelos especializados que se encadenan: segmentacion de frases, tokenizacion, lematizacion, etiquetado POS, analisis de dependencias y reconocimiento de entidades. Esta pensado para investigadores y desarrolladores que necesitan un analisis linguistico completo y preciso del griego sin entrenar sus propios modelos.
+El modelo no es un modelo generativo de lenguaje, sino un conjunto de componentes especializados de token-classification y analisis linguistico (segmentacion de frases, tokenizacion, lematizacion, etiquetado POS, analisis de dependencias y NER) entrenados especificamente para griego. Su relevancia radica en que ofrece un pipeline completo, reproducible y con licencia permisiva (Apache 2.0) para tareas de linguistica computacional sobre griego, un idioma con menos recursos que el ingles y con una morfologia rica que dificulta el procesamiento automatico.
 
-Es relevante porque ofrece un pipeline linguistico de referencia para griego con licencia Apache 2.0, lo que permite uso comercial y modificacion. El repositorio ocupa 5,9 GB, lo que refleja que incluye pesos para varias tareas y posiblemente modelos con embeddings y vectores. La ultima actualizacion del repositorio es de noviembre de 2026, lo que indica mantenimiento continuado por parte del equipo de Stanford.
+El repositorio ocupa 6,1 GB, lo que refleja que incluye multiples modelos neuronales (uno por tarea del pipeline) junto con embeddings y vocabularios. La libreria asociada es `stanza`, y el modelo se distribuye a traves de ella, no como un checkpoint unico autocontenido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de modelos neuronales de Stanza (tokenizacion, POS, lematizacion, dependencias y NER); arquitectura interna no detallada en la informacion disponible |
+| Arquitectura | Pipeline de modelos neuronales de Stanza (BiLSTM y variantes para POS, dependencias y NER; tokenizacion y lematizacion basadas en secuencias) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en formato nativo de Stanza) |
-| Idiomas soportados | griego (`el`) |
+| Longitud de contexto | no disponible (procesamiento por frase, no por ventana fija) |
+| Tipos de cuantizacion | no disponible (pesos en precision completa, sin versiones cuantizadas publicadas) |
+| Idiomas soportados | griego moderno (el) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | formato nativo de Stanza (no safetensors ni GGUF) |
+| Formato de pesos | pesos PyTorch dentro del paquete de Stanza (no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-Stanza es un toolkit de analisis linguistico que combina modelos neuronales para distintas tareas del procesamiento del lenguaje natural. El paquete `stanza-el` agrupa los modelos entrenados especificamente para griego, que se ejecutan en cadena sobre el texto de entrada: segmentacion de frases, tokenizacion, etiquetado de partes de la oracion (POS), lematizacion, analisis de dependencias sintacticas y reconocimiento de entidades nombradas.
+Stanza emplea una arquitectura de pipeline en la que cada tarea linguistica se resuelve con un modelo neuronal independiente: segmentacion de frases, tokenizacion, lematizacion, etiquetado de partes de la oracion (POS), morfologia, analisis de dependencias y reconocimiento de entidades nombradas. Los componentes principales se basan en redes BiLSTM con capas de atencion y embeddings de palabras y caracteres, siguiendo el diseno descrito en el paper de Stanza (Qi et al., 2020). La tokenizacion y la segmentacion de frases usan modelos de etiquetado de secuencias, mientras que el analisis de dependencias se resuelve con un parser de transiciones o grafo segun la configuracion del idioma.
 
-La informacion disponible no detalla la arquitectura interna concreta de cada componente (si usa BiLSTM, transformers o una combinacion), ni el volumen de tokens de entrenamiento, la composicion del corpus ni si se aplicaron tecnicas de RLHF o ajuste fino supervisado mas alla del entrenamiento estandar de los modelos de Stanza. El repositorio se genera automaticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, lo que sugiere que los pesos se exportan desde el formato nativo del toolkit.
+El entrenamiento se realiza sobre treebanks y corpus anotados del griego, principalmente los datos del Universal Dependencies para griego y corpus de NER. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o ajuste fino supervisado adicional. La model card indica que el repositorio se genera automaticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, lo que implica que la informacion tecnica detallada reside en la documentacion general de Stanza y no en esta ficha.
 
 ## Capacidades
 
-- Segmentacion de texto en frases para griego.
-- Tokenizacion y separacion de palabras y signos de puntuacion.
-- Etiquetado de partes de la oracion (POS tagging).
+- Segmentacion de frases y tokenizacion para texto en griego moderno.
 - Lematizacion de tokens griegos.
-- Analisis de dependencias sintacticas (parseo de constituyentes y dependencias).
+- Etiquetado de partes de la oracion (POS) y rasgos morfologicos.
+- Analisis de dependencias sintacticas (parse trees).
 - Reconocimiento de entidades nombradas (NER) en griego.
-- Integracion con la libreria Stanza para pipelines de NLP en Python.
-- Procesamiento por lotes de documentos mediante la API de Stanza.
+- Procesamiento de texto crudo de extremo a extremo mediante el pipeline de Stanza.
+- No soporta generacion de texto, razonamiento, codigo ni vision.
+- No soporta tool calling ni function calling.
+- No esta disenado para agentes ni razonamiento multi-paso.
+- Capacidades multilingues limitadas al griego en este repositorio (el proyecto Stanza cubre otros idiomas en repositorios separados).
 
 ## Casos de uso
 
-- Analisis linguistico de corpus griegos: investigadores pueden procesar grandes colecciones de textos en griego para obtener anotaciones POS, lemas y dependencias sintacticas, lo que facilita estudios de linguistica de corpus y analisis diacronico.
-- Construccion de pipelines de NLP para griego: el paquete se integra en flujos que necesitan tokenizacion, lematizacion y NER como pasos previos a tareas de busqueda, indexacion o clasificacion de documentos.
-- Extraccion de entidades en documentos griegos: gracias al componente NER, se pueden identificar personas, organizaciones y lugares en textos administrativos, noticias o documentos historicos en griego.
-- Preprocesamiento para modelos de lenguaje: los lemas y anotaciones POS generados pueden usarse como caracteristicas en sistemas de recuperacion de informacion o como entrada para modelos downstream que operan sobre griego.
-- Analisis de sentimiento y mineria de opiniones: la tokenizacion y el etiquetado POS permiten construir representaciones linguisticas para clasificadores de sentimiento en resenas o redes sociales en griego.
-- Investigacion en linguistica computacional comparada: al disponer de pipelines equivalentes para muchos idiomas, Stanza permite comparar estructuras sintacticas y morfologicas entre el griego y otras lenguas con las mismas herramientas.
-- Ensenanza de griego asistida por ordenador: el analisis morfosintactico puede alimentar herramientas de aprendizaje que muestren la estructura gramatical de las frases a los estudiantes.
+- Analisis linguistico de corpus griegos: investigadores pueden procesar grandes volumenes de texto en griego para obtener anotaciones POS, lemas y arboles de dependencias, base para estudios de sintaxis y morfologia.
+- Construccion de pipelines de NLP para griego: el modelo se integra en Stanza para tareas downstream como extraccion de informacion, siempre que se necesite un preprocesamiento linguistico robusto.
+- Reconocimiento de entidades en documentos griegos: extraccion de nombres de personas, organizaciones y lugares en noticias o textos administrativos en griego.
+- Enriquecimiento de bases de datos textuales: lematizacion y etiquetado para normalizar y estructurar contenido en griego antes de indexarlo o buscarlo.
+- Investigacion en linguistica de corpus: analisis de dependencias para estudiar fenomenos sintacticos del griego moderno con anotaciones automaticas reproducibles.
+- Educacion y herramientas didacticas: generacion de analisis gramaticales automaticos para estudiantes de griego, con etiquetas POS y lemas que facilitan el estudio.
+- Preprocesamiento para traduccion automatica o sistemas de recuperacion de informacion que operen sobre griego y requieran segmentacion y normalizacion previas.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +56,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamano del repositorio (5,9 GB) incluye todos los pesos del pipeline, pero la carga en memoria depende de los componentes que se activen y del backend utilizado.
-- GPU recomendadas: no disponible en la informacion proporcionada; Stanza puede ejecutarse en CPU y en GPU, pero no se especifican modelos concretos.
-- Cabe en GPU de consumo: no disponible; dado el tamano del repositorio, es probable que los componentes individuales quepan en GPUs de consumo, pero no se confirma.
-- Opciones de despliegue: libreria Stanza (Python), con soporte para CPU y GPU segun la configuracion de PyTorch.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible con precision; el repositorio de 6,1 GB incluye todos los componentes, pero la inferencia carga solo los modelos necesarios del pipeline. Se estima un consumo moderado (varios GB de RAM/VRAM) al ejecutar el pipeline completo.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM es suficiente para ejecutar el pipeline de Stanza; tambien funciona en CPU.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060 o superiores; el pipeline es ligero comparado con modelos generativos.
+- Opciones de despliegue: la libreria `stanza` (Python) es la via oficial; no hay soporte nativo para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
+- Latencia y throughput: no disponibles en la informacion proporcionada; dependen del hardware y de la longitud del texto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tareas | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| stanfordnlp/stanza-el | Griego | Tokenizacion, POS, lematizacion, dependencias, NER | Apache 2.0 | Hugging Face |
-| spaCy models para griego | Griego | Tokenizacion, POS, dependencias, NER | MIT (spaCy) | GitHub / pip |
-| UDPipe models para griego | Griego | Tokenizacion, POS, lematizacion, dependencias | CC BY-NC-SA (segun modelo) | LINDAT |
+| Modelo | Idioma | Tareas | Licencia | Formato | Contexto |
+|---|---|---|---|---|---|
+| stanfordnlp/stanza-el | Griego | Tokenizacion, POS, dependencias, NER | Apache 2.0 | Pesos Stanza | Por frase |
+| spaCy el_core_news (si existe) | Griego | Tokenizacion, POS, dependencias, NER | MIT | spaCy | Por documento |
+| UDPipe (modelo griego) | Griego | Tokenizacion, POS, dependencias | CC BY-NC-SA (segun modelo) | UDpipe | Por frase |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada para establecer diferencias cuantitativas entre estas alternativas.
+La comparacion con spaCy y UDPipe es orientativa: la disponibilidad y el rendimiento exacto de sus modelos para griego no se detallan en la informacion proporcionada. Stanza destaca por su licencia permisiva y su integracion en un ecosistema academico amplio, mientras que spaCy ofrece mayor velocidad en produccion y UDPipe se centra en analisis de dependencias.
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado exclusivamente en griego; no procesa otros idiomas.
-- Al ser un pipeline de análisis lingüístico, no genera texto ni mantiene conversaciones; su función es anotar y estructurar texto existente.
-- No se han publicado datos sobre sesgos especificos del modelo en la informacion disponible; como cualquier modelo entrenado con corpus, puede reflejar sesgos presentes en los datos de entrenamiento.
-- Riesgo de errores en textos muy informales, con ortografia no estandar o con mezcla de idiomas.
-- La licencia Apache 2.0 permite uso comercial y modificacion, pero se recomienda revisar los terminos de los corpus de entrenamiento subyacentes si se redistribuyen los pesos.
-- El repositorio ocupa 5,9 GB, lo que puede suponer un coste de almacenamiento y de carga considerable en entornos con recursos limitados.
-- No se especifica la longitud maxima de contexto ni el comportamiento con documentos muy largos; se recomienda segmentar el texto antes de procesarlo.
+- El modelo esta entrenado exclusivamente para griego moderno; no procesa otros idiomas ni griego antiguo de forma fiable.
+- Al ser un pipeline de etiquetado, puede producir errores en textos con ortografia no estandar, jerga o dominios muy especializados.
+- No es un modelo generativo: no puede responder preguntas ni mantener conversaciones.
+- La calidad del NER y del parse depende de la cobertura del treebank de entrenamiento; dominios alejados de los datos originales pueden degradar los resultados.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda citar el proyecto Stanza y verificar las licencias de los corpus subyacentes.
+- El repositorio se actualiza automaticamente; la version de los pesos puede cambiar sin aviso detallado en la model card.
+- No hay informacion sobre sesgos especificos del modelo para griego en la documentacion disponible.
 
 ## Enlaces
 
-- [Hugging Face: stanfordnlp/stanza-el](https://huggingface.co/stanfordnlp/stanza-el)
-- [Sitio web de Stanza](https://stanfordnlp.github.io/stanza)
-- [Repositorio GitHub de Stanza](https://github.com/stanfordnlp/stanza)
-- [Repositorio de modelos de Hugging Face de Stanford NLP](https://github.com/stanfordnlp/huggingface-models)
+- Hugging Face: https://huggingface.co/stanfordnlp/stanza-el
+- Web oficial de Stanza: https://stanfordnlp.github.io/stanza
+- Repositorio GitHub: https://github.com/stanfordnlp/stanza
+- Repositorio de modelos para Hugging Face: https://github.com/stanfordnlp/huggingface-models
+- Paper de Stanza (Qi et al., 2020): no disponible en la informacion proporcionada

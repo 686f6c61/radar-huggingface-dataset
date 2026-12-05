@@ -22,7 +22,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 128,
+  "downloads_30d": 399,
   "trending_score": 0,
   "parameters": 34660672370,
   "parameters_human": "34.66B",
@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Check the MOT history of a vehicle - GOV.UK",
-      "url": "https://www.gov.uk/check-mot-history",
-      "snippet": "Check the MOT history of a vehicle from 2005 onwards, including if it passed or failed, its mileage and why it failed, download MOT …"
-    },
-    {
-      "title": "Check the MOT status of a vehicle - GOV.UK",
-      "url": "https://www.gov.uk/check-mot-status",
-      "snippet": "Find out the MOT test status of a vehicle - check the date of the MOT test and the expiry date of an MOT test pass."
-    },
-    {
-      "title": "Free MOT Check and MOT History Check by Registration Number",
-      "url": "https://www.checkcardetails.co.uk/mot-check",
-      "snippet": "Whether you want to check your own MOT expiry date or look up the history of a used car before buying, our tool pulls data directly …"
-    },
-    {
-      "title": "MOT History Checker — Full MOT History for Any UK Vehicle Free",
-      "url": "https://motchecker.com/mot-history-checker",
-      "snippet": "Check any UK vehicle's complete MOT history free — every test result, failure reason, advisory notice, and mileage reading since …"
-    },
-    {
-      "title": "MOT CHECK - Free MOT Check, status and history",
-      "url": "https://www.carcheck.co.uk/MOT-history",
-      "snippet": "Check MOT of any vehicle. Enter the vehicle's number plate (registration number) and view the complete MOT history of any vehicle. …"
-    }
-  ]
+  "sources": []
 }

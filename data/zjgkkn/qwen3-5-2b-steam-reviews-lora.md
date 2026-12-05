@@ -2,54 +2,58 @@
 
 ## Resumen
 
-Qwen3.5-2b-steam-reviews-lora es un adaptador LoRA desarrollado por el usuario zjgkkn sobre el modelo base Qwen/Qwen3.5-2B. Su proposito es predecir, a partir de una captura de pantalla de un videojuego junto con su ano de lanzamiento, generos y etiquetas de Steam, dos valores discretos: el numero de resenas que recibira el juego en Steam y el porcentaje de resenas positivas. No es un modelo generativo de proposito general, sino un clasificador especializado que reutiliza las capacidades multimodales del modelo base.
+El modelo `zjgkkn/qwen3.5-2b-steam-reviews-lora` es un adaptador LoRA (Low-Rank Adaptation) construido sobre el modelo base Qwen/Qwen3.5-2B, desarrollado por el usuario zjgkkn. Su proposito es muy especifico: a partir de una captura de pantalla de un videojuego de Steam, junto con su ano de lanzamiento, generos y etiquetas de usuario, predice dos variables discretas: el numero de resenas de usuarios que recibira el juego y el porcentaje de resenas positivas. No se trata de un modelo de proposito general, sino de un clasificador especializado que reutiliza las capacidades multimodales del modelo base.
 
-El adaptador emplea el pipeline image-text-to-text del modelo base y se distribuye como pesos PEFT en formato safetensors, con un tamano de repositorio de aproximadamente 0,1 GB. La licencia es Apache-2.0, heredada del modelo base, y el unico idioma declarado es el ingles. El modelo fue creado y actualizado en noviembre de 2026 y no registra descargas ni likes en el momento de la consulta.
+La relevancia de este adaptador reside en su enfoque practico y acotado: demuestra como un modelo de vision-lenguaje de 2.000 millones de parametros puede adaptarse mediante LoRA a una tarea de prediccion estructurada con datos tabulares y visuales combinados. El adaptador clasifica la prediccion en dos digitos (clase 0-9), donde el primer digito representa el rango de numero de resenas y el segundo el rango de porcentaje de resenas positivas.
 
-Su relevancia es acotada pero concreta: demuestra como un adaptador de bajo rango sobre un modelo multimodal pequeno puede convertir una tarea de prediccion de mercado (estimacion de volumen y recepcion de resenas en Steam) en un problema de clasificacion en dos digitos, con una evaluacion cuantitativa publicada por el autor y un script de inferencia incluido.
+El adaptador tiene un tamano de repositorio de 0,1 GB, lo que refleja que solo se distribuyen los pesos del adaptador, no el modelo base completo. Esta pensado para ejecutarse en una GPU de 8 GB en bfloat16 y se distribuye bajo licencia Apache-2.0, la misma que el modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer multimodal Qwen/Qwen3.5-2B; rango 16, alpha 32, aplicado a las proyecciones de atencion y MLP de todas las capas del modelo de lenguaje; torre de vision congelada |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base es de 2B) |
+| Arquitectura | LoRA (Low-Rank Adaptation) sobre Qwen/Qwen3.5-2B (transformer multimodal vision-lenguaje) |
+| Parametros totales | No disponible (el adaptador LoRA distribuido ocupa 0,1 GB; los parametros del modelo base son 2B) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible; el autor indica que cabe en una GPU de 8 GB en bfloat16 |
+| Tipos de cuantizacion | bfloat16 (probado); no se documentan otras cuantizaciones |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 y alpha 32 insertado en las proyecciones de atencion y MLP de todas las capas del modelo de lenguaje de Qwen3.5-2B. La torre de vision del modelo base permanece congelada, de modo que el entrenamiento solo ajusta las matrices de bajo rango del decodificador. La perdida se calcula unicamente sobre los tokens de respuesta, no sobre el prompt. El modelo base procesa la captura de pantalla redimensionada a 600x338 (sin ampliacion) junto con un mensaje de usuario en plantilla de chat con `enable_thinking=False`.
+El adaptador se aplica sobre Qwen/Qwen3.5-2B, un modelo multimodal de tipo image-text-to-text. La adaptacion LoRA utiliza rango 16 y alpha 32, aplicada sobre las proyecciones de atencion y MLP de todas las capas del modelo de lenguaje. La torre de vision permanece congelada durante el entrenamiento, y la funcion de perdida solo computa los tokens de la respuesta, no los del prompt. Esta configuracion es coherente con un ajuste eficiente orientado a una tarea de clasificacion estructurada.
 
-Los datos de entrenamiento proceden del FronkonGames Steam Games Dataset (licencia MIT): juegos lanzados en Steam entre 2013 y 2026, con hasta cuatro capturas cada uno (miniaturas de 600x338 de Steam), ano de lanzamiento, generos, etiquetas de usuario y el recuento de resenas y porcentaje de positivas que mostraba la pagina de la tienda en noviembre de 2026. Se entrenó con 105.059 juegos de 2013-2025 y 13.258 de 2026. El dataset no se distribuye. La innovacion tecnica destacable no esta en la arquitectura, sino en el metodo de inferencia: en lugar de generar texto, el script lee las probabilidades de los diez tokens de digito inmediatamente despues del prompt y calcula su media (la clase esperada) como pronostico mas fino; para el porcentaje de positivas se anade la clase de resenas mas probable a partir de 10 resenas y un espacio, y se vuelven a leer los digitos.
+El entrenamiento se realizo con datos del dataset FronkonGames Steam Games Dataset (licencia MIT), que cubre juegos lanzados en Steam entre 2013 y 2026. Para cada juego se utilizaron hasta cuatro capturas de pantalla (miniaturas de 600×338 de Steam), el ano de lanzamiento, los generos, las etiquetas de usuario, y el numero y porcentaje de resenas positivas mostrados en la tienda en noviembre de 2026. Se entrenó con 105.059 juegos de 2013-2025 y 13.258 de 2026. Los datos no se distribuyen publicamente.
+
+La innovacion tecnica principal no esta en la arquitectura, sino en el metodo de inferencia: en lugar de generar texto autoregresivamente, el adaptador lee las probabilidades de los diez tokens correspondientes a los digitos 0-9 inmediatamente despues del prompt. La media de estas probabilidades, o clase esperada, constituye un pronostico mas fino que la simple generacion del digito mas probable. Para el porcentaje de resenas positivas, se anade la clase de resenas mas probable a partir de 10 resenas y se leen de nuevo los digitos.
 
 ## Capacidades
 
-- Prediccion del numero de resenas de Steam de un juego a partir de una captura, su ano, generos y hasta cinco etiquetas.
-- Prediccion del porcentaje de resenas positivas, expresado como clase discreta de 0 a 9 (o `-` cuando el juego tiene menos de 10 resenas y Steam no muestra porcentaje).
-- Procesamiento de imagen y texto conjuntamente (image-text-to-text) mediante la torre de vision del modelo base.
-- Salida en dos digitos de clase (por ejemplo, `7 6`) y exposicion de las probabilidades de los diez digitos para obtener una prediccion continua.
-- Promediado de varias capturas del mismo juego para reducir el ruido del pronostico.
-- Salida en JSON con todas las probabilidades mediante la opcion `--json` del script.
-- No dispone de tool calling, capacidades de agente ni modo de razonamiento extendido en el uso previsto.
+- Prediccion del numero de resenas de Steam de un videojuego a partir de una captura de pantalla, ano de lanzamiento, generos y hasta cinco etiquetas de usuario.
+- Prediccion del porcentaje de resenas positivas del mismo juego, clasificado en rangos de 10 clases.
+- Clasificacion en dos digitos (0-9) para cada una de las dos variables, con capacidad de devolver "-" cuando hay menos de 10 resenas.
+- Lectura de probabilidades de tokens para obtener una prediccion continua (media de la distribucion sobre las clases) en lugar de una unica clase discreta.
+- Procesamiento de imagenes: acepta capturas de pantalla redimensionadas a 600×338 sin ampliacion.
+- Capacidad multimodal heredada del modelo base (vision y texto), aunque el adaptador esta especializado en la tarea descrita.
+- No soporta tool calling ni function calling de forma nativa para esta tarea.
+- No esta disenado para razonamiento multi-paso ni para uso como agente.
+- Capacidades multilingues limitadas al ingles (idioma declarado en la model card).
 
 ## Casos de uso
 
-- Analisis previo al lanzamiento para estudios independientes: dado un conjunto de capturas y las etiquetas previstas, estimar el orden de magnitud de resenas y la recepcion esperada antes de fijar expectativas comerciales.
-- Comparacion de juegos dentro de un mismo ano y genero: el autor recomienda comparar solo juegos del mismo ano de lanzamiento y genero primario, lo que permite ordenar candidatos de un catalogo con un criterio homogeneo.
-- Filtrado y priorizacion en catalogos de tiendas o agregadores: asignar un pronostico a titulos poco conocidos para decidir que fichas destacar o que generos explorar.
-- Investigacion sobre senales visuales de exito en videojuegos: el adaptador permite estudiar hasta que punto la apariencia de las capturas y las etiquetas de genero correlacionan con el volumen de resenas.
-- Educacion y demostraciones de PEFT multimodal: sirve como ejemplo reproducible de adaptacion LoRA de un modelo image-text-to-text de 2B para una tarea de clasificacion estructurada con lectura de probabilidades de tokens.
-- Prototipado de herramientas internas de analitica para editoriales: integrar el script `predict.py` en un pipeline que procese lotes de capturas y devuelva pronosticos en JSON para su volcado en hojas de calculo o bases de datos.
-- Evaluacion de carteras de juegos por ano: agrupar predicciones por ano de lanzamiento para detectar cohortes con recepcion esperada sistematicamente distinta.
+- Prediccion de rendimiento comercial de videojuegos indie: un estudio o publisher puede introducir una captura de pantalla de su juego, el ano previsto de lanzamiento, los generos y las etiquetas de Steam para obtener una estimacion del numero de resenas y del porcentaje de resenas positivas, y comparar su proyecto con juegos similares del mismo ano y genero.
+- Analisis de mercado para inversores y analistas: permite estimar el atractivo potencial de un catalogo de juegos a partir de material visual y metadatos, comparando juegos del mismo ano y genero primario para normalizar las expectativas.
+- Herramienta educativa o de divulgacion: el demo "Steam Review Forecaster" en Hugging Face Spaces permite a cualquier usuario probar el modelo en el navegador, lo que lo hace util para talleres sobre modelos multimodales y adaptadores LoRA.
+- Juego interactivo "Shot Call": el modelo se integra en un juego de navegador donde el usuario debe elegir, entre dos juegos del mismo genero lanzados en 2026, cual tendra mas resenas; el modelo actua como oponente o referencia de prediccion.
+- Investigacion sobre adaptacion eficiente: sirve como caso de estudio reproducible (el codigo de recoleccion, entrenamiento y evaluacion esta en GitHub) para investigadores que quieran aplicar LoRA a tareas de prediccion estructurada con datos multimodales.
+- Filtrado o priorizacion en plataformas de descubrimiento de juegos: un sistema podria usar el modelo para ordenar o etiquetar juegos candidatos segun su potencial de resenas, aunque con las cautelas descritas en las limitaciones.
+- Prototipado rapido de clasificadores multimodales: dado que el adaptador ocupa solo 0,1 GB y cabe en una GPU de 8 GB, es adecuado para experimentar con tecnicas de lectura de probabilidades de tokens en lugar de generacion autoregresiva.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados por el autor corresponden a juegos reservados para evaluacion (no vistos en entrenamiento). El pronostico de un juego es la media sobre sus capturas. Un par de juegos del mismo ano y genero primario cuyo recuento de resenas difiere al menos el doble se ordena correctamente cuando el juego con mas resenas obtiene el pronostico mas alto; el azar es del 50%.
+Los resultados de evaluacion proporcionados en la model card son los siguientes. La evaluacion se realizo sobre juegos reservados para test. El pronostico de un juego es la media sobre sus capturas de pantalla. Un par de juegos del mismo ano y genero primario cuyos recuentos de resenas difieren al menos el doble se ordena correctamente cuando el juego con mas resenas tiene el pronostico mas alto; el azar es del 50%.
 
 | Metrica | 2026: 3.315 juegos, todas las capturas | 2013-2025: 2.000 juegos, una captura cada uno |
 |---|---|---|
@@ -57,43 +61,40 @@ Los resultados publicados por el autor corresponden a juegos reservados para eva
 | Pares con diferencia cuatriple, el juego mayor con 10+ resenas | 84,1% | 81,8% |
 | Clase de resenas exacta | 34,1% | 32,3% |
 | Clase de resenas con desviacion maxima de una | 74,1% | 72,5% |
-| Error del porcentaje de resenas positivas (juegos con 10+ resenas) | 11,1 puntos | 11,3 puntos |
+| Error del porcentaje de resenas positivas, juegos con 10+ resenas | 11,1 puntos | 11,3 puntos |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, ya que el adaptador esta especializado en una tarea de prediccion concreta y no en tareas generales de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el autor indica que el adaptador y el modelo base caben en una GPU de 8 GB en bfloat16.
-- GPU recomendadas: no especificadas por el autor; por el requisito de 8 GB en bfloat16, encajan tarjetas de gama media-alta con al menos 8 GB de VRAM (por ejemplo, RTX 3060 Ti, RTX 3070, RTX 4060 Ti, RTX 4070) y, por supuesto, A100, H100 o L40S para despliegues por lotes.
-- Cabe en GPU de consumo: si, segun el dato del autor, en tarjetas con 8 GB o mas en bfloat16.
-- Opciones de despliegue: el autor proporciona `predict.py` sobre PyTorch, Transformers y PEFT con Pillow; no se mencionan vLLM, llama.cpp, Ollama ni TGI. Al ser un adaptador PEFT, requiere cargar el modelo base Qwen/Qwen3.5-2B junto con los pesos LoRA.
-- Latencia y throughput: no disponibles. El script promedia varias capturas por juego, lo que multiplica el coste de inferencia por el numero de imagenes procesadas.
-- Entorno probado: Python 3.12, PyTorch 2.11, Transformers 5.23 y PEFT 0.22.
+- VRAM estimada para inferencia: cabe en una GPU de 8 GB en bfloat16, segun la model card.
+- GPU recomendadas: no se especifican modelos concretos; cualquier GPU con al menos 8 GB de VRAM deberia ser suficiente (por ejemplo, RTX 3060 Ti, RTX 3070, RTX 4060 Ti, RTX 4070, A100, H100).
+- Cabe en GPU de consumo: si, en GPUs consumer con 8 GB o mas de VRAM.
+- Opciones de despliegue: el adaptador se usa con las librerias PyTorch, Transformers y PEFT (probado con Python 3.12, PyTorch 2.11, Transformers 5.23 y PEFT 0.22). No se documentan opciones como vLLM, llama.cpp, Ollama o TGI para este adaptador.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Como referencia, el propio adaptador se apoya en Qwen/Qwen3.5-2B, un modelo multimodal de 2B parametros con licencia Apache-2.0, pero no se han publicado datos que permitan comparar su rendimiento con alternativas de la misma categoria.
-
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| zjgkkn/qwen3.5-2b-steam-reviews-lora | Adaptador LoRA sobre base de 2B | No disponible | Prediccion de resenas de Steam | Apache-2.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen3.5-2B (modelo base) | 2B | No disponible | Multimodal image-text-to-text general | Apache-2.0 | Hugging Face |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (adaptadores LoRA especializados en prediccion de resenas de Steam sobre modelos multimodales). El modelo base Qwen/Qwen3.5-2B podria considerarse una referencia, pero no es un modelo especializado en esta tarea y no se dispone de sus especificaciones completas en la informacion facilitada.
 
 ## Limitaciones y advertencias
 
-- Los recuentos de resenas son una instantanea: los juegos de 2026 llevaban semanas o meses a la venta en el momento de la recogida de datos, por lo que sus cifras no son comparables con las de juegos con anos de historial.
-- El modelo solo ve una captura (o varias promediadas), el ano, los generos y cinco etiquetas; el precio, los trailers, el marketing y el propio juego le son invisibles.
-- Conoce unicamente Steam: su publico, sus etiquetas y sus generos entre 2013 y 2026; no es extrapolable a otras plataformas ni a otros mercados.
-- Una sola captura produce un pronostico ruidoso; el autor recomienda promediar varias y comparar solo juegos del mismo ano y genero primario.
-- El error del porcentaje de resenas positivas es de unos 11 puntos, y la clase exacta de resenas solo se acierta en torno al 32-34% de los casos; el uso debe ser ordinal y de orden de magnitud, no como cifra exacta.
-- Riesgo de sesgo derivado del dataset: la distribucion de generos, etiquetas y visibilidad en Steam de 2013-2026 condiciona las predicciones, y los juegos con menos de 10 resenas reciben `-` en el porcentaje de positivas.
-- El modelo no esta afiliado ni respaldado por Valve; Steam es una marca de Valve Corporation.
-- Licencia Apache-2.0, igual que el modelo base, sin restricciones adicionales conocidas para uso comercial; el dataset de entrenamiento no se distribuye.
-- No se han publicado evaluaciones de sesgo, robustez ante imagenes fuera de distribucion ni comportamiento multilingue; el unico idioma declarado es el ingles.
+- Los recuentos de resenas son una instantanea: los juegos de 2026 llevaban semanas o meses a la venta en el momento de la captura de datos (noviembre de 2026), por lo que las predicciones para juegos recientes pueden estar sesgadas.
+- El modelo solo ve una captura de pantalla, el ano, los generos y cinco etiquetas; no tiene acceso al precio, trailers, marketing ni al propio juego, factores que influyen decisivamente en el exito comercial.
+- Conoce unicamente Steam: su audiencia, etiquetas y generos de 2013-2026. No es extrapolable a otras plataformas ni a otros periodos.
+- Una sola captura produce un pronostico ruidoso; se recomienda promediar varias capturas para reducir la varianza.
+- El modelo juzga por la apariencia y la descripcion, no por la calidad real del juego: muchos juegos buenos reciben pocas resenas, por lo que el pronostico debe interpretarse como "juegos que se parecen a este suelen recibir aproximadamente esta cantidad de resenas".
+- Riesgo de alucinacion: aunque la tarea es de clasificacion y no de generacion libre, el modelo podria producir digitos fuera de rango o respuestas malformadas en casos limite; el script `predict.py` mitiga esto leyendo probabilidades de tokens.
+- Limitacion de idioma: solo se declara soporte de ingles; generos y etiquetas deben usar los nombres en ingles de Steam.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base Qwen/Qwen3.5-2B tiene su propia licencia que debe verificarse; el adaptador hereda la licencia Apache-2.0.
+- No esta afiliado ni respaldado por Valve; Steam es una marca registrada de Valve Corporation.
+- Los datos de entrenamiento no se distribuyen, lo que limita la reproducibilidad completa del ajuste.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zjgkkn/qwen3.5-2b-steam-reviews-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- FronkonGames Steam Games Dataset (MIT), citado como fuente de datos: no disponible el enlace directo en la informacion proporcionada.
+- Codigo de recoleccion, entrenamiento y evaluacion: https://github.com/kvladsrc/gym/tree/main/qwen_review
+- Demo en Hugging Face Spaces (Steam Review Forecaster): https://huggingface.co/spaces/hugging-apps/steam-review-forecaster
+- Juego interactivo Shot Call: https://shotcall.bonfirelit.dev/
+- Dataset FronkonGames Steam Games Dataset (MIT): no se proporciona enlace directo en la informacion disponible.

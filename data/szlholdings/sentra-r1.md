@@ -2,87 +2,97 @@
 
 ## Resumen
 
-Sentra-r1 es un adaptador LoRA (PEFT) publicado por SZLHOLDINGS sobre el modelo base `unsloth/Qwen3.5-0.8B`. Se distribuye como un repositorio de adaptadores, no como un modelo completo: los pesos del modelo base no se incluyen y deben descargarse por separado. El entrenamiento se realizó con SFT (supervised fine-tuning) usando el stack Unsloth + TRL + Transformers, según las etiquetas del repositorio.
+Sentra-r1 es un adaptador LoRA de tipo PEFT desarrollado por SZL Holdings (dentro de su línea "a11oy estate") sobre el modelo base unsloth/Qwen3.5-0.8B. Se presenta como una "vertical de gobernanza y politica" orientada a integridad de kernel de denegacion, autoridad y honestidad en la revision: el modelo esta disenado para que su confianza nunca anule un kernel de denegacion por defecto y para que las decisiones gobernadas lleven estados de verdad explicitos. No es un modelo de proposito general, sino un ajuste fino muy acotado (120 pasos, 51 filas de datos) pensado para tareas de politica y cumplimiento dentro del ecosistema del autor.
 
-El modelo hereda la arquitectura y el tamaño del Qwen3.5-0.8B (aproximadamente 0,8 mil millones de parámetros), lo que lo sitúa en la gama de modelos pequeños orientados a inferencia en hardware modesto. La model card no documenta qué problema concreto resuelve el ajuste, qué datos se usaron ni qué capacidades se pretenden mejorar, por lo que la información disponible es mínima.
+El adaptador emplea el patron QLoRA de Unsloth con rango r=8 y alpha=16, y se distribuye como pesos PEFT en safetensors sobre el modelo base Qwen3.5-0.8B (aproximadamente 0,8 mil millones de parametros). El repositorio tiene un tamano practicamente nulo (0,0 GB), coherente con un adaptador LoRA de baja dimension. La licencia declarada es Apache 2.0 y el pipeline es text-generation.
 
-Su relevancia es limitada a efectos prácticos: se trata de un adaptador con cero descargas y cero likes en el momento de la consulta, sin licencia declarada y con una model card que es la plantilla por defecto de Hugging Face sin rellenar. Cualquier evaluación seria requiere descargar el adaptador, fusionarlo con el base y realizar pruebas propias.
+Su relevancia es limitada fuera del contexto del autor: se trata de un ajuste de doctrina sobre un modelo pequeno, con datos de entrenamiento escasos y sin evaluaciones de rendimiento publicadas mas alla de la perdida de entrenamiento. Resulta interesante como ejemplo de integracion de politicas "fail-closed" en un modelo de lenguaje, pero no como modelo de uso general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada del base Qwen3.5-0.8B); el artefacto publicado es un adaptador LoRA sobre PEFT |
-| Parametros totales | No disponible (el base es de ~0,8 mil millones; el número exacto del adaptador no se documenta) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (base Qwen3.5-0.8B); r=8, alpha=16 |
+| Parametros totales | Adaptador LoRA de baja dimension; modelo base de ~0,8B (parametros del adaptador no disponibles) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (depende del modelo base Qwen3.5-0.8B) |
-| Tipos de cuantizacion | No disponible (el adaptador se publica en safetensors; la cuantización aplicable dependería del base) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen3.5-0.8B) |
+| Tipos de cuantizacion | No disponible (formato PEFT en safetensors; el modelo base admite cuantizacion, no especificada) |
 | Idiomas soportados | No disponible |
-| Licencia | No disponible |
+| Licencia | Apache 2.0 |
 | Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de bajo rango entrenado mediante SFT con la librería TRL y el framework Unsloth, según las etiquetas del repositorio (`lora`, `sft`, `trl`, `unsloth`, `peft`). La arquitectura subyacente es la del modelo base `unsloth/Qwen3.5-0.8B`, un transformer decoder-only de la familia Qwen3.5 en su variante de 0,8 mil millones de parámetros.
+El adaptador se construye sobre unsloth/Qwen3.5-0.8B, un transformer decoder-only de aproximadamente 0,8 mil millones de parametros. El ajuste emplea el patron QLoRA de Unsloth con rango r=8 y alpha=16, entrenado durante 120 pasos sobre el dataset SZLHOLDINGS/szl-1-doctrine-sft (revision 091bf9a5), que contiene 51 filas. La perdida de entrenamiento registrada es de 1,6853. El entrenamiento se documento con un recibo (training_receipt.json) que verifica el estado TRAINED y MEASURED.
 
-No se documenta el número de tokens de entrenamiento, la composición del dataset, si hubo etapas de RLHF/DPO, hiperparámetros de entrenamiento ni innovaciones técnicas específicas. La versión de PEFT declarada es 0.22.0. La model card es la plantilla estándar de Hugging Face con todos los campos marcados como "[More Information Needed]", por lo que no hay información verificable sobre el procedimiento de ajuste más allá de las etiquetas.
+La innovacion declarada no es arquitectonica sino de doctrina: el modelo opera bajo un principio "fail-closed", donde las decisiones gobernadas llevan estados de verdad explicitos y los efectos quedan en espera (HOLD) hasta que se completa la vinculacion humana. No se documentan tecnicas como decodificacion especulativa, atencion lineal ni RLHF/DPO; el ajuste es un SFT supervisado de muy pocos pasos.
 
 ## Capacidades
 
-- Generación de texto y conversación: el pipeline declarado es `text-generation` y la etiqueta `conversational` sugiere uso en diálogo multi-turno, aunque no se detalla el formato de prompt ni la plantilla de chat.
-- Herencia de capacidades del base: al ser un adaptador sobre Qwen3.5-0.8B, las capacidades reales (razonamiento, código, matemáticas, multilingüismo) dependen del modelo base, no documentadas en este repositorio.
-- Tool calling / function calling: no disponible en la información proporcionada.
+- Generacion de texto conversacional (pipeline text-generation).
+- Razonamiento sobre politicas de gobernanza y cumplimiento dentro de la doctrina SZL.
+- Aplicacion de un kernel de denegacion por defecto (deny-by-default) con estados de verdad explicitos.
+- Gestion de decisiones gobernadas con efectos en estado HOLD hasta vinculacion humana.
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (el campo de idiomas está vacío).
-- Capacidades especiales (thinking mode, visión, audio): no disponible.
+- Capacidades multilingues: no disponibles (idiomas no declarados).
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Prototipado rápido en local: al ser un adaptador sobre un modelo de ~0,8B, se puede fusionar y ejecutar en una GPU de consumo para validar pipelines de generación de texto antes de escalar a modelos mayores.
-- Experimentación con fine-tuning: sirve como ejemplo de flujo Unsloth + TRL + PEFT para equipos que quieran replicar el proceso de SFT sobre un modelo pequeño.
-- Evaluación comparativa de adaptadores: útil para medir el impacto de un ajuste SFT concreto frente al base sin ajustar en tareas de conversación.
-- Despliegue en entornos con recursos limitados: un modelo de esta escala puede ejecutarse en CPU o GPU modesta, adecuado para demos internas o pruebas de concepto.
-- Investigación sobre alineación y estilo: si el SFT se orientó a un estilo de respuesta concreto, puede usarse para estudiar cambios de comportamiento respecto al base (requiere validación empírica).
-- Base para ajustes posteriores: el adaptador puede servir como punto de partida para un segundo ciclo de fine-tuning con datos propios del dominio.
+- Revision de politicas de acceso: el modelo puede evaluar solicitudes contra un conjunto de reglas de denegacion por defecto y devolver un estado de verdad explicito, adecuado por su doctrina fail-closed.
+- Clasificacion de decisiones gobernadas: util para etiquetar acciones como permitidas, denegadas o en HOLD antes de la aprobacion humana, gracias a su enfoque en estados explicitos.
+- Asistencia en flujos de cumplimiento normativo: puede redactar justificaciones de denegacion o retencion de efectos dentro de un pipeline de gobernanza, aunque con supervision humana obligatoria.
+- Prototipado de agentes con kernel de seguridad: sirve como capa de politica en un sistema mayor donde la confianza del modelo nunca debe anular una regla dura.
+- Documentacion de auditoria: puede generar resumenes de decisiones con trazabilidad de estados, apoyandose en su entrenamiento sobre doctrina SFT.
+- Entorno de investigacion sobre alineamiento y politicas: util como caso de estudio de un ajuste LoRA de bajo coste sobre un modelo de 0,8B para imponer restricciones de comportamiento.
+- Demo educativa de "fail-closed" en LLM: apropiado para mostrar como un modelo pequeno puede integrarse en un sistema de control con efectos diferidos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica registrada es la perdida de entrenamiento.
+
+| Metrica | Valor medido |
+|---|---|
+| Run | sentra-r1-20261125T032025Z |
+| Perdida de entrenamiento | 1,6854 |
+| Filas de dataset | 51 |
+| Pasos | 120 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma específica para el adaptador; para el base de ~0,8B, en FP16 se estiman del orden de 1,6-2 GB de pesos, y en cuantizaciones de 4 bits por debajo de 1 GB, aunque estas cifras son estimaciones generales para modelos de ese tamaño y no datos publicados por el autor.
-- GPU recomendadas: no disponible. Por escala, el base cabría en GPUs de consumo como RTX 3060, RTX 4060 o superiores, pero no hay validación publicada.
-- ¿Cabe en GPU de consumo? Probablemente sí, dado el tamaño del base, pero no confirmado por el autor.
-- Opciones de despliegue: el adaptador requiere PEFT + Transformers para cargarse; para producción habría que fusionarlo con el base y desplegarlo con vLLM, TGI, llama.cpp u Ollama, aunque no hay guías ni configuraciones publicadas.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: el modelo base de ~0,8B ocupa aproximadamente 1,6 GB en fp16; el adaptador LoRA anade unos pocos MB. En cuantizacion de 4 bits cabria en torno a 0,5-0,8 GB, aunque no se especifican cuantizaciones oficiales.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; tambien A100/H100 para despliegues por lotes.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU con 4 GB o mas de VRAM.
+- Opciones de despliegue: vLLM, llama.cpp, Ollama o TGI tras fusionar el adaptador con el modelo base; el formato PEFT requiere cargar el adaptador junto al base (por ejemplo con PEFT o Unsloth).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| SZLHOLDINGS/sentra-r1 | ~0,8B (base) | No disponible | No disponible | Adaptador LoRA (safetensors) | Cero descargas, model card sin rellenar |
-| unsloth/Qwen3.5-0.8B | ~0,8B | No disponible en esta ficha | Según el repositorio de Unsloth | Safetensors | Modelo base del adaptador |
-| Qwen3.5 (familia) | Varias escalas | No disponible en esta ficha | Según el repositorio oficial de Qwen | Safetensors, GGUF (según distribución) | Familia de referencia del base |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Sentra-r1 (adaptador) | ~0,8B (base) | No disponible | Apache 2.0 | Hugging Face |
+| Qwen3.5-0.8B (base) | ~0,8B | No disponible | No disponible | Hugging Face |
+| Adaptadores LoRA de dominio publico | Variable | Variable | Variable | Hugging Face |
 
-No se dispone de datos de rendimiento comparativos para Sentra-r1, por lo que la comparativa se limita a parámetros de disponibilidad y formato.
+No se dispone de datos de rendimiento comparables para establecer una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Model card vacía: todos los campos de la plantilla están sin rellenar, incluidos los de sesgos, riesgos, datos de entrenamiento y evaluación.
-- Sin licencia declarada: no se puede asumir uso comercial permitido; la ausencia de licencia es un bloqueo legal para producción.
-- Cero tracción: 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso o validación por parte de la comunidad.
-- Riesgo de alucinación: inherente a modelos de ~0,8B, agravado por la falta de evaluación publicada.
-- Idiomas no documentados: no se puede confirmar el soporte de castellano ni de otros idiomas.
-- Dependencia del base: el comportamiento final depende de `unsloth/Qwen3.5-0.8B`, cuyas condiciones de uso y limitaciones deben consultarse por separado.
-- Sin datos de entrenamiento: imposible auditar qué datos se usaron, con el consiguiente riesgo de sesgos desconocidos.
-- Formato adaptador: requiere pasos adicionales de carga (PEFT) o fusión antes del despliegue, lo que añade complejidad operativa.
+- Entrenado con solo 51 filas y 120 pasos: riesgo alto de sobreajuste y de generalizacion pobre fuera de la doctrina SZL.
+- Sin benchmarks publicados: no hay evidencia de rendimiento en tareas estandar (MMLU, HumanEval, GSM8K).
+- Idiomas no declarados: no se garantiza soporte multilingue ni calidad en castellano.
+- Riesgo de alucinacion inherente a un modelo base de 0,8B, agravado por el ajuste escaso.
+- Sesgos conocidos: no documentados, pero heredados del modelo base y del dataset de doctrina del autor.
+- Licencia Apache 2.0 permite uso comercial, pero la doctrina "fail-closed" y los estados de verdad deben implementarse en el sistema anfitrion; el modelo por si solo no garantiza cumplimiento.
+- No apto como modelo de proposito general: su rol es una vertical de gobernanza y politica.
+- Requiere cargar el adaptador junto al modelo base; no es un modelo autonomo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/SZLHOLDINGS/sentra-r1
+- Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/sentra-r1
 - Modelo base: https://huggingface.co/unsloth/Qwen3.5-0.8B
-- PEFT (librería): https://github.com/huggingface/peft
-- TRL (librería): https://github.com/huggingface/trl
-- Unsloth: https://github.com/unslothai/unsloth
-- Paper de referencia citado en las etiquetas (Lacoste et al., 2019, impacto ambiental): https://arxiv.org/abs/1910.09700
+- Organizacion: https://huggingface.co/SZLHOLDINGS
+- GitHub del autor: https://github.com/szl-holdings
+- Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/sentra-r1/blob/3e306eeebbc98570fa5fefd56fe1bc57aa251016/training_receipt.json
+- Evaluacion smoke: https://huggingface.co/SZLHOLDINGS/sentra-r1/blob/3e306eeebbc98570fa5fefd56fe1bc57aa251016/smoke_eval.json

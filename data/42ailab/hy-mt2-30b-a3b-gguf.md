@@ -2,88 +2,94 @@
 
 ## Resumen
 
-Hy-MT2-30B-A3B es un modelo de traducción multilingüe desarrollado por Tencent Hunyuan, publicado bajo licencia Apache-2.0. Se trata del mayor tamaño de la familia Hy-MT2 y emplea una arquitectura de mezcla de expertos (MoE) con aproximadamente 30.000 millones de parámetros totales y unos 3.000 millones activos por paso de inferencia, lo que permite un equilibrio entre calidad y coste computacional. El modelo traduce entre 33 idiomas y sigue instrucciones de traducción, lo que lo sitúa como una herramienta especializada para pipelines de localización y traducción automática.
+Hy-MT2-30B-A3B es un modelo de traducción multilingüe desarrollado por Tencent Hunyuan, publicado bajo licencia Apache-2.0. Pertenece a la familia Hy-MT2 y es la variante de mayor tamaño, con una arquitectura de mezcla de expertos (MoE) de aproximadamente 30.000 millones de parámetros totales y unos 3.000 millones activos por paso de inferencia. Su propósito es la traducción entre 33 idiomas siguiendo instrucciones de traducción, lo que lo sitúa como una alternativa especializada frente a modelos generalistas.
 
-El repositorio analizado, `42ailab/Hy-MT2-30B-A3B-GGUF`, no es un modelo nuevo ni una conversión propia: es una copia byte a byte del archivo GGUF Q4_K_M generado por el equipo AngelSlim de Tencent y publicado originalmente en `AngelSlim/Hy-MT2-30B-A3B-GGUF`. La motivación del backup es preservar la disponibilidad de los pesos ante posibles renombrados, borrados o reemplazos del repositorio original. Los nombres de archivo, tamaños y digests sha256 coinciden con el original.
+El repositorio que nos ocupa, 42ailab/Hy-MT2-30B-A3B-GGUF, no es el modelo original, sino una redistribución en formato GGUF preparada por el laboratorio 42ailab para su motor de inferencia local 42model. Los pesos y la licencia son idénticos byte a byte a los del repositorio original de conversión de Tencent (AngelSlim/Hy-MT2-30B-A3B-GGUF). La única cuantización publicada en este repositorio es Q4_K_M, con un peso de 16,98 GiB.
 
-La relevancia de esta ficha radica en que permite ejecutar localmente un modelo de traducción de 30B-A3B en formato GGUF cuantizado a Q4_K_M (16,98 GiB), con licencia permisiva para uso comercial y compatible con motores de inferencia locales como el que promueve el propio autor (42model). Para desarrolladores que necesitan traducción multilingüe privada y sin dependencia de la nube, es una opción concreta, aunque con información pública limitada sobre benchmarks y composición del entrenamiento.
+La relevancia actual del modelo radica en su enfoque especializado en traducción con una arquitectura MoE eficiente: al activar solo unos 3.000 millones de parámetros por token, ofrece un coste de inferencia contenido para su tamaño total, lo que facilita el despliegue local en cuantización Q4_K_M. Está pensado para integrarse en flujos de trabajo de traducción asistida y pipelines multilingües.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), transformer (detalles no disponibles) |
-| Parametros totales | 30.064.725.888 |
-| Parametros activos | Aproximadamente 3B por paso de inferencia (30B-A3B) |
+| Arquitectura | Mezcla de expertos (MoE), transformer (detalle de capas no disponible) |
+| Parametros totales | 30.064.725.888 (~30B) |
+| Parametros activos | ~3B por paso de inferencia |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (incluido en este repo); Q8_0 disponible en el repo original AngelSlim |
+| Tipos de cuantizacion | Q4_K_M (unica publicada en este repositorio) |
 | Idiomas soportados | 33 idiomas (lista concreta no disponible) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (Q4_K_M); pesos originales del modelo base presumiblemente en safetensors (no confirmado en la informacion disponible) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura de mezcla de expertos (MoE) con 30.064.725.888 parámetros totales y aproximadamente 3.000 millones activos por inferencia. Esta configuración permite que, pese al tamaño total, el coste computacional por token se acerque al de un modelo denso de 3B. No se dispone de información detallada sobre el número de expertos, la estrategia de enrutamiento, la longitud de contexto nativa ni la composición exacta del dataset de entrenamiento en la información proporcionada.
+El modelo emplea una arquitectura de mezcla de expertos (MoE) con aproximadamente 30.000 millones de parámetros totales y alrededor de 3.000 millones activos por paso de inferencia. Esta configuración permite mantener una capacidad de representación propia de un modelo de 30B mientras el coste computacional por token se aproxima al de un modelo de 3B. No se dispone en la informacion proporcionada de detalles sobre el número de capas, el número de expertos, la dimensión de los embeddings ni el mecanismo de enrutamiento.
 
-La model card cita el informe técnico `HY-MT1.5 Technical Report` (arXiv:2512.24092) de Mao Zheng, Zheng Li, Tao Chen, Mingyang Song y Di Wang (2025), que es la referencia para capacidades y evaluaciones. No se especifica en la información disponible si hubo RLHF, DPO u otras etapas de alineación, ni innovaciones técnicas concretas como decodificación especulativa o atención lineal. El proceso de conversión a GGUF fue realizado por el equipo AngelSlim de Tencent, e incluye un archivo con matriz de importancia (imatrix) según las etiquetas del repositorio.
+Tampoco se dispone de datos sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. La model card cita el informe técnico HY-MT1.5 (arXiv:2512.24092), que presumiblemente contiene estos detalles, pero su contenido no está incluido en la información disponible. La conversión a GGUF fue realizada por el equipo AngelSlim de Tencent.
 
 ## Capacidades
 
 - Traducción multilingüe entre 33 idiomas.
-- Seguimiento de instrucciones de traducción (por ejemplo, tono, estilo o restricciones de formato).
-- Generación de texto conversacional, según la etiqueta `conversational` del repositorio.
-- Compatibilidad con endpoints (`endpoints_compatible`), lo que sugiere integración con APIs de inferencia.
-- Capacidades multilingües limitadas a los 33 idiomas declarados; el resto no está soportado de forma garantizada.
-- No se dispone de información sobre tool calling, function calling, razonamiento multi-paso, visión, audio ni modo de pensamiento (thinking mode).
+- Seguimiento de instrucciones de traducción (control de estilo, tono o restricciones indicadas en el prompt).
+- Generación de texto conversacional (etiqueta "conversational" en el repositorio).
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible"), lo que sugiere integración con APIs compatibles con OpenAI.
+- Uso de matriz de importancia (imatrix) en la cuantización, lo que mejora la calidad del GGUF resultante.
+- Soporte de tool calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Localización de documentación técnica: el modelo puede traducir manuales y guías entre los 33 idiomas soportados siguiendo instrucciones de terminología y estilo, adecuado por su especialización en traducción y su licencia Apache-2.0 para uso comercial.
-- Traducción de interfaces de producto: integrado en pipelines de CI/CD para generar cadenas de texto localizadas en múltiples idiomas, con la ventaja de ejecutarse localmente y evitar el envío de contenido propietario a servicios en la nube.
-- Atención al cliente multilingüe: traducción de conversaciones multi-turno en centros de soporte, aunque la longitud de contexto no está documentada y debe validarse empíricamente antes de producción.
-- Subtitulado y transcripción: combinado con motores de reconocimiento de voz (el propio autor ofrece transcripción en 42model), el modelo puede traducir transcripciones a otros idiomas en un flujo local y privado.
-- Investigación en traducción automática: al ser un MoE de 30B-A3B con pesos abiertos y licencia permisiva, sirve como base para experimentos de ajuste fino y evaluación de técnicas de cuantización.
-- Despliegue en entornos con requisitos de privacidad: organizaciones que no pueden usar APIs externas pueden ejecutar el GGUF Q4_K_M en hardware propio, manteniendo los datos dentro de su infraestructura.
-- Traducción por lotes de corpus: procesamiento offline de grandes volúmenes de texto con un motor GGUF como llama.cpp u Ollama, aprovechando el bajo número de parámetros activos para reducir coste por token.
+- Traducción de documentación técnica: el modelo puede traducir manuales y referencias de API entre los 33 idiomas soportados siguiendo instrucciones de terminología, lo que resulta adecuado por su especialización en traducción y su capacidad de seguir restricciones de estilo.
+- Localización de productos de software: integrado en pipelines de CI/CD, puede traducir cadenas de interfaz y textos de ayuda de forma automatizada, con la ventaja de ejecutarse localmente en cuantización Q4_K_M (16,98 GiB) sin depender de servicios en la nube.
+- Traducción de correspondencia y correo electrónico: su etiqueta conversacional y su capacidad de seguir instrucciones permiten adaptar el registro (formal o informal) según el destinatario.
+- Subtitulado y transcripción multilingüe: combinado con herramientas de reconocimiento de voz en un flujo local (como el que ofrece el motor 42model), puede traducir transcripciones entre idiomas manteniendo coherencia terminológica.
+- Atención al cliente multilingüe: puede gestionar respuestas en el idioma del usuario dentro de un sistema de soporte, con la ventaja de que los datos no salen del entorno local, lo que ayuda al cumplimiento de privacidad.
+- Investigación en traducción automática: al ser un MoE especializado con licencia Apache-2.0, sirve como base para experimentación académica y comparación de arquitecturas MoE en tareas de traducción.
+- Traducción de contenido editorial y marketing: la capacidad de seguir instrucciones de estilo permite mantener la voz de marca en distintos idiomas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al informe técnico arXiv:2512.24092 y al repositorio upstream `tencent/Hy-MT2-30B-A3B` para evaluaciones, pero no se incluyen cifras en los datos proporcionados.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni métricas específicas de traducción (BLEU, COMET, chrF) para este modelo. El informe técnico citado (arXiv:2512.24092) podría contenerlos, pero su contenido no forma parte de la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en Q4_K_M: el archivo pesa 16,98 GiB, por lo que se recomienda al menos 20-24 GB de VRAM para cargar los pesos completos en GPU, dejando margen para el contexto y los estados de atención.
-- GPU recomendadas: A100 (40/80 GB), H100, RTX 4090 (24 GB, al límite para Q4_K_M con contexto moderado). En GPUs con menos de 24 GB puede ser necesario descargar capas a CPU.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) con Q4_K_M y contexto limitado; en GPUs de 16 GB probablemente requiera offloading parcial a RAM.
-- Opciones de despliegue: llama.cpp, Ollama, motores compatibles con GGUF y el motor 42model del propio autor (`42model download hy-mt2:30b-a3b-q4_k_m`). No se confirma soporte de vLLM o TGI para este formato.
-- Latencia y throughput: no disponibles. Al tener unos 3B parámetros activos, se espera un throughput superior al de un modelo denso de 30B, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: el archivo Q4_K_M ocupa 16,98 GiB; se recomienda al menos 20-24 GB de VRAM para cargar el modelo completo con margen para el contexto y los buffers de inferencia.
+- GPU recomendadas: A100 (40/80 GB), H100, RTX 4090 (24 GB), RTX 3090 (24 GB). Las GPU con 24 GB pueden ejecutar la cuantización Q4_K_M con contexto moderado.
+- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090 y modelos con 24 GB o más. En GPU con 16 GB no cabe la cuantización Q4_K_M completa.
+- Opciones de despliegue: llama.cpp, Ollama, y motores compatibles con GGUF. El repositorio está empaquetado para el motor 42model (comando `42model download hy-mt2:30b-a3b-q4_k_m`). La etiqueta "endpoints_compatible" sugiere compatibilidad con servidores de API estilo OpenAI.
+- Latencia y throughput estimados: no disponible en la información proporcionada. Al activar solo ~3B parámetros por token, el coste computacional por token es inferior al de un modelo denso de 30B, pero no se han publicado cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Hy-MT2-30B-A3B (este) | 30B totales / ~3B activos | no disponible | Apache-2.0 | GGUF (Q4_K_M, Q8_0) | Traducción entre 33 idiomas, MoE |
-| tencent/Hy-MT2-30B-A3B (upstream) | 30B totales / ~3B activos | no disponible | Apache-2.0 | safetensors (presumible) | Modelo original sin cuantizar |
-| AngelSlim/Hy-MT2-30B-A3B-GGUF | 30B totales / ~3B activos | no disponible | Apache-2.0 | GGUF (Q4_K_M, Q8_0) | Conversión original del equipo AngelSlim |
-| Otros modelos de traducción de 30B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
+| Hy-MT2-30B-A3B (este) | ~30B totales, ~3B activos (MoE) | no disponible | Apache-2.0 | GGUF Q4_K_M en HF y ModelScope | Especializado en traducción, 33 idiomas |
+| Hy-MT2 (otras tallas de la familia) | no disponible | no disponible | Apache-2.0 (presumible) | no disponible | La model card menciona que 30B-A3B es la talla mayor de la familia |
+| Modelos de traducción especializados de código abierto (p. ej. NLLB, M2M-100) | no disponible | no disponible | varía | varía | No se dispone de datos comparativos en la información proporcionada |
+
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos alternativos en la información proporcionada, por lo que la comparación cuantitativa no es posible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible; como modelo entrenado con datos web, es probable que herede sesgos de esos corpus, pero no hay evidencia concreta.
-- Riesgo de alucinación: no evaluado en la información disponible; en tareas de traducción el riesgo principal es la alteración de contenido, especialmente con instrucciones ambiguas.
-- Limitaciones de contexto o idioma: solo se declaran 33 idiomas; el resto no está garantizado. La longitud de contexto no está documentada, lo que impide planificar conversaciones o documentos largos sin validación previa.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, modificación y redistribución con atribución y aviso de cambios; no hay restricciones adicionales conocidas.
-- Caveat de producción: este repositorio es un backup byte a byte de un archivo de terceros (AngelSlim); no incluye el archivo Q8_0 ni el PDF del informe técnico. Para capacidades y evaluaciones debe consultarse el repositorio upstream `tencent/Hy-MT2-30B-A3B`.
-- Verificación de integridad: el sha256 del GGUF es `bb44b11bb0f7cd3d1321645b41e911cd3de2e473731227fc6bf37aa18b543f88`; conviene comprobarlo tras la descarga.
-- Madurez del ecosistema: con 53 descargas y 0 likes en el momento de la ficha, la adopción es baja; no hay evidencia comunitaria de robustez en producción.
+- Este repositorio es una redistribución: los pesos y la licencia son idénticos a los del repositorio original de Tencent (AngelSlim/Hy-MT2-30B-A3B-GGUF); las capacidades del modelo corresponden a los autores originales.
+- Solo se publica una cuantización (Q4_K_M); no hay variantes de mayor o menor precisión en este repositorio, lo que limita el ajuste fino entre calidad y tamaño.
+- No se dispone de información sobre la longitud de contexto, lo que impide planificar su uso en documentos largos sin verificación previa.
+- No se dispone de la lista concreta de los 33 idiomas soportados ni de su cobertura relativa; la calidad puede variar entre pares de idiomas.
+- Riesgo de alucinación y de errores de traducción inherente a los modelos generativos; en dominios técnicos o legales se recomienda revisión humana.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, modificación y redistribución con atribución y conservación del aviso de licencia; no se identifican restricciones adicionales en la información disponible.
+- El repositorio fija los archivos a digests sha256 concretos, de modo que no cambiarán aunque el repositorio original se renombre o elimine; conviene verificar los digests contra el repositorio original.
+- Para producción, verificar el rendimiento real en la tarea concreta antes de desplegar, dado que no hay benchmarks publicados en la información disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/42ailab/Hy-MT2-30B-A3B-GGUF
 - Repositorio original de la conversión GGUF: https://huggingface.co/AngelSlim/Hy-MT2-30B-A3B-GGUF
-- Modelo upstream: https://huggingface.co/tencent/Hy-MT2-30B-A3B
-- ModelScope (backup): https://modelscope.cn/models/42ailab/Hy-MT2-30B-A3B-GGUF
-- ModelScope (original): https://www.modelscope.cn/models/AngelSlim/Hy-MT2-30B-A3B-GGUF
-- Informe técnico: https://arxiv.org/abs/2512.24092
-- Sitio del autor: https://42ailab.com
-- Motor de inferencia 42model: https://42model.com
+- Repositorio original en ModelScope: https://www.modelscope.cn/models/AngelSlim/Hy-MT2-30B-A3B-GGUF
+- Repositorio en ModelScope (42ailab): https://modelscope.cn/models/42ailab/Hy-MT2-30B-A3B-GGUF
+- Modelo base: https://huggingface.co/tencent/Hy-MT2-30B-A3B
+- Informe técnico (arXiv): https://arxiv.org/abs/2512.24092
+- Sitio de 42ailab: https://42ailab.com
+- Motor 42model: https://42model.com
+- Contacto: contact@42ailab.com

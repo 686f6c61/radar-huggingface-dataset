@@ -2,96 +2,106 @@
 
 ## Resumen
 
-El modelo `nightmedia/Qwen3.5-9B-SnowWhite-WeMM-Ecom-OneJev1.6-oQ6e-mtp` es un modelo multimodal de tipo image-text-to-text publicado en Hugging Face por el usuario `nightmedia`. Se trata de un merge complejo construido a partir de varios modelos base: `nightmedia/Qwen3.5-9B-Brainwaves`, `apple/LensVLM-9B`, `nightmedia/Qwen3.5-9B-SnowWhite` y `tencent/WeMM-Ecom-9B`. El resultado combina capacidades de razonamiento de la familia Qwen3.5 con componentes de vision-lenguaje heredados de LensVLM y WeMM-Ecom, ademas de tecnicas de multi-token prediction y decodificacion especulativa.
+Qwen3.5-9B-SnowWhite-WeMM-Ecom-OneJev1.6-oQ6e-mtp es un modelo multimodal de tipo image-text-to-text publicado por nightmedia, un laboratorio independiente con sede en Montana (EE. UU.) que opera con hardware muy limitado (un MacBook Pro de 128 GB y tarjetas de memoria). El modelo es el resultado de una fusión (merge) de cinco modelos base: nightmedia/Qwen3.5-9B-Brainwaves, apple/LensVLM-9B, nightmedia/Qwen3.5-9B-SnowWhite, tencent/WeMM-Ecom-9B y OmniJev/OneJev1.6-9B. La nomenclatura del repositorio indica que se trata de una variante cuantizada en 6 bits (oQ6e) con multi-token prediction (mtp) y decodificación especulativa.
 
-El modelo esta orientado a casos de uso muy amplios: generacion de texto conversacional, razonamiento con cadena de pensamiento larga (long-CoT), matematicas, STEM, escritura creativa y ficcion, roleplay, codigo y procesamiento de imagenes. Incorpora tecnicas de distillation (con etiquetas que referencian Claude 4.6 y Claude distillation), ajuste fino supervisado (SFT) y adaptadores LoRA, realizados presumiblemente con Unsloth segun las etiquetas. El contexto anunciado alcanza 256k y 1M tokens segun los tags, aunque no se dispone de confirmacion en la informacion proporcionada.
+El modelo parte de la familia Qwen3.5 (arquitectura transformer densa, 9.653.104.368 parámetros totales según los safetensors) y le incorpora capacidades de visión mediante la fusión con LensVLM y WeMM-Ecom, además de un adaptador de destilación de estilo Claude (etiquetas claude-distillation, claude4.6) y rasgos de escritura creativa y roleplay. La model card menciona ventanas de contexto de 256k y 1M de tokens, aunque no se aportan detalles técnicos que permitan verificarlas.
 
-El modelo esta publicado bajo licencia Apache 2.0, pero el acceso es restringido (gated): es necesario aceptar condiciones en Hugging Face para descargarlo. El repositorio no registra descargas ni likes en el momento de la ficha, lo que sugiere una publicacion muy reciente o de caracter experimental. La combinacion de razonamiento, vision, escritura creativa y contexto largo lo convierte en un candidato interesante para prototipos de agentes multimodales, aunque su naturaleza de merge experimental exige cautela en produccion.
+Su relevancia es doble: por un lado, ejemplifica el fenómeno de los merges comunitarios que combinan modelos especializados para obtener capacidades híbridas (visión + razonamiento + escritura); por otro, documenta con detalle el impacto de distintas cuantizaciones (bf16, q8-hi, mxfp8, q6-hi, oQ6e, oQ4e) sobre perplejidad, memoria pico y throughput, lo que resulta útil para planificar despliegues en hardware modesto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), derivado de Qwen3.5 con merge de componentes de LensVLM y WeMM-Ecom; soporte de multi-token prediction y decodificacion especulativa |
-| Parametros totales | 9B (segun el nombre del modelo; no confirmado en la informacion disponible) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 256k y 1M tokens anunciados en los tags (no confirmado en la informacion disponible) |
-| Tipos de cuantizacion | bf16 en la variante base; el sufijo "oQ6e" del nombre sugiere una cuantizacion GGUF de tipo Q6, aunque no se detalla en la informacion disponible |
-| Idiomas soportados | en, zh, ja, es |
-| Licencia | Apache 2.0 (acceso restringido, requiere aceptar condiciones) |
-| Formato de pesos | safetensors (transformers); posible GGUF por el sufijo del nombre (no confirmado) |
+| Arquitectura | Transformer denso (familia Qwen3.5), multimodal image-text-to-text; merge de 5 modelos |
+| Parametros totales | 9.653.104.368 (9,65 mil millones) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 256k y 1M tokens segun los tags de la model card; no verificado tecnicamente |
+| Tipos de cuantizacion | bf16, q8-hi, mxfp8, qx86-hi, q6-hi, oQ8e-mtp, oQ6e-mtp, oQ4e-mtp |
+| Idiomas soportados | Ingles (en), chino (zh), japones (ja), espanol (es) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers); tamano del repo 8,7 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer multimodal de la familia Qwen3.5, enriquecido mediante mergekit con componentes de modelos especializados: `apple/LensVLM-9B` (vision-lenguaje) y `tencent/WeMM-Ecom-9B` (orientado a e-commerce). El modelo incorpora tecnicas de multi-token prediction (MTP) y decodificacion especulativa, que permiten predecir varios tokens por paso y acelerar la generacion. La etiqueta `qwen3_6` y `Qwen3.6` sugiere que parte de los pesos o del entrenamiento proviene de una iteracion posterior de la familia Qwen.
+El modelo es un merge realizado con mergekit (segun los tags) que combina cinco checkpoints: dos variantes de Qwen3.5-9B de nightmedia (Brainwaves y SnowWhite), el modelo de vision apple/LensVLM-9B, el modelo de comercio electronico tencent/WeMM-Ecom-9B y el adaptador OmniJev/OneJev1.6-9B. La fusion busca agregar capacidades de visión (LensVLM, WeMM-Ecom) y de razonamiento/escritura (SnowWhite, OneJev) sobre la base Qwen3.5. Los tags indican que se aplicaron tecnicas de SFT y LoRA, ademas de destilacion de estilo Claude (claude-distillation, claude4.6). No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
-El entrenamiento combina SFT, adaptadores LoRA (presumiblemente con Unsloth) y distillation, con referencias explicitas a Claude 4.6 en los tags (`claude4.6`, `claude-distillation`), lo que indica que parte de los datos de ajuste provienen de trazas generadas por ese modelo. El modelo base `nightmedia/Qwen3.5-9B-SnowWhite` y `nightmedia/Qwen3.5-9B-Brainwaves` aportan las capacidades de razonamiento y escritura creativa. No se dispone de informacion sobre el numero exacto de tokens de entrenamiento, la composicion del dataset ni detalles del pipeline de RLHF/DPO.
+La innovacion tecnica mas documentada es la incorporacion de multi-token prediction (mtp) y decodificacion especulativa, reflejada en el sufijo del nombre y en las metricas de throughput de la model card. Tambien se menciona compatibilidad con MLX (Apple Silicon) y con endpoints compatibles, lo que encaja con el hardware del laboratorio. No hay informacion sobre atencion lineal, SSM ni otras variantes arquitectonicas; se asume transformer estandar de Qwen3.5.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con contexto largo.
-- Razonamiento explicito con cadena de pensamiento (chain-of-thought) y variante long-CoT.
-- Resolucion de problemas matematicos y de ambito STEM.
-- Generacion de codigo y asistencia en tareas de programacion.
-- Procesamiento de imagenes y texto combinados (pipeline image-text-to-text).
-- Escritura creativa: ficcion, generacion de tramas, subtramas, continuacion de escenas, narrativa de genero y prosa descriptiva.
-- Roleplay y conversacion inmersiva.
-- Soporte multilingue en ingles, chino, japones y espanol.
-- Capacidades de razonamiento multi-paso orientadas a agentes (segun los tags de razonamiento y uso general).
+- Generacion de texto conversacional e instruccional en ingles, chino, japones y espanol.
+- Razonamiento con cadena de pensamiento (chain-of-thought, long-cot) segun los tags reasoning y long-cot.
+- Capacidades de vision: pipeline image-text-to-text, con entrada de imagenes y texto (heredadas de LensVLM y WeMM-Ecom).
+- Generacion de codigo y tareas de STEM y matematicas (tags coding, math, stem).
+- Escritura creativa: ficcion, generacion de tramas y subtramas, continuacion de escenas, roleplay y escritura vivida (tags creative writing, fiction, roleplaying).
 - Multi-token prediction y decodificacion especulativa para acelerar la inferencia.
-- No se confirma en la informacion disponible el soporte de tool calling o function calling explicito.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explicitamente; el tag long-cot sugiere razonamiento extendido, pero no se documenta un modo agente.
+- Modo thinking: la model card no describe un modo thinking explicito ni etiquetas think.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo (hasta 256k o 1M tokens segun los tags), lo que permite mantener el historial completo de una sesion sin truncamiento y responder con coherencia.
-- Asistente de escritura creativa: gracias a sus capacidades de ficcion, generacion de tramas y subtramas y prosa vivida, puede ayudar a autores a desarrollar novelas, guiones o relatos de genero, continuando escenas existentes y manteniendo el tono.
-- Generacion de codigo en produccion: el modelo puede integrarse en pipelines de revision o generacion de codigo, con soporte de razonamiento previo a la respuesta; conviene validar su comportamiento en tool calling antes de desplegarlo en CI/CD.
-- Analisis de imagenes en comercio electronico: la combinacion con WeMM-Ecom-9B sugiere utilidad para descripcion de productos, catalogacion visual y generacion de fichas de producto a partir de imagenes.
-- Tutoria STEM y matematicas: el modo long-CoT permite descomponer problemas paso a paso, util para plataformas educativas que necesitan explicaciones detalladas.
-- Prototipado de agentes multimodales: el modelo puede emplearse como nucleo de razonamiento en agentes que combinan texto e imagen, con contexto largo para mantener memoria de trabajo.
-- Roleplay y entretenimiento conversacional: adecuado para experiencias de chat inmersivo con personajes, gracias a las capacidades de roleplay y escritura narrativa.
-- Investigacion en merges y distillation: por su naturaleza experimental, sirve como caso de estudio para evaluar tecnicas de mergekit, MTP y distillation de modelos grandes a 9B.
+- Descripcion y analisis de imagenes de producto: gracias a la fusion con WeMM-Ecom, el modelo puede recibir una imagen de un articulo y generar descripciones, atributos y textos de ficha para catalogos de comercio electronico.
+- Generacion de ficcion y narrativa: los tags de escritura creativa y roleplay lo orientan a la creacion de relatos, tramas y continuaciones de escena; adecuado para herramientas de escritura asistida donde se requiere estilo vivido y coherencia multi-turno.
+- Asistencia conversacional multilingue: con soporte de en, zh, ja y es, puede emplearse en atenal cliente o chat de soporte en esos cuatro idiomas, aunque la calidad relativa por idioma no esta documentada.
+- Razonamiento matematico y STEM en entornos de investigacion: el tag long-cot sugiere uso en tareas que requieren cadenas de razonamiento largas; util para prototipos de tutoria o resolucion de problemas paso a paso.
+- Generacion de codigo en prototipos: el tag coding indica capacidad de sintesis de codigo; puede integrarse en asistentes de desarrollo o scripts de automatizacion, aunque sin garantias de tool calling verificado.
+- Despliegue local en Apple Silicon: la compatibilidad con MLX y las metricas de memoria (14,29 GB en oQ6e-mtp) permiten ejecutarlo en un MacBook Pro de gama alta, util para laboratorios sin GPU dedicada.
+- Experimentacion en investigacion sobre cuantizacion: la model card publica tablas comparativas de perplejidad y throughput por cuantizacion, lo que lo convierte en un banco de pruebas para estudiar el impacto de oQ6e, mxfp8 o q4 en modelos de ~9B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card incluye una tabla propia denominada "brainwaves" con metricas de exactitud en tareas tipo ARC, ARC-e, BoolQ, HellaSwag, OpenBookQA, PIQA y Winogrande, ademas de perplejidad, memoria pico y tokens por segundo por cuantizacion. No se aportan resultados de MMLU, HumanEval ni GSM8K.
+
+| Cuantizacion | ARC | ARC-e | BoolQ | HellaSwag | OBKQA | PIQA | Wino | Perplejidad | Memoria pico | Tokens/s |
+|---|---|---|---|---|---|---|---|---|---|---|
+| bf16 | 0,699 | 0,874 | 0,904 | 0,771 | 0,514 | 0,805 | 0,717 | 4,023 ± 0,025 | 24,69 GB | 821 |
+| q8-hi | 0,697 | 0,875 | 0,903 | 0,771 | 0,514 | 0,807 | 0,717 | 4,029 ± 0,026 | 16,86 GB | 728 |
+| oQ8e-mtp | 0,697 | 0,875 | 0,903 | 0,771 | 0,516 | 0,805 | 0,721 | 4,022 ± 0,025 | 16,30 GB | 728 |
+| mxfp8 | 0,696 | 0,873 | 0,904 | 0,772 | 0,518 | 0,803 | 0,717 | 4,026 ± 0,025 | 16,02 GB | 644 |
+| qx86-hi | 0,697 | 0,875 | 0,903 | 0,771 | 0,514 | 0,807 | 0,717 | 4,028 ± 0,026 | 15,72 GB | 686 |
+| q6-hi | 0,698 | 0,875 | 0,904 | 0,769 | 0,512 | 0,801 | 0,712 | 4,029 ± 0,026 | 14,62 GB | 699 |
+| oQ6e-mtp | 0,698 | 0,875 | 0,904 | 0,770 | 0,512 | 0,805 | 0,723 | 4,024 ± 0,025 | 14,29 GB | 686 |
+| oQ4e-mtp | 0,694 | 0,876 | 0,905 | 0,766 | 0,514 | 0,798 | 0,717 | 4,052 ± 0,026 | 12,21 GB | 696 |
+
+Para contexto, la model card incluye tambien las metricas del componente Qwen3.5-9B-SnowWhite-WeMM-Ecom (ARC 0,675 en bf16; perplejidad 4,053 en mxfp8) y del componente WeMM-Ecom-9B aislado (ARC 0,552; ARC-e 0,718; BoolQ 0,896), lo que sugiere que el merge mejora sustancialmente el rendimiento del componente de comercio electronico en tareas de razonamiento general.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: en torno a 18-20 GB para un modelo de 9B, mas el overhead de los componentes multimodales y del contexto KV; el contexto de 256k o 1M incrementa notablemente el consumo de memoria.
-- VRAM estimada en cuantizacion Q6 (sugerida por el sufijo del nombre): aproximadamente 7-8 GB de pesos, con overhead adicional del contexto.
-- GPU recomendadas: A100 40GB u H100 para contexto largo y despliegue en produccion; RTX 4090 (24 GB) para bf16 con contexto moderado.
-- Cabe en GPU de consumo: si, en RTX 4090 y potencialmente en RTX 3090 (24 GB) con cuantizacion; en GPUs de 12-16 GB solo con cuantizaciones agresivas y contexto reducido.
-- Opciones de despliegue: transformers (libreria declarada), vLLM y TGI para servidor; llama.cpp u Ollama si se dispone de pesos GGUF; MLX esta referenciado en los tags.
-- Latencia y throughput: no disponibles en la informacion proporcionada; la presencia de multi-token prediction y decodificacion especulativa sugiere una aceleracion respecto a decodificacion token a token convencional.
+- VRAM estimada para inferencia: 24,69 GB en bf16; 16,86 GB en q8-hi; 16,30 GB en oQ8e-mtp; 16,02 GB en mxfp8; 14,62 GB en q6-hi; 14,29 GB en oQ6e-mtp; 12,21 GB en oQ4e-mtp (datos de la model card).
+- GPU recomendadas: A100 40 GB o H100 para bf16 con contexto largo; RTX 4090 (24 GB) solo para cuantizaciones de 8 bits o inferiores; para 6 bits y 4 bits caben en GPUs de 16 GB (RTX 4080, RTX 4060 Ti 16 GB) y en Apple Silicon de 24 GB o mas.
+- Cabe en consumer GPU: si, en cuantizacion q6-hi u oQ6e-mtp en tarjetas de 16 GB o superiores; en oQ4e-mtp en tarjetas de 12 GB.
+- Opciones de despliegue: transformers (libreria declarada); MLX para Apple Silicon (tag mlx); endpoints compatibles con la API de Hugging Face. No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: 821 tokens/s en bf16, 728 en q8-hi y oQ8e-mtp, 686 en oQ6e-mtp, 696 en oQ4e-mtp (medidos en el hardware del autor, no especificado). La decodificacion especulativa (mtp) reduce la memoria pico sin penalizar el throughput de forma significativa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Capacidades | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| nightmedia/Qwen3.5-9B-SnowWhite-WeMM-Ecom-OneJev1.6-oQ6e-mtp | 9B (segun nombre) | 256k / 1M (segun tags) | Texto, vision, razonamiento, creatividad | Apache 2.0, acceso restringido | Gated en Hugging Face |
-| Qwen3.5-9B (familia base) | 9B | no disponible en esta informacion | Texto, razonamiento | no disponible en esta informacion | Publico |
-| apple/LensVLM-9B | 9B | no disponible en esta informacion | Vision-lenguaje | no disponible en esta informacion | Publico |
-| tencent/WeMM-Ecom-9B | 9B | no disponible en esta informacion | Vision-lenguaje orientado a e-commerce | no disponible en esta informacion | Publico |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Qwen3.5-9B-SnowWhite-WeMM-Ecom-OneJev1.6-oQ6e-mtp | 9,65B | 256k / 1M (segun tags) | Apache 2.0 | Merge multimodal con vision y escritura creativa; cuantizado en 6 bits |
+| Qwen3.5-9B-SnowWhite | ~9B | no disponible | Apache 2.0 (presumible) | Componente base del merge; sin vision |
+| Tencent WeMM-Ecom-9B | ~9B | no disponible | no disponible | Componente especializado en comercio electronico; ARC 0,552 |
+| apple/LensVLM-9B | ~9B | no disponible | no disponible | Componente de vision del merge |
 
-La comparativa se limita a los modelos base declarados en la ficha de Hugging Face; no se dispone de datos de rendimiento para contrastar calidad frente a alternativas.
+No se dispone de datos publicados que permitan comparar directamente con modelos de la misma categoria (por ejemplo, Qwen2.5-VL o Llama 3.2 Vision) en benchmarks estandar; la comparativa se limita a los componentes del propio merge.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: la combinacion de multiples merges, distillation y MTP incrementa el riesgo de comportamientos impredecibles; no se han publicado evaluaciones de calidad.
-- Riesgo de alucinacion: como todo modelo generativo, puede producir contenido factualmente incorrecto, especialmente en tareas abiertas y con contexto muy largo.
-- Sesgos conocidos: no se dispone de informacion sobre evaluaciones de sesgo; los datos de distillation de Claude 4.6 pueden introducir sesgos de estilo o de contenido heredados.
-- Limitaciones de idioma: solo se declaran en, zh, ja y es; el rendimiento en espanol no esta verificado y podria ser inferior al de ingles o chino.
-- Contexto: los 256k y 1M tokens aparecen solo en los tags; conviene validar empiricamente la ventana efectiva y el consumo de memoria antes de usarla en produccion.
-- Licencia: Apache 2.0 permite uso comercial, pero el acceso es gated y requiere aceptar condiciones en Hugging Face; verificar terminos adicionales del autor.
-- Tool calling: no se confirma soporte explicito, lo que limita su uso directo en pipelines de agentes que dependen de function calling.
-- Repositorio sin descargas ni likes: no hay evidencia de validacion por parte de la comunidad; tratar como prototipo.
-- Componentes multimodales: el merge con LensVLM y WeMM-Ecom puede degradar capacidades de texto o de vision si la fusion no fue cuidadosamente calibrada.
+- Modelo experimental: la model card lo etiqueta como experimental y esta publicado por un laboratorio independiente con recursos limitados; no hay validacion externa de sus capacidades.
+- Riesgo de alucinacion: al ser un merge de modelos con destilacion de estilo Claude y datos de comercio electronico, puede generar contenido plausible pero incorrecto, especialmente en tareas de vision y en dominios especializados.
+- Contexto declarado no verificado: los tags mencionan 256k y 1M tokens, pero no se aporta evidencia tecnica ni resultados de evaluacion en contextos largos.
+- Idiomas: solo se declaran en, zh, ja y es; la calidad en espanol y japones no esta documentada y podria ser inferior a la del ingles.
+- Contenido de la model card: incluye texto de roleplay, referencias politicas y contenido no tecnico que no debe interpretarse como especificacion del modelo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero los modelos base fusionados pueden tener condiciones adicionales; conviene revisar las licencias de LensVLM-9B y WeMM-Ecom-9B antes de un despliegue comercial.
+- Soporte de tool calling y agentes no confirmado: no se documenta en la informacion disponible, por lo que no deberia asumirse en produccion.
+- Riesgo de sesgos: no se documentan evaluaciones de sesgo; al combinar datos de comercio electronico y escritura creativa, puede reproducir estereotipos de esos dominios.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nightmedia/Qwen3.5-9B-SnowWhite-WeMM-Ecom-OneJev1.6-oQ6e-mtp
-- Modelo base: https://huggingface.co/nightmedia/Qwen3.5-9B-Brainwaves
-- Modelo base: https://huggingface.co/apple/LensVLM-9B
-- Modelo base: https://huggingface.co/nightmedia/Qwen3.5-9B-SnowWhite
-- Modelo base: https://huggingface.co/tencent/WeMM-Ecom-9B
+- Modelo base nightmedia/Qwen3.5-9B-Brainwaves: https://huggingface.co/nightmedia/Qwen3.5-9B-Brainwaves
+- Modelo base nightmedia/Qwen3.5-9B-SnowWhite: https://huggingface.co/nightmedia/Qwen3.5-9B-SnowWhite
+- Modelo base apple/LensVLM-9B: https://huggingface.co/apple/LensVLM-9B
+- Modelo base tencent/WeMM-Ecom-9B: https://huggingface.co/tencent/WeMM-Ecom-9B
+- Modelo base OmniJev/OneJev1.6-9B: https://huggingface.co/OmniJev/OneJev1.6-9B
+- Apoyo al laboratorio: https://buymeacoffee.com/nightmedia

@@ -2,115 +2,135 @@
 
 ## Resumen
 
-`quorumbio/biomed-ner-chem-disease` es un modelo de reconocimiento de entidades nombradas (NER) biomédico especializado en la detección de menciones de compuestos químicos y enfermedades en texto científico en inglés. Lo desarrolla el usuario de Hugging Face `quorumbio` y se construye mediante fine-tuning del modelo base `microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext` sobre el corpus BioCreative V CDR (BC5CDR), un conjunto de referencia de abstracts de PubMed con anotaciones de entidades químicas y enfermedades.
+biomed-ner-chem-disease es un modelo de reconocimiento de entidades nombradas (NER) biomédico especializado en la extracción de menciones de compuestos químicos y enfermedades en texto científico en inglés. Lo desarrolla quorumbio y se distribuye bajo licencia Apache-2.0. Se trata de un fine-tuning del encoder BERT biomédico `microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext`, con 108,9 millones de parámetros, entrenado sobre los conjuntos de entrenamiento de BC5CDR y NCBI-disease.
 
-Arquitectónicamente es un transformer encoder tipo BERT base con 108,9 millones de parámetros y una cabeza de clasificación de tokens (`token-classification`). No es un modelo generativo: está diseñado exclusivamente para etiquetado a nivel de token, con dos tipos de entidad (Chemical y Disease) y sin normalización a identificadores MeSH. El modelo se publica bajo licencia Apache-2.0 y se distribuye tanto en formato PyTorch (`safetensors`) como en ONNX (fp32 e int8 dinámico), lo que facilita su despliegue en entornos de producción sin GPU.
+El modelo resuelve una tarea acotada y bien definida: el etiquetado a nivel de token (token classification) con dos tipos de entidad (Chemical y Disease). Su relevancia práctica radica en que combina un rendimiento sólido (F1 de entidad de 0,889 en BC5CDR y 0,878 en NCBI-disease) con un tamaño reducido y artefactos ONNX optimizados, lo que permite desplegarlo en CPU y en el navegador mediante transformers.js.
 
-Su relevancia actual reside en que ofrece un pipeline de extracción de entidades biomédicas ligero, reproducible y con licencia permisiva, con artefactos de entrenamiento incluidos (`training/` y `provenance.json`). El autor documenta resultados en BC5CDR test (F1 global 0,896) y una comprobación out-of-domain en NCBI-disease (F1 0,738 para Disease), además de comparaciones honestas con `d4data/biomedical-ner-all`, incluyendo las limitaciones de dicha comparación.
+La versión publicada es la v2, que incorpora NCBI-disease al entrenamiento respecto a la v1 (solo BC5CDR, conservada como revisión `v1.0`). La model card documenta de forma poco habitual la variación entre semillas y la incertidumbre de los conjuntos de test, lo que facilita una evaluación realista del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT base (transformer encoder) con cabeza de token classification |
+| Arquitectura | Transformer encoder (BERT base, tipo BiomedBERT) |
 | Parametros totales | 108.895.493 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 256 tokens (max_length de entrenamiento); el modelo base admite hasta 512, no validado por el autor mas alla de 256 |
-| Tipos de cuantizacion | ONNX fp32 y ONNX int8 (dynamic quantization); pesos PyTorch en fp32/bf16 para entrenamiento |
+| Longitud de contexto | no disponible (heredada del BERT base; la model card no la declara) |
+| Tipos de cuantizacion | fp32 (ONNX) e int8 dinamica (ONNX cuantizado) |
 | Idiomas soportados | en (ingles) |
-| Licencia | Apache-2.0 (pesos); modelo base MIT; corpus BC5CDR con terminos no explicitos (ver limitaciones) |
-| Formato de pesos | safetensors, ONNX (`onnx/model.onnx`, `onnx/model_quantized.onnx`) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors, ONNX (fp32 e int8) |
+| Tarea | token-classification (NER) |
+| Etiquetas de entidad | Chemical, Disease |
+| Modelo base | microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext |
+| Datasets de entrenamiento | bigbio/bc5cdr, ncbi/ncbi_disease |
+| Tamano del repositorio | 2,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un BERT base estándar (12 capas, hidden size 768, 12 cabezas de atención) inicializado desde `microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext`, un checkpoint preentrenado por Microsoft sobre abstracts de PubMed y texto biomédico completo. Sobre esa base se añade una cabeza lineal de clasificación de tokens con etiquetas BIO para dos tipos de entidad: Chemical y Disease. El fine-tuning se realizó durante 5 épocas, con batch size 16, learning rate 5e-05, max length 256, autocast bf16, optimizador AdamW con warmup y decay lineal, sobre una única NVIDIA RTX 3060 (aproximadamente 2 minutos de entrenamiento). El autor incluye los scripts en `training/` y un `provenance.json` con URLs y hashes SHA256 de las fuentes.
+El modelo es un encoder BERT base (12 capas, dimension oculta 768, mecanismo de atención estándar) inicializado desde BiomedBERT, un checkpoint de dominio entrenado sobre resúmenes y texto completo de PubMed. Sobre esa base se añade una cabeza de clasificación token a token y se realiza un fine-tuning supervisado con las anotaciones de entidad de BC5CDR (Chemical y Disease) y NCBI-disease (Disease). No se documenta en la información disponible el uso de RLHF, DPO ni objetivos de entrenamiento adicionales; se trata de un ajuste discriminativo clásico.
 
-El conjunto de entrenamiento es el split de entrenamiento de BC5CDR (Li et al., 2016, Database baw068), compuesto por abstracts de PubMed anotados con menciones químicas y de enfermedad. No se documenta uso de RLHF, DPO ni técnicas de alineación, algo esperable en un modelo discriminativo de NER. La innovación técnica destacable no está en la arquitectura sino en la ingeniería de publicación: exportación ONNX verificada (diferencia máxima de logits fp32 ONNX vs PyTorch de 5,58e-05 y acuerdo de argmax de 1,0000 en 300 frases), cuantización int8 dinámica que reduce el tamaño de 435,8 MB a 109,7 MB manteniendo F1 (0,894 frente a 0,896) y reduciendo la latencia en CPU de 24,54 a 13,67 ms por frase.
+El checkpoint liberado corresponde a la semilla 13, seleccionado por mejor F1 de entidad medio en validación (época 5). La model card reporta un estudio de cinco semillas (1, 2, 3, 4 y 13) con desviación estándar de ±0,002 en ambos corpus, lo que indica que el resultado no depende de una semilla afortunada. También documenta un análisis de bootstrap sobre abstracts completos (2000 remuestreos) para acotar la incertidumbre de los conjuntos de test. La innovación técnica destacable no está en la arquitectura sino en el empaquetado: se incluyen artefactos ONNX en fp32 (435,8 MB) e int8 dinámico (109,7 MB), con una diferencia máxima de logits frente a PyTorch de 3,43e-05 y una coincidencia de argmax del 100 % sobre 300 frases de BC5CDR.
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas de tipo Chemical en texto biomédico en inglés.
-- Reconocimiento de entidades nombradas de tipo Disease en texto biomédico en inglés.
-- Etiquetado a nivel de token con convención BIO y agregación a nivel de entidad mediante `aggregation_strategy="simple"` en el pipeline de transformers.
-- Inferencia en CPU eficiente gracias a los artefactos ONNX (fp32 e int8), con inputs `input_ids`, `attention_mask` y `token_type_ids`, y salida `logits`.
-- Compatibilidad con `transformers.js` (el archivo int8 sigue la convención de nombres de esa librería).
-- Integración directa con la pipeline `token-classification` de Hugging Face.
-- No soporta tool calling, function calling, agentes, razonamiento multi-step, generación de texto, matemáticas, visión ni audio.
-- Capacidad multilingüe limitada al inglés; no se documenta soporte de otros idiomas.
+- Reconocimiento de entidades de tipo Chemical (fármacos, compuestos, sustancias) en texto biomédico en inglés.
+- Reconocimiento de entidades de tipo Disease (enfermedades, trastornos, síndromes).
+- Etiquetado a nivel de token con agregación a entidades (aggregation_strategy="simple" en el pipeline de transformers).
+- Inferencia en CPU con ONNX Runtime, con versiones fp32 e int8.
+- Ejecución en navegador mediante transformers.js (etiqueta declarada en el repositorio).
+- Procesamiento por frases: el modelo está pensado para entradas divididas en oraciones.
+- No soporta tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo de pensamiento.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Extracción de entidades en literatura científica: procesar abstracts de PubMed para poblar bases de datos de interacciones fármaco-enfermedad, usando el modelo sobre cada abstract con `aggregation_strategy="simple"` y ventana de 256 tokens. Es adecuado porque fue entrenado exactamente en ese dominio (abstracts de PubMed).
-- Construcción de un pipeline de curación de datos biomédicos: preetiquetar automáticamente menciones de Chemical y Disease en corpus internos para que anotadores humanos revisen y corrijan, reduciendo el coste de anotación manual.
-- Indexación semántica de repositorios documentales médicos: extraer entidades para enriquecer metadatos y facilitar búsquedas facetadas por compuesto químico o enfermedad en bases de conocimiento internas.
-- Preprocesamiento para sistemas de extracción de relaciones (RE): usar las menciones detectadas como entrada de un modelo posterior de relación química-enfermedad (por ejemplo, detección de efectos adversos), ya que el modelo proporciona offsets y tipos de entidad compatibles con pipelines de RE.
-- Monitorización de literatura en farmacovigilancia: desplegar el modelo en ONNX int8 sobre CPU para procesar volúmenes altos de abstracts con latencia de ~13,67 ms por frase, filtrando candidatos que luego revisa un experto.
-- Enriquecimiento de ontologías y vocabularios controlados: generar candidatos de términos para mapeo posterior a MeSH u otras ontologías (el modelo no normaliza, pero sí delimita menciones).
-- Prototipado rápido en entornos sin GPU: gracias a los artefactos ONNX int8 de 109,7 MB, se puede ejecutar en portátiles o contenedores pequeños para validar una idea antes de invertir en infraestructura mayor.
+- Extracción de entidades en literatura científica: procesar resúmenes de PubMed para poblar una base de datos de relaciones fármaco-enfermedad, usando el modelo como primer paso de un pipeline de minería de textos biomédicos.
+- Enriquecimiento de historiales clínicos en inglés: detectar menciones de enfermedades y medicamentos en notas clínicas en inglés para su normalización posterior contra ontologías (MeSH, UMLS, SNOMED).
+- Indexación y búsqueda semántica: etiquetar documentos con entidades Chemical y Disease para mejorar la recuperación de información en repositorios documentales biomédicos.
+- Construcción de grafos de conocimiento: alimentar un grafo de interacciones entre compuestos y patologías a partir de corpus de artículos, aprovechando la salida token a token.
+- Farmacovigilancia asistida: identificar menciones de fármacos y eventos adversos descritos como enfermedades en informes en inglés, como señal para revisión humana.
+- Despliegue en el navegador o en el borde: usar la versión ONNX int8 (109,7 MB) con transformers.js para anotar texto biomédico en una aplicación web sin backend de GPU.
+- Preprocesado de bajo coste en pipelines de LLM: usar el modelo como extractor barato de entidades antes de pasar el texto a un modelo generativo mayor, reduciendo el contexto y el coste por consulta.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en BC5CDR test (500 abstracts), métricas a nivel de entidad (seqeval) sobre palabras de un tokenizador regex simple, con input dividido en frases. Checkpoint seleccionado en validación (mejor F1 de entidad en validación, época 5); test evaluado una sola vez tras la selección. Una sola ejecución, una sola semilla (13), sin intervalos de confianza.
+Resultados declarados por el autor (no verificados de forma independiente). La métrica es F1 de entidad con seqeval sobre palabras de un tokenizador regex propio, con entrada dividida por frases; el autor advierte que no son comparables con las cifras publicadas de BC5CDR.
 
-| Modelo | Chemical (P/R/F1) | Disease (P/R/F1) | F1 global |
-|---|---|---|---|
-| Este modelo | 0,930 / 0,936 / 0,933 | 0,826 / 0,880 / 0,852 | 0,896 |
-
-Comprobación de runtime (ONNX vía onnxruntime, CPU):
-
-| Variante | F1 test | ms/frase | Tamano |
-|---|---|---|---|
-| fp32 | 0,896 | 24,54 | 435,8 MB |
-| int8 (dynamic quantization) | 0,894 | 13,67 | 109,7 MB |
-
-Comparación con `d4data/biomedical-ner-all` (mapeo de etiquetas realizado por el autor, no entrenado en BC5CDR):
-
-| Modelo | Mapeo | F1 | P | R |
+| Conjunto de test | Tipos evaluados | Precisión | Recall | F1 |
 |---|---|---|---|---|
-| Este modelo | — | 0,896 | — | — |
-| d4data/biomedical-ner-all | estricto (Disease_disorder→Disease, Medication→Chemical) | 0,479 | 0,629 | 0,386 |
-| d4data/biomedical-ner-all | generoso (ademas Sign_symptom→Disease) | 0,533 | 0,579 | 0,494 |
+| BC5CDR (500 abstracts) | Chemical, Disease | 0,881 | 0,897 | 0,889 |
+| NCBI-disease (100 abstracts) | Disease | 0,859 | 0,898 | 0,878 |
 
-Comprobación out-of-domain en NCBI-disease (solo Disease, split de test: 975 frases, 960 menciones gold), con ONNX int8: precisión 0,780, recall 0,701, F1 0,738, frente a 0,852 de F1 Disease en BC5CDR test (PyTorch fp32). El autor advierte que parte de la diferencia se debe a convenciones de anotación distintas y que debe leerse como señal aproximada de generalización.
+Desglose por tipo en BC5CDR:
 
-El autor advierte explícitamente que estas cifras no son directamente comparables con números publicados de BC5CDR, que usan tokenización y scoring diferentes.
+| Tipo | Precisión | Recall | F1 |
+|---|---|---|---|
+| Chemical | 0,927 | 0,916 | 0,922 |
+| Disease | 0,828 | 0,875 | 0,850 |
+
+Variación entre semillas (5 ejecuciones, incluida la liberada):
+
+| Conjunto de test | Media ± DE | Rango |
+|---|---|---|
+| BC5CDR | 0,889 ± 0,002 | 0,887 a 0,891 |
+| NCBI-disease | 0,872 ± 0,002 | 0,870 a 0,875 |
+
+Intervalos de confianza al 95 % por bootstrap de abstracts (checkpoint liberado):
+
+| Conjunto de test | F1 | Intervalo 95 % |
+|---|---|---|
+| BC5CDR, todos los tipos | 0,889 | 0,879 a 0,898 |
+| BC5CDR, Chemical | 0,922 | 0,909 a 0,934 |
+| BC5CDR, Disease | 0,850 | 0,836 a 0,863 |
+| NCBI-disease, Disease | 0,878 | 0,851 a 0,904 |
+
+Comparación de runtime en CPU con ONNX Runtime:
+
+| Variante | F1 BC5CDR | F1 NCBI-disease | ms/frase | Tamano |
+|---|---|---|---|---|
+| fp32 | 0,889 | 0,878 | 24,47 | 435,8 MB |
+| int8 (cuantización dinámica) | 0,886 | 0,879 | 13,63 | 109,7 MB |
+
+La v1 (solo BC5CDR) obtenía 0,896 en BC5CDR y 0,735 en NCBI-disease. La v2 baja ligeramente en BC5CDR (diferencia pareada de -0,0069, intervalo -0,0121 a -0,0020) y sube de forma notable en NCBI-disease al pasar a ser dominio de entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB en fp32 (108,9 M parámetros, ~436 MB de pesos) y menos de 0,5 GB en int8 (~110 MB). Cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no se requieren; el autor entrenó en una NVIDIA RTX 3060 en unos 2 minutos. Para inferencia, cualquier GPU con al menos 1 GB libre es suficiente (GTX 1650, RTX 3060, RTX 4090, A100, H100).
-- Cabe en GPU consumer: sí, en todas las GPU consumer modernas e incluso en iGPU y CPU.
-- Opciones de despliegue: `transformers` (pipeline `token-classification`), `onnxruntime` (fp32 e int8), `transformers.js` (para el archivo int8), y potencialmente `vLLM`/`TGI` no aplican porque no es un modelo generativo; `llama.cpp` y `Ollama` no soportan BERT de token classification de forma nativa.
-- Latencia y throughput estimados: en CPU con ONNX int8, 13,67 ms por frase; en CPU con ONNX fp32, 24,54 ms por frase. En GPU, el autor reporta 16,1 s para 4.821 frases en su prueba comparativa (frente a 13,7 s de `d4data/biomedical-ner-all`). No se publican cifras de throughput en GPU más allá de ese dato.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,5 GB de pesos más activaciones, por lo que cabe holgadamente en cualquier GPU consumer con 4 GB o más.
+- VRAM estimada en int8: alrededor de 0,15 GB de pesos; ejecutable en CPU sin GPU.
+- GPU recomendadas: no requiere GPU dedicada. Cualquier GPU con 4 GB o más (RTX 3050, RTX 4060, T4, L4) es suficiente; A100 o H100 solo tienen sentido para lotes masivos.
+- Cabe en GPU consumer: sí, en todas las GPU modernas, e incluso en CPU y en navegador.
+- Opciones de despliegue: transformers (pipeline de token-classification), ONNX Runtime (fp32 e int8), transformers.js para navegador; también es compatible con servidores de inferencia estándar de Hugging Face (etiqueta endpoints_compatible).
+- Latencia estimada: 24,47 ms por frase en fp32 y 13,63 ms por frase en int8 sobre CPU (medición del autor con ONNX Runtime). El throughput en GPU no está documentado en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entidades | F1 BC5CDR (segun este autor) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | F1 BC5CDR | F1 NCBI-disease | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| `quorumbio/biomed-ner-chem-disease` (este) | 108,9 M | 256 tokens | 2 (Chemical, Disease) | 0,896 | Apache-2.0 | HF, ONNX fp32/int8 |
-| `d4data/biomedical-ner-all` | 66,4 M | no disponible | 84 tipos clinicos | 0,479–0,533 (mapeo propio, out-of-domain) | no disponible en la informacion | HF |
-| `microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext` (base) | ~110 M | 512 tokens | no aplica (MLM) | no aplica | MIT | HF |
+| quorumbio/biomed-ner-chem-disease | 108,9 M | no disponible | 0,889 (metrica propia) | 0,878 (metrica propia) | Apache-2.0 | Hugging Face, ONNX |
+| quorumbio/biomedical-ner-gene-chemical-disease-species | no disponible | no disponible | similar (segun el autor) | algo inferior (segun el autor) | no disponible | Hugging Face |
+| d4data/biomedical-ner-all | no disponible | no disponible | no comparable (84 tipos de entidad, modelo clínico general) | no disponible | no disponible | Hugging Face |
 
-La comparación con `d4data/biomedical-ner-all` debe interpretarse con cautela: es un modelo de dominio clínico con 84 tipos de entidad, no entrenado en BC5CDR, y el mapeo de etiquetas lo realizó el autor, lo que afecta a la puntuación. El modelo base de Microsoft no es un NER y no compite en la misma tarea, pero se incluye como referencia del coste de fine-tuning. No se dispone de datos de otros modelos NER biomédicos comparables en la información proporcionada.
+El autor indica que la comparación con `d4data/biomedical-ner-all` se realizó con el mismo pipeline y sistema de puntuación, pero la información disponible no incluye las cifras resultantes. No se dispone de datos suficientes para comparar con otras alternativas de NER biomédico.
 
 ## Limitaciones y advertencias
 
-- Solo inglés; no se ha validado en otros idiomas.
-- Solo dos tipos de entidad (Chemical y Disease); no cubre síntomas, procedimientos, dosis, genes, proteínas ni otras categorías clínicas.
-- No realiza normalización a identificadores MeSH ni a otras ontologías; solo delimita menciones.
-- Entrenado sobre abstracts de PubMed; se espera menor precisión en notas clínicas, texto completo, patentes o redes sociales.
-- Las convenciones de frontera siguen BC5CDR; las menciones compuestas y discontinuas se manejan de forma imperfecta.
-- No validado para uso clínico ni diagnóstico; no debe usarse para tomar decisiones médicas.
-- Una sola ejecución, una sola semilla, sin intervalos de confianza; las diferencias pequeñas entre modelos no son significativas.
-- La licencia de los pesos es Apache-2.0 y el modelo base es MIT, pero el corpus BC5CDR no tiene una licencia explícita clara: los distribuidores indican "freely available for the research community", BigBio lo lista como Public Domain Mark 1.0. Para necesidades estrictas de cumplimiento, el autor recomienda revisar los términos del corpus.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí de falsos positivos y negativos en la delimitación de entidades; conviene umbralizar por confianza en producción.
-- El modelo no soporta tool calling, agentes ni razonamiento multi-step; cualquier caso de uso que requiera esas capacidades debe combinarse con otro modelo.
+- Solo inglés: no soporta otros idiomas, lo que limita su uso en textos clínicos en castellano sin traducción previa.
+- Solo dos tipos de entidad (Chemical y Disease): no detecta genes, especies, variantes, líneas celulares ni otras categorías biomédicas; para ello el autor remite a otro modelo del mismo repositorio.
+- Las métricas son declaradas por el autor y no están verificadas de forma independiente; además, el propio autor advierte que no son comparables con las cifras publicadas de BC5CDR por diferencias en la tokenización y el procesamiento de entrada.
+- Conjuntos de test pequeños: NCBI-disease tiene solo 100 abstracts, lo que amplía la incertidumbre (intervalo de 0,851 a 0,904 en F1).
+- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de falsos positivos y negativos en la detección de entidades; la precisión en Disease (0,828 en BC5CDR) es notablemente inferior a la de Chemical (0,927).
+- Entrenado sobre literatura biomédica (PubMed); el rendimiento puede degradarse en notas clínicas, texto coloquial o dominios distintos.
+- Procesamiento por frases: entradas largas deben dividirse, lo que puede fragmentar entidades que cruzan límites de oración.
+- Licencia Apache-2.0: permite uso comercial y modificación, pero conviene revisar las condiciones de los datasets de origen (BC5CDR y NCBI-disease) si se redistribuyen datos derivados.
+- La cuantización int8 introduce una pérdida mínima (F1 BC5CDR de 0,889 a 0,886), aceptable para la mayoría de usos pero a tener en cuenta en aplicaciones sensibles.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/quorumbio/biomed-ner-chem-disease
+- Modelo en Hugging Face: https://huggingface.co/quorumbio/biomed-ner-chem-disease
 - Modelo base: https://huggingface.co/microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext
-- Corpus BC5CDR (Li et al., 2016, Database baw068): https://doi.org/10.1093/database/baw068
-- Repositorio de scripts de entrenamiento: incluido en el propio repo (`training/`, `provenance.json`, `SHA256SUMS`)
-- Modelo comparado `d4data/biomedical-ner-all`: https://huggingface.co/d4data/biomedical-ner-all
-- Corpus NCBI-disease (usado solo como comprobación out-of-domain): https://www.ncbi.nlm.nih.gov/CBBresearch/Dogan/DISEASE/
+- Modelo alternativo del mismo autor (seis tipos de entidad): https://huggingface.co/quorumbio/biomedical-ner-gene-chemical-disease-species
+- Modelo comparado en la model card: https://huggingface.co/d4data/biomedical-ner-all
+- Dataset BC5CDR: https://huggingface.co/datasets/bigbio/bc5cdr
+- Dataset NCBI-disease: https://huggingface.co/datasets/ncbi/ncbi_disease
+- DOI del modelo: 10.57967/hf/12058

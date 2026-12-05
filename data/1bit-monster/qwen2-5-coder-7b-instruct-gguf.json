@@ -22,7 +22,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 317,
+  "downloads_30d": 325,
   "trending_score": 0,
   "parameters": 7615616512,
   "parameters_human": "7.62B",
@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Accueil impots.gouv.fr",
-      "url": "https://www.impots.gouv.fr/accueil",
-      "snippet": "Retrouvez toutes les informations pratiques pour vous prémunir des éventuelles conséquences pour vos données personnelles de …"
-    },
-    {
-      "title": "Particuliers | authentification",
-      "url": "https://cfspart.impots.gouv.fr/",
-      "snippet": "Les services disponibles Avec vos identifiants impots.gouv.fr, vous pouvez effectuer des démarches administratives sur des sites …"
-    },
-    {
-      "title": "Particulier - impots.gouv.fr",
-      "url": "https://www.impots.gouv.fr/particulier",
-      "snippet": "À la une Particulier Professionnel Demande d'aide de 100 € pour les travailleurs « grands rouleurs » Publié le 27 mai 2026 Vous …"
-    },
-    {
-      "title": "Déclarer mes revenus | impots.gouv.fr",
-      "url": "https://www.impots.gouv.fr/particulier/declarer-mes-revenus",
-      "snippet": "les questions - réponses : Quelle est la date limite de dépôt de ma déclaration de revenus ? Puis-je déclarer en ligne pour ma …"
-    },
-    {
-      "title": "Connexion à l'espace professionnel | impots.gouv.fr",
-      "url": "https://cfspro.impots.gouv.fr/",
-      "snippet": "Pour prouver que vous n'êtes pas un robot, veuillez recopier les caractères restitués dans l'extrait sonore alternatif à l'image suivante."
-    }
-  ]
+  "sources": []
 }

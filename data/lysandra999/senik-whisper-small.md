@@ -2,91 +2,93 @@
 
 ## Resumen
 
-Senik-Whisper-Small es un ajuste fino (fine-tuning) del modelo `openai/whisper-small` publicado por el usuario Lysandra999 en Hugging Face. Su proposito es especifico y acotado: la deteccion de una palabra de activacion (wake-word) concreta, "Senik", sobre grabaciones de voz multiples y con variaciones de tono. No es un modelo de reconocimiento de voz general, sino una especializacion orientada a un unico termino y a un conjunto de condiciones acusticas controladas.
+Senik-Whisper-Small es un modelo de reconocimiento automatico del habla (ASR) derivado de la familia Whisper Small de OpenAI, publicado por el autor Lysandra999 (Nikolas Perez) bajo el paraguas de la denominada "Senik AI Family". Su proposito declarado es la deteccion de una wake-word concreta ("Senik") en audio multihablante e independiente del tono, sirviendo como componente de escucha de un asistente conversacional. Cuenta con 241.734.912 parametros y un repositorio de aproximadamente 1,0 GB en formato safetensors.
 
-El modelo parte de la arquitectura Whisper de OpenAI, un transformer encoder-decoder disenado originalmente para transcripcion de audio a texto, con 241.734.912 parametros totales (aproximadamente 242 millones). El autor reporta que el ajuste fino mejora la deteccion de la wake-word en pruebas con tonos desplazados de -3 y +3 semitonos, pasando de 0/10 aciertos en el modelo base a 10/10 tras el ajuste.
+El modelo se presenta como un ajuste fino de Whisper Small orientado a un unico idioma (ingles) y a una tarea muy especifica: transcribir la palabra de activacion con independencia del hablante y de la entonacion, incluyendo casos en los que la palabra aparece en medio de una frase. La model card menciona un entrenamiento con aumento de tono entre -4 y +4 semitonos y una evaluacion sobre hablantes no vistos en -3/+3 semitonos, con un resultado declarado de 10/10 aciertos frente a 0/10 de la linea base sin ajustar.
 
-La relevancia de este modelo es limitada y muy contextual: se trata de un artefacto de investigacion o prueba de concepto con cero descargas y cero "likes" en el momento de la consulta, orientado exclusivamente al idioma ingles y a un caso de uso muy concreto. Es util como referencia para entender como un fine-tuning ligero sobre Whisper puede especializar un modelo generico en una tarea de deteccion puntual, pero no debe confundirse con un sistema ASR de proposito general.
+La relevancia practica del modelo es limitada y muy nichada: no es un ASR generalista, sino un detector de palabra clave empaquetado sobre la arquitectura Whisper. La model card incluye ademas afirmaciones de marketing no verificables (sellado criptografico vinculado a hardware cuantico de IBM, "anti-abliteration") que deben tratarse con escepticismo y no como especificaciones tecnicas contrastadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper, base `openai/whisper-small`) |
+| Arquitectura | Transformer encoder-decoder (Whisper Small, ajustado) |
 | Parametros totales | 241.734.912 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (Whisper opera sobre ventanas de audio de 30 segundos, dato no explicitado en la model card) |
-| Tipos de cuantizacion | no disponible |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible (ventana de audio tipica de Whisper Small: 30 s, no confirmado en la model card) |
+| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors) |
 | Idiomas soportados | en (ingles) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Whisper de OpenAI en su variante "small", un transformer encoder-decoder con 241.734.912 parametros. Whisper procesa audio convertido a espectrogramas Mel y genera texto de forma autorregresiva; en este caso, el ajuste fino se ha realizado sobre la cabeza de decodificacion para especializarla en la deteccion de la wake-word "Senik".
+El modelo hereda la arquitectura encoder-decoder de Whisper Small, un transformer con procesamiento de audio en ventanas y decodificacion autoregresiva de tokens de texto. El repositorio incluye processor y tokenizer, lo que permite su uso directo con los pipelines de `transformers` para speech-to-text. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO, algo poco habitual en tareas ASR.
 
-Segun la model card, el entrenamiento se realizo sobre grabaciones multi-voz y multi-tono de la palabra "Senik", incluyendo la propia voz del autor y voces masculinas y femeninas con desplazamientos de tono de -4 a +4 semitonos. No se especifican el numero de tokens de audio, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO (dato no disponible). La innovacion tecnica destacable es la robustez frente a variaciones de pitch: el autor reporta que en el conjunto de test con tonos desplazados -3 y +3 semitonos el modelo base obtenia 0/10 aciertos y el modelo ajustado 10/10, lo que sugiere una especializacion efectiva en ese dominio acotado.
+El unico detalle de entrenamiento aportado es el aumento de datos por tono: grabaciones multihablante de la palabra "Senik" desplazadas entre -4 y +4 semitonos, con evaluacion en hablantes no vistos a -3 y +3 semitonos. La model card afirma que el modelo dispara la deteccion tanto al inicio como en medio o al final de una frase natural, lo que sugiere un ajuste orientado a la deteccion en contexto y no solo a la transcripcion aislada. No se documentan innovaciones arquitectonicas propias; las menciones a "quantum-influenced identity architecture" y sellos de integridad no constituyen caracteristicas tecnicas verificables del modelo.
 
 ## Capacidades
 
-- Deteccion de la wake-word "Senik" en audio en ingles, incluyendo variaciones de tono de -4 a +4 semitonos.
-- Reconocimiento de voz basico heredado de `whisper-small` (transcripcion de audio a texto), aunque el ajuste fino puede haber degradado esta capacidad general al especializarse en la wake-word.
-- Procesamiento de audio en formato compatible con la pipeline `automatic-speech-recognition` de Hugging Face.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues limitadas al ingles (unico idioma declarado).
-- No se documentan modos especiales como thinking mode, vision o audio generativo.
+- Reconocimiento automatico del habla en ingles sobre la wake-word "Senik", con independencia del tono del hablante dentro del rango entrenado.
+- Deteccion de la palabra de activacion en cualquier posicion de la frase (inicio, medio o final).
+- Robustez declarada ante voces no vistas en el conjunto de evaluacion.
+- Uso directo con pipelines estandar de `transformers` para ASR, al incluir processor y tokenizer.
+- Orientado a despliegue en entornos de borde (tag `edge-ai`).
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio generativo ni modo de razonamiento extendido.
+- Capacidad multilingue: no; solo ingles.
 
 ## Casos de uso
 
-- Deteccion de wake-word en asistentes de voz embebidos: el modelo puede integrarse en un pipeline de activacion por voz para un asistente que responda al termino "Senik", aprovechando la robustez frente a variaciones de tono reportada por el autor.
-- Prueba de concepto de fine-tuning sobre Whisper: sirve como referencia tecnica para desarrolladores que quieran especializar `whisper-small` en una palabra o frase concreta con un dataset pequeno y controlado.
-- Investigacion sobre robustez a variaciones de pitch: el modelo permite estudiar como el ajuste fino afecta a la deteccion de una palabra cuando el hablante modifica su tono de voz.
-- Sistemas de activacion en dispositivos con recursos limitados: con 242 millones de parametros, el modelo es lo bastante pequeno para desplegarse en entornos con GPU modesta o incluso CPU, aunque no se documentan requisitos oficiales.
-- Filtrado de audio por palabra clave en grabaciones: puede emplearse para marcar segmentos de audio que contengan el termino "Senik" en flujos de preprocesamiento.
-- Demostracion educativa de pipelines de Hugging Face: util como ejemplo de publicacion de un modelo ajustado con la pipeline `automatic-speech-recognition` y pesos en safetensors.
+- Activacion de asistentes por voz: el modelo puede integrarse en un bucle de escucha permanente que detecte "Senik" y dispare el asistente, gracias a su entrenamiento especifico en esa palabra y a su tolerancia al tono.
+- Deteccion en conversacion natural: al reconocer la wake-word en medio de una frase, permite activar el asistente sin exigir que el usuario pronuncie la palabra de forma aislada.
+- Sistemas de borde con recursos limitados: con 242 M de parametros y pesos safetensors de aproximadamente 1 GB, es viable en dispositivos con poca memoria si se cuantiza (aunque no se distribuyan variantes GGUF oficiales).
+- Prototipado de interfaces de voz: sirve como componente de escucha en demos y pruebas de concepto de asistentes locales en ingles.
+- Filtrado de audio previo a un ASR mayor: puede actuar como primera etapa que decide si el audio contiene la palabra de activacion antes de enviarlo a un modelo de transcripcion mas costoso.
+- Investigacion sobre robustez al tono en wake-words: el esquema de aumento de semitonos y la evaluacion en hablantes no vistos son un punto de partida reproducible para experimentos de deteccion de palabras clave.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Modelo base (`whisper-small`) | Senik-Whisper-Small |
+| Metrica | Resultado declarado | Referencia |
 |---|---|---|
-| Test multi-pitch (-3 y +3 semitonos) | 0/10 | 10/10 |
+| Precision en wake-word sobre hablantes no vistos (-3/+3 semitonos) | 10/10 (100 %) | 0/10 en linea base sin ajustar |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, WER en LibriSpeech, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, WER en LibriSpeech, etc.) en la informacion disponible. El unico dato de rendimiento es la evaluacion interna de la model card, sin protocolo detallado ni conjunto de test publico.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 241.734.912 parametros en precision FP32 el modelo ocupa aproximadamente 0,97 GB, y en FP16 alrededor de 0,48 GB, mas el overhead de activaciones y del procesador de audio.
-- GPU recomendadas: no documentadas por el autor; por tamano, cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) deberia poder ejecutarlo con holgura.
-- Cabe en GPU consumer: si, previsiblemente en la mayoria de GPUs consumer actuales, aunque no se aportan mediciones oficiales.
-- Opciones de despliegue: pipeline `automatic-speech-recognition` de Transformers; no se documenta compatibilidad explicita con vLLM, llama.cpp, Ollama o TGI (estos ultimos orientados a modelos de texto y no a Whisper).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: en precision fp32 los 242 M de parametros ocupan aproximadamente 1 GB; en fp16 unos 0,5 GB; en int8 unos 0,25 GB (estimacion a partir del numero de parametros, no confirmada por el autor).
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060 o superior cubre holgadamente la inferencia. En entornos profesionales, A100 o H100 no aportan ventaja apreciable para este tamano.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con 2 GB o mas de VRAM, e incluso en CPU para inferencia por lotes pequenos.
+- Opciones de despliegue: `transformers` (pipeline de automatic-speech-recognition), potencialmente ONNX Runtime o llama.cpp no aplica (no es un modelo de lenguaje). No se distribuyen pesos GGUF ni plantillas de Ollama.
+- Latencia y throughput: no disponibles; dependen del hardware y de la duracion del audio de entrada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / audio | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Senik-Whisper-Small | 241.734.912 | no disponible (ventanas de audio de 30 s en Whisper) | en | MIT | Hugging Face (0 descargas) |
-| openai/whisper-small | 241.734.912 (aprox.) | ventanas de audio de 30 s | multilingue | MIT | Hugging Face (ampliamente usado) |
-| openai/whisper-base | no disponible en la informacion | ventanas de audio de 30 s | multilingue | MIT | Hugging Face |
-| openai/whisper-medium | no disponible en la informacion | ventanas de audio de 30 s | multilingue | MIT | Hugging Face |
+| Senik-Whisper-Small | 241,7 M | ventana Whisper Small (no confirmada) | en | MIT | publico en HF |
+| openai/whisper-small | 244 M | 30 s de audio | multilingue | MIT | publico en HF |
+| openai/whisper-base | 74 M | 30 s de audio | multilingue | MIT | publico en HF |
+| Modelos de wake-word dedicados (p. ej. Porcupine, openWakeWord) | muy variable | flujo continuo | varios | variable | SDK / repositorios |
 
-No se dispone de datos de rendimiento comparativo mas alla del test multi-pitch reportado por el autor (0/10 frente a 10/10). No se conocen otros modelos especializados en la wake-word "Senik" con los que comparar directamente.
+La comparacion directa con Whisper Small es la mas pertinente: mismo tamano y arquitectura, pero el modelo de Senik esta especializado en una unica palabra y un unico idioma, mientras que Whisper Small es un ASR generalista multilingue. Frente a soluciones dedicadas de wake-word, este modelo ofrece la ventaja de reutilizar el ecosistema de `transformers`, a costa de un tamano mucho mayor que los detectores ligeros habituales.
 
 ## Limitaciones y advertencias
 
-- Especializacion excesiva: el modelo esta ajustado para una unica palabra ("Senik") y un unico idioma (ingles); su utilidad fuera de ese caso es muy limitada.
-- Posible degradacion del ASR general: el ajuste fino sobre una wake-word puede haber reducido la capacidad de transcripcion generica heredada de `whisper-small`; no se documenta una evaluacion de WER general.
-- Sesgos desconocidos: no se documenta la composicion demografica del dataset de entrenamiento mas alla de voces masculinas y femeninas con desplazamientos de tono; pueden existir sesgos de acento, edad o calidad de grabacion.
-- Riesgo de alucinacion: como todo modelo generativo de texto, puede producir transcripciones erroneas o inventadas, especialmente fuera de las condiciones de entrenamiento.
-- Limitaciones de contexto: Whisper procesa ventanas de audio de 30 segundos; no se documenta el comportamiento en audio mas largo ni en streaming.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantias ni soporte; el modelo se publica con 0 descargas y 0 likes, lo que sugiere ausencia de validacion externa.
-- Caveat para produccion: no se han publicado mediciones de latencia, throughput ni robustez en condiciones reales de ruido; no se recomienda su uso en produccion sin una evaluacion propia.
-- Fecha de creacion futura (2026-11-22) en los metadatos: conviene verificar la integridad y procedencia del repositorio antes de confiar en el.
+- Especializado en una sola palabra ("Senik") y en un solo idioma (ingles); no es un ASR generalista y su rendimiento fuera de esa tarea no esta documentado.
+- La evaluacion de 10/10 se basa en un conjunto muy pequeno (10 muestras), sin protocolo publico ni conjunto de test independiente; la cifra no es estadisticamente significativa.
+- Riesgo de falsos positivos y negativos en condiciones de ruido, acentos no representados o audio de baja calidad; no se documentan pruebas en estos escenarios.
+- La model card contiene afirmaciones no verificables de tipo marketing (sellado criptografico vinculado a hardware cuantico de IBM, "anti-abliteration") que no deben interpretarse como garantias tecnicas.
+- El modelo se distribuye bajo licencia MIT, lo que permite uso comercial, pero el autor no ofrece garantias ni soporte.
+- No se distribuyen pesos cuantizados oficiales; el despliegue en borde requerira conversion propia a GGUF u ONNX.
+- La fecha de creacion del repositorio (2026) y el ecosistema de modelos "Senik" con acceso de pago a otros modelos de la familia son indicios que conviene contrastar antes de adoptar el modelo en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Lysandra999/Senik-Whisper-Small
-- Modelo base: https://huggingface.co/openai/whisper-small
-- Repositorio de Whisper (OpenAI): https://github.com/openai/whisper
-- Paper de Whisper: https://arxiv.org/abs/2212.04356
+- Modelo en Hugging Face: https://huggingface.co/Lysandra999/Senik-Whisper-Small
+- Pagina oficial y demos: https://senik-ai-official.netlify.app
+- Modelo companion 1.7B Hybrid: https://huggingface.co/Lysandra999/Senik-Omni-Morph-1.7B-Hybrid
+- Modelo companion 2B Dense: https://huggingface.co/Lysandra999/Senik-Omni-Morph-2B-Dense
+- Router 0.3B: https://huggingface.co/Lysandra999/Watch-Senik-0.3B-Dec
+- Voz neuronal 82M: https://huggingface.co/Lysandra999/Senik-Voice-82M
+- Voz expresiva 0.5B: https://huggingface.co/Lysandra999/Senik-Voice-Expressive-0.5B

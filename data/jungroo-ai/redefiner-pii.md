@@ -2,117 +2,97 @@
 
 ## Resumen
 
-ReDefiNER PII es un paquete de configuración listo para usar sobre el modelo base `jungroo-ai/redefiner-0.8b`, un transformer de 0,8 mil millones de parámetros especializado en etiquetado de tokens (token classification). No se trata de un modelo nuevo con pesos propios: esta página aloja un rulebook en texto plano y unos ajustes de inferencia que el modelo base interpreta para marcar tramos de texto que corresponden a datos personales. El desarrollador es jungroo-ai y la licencia es Apache 2.0.
+ReDefiNER PII es una configuración predefinida de detección y enmascarado de datos personales (PII) construida sobre el modelo base jungroo-ai/redefiner-0.8b, un modelo de 0,8 mil millones de parámetros desarrollado por Jungroo AI Labs. A diferencia de un detector de PII convencional, este paquete no incluye pesos propios: la página de Hugging Face contiene un libro de reglas en inglés sencillo y su configuración, mientras que los pesos se cargan desde el modelo base. El modelo marca los fragmentos de texto que el libro de reglas define, de modo que cambiar qué se enmascara (o qué se deja de enmascarar) consiste en editar el libro de reglas, sin reentrenamiento.
 
-El problema que resuelve es la redacción de información personal identificable (PII) de forma auditable y modificable sin reentrenar. En lugar de depender de un clasificador cerrado con etiquetas fijas, el usuario edita un fichero de reglas en inglés sencillo (`pii.txt` o `identifiers.txt`) que describe cada tipo de dato con ejemplos, y el modelo de 0,8B marca los spans correspondientes. Esto permite adaptar el comportamiento a dominios concretos (sanitario, legal, financiero) cambiando texto, no pesos.
+El problema que resuelve es la redacción de datos personales en texto en inglés con control explícito y auditable por parte del usuario: el libro de reglas por defecto cubre 20 tipos de datos personales, pero una política propia puede enmascarar menos tipos, conservar algunos (por ejemplo, nombres de personal sanitario pero no de pacientes) o añadir tipos nuevos. El modelo está pensado para ejecutarse en CPU convencional, sin GPU, sin clave de API y sin coste por uso, y funciona sin conexión una vez descargado, de forma que el texto no sale de la máquina.
 
-Su relevancia actual radica en que, según la model card, el modelo base no se entrenó con ningún dataset de datos personales y aun así alcanza un F2 medio de 87,2 en las cuatro tareas inglesas del PII Masking Benchmark, lo que lo situaría en octava posición entre 36 modelos con resultados publicados. Además, ofrece auditoría por span con offsets y confianza, algo poco habitual en filtros de privacidad comerciales.
+La relevancia actual reside en su enfoque de "seguimiento de reglas" sobre un modelo pequeño: según la model card, con el libro de reglas por defecto obtiene una F2 media de 87,2 en las cuatro tareas en inglés del PII Masking Benchmark, lo que lo situaría en octava posición entre 37 modelos, y supera a Privacy Filter de OpenAI (71,4) en cada tarea. La licencia es Apache 2.0, lo que permite uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base `jungroo-ai/redefiner-0.8b`); la página es un paquete de rulebook + ajustes, no un modelo independiente |
-| Parámetros totales | 0,8 mil millones (heredados del modelo base) |
-| Parámetros activos | no disponible (no es MoE según la información proporcionada) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | No disponible (modelo base jungroo-ai/redefiner-0.8b; la página contiene libro de reglas y configuración, no pesos) |
+| Parametros totales | 0,8 mil millones (modelo base) |
+| Parametros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | No disponible; un fragmento enmascarado es como máximo de 64 tokens y los textos largos se leen por partes |
+| Tipos de cuantizacion | Un archivo int8 de 0,77 GB (modelo base); no se detallan otras cuantizaciones |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (los pesos se cargan desde `jungroo-ai/redefiner-0.8b`; la librería es `redefiner>=1.0.9`) |
+| Formato de pesos | Pesos cargados desde jungroo-ai/redefiner-0.8b; formato de archivo no especificado (un archivo int8 de 0,77 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer de 0,8B parámetros orientado a token classification, es decir, asigna una etiqueta a cada token o span del texto de entrada. La innovación principal no está en la arquitectura sino en el mecanismo de control: el modelo interpreta un rulebook en texto plano con secciones `[TYPE]`, una descripción de una línea y líneas de ejemplo, y marca los spans que encajan con esas reglas. Esto convierte la política de redacción en un artefacto legible y versionable, en lugar de un conjunto opaco de pesos.
+La información disponible no detalla la arquitectura interna del modelo base jungroo-ai/redefiner-0.8b más allá de su tamaño (0,8B parámetros) y de que la tarea es token-classification orientada a la detección de spans de PII. El modelo se presenta como un "rule-following" tagger: marca los fragmentos que define un libro de reglas en inglés sencillo, y la configuración publicada en esta página (jungroo-ai/redefiner-pii) aporta el libro de reglas por defecto y sus ajustes, no un segundo conjunto de pesos.
 
-Según la model card, ReDefiNER no se entrenó con ningún dataset de datos personales. Los detalles sobre número de tokens de entrenamiento, composición del corpus y si hubo RLHF o DPO no están disponibles en la información proporcionada. El paquete incluye dos ajustes relevantes de inferencia: `none_bias` (sesgo hacia la clase "no es PII", con valor 2 por defecto para `pii.txt` y 4 para `identifiers.txt`) y `min_confidence` (umbral de confianza, con 0,35 recomendado para `identifiers.txt`).
+No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La model card indica explícitamente que el modelo no se ha entrenado con ningún conjunto de datos de datos personales. La innovación destacable es el control mediante libro de reglas editable sin reentrenamiento, junto con la salida de un archivo de auditoría que registra cada span enmascarado con su tipo, confianza y desplazamientos de caracteres en el original.
 
 ## Capacidades
 
-- Detección y enmascaramiento de PII en texto en inglés mediante etiquetado de spans.
-- Rulebook por defecto (`pii.txt`) con 20 tipos: nombres, tratamientos, nombres de usuario, correos, teléfonos, direcciones, lugares, coordenadas, organizaciones, puestos de trabajo, fechas y horas, edades, género, nacionalidad y otros datos demográficos, números de identificación gubernamentales y de otro tipo, direcciones IP, URLs, números de tarjeta y de cuenta bancaria, contraseñas y claves.
-- Rulebook reducido (`identifiers.txt`) con 10 tipos: nombres, correos, teléfonos, direcciones, fechas de nacimiento, números de identificación, números de tarjeta, números de cuenta, direcciones IP y credenciales.
-- Personalización sin reentrenamiento: basta con editar o escribir un rulebook nuevo en texto plano.
-- Salida de auditoría: el comando `redefiner redact` genera un `.audit.json` con cada span enmascarado, su tipo, su confianza y los offsets de caracteres en el original.
-- Uso desde Python (`Tagger.from_pretrained(...)` y `tagger.extract(...)`) y desde línea de comandos (`redefiner redact`).
-- Ejecución en CPU según los ejemplos de la model card.
-- No se documentan en la información disponible capacidades de tool calling, razonamiento multi-paso, visión, audio ni modo "thinking".
+- Detección y enmascarado de datos personales en texto en inglés: 20 tipos de PII en el libro de reglas por defecto (persona, organización, correo electrónico, teléfono, fecha y hora, número de identificación, dirección, entre otros).
+- Enmascarado controlado por política propia en inglés sencillo: permite enmascarar menos tipos, conservar algunos o añadir tipos nuevos sin reentrenar.
+- Salida de texto enmascarado más un archivo de auditoría (`redefiner redact`) con cada span, su tipo, confianza y offsets de caracteres.
+- Extracción de spans exactos con tipo y confianza mediante `Tagger.extract` en Python.
+- Ejecución en CPU sin GPU, sin clave de API y sin coste por uso; funciona sin conexión tras la descarga.
+- Interfaces: línea de comandos (`redefiner redact`), Python, servidor HTTP local (`redefiner serve`) y plugins para Presidio, spaCy, LangChain y LlamaIndex.
+- Tarea de token-classification (pipeline_tag), orientada a clasificación de spans más que a generación de texto libre.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Redacción de notas clínicas antes de compartirlas con terceros: el rulebook `pii.txt` enmascara nombres de pacientes, fechas de nacimiento, identificadores de paciente, direcciones y teléfonos en una sola pasada, y el fichero de auditoría permite revisar qué se ha ocultado y con qué confianza.
-- Cumplimiento de RGPD en pipelines de datos: integrado como paso previo a la ingesta de documentos en un almacén analítico, el modelo elimina correos, teléfonos, IP y credenciales, y el rulebook versionado sirve como evidencia de la política aplicada.
-- Anonimización de transcripciones de atención al cliente: con `identifiers.txt` se conservan fechas, lugares y organizaciones legibles para análisis de negocio, mientras se enmascaran nombres, contactos y números de cuenta.
-- Preparación de datasets para investigación: al no haberse entrenado con datos personales y permitir reglas explícitas, encaja en flujos donde se exige documentar qué categorías se han eliminado antes de publicar un corpus.
-- Revisión de logs y ficheros de configuración: el rulebook cubre contraseñas, claves, tokens de API, direcciones IP y URLs, lo que permite sanitizar artefactos de depuración antes de adjuntarlos a un ticket o a un repositorio.
-- Despliegue local en entornos con restricciones de salida de datos: al ejecutarse en CPU y con pesos de 0,8B, puede correr en una estación de trabajo sin enviar el texto a servicios externos, algo crítico en sectores regulados.
-- Adaptación a dominios específicos: un despacho jurídico o una aseguradora puede escribir su propio rulebook con secciones `[TYPE]` para números de póliza o referencias judiciales, sin tocar los pesos.
+- Redacción de notas clínicas: una clínica escribe una política que enmascara nombres de pacientes, fechas de nacimiento y números de tarjeta pero conserva nombres de personal y fechas de visita; el modelo aplica esa política sobre las notas antes de archivarlas o compartirlas, con auditoría de cada span.
+- Cumplimiento y protección de datos en texto libre: enmascarar correos, teléfonos, direcciones e identificadores en documentos internos antes de enviarlos a terceros o de almacenarlos, usando el libro de reglas por defecto de 20 tipos.
+- Preprocesado de datos para entrenamiento o analítica: eliminar PII de corpus en inglés antes de usarlos en pipelines de datos, con salida de offsets que permite revisar y validar manualmente los spans detectados.
+- Integración en aplicaciones Python existentes: usar los plugins para Presidio, spaCy, LangChain y LlamaIndex con el fin de añadir una capa de redacción local en flujos de procesamiento de documentos o de recuperación aumentada.
+- Servicio local de redacción por HTTP: desplegar `redefiner serve` en un servidor propio para que otras aplicaciones envíen texto y reciban la versión enmascarada y su auditoría, sin que el texto salga de la infraestructura.
+- Despliegue en entornos con recursos limitados o sin conectividad: al ejecutarse en CPU con unos 3 GB de memoria en pico y funcionar sin conexión tras la descarga, es adecuado para portátiles, estaciones de trabajo sin GPU o entornos aislados.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card. F2 a nivel de carácter sobre las particiones de test completas del PII Masking Benchmark (PIIMB), tareas en inglés.
+Según la model card, con el libro de reglas por defecto el modelo obtiene una F2 media de 87,2 en las cuatro tareas en inglés del PII Masking Benchmark, lo que lo situaría en octava posición entre 37 modelos, y supera a Privacy Filter de OpenAI (71,4) en cada tarea. La información proporcionada no incluye el desglose por tarea ni los resultados de RedactionBench y PolicyMask, que la model card menciona pero no detalla en el texto disponible.
 
-| Configuración | Privy | Gretel | AI4Privacy EN | Nemotron-PII | Media | Puesto entre 37 |
-|---|---:|---:|---:|---:|---:|---:|
-| Esta página, `pii.txt` | 73,4 | 94,1 | 96,4 | 84,8 | 87,2 | 8.º |
-| Esta página, `identifiers.txt` | 51,9 | 88,3 | 90,5 | 58,8 | 72,4 | 23.º |
-| Rulebook escrito por dataset | 80,5 | 94,5 | 97,1 | 86,0 | 89,5 | 6.º |
-| OpenMed privacy-filter-multilingual-v2 (mejor media) | 81,8 | 97,3 | 97,5 | 90,7 | 91,8 | 1.º |
-| NVIDIA gliner-PII | 71,4 | 92,0 | 94,5 | 77,2 | 83,8 | no disponible |
-| Fastino gliner2-privacy-filter-PII-multi | 64,6 | 93,6 | 91,4 | 85,4 | 83,7 | no disponible |
-| OpenAI Privacy Filter | 53,6 | 86,9 | 84,3 | 60,7 | 71,4 | no disponible |
-| Presidio (en_core_web_lg) | 51,8 | 75,8 | 73,4 | 72,9 | 68,5 | no disponible |
-
-RedactionBench (200 documentos etiquetados bajo integridad contextual; R-Score con umbral de confianza ajustado por modelo):
-
-| Configuración | R-Score | Puesto entre 45 |
-|---|---:|---:|
-| Esta página, `identifiers.txt` | 0,520 | 11.º |
-| Esta página, `pii.txt` | 0,393 | 15.º |
-| Perplexity PII-Tracer | 0,601 | 6.º |
-| OpenAI Privacy Filter | 0,533 | 9.º |
-| Fastino GLiNER2 PII | 0,445 | 12.º |
-
-Notas de la model card: el puesto se calcula entre los 36 modelos con resultados publicados, ordenados por la media de esas cuatro tareas; PIIMB promedia seis tareas y no se ejecutaron las dos multilingües. De los siete modelos por encima de `pii.txt`, cinco declaran entrenamiento con al menos un dataset fuente de PIIMB; ReDefiNER no usó ninguno. Los rulebooks se seleccionaron sobre documentos de desarrollo y cada test se ejecutó una sola vez.
+| Benchmark | Métrica | Resultado | Referencia |
+|---|---|---|---|
+| PII Masking Benchmark (4 tareas en inglés) | F2 media | 87,2 | 8.º de 37 modelos (según la model card) |
+| Comparación con Privacy Filter (OpenAI) | F2 | Superior en cada tarea | Privacy Filter: 71,4 |
+| RedactionBench | No disponible | No disponible | No disponible |
+| PolicyMask | No disponible | No disponible | No disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; con 0,8B parámetros, la inferencia en FP16 requeriría del orden de 1,6 GB solo para pesos, más overhead de activaciones y del runtime de la librería `redefiner`. Las cifras exactas no están publicadas.
-- GPU recomendadas: no disponible. Los ejemplos de la model card se ejecutan en CPU, lo que sugiere que no requiere GPU dedicada.
-- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño de 0,8B, aunque no se confirma en la información disponible.
-- Opciones de despliegue: librería `redefiner>=1.0.9` (Python) y CLI `redefiner redact`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- Memoria: unos 3 GB en pico, según la model card.
+- CPU: funciona en CPU convencional; en un Apple M2 tarda 11 segundos en el primer texto (el libro de reglas se lee una vez y luego se cachea) y menos de un segundo en textos cortos posteriores.
+- GPU: opcional; la model card indica que funciona también en GPU NVIDIA, sin especificar modelos concretos.
+- GPU de consumo: no se detallan modelos concretos; al ejecutarse en CPU, no requiere GPU dedicada.
+- Despliegue: línea de comandos (`redefiner redact`), Python (`Tagger.extract`), servidor HTTP local (`redefiner serve`) y plugins para Presidio, spaCy, LangChain y LlamaIndex.
+- Latencia y throughput: no se proporcionan cifras de throughput; la única referencia de latencia es la del Apple M2 citada arriba.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | F2 medio PIIMB (4 tareas EN) | R-Score RedactionBench | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ReDefiNER PII (`pii.txt`) | 0,8B | no disponible | 87,2 | 0,393 | Apache 2.0 | Hugging Face |
-| OpenMed privacy-filter-multilingual-v2 | no disponible | no disponible | 91,8 | no disponible | no disponible | Hugging Face |
-| NVIDIA gliner-PII | no disponible | no disponible | 83,8 | no disponible | no disponible | Hugging Face |
-| Fastino gliner2-privacy-filter-PII-multi | no disponible | no disponible | 83,7 | 0,445 | no disponible | Hugging Face |
-| OpenAI Privacy Filter | no disponible | no disponible | 71,4 | 0,533 | no disponible | no disponible |
-| Presidio (en_core_web_lg) | no disponible | no disponible | 68,5 | no disponible | no disponible | open source |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ReDefiNER PII (jungroo-ai) | 0,8B (modelo base) | No disponible; spans de hasta 64 tokens | Detección de PII guiada por libro de reglas editable, en CPU | Apache 2.0 | Hugging Face, paquete `redefiner>=1.0.9` |
+| Privacy Filter (OpenAI) | No disponible | No disponible | Detección de PII | No disponible en la información | Referenciado en la model card; F2 de 71,4 en PIIMB |
+| Resto de modelos del PII Masking Benchmark | No disponible | No disponible | Detección de PII | No disponible | 37 modelos evaluados; ReDefiNER PII quedaría 8.º |
 
-La ventaja diferencial de ReDefiNER PII no es la puntuación bruta sino la combinación de reglas editables, auditoría por span y ejecución local con un modelo pequeño. OpenMed lidera en F2 medio, mientras que Perplexity PII-Tracer y OpenAI Privacy Filter superan a ReDefiNER en R-Score de RedactionBench.
+La información proporcionada no incluye datos suficientes para comparar parámetros, contexto ni licencia de los modelos alternativos del benchmark.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se han publicado resultados en otras lenguas.
-- No se entrenó con datasets de PII, lo que puede traducirse en menor cobertura en dominios con formatos de identificadores muy específicos (por ejemplo, números de la seguridad social de países concretos) salvo que se amplíe el rulebook.
-- El rulebook `identifiers.txt` puede enmascarar etiquetas de campo junto a su valor (en el ejemplo de la model card, "patient ID" con confianza 0,12 y "date of birth" con 0,33); se recomienda un umbral `min_confidence` de 0,35.
-- Los dos rulebooks intercambian posiciones entre benchmarks: `pii.txt` rinde mejor en PIIMB y `identifiers.txt` en RedactionBench, porque este último penaliza enmascarar lo que debería quedar legible. La elección del rulebook debe alinearse con la política de privacidad del caso de uso.
-- Riesgo de alucinación de spans: no hay datos publicados sobre falsos positivos sistemáticos más allá de las métricas de F2; conviene revisar el `.audit.json` en flujos críticos.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Licencia Apache 2.0 permite uso comercial, pero la model card no incluye garantías ni cláusulas adicionales sobre exactitud en entornos regulados.
-- El paquete depende de la librería `redefiner>=1.0.9`; no se documenta compatibilidad con otros runtimes de inferencia, lo que limita la integración en stacks que solo soportan formatos estándar como GGUF o safetensors vía transformers.
-- El modelo base es de 0,8B, por lo que su capacidad de razonamiento general es limitada; su función es exclusivamente el etiquetado de spans según reglas.
+- Solo admite inglés; no se documenta soporte multilingüe.
+- Un span enmascarado es como máximo de 64 tokens; los textos largos se procesan por partes, lo que puede afectar a entidades que crucen esos límites.
+- Los registros (logs), el código y los registros de API obtienen puntuaciones muy inferiores al texto en prosa, según la propia model card.
+- El modelo no se ha entrenado con ningún conjunto de datos de datos personales, lo que conviene tener en cuenta al evaluar su cobertura en dominios especializados.
+- No se detallan sesgos conocidos ni tasas de alucinación en la información disponible; al ser un modelo de clasificación de spans, el riesgo principal es la omisión o el marcado incorrecto de entidades.
+- La licencia Apache 2.0 permite uso comercial, modificación y distribución; no se indican restricciones adicionales.
+- La página no contiene pesos: requiere cargar el modelo base jungroo-ai/redefiner-0.8b y la versión del paquete `redefiner` 1.0.9 o superior.
+- El rendimiento citado (F2 de 87,2) corresponde al libro de reglas por defecto; una política propia puede alterar los resultados y debe probarse antes de usarla en producción.
 
 ## Enlaces
 
-- Página de Hugging Face: https://huggingface.co/jungroo-ai/redefiner-pii
+- Página del modelo: https://huggingface.co/jungroo-ai/redefiner-pii
 - Modelo base: https://huggingface.co/jungroo-ai/redefiner-0.8b
-- Guía de rulebooks: enlazada en la model card como `[guide]` (URL no incluida en la información proporcionada)
-- Proyecto ReDefiNER: enlazado en la model card como `[main]` (URL no incluida en la información proporcionada)
-- PII Masking Benchmark (PIIMB): referencia mencionada, URL no incluida en la información proporcionada
-- RedactionBench: referencia mencionada, URL no incluida en la información proporcionada
+- Guía de redacción de PII: https://jungroo.com/redefiner/pii-redaction
+- Código: https://github.com/jungroo-ai/redefiner
+- Sitio del desarrollador: https://jungroo.com/redefiner/
+- Contacto: hello@jungroo.com

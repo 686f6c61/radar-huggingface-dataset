@@ -2,88 +2,123 @@
 
 ## Resumen
 
-Sola-air-1.5b es un modelo de lenguaje publicado en Hugging Face por el usuario bennett-xdlabs bajo licencia Apache 2.0. El repositorio contiene unicamente la declaracion de licencia en su model card, sin documentacion tecnica adicional: no se especifican arquitectura, numero de parametros reales, datos de entrenamiento ni capacidades. El nombre sugiere un modelo de aproximadamente 1.500 millones de parametros, pero este dato no esta confirmado por el autor en la informacion disponible.
+`sola-air-1.5b` es un modelo de generación de texto especializado en escribir componentes para Sola AIR, un framework de interfaz reactiva de código abierto con un runtime de unos 7,8 kB. Lo desarrolla el usuario `bennett-xdlabs` y parte de `Qwen/Qwen2.5-Coder-1.5B-Instruct`, afinado mediante QLoRA para producir exclusivamente ficheros `.sola` (script, markup y estilos con ámbito en un solo fichero). El problema que ataca es concreto: los modelos de código generalistas tienden a desviarse hacia React, Vue u otros frameworks, añaden relleno conversacional y generan bloques de plantilla mal cerrados.
 
-La relevancia del modelo es dificil de evaluar sin documentacion. Su licencia permisiva (Apache 2.0) lo hace teoricamente apto para uso comercial y modificacion, pero la ausencia de especificaciones tecnicas, benchmarks y ejemplos de uso impide recomendarlo para entornos de produccion sin una evaluacion previa por parte del integrador.
+La relevancia del modelo está en su tamaño y en su despliegue local: 1.543.714.304 parámetros, cuantización Q4_K_M de 986 MB y un consumo de VRAM de unos 1,2 GB. Esto permite ejecutarlo en GPUs de gama de entrada (Quadro P620, GTX 1650), en memoria unificada de Apple Silicon o en CPU, sin llamadas a la nube. La versión actual de los pesos corresponde a un reentrenamiento con 677 ejemplos verificados con el compilador `sola-check` antes de entrenar.
 
-El repositorio registra cero descargas y cero likes en el momento de la consulta, y fue creado el 15 de noviembre de 2026. Se trata, por tanto, de una publicacion reciente y sin traccion conocida en la comunidad.
+La licencia es Apache 2.0 y la distribución se hace en formato GGUF, con integración directa en Ollama. El modelo está pensado como asistente de generación de componentes dentro del ecosistema Sola AIR, no como un modelo de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre sugiere ~1.5B, sin confirmar) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-Coder-1.5B-Instruct) |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Q4_K_M (GGUF); otras cuantizaciones no disponibles |
+| Idiomas soportados | Ingles (segun la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | GGUF (fichero `sola-air-1.5b-q4_k_m.gguf` de 986 MB) |
+| Modelo base | Qwen/Qwen2.5-Coder-1.5B-Instruct |
+| Metodo de ajuste | QLoRA, rango 16, alpha 16 |
+| Tamano del repositorio | 2,0 GB |
+| Descargas en el Hub | 335 |
+| Fecha de creacion | 15 de noviembre de 2026 |
+| Ultima actualizacion | 17 de noviembre de 2026 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si emplea un transformer denso, una arquitectura MoE, SSM o hibrida, asi como el numero exacto de parametros, la longitud de contexto nativa o las tecnicas de atencion utilizadas.
+El modelo hereda la arquitectura del transformer decoder-only de Qwen2.5-Coder-1.5B-Instruct y se ha afinado con QLoRA (rango 16, alpha 16) sobre ese checkpoint. El ajuste no modifica la arquitectura base: el objetivo es redirigir la distribución de salida hacia la sintaxis y las convenciones de Sola AIR, evitando las derivas hacia React (`useState`) o Vue (bindings `@click`) que produce el modelo original.
 
-Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion, proporciones de codigo o multilingue), ni sobre si se aplicaron tecnicas de alineacion como RLHF, DPO o instruction tuning. No se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido.
+El conjunto de entrenamiento de la versión actual (16 de noviembre de 2026) consta de 677 ejemplos que cubren componentes nuevos, ediciones, correcciones y respuestas breves sobre el framework. Cada respuesta de código se validó con `sola-check` y se montó en un navegador antes de incorporarse al entrenamiento. Se entrenó durante una época y la pérdida se calculó únicamente sobre las respuestas. Los ejemplos siguen las reglas de redacción ASD-STE100 y la convención de responder primero, sin preámbulos. La versión anterior se entrenó con 1.500 filas pero solo 258 respuestas distintas, y su conjunto de evaluación se solapaba con el de entrenamiento; el reentrenamiento corrige ambos problemas. No se documenta el número de tokens de entrenamiento ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la informacion disponible.
-- No hay confirmacion de soporte de tool calling o function calling.
-- No hay confirmacion de capacidades de agente o razonamiento multi-paso.
-- No hay confirmacion de soporte multilingue ni de idiomas concretos.
-- No hay confirmacion de capacidades de vision, audio o modo thinking.
-- El unico dato funcional cierto es que el modelo esta publicado en Hugging Face bajo licencia Apache 2.0, lo que permite inspeccionar los pesos y evaluarlos localmente.
+- Generación de ficheros `.sola` completos: script con `$state` y `$derived`, markup y estilos con ámbito en un único fichero.
+- Generación de componentes nuevos, ediciones, correcciones y respuestas breves sobre el framework.
+- Respuestas directas al grano, sin relleno conversacional ni preámbulos del tipo "Sure! Here is your code".
+- Salida sin bloques de HTML en bruto ni fences de código espurios en la mayoría de los casos.
+- Formato de salida validable de forma estática con `checkSource` del paquete `@sola-air-ui/compiler`.
+- Capacidad de montaje y renderizado en navegador tras compilar con `compile`.
+- Ejecución local en Ollama mediante `ollama run hf.co/bennett-xdlabs/sola-air-1.5b`.
+- Soporte de tool calling o function calling: no disponible.
+- Capacidades de agente y razonamiento multi-paso: no disponibles.
+- Capacidades multilingües: solo inglés según la model card.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-Dado que no se documentan capacidades, los siguientes casos son escenarios genericos para un modelo de ~1.5B parametros que el integrador debera validar empiricamente antes de adoptar:
-
-- Prototipado rapido en local: un modelo de este tamano puede ejecutarse en GPU de consumo y servir para validar pipelines de generacion de texto antes de escalar a modelos mayores.
-- Clasificacion y extraccion de informacion: tareas de etiquetado de texto, extraccion de entidades o enrutamiento de consultas en las que un modelo pequeno reduce coste frente a alternativas de mayor tamano, previa evaluacion de calidad.
-- Generacion de texto asistida en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 facilita la integracion en productos comerciales sin obligaciones de atribucion adicionales mas alla de las estandar.
-- Fine-tuning especifico de dominio: el tamano reducido abarata el ajuste fino sobre datos propios (soporte tecnico, dominio legal, etc.), siempre que la arquitectura y el formato de pesos sean compatibles con las herramientas habituales.
-- Despliegue en el borde o en entornos con recursos limitados: si el modelo confirma los ~1.5B parametros, podria ejecutarse en CPU o GPU de gama baja mediante cuantizacion, aunque no se documentan formatos GGUF disponibles.
-- Experimentacion academica: util como linea base para comparativas de eficiencia o estudios de destilacion, dada su licencia abierta.
+- Generación de componentes de interfaz en Sola AIR: el modelo produce ficheros `.sola` que pasan `sola-check` en 17 de 20 casos del benchmark del autor y se montan en navegador en 17 de 20, lo que lo hace adecuado para prototipado rápido de componentes dentro del framework.
+- Asistente local en el editor: integrado con `@sola-air-ui/compiler`, permite validar estáticamente la salida con `checkSource` y compilarla con `compile` en Node.js, Vite o Bun, todo sin conexión a servicios externos.
+- Edición y corrección de componentes existentes: los 677 ejemplos de entrenamiento incluyen ediciones y correcciones, por lo que el modelo puede reescribir fragmentos de código `.sola` manteniendo las convenciones del framework.
+- Despliegue en hardware de gama de entrada: con 986 MB en Q4_K_M y 1,2 GB de VRAM, cabe en una Quadro P620 o una GTX 1650, lo que permite ofrecer asistencia de código en equipos sin GPU de gama alta.
+- Ejecución en CPU para entornos sin GPU: medido a 18,8 tok/s en un Intel Core i5-8500T de 6 núcleos con `num_gpu 0`, suficiente para generar un componente en unos 23 segundos.
+- Entornos con requisitos de privacidad: al ejecutarse íntegramente en local y no realizar llamadas a la nube, encaja en flujos de trabajo donde el código no puede salir de la máquina.
+- Aprendizaje del framework: las respuestas breves sobre el framework incluidas en el entrenamiento permiten usarlo como asistente de consulta sobre la sintaxis y las convenciones de Sola AIR.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+El autor publica un benchmark ejecutado el 16 de noviembre de 2026 con 20 prompts, sobre una NVIDIA Quadro P620 a través de Ollama y evaluado con el compilador 1.7.3.
+
+| Metrica | Pesos actuales | Pesos anteriores | Modelo base |
+|---|---|---|---|
+| Salidas que pasan `sola-check` | 17/20 | 16/20 | no disponible |
+| Salidas que montan y renderizan en navegador | 17/20 (segunda ejecucion: 18/20) | 15/20 | 2/20 |
+| Fences de HTML en bruto o relleno conversacional | 0 | no disponible | no disponible |
+| Uso de sintaxis Vue | 1 caso (binding `:class` en Badge, en ambas ejecuciones) | 0 | no disponible |
+| Velocidad de generacion | 28,8 tok/s (Quadro P620) | no disponible | no disponible |
+| Tiempo por componente | ~13 s (mediana 13 s, rango 10-20 s) | ~30 s | no disponible |
+
+| Configuracion | Memoria del sistema | VRAM | Velocidad | Estado |
+|---|---|---|---|---|
+| NVIDIA Quadro P620 / GTX 1650 | 8 GB | 1,2 GB | 28,8 tok/s | Medido (28,9 tok/s en segunda ejecucion) |
+| Apple Silicon (M1 a M4, memoria unificada) | 8 GB unificados | 1,2 GB compartidos | no disponible | No medido |
+| Solo CPU (x86_64 AVX2 / ARM64) | 4 GB | 0 MB | 18,8 tok/s | Medido en Intel Core i5-8500T, 6 nucleos, `num_gpu 0` (pesos anteriores) |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible oficialmente. Como referencia orientativa para un modelo de ~1.5B parametros en fp16 se situaria en torno a 3-4 GB, y en cuantizacion de 4 bits en torno a 1-1.5 GB, pero estos valores no estan confirmados por el autor.
-- GPU recomendadas: no disponible. Por tamano, cabria esperar compatibilidad con GPUs de consumo (RTX 3060, RTX 4060, RTX 4090) si se confirma el tamano, sin verificacion oficial.
-- Cabe en GPU de consumo: no confirmado, aunque el nombre sugiere que si.
-- Opciones de despliegue: no disponible. No se documentan pesos en formato GGUF, GPTQ, AWQ ni integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: 1,2 GB con la cuantización Q4_K_M (fichero de 986 MB).
+- GPU de gama de entrada: Quadro P620 o GTX 1650 con 8 GB de memoria del sistema; medido a 28,8 tok/s.
+- Apple Silicon: M1 a M4 con 8 GB de memoria unificada; cabe en 1,2 GB compartidos, aunque el rendimiento no se ha medido.
+- CPU: 4 GB de memoria del sistema, sin VRAM; medido a 18,8 tok/s en un Intel Core i5-8500T de 6 núcleos con `num_gpu 0`.
+- Cabe en GPUs de consumo con 2 GB o más de VRAM, como la propia Quadro P620 o GPUs de portátil de la serie MX.
+- Opciones de despliegue: Ollama es la vía documentada, tanto con `ollama run hf.co/bennett-xdlabs/sola-air-1.5b` como creando el modelo desde el `Modelfile` incluido en el repositorio. Otros runners GGUF (llama.cpp, vLLM, TGI) no se documentan en la información disponible.
+- Latencia: unos 13 segundos por componente en Quadro P620 (mediana 13 s, rango 10-20 s) y unos 23 segundos en CPU con los pesos anteriores.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa rigurosa sin especificaciones confirmadas del modelo. A modo de referencia de categoria (modelos abiertos de ~1.5B parametros), se citan alternativas consolidadas, si bien la comparacion con sola-air-1.5b no puede completarse:
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| sola-air-1.5b | 1.543.714.304 | no disponible | Generacion de componentes Sola AIR (QLoRA sobre Qwen2.5-Coder-1.5B-Instruct) | Apache 2.0 | GGUF en Hugging Face y Ollama |
+| Qwen2.5-Coder-1.5B-Instruct | 1.500 millones (aprox.) | no disponible | Generacion de codigo generalista | Apache 2.0 | Hugging Face |
+| Modelos de codigo de ~1,5B de otros fabricantes | no disponible | no disponible | Generacion de codigo generalista | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| sola-air-1.5b | no disponible (~1.5B por nombre) | no disponible | Apache 2.0 | Hugging Face |
-| Qwen2.5-1.5B | 1.5B | 32K (base) | Apache 2.0 | Hugging Face |
-| SmolLM2-1.7B | 1.7B | 8K | Apache 2.0 | Hugging Face |
-| Llama 3.2-1B | 1.2B | 128K | Llama 3.2 Community License | Hugging Face |
-
-Los datos de los modelos comparados corresponden a sus fichas publicas; los de sola-air-1.5b no estan disponibles, por lo que no se puede afirmar equivalencia de rendimiento.
+La comparación directa con el modelo base es la más relevante: en el benchmark del autor, el modelo base solo monta y renderiza 2 de 20 salidas frente a las 17 de `sola-air-1.5b`, lo que cuantifica la ganancia del ajuste para esta tarea concreta. No se dispone de datos de benchmarks estándar para comparar con otras alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se puede verificar arquitectura, tamano, contexto ni calidad del modelo.
-- Sin benchmarks publicados: imposible estimar su rendimiento relativo frente a alternativas de la misma categoria.
-- Sin datos de sesgos ni de composicion del entrenamiento: riesgo desconocido de sesgos sociales, culturales o linguisticos.
-- Riesgo de alucinacion no evaluado: al no conocerse el proceso de alineacion, no puede descartarse un comportamiento propenso a inventar informacion.
-- Idiomas no declarados: no hay garantia de calidad en castellano ni en ningun otro idioma.
-- Cero descargas y cero likes: no existe evidencia de uso ni validacion por parte de la comunidad.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero el integrador asume toda la responsabilidad sobre el comportamiento del modelo en produccion.
-- Recomendacion: realizar una evaluacion empirica propia (perplejidad, tareas de referencia, pruebas de seguridad) antes de cualquier despliegue.
+- Especialización estrecha: el modelo está entrenado para escribir ficheros `.sola` y nada más; su utilidad fuera de ese framework es limitada.
+- Idioma: solo se declara inglés; no hay soporte documentado de castellano ni de otros idiomas.
+- Deriva ocasional hacia otros frameworks: en el benchmark del autor, una de las 20 salidas usó sintaxis Vue (un binding `:class` en Badge), en ambas ejecuciones.
+- Tasa de fallo no nula: 3 de 20 salidas no pasan `sola-check` y 3 de 20 no montan en navegador, según el benchmark del autor; se recomienda validar siempre la salida con el compilador antes de usarla.
+- Conjunto de evaluación pequeño: el benchmark se basa en 20 prompts, por lo que las cifras tienen un margen de error amplio.
+- Riesgo de alucinación: no evaluado de forma específica en la información disponible; al ser un modelo de 1,5B, la generación de APIs o convenciones inexistentes del framework es plausible.
+- Sesgos: no documentados en la información disponible.
+- Longitud de contexto: no documentada; no se debe asumir la del modelo base sin confirmación.
+- Rendimiento en Apple Silicon: no medido por el autor.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo depende de las convenciones y el compilador de Sola AIR, por lo que la viabilidad en producción pasa por integrar `@sola-air-ui/compiler` en el pipeline.
+- Fecha de creación en el Hub (noviembre de 2026) posterior a la fecha de la información de referencia; conviene verificar la vigencia de los pesos antes de desplegar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/bennett-xdlabs/sola-air-1.5b
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/bennett-xdlabs/sola-air-1.5b
+- Sitio web de Sola AIR: https://sola-air.dev
+- Demo interactiva: https://sola-air.dev/demo
+- Documentación: https://sola-air.dev/docs
+- Ollama: https://ollama.ai
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
+- Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0
+- Paquete del compilador: `@sola-air-ui/compiler` (Node.js, Vite o Bun)

@@ -2,95 +2,92 @@
 
 ## Resumen
 
-ONIX-Yi-1.5-9B-Chat-GGUF es una cuantizacion en formato GGUF del modelo 01-ai/Yi-1.5-9B-Chat, publicada por el usuario pranil00 bajo la etiqueta de la comunidad ONIX. El artefacto emplea el esquema de cuantizacion Q5_K_M (5,5 bits por peso) y reduce el peso de los pesos de 17,27 GB en FP16 a 5,94 GB, lo que permite ejecutar un modelo de 8.830 millones de parametros en hardware de consumo como Apple Silicon, GPUs NVIDIA de las series RTX 30/40/50 o equipos de sobremesa con CPU.
+ONIX-Yi-1.5-9B-Chat-GGUF es una cuantización en formato GGUF (concretamente Q4_K_M) del modelo 01-ai/Yi-1.5-9B-Chat, publicada por el usuario pranil00 bajo la etiqueta de comunidad ONIX. No se trata de un modelo entrenado desde cero, sino de una conversión de pesos del Yi-1.5-9B-Chat original a un formato optimizado para inferencia local con llama.cpp y Ollama. El modelo base lo desarrolla 01-ai (01.AI), laboratorio fundado por Kai-Fu Lee.
 
-El modelo base, Yi-1.5-9B-Chat, pertenece a la familia LLaMA y esta desarrollado por 01-ai. Esta variante cuantizada no introduce cambios arquitectonicos ni de entrenamiento: es una conversion de pesos orientada al despliegue local. Su relevancia radica en que habilita la inferencia de un modelo de casi 9.000 millones de parametros en equipos con 6-8 GB de memoria unificada o VRAM, un umbral que queda fuera del alcance de la version FP16.
+El modelo resuelve el problema de ejecutar un LLM conversacional de aproximadamente 8.800 millones de parámetros en hardware de consumo, reduciendo el peso de los pesos de aproximadamente 17 GB en FP16 a unos 4,96 GB en Q4_K_M. La arquitectura subyacente es un transformer denso (no MoE) con atención estándar, entrenado originalmente por 01-ai con un contexto largo y capacidades multilingües.
 
-La publicacion incluye una tabla de requisitos de hardware, comandos de ejecucion para llama.cpp, Ollama, LM Studio, Jan y la CLI run-any-model, y un informe de telemetria propio. No se documentan idiomas soportados ni resultados de benchmarks en la informacion disponible.
+La relevancia de esta ficha radica en que es una publicación de cuantización de terceros, sin model card detallada más allá de instrucciones de uso, con muy poca tracción (224 descargas, 0 likes) y sin benchmarks propios. Cualquier evaluación de rendimiento debe remitirse al modelo base Yi-1.5-9B-Chat, no a esta conversión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer, familia LLaMA |
-| Parametros totales | 8.829.403.136 (8,83 B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens (ventana optima declarada en GPU y Apple Silicon); 4.096 tokens en CPU |
-| Tipos de cuantizacion | Q5_K_M (5,5 bits por peso); unico artefacto publicado |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso (modelo base Yi-1.5-9B-Chat) |
+| Parametros totales | 8.829.407.232 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Yi-1.5 soporta contexto largo; consultar model card de 01-ai) |
+| Tipos de cuantizacion | Q4_K_M (unica publicada en este repo) |
+| Idiomas soportados | no disponible en la informacion proporcionada |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo `01-ai--Yi-1.5-9B-Chat-Q5_K_M.gguf`, 5,94 GB) |
+| Formato de pesos | GGUF |
+| Tamano de pesos (Q4_K_M) | 4,96 GB |
+| Tamano del repositorio | 5,3 GB |
+| Modelo base | 01-ai/Yi-1.5-9B-Chat |
+| Libreria | gguf |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Yi-1.5-9B-Chat es un transformer decoder-only de la familia LLaMA con 8.830 millones de parametros. La model card de esta publicacion no detalla la composicion del dataset, el numero de tokens de entrenamiento ni si se aplicaron fases de RLHF o DPO; esa informacion corresponderia a la model card original de 01-ai, que no se incluye en la informacion proporcionada. Por tanto, los detalles de entrenamiento se consideran no disponibles en esta ficha.
+Esta publicacion no entrena ningun modelo: es una conversion de pesos del Yi-1.5-9B-Chat de 01-ai al formato GGUF mediante llama.cpp, segun indica la model card ("Verified authentic tensor conversion via llama.cpp"), realizada en Apple Silicon con Metal. La arquitectura, por tanto, es la del modelo base: un transformer denso de tipo decoder-only con 8.829 millones de parametros.
 
-La innovacion de esta publicacion es exclusivamente de despliegue: la cuantizacion Q5_K_M, que reduce el tamano de los pesos un 65,6 % respecto a FP16 (de 17,27 GB a 5,94 GB) con una retencion de calidad estimada del 97,5 % segun el informe de telemetria del autor. El informe tambien indica que el buffer de KV cache se mantiene en FP16 (384 MB) y que se aceleran las 48 capas del modelo en Metal. Estos datos provienen de la telemetria del propio publicador y no de una evaluacion independiente.
+No se dispone en la informacion proporcionada de detalles sobre el dataset de entrenamiento, el numero de tokens, la composicion de datos, ni si el modelo base utilizo RLHF, DPO u otras tecnicas de alineacion. Tampoco se documentan innovaciones tecnicas especificas de esta cuantizacion mas alla del esquema Q4_K_M estandar de llama.cpp. Para cualquier detalle de entrenamiento debe consultarse la model card oficial de 01-ai/Yi-1.5-9B-Chat.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat, con plantilla de parada basada en los tokens `<|im_end|>` y `<|endoftext|>`.
-- Razonamiento y respuesta a instrucciones heredados del modelo base Yi-1.5-9B-Chat.
-- Ejecucion local en CPU y GPU mediante llama.cpp, Ollama, LM Studio, Jan y Text-Generation-WebUI.
-- Inferencia acelerada por Metal en Apple Silicon y por CUDA en GPUs NVIDIA RTX 30/40/50.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno, heredada del modelo base Yi-1.5-9B-Chat.
+- Razonamiento y comprension de instrucciones en formato chat (pipeline text-generation, tag conversational).
+- Generacion de codigo y tareas de matematicas: capacidades del modelo base, no verificadas de forma independiente en esta cuantizacion.
+- Capacidades multilingues: no disponibles en la informacion proporcionada para esta publicacion.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades especiales (vision, audio, modo thinking): no disponibles en la informacion proporcionada.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
+- Compatibilidad con endpoints: la etiqueta endpoints_compatible sugiere despliegue via infraestructura de inferencia compatible.
 
 ## Casos de uso
 
-- Asistente conversacional local en portatil: con 6,39 GB de memoria unificada en Apple Silicon, el modelo puede mantener sesiones de chat de hasta 8.192 tokens de contexto sin conexion a internet, lo que resulta adecuado para entornos con requisitos de privacidad.
-- Prototipado rapido en estaciones de trabajo con GPU de consumo: con 7,44 GB de VRAM en una RTX 30/40/50, un desarrollador puede desplegar el modelo mediante Ollama o llama.cpp para validar prompts y flujos conversacionales antes de migrar a un modelo mayor.
-- Generacion de texto en pipelines offline: al ejecutarse sobre CPU con AVX2/AVX-512 y 8,39 GB de RAM, el modelo sirve para tareas de resumen, reescritura o clasificacion por lotes en servidores sin GPU.
-- Educacion e investigacion: permite estudiar el comportamiento de un modelo de 8,83 B en hardware asequible, comparando la salida cuantizada con la version FP16 del modelo base.
-- Integracion en aplicaciones de escritorio: LM Studio y Jan aceptan el archivo GGUF directamente en su directorio `models/`, lo que facilita incorporar un chat local a herramientas de escritorio sin infraestructura de servidor.
-- Evaluacion de cuantizaciones: el artefacto Q5_K_M sirve como referencia para medir la perdida de calidad frente a FP16 en tareas concretas del dominio del usuario, dado que el autor declara una retencion estimada del 97,5 %.
+- Asistente conversacional local: ejecutable con `ollama run pranil00/ONIX-Yi-1.5-9B-Chat-GGUF` en un portatil o estacion de trabajo, adecuado para prototipos de chatbot sin dependencia de la nube gracias al peso reducido de 4,96 GB.
+- Inferencia en hardware de consumo: al caber en GPUs con 6-8 GB de VRAM o incluso en CPU con RAM suficiente, permite desplegar un modelo de casi 9.000 millones de parametros en equipos sin aceleradores de datacenter.
+- Desarrollo y pruebas offline: util para entornos sin conectividad o con requisitos de privacidad, donde los datos no pueden salir del dispositivo; el formato GGUF con llama.cpp facilita la ejecucion aislada.
+- Prototipado rapido de aplicaciones de texto: integrable mediante llama.cpp o la CLI `llama-cli` para validar prompts y flujos conversacionales antes de migrar a un despliegue mayor.
+- Educacion e investigacion: sirve para estudiar el efecto de la cuantizacion Q4_K_M frente a los pesos originales en tareas de generacion, comparando calidad y latencia.
+- Base para ajuste fino ligero o evaluacion comparativa: al estar en GGUF puede emplearse como referencia de rendimiento en entornos con recursos limitados, aunque para entrenamiento conviene partir de los pesos originales en safetensors.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente incluye un informe de telemetria del propio publicador con metricas de memoria y tamano, no de calidad:
-
-| Metrica | Baseline (FP16) | Cuantizado (Q5_K_M) | Cambio |
-|---|---|---|---|
-| Precision | 16,0 bits/parametro | 5,5 bits/parametro | -65,6 % |
-| Tamano de pesos | 17,27 GB | 5,94 GB | -65,6 % |
-| Buffer KV cache | 384,0 MB (FP16) | 384,0 MB (FP16) | Optimizado |
-| RAM residente total | 17,72 GB | 6,39 GB | -64,0 % |
-| Calidad estimada | 100,0 % baseline | 97,5 % retenida | -2,5 % |
-| Capas aceleradas | 0 % | 48/48 | Optimo |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card de esta cuantizacion no incluye metricas de MMLU, HumanEval, GSM8K ni comparaciones con otros modelos. Cualquier dato de rendimiento debe obtenerse de la model card oficial de 01-ai/Yi-1.5-9B-Chat o de evaluaciones independientes del modelo base, no de esta conversion.
 
 ## Requisitos de hardware
 
-- Apple Silicon (M1/M2/M3/M4/M5): 6,39 GB de memoria unificada, contexto optimo de 8.192 tokens, aceleracion Metal nativa.
-- GPU NVIDIA RTX 30/40/50: 7,44 GB de VRAM dedicada, contexto optimo de 8.192 tokens, aceleracion CUDA.
-- PC Windows/Linux con CPU: 8,39 GB de RAM libre, contexto de 4.096 tokens, soporte AVX2/AVX-512.
-- Cabe en GPUs de consumo con al menos 8 GB de VRAM; el autor no especifica modelos concretos mas alla de las series RTX 30/40/50.
-- Opciones de despliegue: llama.cpp (`llama-cli -m ... -c 4096 -ngl 99 -cnv`), Ollama (mediante Modelfile), LM Studio, Jan, Text-Generation-WebUI y la CLI run-any-model.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 5-6 GB con Q4_K_M (pesos de 4,96 GB mas overhead de contexto y KV cache).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 8 GB, RTX 4070, RTX 4090; en datacenter, A100 o H100 aunque sobredimensionadas para este tamano.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB de VRAM o mas; tambien puede ejecutarse en CPU con al menos 8 GB de RAM.
+- Opciones de despliegue: Ollama (`ollama run pranil00/ONIX-Yi-1.5-9B-Chat-GGUF`), llama.cpp (`llama-cli`), y potencialmente otros runners compatibles con GGUF como LM Studio o llama-cpp-python.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; dependen del hardware y de la longitud de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ONIX-Yi-1.5-9B-Chat-GGUF (esta ficha) | 8,83 B | 8.192 tokens (GPU/Apple), 4.096 (CPU) | GGUF Q5_K_M, 5,94 GB | Apache 2.0 | Cuantizacion de Yi-1.5-9B-Chat |
-| 01-ai/Yi-1.5-9B-Chat (FP16) | 8,83 B | no disponible en esta ficha | safetensors FP16, 17,27 GB | Apache 2.0 | Modelo base sin cuantizar; requiere ~17,7 GB de memoria |
-| Otras cuantizaciones de Yi-1.5-9B-Chat | 8,83 B | depende del esquema | GGUF (Q4, Q8, etc.) | Apache 2.0 | No incluidas en la informacion proporcionada |
+| ONIX-Yi-1.5-9B-Chat-GGUF (esta ficha) | 8,83 B | no disponible | GGUF Q4_K_M | Apache 2.0 | Hugging Face, 224 descargas |
+| 01-ai/Yi-1.5-9B-Chat (modelo base) | 8,83 B | no disponible en esta ficha | safetensors | Apache 2.0 | Hugging Face, oficial |
+| Otras cuantizaciones GGUF del mismo base | 8,83 B | no disponible | GGUF (varios) | Apache 2.0 | Hugging Face, comunidad |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento cualitativo con alternativas de la misma categoria.
+No se dispone de datos de rendimiento comparativo entre estas opciones en la informacion proporcionada. La diferencia principal entre esta publicacion y el modelo base es el formato (GGUF cuantizado frente a safetensors completos) y el autor de la conversion (comunidad frente a 01-ai).
 
 ## Limitaciones y advertencias
 
-- La cuantizacion Q5_K_M introduce una perdida de calidad estimada del 2,5 % segun el publicador; esta cifra no ha sido validada de forma independiente.
-- No se documentan sesgos conocidos, riesgos de alucinacion especificos ni evaluaciones de seguridad en la informacion proporcionada.
-- Los idiomas soportados no estan declarados; no debe asumirse cobertura multilingue sin verificacion previa.
-- El contexto se reduce a 4.096 tokens en ejecucion sobre CPU, la mitad que en GPU y Apple Silicon.
-- La licencia Apache 2.0 permite uso comercial, pero el publicador incluye una clausula de exencion total de responsabilidad sobre los resultados generados; el implementador debe auditar las salidas.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo dia (25 de noviembre de 2026), por lo que carece de validacion por parte de la comunidad.
-- La organizacion citada como autora (ONIX) y la herramienta run-any-model no cuentan con verificacion independiente en la informacion disponible.
+- Publicacion de terceros: no es una conversion oficial de 01-ai; la calidad de la cuantizacion depende del autor y no hay validacion independiente mas alla de la afirmacion de la model card sobre verificacion via llama.cpp.
+- Perdida de precision por cuantizacion: Q4_K_M introduce degradacion respecto a FP16, especialmente en tareas de razonamiento, matematicas y codigo; no se han publicado mediciones de esta perdida.
+- Riesgo de alucinacion: inherente al modelo base; no hay evaluaciones especificas para esta cuantizacion.
+- Sesgos conocidos: no documentados en la informacion proporcionada; deben asumirse los del modelo base Yi-1.5-9B-Chat.
+- Idiomas soportados: no disponibles; no se puede confirmar el rendimiento multilingue de esta conversion.
+- Contexto: no se especifica la longitud de contexto efectiva en esta publicacion; debe consultarse el modelo base y verificar que la configuracion de llama.cpp u Ollama la respete.
+- Licencia Apache 2.0: permite uso comercial, pero el usuario debe verificar que la conversion cumple las condiciones del modelo base y citar adecuadamente.
+- Traccion minima: 0 likes y 224 descargas; no hay evidencia de uso en produccion ni reportes de la comunidad.
+- Model card escasa: no incluye informacion sobre datos de entrenamiento, evaluaciones ni limitaciones especificas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/pranil00/ONIX-Yi-1.5-9B-Chat-GGUF
-- Modelo base: https://huggingface.co/01-ai/Yi-1.5-9B-Chat
-- Repositorio run-any-model: https://github.com/PranilShah-08/run-any-model
+- Repositorio Hugging Face de esta cuantizacion: https://huggingface.co/pranil00/ONIX-Yi-1.5-9B-Chat-GGUF
+- Modelo base Yi-1.5-9B-Chat: https://huggingface.co/01-ai/Yi-1.5-9B-Chat
+- llama.cpp (herramienta de conversion e inferencia GGUF): https://github.com/ggerganov/llama.cpp
+- Ollama: https://ollama.com

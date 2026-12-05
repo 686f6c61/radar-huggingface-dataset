@@ -2,53 +2,60 @@
 
 ## Resumen
 
-Mistral-EN-0.5B-PT-stage2 es un modelo de lenguaje de tipo decoder-only desarrollado por iamtatsuki05 dentro del proyecto MIREI, una línea de investigación centrada en el análisis comparativo de arquitecturas encoder/decoder para embeddings de frases. Este checkpoint concreto es la segunda etapa de preentrenamiento de una variante Mistral de aproximadamente 568 millones de parámetros, entrenada sobre el corpus inglés google/wiki40b con ventanas de contexto de 8.192 tokens.
+Mistral-EN-0.5B-PT-stage2 es un modelo de lenguaje de tipo decoder-only con arquitectura Mistral, desarrollado por el usuario iamtatsuki05 dentro del proyecto MIREI. Se trata de la segunda etapa de preentrenamiento (stage2) de un modelo base de aproximadamente 568 millones de parámetros, que continúa el entrenamiento desde el checkpoint Mistral-EN-0.5B-PT-stage1 sobre el corpus google/wiki40b. El modelo ha observado del orden de 1.000 millones de tokens con una ventana de contexto de 8.192 tokens, y está diseñado como backbone generativo para tareas en inglés.
 
-El modelo no está pensado como un asistente conversacional ni como un modelo instruido: es una base de preentrenamiento en inglés que sirve como punto de partida para tareas generativas posteriores o como objeto de estudio en experimentos de arquitectura. Su relevancia es por tanto académica y experimental, no de producto: comparte receta de entrenamiento con un gemelo basado en Qwen2.5, lo que permite comparaciones controladas entre arquitecturas bajo condiciones idénticas.
+El propósito del modelo es servir como base de experimentación en la línea de investigación del autor sobre arquitecturas encoder/decoder y embeddings de frases, según se desprende de las citas asociadas (NLP2026 y arXiv 2611.41554). No es un modelo afinado para instrucciones ni para diálogo: es un checkpoint de preentrenamiento puro, por lo que su utilidad principal es la continuación de texto y el ajuste fino posterior (SFT, DPO, etc.) por parte de terceros.
 
-Arquitectura Mistral clásica con RoPE, dimensión de embedding de 1.536 y vocabulario de 32.000 tokens, distribuida bajo licencia MIT. Al ser un modelo base de 0,5B entrenado con un presupuesto de tokens modesto (unos 1.000 millones), su utilidad práctica en producción es limitada, pero su carácter abierto y su licencia permisiva lo hacen cómodo para experimentación y ajuste fino.
+Su relevancia radica en tres factores: el tamaño reducido (0,5B), que permite ejecutarlo en hardware de consumo; la licencia MIT, muy permisiva para uso comercial; y su pertenencia a una serie comparativa (existe un gemelo con arquitectura Qwen2.5 bajo la misma receta), lo que lo hace útil para investigación comparativa de arquitecturas. No obstante, al ser un modelo de preentrenamiento de solo 1B de tokens, sus capacidades prácticas son limitadas frente a modelos instruidos del mismo tamaño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Mistral (transformer decoder-only) |
-| Parametros totales | 567.854.592 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
+| Parametros totales | 567.854.592 (≈0,57B) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 8.192 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, presumiblemente bfloat16/float16; no se documentan GGUF ni otras) |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
-
-Datos adicionales: dimensión de embedding 1.536, tokenizador Mistral con vocabulario de 32.000 tokens, codificación posicional RoPE, tamaño del repositorio 1,1 GB.
+| Dimensión de embedding | 1.536 |
+| Tokenizer | tokenizer Mistral, vocabulario de 32.000 |
+| Codificación posicional | RoPE |
+| Modelo base | iamtatsuki05/Mistral-EN-0.5B-PT-stage1 |
+| Dataset de entrenamiento | google/wiki40b |
+| Tokens observados | ≈1B |
+| Tamaño del repo | 1,1 GB |
+| Librería | transformers (>=4.51.0) |
+| Descargas | 280 |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Mistral en configuración decoder-only, con atención causal estándar (no se documenta atención con ventana deslizante ni variantes híbridas) y codificación posicional rotatoria (RoPE). La dimensión de embedding es de 1.536 y el tokenizador es el Mistral nativo con 32.000 entradas de vocabulario. El checkpoint es la etapa 2 de un pipeline de preentrenamiento que arranca de iamtatsuki05/Mistral-EN-0.5B-PT-stage1.
+El modelo emplea una arquitectura transformer decoder-only de estilo Mistral, con dimensión de embedding de 1.536, codificación posicional rotatoria (RoPE) y un tokenizer Mistral de 32.000 entradas. El contexto máximo soportado es de 8.192 tokens. El número exacto de capas y cabezas de atención no se detalla en la información disponible, aunque por el recuento de parámetros (568M) y la dimensión de embedding (1.536) se trata de una configuración compacta típica de la familia de 0,5B.
 
-El entrenamiento se realiza sobre google/wiki40b, un corpus enciclopédico en inglés, con un presupuesto aproximado de 1.000 millones de tokens observados y ventanas de 8.192 tokens. No se documenta en la información disponible el uso de RLHF, DPO, SFT ni ninguna fase de alineación posterior; se trata, por tanto, de un modelo estrictamente base. La innovación metodológica del proyecto MIREI no reside en el modelo en sí, sino en la comparación controlada entre arquitecturas (Mistral frente a Qwen2.5) bajo una receta de entrenamiento idéntica, lo que permite aislar el efecto de la arquitectura en las representaciones aprendidas.
+El entrenamiento corresponde a una segunda etapa de preentrenamiento sobre google/wiki40b, con aproximadamente 1.000 millones de tokens procesados y ventanas de 8.192 tokens. No se documenta en la información proporcionada el uso de RLHF, DPO ni ningún proceso de alineación; se trata de un preentrenamiento puro de modelado de lenguaje autorregresivo. Tampoco se especifican detalles sobre composición exacta del dataset, mezcla de datos, hiperparámetros de entrenamiento ni innovaciones técnicas adicionales (atención lineal, decodificación especulativa, etc.). La model card menciona requisitos de `flash-attn>=2.7.3`, lo que sugiere que el entrenamiento o la inferencia recomendada usan FlashAttention 2.
 
 ## Capacidades
 
-- Generación de texto en inglés: continuación de secuencias y generación libre condicionada por prompt.
-- Modelado de lenguaje causal: útil como backbone para ajuste fino supervisado posterior.
-- Contexto de 8.192 tokens, suficiente para documentos de extensión media y contextos multi-párrafo.
-- Capacidades multilingües: únicamente inglés; no se documenta soporte de otros idiomas.
-- Tool calling / function calling: no disponible (modelo base sin instrucción ni plantillas de herramientas).
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma nativa; requeriría ajuste fino.
-- Modo thinking, visión, audio: no disponible.
-- Capacidad de embeddings: el proyecto MIREI en el que se enmarca analiza representaciones para embeddings de frases, aunque esta variante concreta se publica como modelo generativo.
+- Generación de texto autorregresiva en inglés: continuación de prompts, completado de frases y generación libre.
+- Modelado de lenguaje base: útil como punto de partida para ajuste fino supervisado y posteriores etapas de alineación.
+- Contexto de 8.192 tokens, adecuado para documentos de longitud media.
+- Capacidad multilingüe: limitada al inglés según la model card (`language: en`).
+- Tool calling / function calling: no documentado; al ser un modelo de preentrenamiento sin instrucciones, no se espera soporte nativo.
+- Razonamiento multi-paso y uso como agente: no documentado; improbable sin ajuste fino previo.
+- Modo de razonamiento explícito (thinking), visión o audio: no disponible.
+- Capacidad de embeddings de frases: el modelo pertenece a una línea de investigación sobre embeddings encoder/decoder, pero esta versión concreta es un backbone generativo, no un modelo de embeddings entrenado para ello.
 
 ## Casos de uso
 
-- Experimentación académica en comparación de arquitecturas: al compartir receta con el gemelo Qwen2.5-Scratch-EN-0.5B-PT-stage2, permite aislar el efecto de la arquitectura Mistral frente a Qwen2.5 en tareas de modelado de lenguaje y representaciones, controlando datos, tokens y contexto.
-- Punto de partida para ajuste fino supervisado: su licencia MIT y su tamaño reducido lo hacen adecuado como base para SFT en dominios concretos (por ejemplo, clasificación de texto o generación de resúmenes) sin costes de licencia.
-- Prototipado rápido en local: con 568M parámetros cabe en GPUs de consumo, lo que permite iterar sobre pipelines de generación de texto en inglés antes de escalar a modelos mayores.
-- Estudio de dinámicas de preentrenamiento: la serie por etapas (stage1, stage2) facilita analizar la evolución de las representaciones y de la perplejidad a lo largo del entrenamiento.
-- Generación de texto enciclopédico de dominio abierto: al estar entrenado sobre wiki40b, es razonable para continuaciones de estilo enciclopédico en inglés, aunque con calidad limitada por el presupuesto de tokens.
-- Base para investigación en embeddings de frases: en el contexto del paper MIREI, este checkpoint puede emplearse para extraer representaciones internas y compararlas con las de arquitecturas alternativas bajo condiciones idénticas.
-- Docencia y demostraciones: modelo pequeño, licencia permisiva y requisitos de software estándar (transformers, accelerate, flash-attn) para ilustrar el ciclo completo de preentrenamiento y evaluación.
+- Investigación comparativa de arquitecturas: al existir un gemelo con arquitectura Qwen2.5 entrenado con la misma receta (google/wiki40b, 8.192 tokens), el modelo permite comparar el comportamiento de Mistral frente a Qwen2.5 en igualdad de condiciones de datos y contexto.
+- Punto de partida para ajuste fino supervisado: equipos que quieran construir un asistente especializado en inglés pueden partir de este checkpoint y aplicar SFT sobre un dataset propio, aprovechando la licencia MIT y el bajo coste de cómputo.
+- Generación de texto de dominio general en inglés: completado de artículos, resúmenes aproximados o generación de borradores donde no se requiera alta fidelidad factual y se acepte revisión humana.
+- Experimentación académica con modelos pequeños: su tamaño (568M) y su contexto de 8.192 tokens lo hacen adecuado para estudiar dinámicas de preentrenamiento, escalado de contexto o técnicas de destilación en entornos con recursos limitados.
+- Prototipado rápido en local: con 1,1 GB de pesos, se puede cargar en una GPU de consumo para probar pipelines de generación antes de migrar a modelos mayores.
+- Base para estudios de embeddings y representaciones: dada la línea de investigación del autor sobre embeddings de frases con arquitecturas decoder, el checkpoint puede emplearse para extraer representaciones internas y analizar su calidad en tareas de similitud semántica.
+- Generación de datos sintéticos de bajo coste: útil para aumentar datasets de entrenamiento en inglés con un modelo pequeño y controlado, siempre con filtrado posterior.
 
 ## Benchmarks y rendimiento
 
@@ -56,40 +63,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: en torno a 1,1-1,3 GB solo para pesos, más overhead de activaciones y caché KV; con contexto completo de 8.192 tokens el consumo adicional de caché KV es moderado pero no despreciable.
-- VRAM estimada en cuantización de 8 bits: aproximadamente 0,6-0,7 GB para pesos; en 4 bits, en torno a 0,3-0,4 GB (estimaciones a partir del número de parámetros, no publicadas por el autor).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para bfloat16 con contexto corto; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son sobradamente suficientes. Cabe en GPUs de consumo sin problema.
-- Despliegue: transformers (versión >= 4.51.0), accelerate >= 1.6.0, sentencepiece >= 0.2.0 y flash-attn >= 2.7.3 según la model card. No se documentan configuraciones para vLLM, llama.cpp, Ollama ni TGI, aunque al ser un transformer Mistral estándar es probable que sea compatible con dichos runtimes; no confirmado en la información disponible.
-- Latencia y throughput: no disponibles; no se publican mediciones.
+- VRAM estimada para inferencia: en bfloat16/float16, los 568M de parámetros ocupan aproximadamente 1,1 GB de pesos; con overhead de activaciones y caché KV para 8.192 tokens, se estima un uso de 2-4 GB de VRAM.
+- En cuantización de 8 bits, el peso se reduce a ~0,6 GB; en 4 bits, a ~0,3 GB (aunque el autor no publica versiones cuantizadas).
+- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema. El modelo es holgadamente ejecutable en GPU de consumo.
+- Despliegue: transformers (>=4.51.0) con accelerate y flash-attn 2.7.3 o superior según la model card; también es compatible con text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`). No se documentan instrucciones para llama.cpp, Ollama o vLLM, aunque al ser un modelo Mistral estándar en safetensors debería ser convertible.
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño, se espera una latencia baja (decenas de milisegundos por token en GPU moderna), pero no hay cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Idiomas | Notas |
-|---|---|---|---|---|---|
-| iamtatsuki05/Mistral-EN-0.5B-PT-stage2 | 567,9 M | 8.192 | MIT | en | Modelo base, preentrenamiento sobre wiki40b, ~1B tokens |
-| iamtatsuki05/Qwen2.5-Scratch-EN-0.5B-PT-stage2 | no disponible en la informacion | 8.192 (misma receta) | MIT (mismo proyecto) | en | Gemelo arquitectónico del proyecto MIREI, misma receta de entrenamiento |
-| Mistral-7B (referencia de la familia) | 7.000 M aprox. | 8.192 (v1) | Apache 2.0 | multilingüe | Modelo mucho mayor; no directamente comparable en escala |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Mistral-EN-0.5B-PT-stage2 (este) | 568M | 8.192 | MIT | Preentrenamiento puro, solo inglés, 1B tokens |
+| iamtatsuki05/Qwen2.5-Scratch-EN-0.5B-PT-stage2 | ≈0,5B (no confirmado) | 8.192 | MIT (presumible, misma serie) | Gemelo con arquitectura Qwen2.5 y misma receta; ideal para comparación controlada |
+| Mistral-EN-0.5B-PT-stage1 | 568M | no disponible | MIT | Etapa previa del mismo modelo; base directa de este checkpoint |
+| Qwen2.5-0.5B (oficial) | 494M | 32.768 | Apache 2.0 | Modelo instruido y base de referencia de la comunidad, con contexto mucho mayor y benchmarks publicados |
 
-La comparación más significativa es con el checkpoint Qwen2.5 del mismo proyecto, ya que comparte datos, número de tokens y contexto, y difiere únicamente en la arquitectura. No se dispone de datos de rendimiento comparativo publicados en la información proporcionada.
+La comparación con modelos oficiales de la familia 0,5B (Qwen2.5-0.5B, Llama-3.2-1B) es desfavorable en contexto y en capacidades instruidas, pero este checkpoint no compite en ese terreno: su valor es experimental y comparativo dentro de la serie MIREI.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin alineación: no ha pasado por SFT, RLHF ni DPO, por lo que no sigue instrucciones de forma fiable y puede producir continuaciones incoherentes o no deseadas.
-- Riesgo de alucinación elevado: al ser un modelo pequeño entrenado con ~1B tokens sobre un corpus enciclopédico, su conocimiento factual es limitado y propenso a errores.
-- Sesgos: entrenado exclusivamente sobre google/wiki40b en inglés, hereda los sesgos del corpus (perspectiva enciclopédica occidental, cobertura desigual de temas y culturas).
-- Limitación de idioma: solo inglés; no se garantiza un comportamiento aceptable en castellano ni en otros idiomas.
-- Contexto limitado a 8.192 tokens: suficiente para documentos medios, insuficiente para contextos largos o conversaciones extensas.
-- Licencia MIT: permite uso comercial y modificación sin restricciones relevantes, pero al ser un modelo base la responsabilidad sobre el comportamiento en producción recae enteramente en quien lo despliega.
-- Calidad esperada baja en tareas generativas abiertas: con 568M parámetros y un presupuesto de entrenamiento reducido, no es adecuado como modelo de producción para atención al cliente, código o razonamiento complejo.
-- Escasez de documentación: no se publican detalles sobre composición exacta del dataset, hiperparámetros, curvas de pérdida ni evaluaciones, lo que dificulta la reproducibilidad.
+- Es un modelo de preentrenamiento puro: no sigue instrucciones, no mantiene diálogo estructurado y no tiene alineación (RLHF/DPO). Su salida puede ser incoherente o repetitiva sin ajuste fino.
+- Riesgo elevado de alucinación y de generar afirmaciones falsas con aparente fluidez, especialmente al no haber sido entrenado con datos de alta calidad curada más allá de wiki40b.
+- Entrenado solo con ~1B de tokens, muy por debajo de los estándares actuales (billones de tokens), lo que limita su conocimiento factual y su calidad general.
+- Solo soporta inglés; no se garantiza un comportamiento correcto en castellano u otros idiomas.
+- Ventana de contexto de 8.192 tokens, suficiente para documentos medios pero insuficiente para casos de contexto largo.
+- Sesgos: al entrenarse sobre Wikipedia en inglés, hereda los sesgos de cobertura y perspectiva de esa fuente; no se documentan evaluaciones de sesgo.
+- Licencia MIT: permite uso comercial y modificación sin restricciones significativas, pero el autor no ofrece garantías ni soporte; la responsabilidad del uso recae en el integrador.
+- No hay versiones cuantizadas oficiales (GGUF, AWQ, GPTQ) publicadas, lo que puede requerir conversión manual para despliegues en llama.cpp u Ollama.
+- El modelo es muy reciente (creado en 2026) y con solo 280 descargas y 0 likes, por lo que carece de validación comunitaria y de reportes independientes de calidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/iamtatsuki05/Mistral-EN-0.5B-PT-stage2
 - Modelo base (stage1): https://huggingface.co/iamtatsuki05/Mistral-EN-0.5B-PT-stage1
-- Gemelo Qwen2.5 del proyecto: https://huggingface.co/iamtatsuki05/Qwen2.5-Scratch-EN-0.5B-PT-stage2
-- Colección MIREI en Hugging Face: https://huggingface.co/collections/iamtatsuki05/mirei
+- Gemelo Qwen2.5 de la serie: https://huggingface.co/iamtatsuki05/Qwen2.5-Scratch-EN-0.5B-PT-stage2
+- Colección MIREI: https://huggingface.co/collections/iamtatsuki05/mirei
 - Repositorio GitHub del proyecto: https://github.com/iamtatsuki05/MIREI
 - Dataset google/wiki40b: https://huggingface.co/datasets/google/wiki40b
+- Paper arXiv 2611.41554: https://arxiv.org/abs/2611.41554
 - Licencia MIT: https://opensource.org/license/mit/
-- Paper de referencia (NLP2026): 同一条件下における Encoder/Decoder アーキテクチャによる文埋め込みの性能分析, 岡田 龍樹 and 杉本 徹, 言語処理学会第 32 回年次大会 (NLP2026)

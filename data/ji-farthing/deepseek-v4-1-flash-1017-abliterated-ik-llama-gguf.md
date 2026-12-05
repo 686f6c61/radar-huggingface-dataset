@@ -2,48 +2,55 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-Abliterated-ik-llama-GGUF es una cuantización en formato GGUF, preparada para ik_llama.cpp, de una versión abliterated (con los mecanismos de rechazo de seguridad eliminados) de DeepSeek-V4.1-Flash. El repositorio original sobre el que se basa es orcarouter/DeepSeek-V4.1-Flash-1017-abliterated-GGUF, y esta versión ha sido procesada por el usuario ji-farthing, quien añade cuantizaciones con imatrix (matriz de importancia) para mejorar la calidad en cuantizaciones agresivas.
+DeepSeek-V4.1-Flash-1017-Abliterated-ik-llama-GGUF es una cuantizacion GGUF de un modelo derivado de la familia DeepSeek V4.1, publicada por el usuario ji-farthing en Hugging Face. Se trata de una version "abliterated" (con las direcciones de rechazo suprimidas mediante la tecnica de abliteration) del modelo base orcarouter/DeepSeek-V4.1-Flash-1017-abliterated-GGUF, posteriormente podada y cuantizada especificamente para el runtime ik_llama.cpp usando matrices de importancia (imatrix).
 
-El modelo base es un modelo de lenguaje MoE (mixture of experts) de la familia DeepSeek, etiquetado como "Flash", lo que sugiere una variante optimizada para inferencia rápida. Al tratarse de una versión abliterated, el modelo ha sido modificado para no emitir negativas de seguridad, lo que lo hace adecuado exclusivamente para investigación, evaluación de alineamiento y casos de uso controlados donde el operador asume la responsabilidad del filtrado de contenido.
+El modelo parte de una arquitectura Mixture of Experts (MoE) segun las etiquetas del repositorio, y esta orientado a generacion de texto en ingles y chino. El sufijo "1017" y "Flash" sugieren una variante optimizada para inferencia rapida dentro de la linea V4.1, aunque no se dispone de documentacion tecnica oficial en la informacion proporcionada que confirme parametros, contexto o composicion del entrenamiento.
 
-La relevancia de esta ficha radica en que combina tres elementos de interés para la comunidad open source: una arquitectura MoE de última generación, una cuantización GGUF optimizada para el backend ik_llama.cpp (fork de llama.cpp con optimizaciones para MoE y CPU+GPU híbrida) y la eliminación de comportamientos de rechazo. El repositorio pesa 594,8 GB, lo que indica que se incluyen múltiples cuantizaciones de un modelo de gran tamaño.
+La relevancia de esta ficha radica en su caracter practico: es un ejemplo de la cadena de derivacion tipica en el ecosistema open source (modelo base, abliteration, poda, cuantizacion GGUF optimizada para un fork concreto de llama.cpp) y de las implicaciones de licencia y acceso restringido que acompanan a este tipo de publicaciones. El repositorio ocupa 757,3 GB y acumula 180 descargas y 9 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts), familia DeepSeek-V4.1-Flash |
+| Arquitectura | Mixture of Experts (MoE), segun etiquetas del repo; detalles no disponibles |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (arquitectura MoE) |
+| Parametros activos | no disponible (el modelo es MoE, pero no se especifica el numero de expertos activos) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con imatrix (variantes concretas no detalladas; repo de 594,8 GB) |
-| Idiomas soportados | ingles, chino |
+| Tipos de cuantizacion | GGUF con matrices de importancia (imatrix) para ik_llama.cpp; niveles concretos no disponibles |
+| Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (optimizado para ik_llama.cpp) |
+| Formato de pesos | GGUF |
+| Modelo base | orcarouter/DeepSeek-V4.1-Flash-1017-abliterated-GGUF |
+| Runtime objetivo | ik_llama.cpp |
+| Acceso | Restringido (gated), requiere aceptar condiciones |
+| Tamano del repositorio | 757,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de DeepSeek-V4.1-Flash, un modelo MoE. En las arquitecturas MoE, solo un subconjunto de expertos se activa por token, lo que permite un número elevado de parámetros totales con un coste de inferencia proporcional a los parámetros activos. Los detalles concretos de número de expertos, parámetros activos y longitud de contexto no están disponibles en la información del repositorio.
+La informacion disponible indica que el modelo es una variante MoE de la familia DeepSeek V4.1, si bien no se detallan el numero de expertos, la dimension oculta, el numero de capas ni la ventana de contexto. El pipeline declarado es text-generation y el modelo base es una version ya abliterated y cuantizada a GGUF, sobre la que ji-farthing aplica una poda adicional y una nueva cuantizacion con imatrix para el runtime ik_llama.cpp.
 
-Sobre el modelo base se ha aplicado un proceso de abliteration, una técnica que modifica (normalmente mediante diferencias de activaciones entre prompts que inducen rechazo y prompts que no) los pesos o direcciones internas del modelo para suprimir el comportamiento de negación. Posteriormente, ji-farthing ha generado cuantizaciones GGUF usando imatrix, una matriz de importancia calculada sobre un corpus de calibración que permite asignar más precisión a los tensores más sensibles, reduciendo la degradación típica de cuantizaciones bajas. No hay información sobre los datos de entrenamiento originales ni sobre el uso de RLHF o DPO.
+No se han publicado en la informacion proporcionada datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, etc.). La tecnica de abliteration consiste en identificar y restar las direcciones de activacion asociadas al rechazo, lo que altera el comportamiento del modelo pero no su arquitectura. La poda posterior reduce el numero de parametros o expertos, y la cuantizacion con imatrix busca minimizar la perdida de calidad al comprimir los pesos para CPU y GPU de gama baja.
 
 ## Capacidades
 
-- Generacion de texto en ingles y chino (idiomas declarados en el repositorio).
-- Arquitectura MoE orientada a inferencia eficiente (variante "Flash").
-- Sin filtros de seguridad: no emite negativas de rechazo alineadas, al tratarse de una versión abliterated.
-- Compatibilidad con ik_llama.cpp, fork optimizado para modelos MoE con descarga parcial de expertos a CPU y atención en GPU.
-- Formato GGUF: funciona también con backends compatibles con GGUF estándar, aunque el etiquetado indica optimización específica para ik_llama.cpp.
-- No hay información sobre tool calling, capacidades de visión, audio ni modo de razonamiento explícito en los metadatos disponibles.
+- Generacion de texto en ingles y chino.
+- Razonamiento y respuesta a instrucciones heredados del modelo base DeepSeek V4.1.
+- Comportamiento "uncensored": la abliteration reduce los rechazos ante peticiones que el modelo original declinaria.
+- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado.
+- Capacidades multimodales (vision, audio): no disponibles.
+- Modo thinking explicito: no confirmado; si la model card original lo menciona, se usarian etiquetas think, pero no hay datos al respecto.
+- Ejecucion en CPU y GPU mediante ik_llama.cpp, con soporte de offload parcial.
 
 ## Casos de uso
 
-- Investigacion en alineamiento y seguridad: al ser un modelo abliterated, permite estudiar cómo se comportan los modelos sin capas de rechazo, útil para red-teaming y evaluación de robustez de filtros externos.
-- Despliegue local sin censura para entornos controlados: operadores que ya disponen de sus propias capas de moderación pueden usar el modelo como motor de generación, delegando el filtrado al sistema perimetral.
-- Inferencia hibrida CPU+GPU en estaciones de trabajo: gracias a ik_llama.cpp, los expertos MoE pueden residir en RAM/CPU mientras la atención se ejecuta en GPU, permitiendo ejecutar modelos de gran tamaño en hardware de consumo.
-- Experimentacion con cuantizaciones imatrix: los desarrolladores que investigan la degradación de calidad en cuantizaciones bajas pueden comparar las variantes incluidas en el repositorio de 594,8 GB.
-- Generacion de texto multilingue ingles-chino: adecuado para aplicaciones que requieren ambos idiomas sin filtros corporativos.
-- Evaluacion de la familia DeepSeek-V4.1-Flash: permite probar las capacidades del modelo base en hardware local antes de comprometerse con despliegues mayores.
+- Investigacion sobre alineacion y abliteration: permite estudiar como la supresion de direcciones de rechazo afecta a la distribucion de respuestas y a la utilidad del modelo en tareas sensibles, comparandolo con el modelo base sin modificar.
+- Generacion creativa sin filtros: escritura de ficcion, guiones o narrativa que requiera contenido adulto o temas controvertidos, aprovechando el caracter uncensored del modelo.
+- Procesamiento de texto bilingue ingles-chino: traduccion, resumen y reescritura de documentos en ambos idiomas en entornos locales.
+- Despliegue en hardware de consumo: al estar cuantizado en GGUF con imatrix, puede ejecutarse con ik_llama.cpp en equipos sin GPU dedicada o con GPU de gama media mediante offload parcial.
+- Experimentacion con pipelines de cuantizacion: sirve como caso de estudio de la cadena abliteration, poda y cuantizacion con imatrix para desarrolladores que quieran replicar el proceso.
+- Chat local privado: al ejecutarse en local, los datos no salen del equipo, lo que resulta adecuado para conversaciones con informacion sensible que no deban enviarse a APIs en la nube.
+- Evaluacion comparativa de runtimes: permite medir el rendimiento de ik_llama.cpp frente a llama.cpp estandar en un modelo MoE grande.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +58,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio completo pesa 594,8 GB, por lo que las cuantizaciones individuales probablemente requieran entre varias decenas y más de cien GB de almacenamiento; no hay detalle de los tamaños por variante.
-- Para modelos MoE de gran tamaño en GGUF, la estrategia habitual con ik_llama.cpp es alojar los expertos en RAM del sistema (256-512 GB según cuantización) y la atención y KV cache en GPU; no hay cifras oficiales de VRAM para este repo.
-- No disponible: recomendaciones concretas de GPU ni verificación de cabida en GPUs de consumo; dada la escala del repositorio, es improbable que quepa íntegro en una única GPU de consumo.
-- Despliegue recomendado: ik_llama.cpp (backend objetivo declarado). También debería funcionar con llama.cpp estándar y Ollama si la variante GGUF es compatible, aunque sin las optimizaciones específicas para MoE.
-- No hay datos de latencia ni throughput publicados.
-- Acceso restringido (gated): hay que aceptar las condiciones del repositorio en Hugging Face antes de descargar.
+- VRAM estimada: no disponible con precision; el repositorio ocupa 757,3 GB, por lo que el conjunto completo de cuantizaciones es muy grande y la variante concreta elegida determinara el requisito real.
+- GPU recomendadas: no disponibles; para un modelo MoE de este tamano se requeririan GPUs de datacenter (A100, H100) o multiples GPU consumer con offload.
+- Cabe en GPU consumer: probablemente solo con cuantizaciones agresivas y offload parcial a RAM; no confirmado.
+- Opciones de despliegue: ik_llama.cpp (runtime objetivo declarado); compatibilidad con llama.cpp, Ollama o vLLM no confirmada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Licencia | Particularidad | Disponibilidad |
-|---|---|---|---|---|
-| ji-farthing/DeepSeek-V4.1-Flash-1017-Abliterated-ik-llama-GGUF | GGUF (imatrix, ik_llama.cpp) | MIT | Abliterated, optimizado para ik_llama.cpp | Gated en Hugging Face |
-| orcarouter/DeepSeek-V4.1-Flash-1017-abliterated-GGUF | GGUF | MIT | Modelo base abliterated del que deriva esta cuantización | Publico en Hugging Face |
-| Cuantizaciones GGUF estándar de DeepSeek (p. ej. en Unsloth o bartowski, para modelos DeepSeek oficiales) | GGUF | Segun modelo base | Sin abliteration, mantienen alineamiento | Publico |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1017-Abliterated-ik-llama-GGUF (este) | no disponible (MoE) | no disponible | MIT | GGUF | Poda + imatrix para ik_llama.cpp, acceso restringido |
+| orcarouter/DeepSeek-V4.1-Flash-1017-abliterated-GGUF | no disponible | no disponible | no disponible | GGUF | Modelo base del que deriva esta cuantizacion |
+| DeepSeek V4.1 original (familia) | no disponible | no disponible | no disponible | no disponible | Sin abliteration; comportamiento alineado |
 
-Nota: al tratarse de un modelo derivado con abliteration, la comparativa de rendimiento con los modelos oficiales de DeepSeek no es directamente aplicable, ya que la abliteration puede degradar ligeramente la calidad general del modelo.
+No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: carece de salvaguardas de seguridad integradas. Su uso para generar contenido nocivo es responsabilidad exclusiva del operador. No es adecuado para entornos de producción sin capas de moderación externas.
-- Riesgo de alucinacion inherente a cualquier LLM, posiblemente agravado por la abliteration y por cuantizaciones agresivas con imatrix, que pueden degradar el razonamiento y la fidelidad factual.
-- Idiomas limitados a ingles y chino segun los metadatos; el rendimiento en otros idiomas no está garantizado.
-- Los datos de arquitectura (parámetros, contexto, expertos activos) no están documentados en el repositorio, lo que dificulta planificar despliegues con precisión.
-- Acceso gated: requiere aceptar condiciones en Hugging Face, lo que puede suponer un retraso en la descarga.
-- Licencia MIT en el repo de cuantización, pero conviene verificar la licencia del modelo base original de DeepSeek para uso comercial, ya que las licencias de los modelos DeepSeek oficiales suelen incluir restricciones propias.
-- Repositorio de 594,8 GB: la descarga completa exige gran ancho de banda y almacenamiento; se recomienda descargar solo las variantes necesarias.
-- 26 descargas y 7 likes en el momento de la ficha: proyecto de autor individual sin auditoría comunitaria amplia; conviene validar la integridad de los pesos antes de uso serio.
+- La abliteration elimina los mecanismos de rechazo, lo que puede producir contenido ofensivo, ilegal o danino sin filtro; no es adecuado para aplicaciones de cara al publico sin moderacion adicional.
+- Riesgo elevado de alucinacion, agravado por la poda y la cuantizacion, que pueden degradar la coherencia respecto al modelo original.
+- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta garantizado.
+- Licencia MIT declarada, pero el acceso es restringido (gated) y requiere aceptar condiciones en Hugging Face; conviene verificar los terminos del modelo base antes de uso comercial.
+- El modelo base es a su vez un derivado abliterated, por lo que la cadena de licencias y atribuciones puede ser compleja.
+- El runtime objetivo es ik_llama.cpp, un fork especifico; la compatibilidad con otras herramientas no esta confirmada.
+- El tamano del repositorio (757,3 GB) implica requisitos de almacenamiento considerables y descargas largas.
+- No hay informacion sobre sesgos especificos, contexto maximo ni calidad de tool calling; debe validarse empiricamente antes de produccion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ji-farthing/DeepSeek-V4.1-Flash-1017-Abliterated-ik-llama-GGUF
+- Repositorio Hugging Face: https://huggingface.co/ji-farthing/DeepSeek-V4.1-Flash-1017-Abliterated-ik-llama-GGUF
 - Modelo base: https://huggingface.co/orcarouter/DeepSeek-V4.1-Flash-1017-abliterated-GGUF
-- ik_llama.cpp (backend objetivo): no disponible enlace directo en la informacion proporcionada (buscar el fork ik_llama.cpp de ikawrakow en GitHub)
+- ik_llama.cpp (repositorio del runtime): no disponible en la informacion proporcionada
+- Paper o blog de DeepSeek V4.1: no disponible en la informacion proporcionada

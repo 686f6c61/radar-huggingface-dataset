@@ -2,102 +2,116 @@
 
 ## Resumen
 
-`Atlas3D/Qwen3.8-27B-atlas-17g-ingine` es un checkpoint cuantizado en precisión mixta ("Elastic") del modelo de texto `Qwen/Qwen3.8-27B`, derivado a su vez del checkpoint NVFP4 de NVIDIA (`nvidia/Qwen3.8-27B-NVFP4`). Lo publica el usuario Atlas3D y está pensado exclusivamente para el motor de inferencia propietario `Atlas3DSS/atlas-ingine`, con el objetivo declarado de ocupar el menor espacio posible en GPUs de 24 GB manteniendo la máxima precisión en las capas de atención.
+Qwen3.8-27B-atlas-17g-ingine es un checkpoint cuantizado de precisión mixta del modelo Qwen/Qwen3.8-27B, publicado por Atlas3D como parte de su familia de "Elastic Packs" para el motor de inferencia propio atlas-ingine. No se trata de un modelo nuevo entrenado desde cero, sino de una redistribución de pesos del checkpoint NVFP4 de NVIDIA (nvidia/Qwen3.8-27B-NVFP4), recuantizado con una asignación de precisión por capas que busca maximizar la calidad de atención en GPUs de 24 GB.
 
-El modelo no introduce arquitectura nueva: es una reasignación de precisiones sobre los pesos del modelo base. Concretamente, las cuatro capas MLP de frontera usan NVFP4, las MLP centrales usan el formato propio ATLAS3 (3,5 bits por peso), todas las capas de atención usan FP8 y los tensores `embed_tokens` y `lm_head` usan NVFP4 con grupo de 16. El resultado son 16,45 GB en disco (15,33 GiB) repartidos en 4 shards, con un pico de VRAM medido de 15,97 GiB a 4K de contexto.
+La propuesta técnica es una cuantización elástica: las capas de atención se mantienen en FP8, las MLP del núcleo usan el formato propietario ATLAS3 (3,5 bits por peso) y las MLP de frontera, los embeddings y el lm_head se almacenan en NVFP4 con grupo de 16. El resultado son 16,45 GB en disco (15,33 GiB de pesos) que, según el autor, ahorran 3,45 GiB de VRAM frente al baseline NVFP4 de 19,42 GiB.
 
-Es relevante ahora porque demuestra una vía práctica para desplegar un modelo de ~22.500 millones de parámetros en tarjetas de 24 GB con atención en FP8, ahorrando 3,45 GiB frente al checkpoint NVFP4 de referencia. La contrapartida es que depende de un runtime muy específico y no es directamente utilizable en vLLM, llama.cpp, TGI u Ollama.
+El modelo es relevante para quienes necesitan ejecutar un transformer de ~22.500 millones de parámetros en una sola GPU de 24 GB manteniendo atención en FP8, aunque con dos condicionantes importantes: requiere el motor atlas-ingine (no es compatible con llama.cpp, vLLM ni transformers estándar) y las métricas de fidelidad publicadas (KLD medio de 0,1640 frente al profesor NVFP4) indican una degradación medible respecto al checkpoint original.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3.8, tag `qwen3_5`); cuantización mixta NVFP4 / ATLAS3 (3,5 b/w) / FP8 |
-| Parametros totales | 22.516.882.944 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (el ejemplo de servicio usa `--max-ctx 8192`; la verificación se hizo a 4K) |
-| Tipos de cuantizacion | NVFP4 (MLP de frontera, `embed_tokens`, `lm_head` grupo-16), ATLAS3 3,5 b/w (MLP central), FP8 (todas las capas de atención) |
+| Arquitectura | Transformer denso (familia Qwen3.8, derivado de Qwen/Qwen3.8-27B) |
+| Parametros totales | 22.516.882.944 (22,52 mil millones) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la model card; el ejemplo de arranque usa `--max-ctx 8192` |
+| Tipos de cuantizacion | Precisión mixta: FP8 (atención), ATLAS3 a 3,5 b/w (MLP del núcleo), NVFP4 group-16 (MLP de frontera, embed_tokens, lm_head) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (4 shards, 16.451.453.828 bytes), manifiesto `atlas_elastic_manifest.json`, `SHA256SUMS` |
+| Formato de pesos | safetensors (4 shards), con manifiesto `atlas_elastic_manifest.json` y `SHA256SUMS` |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint conserva la arquitectura del modelo base Qwen3.8-27B (transformer decoder-only de la familia Qwen3.5 según los tags) y solo modifica la representación numérica de los pesos. La asignación de precisión es jerárquica: se protege la atención completa en FP8 por su sensibilidad, se comprime más agresivamente la MLP central con ATLAS3 (3,5 bits por peso) y se mantienen las MLP de frontera y las proyecciones de embedding/salida en NVFP4. El alcance es solo texto: los tensores `visual` y `mtp` del modelo base se han excluido.
+El checkpoint hereda la arquitectura del modelo base Qwen3.8-27B, un transformer denso de 22.516.882.944 parámetros según los safetensors publicados. No se ha realizado entrenamiento adicional: la model card describe únicamente un proceso de cuantización post-entrenamiento ejecutado con `tools/quantize_elastic_qwen38.py` del repositorio Atlas3DSS/atlas-ingine, partiendo del checkpoint NVFP4 de NVIDIA. Por tanto, no hay información sobre composición del dataset, número de tokens de entrenamiento ni fases de RLHF o DPO en la información disponible.
 
-No hay entrenamiento adicional ni fine-tuning: es un proceso de cuantización post-entrenamiento ejecutado con `tools/quantize_elastic_qwen38.py` del repositorio `Atlas3DSS/atlas-ingine`. La validación se hace por "teacher forcing" contra el checkpoint NVFP4 de NVIDIA, midiendo divergencia KL, similitud coseno y acuerdo top-1 sobre 139 tokens de prompt y 32 posiciones capturadas. Los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) no se detallan en la información disponible.
+La innovación técnica reside en la asignación de precisión por capas ("elastic quantization"): las cuatro capas MLP de frontera se mantienen en NVFP4, el resto de MLP usa ATLAS3 a 3,5 bits por peso, todas las capas de atención se fuerzan a FP8 y los tensores de embedding y lm_head se cuantizan en NVFP4 con grupo de 16. El checkpoint es solo de texto: los tensores `visual` y `mtp` del modelo original han sido excluidos. La integridad se garantiza mediante SHA-256 fijados en el manifiesto compilado del motor (`qwen38_manifest.cpp`, estado `PinnedVerified`).
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y generación de código heredados del modelo base Qwen3.8-27B; no se documentan evaluaciones específicas en este checkpoint.
-- Solo texto: los tensores de visión (`visual`) y de predicción multi-token (`mtp`) están excluidos del checkpoint.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible (el campo de idiomas no está rellenado).
-- Servicio mediante API HTTP compatible con OpenAI a través de `ingine-serve`.
+- Generación de texto y conversación multi-turno, heredadas del modelo base Qwen3.8-27B.
+- Razonamiento y matemáticas: capacidades del modelo base, aunque no verificadas de forma independiente en este checkpoint cuantizado.
+- Generación de código: presumible por el modelo base, sin benchmarks publicados para esta variante.
+- Tool calling y function calling: no documentado en la model card; depende del soporte del motor atlas-ingine.
+- Razonamiento multi-paso y uso como agente: no documentado explícitamente.
+- Capacidades multilingües: no disponibles (el campo de idiomas está vacío).
+- Capacidades especiales: el checkpoint es solo de texto; no incluye visión ni audio. El autor menciona un uso como "Brain" para orquestar claves de vídeo y música (MiniMax-H3, YuE2-3B, Qwen3-TTS) mediante el repositorio Omni-Platos-Keys, pero esa funcionalidad reside en artefactos separados, no en este checkpoint.
+- Servido mediante API HTTP compatible con OpenAI a través de `ingine-serve`.
 
 ## Casos de uso
 
-- Despliegue en GPUs de 24 GB con atención en FP8: el checkpoint encaja en tarjetas como RTX 4090 o L4 con 15,97 GiB de pico a 4K, permitiendo servir un modelo de 22.500 millones de parámetros donde el checkpoint NVFP4 de referencia (19,42 GiB) deja menos margen para caché KV.
-- Inferencia en hardware Volta heredado: la verificación oficial se hizo en una Tesla V100-PCIE-32GB (`sm_70`) por la ruta FP16, lo que lo hace adecuado para infraestructura antigua que no soporta FP8 nativo pero sí el motor `atlas-ingine`.
-- Servicio de chat interno con API compatible con OpenAI: `ingine-serve` expone un endpoint HTTP que se puede integrar en aplicaciones existentes que ya consumen la API de OpenAI, sin cambiar el cliente.
-- Evaluación de técnicas de cuantización elástica: sirve como referencia reproducible para comparar la familia de packs `atlas-17g`, `atlas-14g` y `atlas-11g` con métricas de KLD y acuerdo top-1 publicadas.
-- Generación de texto por lotes en pipelines de investigación: el throughput medido en V100 (10,71 tok/s de prefill, 8,42 tok/s de decode) permite estimar costes antes de mover cargas a GPUs más modernas (Ampere, Ada, Hopper, Blackwell).
-- Verificación de integridad en producción: cada shard tiene SHA-256 fijado en el manifiesto y en `qwen38_manifest.cpp`, lo que facilita auditar despliegues y detectar corrupción de pesos.
+- Inferencia de un modelo de 22,5 mil millones de parámetros en una GPU de 24 GB: el caso de uso central del checkpoint. Con 15,97 GiB de VRAM pico a contexto de 4K, deja margen para caché KV y overhead del motor en tarjetas como la RTX 4090 o la RTX PRO 6000.
+- Despliegue en hardware Volta heredado: el autor valida el checkpoint en una Tesla V100-PCIE-32GB con ruta de cómputo FP16 (`sm_70`), lo que permite reutilizar GPUs de centro de datos antiguas que no soportan FP8 nativo.
+- Sustitución del baseline NVFP4 cuando se prioriza la precisión de atención: si el pipeline es sensible a la calidad de las capas de atención, mantenerlas en FP8 con un ahorro de 3,45 GiB frente al NVFP4 completo es un compromiso razonable.
+- Entornos con requisitos de verificación de integridad: los SHA-256 por shard y el fichero `SHA256SUMS` permiten auditar la cadena de custodia de los pesos en despliegues regulados.
+- Prototipado de asistentes conversacionales autoalojados: con `ingine-serve` exponiendo una API compatible con OpenAI en el puerto 8003, se puede integrar en aplicaciones existentes sin cambiar el cliente.
+- Investigación en cuantización post-entrenamiento: la familia de packs (17g, 14g, 11g) con métricas KLD publicadas sirve como banco de pruebas para estudiar el impacto de distintas asignaciones de precisión por capas.
+- Generación de texto por lotes en local: con 8,42 tok/s de decodificación en V100, es viable para tareas offline (resúmenes, clasificación, extracción) más que para interacción en tiempo real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos medidos son de paridad y throughput:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí publica métricas de fidelidad frente al profesor NVFP4 y de throughput:
 
 | Metrica | Valor |
 |---|---|
-| KLD media vs `Qwen3.8-27B-NVFP4` | 0,1640 |
+| KLD medio vs Qwen3.8-27B-NVFP4 | 0,1640 |
 | KLD p99 | 1,1045 |
-| KLD maxima | 1,1378 |
+| KLD máximo | 1,1378 |
 | Similitud coseno media | 0,9731 |
-| Acuerdo top-1 | 0,750 (24/32) |
-| Prefill (V100 sm_70) | 10,71 tok/s |
-| Decode (V100 sm_70) | 8,42 tok/s |
+| Acuerdo top-1 | 0,750 (24/32 posiciones) |
+| Prefill (V100 SM70) | 10,71 tok/s |
+| Decode (V100 SM70) | 8,42 tok/s |
 | Tiempo de carga | 5,48 s |
 | VRAM pico a 4K | 15,97 GiB |
 
+| Comparativa interna de packs | Disco / pesos | VRAM pico @ 4K | Ahorro vs base | KLD medio / p99 / cos / top-1 |
+|---|---|---|---|---|
+| atlas-17g (este) | 16,45 GB / 15,33 GiB | 15,97 GiB | 3,45 GiB | 0,1640 / 1,1045 / 0,9731 / 0,750 |
+| atlas-14g | 13,69 GB / 12,75 GiB | 12,64 GiB | 6,02 GiB | 0,1323 / 1,4008 / 0,9724 / 0,8125 |
+| atlas-11g (v3) | 12,18 GB / 11,35 GiB | 12,00 GiB | 7,42 GiB | 0,1415 / 0,8929 / 0,9553 / 0,781 |
+| Baseline NVFP4 | 18,77 GiB | 19,42 GiB | — | referencia |
+
 ## Requisitos de hardware
 
-- VRAM estimada: 15,33 GiB de pesos y 15,97 GiB de pico a 4K de contexto.
-- GPU objetivo: tarjetas de 24 GB (RTX 4090, L4, A10G) y superiores; la verificación se realizó en V100-PCIE-32GB.
-- Compilación recomendada para Ampere, Ada, Hopper y Blackwell: `-DCMAKE_CUDA_ARCHITECTURES="86;89;120a"`.
-- Ruta específica para Volta: preset `legacy-fp16` con CUDA 12.9 (`sm_70`).
-- Cabe en GPU de consumo: sí, en RTX 4090 y RTX 3090 de 24 GB, siempre que se use `atlas-ingine`.
-- Opciones de despliegue: exclusivamente `atlas-ingine` (`ingine-serve` para API HTTP compatible con OpenAI, `ingine-bench` para medición). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 10,71 tok/s de prefill y 8,42 tok/s de decode en V100; no se publican cifras para otras GPUs.
+- VRAM estimada: 15,97 GiB pico con contexto de 4K según medición del autor; con contextos mayores hay que sumar la caché KV, no cuantificada en las cifras publicadas.
+- GPUs validadas: NVIDIA Tesla V100-PCIE-32GB (`sm_70`, ruta FP16) para este pack; RTX PRO 6000 (`sm_120a`) para el pack atlas-14g.
+- Arquitecturas objetivo declaradas: Ampere, Ada, Hopper y Blackwell (`sm_86`, `sm_89`, `sm_120a`), es decir, RTX 30/40/50, A100, H100 y PRO 6000.
+- ¿Cabe en GPU de consumo? Sí, en tarjetas de 24 GB (RTX 3090, RTX 4090) siempre que se reserve margen para la caché KV; no cabe en GPUs de 16 GB ni de 12 GB.
+- Opciones de despliegue: exclusivamente el motor atlas-ingine (`ingine-serve`, `ingine-bench`), compilado desde el repositorio Atlas3DSS/atlas-ingine. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que los formatos ATLAS3 y NVFP4 group-16 son específicos del motor.
+- Latencia y throughput: 10,71 tok/s de prefill y 8,42 tok/s de decode en V100; no se han publicado cifras para A100, H100 o RTX 4090.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Peso en disco | VRAM pico @4K | KLD media | Licencia | Runtime |
-|---|---|---:|---:|---:|---|---|
-| `Atlas3D/Qwen3.8-27B-atlas-17g-ingine` | 22,5 B | 16,45 GB | 15,97 GiB | 0,1640 | Apache-2.0 | `atlas-ingine` |
-| `Atlas3D/Qwen3.8-27B-atlas-14g-ingine` | 22,5 B | 13,69 GB | 12,64 GiB | 0,1323 | Apache-2.0 | `atlas-ingine` |
-| `Atlas3D/Qwen3.8-27B-atlas-11g-ingine` | 22,5 B | 12,18 GB | 12,00 GiB | 0,1415 | Apache-2.0 | `atlas-ingine` |
-| `nvidia/Qwen3.8-27B-NVFP4` (referencia) | 22,5 B | 18,77 GiB | 19,42 GiB | 0 (referencia) | Apache-2.0 | no disponible |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Motor compatible |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-atlas-17g-ingine | 22,52 B | no disponible | Mixta FP8/ATLAS3/NVFP4 | Apache-2.0 | atlas-ingine |
+| nvidia/Qwen3.8-27B-NVFP4 | 22,52 B (base) | no disponible | NVFP4 | Apache-2.0 | atlas-ingine y otros con soporte NVFP4 |
+| Atlas3D/Qwen3.8-27B-atlas-14g-ingine | 22,52 B | no disponible | Mixta (atención de núcleo en NVFP4) | Apache-2.0 | atlas-ingine |
+| Atlas3D/Qwen3.8-27B-atlas-11g-ingine | 22,52 B | no disponible | ATLAS3 + NVFP4 | Apache-2.0 | atlas-ingine |
+
+Frente al baseline NVFP4, este pack sacrifica 3,45 GiB menos de VRAM a cambio de mantener la atención en FP8, con un KLD medio de 0,1640. Frente al pack atlas-14g, este último ocupa menos VRAM y muestra mejor acuerdo top-1 (0,8125 frente a 0,750), aunque peor KLD p99 (1,4008 frente a 1,1045). No se dispone de comparaciones con modelos de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia de runtime: solo funciona con `atlas-ingine`; no es cargable en vLLM, llama.cpp, Ollama ni TGI, lo que limita portabilidad y ecosistema de herramientas.
-- Paridad imperfecta con el modelo de referencia: KLD media de 0,1640 y acuerdo top-1 de solo el 75 % (24/32 posiciones), con un pico de KLD de 1,1378; puede degradar tareas sensibles a la precisión numérica.
-- Sin datos de idiomas: el campo de idiomas no está rellenado, por lo que no se puede garantizar cobertura multilingüe más allá de la del modelo base.
-- Sin datos de benchmarks estándar: no hay MMLU, HumanEval ni GSM8K publicados para este checkpoint, solo métricas de paridad.
-- Contexto máximo no documentado: el ejemplo de servicio usa 8192 tokens y la verificación se hizo a 4K; no se confirma el límite real soportado.
-- Modelo solo texto: los tensores de visión y de predicción multi-token están excluidos, así que no hereda capacidades multimodales del base.
-- Sesgos y alucinaciones: no se documentan evaluaciones de sesgo ni de tasa de alucinación para este checkpoint; se heredan los del modelo base Qwen3.8-27B, no caracterizados aquí.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base y del checkpoint NVFP4 de origen, también Apache-2.0 según la model card.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta; es un artefacto reciente sin validación independiente por parte de la comunidad.
+- Dependencia total del motor atlas-ingine: los pesos no son cargables por herramientas estándar del ecosistema (transformers, llama.cpp, vLLM), lo que limita la portabilidad y añade riesgo de mantenimiento.
+- Degradación medible respecto al profesor: KLD medio de 0,1640 y acuerdo top-1 de solo el 75 % indican divergencia apreciable en la distribución de salida; no es un checkpoint intercambiable con el original para tareas sensibles a la fidelidad.
+- Solo texto: los tensores de visión y de predicción multi-token han sido eliminados, por lo que no hereda capacidades multimodales del modelo base.
+- Idiomas no declarados: el campo de idiomas está vacío en la model card, así que el soporte multilingüe no está verificado para esta variante.
+- Sin benchmarks de capacidad: no hay resultados de MMLU, HumanEval ni GSM8K que permitan evaluar la calidad real en tareas, solo métricas de fidelidad distribucional.
+- Contexto no especificado: la model card no declara la ventana máxima; el ejemplo usa 8192 tokens, pero no se confirma que sea el límite del modelo.
+- Sesgos y alucinaciones: no documentados por el autor; al ser una recuantización del modelo Qwen, hereda los sesgos del original, agravados potencialmente por el error de cuantización.
+- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen y del checkpoint NVFP4 de NVIDIA de los que deriva.
+- Trazabilidad limitada: 173 descargas y 0 likes en el momento de la consulta; es un artefacto de nicho sin validación independiente de la comunidad.
+- Advertencia sobre la model card: incluye referencias a integraciones con claves de vídeo y música ("Omni by Atlas") que no forman parte de este repositorio y cuya calidad no está verificada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Atlas3D/Qwen3.8-27B-atlas-17g-ingine
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Checkpoint NVFP4 de origen: https://huggingface.co/nvidia/Qwen3.8-27B-NVFP4
-- Motor de inferencia: https://github.com/Atlas3DSS/atlas-ingine
-- Pack `atlas-14g`: https://huggingface.co/Atlas3D/Qwen3.8-27B-atlas-14g-ingine
-- Pack `atlas-11g`: https://huggingface.co/Atlas3D/Qwen3.8-27B-atlas-11g-ingine
+- Motor de inferencia atlas-ingine: https://github.com/Atlas3DSS/atlas-ingine
+- Pack atlas-14g: https://huggingface.co/Atlas3D/Qwen3.8-27B-atlas-14g-ingine
+- Pack atlas-11g: https://huggingface.co/Atlas3D/Qwen3.8-27B-atlas-11g-ingine
+- Repositorio de claves Omni-Platos-Keys: https://huggingface.co/Atlas3D/Qwen3.8-27B-Omni-Platos-Keys
+- Colección Omni by Atlas: https://huggingface.co/collections/Atlas3D/omni-by-atlas-6b09daccd0f65e23233163b3
+- Colección de packs Qwen3.8-27B: https://huggingface.co/collections/Atlas3D/alibaba-qwen-qwen38-27b-brains-omni-keys-6b08ed57e702a2206df7dac7

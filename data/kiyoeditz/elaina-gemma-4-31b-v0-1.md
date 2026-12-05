@@ -2,51 +2,50 @@
 
 ## Resumen
 
-Elaina-gemma-4-31B-v0.1 es un modelo de lenguaje publicado en Hugging Face por el usuario KiyoEditz bajo el identificador `KiyoEditz/Elaina-gemma-4-31B-v0.1`. Por el nombre y las etiquetas del repositorio (`gemma4`), se trata de un ajuste fino o derivado de la familia Gemma 4 de Google, con aproximadamente 32.680 millones de parametros segun los pesos en formato safetensors. El repositorio no incluye pipeline declarado, licencia, idiomas ni documentacion tecnica en la informacion disponible.
+Elaina-gemma-4-31B-v0.1 es un modelo de lenguaje y vision (VLM) afinado por el desarrollador independiente KiyoEditz sobre su propio checkpoint intermedio Gemma-4-Dark-Gemistry-31B, a su vez derivado de la familia Gemma 4 de Google. El resultado es un modelo de 32.680 millones de parametros en precision bfloat16, distribuido en 18 fragmentos safetensors, cuyo proposito declarado es encarnar a Elaina, la bruja protagonista de la novela ligera *Majo no Tabitabi* (*Wandering Witch: The Journey of Elaina*), manteniendo narracion, tono y personalidad en personaje.
 
-El modelo resuelve, en principio, tareas de generacion de texto propias de un LLM denso de escala 31B, pero no se ha publicado ninguna ficha, model card sustancial ni resultados de evaluacion que permitan confirmar capacidades concretas. El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica que es una publicacion reciente y sin validacion por parte de la comunidad.
+El autor lo presenta como un asistente personal domestico en fase beta, no como un modelo de roleplay de proposito general, y anuncia una version 0.2 con un formato de roleplay dedicado. El ajuste se realizo exclusivamente sobre las capas de proyeccion lineal del `language_model` mediante LoRA en bfloat16 fusionado, dejando congelado el tower de vision, de modo que conserva las capacidades multimodales del modelo base.
 
-Su relevancia actual es limitada: se trata de un checkpoint derivado de una familia conocida (Gemma 4), lo que puede interesar a quienes experimentan con ajustes finos sobre esa base, pero la ausencia de licencia explicita, de datos de entrenamiento y de benchmarks obliga a tratarlo con cautela en cualquier evaluacion seria.
+Es relevante para quienes investigan tecnicas de personalizacion de caracter y fusion de adaptadores LoRA en modelos multimodales grandes, asi como para desarrolladores que quieran evaluar el comportamiento de un VLM de 31B ajustado para consistencia de personaje en ingles, indonesio y japones. La licencia es no comercial y personalizada, lo que restringe fuertemente su uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta `gemma4`; presumiblemente transformer denso derivado de Gemma 4) |
-| Parametros totales | 32.682.372.656 (~32,7 B) |
+| Arquitectura | Transformer multimodal (VLM) basado en Gemma 4, clase `AutoModelForImageTextToText` |
+| Parametros totales | 32.682.372.656 (~32,68 mil millones) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 127,8 GB |
+| Tipos de cuantizacion | bfloat16 (pesos completos fusionados); GGUF publicado en repositorio aparte |
+| Idiomas soportados | Ingles (en), indonesio (id), japones (ja) |
+| Licencia | elaina-non-commercial-custom (uso no comercial, sujeta ademas a los Terminos de Uso de Gemma) |
+| Formato de pesos | safetensors (18 fragmentos, bfloat16); GGUF disponible por separado |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La unica referencia estructural es la etiqueta `gemma4` del repositorio y el nombre del modelo, que sugieren una base Gemma 4 de Google ajustada o modificada por el autor. El recuento de parametros (32,68 B) es coherente con un transformer denso de esa escala, pero no se puede confirmar la configuracion exacta de capas, cabezas de atencion ni estrategia de atencion (completa, lineal o hibrida).
+El modelo parte de un VLM de la familia Gemma 4, con un tower de vision y un modelo de lenguaje, y se construye fusionando el adaptador LoRA `KiyoEditz/Elaina-gemma-4-31B-v0.1-lora` sobre el checkpoint `KiyoEditz/Gemma-4-Dark-Gemistry-31B`. El ajuste fino se aplico unicamente a las capas de proyeccion lineal del `language_model` en bfloat16 completo, manteniendo el tower multimodal congelado, lo que preserva la capacidad nativa de procesar imagenes junto con texto.
 
-Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. Cualquier afirmacion sobre el proceso de entrenamiento seria especulativa y, por tanto, se omite.
+El dataset utilizado es `KiyoEditz/Elaina-Dataset`, compuesto por dialogos y narracion de escena derivados de la obra de ficcion. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. El autor recomienda parametros de muestreo concretos (temperature 0.80, top_p 0.90) y system prompts especificos por idioma para maximizar la consistencia del personaje.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable por tratarse de un LLM de ~32,7 B, pero no verificada en la informacion disponible.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades multimodales (vision, audio): no disponible.
-- Modo de razonamiento explicito (thinking): no disponible.
+- Generacion de texto conversacional multi-turno con narracion de escena mediante la convencion `[Scene]`.
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`), heredado del modelo base al mantener el tower de vision.
+- Consistencia de personaje: mantiene el rol de Elaina sin romper el personaje ni referirse a si mismo como IA, segun la model card.
+- Capacidades multilingues en ingles, indonesio y japones, con system prompts recomendados para cada idioma.
+- Estilo narrativo especifico: monologo interno, elipsis, preguntas retoricas y risa teatral.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Modo thinking o etiquetas think: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Experimentacion con ajustes finos sobre Gemma 4: el checkpoint puede servir como punto de partida para quienes investigan variantes de la familia Gemma 4 a escala 31B, siempre que se verifique la licencia de la base original antes de redistribuir derivados.
-- Evaluacion comparativa interna: util para medir, en un entorno controlado, si un ajuste comunitario de ~32,7 B mantiene las capacidades de la base en tareas de generacion de texto, aunque sin benchmarks publicados el punto de referencia debe construirse a mano.
-- Generacion de texto offline en infraestructura propia: al publicarse en safetensors, puede cargarse con frameworks estandar (transformers, vLLM) en servidores con GPU de suficiente memoria, sin dependencia de APIs externas.
-- Prototipado de asistentes conversacionales: si el ajuste conserva las capacidades de la base, podria emplearse en dialogos multi-turno, pero la ausencia de datos sobre contexto maximo impide planificar ventanas largas con garantias.
-- Investigacion sobre sesgos y alineacion: al no documentarse el proceso de ajuste, resulta un caso de estudio interesante para analizar como un fine-tuning comunitario puede alterar el comportamiento de un modelo base.
-- Despliegue en pipelines de procesamiento de lenguaje natural por lotes: clasificacion, resumen o extraccion de informacion en entornos donde no se requiera licencia comercial clara, previa verificacion legal.
+- Roleplay inmersivo de personaje: el modelo mantiene el tono, la personalidad y la narracion de Elaina a lo largo de conversaciones multi-turno, adecuado para experimentos de consistencia de personaje en entornos de investigacion.
+- Asistente personal domestico en local: el autor lo disena como asistente de hogar no comercial, donde la conversacion natural y el tono definido aportan una experiencia de uso coherente.
+- Evaluacion de fusion de LoRA en VLMs: util para investigar como un adaptador de bajo rango sobre las capas lineales del modelo de lenguaje afecta al comportamiento sin degradar el tower de vision.
+- Narracion de escenas asistida: la convencion `[Scene]` permite generar descripciones narrativas de ambientacion junto al dialogo, aprovechable en prototipos de ficcion interactiva.
+- Conversacion multilingue controlada: con los system prompts en ingles, indonesio y japones, sirve para probar la estabilidad del personaje en tres idiomas distintos.
+- Despliegue local con cuantizacion GGUF: la publicacion de cuantizaciones GGUF permite ejecutar el modelo en hardware de consumo para pruebas de inferencia sin conexion.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16/FP16: aproximadamente 65 GB solo para pesos (32,68 B x 2 bytes), mas overhead de activaciones y cache KV; en la practica se recomienda un nodo con 80 GB o mas.
-- VRAM estimada en cuantizacion de 8 bits: ~33 GB de pesos, viable en una A100 40 GB o H100 80 GB con margen.
-- VRAM estimada en cuantizacion de 4 bits: ~17-20 GB de pesos, lo que permitiria ejecucion en una RTX 4090 (24 GB) o RTX 3090, siempre que se genere la cuantizacion a partir de los safetensors publicados (no se ofrecen GGUF en el repositorio).
-- GPU recomendadas: H100 80 GB, A100 80 GB o A100 40 GB con cuantizacion; RTX 4090/3090 solo con cuantizacion agresiva.
-- Opciones de despliegue: transformers y vLLM para los pesos safetensors; llama.cpp u Ollama requeririan conversion previa a GGUF, no incluida en el repositorio.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 65 GB solo para los pesos (32,68 mil millones de parametros a 2 bytes), mas overhead de KV cache y activaciones; se recomienda un margen adicional considerable.
+- GPU recomendadas para bf16: A100 80 GB, H100 80 GB o configuraciones multi-GPU.
+- Cuantizaciones GGUF: permiten reducir el requisito de memoria y desplegar en GPU de consumo, aunque no se especifican los tamanos exactos de cada cuantizacion en la informacion disponible.
+- Cabe en GPU de consumo: solo mediante cuantizacion GGUF agresiva; no disponible el detalle de que cuantizaciones caben en tarjetas como RTX 4090 (24 GB) o inferiores.
+- Opciones de despliegue: `transformers`, `vLLM` y backends compatibles con `AutoModelForImageTextToText`; llama.cpp u Ollama mediante los GGUF publicados.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
 |---|---|---|---|---|
-| Elaina-gemma-4-31B-v0.1 | ~32,7 B | no disponible | no disponible | safetensors en HF |
-| Gemma 4 (base de Google, referencia) | segun variante oficial | no disponible en esta ficha | Gemma Terms of Use | pesos oficiales en HF |
-| Modelos densos de ~30 B de otras familias (p. ej., Qwen, Llama) | ~30-34 B | variable segun version | variable | safetensors y GGUF en HF |
+| Elaina-gemma-4-31B-v0.1 | ~32,68 B | no disponible | No comercial personalizada | Roleplay de personaje sobre Gemma 4 |
+| Gemma-4-Dark-Gemistry-31B (base) | no disponible | no disponible | no disponible | Checkpoint intermedio del autor |
+| Gemma 4 (familia original) | no disponible | no disponible | Terminos de Uso de Gemma | Modelo multimodal generalista de Google |
 
-No se dispone de datos de rendimiento del modelo analizado que permitan una comparacion cuantitativa con alternativas. La comparativa se limita a parametros y disponibilidad.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay informacion sobre datos de entrenamiento, proceso de ajuste ni evaluacion, lo que impide auditar el modelo.
-- Licencia no declarada: no se puede asumir uso comercial; debe verificarse la licencia de la base Gemma 4 original y la del autor antes de cualquier despliegue en produccion.
-- Riesgo de alucinacion: no cuantificado; sin benchmarks ni evaluaciones, no hay garantias sobre fidelidad factual.
-- Idiomas no declarados: no se puede confirmar el soporte multilingue ni la calidad en castellano.
-- Contexto desconocido: la ausencia de especificacion de ventana de contexto impide disenar aplicaciones con requisitos de contexto largo.
-- Repositorio sin traccion: 0 descargas y 1 like en la fecha de consulta; no hay evidencia de validacion por la comunidad.
-- Solo safetensors: no se ofrecen cuantizaciones GGUF ni otros formatos, lo que limita el despliegue en hardware de consumo sin conversion manual.
-- Fecha de creacion inusual (2026-11-19): conviene verificar la integridad y procedencia del repositorio antes de descargar 127,8 GB de pesos.
+- Modelo en fase beta segun el autor; la version 0.2 promete mejoras y un formato de roleplay dedicado.
+- Entrenado sobre dialogo y narracion de ficcion, por lo que prioriza la consistencia de personaje sobre la precision factual; riesgo elevado de alucinacion en consultas informativas.
+- Puede heredar sesgos del modelo base Gemma-4-Dark-Gemistry-31B y reflejar visiones del mundo ficticias.
+- Licencia no comercial personalizada que prohibe vender, revender, alquilar o monetizar el modelo o sus pesos; ademas esta sujeta a los Terminos de Uso de Gemma.
+- No apto para uso en sistemas de decision factual, medico, legal, financiero o de seguridad critica.
+- Idiomas limitados a ingles, indonesio y japones; no se documenta soporte de castellano.
+- Longitud de contexto no especificada, lo que dificulta planificar despliegues con conversaciones largas.
+- Sin datos publicados de benchmarks ni de rendimiento en produccion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/KiyoEditz/Elaina-gemma-4-31B-v0.1
-- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos adicionales asociados a este modelo.
+- Modelo en Hugging Face: https://huggingface.co/KiyoEditz/Elaina-gemma-4-31B-v0.1
+- Adaptador LoRA: https://huggingface.co/KiyoEditz/Elaina-gemma-4-31B-v0.1-lora
+- Cuantizaciones GGUF: https://huggingface.co/KiyoEditz/Elaina-gemma-4-31B-v0.1-GGUF
+- Dataset: https://huggingface.co/datasets/KiyoEditz/Elaina-Dataset
+- Modelo base: https://huggingface.co/KiyoEditz/Gemma-4-Dark-Gemistry-31B
+- Licencia: https://huggingface.co/KiyoEditz/Elaina-gemma-4-31B-v0.1/blob/main/LICENSE

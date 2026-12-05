@@ -2,47 +2,49 @@
 
 ## Resumen
 
-`cyj317/hotel-frontier-models` es un repositorio publicado en Hugging Face por el usuario cyj317 bajo licencia Gemma. La model card asociada es practicamente vacia: unicamente declara la licencia `gemma` y no incluye descripcion, arquitectura, tamano, datos de entrenamiento ni instrucciones de uso. El repositorio no registra descargas ni likes en el momento de la consulta, lo que sugiere una publicacion reciente y sin validacion por parte de la comunidad.
+Hotel-frontier-models es un modelo de lenguaje publicado por el usuario cyj317 en Hugging Face, distribuido exclusivamente en formato GGUF y con licencia Llama 3. El repositorio contiene 8.030.269.440 parametros segun los metadatos de safetensors, lo que lo situa en la categoria de modelos de aproximadamente 8.000 millones de parametros, un tamano habitual para inferencia en hardware de consumo. El nombre sugiere un ajuste orientado al dominio hotelero, aunque la model card no aporta ninguna descripcion funcional, dataset de entrenamiento ni instrucciones de uso.
 
-Por el nombre del repositorio ("hotel-frontier-models") y la ausencia de documentacion tecnica, no es posible determinar si se trata de un modelo base, un fine-tuning sobre algun modelo de la familia Gemma, un ensemble de modelos o simplemente un contenedor de artefactos relacionados con un proyecto de hoteleria. No hay informacion sobre parametros, contexto, tokenizador ni formato de pesos.
+La relevancia de esta ficha es limitada: el modelo no incluye documentacion tecnica, no declara idiomas soportados, no publica benchmarks y cuenta con 198 descargas y cero likes en el momento de la consulta. Los unicos datos verificables son el recuento de parametros, el tamano del repositorio (8,5 GB), la licencia y las etiquetas de Hugging Face, que indican compatibilidad con endpoints y uso conversacional.
 
-Dado que no se dispone de especificaciones verificables, esta ficha documenta exclusivamente lo que consta en los metadatos publicos y marca explicitamente como "no disponible" cualquier dato que no pueda confirmarse. Se recomienda precaucion antes de integrar este repositorio en cualquier flujo de produccion.
+Se recomienda tratarlo como un artefacto experimental sin garantias de calidad. Cualquier evaluacion en produccion deberia ir precedida de una bateria de pruebas propia, dado que no existe informacion publica sobre su comportamiento, sesgos o rendimiento real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (presumiblemente transformer decoder-only, no confirmado) |
+| Parametros totales | 8.030.269.440 |
+| Parametros activos | no aplica (no hay indicios de arquitectura MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | GGUF (variantes concretas no especificadas) |
 | Idiomas soportados | no disponible |
-| Licencia | gemma |
-| Formato de pesos | no disponible |
+| Licencia | Llama 3 (Llama 3 Community License) |
+| Formato de pesos | GGUF (el repo incluye metadatos de safetensors, pero la distribucion es GGUF) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o cualquier otra variante. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO o tecnicas de alineacion adicionales.
+No se ha publicado informacion sobre la arquitectura interna, el proceso de entrenamiento, el volumen de tokens utilizados, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El recuento de parametros (8.030.269.440) es consistente con la familia Llama 3 8B, pero no hay confirmacion de que se trate de un fine-tuning de dicho modelo base ni de que se hayan modificado capas o vocabulario.
 
-La unica referencia tecnica indirecta es la licencia `gemma`, que sugiere que el trabajo podria estar basado en o derivado de la familia de modelos Gemma de Google DeepMind, pero esto es una inferencia a partir de la licencia y no un dato confirmado por el autor. No se dispone de informacion sobre innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido.
+La unica innovacion tecnica inferible es la publicacion en formato GGUF, que permite ejecucion con llama.cpp y herramientas derivadas. No hay evidencia de decodificacion especulativa, atencion lineal ni otras optimizaciones declaradas por el autor.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la model card.
-- No consta soporte de generacion de texto, razonamiento, codigo o matematicas.
-- No hay evidencia de soporte de tool calling ni function calling.
-- No se ha confirmado soporte para agentes o razonamiento multi-paso.
-- No se especifican capacidades multilingues ni idiomas cubiertos.
-- No se documentan modos especiales (thinking mode, vision, audio).
+- Generacion de texto conversacional: la etiqueta `conversational` sugiere un ajuste para dialogos multi-turno, aunque no se documenta el formato de prompt.
+- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` indica que puede desplegarse mediante la infraestructura de Inference Endpoints de Hugging Face.
+- Inferencia local en formato GGUF: apto para llama.cpp y entornos con recursos limitados.
+- Tool calling / function calling: no disponible.
+- Razonamiento multi-paso y agentes: no disponible.
+- Capacidades multilingues: no disponible (no se declaran idiomas).
+- Vision, audio o modo thinking: no disponible.
 
 ## Casos de uso
 
-- No es posible recomendar casos de uso concretos sin especificaciones verificables del modelo. Cualquier aplicacion practica requeriria primero inspeccionar los archivos del repositorio, validar el tokenizador y ejecutar pruebas de calidad sobre el modelo cargado.
-- Evaluacion interna controlada: el repositorio podria utilizarse como objeto de estudio para comprobar que artefactos contiene (pesos, configs, scripts) antes de decidir su adopcion.
-- Prototipado exploratorio: si el repositorio contiene pesos compatibles con la familia Gemma, podria probarse en un entorno aislado con `transformers` o `llama.cpp`, siempre verificando previamente la integridad y procedencia de los ficheros.
-- Investigacion sobre licencias: util como caso de estudio de publicaciones que heredan la licencia Gemma sin documentacion tecnica asociada.
-- No se recomienda su uso en atencion al cliente, generacion de codigo en produccion, analisis documental ni ninguna tarea critica hasta que el autor publique una model card completa y se validen los artefactos.
+- Prototipado rapido de asistentes conversacionales en local: al estar en GGUF, puede cargarse con llama.cpp u Ollama en una estacion de trabajo para validar flujos de dialogo antes de invertir en modelos mayores.
+- Pruebas de concepto en el dominio hotelero: por el nombre del repositorio, podria emplearse para experimentar con respuestas a consultas de reservas, aunque sin documentacion que garantice su calidad en ese dominio.
+- Evaluacion comparativa interna: util como baseline de 8B en pruebas A/B frente a otros modelos GGUF del mismo tamano.
+- Despliegue en entornos con GPU de gama media: su tamano permite ejecucion en tarjetas con 8-12 GB de VRAM segun cuantizacion.
+- Integracion en pipelines de Hugging Face Endpoints: la etiqueta de compatibilidad facilita su exposicion como API REST para pruebas internas.
+- Educacion y experimentacion: adecuado para aprender a desplegar modelos GGUF y medir latencia y throughput en hardware propio.
 
 ## Benchmarks y rendimiento
 
@@ -50,27 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, al desconocerse el numero de parametros.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el tamano del modelo.
-- Opciones de despliegue: no confirmadas; en caso de que los pesos fuesen compatibles con la familia Gemma, podrian explorarse `transformers`, `vLLM`, `llama.cpp` u `Ollama`, pero esto no esta verificado.
+- VRAM estimada: aproximadamente 5-6 GB en cuantizacion Q4_K_M, 8-9 GB en Q8_0 y en torno a 16 GB en FP16 (estimacion por el recuento de parametros, no confirmada por el autor).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090 para cuantizaciones altas; A10G o L4 para despliegue en cloud.
+- Cabe en GPU de consumo: si, en modelos con 8 GB o mas de VRAM usando cuantizaciones de 4-5 bits.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Hugging Face Inference Endpoints (por la etiqueta `endpoints_compatible`). vLLM y TGI no estan confirmados para este artefacto GGUF.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la arquitectura, el tamano ni el proposito del modelo, no es posible establecer una comparacion fundamentada con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| cyj317/hotel-frontier-models | 8,03 B | no disponible | Llama 3 | GGUF | 198 descargas |
+| Meta Llama 3 8B Instruct | 8,03 B | 8.192 tokens | Llama 3 | safetensors, GGUF | Amplia, con benchmarks publicos |
+| Mistral 7B Instruct | 7,24 B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Amplia, con benchmarks publicos |
+| Qwen2.5 7B Instruct | 7,62 B | 131.072 tokens | Apache 2.0 | safetensors, GGUF | Amplia, con benchmarks publicos |
+
+La comparativa se basa en caracteristicas publicas de los modelos alternativos; para hotel-frontier-models no hay datos de rendimiento que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay descripcion, arquitectura, tamano, contexto ni instrucciones de uso.
-- Riesgo de procedencia: el repositorio no aporta informacion sobre el origen de los pesos ni sobre el proceso de entrenamiento, lo que impide auditar sesgos o calidad.
-- Riesgo de alucinacion y sesgos: no evaluable sin ejecutar el modelo.
-- Licencia Gemma: impone terminos de uso especificos de Google, con restricciones para determinados usos comerciales y obligaciones de atribucion; conviene revisar el texto completo de la Gemma Terms of Use antes de cualquier despliegue.
-- Cero descargas y cero likes: no hay senales de validacion por parte de la comunidad.
-- Sin garantias de mantenimiento: el repositorio podria cambiar o desaparecer sin aviso.
-- No apto para produccion sin una evaluacion previa exhaustiva de los artefactos y de la calidad del modelo.
+- Ausencia total de model card tecnica: no se documentan datos de entrenamiento, formato de prompt ni limitaciones conocidas.
+- Riesgo elevado de alucinacion no cuantificado: sin benchmarks ni evaluaciones publicas, no puede estimarse su fiabilidad.
+- Idiomas no declarados: podria tener un rendimiento deficiente fuera del idioma de entrenamiento, que se desconoce.
+- Licencia Llama 3: impone restricciones de uso comercial (clausula de 700 millones de usuarios mensuales, prohibiciones de uso especificas y obligacion de atribucion). Revisar el texto completo antes de un despliegue comercial.
+- Popularidad muy baja (198 descargas, 0 likes): no hay comunidad que haya validado su calidad ni reportado fallos.
+- Formato exclusivamente GGUF: no se ofrecen pesos safetensors utilizables directamente con frameworks como vLLM o TGI, lo que limita el despliegue a gran escala.
+- Fecha de creacion futura en los metadatos (2026-11-24): inconsistencia que sugiere posibles errores en la publicacion del repositorio.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/cyj317/hotel-frontier-models
-- Terminos de licencia Gemma (referencia general): https://ai.google.dev/gemma/terms
+- Hugging Face: https://huggingface.co/cyj317/hotel-frontier-models
+- Licencia Llama 3: https://llama.meta.com/llama3/license/
+- llama.cpp: https://github.com/ggerganov/llama.cpp
+- Ollama: https://ollama.com

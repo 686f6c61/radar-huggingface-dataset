@@ -2,107 +2,103 @@
 
 ## Resumen
 
-Parakeet TDT 0.6B v3 pt-BR (TAGARELA) en formato GGUF es una conversión de formato del checkpoint `alexandreacff/parakeet-tdt-v3-ptBR-30s`, un modelo de reconocimiento automático del habla (ASR) especializado en portugués de Brasil. No se ha reentrenado ni ajustado: los pesos son idénticos a los del checkpoint original, solo se ha cambiado el contenedor para que sea cargable por `transcribe.cpp` y por el motor Hex. El modelo deriva de `nvidia/parakeet-tdt-0.6b-v3`, un checkpoint multilingüe de 25 idiomas europeos, sobre el que se aplicó un fine-tuning con el corpus TAGARELA de habla espontánea.
+Parakeet TDT 0.6B v3 pt-BR (TAGARELA) es un modelo de reconocimiento automático del habla (ASR) especializado en portugués de Brasil, publicado en formato GGUF por el usuario luanweslley77. Se trata de una conversión de formato, sin reentrenamiento ni ajuste fino adicional, del checkpoint `alexandreacff/parakeet-tdt-v3-ptBR-30s`, que a su vez deriva de la arquitectura Parakeet TDT 0.6B v3 de NVIDIA. El resultado es un fichero de 705 MiB que se ejecuta íntegramente en CPU a través de `transcribe.cpp` o de la herramienta Hex.
 
-La relevancia de esta ficha está en dos puntos concretos: primero, ofrece un modelo ASR de portugués brasileño de 0,6B parámetros en 705 MiB (Q8_0), lo que lo hace desplegable en hardware modesto; segundo, su rendimiento en habla espontánea supera al del modelo base y a Whisper large-v3-turbo, con una latencia por clip de 0,66–0,73 s frente a los 4,8–4,9 s de Whisper. La arquitectura es TDT (Token-and-Duration Transducer) con un tokenizador SentencePiece de 8192 tokens.
+El modelo resuelve el problema del dictado y la transcripción de voz espontánea en portugués brasileño, un escenario donde los ASR multilingües genéricos suelen degradarse. Con 627 millones de parámetros y una variante `tdt-0.6b-v3-ptbr` con tokenizador SPM de 8192 tokens, ofrece un rendimiento de aproximadamente 27 veces el tiempo real en CPU, lo que lo hace viable en equipos sin GPU dedicada.
 
-Es importante señalar que este GGUF **no es intercambiable** con otro GGUF de Parakeet pt-BR publicado en el Hub (`luizhrocha/parakeet-tdt-0.6b-v3-ptBR-gguf`), que apunta a `parakeet.cpp` y usa un esquema de metadatos y nombres de tensores distinto. Si el motor de inferencia es Hex o `transcribe.cpp`, hay que usar este archivo; si es `parakeet.cpp`, el otro.
+Su relevancia actual radica en dos factores: la cuantización Q8_0 mantiene la calidad mientras reduce el peso a 705 MiB, y el ajuste fino específico para portugués mejora un 14 % la tasa de error sobre el modelo base en habla espontánea. Es, por tanto, una opción práctica para transcripción local y privada en portugués de Brasil, con la advertencia de que solo es compatible con los runtimes `transcribe.cpp` y Hex.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Parakeet TDT (Token-and-Duration Transducer), 0.6B |
-| Parametros totales | 0,6B (aproximadamente, segun denominacion del checkpoint) |
+| Arquitectura | Parakeet TDT 0.6B v3 (variante `tdt-0.6b-v3-ptbr`), tokenizador SPM de 8192 tokens |
+| Parametros totales | 627.052.166 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo ASR; ventana de audio de 30 s segun el nombre del checkpoint) |
-| Tipos de cuantizacion | Q8_0 (unica publicada en este repositorio) |
-| Idiomas soportados | pt (portugues de Brasil) |
+| Longitud de contexto | no disponible (ventana de audio de 30 s por segmento) |
+| Tipos de cuantizacion | Q8_0 (fichero publicado); 697 tensores: 424 F32, 48 F16, 225 Q8_0 |
+| Idiomas soportados | Portugues de Brasil unicamente (`pt`) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | GGUF (archivo `parakeet-tdt-v3-ptBR-30s-Q8_0.gguf`, 739.508.416 bytes / 705 MiB) |
-| Tokenizador | SentencePiece, 8192 tokens |
-| Tensores | 697 en total: 424 F32, 48 F16, 225 Q8_0 |
+| Formato de pesos | GGUF (`parakeet-tdt-v3-ptBR-30s-Q8_0.gguf`, 739.508.416 bytes) |
+| Tamano del fichero | 705 MiB |
 | SHA-256 | `7d13a4fb474b2100d783ce40932413ecaa52c699fb8f3191c40485b82618a9ec` |
-| Modelo base | `alexandreacff/parakeet-tdt-v3-ptBR-30s` (a su vez derivado de `nvidia/parakeet-tdt-0.6b-v3`) |
-| Dataset de fine-tuning | `freds0/TAGARELA` |
-| Motores compatibles | `transcribe.cpp`, Hex (verificado en 3.3.0) |
-| Motores incompatibles | `parakeet.cpp` / `parakeet-cli`, `onnx-asr`, CoreML, sherpa-onnx, whisper.cpp |
+| Runtimes compatibles | `transcribe.cpp`, Hex (verificado en 3.3.0) |
+| Runtimes no compatibles | `parakeet.cpp`, `onnx-asr`, CoreML, sherpa-onnx, whisper.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transducer TDT (Token-and-Duration Transducer), una variante de RNN-Transducer en la que el decodificador predice conjuntamente el token y su duración, lo que permite saltos temporales en la alineación y reduce el coste de decodificacion. El checkpoint base, `nvidia/parakeet-tdt-0.6b-v3`, es multilingüe (25 idiomas europeos) y fue desarrollado por NVIDIA. Sobre el se aplicó un fine-tuning con el corpus TAGARELA, un conjunto de habla espontánea de portugués brasileño, para obtener `alexandreacff/parakeet-tdt-v3-ptBR-30s`, que es el origen directo de este GGUF.
+El modelo emplea la arquitectura Parakeet TDT (Token-and-Duration Transducer) de NVIDIA, un transductor que predice conjuntamente tokens y duraciones, lo que permite un alineamiento más eficiente que los transductores clásicos. La variante concreta usa un tokenizador SentencePiece de 8192 tokens y está diseñada para procesar ventanas de audio de 30 segundos. Los pesos originales proceden del checkpoint `alexandreacff/parakeet-tdt-v3-ptBR-30s`, ajustado sobre el modelo base Parakeet v3 de NVIDIA.
 
-La conversión realizada por `luanweslley77` no modifica pesos: parte del `.nemo` original (un tar POSIX con `model_config.yaml`, `model_weights.ckpt` y el tokenizador), lo convierte a GGUF F32 (2,4 GB) con `convert-parakeet.py` y despues cuantiza a Q8_0 (705 MiB) con `transcribe-quantize`. En Q8_0, 32 pesos comparten una escala y se almacenan como enteros de 8 bits; los tensores pequeños se mantienen en F32 y los medianos en F16, lo que explica la reduccion de tamano. El tokenizador multilingüe de 8192 tokens se conserva intacto, de modo que las mayúsculas y la puntuación provienen del propio modelo y no de un post-procesador. La conversión se repitió desde cero el 2026-11-20 y produjo un archivo byte-idéntico, con el mismo SHA-256.
-
-No se documenta en la información disponible el número de tokens de entrenamiento del fine-tuning, la composición exacta del dataset TAGARELA ni si hubo etapas de RLHF o DPO. Tampoco se detalla si el checkpoint base de NVIDIA empleó técnicas como decodificacion especulativa o atención lineal.
+Este repositorio no introduce entrenamiento nuevo: es una conversión de formato que reorganiza los tensores y metadatos para el ecosistema `transcribe.cpp` (prefijos `stt.*`, `tokenizer.ggml.*`, tensores `enc.blocks.*` y `pred.lstm.*`). El ajuste fino original se realizó sobre el dataset TAGARELA, orientado a habla espontánea en portugués brasileño. No se dispone de información sobre el número de tokens de entrenamiento, la composición completa del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en portugués de Brasil, tanto en habla leída como espontánea.
-- Transcripción con mayúsculas y puntuación generadas por el propio modelo, gracias a la conservación del tokenizador SentencePiece de 8192 tokens.
-- Manejo de audio en ventanas de hasta 30 segundos, segun la denominacion del checkpoint de origen.
-- Escritura de números en forma de palabras ("mil e quatrocentos", "oito por cento") en lugar de cifras, comportamiento propio del fine-tuning.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales (visión o audio más allá del propio ASR).
-- Capacidad multilingüe limitada al portugués de Brasil en este checkpoint, aunque el modelo base de NVIDIA cubre 25 idiomas europeos.
+- Transcripción de voz a texto en portugués de Brasil, tanto habla leída como espontánea.
+- Procesamiento de segmentos de audio de hasta 30 segundos por ventana.
+- Ejecución íntegra en CPU con un rendimiento de aproximadamente 27 veces el tiempo real.
+- Aceleración opcional mediante Vulkan en la herramienta Hex.
+- Manejo de audio con dígitos, aunque los escribe como palabras ("mil e quatrocentos" en lugar de "1.400").
+- Integración con los runtimes `transcribe.cpp` y Hex mediante línea de comandos.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso; es un modelo puramente ASR.
+- No dispone de capacidades de visión, audio generativo ni modo thinking.
 
 ## Casos de uso
 
-- **Dictado y transcripción de habla espontánea**: es el escenario donde el modelo rinde mejor, con un 17,96 % de WER en TAGARELA frente al 20,82 % del modelo base y el 22,86 % de Whisper large-v3-turbo. Adecuado para actas de reuniones, entrevistas y notas de voz en portugués brasileño.
-- **Subtitulado y transcripción de contenido audiovisual**: la latencia de 0,66–0,73 s por clip permite procesar lotes de audio en pipelines de subtitulado sin cuello de botella, con un coste computacional muy inferior al de Whisper.
-- **Transcripción en dispositivos con recursos limitados**: el archivo Q8_0 de 705 MiB cabe en memoria de sistemas embebidos y en GPUs de gama baja, lo que facilita el despliegue en local sin depender de servicios en la nube.
-- **Sistemas de atención al cliente por voz**: la transcripción rápida de consultas habladas en portugués brasileño permite alimentar un motor de intenciones o un chatbot con texto limpio y puntuado, reduciendo la latencia percibida por el usuario.
-- **Generación de corpus anotados**: el modelo puede usarse para pre-anotar audio en portugués de Brasil y acelerar la creación de datasets de ASR, con revisión humana posterior para corregir la normalización de números.
-- **Integración en aplicaciones de accesibilidad**: transcripción en tiempo real de conversaciones para personas con discapacidad auditiva, aprovechando el bajo coste de inferencia y la compatibilidad con motores ligeros como `transcribe.cpp`.
-- **Procesamiento por lotes de archivos de audio**: la velocidad de inferencia (7,5 veces más rápida que Whisper large-v3-turbo) lo hace adecuado para transcribir grandes volúmenes de grabaciones en un tiempo razonable.
+- Dictado personal y profesional: el modelo transcribe voz espontánea con una tasa de error del 17,96 % en TAGARELA, un 14 % mejor que el modelo base, lo que lo hace adecuado para notas de voz y documentos dictados en portugués brasileño.
+- Transcripción de reuniones y entrevistas: con ventanas de 30 segundos y ejecución en CPU a 27× tiempo real, puede procesar grabaciones largas en un portátil sin GPU, manteniendo la privacidad al no enviar audio a servicios externos.
+- Subtitulado de contenido audiovisual en portugués: la velocidad de procesamiento permite generar subtítulos en lotes sobre servidores sin GPU dedicada, con la salvedad de que los números aparecerán escritos con palabras y requerirán normalización posterior.
+- Atención al cliente y análisis de llamadas: permite transcribir grabaciones de centros de contacto en portugués brasileño para su posterior análisis de sentimiento o extracción de temas, ejecutándose localmente en infraestructura modesta.
+- Investigación lingüística y corpus orales: el ajuste sobre TAGARELA lo hace apropiado para transcribir habla espontánea en estudios sociolingüísticos, con la ventaja de que el modelo está especializado en el registro oral informal.
+- Aplicaciones de accesibilidad: integración en herramientas de dictado para personas con movilidad reducida, funcionando en CPU y con un consumo de memoria de 705 MiB, lo que permite desplegarlo en equipos de gama baja.
+- Procesamiento por lotes en pipelines de datos: la CLI de `transcribe.cpp` permite encadenar transcripciones en scripts de automatización, con un tiempo de cómputo de 0,53 s para un clip de 14,2 s en un equipo de 16 núcleos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card. Habla leída: FLEURS `pt_br` dev, 50 clips, 1136 palabras de referencia. Habla espontánea: TAGARELA test, 10 clips, 245 palabras. Todos los modelos en Q8_0 y ejecutados con la misma build de `transcribe-cli`.
+Resultados sobre habla leída (FLEURS `pt_br` dev, 50 clips, 1136 palabras de referencia) y habla espontánea (TAGARELA test, 10 clips, 245 palabras), todos en Q8_0 y con la misma compilación de `transcribe-cli`:
 
 | Modelo | FLEURS bruto | FLEURS sin lineas con digitos | TAGARELA (espontaneo) | Mediana por clip |
 |---|---|---|---|---|
-| **pt-BR fine-tune (este archivo)** | 7,22 % | **2,39 %** | **17,96 %** | 0,66–0,73 s |
+| pt-BR fine-tune (este fichero) | 7,22 % | **2,39 %** | **17,96 %** | 0,66–0,73 s |
 | Parakeet v3 original | 6,34 % | 3,76 % | 20,82 % | 0,67–0,76 s |
 | Whisper large-v3-turbo | **4,75 %** | 3,42 % | 22,86 % | 4,8–4,9 s |
 
-Lectura de los resultados segun la model card: en habla espontánea el checkpoint pt-BR obtiene aproximadamente un 14 % menos de errores que el modelo base del que se fine-tuneó y un 21 % menos que Whisper, a la velocidad del modelo base. En habla leída, el resultado bruto empeora porque el modelo escribe los números como palabras ("mil e quatrocentos" frente a "1.400"); al eliminar las ocho frases con dígitos, pasa del último al primer puesto (2,39 % frente a 3,76 %). Whisper es el único que formatea dígitos de forma nativa, lo que explica su ventaja en la columna bruta de FLEURS, a costa de 6,5 veces más tiempo por clip. Una ejecución anterior del 2026-11-08, con una selección de clips ligeramente distinta, dio 7,60 % / 4,05 % / 18,44 % para este modelo, manteniendo el mismo orden.
+En habla espontánea, este checkpoint obtiene un 14 % menos de errores que el modelo base del que deriva y un 21 % menos que Whisper, a la velocidad del modelo base. En habla leída, la diferencia en bruto se debe a que el ajuste fino escribe los números con palabras; al eliminar las ocho frases con dígitos, pasa del último al primer puesto con un 2,39 % frente al 3,76 % del modelo base. Whisper es el único que formatea dígitos de forma nativa, lo que explica su ventaja en la columna bruta de FLEURS, pero a 6,5 veces el tiempo por clip.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: el archivo Q8_0 ocupa 705 MiB; la inferencia requiere espacio adicional para activaciones y buffers de audio. No se publica una cifra exacta de VRAM en la información disponible.
-- **GPU recomendadas**: no se especifican en la model card. Por el tamano del modelo (0,6B en Q8_0), es razonable esperar que funcione en GPUs de gama media y baja, pero no hay datos confirmados.
-- **Compatibilidad con GPU de consumo**: no confirmada explícitamente; el tamano del archivo sugiere que puede caber en GPUs de consumo, pero no se aporta una lista de modelos verificados.
-- **Opciones de despliegue**: `transcribe.cpp` (y sus herramientas) y Hex (verificado en 3.3.0). No compatible con `parakeet.cpp`, `onnx-asr`, CoreML, sherpa-onnx ni whisper.cpp.
-- **Latencia y throughput**: mediana de 0,66–0,73 s por clip en la evaluacion publicada, con la build de `transcribe-cli` usada en las pruebas. No se especifica el hardware empleado en esa medicion.
+- VRAM estimada: no requiere GPU; el fichero Q8_0 ocupa 705 MiB en disco y una cantidad similar en memoria RAM durante la inferencia.
+- GPU recomendadas: no son necesarias; opcionalmente se puede usar Vulkan a través de Hex para acelerar.
+- Cabe en cualquier GPU de consumo y en equipos sin GPU dedicada; el requisito principal es RAM suficiente (en torno a 1 GB libre).
+- Opciones de despliegue: `transcribe.cpp` (CLI `transcribe-cli`) y Hex (a partir de la versión 3.3.0, con la corrección del bug de padding incluida desde el 20 de noviembre de 2026).
+- Latencia y throughput: aproximadamente 27× tiempo real en CPU; en un equipo de 16 núcleos, un clip de 14,2 s tarda 0,53 s de cómputo. La mediana por clip en los benchmarks es de 0,66–0,73 s.
+- No es compatible con vLLM, llama.cpp, Ollama, TGI, `parakeet.cpp`, `onnx-asr`, CoreML, sherpa-onnx ni whisper.cpp.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / ventana | WER TAGARELA (espontaneo) | WER FLEURS sin digitos | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| **Parakeet TDT 0.6B v3 pt-BR (este GGUF)** | 0,6B | audio de 30 s | **17,96 %** | **2,39 %** | CC-BY-4.0 | GGUF Q8_0 |
-| Parakeet v3 original (NVIDIA) | 0,6B | audio de 30 s | 20,82 % | 3,76 % | CC-BY-4.0 | no disponible en esta comparacion |
-| Whisper large-v3-turbo | no disponible en la informacion | no disponible en la informacion | 22,86 % | 3,42 % | no disponible en la informacion | no disponible en esta comparacion |
-| `luizhrocha/parakeet-tdt-0.6b-v3-ptBR-gguf` | 0,6B | no disponible | no disponible | no disponible | no disponible | GGUF para `parakeet.cpp` |
-
-La comparativa con `luizhrocha/parakeet-tdt-0.6b-v3-ptBR-gguf` es relevante por compatibilidad de motor, no por rendimiento: ambos son conversiones de Parakeet pt-BR, pero usan esquemas de metadatos y nombres de tensores distintos y no son intercambiables.
+| Modelo | Parametros | Contexto / ventana | WER habla espontanea (TAGARELA) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Parakeet TDT 0.6B v3 pt-BR (este fichero) | 627 M | 30 s por segmento | 17,96 % | CC-BY-4.0 | GGUF para `transcribe.cpp` y Hex |
+| Parakeet v3 original (NVIDIA) | 627 M | 30 s por segmento | 20,82 % | no disponible en la informacion | Multiples formatos y runtimes |
+| Whisper large-v3-turbo | no disponible | 30 s por segmento | 22,86 % | no disponible en la informacion | Multiples formatos y runtimes |
+| `luizhrocha/parakeet-tdt-0.6b-v3-ptBR-gguf` | 627 M | 30 s por segmento | no disponible | no disponible en la informacion | GGUF para `parakeet.cpp` (no intercambiable con este) |
 
 ## Limitaciones y advertencias
 
-- **Normalización de números**: el modelo escribe cifras como palabras ("mil e quatrocentos", "oito por cento") en lugar de "1.400" o "8%". Es un comportamiento del fine-tuning, no un error de reconocimiento, pero infla el WER en corpus con muchos dígitos. Requiere un paso de normalización inversa como post-procesado.
-- **Licencia del dataset de origen**: TAGARELA está licenciado como CC BY-NC-SA 4.0, mientras que los pesos se declaran CC-BY-4.0. La model card indica que la implicacion de esta discrepancia se detalla en su sección de licencias, pero no se reproduce en la información disponible; conviene revisarla antes de un uso comercial.
-- **Compatibilidad de motor restringida**: solo funciona en `transcribe.cpp` y Hex. No carga en `parakeet.cpp`, `onnx-asr`, CoreML, sherpa-onnx ni whisper.cpp, lo que limita las opciones de despliegue.
-- **Idioma único**: el checkpoint está especializado en portugués de Brasil; no se garantiza un rendimiento adecuado en portugués europeo ni en otros idiomas, aunque el modelo base sea multilingüe.
-- **Riesgo de alucinación**: no se documenta en la información disponible, pero es un riesgo inherente a los modelos ASR en audio con ruido o silencios largos.
-- **Sesgos**: no se documentan sesgos conocidos en la model card.
-- **Evaluación limitada**: los benchmarks publicados usan 50 clips de FLEURS y 10 clips de TAGARELA, un tamano de muestra reducido que limita la generalización de las cifras.
-- **Sin datos de hardware**: no se especifican los requisitos de VRAM ni las GPU verificadas, lo que obliga a validar el despliegue en el hardware objetivo antes de producción.
+- Escribe los números como palabras ("mil e quatrocentos", "oito por cento") en lugar de con dígitos; es un comportamiento del ajuste fino, no un error de reconocimiento, y requiere normalización inversa de texto como posproceso.
+- Hereda un bug de runtime corregido en compilaciones recientes: `transcribe.cpp` construía el grafo del encoder con un frame de padding mel que NeMo no cuenta (issue #252). En grabaciones cuya longitud cae en una ventana de 80 ms que empieza en un múltiplo de 640 ms (aproximadamente una de cada ocho), el transcript podía salir vacío o cortado. La corrección llegó el 11 de noviembre de 2026 (`869f03bc`) y Hex la incorporó el 20 de noviembre de 2026; Hex 3.4.0 y versiones anteriores siguen arrastrando el frame extra y necesitan una compilación parcheada localmente. Si se parchea, aplicar la corrección una sola vez, ya que dos correcciones eliminan un frame de más.
+- Solo procesa portugués de Brasil. El modelo base Parakeet v3 no recibe entrada de idioma y puede emitir inglés fluido en enunciados cortos; este ajuste fino se entrenó únicamente en portugués, lo que reduce ese modo de fallo pero no lo elimina por completo.
+- No es intercambiable con otros GGUF de Parakeet para portugués: el fichero de `luizhrocha` usa metadatos `parakeet.*` y tensores `encoder.layers.*`, mientras que este requiere `stt.*`, `tokenizer.ggml.*` y tensores `enc.blocks.*` / `pred.lstm.*`.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero conviene revisar los términos del modelo base y del dataset TAGARELA para confirmar compatibilidad en producción.
+- Riesgo de alucinación en audio de baja calidad o con ruido, inherente a los modelos ASR; no se han publicado análisis específicos de sesgos en la información disponible.
+- No soporta tool calling, agentes ni razonamiento; cualquier flujo que requiera esas capacidades debe combinarse con otro modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/luanweslley77/parakeet-tdt-v3-ptbr-30s-gguf
-- Modelo base del fine-tuning: https://huggingface.co/alexandreacff/parakeet-tdt-v3-ptBR-30s
-- Checkpoint original de NVIDIA: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Dataset TAGARELA: https://huggingface.co/datasets/freds0/TAGARELA
-- Motor `transcribe.cpp`: https://github.com/handy-computer/transcribe.cpp
-- Motor Hex: https://github.com/anomalyco/hex
+- Repositorio Hugging Face: https://huggingface.co/luanweslley77/parakeet-tdt-v3-ptbr-30s-gguf
+- Modelo base: https://huggingface.co/alexandreacff/parakeet-tdt-v3-ptBR-30s
+- `transcribe.cpp`: https://github.com/handy-computer/transcribe.cpp
+- Hex: https://github.com/anomalyco/hex
+- Issue del bug de padding: https://github.com/handy-computer/transcribe.cpp/issues/252
+- Pull request de la corrección en Hex: https://github.com/anomalyco/hex/pull/2076
 - GGUF alternativo para `parakeet.cpp`: https://huggingface.co/luizhrocha/parakeet-tdt-0.6b-v3-ptBR-gguf
+- Dataset TAGARELA: https://huggingface.co/datasets/freds0/TAGARELA

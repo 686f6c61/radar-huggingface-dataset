@@ -29,7 +29,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 142,
+  "downloads_30d": 321,
   "trending_score": 0,
   "parameters": 1942653248,
   "parameters_human": "1.94B",
@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "MayaFdn (Aaron Astley) - Hugging Face",
-      "url": "https://huggingface.co/MayaFdn/models",
-      "snippet": "Recent Activity updated a model1 day ago MayaFdn/voice-gate-m1 published a model1 day ago MayaFdn/voice-gate-m1 View all activity"
-    },
-    {
-      "title": "MayaFdn (Aaron Astley) - Hugging Face",
-      "url": "https://huggingface.co/MayaFdn",
-      "snippet": "AI & ML interests ... Recent Activity updated a model about 21 hours ago ... published a model about 21 hours ago"
-    },
-    {
-      "title": "Maya — AI Personal Assistant",
-      "url": "https://im-maya.ai/",
-      "snippet": "Maya — your AI personal assistant with real voice, memory, and 24/7 availability. Tasks, calls, emails — handled."
-    },
-    {
-      "title": "ChatGPT",
-      "url": "https://chatgpt.com/",
-      "snippet": "We couldn&#x27;t load your remembered accounts. You can still log in below"
-    },
-    {
-      "title": "V2Fun - AI 3D Model Generator",
-      "url": "https://v2fun.ai/features/ai-3d-model-generator",
-      "snippet": "Generate 3D models, characters, props, and game assets from text or images with V2Fun&#x27;s AI 3D model generator."
-    }
-  ]
+  "sources": []
 }

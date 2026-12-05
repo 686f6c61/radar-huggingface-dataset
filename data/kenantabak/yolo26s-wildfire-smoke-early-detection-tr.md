@@ -2,100 +2,110 @@
 
 ## Resumen
 
-El modelo `yolo26s-wildfire-smoke-early-detection-tr` es un detector de objetos de una sola clase (`smoke`) desarrollado por Kenan Tabak y entrenado sobre la plataforma EVREN (SSYZ) para la deteccion temprana de humo de incendios forestales. Emplea la arquitectura `yolo26s` de Ultralytics (variante Small de YOLO26) y se distribuye bajo licencia CC BY 4.0, con pesos en PyTorch, ONNX y TFLite. Su proposito es alimentar sistemas de vigilancia en torres forestales, drones e IP camaras rurales que necesitan identificar columnas de humo incipientes antes de que el fuego se propague.
+El modelo `yolo26s-wildfire-smoke-early-detection-tr` es un detector de objetos de una sola clase (`smoke`) entrenado para la identificacion temprana de columnas de humo asociadas a incendios forestales. Lo desarrolla Kenan Tabak dentro de la plataforma turca EVREN (SSYZ) y se distribuye en Hugging Face con licencia CC BY 4.0. Emplea la arquitectura `yolo26s` (Ultralytics YOLO26 Small), una familia de detectores en tiempo real orientada a despliegue en dispositivos con recursos limitados.
 
-El modelo es relevante por su caracter especializado y ligero: con un peso de 18.5 MB y entrenamiento de apenas 0.058 GPU-horas, alcanza un mAP@50 del 93.96 % y un F1 del 90.00 % en su conjunto de validacion. No es un modelo de lenguaje ni un modelo multimodal generalista, sino un detector visual de un unico objeto, lo que lo hace adecuado para despliegue en el borde (edge) y en pipelines de alerta temprana. Su limitacion principal es la escasez de validacion externa: los resultados declarados por el autor no estan verificados de forma independiente y el mAP@50-95 aparece como 0.00 en el model-index, en contradiccion con el 53.05 % que figura en la model card.
+El modelo resuelve un problema operativo concreto: la vigilancia automatica de torres forestales, camaras IP rurales y drones para detectar humo en fase incipiente, antes de que el fuego sea visible o se propague. Con un peso de 18,5 MB y entrada de 640x640 px, esta pensado para inferencia en tiempo real sobre flujos de video, no para analisis por lotes de alta precision.
 
-La ficha se centra en sus especificaciones de deteccion, su uso practico en prevencion de desastres y sus requisitos de hardware, que son muy modestos en comparacion con modelos generativos.
+Es relevante ahora por dos motivos: por un lado, la disponibilidad de pesos en PyTorch, ONNX y TFLite facilita su integracion tanto en servidores como en dispositivos de borde; por otro, el autor declara metricas de validacion de 93,96 % mAP@50 y 90,00 % F1 sobre un conjunto de validacion de una unica clase, lo que lo hace directamente evaluable para pilotos de prevencion de incendios. Conviene senalar que las metricas no estan verificadas de forma independiente y que el mAP@50-95 declarado en el model-index aparece como 0,00, en contradiccion con el 53,05 % que figura en el README.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `yolo26s` (Ultralytics YOLO26 Small), detector de objetos de una etapa |
+| Arquitectura | YOLO26 Small (`yolo26s`, Ultralytics) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada de imagen 640 x 640 px |
-| Tipos de cuantizacion | no disponible (exportacion a ONNX y TFLite; cuantizacion INT8 no documentada) |
-| Idiomas soportados | tr, en (etiquetas y documentacion; el modelo no procesa texto) |
-| Licencia | CC BY 4.0 (pesos); framework Ultralytics bajo AGPL-3.0 |
+| Longitud de contexto | no aplica (modelo de vision, entrada 640x640 px) |
+| Tipos de cuantizacion | no especificados por el autor; exportacion a ONNX y TFLite habilitada |
+| Idiomas soportados | tr, en (etiquetas y documentacion) |
+| Licencia | CC BY 4.0 (pesos); framework Ultralytics AGPL-3.0 |
 | Formato de pesos | PyTorch (`best.pt`), ONNX (`best.onnx`), TFLite (`best.tflite`) |
+| Clases | 1 (`smoke`) |
+| Resolucion de entrada | 640 x 640 px |
+| Tamano de pesos | 18,5 MB |
+| Epocas de entrenamiento | 50 |
+| Coste de entrenamiento | 0,058 GPU-horas (1x NVIDIA H200 / A100) |
+| Tamano del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura YOLO26 en su variante Small, un detector de objetos de una etapa disenado para inferencia en tiempo real. Procesa imagenes de 640 x 640 px y produce cajas delimitadoras con una unica clase (`smoke`). El entrenamiento se realizo sobre el dataset `Orman Yangını Dumanı Tespiti (1 Sınıf)` (version v1.0) de la plataforma EVREN, catalogado como Grade A (100/100). Se empleo el optimizador `auto` con programacion de tasa de aprendizaje coseno y precision mixta automatica (AMP), durante 50 epocas, con un coste total de 0.058 GPU-horas en una NVIDIA H200 o A100. El mejor checkpoint se obtuvo en la epoca 50 de 50.
+El modelo se basa en YOLO26 Small, un detector de objetos de la familia Ultralytics que sigue el paradigma de deteccion en una sola etapa: un backbone convolucional extrae caracteristicas multiescala, un neck agrega informacion y una cabeza de deteccion predice cajas y clases directamente en una pasada. La entrada se fija a 640x640 px y la salida es un conjunto de cajas con clase `smoke` y puntuacion de confianza. No se dispone de informacion detallada sobre el numero de capas, el numero de parametros ni las innovaciones especificas de la variante `yolo26s` en la documentacion proporcionada.
 
-No se documenta el numero de imagenes del dataset, la composicion exacta (proporcion de imagenes con humo frente a negativas), ni si se aplicaron tecnicas de aumento de datos o ajuste fino adicional. Tampoco se especifica si el modelo incorpora innovaciones propias de YOLO26 como decodificacion sin NMS o atencion lineal; la model card solo indica la arquitectura base. El peso final es de 18.5 MB.
+El entrenamiento se realizo sobre el conjunto `Orman Yangını Dumanı Tespiti (1 Clase)` (version 1.0) de la plataforma EVREN, catalogado como Grade A (100/100). Se ejecutaron 50 epocas con optimizador automatico, programacion de learning rate coseno y precision mixta (AMP) activada, en 0,058 GPU-horas sobre una NVIDIA H200 o A100. No se documenta el numero de imagenes del dataset, la composicion del mismo, ni si se aplicaron tecnicas de aumento de datos, destilacion o ajuste fino desde pesos preentrenados. Tampoco se menciona RLHF ni DPO, algo esperable en un modelo de vision.
 
 ## Capacidades
 
-- Deteccion de objetos de una sola clase: identifica columnas de humo (`smoke`) en imagenes RGB.
-- Inferencia en tiempo real sobre imagenes de 640 x 640 px, apta para video en directo si se procesa fotograma a fotograma.
-- Exportacion a multiples formatos: PyTorch, ONNX y TFLite, lo que facilita el despliegue en servidores, navegadores y dispositivos moviles o embebidos.
-- Integracion con la libreria Ultralytics (`YOLO("best.pt")`), con API de prediccion, visualizacion (`results[0].show()`) y guardado de resultados.
-- Capacidades multilingues limitadas a etiquetas y documentacion en turco e ingles; el modelo no procesa lenguaje natural.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision general, audio ni modo thinking.
+- Deteccion de objetos de una unica clase: identifica columnas de humo (`smoke`) en imagenes y fotogramas de video.
+- Inferencia en tiempo real: el tamano reducido (18,5 MB) y la resolucion 640x640 permiten procesar flujos de camara con baja latencia en GPU de consumo.
+- Despliegue multiplataforma: exportacion a PyTorch, ONNX y TFLite, lo que habilita ejecucion en servidores, navegadores y dispositivos de borde.
+- Integracion con el ecosistema Ultralytics: API Python y CLI estandar (`YOLO(...).predict(...)`), con parametros de confianza, IoU y guardado de resultados.
+- Capacidades multilingues limitadas a etiquetas y documentacion en turco e ingles; no procesa texto.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision multimodal ni audio. Es exclusivamente un detector visual de una clase.
 
 ## Casos de uso
 
-- Vigilancia en torres forestales: el modelo se ejecuta sobre el flujo de una camara fija y emite una alerta cuando detecta humo con confianza superior a 0.25, gracias a su mAP@50 del 93.96 % en el dominio de humo forestal.
-- Monitorizacion con drones: al pesar 18.5 MB y exportarse a ONNX o TFLite, puede embarcarse en la carga util de un dron para detectar columnas de humo en vuelo y enviar coordenadas al puesto de mando.
-- Red de IP camaras rurales: se despliega en un mini-PC o en el borde de la red para procesar varias camaras en paralelo, reduciendo el ancho de banda necesario al enviar solo eventos de deteccion.
-- Sistema de alerta temprana para proteccion civil: integrado en un pipeline que cruza detecciones con datos meteorologicos (viento, humedad) para priorizar avisos a brigadas forestales.
-- Analisis forense y post-incendio: procesamiento por lotes de imagenes historicas o grabaciones para reconstruir la evolucion temporal de una columna de humo y estimar el punto de ignicion.
-- Investigacion en vision por computador aplicada a desastres: el modelo sirve como linea base reproducible (pesos publicos, licencia CC BY 4.0) para comparar tecnicas de deteccion temprana de humo en entornos turcos y mediterraneos.
-- Prototipado rapido en aplicaciones moviles: la exportacion TFLite permite integrar la deteccion en una app Android o iOS para uso de voluntarios o guardas forestales en campo.
+- Vigilancia en torres forestales: el modelo se integra en el circuito de camaras de una torre y dispara alertas cuando la confianza de deteccion de humo supera un umbral (por ejemplo, 0,25), permitiendo revision humana temprana antes de que el fuego se propague.
+- Monitorizacion con drones: al ser un modelo pequeno exportable a ONNX o TFLite, puede ejecutarse a bordo de un dron o en una estacion base para analizar fotogramas en vuelo y geolocalizar la columna de humo.
+- Camaras IP rurales de bajo coste: la version TFLite permite desplegar el detector en dispositivos con recursos limitados (Raspberry Pi con acelerador, moviles) para vigilancia continua sin depender de la nube.
+- Pre-filtrado en pipelines de emergencias: el modelo actua como primera etapa que descarta el 99 % de fotogramas sin humo, reduciendo el coste de modelos mas pesados o de la revision humana en un centro de coordinacion.
+- Investigacion en vision artificial aplicada a desastres: sirve como linea base reproducible (pesos, dataset y configuracion publicados) para comparar detectores de humo y para estudiar tecnicas de aumento de datos en escenarios de baja prevalencia.
+- Generacion de alertas tempranas en sistemas de proteccion civil: combinado con reglas de negocio (persistencia de la deteccion durante N fotogramas, zona geografica, hora del dia), puede alimentar un sistema de notificacion a brigadas forestales.
+- Analisis forense posterior: procesamiento por lotes de grabaciones de camaras para localizar el primer fotograma con humo y reconstruir la evolucion del incidente.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index y en la model card (no verificados de forma independiente):
+Resultados declarados por el autor en la model card (no verificados de forma independiente). El model-index oficial solo incluye mAP@50, mAP@50-95 y F1; el resto de metricas proviene de la tabla del README.
 
-| Metrica | Valor | Nota |
-|---|---:|---|
-| mAP@50 (%) | 93.96 | Declarado en model-index y model card |
-| mAP@50-95 (%) | 0.00 en model-index / 53.05 en model card | Discrepancia entre ambas fuentes |
-| F1 Score (%) | 90.00 | Declarado en model-index y model card |
-| Precision (%) | 89.84 | Solo en model card |
-| Recall (%) | 90.22 | Solo en model card |
-| AP@50 clase `smoke` (%) | 93.99 | Solo en model card |
-| Mejor epoca | 50 / 50 | Solo en model card |
+| Metrica | Valor declarado |
+|---|---|
+| mAP@50 | 93,96 % |
+| mAP@50-95 | 53,05 % (README) / 0,00 % (model-index) |
+| Precision | 89,84 % |
+| Recall | 90,22 % |
+| F1 | 90,00 % |
+| AP@50 clase `smoke` | 93,99 % |
+| Precision clase `smoke` | 89,126 % |
+| Recall clase `smoke` | 90,17 % |
+| Mejor epoca | 50 / 50 |
 
-No se han publicado resultados de benchmarks en la informacion disponible mas alla de los anteriores. No hay comparacion con otros detectores de humo ni con variantes YOLO de referencia.
+No se han publicado comparaciones con otros detectores de humo en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con un peso de 18.5 MB y entrada de 640 x 640 px, la huella es del orden de cientos de MB, apta para GPU consumer.
-- GPU recomendadas: cualquier GPU NVIDIA con al menos 2-4 GB de VRAM (GTX 1650, RTX 3050, RTX 4090, A100, H100). El entrenamiento se realizo en H200 o A100, pero la inferencia no requiere ese hardware.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU dedicada moderna e incluso en iGPU recientes mediante ONNX Runtime o TFLite.
-- Opciones de despliegue: Ultralytics (PyTorch), ONNX Runtime, TensorFlow Lite, y frameworks de inferencia compatibles con ONNX. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector visual.
-- Latencia y throughput estimados: no disponibles. El autor no publica mediciones de FPS ni latencia por imagen.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 para lotes pequenos a 640x640; el peso del modelo es de 18,5 MB, por lo que la mayor parte del consumo proviene de las activaciones intermedias.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM. Para entrenamiento o ajuste fino, el autor uso una NVIDIA H200 o A100, aunque el coste declarado (0,058 GPU-horas) sugiere que una RTX 4090 o incluso una RTX 3060 serian suficientes para reentrenar.
+- GPU de consumo: cabe holgadamente en RTX 3060, RTX 4060, RTX 4090 y en aceleradores integrados tipo Apple Silicon (via Core ML, no documentado por el autor).
+- Despliegue: Ultralytics (PyTorch), ONNX Runtime, TensorFlow Lite, y previsiblemente TensorRT y OpenVINO mediante exportacion estandar de Ultralytics. No se documenta soporte especifico para vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de vision de este tipo.
+- Latencia y throughput: no disponibles. La model card no publica mediciones de FPS ni de latencia por fotograma.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Clase(s) | mAP@50 | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| `yolo26s-wildfire-smoke-early-detection-tr` | YOLO26 Small | 1 (`smoke`) | 93.96 % (declarado) | CC BY 4.0 | Hugging Face |
-| YOLO11 Small (base Ultralytics) | YOLO11 Small | 80 (COCO) | no disponible en esta ficha | AGPL-3.0 | Ultralytics |
-| Detectores de humo genericos | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de comparaciones publicadas por el autor frente a otros detectores de humo. Como referencia cualitativa de la familia:
 
-No se dispone de datos publicos de benchmarks de otros detectores de humo comparables en la informacion proporcionada, por lo que la comparativa cuantitativa con alternativas de la misma tarea no esta disponible.
+| Modelo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| yolo26s-wildfire-smoke-early-detection-tr | no disponible | 640x640 px | CC BY 4.0 (pesos) / AGPL-3.0 (framework) | Hugging Face |
+| YOLO11s (Ultralytics, generico) | no disponible en la informacion | 640x640 px | AGPL-3.0 | GitHub / Ultralytics |
+| Detectores de humo academicos (p. ej. basados en Faster R-CNN) | no disponible | variable | variable | variable |
+
+La comparativa detallada con alternativas de la misma categoria (detectores especializados en humo) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el dataset de entrenamiento procede de la plataforma EVREN y esta orientado a entornos turcos; el rendimiento puede degradarse en otras regiones, tipos de vegetacion, condiciones de iluminacion o sensores distintos.
-- Riesgo de falsos positivos y negativos: la clase unica `smoke` puede confundirse con niebla, nubes bajas, polvo o vapor industrial; no se documentan pruebas con negativos duros.
-- Discrepancia en metricas: el mAP@50-95 figura como 0.00 en el model-index y como 53.05 % en la model card, lo que exige cautela al citar resultados.
-- Resultados no verificados: todas las metricas son declaraciones del autor (`verified: false`); no hay validacion independiente ni conjunto de test externo.
-- Limitaciones de contexto e idioma: el modelo no procesa texto ni lenguaje natural; las etiquetas de idioma (tr, en) se refieren a la documentacion, no a capacidades linguisticas.
-- Restricciones de licencia: los pesos son CC BY 4.0 y permiten uso comercial con atribucion, pero el framework Ultralytics es AGPL-3.0, lo que puede imponer obligaciones adicionales si se integra el codigo de Ultralytics en un producto propietario.
-- Caveat para produccion: al ser un detector de una sola clase y sin mediciones de latencia publicadas, es necesario validar el umbral de confianza, la tasa de falsas alarmas y el rendimiento en el hardware objetivo antes de desplegarlo en un sistema de alerta real.
-- Sin soporte documentado de cuantizacion INT8 ni de optimizaciones especificas para edge, aunque la exportacion TFLite abre esa via.
+- Metricas no verificadas: el autor marca explicitamente `verified: false` en el model-index y existe una discrepancia entre el mAP@50-95 del model-index (0,00) y el del README (53,05). Cualquier evaluacion en produccion debe realizarse con un conjunto de validacion propio.
+- Una sola clase: el modelo solo detecta `smoke`; no distingue humo de incendio forestal de otras fuentes de humo (industriales, niebla, nubes bajas, polvo), lo que puede generar falsos positivos en escenarios reales.
+- Dataset no documentado: no se especifica el numero de imagenes, la procedencia geografica, las condiciones de iluminacion ni la diversidad de escenarios. El rendimiento fuera de la distribucion de entrenamiento (nocturno, lluvia, angulos cenitales de dron) es desconocido.
+- Riesgo de alucinacion: como todo detector, puede producir cajas espurias con alta confianza en texturas que se parecen al humo (vegetacion, sombras, artefactos de compresion). Se recomienda umbral de confianza conservador y validacion por persistencia temporal.
+- Licencia: los pesos son CC BY 4.0, lo que permite uso comercial con atribucion. Sin embargo, el framework Ultralytics es AGPL-3.0, lo que puede imponer obligaciones adicionales si se redistribuye el codigo de inferencia o se ofrece como servicio. Revisar con asesoria legal antes de un despliegue comercial cerrado.
+- Idiomas: la documentacion esta en turco e ingles; las etiquetas de clase estan en turco (`smoke` como nombre de clase). No hay soporte para otros idiomas en la interfaz.
+- Sin garantias de produccion: no se documentan pruebas de robustez, adversarios, ni monitorizacion de deriva. Para uso critico (proteccion civil) debe acompanarse de validacion humana y de un plan de contingencia.
+- Fecha de creacion futura: el repositorio figura creado en 2026-11-21, lo que sugiere que los metadatos pueden ser inconsistentes o que se trata de un modelo reciente con poca validacion externa (195 descargas, 0 likes en el momento de la consulta).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kenantabak/yolo26s-wildfire-smoke-early-detection-tr
+- Hugging Face: https://huggingface.co/kenantabak/yolo26s-wildfire-smoke-early-detection-tr
 - Pagina del modelo en EVREN: https://evren.ssyz.org.tr/models/u19979974710e/orman-yangini-dumani-tespiti
 - Dataset de entrenamiento en EVREN: https://evren.ssyz.org.tr/datasets/u19979974710e/orman-yangini-dumani-tespiti-1-sinif
-- Perfil del desarrollador en EVREN: https://evren.ssyz.org.tr/profile/u19979974710e
-- Catalogo de datasets de vision por computador en turco: https://huggingface.co/datasets/kenantabak/evren-turkish-computer-vision-316-datasets
-- Framework Ultralytics: https://github.com/ultralytics/ultralytics
+- Perfil del autor en EVREN: https://evren.ssyz.org.tr/users/u19979974710e
+- Catalogo de datasets de vision de EVREN en Hugging Face: https://huggingface.co/datasets/kenantabak/evren-turkish-computer-vision-316-datasets
+- Ultralytics (framework): https://github.com/ultralytics/ultralytics

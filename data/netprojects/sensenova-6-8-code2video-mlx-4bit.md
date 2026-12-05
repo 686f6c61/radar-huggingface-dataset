@@ -2,105 +2,104 @@
 
 ## Resumen
 
-SenseNova 6.8 Code2Video es un modelo de lenguaje y visión de 27.356.728.560 parámetros (aproximadamente 27B) desarrollado por SenseTime (SenseNova), afinado a partir de Qwen3.8-27B. Su especialidad es la creación de vídeo programática: el modelo planifica una pieza audiovisual, escribe las escenas como código, las renderiza con las herramientas de la skill `code-video` de SenseNova, examina los fotogramas resultantes y revisa el trabajo de forma iterativa en múltiples turnos. Está diseñado como un agente autónomo para motion design, tipografía cinética, explicadores y visualizaciones de datos generadas enteramente mediante código.
+SenseNova 6.8 Code2Video es un modelo de lenguaje y visión de 27 000 millones de parámetros desarrollado por SenseTime (SenseNova) y afinado a partir de Qwen3.8-27B. Su especialidad es la creación de vídeo programático: el modelo planifica una pieza audiovisual, escribe las escenas como código, las renderiza con las herramientas de la skill `code-video` de SenseNova, inspecciona los fotogramas resultantes y revisa el resultado de forma iterativa a lo largo de múltiples turnos de agente.
 
-La ficha que nos ocupa no es el modelo original, sino una conversión a MLX realizada por NetProjects (Internet Projects Ltd), pensada para ejecutarse en Apple Silicon. Esta build concreta cuantiza el modelo de lenguaje a 4 bits (afín, grupo de 64) y mantiene la torre de visión en bf16, resultando en un repositorio de 16,1 GB. Es la opción más pequeña de la familia de builds MLX publicada por el mismo autor, y la propia model card advierte que, aunque se mantiene coherente, se desvía más del bf16 en turnos de agente largos que las variantes de 6 y 8 bits.
+La ficha que nos ocupa no es el modelo original, sino una conversión a MLX para Apple Silicon publicada por NetProjects (Internet Projects Ltd), que cuantiza el modelo de lenguaje a 4 bits (afín, grupo 64) y mantiene la torre de visión en bf16. El resultado ocupa 16,1 GB en disco y está pensado para ejecutarse en Macs con chip de la serie M mediante `mlx-vlm`, incluyendo un servidor con API compatible con OpenAI que soporta tool calling.
 
-La relevancia de esta conversión radica en que permite ejecutar localmente en un Mac un modelo agéntico de 27B con capacidades de visión y tool calling, algo que hasta hace poco requería hardware de datacenter. La licencia Apache-2.0, heredada del modelo original y de Qwen3.8-27B, facilita su uso comercial.
+Es relevante ahora porque permite ejecutar localmente en hardware de consumo Apple un agente multimodal de 27B especializado en generación de vídeo por código, con contexto largo (escala YaRN factor 2 conservada, verificado a 64K tokens) y paridad razonable con bf16 en turnos de agente reales (91,7 % de coincidencia en el siguiente token). La licencia es Apache-2.0, igual que el modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), basada en Qwen3.8-27B; no se detalla en la informacion disponible si emplea MoE |
-| Parametros totales | 27.356.728.560 |
-| Parametros activos | no disponible |
-| Longitud de contexto | Contexto largo soportado con YaRN rope scaling (factor 2); verificado en 65.586 tokens sobre la build de 8 bits |
-| Tipos de cuantizacion | 4 bits afin, grupo de 64 (modelo de lenguaje); torre de vision en bf16 |
+| Arquitectura | Transformer multimodal (familia Qwen3.5/Qwen3.8) con torre de visión; sin cabeza MTP |
+| Parametros totales | 27.356.728.560 (~27,4 B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | contexto largo con YaRN factor 2; verificado a 65 586 tokens en el build 8-bit |
+| Tipos de cuantizacion | 4-bit afín grupo 64 para el LM; torre de visión en bf16 (existen builds 6-bit, 8-bit y bf16) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo original es un transformer multimodal de aproximadamente 27B parámetros afinado desde Qwen3.8-27B, con una torre de visión que procesa imágenes (fotogramas renderizados) junto con texto. La model card no detalla la composición del dataset de entrenamiento, el número de tokens ni si se emplearon técnicas de RLHF o DPO; tampoco especifica si la arquitectura subyacente es densa o MoE. Lo que sí se documenta es el propósito del afinado: convertir el modelo base en un agente capaz de planificar, escribir código de escenas, renderizar y revisar de forma iterativa usando las herramientas de la skill `code-video`.
+El modelo base es un transformer multimodal de la familia Qwen3.8-27B, afinado por SenseTime para la tarea de code-to-video. Integra una torre de visión que permite al modelo "ver" los fotogramas renderizados y emitir revisiones sobre ellos, cerrando el bucle de agente: planificar, escribir código, renderizar, revisar y corregir. El checkpoint original se distribuye sin cabeza de predicción multi-token (MTP), por lo que esta conversión tampoco la incorpora. Se conserva el escalado YaRN de la configuración original (factor 2) para soportar contextos largos.
 
-La conversión MLX conserva el YaRN rope scaling (factor 2) del config original, lo que permite contextos largos equivalentes al modelo de referencia. El checkpoint upstream no incluye cabeza de predicción multi-token (MTP), por lo que estas builds tampoco la tienen. La cuantización aplicada es afín de 4 bits con grupo de 64 sobre el modelo de lenguaje, manteniendo la torre de visión en bf16. Según las pruebas del autor, esta build reproduce el siguiente token del bf16 en el 91,7% de los tokens evaluados en turnos de agente reales y en el 97,3% de las posiciones en 12 prompts fijos, con una NLL media de +0,032 respecto al bf16.
+Sobre el entrenamiento no se aportan en la información disponible detalles de número de tokens, composición del dataset ni si hubo RLHF o DPO; la model card del conversor remite a la model card original y al repositorio de GitHub de SenseNova para el alcance y las trayectorias de producción. La conversión a MLX cuantiza únicamente el modelo de lenguaje a 4 bits afín con grupo 64 y deja la torre de visión en bf16. Se verificó que todos los ficheros de pesos de la revisión upstream coinciden con los hashes SHA-256 del Hub.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno orientado a tareas de agente.
-- Generación de código para escenas de vídeo (motion design, tipografía cinética, explicadores, visualizaciones de datos).
-- Comprensión de imágenes: describe fotogramas renderizados y sugiere cambios de layout.
-- Tool calling / function calling: emite bloques `<tool_call>` de Qwen3; el servidor MLX los devuelve como llamadas OpenAI parseadas.
-- Razonamiento agéntico multi-paso: planifica, escribe, renderiza, inspecciona y revisa en ciclos sucesivos.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo thinking: no disponible en la información proporcionada.
-- Procesamiento de audio: no disponible.
+- Generación de texto y razonamiento general, heredados de Qwen3.8-27B.
+- Generación de código como mecanismo central: escribe escenas, animaciones y gráficos en código ejecutable.
+- Creación de vídeo programático: motion design, explainers, tipografía cinética y data stories.
+- Capacidad de visión: describe imágenes y revisa fotogramas renderizados para proponer cambios de layout.
+- Tool calling: emite bloques `<tool_call>` de Qwen3 y el servidor `mlx_vlm.server` devuelve llamadas de herramienta parseadas en formato OpenAI (`finish_reason: tool_calls`).
+- Comportamiento de agente multi-turno: planifica, ejecuta, observa el resultado y revisa de forma iterativa.
+- Contexto largo: recuperación exacta de un dato situado en un prompt de 65 586 tokens (verificado en el build 8-bit).
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Motion design programático: el modelo planifica una pieza breve, escribe el código de las escenas, las renderiza con la skill `code-video` y revisa los fotogramas para iterar sobre timing, colores y composición.
-- Tipografía cinética para intros: genera una secuencia de 10 segundos con escenas, timing y paleta a partir de un prompt textual, como el ejemplo de la model card para la palabra ORBIT.
-- Explicadores técnicos: produce vídeos breves que ilustran conceptos mediante animaciones generadas por código, revisando cada render antes de publicar.
-- Historias de datos (data stories): transforma datasets en visualizaciones animadas escritas como código, con control preciso sobre ejes, etiquetas y transiciones.
-- Revisión automatizada de fotogramas: dado un frame renderizado, el modelo analiza el layout y propone cambios concretos, útil como paso de control de calidad en un pipeline de producción.
-- Agente local en Apple Silicon: desplegado con `mlx_vlm.server`, expone una API compatible con OpenAI con tool calls para integrarse en un harness agéntico que orqueste la creación de vídeo.
-- Prototipado rápido en un Mac: permite a diseñadores y desarrolladores iterar sobre piezas audiovisuales sin depender de infraestructura en la nube.
+- Generación de intros y cabeceras animadas: el modelo planifica la pieza, escribe el código de las escenas y las renderiza con la skill `code-video`; adecuado para producir tipografía cinética y motion graphics sin herramientas de edición manual.
+- Explicadores técnicos y divulgativos: a partir de un guion, genera escenas codificadas con timing y colores, y revisa los fotogramas para corregir el layout antes de publicar.
+- Data stories y visualizaciones animadas: convierte series de datos en animaciones programáticas, aprovechando su capacidad de escribir código de gráficos y de iterar sobre el resultado renderizado.
+- Agente local de automatización de vídeo en Mac: desplegado con `mlx_vlm.server` como endpoint compatible con OpenAI, se integra en un harness de agente que le pasa la skill `code-video` y ejecuta el código en un sandbox controlado.
+- Revisión automática de fotogramas: dado un frame renderizado, el modelo lo describe y propone cambios concretos de composición, útil como paso de control de calidad dentro de un pipeline de producción.
+- Prototipado rápido de piezas audiovisuales en hardware de consumo: con 16,1 GB en el build 4-bit cabe en un Mac con memoria unificada amplia, lo que permite iterar localmente sin depender de la nube.
+- Asistencia a diseñadores y desarrolladores creativos: genera borradores de código de animación que el humano refina, reduciendo el tiempo desde la idea hasta el primer render.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí reporta métricas de fidelidad de la cuantización respecto al bf16, medidas sobre turnos de agente reales y prompts fijos:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card del conversor sí aporta métricas de paridad respecto a bf16:
 
-| Build | Tamano | Mismo siguiente token que bf16 (turnos de agente) | NLL vs bf16 (turnos de agente) | Mismo token en 12 prompts fijos |
-|---|---|---|---|---|
-| 8 bits | 29,5 GB | 98,3% | −0,001 | 99,1% |
-| 6 bits | 22,8 GB | 96,8% | ±0,000 | 98,7% |
-| 4 bits | 16,1 GB | 91,7% | +0,032 | 97,3% |
-| bf16 | 54,7 GB | referencia | referencia | referencia |
+| Build | Tamano | Mismo siguiente token que bf16 (turnos de agente) | NLL vs bf16 (turnos de agente) |
+|---|---|---|---|
+| 8-bit | 29,5 GB | 98,3 % | −0,001 |
+| 6-bit | 22,8 GB | 96,8 % | ±0,000 |
+| 4-bit | 16,1 GB | 91,7 % | +0,032 |
+| bf16 | 54,7 GB | referencia | referencia |
 
-Las pruebas se realizaron en un MacBook Pro M5 Max (128 GB) con mlx 0.32.4, mlx-lm 0.32.2 y mlx-vlm 0.7.11, sobre 20 turnos de asistente de las trayectorias de producción de SenseNova (10.406 tokens evaluados) y sobre 878 posiciones en 12 prompts fijos.
+Medición sobre 20 turnos de asistente de las trayectorias de producción de SenseNova (`trajectories/all.openai.jsonl`), con plantilla de chat, esquemas de herramientas y hasta 16K tokens de contexto cada uno (10 406 tokens puntuados). En paridad de token sobre 12 prompts fijos (878 posiciones con teacher forcing): 99,1 % (8-bit), 98,7 % (6-bit) y 97,3 % (4-bit). Entorno de prueba: MacBook Pro M5 Max de 128 GB, 16 de noviembre de 2026, con mlx 0.32.4, mlx-lm 0.32.2 y mlx-vlm 0.7.11.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: 16,1 GB de pesos en 4 bits, más overhead de contexto y activaciones; se recomienda al menos 24-32 GB de memoria unificada para contextos moderados.
-- Hardware objetivo: Apple Silicon con MLX; probado en MacBook Pro M5 Max de 128 GB.
-- Cabe en GPU consumer de Apple con suficiente memoria unificada; no está pensado para GPUs NVIDIA (formato MLX).
-- Despliegue: `mlx-vlm>=0.7.11` mediante `mlx_vlm.generate` o `mlx_vlm.server` (API compatible con OpenAI).
+- VRAM/memoria unificada estimada: 16,1 GB de pesos en 4-bit, más overhead de contexto y de la torre de visión en bf16; en la práctica se recomienda un Mac con al menos 24-32 GB de memoria unificada.
+- Hardware objetivo: Apple Silicon (serie M). La prueba de referencia se hizo en un MacBook Pro M5 Max de 128 GB.
+- GPU NVIDIA: no aplicable; esta conversión es específica de MLX y no se ejecuta en CUDA.
+- Despliegue: `mlx-vlm` (>= 0.7.11) para generación por línea de comandos y `mlx_vlm.server` como endpoint compatible con OpenAI con soporte de tool calls. También se etiqueta para LM Studio.
 - Latencia y throughput: no disponibles en la información proporcionada.
-- Para trabajo agéntico serio, el autor recomienda las builds de 6 u 8 bits por su mayor fidelidad al bf16.
+- Alternativas de cuantización: builds 6-bit (22,8 GB, recomendado para trabajo de agente), 8-bit (29,5 GB) y bf16 (54,7 GB).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| netprojects/SenseNova-6.8-Code2Video-MLX-4bit | 27,36B | Largo (YaRN factor 2; verificado 65.586 tokens en 8 bits) | Apache-2.0 | safetensors MLX 4 bits | Build mas pequena; 91,7% de paridad de token con bf16 |
-| netprojects/SenseNova-6.8-Code2Video-MLX-6bit | 27,36B | idem | Apache-2.0 | safetensors MLX 6 bits | Recomendada por el autor para agente; 96,8% de paridad |
-| netprojects/SenseNova-6.8-Code2Video-MLX-8bit | 27,36B | idem | Apache-2.0 | safetensors MLX 8 bits | Mayor fidelidad; 98,3% de paridad |
-| sensenova/SenseNova-6.8-Code2Video (original) | 27,36B | idem | Apache-2.0 | safetensors | Modelo de referencia en bf16 |
+| SenseNova 6.8 Code2Video MLX 4-bit (esta ficha) | ~27,4 B | largo con YaRN factor 2 (verificado 64K) | code-to-video, agente multimodal | Apache-2.0 | Hugging Face, MLX |
+| SenseNova 6.8 Code2Video (original) | ~27,4 B | largo con YaRN factor 2 | code-to-video, agente multimodal | Apache-2.0 | Hugging Face |
+| Qwen3.8-27B (modelo base) | ~27 B | no disponible | texto y razonamiento general | Apache-2.0 | Hugging Face |
+| SenseNova-Loop-9B-Preview MLX 6-bit | ~9 B | no disponible | no disponible | no disponible | Hugging Face, MLX |
 
-No se dispone de información sobre modelos de otros autores directamente comparables en la documentación proporcionada.
+La comparación con modelos de la misma categoría (generación de vídeo por código) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La build de 4 bits se desvía más del bf16 en turnos de agente largos (91,7% de paridad de token, NLL +0,032); el autor recomienda 6 u 8 bits para trabajo agéntico.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan evaluaciones específicas al respecto.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingüe.
-- El código generado debe ejecutarse en un sandbox controlado y los renders revisarse antes de publicar, según indica la propia model card.
-- Requiere la skill `code-video`, las guías y los prompts del repositorio de SenseNova para funcionar según lo previsto.
-- No incluye cabeza MTP (el checkpoint upstream tampoco la tiene).
-- Licencia Apache-2.0 permite uso comercial, pero se debe conservar el aviso `NOTICE` que acredita a SenseTime SenseNova y Alibaba Cloud.
-- Esta build no está afiliada a SenseTime ni a Alibaba Cloud; es una conversión de terceros.
+- El build 4-bit es el que más se desvía de bf16 en turnos de agente largos (91,7 % de coincidencia en el siguiente token, NLL +0,032); el propio autor recomienda 6-bit u 8-bit para trabajo de agente.
+- El código generado debe ejecutarse en un sandbox controlado y los renders deben revisarse antes de publicarse.
+- No se dispone de información sobre sesgos, idiomas soportados ni tasas de alucinación.
+- El checkpoint original no incluye cabeza MTP, por lo que no hay decodificación especulativa multi-token.
+- Es una conversión no oficial: NetProjects no está afiliado a SenseTime ni a Alibaba Cloud.
+- Solo funciona en Apple Silicon mediante MLX; no hay soporte CUDA en esta build.
+- Licencia Apache-2.0, que permite uso comercial; el fichero `NOTICE` describe la conversión y acredita a SenseTime SenseNova y Alibaba Cloud.
+- El contexto largo se verificó en el build 8-bit; el comportamiento del 4-bit a 64K no se documenta explícitamente.
 
 ## Enlaces
 
-- Hugging Face (esta build): https://huggingface.co/netprojects/SenseNova-6.8-Code2Video-MLX-4bit
+- Modelo en Hugging Face: https://huggingface.co/netprojects/SenseNova-6.8-Code2Video-MLX-4bit
 - Modelo original: https://huggingface.co/sensenova/SenseNova-6.8-Code2Video
-- Build de 6 bits: https://huggingface.co/netprojects/SenseNova-6.8-Code2Video-MLX-6bit
-- Build de 8 bits: https://huggingface.co/netprojects/SenseNova-6.8-Code2Video-MLX-8bit
+- Repositorio GitHub de SenseNova (skill, guías y prompts): https://github.com/OpenSenseNova/SenseNova-6.8-Code2Video
+- Build 6-bit (recomendado): https://huggingface.co/netprojects/SenseNova-6.8-Code2Video-MLX-6bit
+- Build 8-bit: https://huggingface.co/netprojects/SenseNova-6.8-Code2Video-MLX-8bit
 - Build bf16: https://huggingface.co/netprojects/SenseNova-6.8-Code2Video-MLX-bf16
-- Repositorio GitHub con skill, guías y prompts: https://github.com/OpenSenseNova/SenseNova-6.8-Code2Video
-- Otros modelos MLX del autor: https://huggingface.co/netprojects
-- SenseNova-Loop-9B-Preview MLX: https://huggingface.co/netprojects/SenseNova-Loop-9B-Preview-MLX-6bit
+- SenseNova-Loop-9B-Preview MLX 6-bit: https://huggingface.co/netprojects/SenseNova-Loop-9B-Preview-MLX-6bit
+- Perfil del autor en Hugging Face: https://huggingface.co/netprojects
 - Sitio del autor: https://netprojects.com

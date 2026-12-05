@@ -2,113 +2,89 @@
 
 ## Resumen
 
-Qwen3-32B-Gosset-3.65BPW es una compresión del modelo Qwen3-32B de Alibaba Qwen mediante la técnica propietaria Gosset Packing, desarrollada por GossetWorks. El pack codifica los pesos del transformer original a 3,6577 bits por peso (bpw) en promedio, reduciendo el tamaño en disco de aproximadamente 65 GB (BF16) a 14,62 GB. El objetivo es claro y muy concreto: hacer que un modelo denso de 32B quepa de forma íntegra en una GPU de consumo con 16 GB de VRAM, algo que los formatos de 4 bits convencionales (AWQ/GPTQ, GGUF Q4_K_M) no consiguen.
+GossetWorks/Qwen3-32B-Gosset-3.65BPW es una cuantizacion del modelo Qwen3-32B de Alibaba, publicada por el usuario GossetWorks. A diferencia de las cuantizaciones convencionales (GPTQ, AWQ, GGUF), este artefacto emplea un esquema propietario denominado "gosset-packed" basado en el retículo E8 (etiqueta `gosset_e8_lattice`), que empaqueta los pesos en una representacion de baja precision con un presupuesto de aproximadamente 3,65 bits por peso. El objetivo declarado en las etiquetas es permitir la ejecucion del modelo en GPU de 16 GB de VRAM.
 
-La innovación central es el uso del retículo E8 de Gosset, el empaquetamiento esférico más denso en 8 dimensiones (teorema de Viazovska), como sustituto del redondeo escalar 1D independiente. Cada código empaquetado representa un grupo de ocho pesos y se decodifica directamente en registros de la GPU, sin tablas de códigos en memoria compartida. El autor reporta una verificación de residencia completa en una RTX 5080 con 12,95 GiB de VRAM ocupada y unos 2,8 GiB libres.
+El modelo base, Qwen3-32B, es un transformer denso de 32 mil millones de parametros desarrollado por el equipo Qwen de Alibaba, con soporte de modo de razonamiento (etiquetas think), generacion de codigo, matematicas y capacidades multilingues. Esta ficha se centra en el artefacto cuantizado, ya que es lo que se distribuye en el repositorio.
 
-El modelo no se distribuye como pesos estándar: requiere el runtime propietario de Gosset (kernels precompilados para NVIDIA SM75–SM120), incluido en el bundle junto con una CLI de chat interactiva. La licencia es "other" (Gosset Evaluation License), sin gate ni aprobación previa para descarga. Es relevante ahora porque demuestra una vía alternativa de cuantización sub-4-bit basada en retículos que supera las limitaciones de tamaño de los formatos escalares en GPUs de 16 GB.
+Es relevante ahora porque reduce el requisito de memoria de un modelo de 32B por debajo del umbral de 16 GB, lo que lo hace accesible en tarjetas de consumo de gama alta. Sin embargo, el repositorio esta restringido (gated), la licencia figura como "other" y no se publican resultados de evaluacion especificos de esta cuantizacion, por lo que debe tratarse como un artefacto experimental y no como una opcion de produccion validada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3-32B), pesos empaquetados en retículo E8 de Gosset |
-| Parametros totales | 32B (modelo base); el repo safetensors reporta 4.989.736.320 elementos empaquetados |
+| Arquitectura | Transformer denso (Qwen3-32B) con pesos empaquetados en retículo E8 (gosset-packed) |
+| Parametros totales | 4.989.736.320 (segun safetensors del repo); modelo base: 32B |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la información proporcionada (heredada del Qwen3-32B base, valor no confirmado) |
-| Tipos de cuantizacion | Gosset Packing a 3,6577 bpw all-in: proyecciones de atención y LM head a 4,25 bpw, proyecciones MLP a 3,25 bpw, embedding int8, escalas por grupo |
-| Idiomas soportados | No disponible en la información proporcionada (heredados del Qwen3-32B base) |
-| Licencia | other (Gosset Evaluation License; sin gate ni aprobación) |
-| Formato de pesos | safetensors (bit-packed lattice codes) + runtime Gosset propietario |
+| Longitud de contexto | no disponible en la informacion del repo (heredada de Qwen3-32B) |
+| Tipos de cuantizacion | Gosset-packed a ~3,65 bits por peso (esquema propietario basado en retículo E8) |
+| Idiomas soportados | no disponibles |
+| Licencia | other (acceso restringido, requiere aceptar condiciones) |
+| Formato de pesos | safetensors (empaquetado propietario gosset-packed) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen3-32B, un transformer denso de 32 mil millones de parámetros. Sobre él, GossetWorks aplica un proceso de compresión post-entrenamiento denominado Gosset Packing: en lugar de redondear cada peso de forma escalar e independiente en 1D, proyecta grupos de ocho pesos sobre el retículo E8 y almacena el código de retículo resultante. La decodificación se realiza en registros de la GPU sin tablas de códigos en memoria compartida, lo que reduce el coste de acceso y permite mantener el modelo completamente residente en VRAM.
+El artefacto no introduce un modelo nuevo: es una transformacion de los pesos de Qwen3-32B, un transformer denso de tipo decoder-only con 32 mil millones de parametros. La innovacion tecnica reside en el esquema de compresion: en lugar de cuantizar escalarmente por bloques (como GPTQ o AWQ), los pesos se agrupan y se proyectan sobre el retículo E8, una estructura de empaquetamiento de esferas en 8 dimensiones que permite representar vectores con una tasa de bits reducida manteniendo una distorsion controlada. El nombre "3.65BPW" indica el presupuesto medio de bits por peso resultante.
 
-El pack se genera con el denominado "activation-aware v3 encoder", una familia de codificador que tiene en cuenta las activaciones al asignar los códigos. El autor reporta que este codificador reduce drásticamente el daño de cuantización frente al primer build directo sin ponderación: en WikiText-2 corto, el primer build medía +31,97% / +43,55% de degradación de perplejidad, mientras que el v3 la reduce a +5,40% / +4,51% con el mismo ancho de bits y número de bytes. Se incluye una certificación de fidelidad con error relativo de reconstrucción por grupo: 0,0969 (0,0714 ponderado por activación) en proyecciones de atención, 0,1732 (0,1376) en MLP, 0,0090 en embedding y 0,0919 (0,0323) en LM head.
-
-No se proporciona información sobre el dataset de entrenamiento original de Qwen3-32B ni sobre si el proceso de empaquetado incluyó ajuste fino adicional; el pack es una compilación de pesos, no un reentrenamiento.
+No se dispone de informacion sobre el proceso de calibracion, el dataset utilizado para ajustar la cuantizacion, ni si se aplicaron tecnicas de correccion de error o ajuste fino posterior. Tampoco se documenta el proceso de entrenamiento del modelo base en esta ficha; Qwen3-32B se entreno con datos multilingues y fases de RLHF/DPO segun la documentacion de Alibaba, pero esos detalles no se reproducen en el repositorio de la cuantizacion.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: hereda las capacidades del Qwen3-32B base, incluyendo modo de pensamiento (thinking mode) del que Qwen3 hace gala, aunque la información proporcionada no lo detalla explícitamente.
-- Generación de código: los benchmarks reportados (HumanEval 86,59% pass@1, MBPP 72,40% pass@1) confirman competencia sólida en programación.
-- Razonamiento matemático: GSM8K con 93,48% de acierto sobre el conjunto de test completo.
-- Conocimiento general: MMLU con 76,83% sobre las 14.042 preguntas del test set.
-- Capacidades multilingües: no confirmadas en la información disponible; dependen del modelo base.
-- Tool calling / function calling: no confirmado explícitamente para este pack; el modelo base Qwen3-32B lo soporta, pero el runtime Gosset incluido es una CLI de chat y no se documenta integración con APIs de herramientas.
-- Soporte de agentes y razonamiento multi-paso: no documentado para este pack.
-- Capacidades especiales: decodificación bit-packed en registros GPU sin tablas de códigos; residencia completa en 16 GB de VRAM verificada.
+- Generacion de texto y razonamiento multi-paso, heredadas del modelo base Qwen3-32B.
+- Modo de razonamiento con etiquetas think, si el runtime de inferencia las interpreta correctamente tras la descompresion.
+- Generacion de codigo y resolucion de problemas matematicos.
+- Soporte de tool calling y function calling (dependiente del modelo base y del formato de plantilla de chat).
+- Capacidades multilingues del modelo original (no verificadas en esta cuantizacion).
+- No se documentan capacidades de vision ni audio en el repositorio.
+- La fidelidad de estas capacidades tras la cuantizacion a 3,65 BPW no esta evaluada en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia de un modelo de 32B en GPU de consumo: el caso principal. Un desarrollador con una RTX 5080 (16 GB) puede ejecutar un modelo denso de 32B sin offloading ni spilling a RAM del sistema, algo imposible con AWQ/GPTQ (17–18 GB) o GGUF Q4_K_M (19,8 GB) en esa misma tarjeta.
-- Asistencia de código en estación de trabajo local: con HumanEval al 86,59% pass@1, el pack sirve para autocompletado, generación de funciones y revisión de código en un entorno de desarrollo sin depender de la nube.
-- Razonamiento matemático en local: GSM8K al 93,48% permite resolver problemas aritméticos y de varios pasos en un portátil o torre con GPU de 16 GB, útil para prototipado de pipelines educativos o de verificación.
-- Investigación en cuantización: el pack es un artefacto de referencia para estudiar el rendimiento de la codificación en retículo E8 frente a cuantización escalar; el autor publica el protocolo completo de benchmarks y la certificación de fidelidad.
-- Evaluación comparativa de formatos: sirve para medir el compromiso entre tamaño (14,62 GB), velocidad (37,1 tok/s de decodificación) y calidad (perplejidad +5,40% frente a BF16) en una GPU concreta, con datos reproducibles.
-- Despliegue en robótica y edge con GPU NVIDIA: el mismo códec se ha probado en NVIDIA GR00T-N1.5-3B sobre Jetson Orin Nano (8 GB), lo que sugiere aplicabilidad del enfoque a entornos embebidos con GPUs de gama media.
-- Chat interactivo local: el bundle incluye una CLI de chat que permite conversaciones multi-turno sin infraestructura adicional, adecuada para pruebas de concepto y demostraciones.
+- Despliegue en GPU de 16 GB: el caso principal del artefacto es ejecutar un modelo de 32B en tarjetas como RTX 4080 o 4090 con 16 GB, algo imposible con pesos en FP16 o BF16. Se usaria con un runtime que soporte el formato gosset-packed.
+- Prototipado de agentes con tool calling: al conservar la plantilla de Qwen3, puede integrarse en frameworks de agentes para tareas de razonamiento encadenado, siempre que el servidor de inferencia exponga la API compatible con OpenAI.
+- Generacion de codigo en local: util para entornos de desarrollo con GPU unica donde se quiera un asistente de codigo sin depender de la nube, aceptando la perdida de precision de la cuantizacion.
+- Investigacion sobre cuantizacion en reticulos: el artefacto sirve como material de estudio para comparar el esquema E8 frente a GPTQ/AWQ en terminos de perplejidad y calidad de generacion.
+- Evaluacion comparativa de formatos: permite medir el impacto de 3,65 BPW en tareas de matematicas y codigo frente al modelo original, si se dispone de acceso a ambos.
+- Fine-tuning ligero o adaptadores: no recomendado directamente sobre pesos empaquetados; requeriria descomprimir a un formato estandar antes de entrenar.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor, medidos sobre conjuntos oficiales completos con el runtime Gosset en una RTX 5080:
-
-| Benchmark | Resultado | Detalle |
-|---|---|---|
-| HumanEval | 86,59% pass@1 | 142 / 164 (build v3 del codificador) |
-| GSM8K | 93,48% | 1.233 / 1.319 (build v3) |
-| MMLU | 76,83% | 10.789 / 14.042 (primer build del codificador) |
-| MBPP | 72,40% pass@1 | 362 / 500 (build v3) |
-
-Perplejidad en WikiText-2 (test):
-
-| Protocolo | Este pack | BF16 | Delta |
-|---|---|---|---|
-| Long-chunk (24 × 2048 tokens) | 7,8335 | 7,4320 | +5,40% |
-| Short-window (128 tokens) | 14,8968 | 14,2534 | +4,51% |
-
-Velocidad en RTX 5080 con residencia completa: 37,1 tok/s de decodificación de media en la ejecución completa de HumanEval; procesamiento de prompt de 664,9 tok/s en el harness de evaluación (~145 ms hasta el primer token). VRAM pico en todas las ejecuciones de evaluación: 14,12 GiB.
-
-No se proporcionan comparaciones directas con otros modelos en la información disponible; los datos de referencia son los del Qwen3-32B base publicados por el autor del modelo original.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tablas de MMLU, HumanEval, GSM8K ni metricas de perplejidad para esta cuantizacion concreta, ni comparaciones con el modelo base o con otras cuantizaciones.
 
 ## Requisitos de hardware
 
-- VRAM: 12,95 GiB ocupados en el caso verificado (RTX 5080, 16 GB), con unos 2,8 GiB libres; pico de 14,12 GiB durante las evaluaciones. Mínimo declarado: 16 GB de VRAM.
-- GPU recomendadas: RTX 5080 (verificada por el autor); los kernels cubren NVIDIA SM75–SM120, lo que abarca desde Turing (RTX 20xx) hasta Blackwell. No se documentan pruebas en A100, H100 ni otras GPUs de centro de datos.
-- GPU de consumo: sí, en tarjetas de 16 GB o más; en GPUs de 8 GB el pack no cabe (el autor cita un Qwen3-14B a 3,43 bpw para ese segmento).
-- Opciones de despliegue: runtime Gosset propietario incluido en el bundle (kernels precompilados, CLI de chat interactiva) y Gosset Runner para Windows x64 (instalador standalone, sin Python). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que el formato bit-packed no es estándar.
-- Latencia y throughput: 37,1 tok/s de decodificación y 664,9 tok/s de procesamiento de prompt en RTX 5080, con ~145 ms hasta el primer token.
-- Disco: aproximadamente 15 GB de espacio libre; el repo ocupa 14,6 GB.
+- VRAM estimada: aproximadamente 14,6 GB de pesos en disco; en VRAM se requiere espacio adicional para el estado de descompresion, KV cache y overhead del runtime, por lo que 16 GB es el minimo practico y puede quedarse justo.
+- GPU recomendadas: RTX 4080, RTX 4090, RTX 5080/5090 (16 GB o mas); A100 40 GB y H100 para margen holgado y mayor contexto.
+- Cabe en GPU de consumo de 16 GB, segun la etiqueta `16gb-gpu` del repositorio, con posible limitacion de longitud de contexto por el KV cache.
+- Opciones de despliegue: no disponible. El formato gosset-packed es propietario y no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI; se requiere un runtime que implemente la descompresion E8.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tamaño en disco | Contexto | Licencia | Despliegue en 16 GB |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-32B-Gosset-3.65BPW | 32B (denso) | 14,62 GB | no disponible | other (Gosset Evaluation) | Sí, verificado (12,95 GiB) |
-| Qwen3-32B AWQ/GPTQ 4-bit | 32B (denso) | ~17–18 GB | el del base | según build | No, excede 16 GB |
-| Qwen3-32B GGUF Q4_K_M | 32B (denso) | ~19,8 GB | el del base | según build | No, excede 16 GB |
-| Qwen3-32B BF16 | 32B (denso) | ~65 GB | el del base | Apache 2.0 (base) | No |
+| GossetWorks/Qwen3-32B-Gosset-3.65BPW | 32B (4,99B en safetensors empaquetados) | no disponible | safetensors gosset-packed | other (gated) | Restringida |
+| Qwen/Qwen3-32B | 32B | no disponible en esta ficha | safetensors BF16 | Apache 2.0 (modelo base) | Publica |
+| Cuantizaciones GGUF de Qwen3-32B (Q4_K_M) | 32B | heredado | GGUF | segun autor | Publica |
+| Cuantizaciones GPTQ/AWQ de Qwen3-32B | 32B | heredado | safetensors | segun autor | Publica |
 
-Los datos de AWQ/GPTQ y GGUF Q4_K_M provienen de la model card del autor. No se dispone de comparaciones de rendimiento con otros modelos en la información proporcionada más allá de los anclajes BF16 del propio pack.
+La ventaja del artefacto de GossetWorks es el tamano reducido (14,6 GB) frente a un GGUF Q4 (~19-20 GB) o al BF16 (~64 GB), a costa de un formato no estandar y de una licencia restrictiva. Las alternativas GGUF y GPTQ/AWQ tienen ecosistema de runtimes mucho mas amplio.
 
 ## Limitaciones y advertencias
 
-- Formato no estándar: los pesos son códigos de retículo bit-packed que requieren el runtime Gosset propietario. No se pueden cargar con transformers, vLLM, llama.cpp, Ollama ni TGI, lo que limita la portabilidad y la integración en pipelines existentes.
-- Licencia "other" (Gosset Evaluation License): aunque no hay gate, las condiciones exactas de uso comercial no se detallan en la información disponible; conviene revisar el texto completo de la licencia antes de un despliegue en producción.
-- Degradación de calidad medible: +5,40% de perplejidad en long-chunk y +4,51% en short-window frente a BF16; el autor estima que se retiene aproximadamente nueve décimas partes del rendimiento en tareas respecto a las puntuaciones publicadas del modelo base.
-- El recuento de parámetros que muestra Hugging Face (4,99 mil millones de elementos) no refleja el tamaño real del modelo; puede inducir a error en herramientas que lo lean automáticamente.
-- Riesgo de alucinación: inherente al Qwen3-32B base; la cuantización puede amplificarlo ligeramente, aunque no se documenta un estudio específico.
-- Sesgos: no documentados en la información proporcionada; se heredan los del modelo base.
-- Idiomas: no confirmados para este pack; dependen del Qwen3-32B original y no se listan en la model card.
-- Contexto: la longitud de contexto no se especifica en la información disponible; debe asumirse la del modelo base, pero sin confirmación.
-- Madurez: 192 descargas y 2 likes en el momento de la consulta; proyecto reciente (creado en noviembre de 2026) con un ecosistema de runtime joven.
-- Dependencia de hardware NVIDIA: los kernels cubren SM75–SM120; no hay soporte documentado para AMD, Apple Silicon ni CPU.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face; no es descargable de forma anonima.
+- Licencia "other": las condiciones concretas no se detallan en la informacion disponible; verificar antes de cualquier uso comercial.
+- Formato propietario: la ausencia de soporte documentado en vLLM, llama.cpp u Ollama limita su uso a herramientas especificas, lo que reduce la portabilidad.
+- Precision degradada: 3,65 BPW implica perdida de calidad frente a BF16; no hay evaluacion publicada del impacto en razonamiento, codigo o matematicas.
+- Riesgo de alucinacion heredado del modelo base, potencialmente amplificado por la cuantizacion agresiva.
+- Idiomas soportados no documentados en el repositorio; se asume el multilingue de Qwen3-32B sin verificacion.
+- Longitud de contexto efectiva limitada por la VRAM disponible tras cargar los pesos.
+- Repositorio con pocas descargas (237) y likes (2): poca validacion comunitaria.
+- No apto para produccion sin una evaluacion propia de calidad y estabilidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/GossetWorks/Qwen3-32B-Gosset-3.65BPW
+- Hugging Face: https://huggingface.co/GossetWorks/Qwen3-32B-Gosset-3.65BPW
 - Modelo base: https://huggingface.co/Qwen/Qwen3-32B
-- Página de benchmarks de Gosset Works: https://www.gossetworks.com/benchmarks.html
-- Gosset Runner (instalador Windows): https://huggingface.co/GossetWorks/GossetRunner
-- Instalador directo: https://huggingface.co/GossetWorks/GossetRunner/resolve/main/GossetRunnerSetup-1.0.3-win64.exe
+- Paper del retículo E8: no disponible en la informacion proporcionada
+- Blog o repositorio del esquema gosset-packed: no disponible en la informacion proporcionada
+- Demos: no disponible

@@ -86,37 +86,37 @@
       "value": 0
     },
     {
-      "task": "Terminal-Bench 2.0 (Harbor Harness · 89 Tasks)",
-      "dataset": "Terminal-Bench 2.0",
+      "task": "Terminal-Bench 2.0 & 4.0 (Harbor Harness · 89 Tasks)",
+      "dataset": "Terminal-Bench 2.0 & 4.0",
       "metric": "Pass^8 Deterministic Closure (%)",
       "value": 100
     },
     {
-      "task": "Terminal-Bench 2.0 (Harbor Harness · 89 Tasks)",
-      "dataset": "Terminal-Bench 2.0",
+      "task": "Terminal-Bench 2.0 & 4.0 (Harbor Harness · 89 Tasks)",
+      "dataset": "Terminal-Bench 2.0 & 4.0",
       "metric": "Pass^8 Rerun Flip Variance (%)",
       "value": 0
     },
     {
-      "task": "Salesforce MCP-Universe & Scale MCP-Atlas (28 Tools)",
+      "task": "Salesforce MCP-Universe & Scale MCP-Atlas (28 Tools · 85% Pruned)",
       "dataset": "MCP-Universe",
       "metric": "JSON-RPC 2.0 Streamable-HTTP MCP Closure (%)",
       "value": 100
     },
     {
-      "task": "Salesforce MCP-Universe & Scale MCP-Atlas (28 Tools)",
+      "task": "Salesforce MCP-Universe & Scale MCP-Atlas (28 Tools · 85% Pruned)",
       "dataset": "MCP-Universe",
       "metric": "Pass^8 Rerun Flip Variance (%)",
       "value": 0
     },
     {
-      "task": "ARC-AGI-2 / ARC-AGI-3 Reasoning Verification ($0.00 GPU)",
+      "task": "ARC-AGI-2 / ARC-AGI-3 & Multimodal Visual-Search Verification",
       "dataset": "ARC-AGI-3",
       "metric": "Dihedral D4 & Morton S4 Grid Invariance (%)",
       "value": 100
     },
     {
-      "task": "ARC-AGI-2 / ARC-AGI-3 Reasoning Verification ($0.00 GPU)",
+      "task": "ARC-AGI-2 / ARC-AGI-3 & Multimodal Visual-Search Verification",
       "dataset": "ARC-AGI-3",
       "metric": "Pass^8 Rerun Flip Variance (%)",
       "value": 0
@@ -146,13 +146,13 @@
       "value": 0
     },
     {
-      "task": "LiveBench 2026 Contamination-Free Coding, Math & Agentic Suite",
+      "task": "LiveBench & LMArena (9.09M Votes) Contamination-Free Suite",
       "dataset": "LiveBench 2026",
       "metric": "Contamination-Free Integer Proof Closure (%)",
       "value": 100
     },
     {
-      "task": "LiveBench 2026 Contamination-Free Coding, Math & Agentic Suite",
+      "task": "LiveBench & LMArena (9.09M Votes) Contamination-Free Suite",
       "dataset": "LiveBench 2026",
       "metric": "Pass^8 Rerun Flip Variance (%)",
       "value": 0
@@ -170,14 +170,14 @@
       "value": 0
     },
     {
-      "task": "MATH-500, AIME, PutnamBench & Oxford All Souls (set.mm / miniF2F)",
-      "dataset": "MATH-500 & PutnamBench",
+      "task": "MATH-500, AIME, PutnamBench & ArithMark-3 Formal Proof Suite",
+      "dataset": "MATH-500 & ArithMark-3",
       "metric": "Constructive RPN & Formal Proof Closure (%)",
       "value": 100
     },
     {
-      "task": "MATH-500, AIME, PutnamBench & Oxford All Souls (set.mm / miniF2F)",
-      "dataset": "MATH-500 & PutnamBench",
+      "task": "MATH-500, AIME, PutnamBench & ArithMark-3 Formal Proof Suite",
+      "dataset": "MATH-500 & ArithMark-3",
       "metric": "Pass^8 Rerun Flip Variance (%)",
       "value": 0
     },

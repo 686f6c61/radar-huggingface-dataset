@@ -1,102 +1,125 @@
 # ThermalEX/voxflow-rewrite
 
 ## Resumen
-VoxFlow Rewrite es un modelo de 1.942.653.248 parámetros (≈1,94B) publicado por ThermalEX, ajustado a partir de Qwen/Qwen3.5-2B mediante LoRA y exportado a GGUF para llama.cpp. Su función no es transcribir audio, sino convertir el texto bruto que devuelve un sistema de reconocimiento de voz en el texto final que el usuario quería escribir: elimina muletillas, aplica autocorrecciones habladas, ejecuta órdenes dictadas y propone hasta tres reescrituras.
 
-Forma parte de VoxFlow, una aplicación de entrada por voz para Windows, y está orientado a inferencia local: la model card reporta una latencia mediana de 0,14 s por frase en un portátil con 6 GB de VRAM y cuantización Q8. Solo declara chino e inglés, licencia Apache 2.0 y dos tareas separadas por prompts de sistema que deben usarse literalmente. La configuración de ejemplo emplea 4096 tokens de contexto; no se especifica la longitud máxima nativa ni se detalla la arquitectura interna del modelo base.
+VoxFlow Rewrite es un modelo de 2B parámetros derivado de Qwen3.5-2B mediante un ajuste fino con LoRA, orientado a una tarea muy concreta: convertir el texto crudo que produce un sistema de reconocimiento de voz en el texto que el usuario realmente quería escribir. Elimina muletillas, aplica autocorrecciones habladas del tipo "el viernes, no, el sábado", obedece comandos dictados en línea ("tradúcelo al inglés", "hazlo más formal") y propone hasta tres reescrituras alternativas. Desde su versión v6 también cubre funciones de memoria: extrae nombres, términos y planes que merece la pena recordar, completa un texto con datos que la memoria aporta y resume un día de dictado.
 
-## Especificaciones técnicas
-| Parámetro | Valor |
+Lo desarrolla ThermalEX como componente local de VoxFlow, una aplicación de entrada por voz para Windows, y se distribuye en formato GGUF para llama.cpp con licencia Apache 2.0. El modelo base aporta el conocimiento lingüístico; el ajuste fino aporta el formato de cinco tareas diferenciadas por prompt de sistema, con salidas estructuradas en JSON para las tareas de sugerencias y memoria. Su interés práctico está en que resuelve la "última milla" del dictado por voz en local, sin depender de la nube, con una latencia de unos 0,14 segundos por frase en un portátil con 6 GB de VRAM.
+
+El repo ocupa 17,6 GB porque incluye todas las versiones históricas (v1 a v6) y binarios de llama.cpp para Windows, no porque el modelo en sí sea grande: los pesos cuantizados pesan entre 1,2 GB (Q4_K_M) y 1,9 GB (Q8_0). Los idiomas declarados son chino e inglés, y el entrenamiento se hizo íntegramente con datos sintéticos.
+
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en la información proporcionada; se trata de un ajuste LoRA de Qwen/Qwen3.5-2B exportado a GGUF |
-| Parámetros totales | 1.942.653.248 (≈1,94B) |
-| Parámetros activos | No disponible; no se indica que el modelo sea MoE |
-| Longitud de contexto | 4096 tokens en la configuración de ejemplo de llama-server; no se especifica la máxima nativa |
-| Tipos de cuantización | q8_0 (1,9 GB) y q4_k_m (1,2 GB) |
-| Idiomas soportados | Chino (zh) e inglés (en); conserva mezclas zh-en en los ejemplos |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF para llama.cpp |
-| Modelo base | Qwen/Qwen3.5-2B |
-| Tamaño del repositorio | 3,4 GB |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3.5-2B), ajuste fino con LoRA |
+| Parametros totales | 1.942.653.248 (~1,94B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4096 tokens (configuración de referencia en llama-server) |
+| Tipos de cuantizacion | Q8_0 (1,9 GB), Q4_K_M (1,2 GB) |
+| Idiomas soportados | chino (zh), inglés (en); admite mezcla intra-frase zh/en |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (para llama.cpp) |
 
 ## Arquitectura y entrenamiento
-El ajuste se realizó sobre Qwen/Qwen3.5-2B con LoRA en bf16, rank 16, tasa de aprendizaje 2e-4 y 2 épocas, usando Unsloth; el entrenamiento se completó en aproximadamente 34 minutos en una RTX 3060 Laptop con 6 GB. El resultado se exportó a GGUF para llama.cpp. La información disponible no detalla la arquitectura interna del modelo base, la composición original de su corpus ni si hubo RLHF o DPO.
 
-El dataset de ajuste contiene 1427 semillas escritas a mano más muestras ampliadas mediante inyección programática de muletillas y repeticiones, hasta un total de 3424 ejemplos (3138 de entrenamiento, 134 de validación y 152 de prueba). Cubre 14 clases de fenómenos del habla: muletillas, repeticiones, autocorrecciones inmediatas, eliminaciones, sustituciones y añadidos retrospectivos, correcciones con justificación, formato de dictado, instrucciones de traducción y tono, y contraejemplos que deben conservarse literalmente. Todos los datos son sintéticos y no contienen datos reales de usuarios. En inferencia se deben usar exactamente los dos prompts de sistema del repositorio, uno para limpieza y ejecución de órdenes y otro para generar sugerencias JSON; además, la model card exige desactivar el modo thinking.
+El modelo parte de Qwen3.5-2B, un transformer decoder-only de aproximadamente 1,94 mil millones de parámetros. Sobre esa base se aplicó un ajuste fino con LoRA en bf16, rango 16, tasa de aprendizaje 2e-4, dos épocas y 914 pasos, usando Unsloth sobre una RTX 3060 Laptop de 6 GB; el entrenamiento completo duró unos 42 minutos con un pico de 4,4 GB de VRAM. Los pesos resultantes se fusionaron y se exportaron a GGUF en dos cuantizaciones.
+
+Los datos de entrenamiento son 1.833 semillas escritas a mano (1.097 de limpieza y reescritura, 426 de sugerencias, 310 de tareas de memoria), ampliadas mediante inyección programática de muletillas y repeticiones hasta 3.650 ejemplos de entrenamiento y 163 de validación. La tarea de limpieza cubre 14 fenómenos del habla: muletillas, repeticiones, autocorrecciones inmediatas, borrados o sustituciones retroactivos, correcciones con justificación, formato dictado, instrucciones de traducción y tono, y contraejemplos que deben conservarse intactos. Todo el corpus es sintético, sin datos reales de usuarios. La innovación principal no es arquitectónica sino de empaquetado: cinco tareas servidas por un único modelo pequeño, con prompts de sistema fijos que deben reproducirse literalmente en inferencia, y modo de razonamiento desactivado obligatoriamente.
 
 ## Capacidades
-- Limpieza de texto procedente de reconocimiento automático del habla: elimina muletillas, repeticiones y fragmentos redundantes.
-- Aplicación de autocorrecciones habladas del tipo «Friday, no, Saturday» y de eliminaciones retrospectivas como «去掉苹果».
-- Ejecución de órdenes dictadas en línea, como «translate to English» o «make it more polite», eliminando la instrucción del texto final.
-- Generación de entre 0 y 3 sugerencias de reescritura en JSON con etiquetas como «más formal».
-- Traducción chino-inglés y ajuste de tono; la evaluación reporta un chrF de 64,8 en traducción para la versión v4.
-- Preservación de términos mixtos chino-inglés, por ejemplo manteniendo «护照» sin traducir.
-- Despliegue local mediante llama.cpp con endpoint compatible con la API de OpenAI.
-- Modo thinking disponible en el modelo base, pero debe desactivarse explícitamente para esta tarea.
+
+- Limpieza de texto dictado: eliminación de muletillas, repeticiones y falsos arranques, con aplicación de autocorrecciones habladas.
+- Ejecución de comandos de voz en línea: traducción, cambio de tono (más formal, más educado), borrado de frases por posición ("borra la primera frase").
+- Generación de 0 a 3 sugerencias de reescritura en JSON con etiqueta y texto.
+- Extracción de memoria estructurada en JSON: eventos, personas y términos con su tiempo tal como se dijo.
+- Completado de texto a partir de memoria previa, respetando el principio de no inventar cuando la memoria no aplica.
+- Resumen diario de dictado en tres bloques (agenda, tareas, personas y asuntos) con límite de 300 caracteres.
+- Manejo de mezcla chino-inglés dentro de una misma frase, preservando el texto original cuando corresponde.
+- Transcripción de nombres chinos a pinyin con orden "nombre apellido" (Zhang San → San Zhang).
+- No soporta tool calling genérico, agentes multi-paso, visión ni audio; es un modelo texto-a-texto especializado.
 
 ## Casos de uso
-- Dictado por voz en escritorio Windows: la aplicación VoxFlow envía la transcripción ASR y el prompt de limpieza a llama-server; el modelo devuelve el texto final sin muletillas. Es adecuado por la latencia mediana de 0,14 s y el consumo de aproximadamente 2,5 GB de VRAM en Q8.
-- Autocorrección de dictado: el usuario dice una corrección sobre la marcha y el modelo aplica el cambio antes de entregar el texto, incluyendo eliminaciones y sustituciones retrospectivas.
-- Ejecución de órdenes dictadas dentro del texto: traducir, cambiar el tono o reformular sin que la instrucción aparezca en la salida; la evaluación v4 reporta un 0% de instrucciones residuales.
-- Sugerencias de reescritura en la interfaz: generar 0-3 alternativas etiquetadas en JSON para que el usuario elija; en v4 el 100% del JSON fue válido y cumplió las reglas.
-- Reescritura de tono en comunicaciones: convertir una queja en una versión más educada para borradores de soporte o correo, con la advertencia de que la reformulación puede alterar matices de significado.
-- Preservación de jerga y términos mixtos: mantener palabras o nombres en chino dentro de una frase en inglés, útil en viajes, documentación bilingüe o soporte a usuarios que mezclan idiomas.
-- Procesamiento local por lotes de transcripciones: desplegar q4_k_m en equipos con poca VRAM y procesar dictados sin enviar datos a la nube; no se han publicado datos de throughput.
-- Integración en herramientas internas compatibles con OpenAI: llamar a `/v1/chat/completions` con temperatura 0 desde un cliente existente, usando los prompts exactos y el modo thinking desactivado.
+
+- Dictado por voz en escritorio: integrado en la aplicación VoxFlow, recibe la salida del ASR y devuelve el texto limpio antes de insertarlo en el campo activo, con 0,14 s de latencia mediana que lo hace imperceptible en la escritura.
+- Corrección de notas de reunión: convierte transcripciones con titubeos y correcciones en actas legibles, aplicando borrados retroactivos y sustituciones dictadas durante la propia reunión.
+- Traducción dictada: el usuario habla en chino y pide "tradúcelo al inglés" en la misma locución; el modelo devuelve la traducción con chrF de 60,0 en la evaluación interna.
+- Asistente de memoria personal: extrae de cada dictado eventos, personas y plazos, que la aplicación almacena y reinyecta después para completar recordatorios ("recuérdame la reunión" → "recuérdame la reunión del miércoles a las tres").
+- Resumen diario de actividad: al final de la jornada, procesa el histórico de dictados y produce un resumen de agenda, pendientes y personas mencionadas, útil para diarios de trabajo o partes de actividad.
+- Reescritura de tono en comunicaciones: a partir de un borrador hablado, genera hasta tres variantes (más formal, más breve, más educada) que el usuario elige antes de enviar un correo o mensaje.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse en local con llama.cpp y no requerir red, encaja en flujos donde el texto dictado no puede salir del equipo (sanidad, legal, administración pública).
 
 ## Benchmarks y rendimiento
-Evaluación de la versión v4 sobre un conjunto de prueba de 152 ejemplos con cuantización Q8:
 
-| Métrica | Qwen3.5-2B sin ajuste* | voxflow-rewrite v4 |
+Evaluación interna del autor sobre un conjunto de prueba de 152 ejemplos (idéntico para v4 y v6), cuantización Q8:
+
+| Métrica | Qwen3.5-2B sin ajustar* | v4 | v6 |
+|---|---|---|---|
+| Tasa de error de caracteres | 0,74 | 0,198 | 0,202 |
+| Residuos de instrucción sin borrar | 31,9% | 0% | 0% |
+| Frases que deben quedar intactas y se respetan | 81% | 95% | 95% |
+| chrF de traducción | 39,5 | 64,8 | 60,0 |
+| JSON de sugerencias válido / conforme a reglas | 100% / 93% | 100% / 100% | 100% / 100% |
+| Latencia mediana por frase | no disponible | 0,14 s | 0,14 s |
+
+\* Medido sobre un conjunto de prueba anterior de 132 ejemplos; no es directamente comparable.
+
+Tareas de memoria (conjunto manual: 36 de extracción, 20 de completado, 5 días de resumen, fuera de entrenamiento):
+
+| Métrica | v4 (solo prompt) | v6 |
 |---|---|---|
-| Tasa de error de caracteres (CER) | 0,74 | 0,20 |
-| Instrucciones residuales | 31,9% | 0% |
-| Frases que no debían cambiar y se conservan | 81% | 95% |
-| chrF de traducción | 39,5 | 64,8 |
-| JSON de sugerencias válido / conforme a reglas | 100% / 93% | 100% / 100% |
-| Latencia mediana por frase | — | 0,14 s |
+| Extracción: recall / precisión | 54% / 61% | 94% / 81% |
+| No registrar charla trivial | 38% | 88% |
+| Hora de los eventos correcta | 54% | 85% |
+| Completado: información omitida recuperada | 58% | 100% |
+| Completado: texto que no debe tocarse, intacto | 63% | 88% |
+| Cobertura de puntos en el resumen | 81% | 96% |
+| Cifras inventadas | 0 | 0 |
 
-\* El modelo sin ajustar se midió sobre un conjunto de prueba anterior de 132 ejemplos; los valores son solo de referencia y no directamente comparables.
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para q8_0: aproximadamente 2,5 GB, según la model card; el archivo pesa 1,9 GB.
-- VRAM estimada para q4_k_m: no disponible; el archivo pesa 1,2 GB y la model card solo indica que ahorra más VRAM que Q8.
-- GPU recomendadas: no se especifican modelos concretos. El caso documentado es un portátil con 6 GB de VRAM; el entrenamiento se realizó en una RTX 3060 Laptop de 6 GB.
-- Cabe en GPU consumer: sí, según el caso documentado de 6 GB. No se indica un mínimo oficial para q8_0 o q4_k_m.
-- Opciones de despliegue: llama.cpp mediante `llama-server`, con endpoint compatible con OpenAI. No se documentan vLLM, TGI, Ollama ni otras integraciones.
-- Latencia: 0,14 s de mediana por frase en el entorno documentado. Throughput no disponible.
-- No se documenta rendimiento en CPU, Apple Silicon ni GPUs de centro de datos como A100 o H100.
+
+- VRAM estimada: unos 2,5 GB con Q8_0 y aproximadamente 1,5-2 GB con Q4_K_M, incluyendo overhead de contexto.
+- Cabe holgadamente en GPU de consumo: GTX 1660, RTX 3060, RTX 4060 y superiores; el autor lo entrenó y probó en una RTX 3060 Laptop de 6 GB.
+- Despliegue recomendado con llama.cpp (llama-server), que el repo incluye en versión b11596 para Windows (Vulkan genérico y CUDA para NVIDIA).
+- Compatible con la API de chat de OpenAI en `http://127.0.0.1:8765/v1/chat/completions`, lo que permite sustituirlo en cualquier cliente existente.
+- Temperatura 0 y `enable_thinking=false` obligatorios; con el modo de razonamiento activo el modelo emite trazas internas antes de la respuesta.
+- Contexto de referencia de 4096 tokens, suficiente para una frase o un párrafo corto de dictado; no está pensado para documentos largos.
+- Throughput no publicado; la latencia de 0,14 s por frase en una GPU de portátil sugiere un rendimiento holgado para uso interactivo.
 
 ## Comparativa con modelos similares
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| voxflow-rewrite v4 | 1,94B | 4096 tokens en el ejemplo de despliegue | CER 0,20; instrucciones residuales 0%; chrF 64,8; 0,14 s por frase | Apache-2.0 | GGUF en Hugging Face |
-| Qwen3.5-2B sin ajuste | 2B nominal; conteo exacto no disponible | No disponible | CER 0,74; instrucciones residuales 31,9%; chrF 39,5 en un test de 132 ejemplos | Apache-2.0 según la model card | Hugging Face |
-| Otros modelos de reescritura de voz de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de información sobre otras alternativas comparables de la misma categoría en la búsqueda proporcionada.
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| VoxFlow Rewrite v6 | 1,94B | 4096 | Limpieza de dictado y memoria, 5 tareas | Apache 2.0 | GGUF en HF |
+| Qwen3.5-2B | 1,94B | no disponible | Modelo generalista base | Apache 2.0 | HF |
+| Modelos de reescritura genéricos (p. ej. T5/Gemma pequeños ajustados) | 0,3B-2B | variable | Reescritura de texto, sin comandos de voz | variable | variable |
+
+La comparación más directa es con su propio modelo base sin ajustar: VoxFlow Rewrite reduce la tasa de error de caracteres de 0,74 a 0,20 y elimina por completo los residuos de instrucción (31,9% → 0%), a costa de especializarse y perder capacidades generalistas. No se dispone de datos publicados de otros modelos especializados en limpieza de dictado con los que comparar métricas de forma directa.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no se documentan en la información disponible.
-- Riesgo de alteración de significado: la reescritura para cambiar el tono puede modificar matices, y la traducción puede introducir errores.
-- Error en aritmética temporal: por ejemplo, «九点开始，推迟一个半小时» puede convertirse en las once en lugar de las diez y media.
-- Eliminación indebida de «然后» con valor semántico al inicio de frase, al confundirlo con una muletilla.
-- Errores de pinyin en nombres chinos con caracteres poco frecuentes al transliterar al inglés.
-- Solo se declaran chino e inglés; no hay datos de rendimiento en castellano ni en otros idiomas.
-- No es un modelo de reconocimiento de voz ni procesa audio: consume texto ASR, aunque las etiquetas incluyan `speech-to-text`.
-- Requiere usar literalmente los prompts de sistema del repositorio y desactivar el modo thinking; si no, puede emitir razonamiento antes de la respuesta.
-- La longitud de contexto documentada es la del ejemplo de llama-server (4096 tokens); no se especifica la máxima nativa y los textos largos pueden truncarse.
-- El entrenamiento usa datos sintéticos y la evaluación se limita a 152 ejemplos; la comparación con el modelo base se hizo sobre un conjunto de prueba distinto y más pequeño.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, código, matemáticas avanzadas, visión ni audio.
-- Licencia Apache-2.0, igual que el modelo base según la model card; no se documentan restricciones adicionales para uso comercial.
+
+- El cálculo de tiempos relativos puede fallar: "empieza a las nueve, retrasado una hora y media" se resuelve como las once en lugar de las diez y media.
+- Un "entonces" o "o sea" con valor semántico real al inicio de frase puede eliminarse como si fuera muletilla.
+- Las reescrituras de tono (más educado, más formal) pueden alterar el significado original en casos límite.
+- La transcripción al pinyin de nombres chinos con caracteres poco frecuentes o polifónicos puede ser incorrecta.
+- En la extracción de memoria se pierden ocasionalmente tratamientos ("director Zhang") o se añade un hecho relacionado de más (precisión del 81%).
+- El modelo solo cubre chino e inglés; no hay soporte declarado para castellano ni otras lenguas.
+- El corpus de entrenamiento es 100% sintético, por lo que el comportamiento ante jerga, acentos o dominios muy específicos no está validado con datos reales.
+- Los prompts de sistema deben usarse exactamente como en el entrenamiento; cualquier variación degrada la calidad de forma no medida.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo está pensado como componente de una aplicación concreta y no como asistente general.
+- Los binarios de llama.cpp incluidos en `runtime/` son de terceros (MIT) y no forman parte del modelo.
 
 ## Enlaces
-- [Hugging Face: ThermalEX/voxflow-rewrite](https://huggingface.co/ThermalEX/voxflow-rewrite)
-- [Archivo q8_0 etiquetado como v4](https://huggingface.co/ThermalEX/voxflow-rewrite/resolve/v4/voxflow-rewrite-q8_0.gguf)
-- [Modelo base Qwen/Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B)
-- [Repositorio VoxFlow](https://github.com/ThermalEX/VoxFlow)
-- [Prompts de reescritura](https://github.com/ThermalEX/VoxFlow/blob/main/voxflow/rewrite_prompts.py)
-- [Registro de investigación y comparación de versiones](https://github.com/ThermalEX/VoxFlow/blob/main/docs/research-log.md)
-- [llama.cpp](https://github.com/ggml-org/llama.cpp)
+
+- Modelo en Hugging Face: https://huggingface.co/ThermalEX/voxflow-rewrite
+- Repositorio de la aplicación VoxFlow: https://github.com/ThermalEX/VoxFlow
+- Prompts de sistema de las tareas: https://github.com/ThermalEX/VoxFlow/blob/main/voxflow/rewrite_prompts.py
+- Registro de investigación y análisis por versión: https://github.com/ThermalEX/VoxFlow/blob/main/docs/research-log.md
+- Versión v6 (recomendada): https://huggingface.co/ThermalEX/voxflow-rewrite/tree/main/v6
+- Versión v4: https://huggingface.co/ThermalEX/voxflow-rewrite/tree/main/v4
+- Versión v5 (deprecada, sin pesos): https://huggingface.co/ThermalEX/voxflow-rewrite/tree/main/v5
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Release de llama.cpp b11596: https://github.com/ggml-org/llama.cpp/releases/tag/b11596
+- Modelo base Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B

@@ -2,98 +2,102 @@
 
 ## Resumen
 
-sionic-K-SAT-MATH-3B es un modelo de razonamiento matemático de 3B parámetros derivado de Nanbeige/Nanbeige4.2-3B, desarrollado por sionic-ai. El modelo ha sido sometido a dos fases de aprendizaje por refuerzo con GRPO sobre un corpus de problemas de matemáticas del examen de acceso a la universidad surcoreano (CSAT, 수능) y de exámenes simulados, con el objetivo de mejorar la precisión y la eficiencia del razonamiento paso a paso en ese dominio concreto.
+sionic-K-SAT-MATH-3B es un modelo de razonamiento matematico especializado en el examen de acceso a la universidad de Corea del Sur (CSAT, conocido como suneung). Lo desarrolla sionic-ai partiendo de Nanbeige/Nanbeige4.2-3B, un transformer denso de aproximadamente 4.170 millones de parametros segun los pesos en safetensors. El modelo se ha afinado con dos fases de aprendizaje por refuerzo GRPO sobre enunciados reales y variantes sinteticas de examenes oficiales entre 2017 y 2026.
 
-El modelo cuenta con 4.169.800.704 parámetros reales en safetensors y se distribuye bajo licencia Apache 2.0, con pesos en safetensors y una cuantización GGUF Q8_0 de 4,13 GiB orientada a despliegue en móvil y llama.cpp. Soporta coreano e inglés y está etiquetado como modelo de investigación, no como producto listo para producción general.
+La propuesta es acotada y muy vertical: no busca competencia general, sino maximizar la precision en problemas de matematicas del CSAT con modo de razonamiento activado y respuestas largas (hasta 32.768 tokens de salida). Segun la model card, el checkpoint de la primera fase de RL (step 40) alcanza 100 puntos por mayoria de voto en las tres optativas del examen 2027 (probabilidad y estadistica, calculo y geometria), mientras que el checkpoint publicado en este repositorio (segunda fase, step 10) obtiene 96 en las tres.
 
-Su relevancia radica en el enfoque de entrenamiento: dos etapas de RL con filtrado dinámico de dificultad, DAPO dynamic sampling y una política explícita de penalización de soluciones excesivamente largas, que reduce la longitud media de las respuestas manteniendo la precisión. Los resultados publicados por el autor sobre el CSAT 2027 muestran una mejora de 1,5 a 2,6 puntos de media por asignatura optativa respecto al modelo base.
+Es relevante ahora porque demuestra que un modelo de 3B puede resolver examenes de alta dificultad mediante RL con verificacion determinista de respuestas y seleccion curricular de problemas, y porque publica artefactos practicos (GGUF Q8_0, parches para llama.cpp, implementacion de entrenamiento) que facilitan su reproduccion y despliegue en entornos limitados. La licencia Apache 2.0 y el soporte de coreano e ingles amplian su interes para investigacion en razonamiento matematico.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Nanbeige, código `modeling_nanbeige.py`) |
-| Parámetros totales | 4.169.800.704 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens recomendados en inferencia; entrenamiento con respuestas de hasta 32.768 tokens |
-| Tipos de cuantización | GGUF Q8_0 (4,13 GiB); safetensors en BF16 |
-| Idiomas soportados | coreano (ko), inglés (en) |
+| Arquitectura | Transformer denso (base Nanbeige4.2-3B, con codigo propio `modeling_nanbeige.py`) |
+| Parametros totales | 4.169.800.704 (aprox. 4,17 B) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 32.768 tokens recomendados para inferencia; entrenamiento con respuestas de hasta 32.768 tokens |
+| Tipos de cuantizacion | Q8_0 GGUF publicado (4,13 GiB); BF16 para evaluacion en servidor; cuantizaciones adicionales no disponibles |
+| Idiomas soportados | Coreano (ko) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF |
+| Formato de pesos | safetensors (BF16) y GGUF (Q8_0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Nanbeige4.2-3B, un transformer decoder-only de aproximadamente 4,17B parámetros. La innovación principal no está en la arquitectura sino en el pipeline de RL: dos etapas consecutivas de GRPO sobre problemas de matemáticas del CSAT. La primera etapa (40 pasos, 8×B300, ~8,7 horas) usó 683 problemas: 181 de exámenes oficiales 2022-2026, 146 problemas de 4 puntos de 2017-2021 y 356 variantes sintéticas validadas por consenso (se aceptaban solo las que el modelo resolvía de forma consistente en al menos 3 de 4 intentos independientes). La segunda etapa (10 pasos, ~6 horas) empleó 1.145 filas (1.078 problemas únicos) reseleccionados según la tasa de acierto del modelo tras la primera etapa, con doble peso para los 67 problemas con tasa de acierto ≤ 25%.
+El modelo es un transformer denso de 4,17 mil millones de parametros heredado de Nanbeige4.2-3B, con pesos con los mismos nombres que el modelo original y `auto_map` apuntando al codigo oficial (`modeling_nanbeige.py`). El repositorio incluye ademas `modeling_nanbeige_train.py`, una implementacion orientada a entrenamiento con FlashAttention 4 en modo varlen, entradas empaquetadas y sin cache KV, pensada para calculo de log-probabilidades y continuacion del RL.
 
-Detalles técnicos destacables: GRPO sin KL, clip 0.2/0.28 en la primera etapa y 0.2 en la segunda, token-mean loss, corrección TIS con cap 2.0, learning rate 1e-6, 8 rollouts por problema y 4 actualizaciones por paso. En la segunda etapa se introdujo DAPO dynamic sampling para descartar grupos con recompensa homogénea (todos correctos o todos incorrectos). La decisión de limitar las respuestas a 32k tokens (frente a 48k) se basó en el análisis de 700 soluciones truncadas: el 98,6% eran soluciones ineficientemente largas y no bucles degenerados, y penalizarlas con cero actuó como señal para producir rutas más cortas. El conjunto de test (CSAT 2026) y el de validación (simulacro de septiembre de 2026) se excluyeron de todas las etapas, incluidas sus variantes sintéticas.
+El entrenamiento se estructura en dos fases de GRPO. La primera (step 40) usa 683 problemas: 181 de examenes 2022-2026, 146 de items de 4 puntos de 2017-2021 y 356 variantes sinteticas de validacion, con 8 rollouts por problema, temperatura 0,8, sin KL, clip 0,2/0,28, correccion de rollout por importance sampling (cap 2,0), learning rate 1e-6 y 40 pasos (4 epocas) en 8 GPU B300 durante unas 8,7 horas. La segunda fase (step 10, el checkpoint de este repositorio) emplea 1.145 filas sobre 1.078 problemas unicos re-seleccionados con la tasa de acierto del modelo de la primera fase, duplica los 67 problemas con acierto menor o igual al 25 %, reduce clip-high a 0,2 e incorpora muestreo dinamico DAPO para descartar grupos con todas las respuestas correctas o todas incorrectas. El limite de respuesta se bajo de 48k a 32k tras comprobar que el 98,6 % de los truncamientos correspondian a soluciones ineficientemente largas, no a bucles degenerados.
+
+Los datos se construyen a partir de OCR de PDFs oficiales, con las respuestas tomadas exclusivamente de las tablas oficiales, y variantes sinteticas aceptadas solo si tres de cuatro resoluciones independientes coincidian. El examen 2026 y el simulacro de septiembre de 2026, junto con sus variantes, se excluyeron de todas las fases como conjunto de test y validacion.
 
 ## Capacidades
 
-- Razonamiento matemático paso a paso en problemas tipo CSAT (estilo coreano de examen de acceso universitario), incluyendo respuesta en formato `\boxed{}`.
-- Modo thinking activable, con cadenas de razonamiento largas (hasta 32k tokens).
-- Generación de texto conversacional en coreano e inglés.
-- Soporte de tool calling y function calling a través del pipeline estándar de transformers y SGLang (heredado del modelo base; no se documenta entrenamiento específico de tool use en esta ficha).
-- Compatible con endpoints (tag `endpoints_compatible`) y con `trust_remote_code`.
-- Despliegue en llama.cpp y entornos móviles mediante GGUF Q8_0, con parche de tokenizador incluido en el repositorio.
+- Razonamiento matematico de nivel de bachillerato y acceso universitario coreano, con cadenas de razonamiento largas y verificables.
+- Generacion de texto conversacional en coreano e ingles.
+- Modo de razonamiento (thinking) activado por defecto en la evaluacion, con formato de respuesta final en `\boxed{}`.
+- Resolucion de problemas de respuesta corta (entero entre 0 y 999) y de opcion multiple (1-5).
+- Entrenamiento especifico para producir soluciones mas cortas y eficientes tras la segunda fase de RL.
+- Soporte de tool calling y function calling: no disponible.
+- Capacidades de agente y razonamiento multi-paso general: no documentadas mas alla del razonamiento matematico.
+- Capacidades multimodales (vision, audio): no disponibles; los problemas con figuras se han tratado como descripcion textual.
 
 ## Casos de uso
 
-- Evaluación automática de soluciones matemáticas tipo CSAT: el modelo genera la solución completa con respuesta final en `\boxed{}`, lo que permite comparación automática contra la clave oficial en pipelines de corrección.
-- Tutoría de matemáticas para estudiantes surcoreanos: conversación multi-turno en coreano con razonamiento explícito y contexto de 32k tokens para problemas largos con enunciados extensos.
-- Generación de problemas sintéticos de práctica: a partir de un problema semilla, el modelo puede producir variantes (el autor usó este enfoque en el entrenamiento), útil para bancos de ejercicios.
-- Despliegue en dispositivo móvil: la cuantización Q8_0 (4,13 GiB) y el soporte de llama.cpp con KV cache q8_0 permiten ejecución local en hardware Qualcomm GenieX, útil para apps educativas offline.
-- Investigación en RL para razonamiento: el repositorio incluye `modeling_nanbeige_train.py` con FA4 varlen y entrenamiento empaquetado, reutilizable para experimentos de GRPO/DAPO sobre otros dominios.
-- Reproducción de evaluaciones de referencia: el autor documenta prompts, parámetros de muestreo (temperature 0.6, top_p 0.95, top_k 20) y protocolo de 16 muestras por problema, lo que facilita la verificación independiente.
-- Filtrado de currículo educativo: el modelo puede clasificar la dificultad de problemas nuevos midiendo su tasa de acierto, técnica que el propio autor empleó para seleccionar datos de entrenamiento.
+- Evaluacion de modelos de razonamiento matematico: sirve como referencia reproducible para medir precision en un examen estandarizado con protocolo de muestreo multiple (16 muestras por problema) y mayoria de voto.
+- Investigacion en RL con verificacion determinista: el repositorio documenta hiperparametros, seleccion curricular y analisis de truncamientos, lo que permite reproducir o extender el pipeline GRPO en dominios con respuesta exacta.
+- Tutoria de matematicas en coreano: el modelo puede generar soluciones paso a paso de problemas tipo CSAT, util para plataformas educativas que necesiten explicaciones detalladas en ese idioma.
+- Despliegue en movil o dispositivos de bajos recursos: el GGUF Q8_0 de 4,13 GiB con contexto de 32k y cache KV q8_0 permite ejecucion local en hardware consumer mediante llama.cpp con el parche de tokenizador incluido.
+- Generacion de datos sinteticos de matematicas: sus cadenas de razonamiento pueden usarse como semilla para crear corpus de entrenamiento, siempre con verificacion posterior de la respuesta.
+- Filtrado y clasificacion de dificultad de problemas: la tasa de acierto del modelo sobre un banco de ejercicios permite estimar dificultad relativa y seleccionar items para otros entrenamientos.
+- Prototipado de asistentes de examen en ingles y coreano: con prompts de sistema que fijen el formato `\boxed{}` y el idioma de salida.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre el CSAT 2027 (46 problemas únicos: 22 comunes + 8 por asignatura optativa, 16 muestras por problema, BF16 en servidor, temperature 0.6, top_p 0.95, top_k 20, thinking on, max_tokens 65.536):
+Resultados publicados en la model card sobre el examen CSAT 2027 (46 problemas unicos: 22 comunes y 8 por optativa; puntuacion por optativa sobre 30 problemas). Muestreo con temperatura 0,6, top_p 0,95, top_k 20, thinking activado y 16 muestras por problema.
 
-| Modelo | Probabilidad y estadística (media / voto mayoritario) | Cálculo (media / voto mayoritario) | Geometría (media / voto mayoritario) |
+| Modelo | Probabilidad y estadistica (media / mayoria) | Calculo (media / mayoria) | Geometria (media / mayoria) |
 |---|---|---|---|
-| Nanbeige4.2-3B (base) | 94,0 / 96 | 93,5 / 96 | 92,6 / 96 |
-| sionic-K-SAT-MATH-3B | 95,5 / 96 | 95,2 / 96 | 95,2 / 96 |
+| Nanbeige4.2-3B original | 94,0 / 96 | 93,5 / 96 | 92,6 / 96 |
+| 1.ª fase RL, step 40 (Q8_0 GGUF) | 96,8 / 100 | 96,8 / 100 | 95,5 / 100 |
+| sionic-K-SAT-MATH-3B (2.ª fase, step 10) | 95,5 / 96 | 95,2 / 96 | 95,2 / 96 |
 
-Tasa de acierto global por problema: 93,8% en el modelo base frente a 97,0% en el modelo ajustado. El problema común 21 (4 puntos) falla en las 16 muestras en todos los modelos evaluados. No se han publicado resultados en benchmarks estándar (MMLU, GSM8K, HumanEval, MATH) en la información disponible.
+La tasa de acierto global por problema paso del 93,8 % en el modelo original al 97,0 % en este checkpoint. El modelo falla de forma consistente el problema comun 21 (4 puntos) en las 16 muestras, lo que limita la puntuacion por mayoria a 96 en las tres optativas. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: en torno a 8,3 GB solo para pesos (4,17B × 2 bytes), más overhead de KV cache y activaciones; con contexto de 32k se recomienda al menos 24 GB en GPU.
-- VRAM estimada en GGUF Q8_0: 4,13 GiB de pesos; viable en GPUs de 8 GB con contexto moderado y KV cache q8_0.
-- GPUs recomendadas: el autor entrenó en 8×B300 (Blackwell) y recomienda SGLang con `--attention-backend trtllm_mha` para B300/Blackwell. Para inferencia en BF16, A100 40GB, H100 o RTX 4090 24GB son suficientes con contexto de 32k.
-- Consumer GPU: sí, cabe en RTX 4090 (BF16 con contexto reducido) y en GPUs de 8-12 GB usando Q8_0.
-- Opciones de despliegue: SGLang (recomendado por el autor, con `--reasoning-parser nanbeige`), transformers 4.x, llama.cpp / llama-server, y entornos móviles Qualcomm GenieX con el parche de tokenizador incluido.
-- Latencia y throughput: no disponible de forma oficial; el autor menciona que el entrenamiento con respuestas de 48k consumía 55 minutos por paso en 8×B300, dato no trasladable directamente a inferencia.
+- VRAM en BF16: aproximadamente 8,3 GB solo para pesos, mas cache KV; con contexto de 32k el consumo total supera holgadamente los 10-12 GB.
+- VRAM en Q8_0 GGUF: 4,13 GiB de pesos; con contexto de 32k y cache KV q8_0 se situa en torno a 6-8 GB, apto para GPU consumer de 8 GB o superiores con margen ajustado.
+- GPU recomendadas: B300/Blackwell para el backend `trtllm_mha` de SGLang (configuracion usada en la evaluacion); A100, H100 o L40S para inferencia BF16 en servidor; RTX 4090 (24 GB) para BF16 o Q8_0 con contexto completo.
+- GPU consumer: cabe en RTX 3090, RTX 4090 y tarjetas de 8 GB o mas en Q8_0 con contexto reducido; en moviles y equipos integrados se ha probado via Qualcomm GenieX con el parche de tokenizador.
+- Despliegue: SGLang es la opcion recomendada (`--reasoning-parser nanbeige --attention-backend trtllm_mha`); llama.cpp/llama-server para GGUF; transformers 4.x para integracion en Python (en 5.x el buffer `inv_freq` de RoPE no se inicializa y produce NaN, salvo recálculo manual).
+- Latencia y throughput: no disponibles de forma agregada; la model card solo indica tiempos de entrenamiento (8,7 h para la primera fase y unos 36 min por paso en la segunda, con 8 GPU B300).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Idiomas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sionic-K-SAT-MATH-3B | 4,17B | 32k | Matemáticas CSAT (coreano) | Apache 2.0 | ko, en |
-| Nanbeige4.2-3B (base) | ~4,2B | no disponible | Propósito general | no disponible | ko, en |
-| Qwen2.5-Math-7B | 7B | 4k-32k según variante | Matemáticas generales | Apache 2.0 | en, zh |
-| DeepSeek-R1-Distill-Qwen-1.5B | 1,5B | 32k-64k | Razonamiento matemático | MIT | en, zh |
+| sionic-K-SAT-MATH-3B | 4,17 B | 32k recomendado | RL GRPO en dos fases sobre matematicas CSAT | Apache 2.0 | safetensors + GGUF Q8_0 |
+| Nanbeige4.2-3B (base) | aprox. 4 B | no disponible | Modelo generalista coreano/ingles | no disponible en la informacion | safetensors |
+| Qwen2.5-Math-7B | 7 B | no disponible en la informacion | Especializacion matematica supervisada | no disponible en la informacion | safetensors, GGUF |
+| DeepSeek-R1-Distill-Qwen-1.5B | 1,5 B | no disponible en la informacion | Destilacion de razonamiento | no disponible en la informacion | safetensors, GGUF |
 
-La comparación con modelos matemáticos de propósito general no es directa: sionic-K-SAT-MATH-3B está entrenado exclusivamente sobre el formato y el temario del CSAT coreano, por lo que su ventaja se limita a ese dominio y no se ha evaluado en benchmarks internacionales. No se dispone de datos comparativos de rendimiento frente a las alternativas en la información proporcionada.
+La comparacion cuantitativa con alternativas no es posible con los datos disponibles: no se han publicado resultados de benchmarks comunes entre este modelo y otros de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: el autor lo declara explícitamente como repositorio de investigación, no como producto listo para producción.
-- Dominio restringido: solo matemáticas del CSAT coreano; no se entrenó para lengua, inglés ni estudios sociales del mismo examen.
-- Problemas con figuras: se entrenó y evaluó con descripciones textuales de las figuras, no con la imagen real, por lo que el rendimiento con entrada visual puede diferir.
-- Evaluación de una sola convocatoria: los resultados corresponden al CSAT 2027, un único examen; la generalización a otras convocatorias no está verificada.
-- Fallo conocido: el problema común 21 se falla en el 100% de las muestras, lo que indica un punto ciego concreto en el razonamiento.
-- Riesgo de alucinación en pasos intermedios: al ser un modelo pequeño con cadenas de razonamiento largas, puede producir justificaciones plausibles pero incorrectas, especialmente fuera del dominio CSAT.
-- Compatibilidad con transformers: el código original provoca NaN en transformers 5.x por la inicialización del buffer `inv_freq` de RoPE; es necesario usar 4.x o recalcularlo tras la carga.
-- Bug de tokenizador en llama.cpp: requiere aplicar el parche `mobile/patches/llama-vocab-spm-prepend-first.patch` para que la tokenización coincida con la del entrenamiento.
-- Idiomas: solo coreano e inglés; no hay soporte documentado de español.
-- Licencia Apache 2.0 permite uso comercial, pero el propio autor desaconseja implícitamente el uso en producción al etiquetarlo como investigación.
+- Especializacion estrecha: solo se ha entrenado para matematicas del CSAT; no cubre las secciones de lengua, ingles ni estudios sociales del examen.
+- Los problemas con figuras se han convertido a descripciones textuales, por lo que el rendimiento con imagenes reales no esta validado.
+- Los resultados provienen de una unica convocatoria (CSAT 2027) y de 46 problemas unicos; la varianza entre examenes es desconocida.
+- El checkpoint publicado en este repositorio rinde peor que el de la primera fase (step 40) en puntuacion por mayoria; para maximizar precision conviene usar el Q8_0 de la primera fase.
+- Riesgo de alucinacion en problemas fuera de distribucion: el formato `\boxed{}` puede contener respuestas plausibles pero incorrectas, sin senal de incertidumbre.
+- Sesgos conocidos: no documentados por el autor; el corpus se limita a examenes oficiales coreanos y variantes sinteticas generadas por el propio modelo.
+- Tokenizador: en llama.cpp y en la version integrada en Qualcomm GenieX existe un bug que anade `▁` tras tokens especiales; es obligatorio aplicar `mobile/patches/llama-vocab-spm-prepend-first.patch` para reproducir el comportamiento de entrenamiento.
+- Incompatibilidad con transformers 5.x por el buffer `inv_freq` de RoPE; usar 4.x o recalcular el buffer tras cargar el modelo.
+- Licencia Apache 2.0 permite uso comercial, pero el autor declara el repositorio como de investigacion y no ofrece garantias de idoneidad en produccion.
+- El modelo base Nanbeige4.2-3B puede arrastrar sesgos de su propio corpus; no se han publicado evaluaciones de sesgo o seguridad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sionic-ai/sionic-K-SAT-MATH-3B
+- Checkpoint de la primera fase en GGUF Q8_0: https://huggingface.co/sionic-ai/sionic-K-SAT-MATH-3B-v1-Q8_0-GGUF
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.2-3B
-- Repositorio del autor: https://huggingface.co/sionic-ai
-- Paper o blog técnico: no disponible
-- Demo: no disponible
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada.

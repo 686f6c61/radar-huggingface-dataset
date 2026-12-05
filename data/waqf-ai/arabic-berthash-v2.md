@@ -2,86 +2,105 @@
 
 ## Resumen
 
-ArabicBertHash v2 es un codificador (encoder) de lenguaje arabe para modelado de lenguaje enmascarado (MLM) desarrollado por Waqf-AI. Con 49,41 millones de parametros totales (16,25 millones en el encoder y 33,16 millones en la cabeza MLM), el modelo propone una innovacion concreta: sustituir la tabla de embeddings densa por una tabla de codigos aprendidos de 8 dimensiones por token, proyectada a 512 dimensiones mediante una proyeccion compartida. Esto reduce el modulo de embeddings de entrada a 516.112 parametros, aproximadamente 63,5 veces menos que una tabla densa de 64.001 x 512.
+ArabicBertHash v2 es un codificador (encoder) de lenguaje en arabe para modelado de lenguaje enmascarado (masked language modeling), desarrollado por Waqf-AI. Con 49,41 millones de parametros totales, de los cuales 16,25 millones corresponden al codificador, el modelo combina una representacion compacta de tokens aprendida con un transformer de seis capas. Su innovacion principal reside en sustituir la tabla de embeddings densa por un codigo aprendido de 8 dimensiones por token, proyectado a un espacio oculto de 512 dimensiones, lo que reduce el modulo de embedding de entrada a 516K parametros, aproximadamente 63,5 veces menos que una tabla densa equivalente de 64.001 x 512.
 
-La arquitectura es un transformer encoder de 6 capas con hidden size 512, 8 cabezas de atencion, RoPE con theta 10.000, RMSNorm (incluida normalizacion Q/K) y feed-forward SwiGLU con tamano intermedio 1.024. El vocabulario es de 64.001 tokens (64K base mas el token `[MASK]`) y el modelo se entreno con ventanas de 1.024 tokens, aunque la configuracion admite hasta 2.048 posiciones, sin evaluacion publicada de calidad en contextos mas largos.
+El modelo emplea una arquitectura transformer bidireccional con 6 capas, tamano oculto de 512, 8 cabezas de atencion de 64 dimensiones cada una, normalizacion RMSNorm (incluida la normalizacion de Q/K), codificacion posicional RoPE con theta 10.000 y capas feed-forward SwiGLU con tamano intermedio de 1.024. El vocabulario es de 64.001 tokens, con una ventana de entrada recomendada de 1.024 tokens, aunque la configuracion admite hasta 2.048 posiciones.
 
-Su relevancia actual es doble: por un lado, ofrece una alternativa compacta y de licencia Apache-2.0 para tareas de comprension del arabe (clasificacion, retrieval, extraccion de caracteristicas); por otro, documenta una tecnica de compresion de embeddings que puede resultar interesante para investigadores que trabajen con vocabularios grandes y presupuestos de parametros ajustados. El modelo se distribuye con codigo custom de Transformers, lo que exige `trust_remote_code=True` para su carga.
+Es relevante porque explora una via poco habitual para reducir el coste de los embeddings en modelos de lenguaje, manteniendo una cabeza MLM de vocabulario completo. El checkpoint esta publicado en FP32 safetensors (unos 198 MB), con licencia Apache-2.0 y solo para arabe. Su pipeline declarado es fill-mask, y requiere `trust_remote_code=True` por usar codigo personalizado de Transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT-style) con token-code embeddings aprendidos y proyeccion compartida |
+| Arquitectura | Transformer encoder bidireccional (BERT-style) con codigos de token aprendidos de 8 dimensiones y proyeccion compartida a 512 |
 | Parametros totales | 49.413.906 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1.024 tokens recomendados en entrenamiento; configuracion admite 2.048 posiciones (calidad no evaluada) |
-| Tipos de cuantizacion | No disponible (pesos publicados en FP32 safetensors) |
+| Parametros del codificador | 16.253.712 |
+| Parametros de la cabeza MLM | 33.160.194 |
+| Parametros del modulo de embedding de entrada | 516.112 |
+| Capas / tamano oculto / cabezas | 6 / 512 / 8 (64 dimensiones por cabeza) |
+| Longitud de contexto | 1.024 tokens recomendados; configuracion admite 2.048 posiciones (calidad no evaluada mas alla de 1.024) |
+| Tipos de cuantizacion | No disponible (solo se publican pesos FP32 safetensors) |
 | Idiomas soportados | Arabe (ar) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | Safetensors FP32 (aproximadamente 198 MB) |
+| Vocabulario | 64.001 tokens (64K base + [MASK]) |
+| Normalizacion | RMSNorm, incluida normalizacion de Q/K |
+| Feed-forward | SwiGLU, tamano intermedio 1.024 |
+| Codificacion posicional | RoPE, theta 10.000 |
+| Dropout de entrenamiento | 0,1 (hidden y attention) |
+| Cabeza MLM | Transformacion estilo BERT, normalizacion y decodificador de vocabulario no atado (untied) |
+| Libreria | Transformers (requiere `trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de 6 capas con hidden size 512 y 8 cabezas de atencion de 64 dimensiones cada una, con self-attention bidireccional. La innovacion principal reside en la representacion de tokens: cada uno de los 64.001 tokens del vocabulario dispone de un codigo aprendido de 8 dimensiones (tabla de 512.008 parametros), que se normaliza con RMSNorm y se expande a 512 dimensiones mediante una proyeccion compartida sin sesgo. El modulo completo de token-code, incluyendo proyeccion y normalizacion, suma 516.112 parametros. El encoder completo tiene 16.253.712 parametros y la cabeza MLM 33.160.194, con decodificador de vocabulario no atado (untied).
+La arquitectura es un transformer encoder bidireccional de seis capas con tamano oculto 512 y 8 cabezas de atencion de 64 dimensiones. La peculiaridad estructural es la representacion de tokens: cada token del vocabulario tiene un codigo aprendido de 8 dimensiones (tabla de 64.001 x 8, con 512.008 parametros), que se normaliza con RMSNorm y se expande mediante una proyeccion compartida sin sesgo de 8 a 512 dimensiones. El modulo completo de codigo de token, incluyendo proyeccion y normalizacion, suma 516.112 parametros. Ademas, el modelo incorpora embeddings de tipo de token (2 x 512), RoPE con theta 10.000 para posiciones, RMSNorm en todo el bloque (incluida la normalizacion de Q/K) y capas feed-forward SwiGLU con tamano intermedio 1.024.
 
-El bloque usa RoPE con theta 10.000, RMSNorm en lugar de LayerNorm (incluyendo normalizacion de queries y keys), feed-forward SwiGLU con tamano intermedio 1.024, embeddings de tipo de token de 2 x 512 y dropout de 0,1 en hidden y atencion. La cabeza MLM sigue el esquema BERT: transformacion, normalizacion y decodificador de vocabulario no atado. El entrenamiento combino Arabic Wikipedia y FineWeb-2, preparados como 51.492.343 ejemplos tokenizados, con ventanas de 1.024 tokens. No se documentan en la informacion disponible detalles sobre RLHF, DPO u otras fases de alineamiento, ni el numero exacto de tokens de entrenamiento mas alla del conteo de ejemplos.
+La cabeza MLM es de estilo BERT, con transformacion, normalizacion y decodificador de vocabulario no atado, y concentra la mayor parte de los parametros (33,16 millones de los 49,41 totales). El entrenamiento uso ventanas de 1.024 tokens y un corpus que combina Wikipedia en arabe y FineWeb-2, preparado como 51.492.343 ejemplos tokenizados. La model card no detalla el numero total de tokens vistos ni si hubo fases de RLHF o DPO; al tratarse de un encoder MLM, no se documenta alineacion por preferencias. El tokenizador incluido tiene un vocabulario base de 64K mas `[MASK]` (ID 64.000) y no requiere segmentacion externa del arabe.
 
 ## Capacidades
 
-- Modelado de lenguaje enmascarado (fill-mask) sobre texto arabe: prediccion de tokens `[MASK]` con distribucion softmax sobre el vocabulario de 64.001 tokens.
-- Extraccion de caracteristicas de texto: el encoder devuelve un vector de 512 dimensiones por token, util para pooling y representaciones de frase.
-- Generacion de embeddings de frase mediante mean-pooling de tokens no especiales y normalizacion L2 (ejemplo documentado en la model card).
-- Base para tareas de clasificacion y retrieval previo entrenamiento de una cabeza de tarea o proyeccion sobre los datos del usuario.
-- Tokenizacion de arabe sin segmentacion externa: el tokenizer incluido define normalizacion y tokenizacion y debe mantenerse emparejado con los pesos.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion autoregresiva: es un encoder MLM, no un modelo causal.
-- No dispone de capacidades de vision, audio ni modo thinking.
-- Capacidad multilingue limitada al arabe.
+- Prediccion de palabras enmascaradas (fill-mask) sobre texto en arabe, con salida de probabilidades por token del vocabulario completo.
+- Extraccion de caracteristicas de texto: el codificador devuelve un vector de 512 dimensiones por token, util para pooling y representaciones de frase.
+- Generacion de representaciones para clasificacion y recuperacion (retrieval), previo entrenamiento de una cabeza de tarea o proyeccion sobre los datos propios.
+- Modelado de lenguaje bidireccional, adecuado para comprension de texto mas que para generacion autoregresiva.
+- Capacidades multilingues: limitadas al arabe; no se declara soporte de otras lenguas.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible (no es un modelo generativo ni de instrucciones).
+- Capacidades especiales: representacion compacta de tokens mediante codigos aprendidos de 8 dimensiones; no dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Clasificacion de texto arabe: entrenar una cabeza de clasificacion sobre el vector de frase (mean-pooling de la ultima capa oculta) para tareas como deteccion de spam, categorizacion de noticias o analisis de sentimiento en arabe, aprovechando el encoder de 16,25 M de parametros y su bajo coste de inferencia.
-- Busqueda semantica y retrieval en corpus arabes: generar embeddings normalizados de documentos y consultas y usar similitud coseno para recuperacion; la model card menciona una evaluacion de retrieval con una proyeccion aprendida, aunque no publica los numeros.
-- Relleno de huecos en edicion y correccion: usar la cabeza MLM para predecir palabras enmascaradas en textos arabes, util en herramientas de asistencia a la escritura o en aumentacion de datos.
-- Preentrenamiento ligero y experimentacion academica: el modelo sirve como base para estudiar tecnicas de compresion de embeddings (codigos de 8 dimensiones proyectados) y para experimentos de eficiencia en vocabularios grandes.
-- Extraccion de caracteristicas para pipelines downstream: congelar el encoder y usar sus representaciones de 512 dimensiones como entrada a modelos de NER, etiquetado morfologico o analisis sintactico entrenados por separado.
-- Filtrado y deduplicacion de datos arabes a gran escala: calcular embeddings de frase y agrupar documentos por similitud para limpieza de corpus, gracias al reducido tamano del modelo (198 MB en FP32) y a su coste de inferencia contenido.
-- Prototipado en entornos con recursos limitados: el modelo cabe en CPU y en GPUs consumer, lo que permite desplegar servicios de embeddings o fill-mask sin infraestructura dedicada.
+- Prediccion de palabras enmascaradas en arabe: el modelo rellena huecos en frases arabes con probabilidades por token, util para correccion ortografica asistida, autocompletado de plantillas y analisis linguistico.
+- Extraccion de caracteristicas para clasificacion de texto arabe: se usa el codificador para obtener vectores de 512 dimensiones por token y se entrena una cabeza de clasificacion (por ejemplo, deteccion de toxicidad o clasificacion de noticias) sobre datos propios.
+- Recuperacion de informacion y busqueda semantica en arabe: con pooling de los estados ocultos y una proyeccion entrenada, se generan embeddings de frase para indexar y recuperar documentos en arabe.
+- Preentrenamiento base para tareas de comprension del arabe: al ser un encoder MLM compacto (16,25M parametros en el codificador), sirve como inicializacion para ajuste fino en tareas de NLP arabe con recursos limitados.
+- Analisis de similitud textual y deduplicacion: los vectores de frase normalizados permiten comparar documentos arabes por similitud coseno en pipelines de curaduria de datos.
+- Prototipado e investigacion sobre embeddings compactos: el diseno de codigos de 8 dimensiones con proyeccion compartida es un banco de pruebas para estudiar la reduccion del modulo de embedding en modelos de lenguaje.
+- Entornos con restricciones de memoria: al ocupar unos 198 MB en FP32 y tener un codificador de 16,25M parametros, puede ejecutarse en CPU o en GPU de gama baja para experimentos de fill-mask y extraccion de caracteristicas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una evaluacion de retrieval con una proyeccion aprendida, pero no incluye cifras en el material proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una evaluacion de retrieval con una proyeccion aprendida, pero no proporciona cifras numericas de MMLU, HumanEval, GSM8K ni de tareas MLM estandar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,2 GB en FP32 (198 MB de pesos); en FP16 o BF16, alrededor de 0,1 GB, mas memoria para activaciones.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre es suficiente, incluidas GTX 1650, RTX 3060, RTX 4090, A100 o H100; el modelo no requiere GPU de gama alta.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna, y tambien en CPU.
-- Opciones de despliegue: Transformers con `trust_remote_code=True` (requisito por el codigo custom); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, y al ser un encoder MLM no es el caso de uso habitual de esos motores.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera baja latencia en GPU, pero no se aportan cifras medidas.
+- VRAM estimada para inferencia: aproximadamente 200 MB en FP32 para los pesos (198 MB); con overhead de activaciones y tokenizador, menos de 1 GB para lotes pequenos a 1.024 tokens.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el modelo es lo bastante pequeno para ejecutarse en GPU de gama baja o incluso en CPU.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo moderna (por ejemplo, GTX 1650, RTX 3060, RTX 4090), asi como en CPU.
+- Opciones de despliegue: Transformers con `trust_remote_code=True` (probado con Python 3.13, PyTorch 2.13.0 y Transformers 5.14.1). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI; al ser un encoder MLM con codigo personalizado, la integracion en esos motores no esta garantizada.
+- Latencia y throughput estimados: no disponible.
+- Nota: la model card indica `inference: false` en los metadatos, aunque incluye ejemplos de inferencia; conviene revisar el codigo personalizado antes de usarlo en produccion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ArabicBertHash v2 | 49,41 M (16,25 M encoder) | 1.024 recomendado / 2.048 configurado | Arabe | Apache-2.0 | Hugging Face (Waqf-AI) |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos de rendimiento comparables en la informacion proporcionada. Como referencia estructural, se puede contrastar con encoders BERT de tamanos similares, pero sin cifras de benchmarks no es posible una comparacion cuantitativa rigurosa.
 
-No se dispone en la informacion proporcionada de datos verificables sobre modelos comparables de la misma categoria (encoders MLM arabes de tamano similar) para establecer una comparativa con cifras.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ArabicBertHash v2 | 49,41M totales (16,25M codificador) | 1.024 recomendados (2.048 configurados) | Apache-2.0 | Hugging Face, requiere `trust_remote_code` |
+| BERT-base multilingue | 177M | 512 | Apache-2.0 | Hugging Face |
+| AraBERT (variantes base) | ~136M | 512 | Apache-2.0 | Hugging Face |
+
+La comparacion de rendimiento entre estos modelos no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un encoder MLM, no un modelo generativo: no puede usarse para generacion autoregresiva, chat, agentes ni tool calling.
-- Solo soporta arabe; no hay capacidades multilingues documentadas.
-- La calidad en contextos superiores a 1.024 tokens no ha sido evaluada, aunque la configuracion admita 2.048 posiciones.
-- Las probabilidades softmax de la cabeza MLM no son puntuaciones de confianza factual calibradas; la model card lo advierte explicitamente.
-- Requiere `trust_remote_code=True` por el codigo custom de Transformers, lo que implica revisar el codigo y fijar una revision del repositorio para uso reproducible.
-- El ejemplo de pooling de la model card no incluye la proyeccion aprendida usada en la evaluacion de retrieval; para clasificacion o retrieval es necesario entrenar y validar una cabeza o proyeccion propia.
-- El modelo tiene 13 descargas y 0 likes en el momento de la consulta, lo que indica una validacion externa muy limitada.
-- No se documentan sesgos conocidos, riesgos de alucinacion especificos ni restricciones adicionales de la licencia Apache-2.0 para uso comercial; esta licencia permite uso comercial con atribucion.
-- La model card referencia el repositorio como `Abdelkareem/arabic-berthash-v2` en el codigo de ejemplo, mientras que el ID de Hugging Face es `Waqf-AI/arabic-berthash-v2`; conviene verificar la ruta correcta al cargar el modelo.
+- Solo soporta arabe; no se declara ni evalua el rendimiento en otras lenguas.
+- Es un encoder MLM, no un modelo generativo ni de instrucciones: no sirve para chat, agentes ni generacion autoregresiva.
+- La calidad mas alla de 1.024 tokens no ha sido evaluada, aunque la configuracion admita 2.048 posiciones.
+- Las probabilidades softmax de la cabeza MLM no son puntuaciones calibradas de confianza factual; pueden producir predicciones plausibles pero incorrectas.
+- Riesgo de sesgos heredados del corpus de entrenamiento (Wikipedia en arabe y FineWeb-2), sin documentacion de mitigacion.
+- Requiere `trust_remote_code=True` por el codigo personalizado de Transformers; conviene revisar el codigo y fijar una revision del repositorio para uso reproducible.
+- La model card indica `inference: false` en los metadatos, lo que puede afectar a la carga automatica en algunos entornos.
+- Para clasificacion o retrieval es necesario entrenar y validar una cabeza de tarea o proyeccion sobre datos propios; el checkpoint solo incluye la cabeza MLM.
+- Licencia Apache-2.0: permite uso comercial, pero se recomienda verificar las condiciones de los datasets de origen (FineWeb-2 y Wikipedia) si se redistribuye el modelo o datos derivados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Waqf-AI/arabic-berthash-v2
-- Dataset FineWeb-2 (referenciado en el entrenamiento): https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
+- Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
+- Ejemplo de inferencia incluido en el repositorio: `example.py`
+- Imagen de arquitectura incluida en el repositorio: `assets/model-architecture.svg`
+- Banner del modelo: `assets/arabic-berthash-v2-banner.png`
+- Requisitos de dependencias: `requirements.txt`

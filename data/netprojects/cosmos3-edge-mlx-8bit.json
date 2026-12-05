@@ -48,16 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Cosmos3-Edge Design — TensorRT Edge-LLM",
-      "url": "https://nvidia.github.io/TensorRT-Edge-LLM/developer_guide/models/cosmos3.html",
-      "snippet": "The only model-specific pieces on the export side are the Nemotron-H squared-ReLU MLP (Cosmos3ReasonerCausalLM) and the mapping from the checkpoint’s native flat schema to the shared decoder names."
-    },
-    {
-      "title": "Cosmos3-Edge — AI Model Details | Applied",
-      "url": "https://theapplied.co/models/nvidia-cosmos3-edge",
-      "snippet": "NVIDIA's compact 3.9B Cosmos3 Edge model for physical-AI video generation on edge hardware."
-    }
-  ]
+  "sources": []
 }

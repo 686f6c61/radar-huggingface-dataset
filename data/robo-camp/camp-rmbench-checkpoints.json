@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "robo-camp/CAMP-RMBench-Checkpoints",
+  "slug": "robo-camp-camp-rmbench-checkpoints",
+  "author": "robo-camp",
+  "url": "https://huggingface.co/robo-camp/CAMP-RMBench-Checkpoints",
+  "created_at": "2026-12-04T23:14:29.000Z",
+  "updated_at": "2026-12-04T23:14:31.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "robotics",
+    "imitation-learning",
+    "diffusion-policy",
+    "memory",
+    "bimanual-manipulation",
+    "rmbench",
+    "robotwin",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 10655222220,
+  "storage_human": "10.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "harrywang01/CAMP-RMBench-Checkpoints · Hugging Face",
+      "url": "https://huggingface.co/harrywang01/CAMP-RMBench-Checkpoints",
+      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
+    },
+    {
+      "title": "Remember what you did? — CAMP",
+      "url": "https://robo-camp.github.io/",
+      "snippet": "We evaluate CAMP on two novel simulation benchmarks, Memory-T-Bench and Memory-Manip-Bench, on the external RMBench, …Read more"
+    },
+    {
+      "title": "RMBench: Memory-Dependent Robotic Manipulation Benchmark with …",
+      "url": "https://rmbench.github.io/",
+      "snippet": "To address this gap, we introduce RMBench, a simulation benchmark comprising 9 manipulation tasks that span multiple levels of …Read more"
+    },
+    {
+      "title": "[2603.01229] RMBench: Memory-Dependent Robotic Manipulation …",
+      "url": "https://arxiv.org/abs/2603.01229",
+      "snippet": "Mar 1, 2026 · To address this gap, we introduce RMBench, a simulation benchmark comprising 9 manipulation tasks that span …Read more"
+    },
+    {
+      "title": "RMBench: Memory-Dependent Manipulation Benchmark - GitHub",
+      "url": "https://github.com/RoboTwin-Platform/RMBench",
+      "snippet": "Jul 14, 2026 · In RMBench, we always use demo_clean setting. Running the following command will first search for a random seed …Read more"
+    }
+  ]
+}

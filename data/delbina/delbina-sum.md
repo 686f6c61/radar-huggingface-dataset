@@ -2,11 +2,11 @@
 
 ## Resumen
 
-delbina-sum es un modelo especializado en compresión de contexto para conversaciones largas y sesiones de agentes, desarrollado por delbina como parte de su capa de compresión de contexto. Se trata de un ajuste fino mediante LoRA (r=16, alpha=32, 2 épocas, adaptador fusionado) sobre Qwen2.5-1.5B-Instruct, con 1.543.714.304 parámetros totales. Su función no es la generación de texto general, sino resumir turnos antiguos de una conversación preservando valores concretos (puertos, claves, versiones, fechas, rutas, hosts, responsables, decisiones y marcadores `[[SECRET_n]]`), manteniendo únicamente el valor más reciente y bajo el proyecto correcto, y descartando el ruido de las herramientas.
+delbina-sum es un modelo especializado en compresión de contexto para conversaciones largas y sesiones de agentes. Lo desarrolla el proyecto delbina y se construye como un ajuste fino mediante LoRA (r=16, alpha=32, 2 épocas) sobre Qwen2.5-1.5B-Instruct, con el adaptador fusionado en los pesos finales. Su función no es conversar, sino resumir turnos antiguos de un historial preservando valores concretos: puertos, claves, versiones, fechas, rutas, hosts, responsables y decisiones, manteniendo únicamente el valor más reciente y bajo el proyecto correcto, y descartando el ruido de las herramientas.
 
-El modelo resuelve un problema específico de los agentes conversacionales de larga duración: la ventana de contexto se agota y los resúmenes genéricos pierden datos operativos críticos. delbina-sum produce una salida estructurada en dos bloques (hechos y notas de contexto) que puede integrarse en un pipeline de compresión. Es relevante ahora porque ofrece una mejora muy grande en recuperación de hechos frente a su modelo base en un tamaño reducido, desplegable en hardware modesto.
+El modelo resuelve un problema específico de los agentes de larga duración: cuando la ventana de contexto se llena, los resúmenes genéricos pierden datos operativos críticos o arrastran valores obsoletos. delbina-sum produce una salida estructurada en dos bloques (Facts y Context) diseñada para ser consumida por la capa de compresión del proyecto delbina. Con 1.543.714.304 parámetros y licencia Apache 2.0, es lo bastante pequeño para ejecutarse en hardware modesto.
 
-La versión publicada es la primera release y tiene carácter experimental: se ha entrenado y evaluado únicamente con conversaciones sintéticas, no con conversaciones reales. La licencia es Apache 2.0 y el idioma soportado es exclusivamente inglés.
+Es relevante ahora porque los flujos de agentes multi-turno exigen mecanismos de memoria comprimida fiables. El autor reporta una mejora de recall de hechos del 22,5 % al 98,0 % frente al modelo base en su conjunto de test, con una tasa de valores inventados del 0,6 %. No obstante, el propio autor lo marca como experimental: solo se ha entrenado y evaluado con conversaciones sintéticas, no con datos reales.
 
 ## Especificaciones tecnicas
 
@@ -14,104 +14,102 @@ La versión publicada es la primera release y tiene carácter experimental: se h
 |---|---|
 | Arquitectura | Transformer decoder-only (Qwen2) con adaptador LoRA fusionado |
 | Parametros totales | 1.543.714.304 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; se recomienda un contexto de al menos 8192 tokens para la evaluacion |
-| Tipos de cuantizacion | fp16 (pesos principales), GGUF Q8_0 y Q4_K_M |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (modelo fusionado y adaptador en `adapter/`), GGUF |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada; se recomienda un contexto de al menos 8192 tokens para su uso |
+| Tipos de cuantizacion | GGUF Q8_0 y Q4_K_M publicados en delbina/delbina-sum-GGUF; pesos base en safetensors (fp16) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (transformers); GGUF para Ollama y llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.5B parámetros, sobre el que se aplica un ajuste LoRA con r=16, alpha=32 y 2 épocas, posteriormente fusionado en los pesos base. El adaptador sin fusionar se distribuye en el directorio `adapter/`. El entrenamiento se realizó sobre 2.000 conversaciones de agente sintéticas generadas con el generador v5 del proyecto, con varios proyectos por chat, hechos enunciados por el usuario, por el asistente o enterrados en la salida de herramientas, valores que cambian o se rechazan posteriormente, resúmenes previos que deben fusionarse, relleno sin valores y marcadores `[[SECRET_n]]`. Los objetivos se construyen a partir de los hechos plantados, por lo que son correctos por construcción y no requieren modelo profesor.
+El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only denso de aproximadamente 1,5 mil millones de parámetros. Sobre él se aplica un ajuste LoRA con rango 16 y alpha 32 durante 2 épocas, entrenado en fp16 para la base y fp32 para el adaptador, con batch efectivo de 16 y learning rate 2e-4 con scheduler coseno. El entrenamiento completo duró 131 minutos en 2 GPU T4. El adaptador se distribuye por separado en el directorio `adapter/` y también fusionado en los pesos principales.
 
-El entrenamiento se ejecutó en 2× T4 (base en fp16, LoRA en fp32), con batch efectivo de 16, learning rate 2e-4 con scheduler coseno, durante 131 minutos. La innovación principal no es arquitectónica sino de objetivo y formato: el modelo aprende a emitir una salida fija con líneas de hechos ligadas a su proyecto y un bloque breve de contexto, priorizando la recuperación exacta de valores y la eliminación de valores obsoletos o distractores. La decodificación recomendada es greedy (temperatura 0), que es la configuración usada en la evaluación.
+Los datos de entrenamiento son 2.000 conversaciones de agente sintéticas generadas por el generador v5 del proyecto (dataset delbina-sum-data). Cada chat contiene varios proyectos, hechos declarados por el usuario, por el asistente o enterrados en la salida de herramientas, valores que cambian o se rechazan posteriormente, resúmenes previos que deben fusionarse, relleno sin valores y marcadores `[[SECRET_n]]`. Los objetivos se construyen a partir de los hechos plantados, por lo que son correctos por construcción y no dependen de un modelo profesor. La innovación principal es el formato de salida estructurado y la preservación explícita de valores con resolución de conflictos por proyecto y por recencia.
 
 ## Capacidades
 
-- Resumen y compresión de contexto de conversaciones multi-turno y sesiones de agentes.
-- Extracción y preservación de valores concretos: puertos, claves, versiones, fechas, rutas, hosts, responsables y decisiones.
-- Resolución de valores obsoletos: conserva únicamente el valor más reciente cuando un dato se actualiza o se rechaza.
-- Vinculación de cada hecho a su proyecto correspondiente dentro de conversaciones con varios proyectos.
-- Manejo de marcadores `[[SECRET_n]]` para secretos enmascarados.
-- Descarte de ruido procedente de salidas de herramientas.
+- Resumen extractivo de conversaciones con preservación de valores concretos (puertos, claves, versiones, fechas, rutas, hosts, responsables).
+- Resolución de valores obsoletos: conserva solo el valor más reciente cuando un hecho se actualiza o se rechaza.
+- Vinculación de cada hecho a su proyecto correspondiente dentro de conversaciones con múltiples proyectos.
 - Fusión de resúmenes previos con turnos nuevos.
-- Salida en formato fijo estructurado en dos bloques (`Facts:` y `Context:`).
-- No soporta tool calling ni function calling como capacidad propia.
-- No dispone de modo de razonamiento explícito (thinking mode), visión ni audio.
-- Capacidad multilingüe limitada al inglés.
+- Filtrado de ruido procedente de salidas de herramientas.
+- Preservación de marcadores `[[SECRET_n]]` sin exponer su contenido.
+- Salida estructurada en bloques Facts y Context, con un máximo de 3 notas de contexto.
+- No soporta tool calling ni razonamiento multi-paso general; es un modelo de tarea única orientada a compresión de contexto.
+- Solo inglés.
 
 ## Casos de uso
 
-- Compresión de contexto en agentes de larga duración: el modelo resume turnos antiguos manteniendo puertos, rutas y versiones vigentes, de modo que el agente conserva los datos operativos tras truncar la ventana de contexto. Es adecuado porque su métrica principal es la recuperación exacta de valores.
-- Integración en la capa delbina: mediante `Compressor` y `openai_summarizer` apuntando a un servidor compatible con OpenAI (vLLM, llama.cpp server, LM Studio), el modelo actúa como sumarizador del pipeline de compresión.
-- Sesiones de soporte técnico multi-proyecto: cuando un chat mezcla varios proyectos, el modelo asigna cada valor a su proyecto y evita que un valor de un proyecto se cuele en otro, reduciendo el riesgo de configuraciones cruzadas.
-- Gestión de configuraciones cambiantes: en flujos donde un puerto, una versión o una URL se actualiza varias veces, el modelo conserva solo el valor más reciente y descarta los sustituidos, lo que evita que el agente aplique parámetros obsoletos.
-- Enmascarado de secretos en registros de conversación: con los marcadores `[[SECRET_n]]`, permite resumir sesiones que contienen credenciales sin exponer los valores originales, manteniendo la referencia en el resumen.
-- Despliegue en local con Ollama o llama.cpp: gracias a las builds GGUF Q8_0 y Q4_K_M, puede ejecutarse en estaciones de trabajo sin GPU de datacenter para tareas de compresión de contexto en herramientas de desarrollo internas.
-- Limpieza de trazas de herramientas: en sesiones de agente con mucha salida de herramientas, el modelo elimina el ruido y retiene solo los hechos útiles para turnos posteriores.
+- Compresión de memoria en agentes de larga duración: integrado mediante `delbina.Compressor`, resume turnos antiguos cuando la ventana se aproxima al límite, manteniendo los valores operativos necesarios para continuar la sesión.
+- Asistentes de operaciones e infraestructura: conserva hosts, puertos, versiones y rutas citados a lo largo de una sesión de diagnóstico, de modo que el agente no pierda la configuración vigente tras varias horas de conversación.
+- Soporte técnico multi-turno: mantiene el identificador de proyecto, las credenciales enmascaradas y las decisiones tomadas, evitando repetir preguntas al usuario.
+- Pipelines de agentes con múltiples proyectos simultáneos: al vincular cada hecho a su proyecto, permite que un agente que trabaja sobre varios repositorios o entornos no mezcle configuraciones entre ellos.
+- Reducción de costes de contexto: al sustituir historiales largos por resúmenes de unos 373 caracteres de mediana, disminuye el número de tokens enviados al modelo principal en cada turno.
+- Despliegue local en hardware modesto: los GGUF Q4_K_M y Q8_0 permiten ejecutarlo con Ollama o llama.cpp en equipos sin GPU dedicada, integrándolo en flujos de agentes autoalojados.
+- Limpieza de trazas de herramientas: descarta la salida ruidosa de comandos y APIs, reteniendo solo los valores relevantes para el estado de la sesión.
 
 ## Benchmarks y rendimiento
 
-Resultados con decodificación greedy y el prompt de producción de delbina, sobre 300 chats por conjunto. Los conjuntos de test emplean nombres de proyecto, tipos de hecho y formulaciones no vistas en entrenamiento.
+Resultados reportados por el autor con decodificación greedy y el prompt de producción de delbina, sobre 300 chats por conjunto. Los conjuntos de test emplean nombres de proyecto, tipos de hecho y formulaciones no vistas en entrenamiento.
 
-| Métrica (test, conjunto v2) | Qwen2.5-1.5B-Instruct | delbina-sum |
+| Metrica (test v2) | Qwen2.5-1.5B-Instruct | delbina-sum |
 |---|---|---|
-| Recuperación de hechos (valor presente) | 22.5 | 98.0 |
-| Recuperación ligada (valor en línea con su proyecto) | 20.5 | 97.6 |
-| Recuperación en tipos de hecho no vistos en entrenamiento | 23.3 | 97.2 |
-| Valores inventados (% de líneas de hecho) | 0.0* | 0.6 |
-| Chats con un valor obsoleto (sustituido) | 40.3 | 3.3 |
-| Chats con fuga de un valor distractor | 29.1 | 0.6 |
-| Chats con todos los hechos correctos | 0.0 | 85.7 |
-| Longitud del resumen, mediana en caracteres | 454 | 373 |
+| Recall de hechos (valor presente) | 22,5 | 98,0 |
+| Recall vinculado (valor en linea con su proyecto) | 20,5 | 97,6 |
+| Recall en tipos de hecho no vistos en entrenamiento | 23,3 | 97,2 |
+| Valores inventados (% de lineas de hecho) | 0,0* | 0,6 |
+| Chats con valor obsoleto | 40,3 | 3,3 |
+| Chats con fuga de valor distractor | 29,1 | 0,6 |
+| Chats con todos los hechos correctos | 0,0 | 85,7 |
+| Longitud mediana del resumen (caracteres) | 454 | 373 |
 
 \* El modelo base no inventa porque apenas conserva valores.
 
-| Conjunto | Recuperación de hechos | Recuperación en tipos no vistos | Inventados |
+| Conjunto | Recall de hechos | Recall en tipos no vistos | Inventados |
 |---|---|---|---|
-| test v2 | 98.0 | 97.2 | 0.6 |
-| test v0 (generador anterior) | 92.7 | 86.3 | 0.5 |
-| holdout v2 | 97.8 | 97.6 | 0.6 |
-| holdout v0 | 90.6 | 87.3 | 0.5 |
+| test v2 | 98,0 | 97,2 | 0,6 |
+| test v0 (generador anterior) | 92,7 | 86,3 | 0,5 |
+| holdout v2 | 97,8 | 97,6 | 0,6 |
+| holdout v0 | 90,6 | 87,3 | 0,5 |
 
-Los umbrales de release (ganancia de recuperación ≥ +15 puntos, inventados ≤ 2.0%, recuperación en tipos no vistos ≥ 70, fugas de distractores ≤ 5%) se cumplen en test y holdout, tanto en fp16 como en ambas cuantizaciones GGUF.
+Los umbrales de publicación (ganancia de recall de al menos +15 puntos, inventados no superiores al 2,0 %, recall en tipos no vistos de al menos 70, fugas de distractor no superiores al 5 %) se cumplen en test y holdout, tanto en fp16 como en las dos cuantizaciones GGUF.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en fp16, aproximadamente 3,1 GB solo para pesos (1.543.714.304 parámetros × 2 bytes), más caché KV y overhead; en Q8_0, alrededor de 1,6 GB; en Q4_K_M, alrededor de 0,9-1,0 GB.
-- GPU recomendadas: el modelo se entrenó en 2× T4, lo que indica que una T4 única es suficiente para inferencia. Cabe holgadamente en RTX 4090, RTX 3090, RTX 4060 Ti y GPUs de 8 GB o más en cuantizaciones GGUF.
-- Cabe en GPU de consumo: sí, en cualquier GPU con 8 GB o más usando Q8_0 o Q4_K_M; en fp16 requiere al menos 6-8 GB para trabajar con contexto de 8192 tokens.
-- Opciones de despliegue: Ollama y llama.cpp mediante las builds GGUF de `delbina/delbina-sum-GGUF`; vLLM, llama.cpp server y LM Studio mediante API compatible con OpenAI; transformers con la clase `Compressor` y `openai_summarizer` de delbina.
-- Latencia y throughput: no disponible en la información proporcionada. El tiempo de entrenamiento fue de 131 minutos en 2× T4 con batch efectivo 16.
+- VRAM estimada: aproximadamente 3 GB en fp16 para los 1,54 mil millones de parámetros; en torno a 1,6 GB con GGUF Q8_0 y 1,0 GB con Q4_K_M.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; entrenamiento realizado en 2× T4. Para producción, T4, L4, RTX 3060 o superiores son suficientes.
+- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060, RTX 4090 y similares, e incluso en CPU mediante llama.cpp con las cuantizaciones GGUF.
+- Opciones de despliegue: transformers, vLLM, llama.cpp server, LM Studio, Ollama y cualquier servidor compatible con la API de OpenAI.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El autor recomienda decodificación greedy (temperatura 0) y un contexto de al menos 8192 tokens, que es la configuración con la que se evaluó.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| delbina-sum | 1,5B | no disponible (evaluado con ≥ 8192) | Resumen con preservación de hechos | Apache 2.0 | Hugging Face (safetensors y GGUF) |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 tokens (modelo base Qwen2.5) | Instrucciones generales | Apache 2.0 | Hugging Face |
-| Resumidores genéricos de la familia Qwen2.5 | 1,5B-7B | variable | Resumen sin formato ni preservación de valores | Apache 2.0 | Hugging Face |
+| delbina-sum | 1,54 B | No disponible (uso recomendado ≥ 8192) | Resumen con preservación de hechos | Apache 2.0 | Hugging Face (safetensors y GGUF) |
+| Qwen2.5-1.5B-Instruct | 1,54 B | 32 768 tokens (modelo base) | Instrucciones generales | Apache 2.0 | Hugging Face |
+| Qwen2.5-3B-Instruct | 3,09 B | 32 768 tokens (modelo base) | Instrucciones generales | Apache 2.0 | Hugging Face |
 
-La comparación directa con el modelo base en la misma tarea muestra la diferencia de especialización: 98.0 frente a 22.5 en recuperación de hechos y 85.7 frente a 0.0 en chats con todos los hechos correctos. No se dispone de comparación con otros sumarizadores especializados en compresión de contexto en la información proporcionada.
+La comparación directa con el modelo base es la más significativa: delbina-sum mejora el recall de hechos de 22,5 a 98,0 en el conjunto de test v2, a costa de especializarse y perder capacidades conversacionales generales. No se dispone de datos de benchmarks frente a otros modelos especializados en compresión de contexto en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado y evaluado solo con datos sintéticos; no se ha medido en conversaciones reales. Conviene revisar los resúmenes antes de confiar en ellos y conservar los originales de cualquier dato crítico.
-- El contenido fuera de los tipos de hecho plantados (explicaciones largas, código, razonamiento matizado) puede comprimirse y perderse.
-- Alrededor del 0,4% de las líneas de hecho asignan un valor real al proyecto equivocado, a menudo por nombres de clúster parecidos; algunos hechos aparecen sin proyecto.
-- Inventa valores de forma ocasional en entradas poco familiares (por ejemplo, una URL de base de datos por defecto con `postgres:password@localhost` que no está en el chat); la tasa medida es del 0,6% de las líneas de hecho.
-- La recuperación es más débil en el estilo v0 antiguo (aproximadamente 87-93) que en v2 (aproximadamente 97-98).
-- Solo inglés y formato de salida fijo.
-- La recuperación se mide por coincidencia exacta, por lo que un valor parafraseado cuenta como fallo.
-- No debe usarse como única copia de secretos o configuración crítica; delbina conserva los originales en modo máscara.
-- Licencia Apache 2.0, que permite uso comercial, pero el estado experimental y la falta de validación con datos reales desaconsejan su uso en producción sin supervisión.
+- Solo se ha entrenado y evaluado con conversaciones sintéticas; no se ha medido en conversaciones reales. El autor lo marca explícitamente como experimental.
+- El contenido ajeno a los tipos de hecho plantados (explicaciones largas, código, razonamiento matizado) puede comprimirse en exceso o perderse.
+- Aproximadamente el 0,4 % de las líneas de hecho asignan un valor real al proyecto equivocado, a menudo por nombres de clúster similares; algunos hechos aparecen sin proyecto.
+- Tasa de invención del 0,6 %: en entradas poco familiares puede generar valores con aspecto de predeterminados que no aparecen en el chat (por ejemplo, una URL de base de datos de relleno con `postgres:password@localhost`).
+- En chats muy cortos puede añadir líneas de Context inventadas del tipo "X: not known yet" para elementos nunca mencionados; deben tratarse como no verificadas.
+- El recall baja al 87-93 en el estilo v0, más antiguo, frente al 97-98 del estilo v2.
+- Solo admite inglés.
+- Licencia Apache 2.0: permite uso comercial, pero el autor recomienda conservar los originales de cualquier información crítica y revisar los resúmenes antes de confiar en ellos.
+- No es un modelo conversacional ni de propósito general; su uso previsto es como componente dentro de la capa de compresión de delbina.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/delbina/delbina-sum
-- Builds GGUF: https://huggingface.co/delbina/delbina-sum-GGUF
+- GGUF para Ollama y llama.cpp: https://huggingface.co/delbina/delbina-sum-GGUF
 - Dataset de entrenamiento: https://huggingface.co/datasets/delbina-sum-data
 - Repositorio del proyecto delbina: https://github.com/delbina/delbina
-- Repositorio del generador y datos de delbina-sum: https://github.com/delbina/delbina-sum
+- Repositorio del generador de datos: https://github.com/delbina/delbina-sum
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct

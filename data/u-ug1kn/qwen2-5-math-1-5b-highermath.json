@@ -53,16 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Qwen/Qwen2.5-Math-1.5B · Hugging Face",
-      "url": "https://huggingface.co/Qwen/Qwen2.5-Math-1.5B",
-      "snippet": "Text Generation model with 2B parameters. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "unsloth/Qwen2.5-Math-1.5B · Hugging Face",
-      "url": "https://huggingface.co/unsloth/Qwen2.5-Math-1.5B",
-      "snippet": "The Qwen2.5-Math series models have achieved significant performance improvements compared to the Qwen2-Math series models on the Chinese and English mathematics benchmarks with CoT."
-    }
-  ]
+  "sources": []
 }

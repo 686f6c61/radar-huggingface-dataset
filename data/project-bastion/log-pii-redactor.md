@@ -2,123 +2,99 @@
 
 ## Resumen
 
-log-pii-redactor es un modelo de clasificación de tokens (token classification) desarrollado por Project-Bastion, construido sobre `distilroberta-base`, diseñado específicamente para detectar y etiquetar datos personales y secretos dentro de líneas de log. Identifica nueve categorías: `IP`, `USER`, `EMAIL`, `HOST`, `PHONE`, `SECRET` (claves de API, tokens, JWT), `CARD`, `MAC` y `SSN`. Su propósito es defensivo: permitir compartir o almacenar logs (tickets de soporte, exportaciones SIEM, análisis de logs por parte de LLMs) con los datos sensibles enmascarados.
+log-pii-redactor es un modelo de clasificación de tokens (token classification) especializado en detectar y enmascarar datos personales y secretos dentro de líneas de log. Lo desarrolla Project-Bastion y se construye sobre distilroberta-base, con 81.542.419 parámetros totales (aproximadamente 82 millones). El problema que resuelve es concreto: compartir o almacenar logs (tickets de soporte, exportaciones de SIEM, análisis de logs con LLM) sin filtrar IPs, usuarios, correos, hostnames, teléfonos, claves de API, tokens, JWTs, tarjetas, MACs o SSN. A diferencia de una expresión regular, el modelo lee usuarios y hostnames en contexto a través de layouts syslog, Apache, Java y JSON de eventos de Windows.
 
-El modelo tiene 81.542.419 parámetros (aproximadamente 82M) y se distribuye como un checkpoint de 0,3 GB en formato safetensors bajo licencia Apache 2.0. La versión publicada es una v0.1 experimental: el autor advierte explícitamente que para IPv4 y direcciones de correo una expresión regular es al menos igual de buena, y que el valor real del modelo está en las etiquetas que una regex no puede resolver (nombres de usuario, hostnames fuera de la columna fija de syslog, secretos en estructuras clave/valor no familiares).
+La relevancia actual viene de dos frentes: la presión regulatoria sobre datos personales en logs y el uso creciente de logs como entrada de pipelines de análisis con LLM. El modelo está pensado para ejecutarse en CPU o incluso en el navegador mediante transformers.js y ONNX con WebAssembly, sin servidor y sin que el texto salga del dispositivo.
 
-Es relevante ahora porque aborda un problema práctico y creciente: la higiene de datos en pipelines de observabilidad y en el análisis de logs con modelos de lenguaje. Sin embargo, el propio autor es transparente sobre sus límites: el modelo crudo rinde mal en IPs reales y requiere el script `redact.py` con posprocesado basado en reglas para ser utilizable, y varias etiquetas (SECRET, PHONE, CARD, SSN) solo se validaron con datos sintéticos.
+La versión actual es v0.2 (con pesos v0.1.1 disponibles como revisión), entrenada exclusivamente con líneas de log sintéticas publicadas como Project-Bastion/log-pii-synthetic. La ventana de contexto es de 512 tokens y el idioma soportado es inglés.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (RoBERTa destilado), token classification |
-| Parametros totales | 81.542.419 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (derivada de distilroberta-base; no especificada en la model card) |
-| Tipos de cuantizacion | no disponible (no se documentan cuantizaciones publicadas) |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
-| Modelo base | distilbert/distilroberta-base |
-| Tamano del repo | 0,3 GB |
-| Pipeline | token-classification |
-| Etiquetas | IP, USER, EMAIL, HOST, PHONE, SECRET, CARD, MAC, SSN |
+| Arquitectura | Transformer encoder (RoBERTa, base distilroberta-base) para token classification |
+| Parámetros totales | 81.542.419 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens |
+| Tipos de cuantización | int8 (ONNX cuantizado, ~82 MB) y fp32 (ONNX, ~326 MB); pesos safetensors |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors, ONNX (model.onnx fp32 y model_quantized.onnx int8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador de tokens sobre `distilroberta-base`, un encoder transformer destilado de RoBERTa. Se entrenó durante 3 épocas con learning rate 5e-5 y batch size 32 en una única GPU T4, seleccionando el checkpoint únicamente sobre un conjunto de validación. La tarea es etiquetado a nivel de token (BIO o similar) para nueve tipos de entidad.
+El modelo es un encoder transformer de tipo RoBERTa destilado (distilroberta-base) con una cabeza de clasificación de tokens. Detecta nueve tipos de entidad: IP, USER, EMAIL, HOST, PHONE, SECRET (claves de API, tokens, JWTs), CARD, MAC y SSN. El pipeline de inferencia no es solo el modelo: `redact.py` ejecuta el clasificador y después aplica una limpieza basada en reglas (`postproc.py`) que ajusta los spans a límites de token, elimina puertos y valida cada tipo (las IPs deben parsear, las tarjetas requieren entre 13 y 19 dígitos, y se comprueban patrones de SSN y MAC). Existe además un fallback opcional de regex para IPv4 (`ip_regex=True`, activado por defecto), que recupera IPs que el modelo pierde en algunos formatos syslog y añade IPs extra en JSON de eventos de Windows.
 
-Los datos de entrenamiento son 60.000 líneas de log **sintéticas** generadas por los scripts `gen_logs.py` y `gen_logs2.py` (repositorio GitHub Project-Bastion/models). Los layouts cubren formato clave=valor, comillas, syslog, Apache access/error, logs estilo Java y frases en lenguaje natural, e incluyen negativos difíciles (puertos, hashes, versiones, nombres de fichero y de programa). Los layouts y claves de train, validación y test se separaron de modo que los layouts de test son no vistos. No se usó ningún dato real de log para entrenar; algunas plantillas sintéticas se escribieron tras inspeccionar errores del modelo sobre sistemas de LogHub (OpenSSH, Linux, Apache, HDFS, Zookeeper, Thunderbird, Hadoop), que por tanto se consideran datos de desarrollo y no se usan para ninguna métrica reportada.
-
-La innovación práctica no está en la arquitectura sino en el pipeline: `redact.py` ejecuta el modelo y después aplica una limpieza basada en reglas (`postproc.py`) que ajusta los spans a límites de token, elimina puertos y valida cada tipo (las IPs deben parsear, los números de tarjeta requieren 13-19 dígitos, patrones de SSN/MAC, etc.). Llamar al modelo crudo mediante pipelines de `transformers` omite este paso y es notablemente menos preciso en layouts no familiares.
+El entrenamiento se realizó únicamente con líneas de log sintéticas del dataset Project-Bastion/log-pii-synthetic (directorio `v0.2/`). No se documenta en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni si hubo RLHF o DPO; al tratarse de un clasificador de tokens, estos procesos no son habituales. La innovación destacable no está en la arquitectura sino en el empaquetado: port a ONNX y a transformers.js con una réplica en JavaScript de las reglas de limpieza, que reproduce span a span el pipeline de Python con fp32 en 310 líneas de test; la versión int8 difiere en aproximadamente el 2 % de las líneas, por lo que se recomienda fp32 cuando se necesita coincidencia exacta.
 
 ## Capacidades
 
-- Detección y etiquetado de datos personales en líneas de log: IP, USER, EMAIL, HOST, PHONE, SECRET, CARD, MAC, SSN.
-- Detección de secretos en estructuras clave/valor no familiares: claves de API, tokens y JWT.
-- Detección de nombres de usuario y hostnames que una regex no captura (nombres de login, DNS inverso, hosts de URL, nombres de nodo HPC).
-- Redacción automática de líneas mediante `redact(line, path)`, que devuelve la línea con los spans sustituidos por etiquetas tipo `[IP]`, `[USER]`, `[HOST]`.
-- Detección con posiciones y valores mediante `detect(line, path)`, que devuelve tuplas `(start, end, label, value)`.
-- Posprocesado validado por tipo de entidad (parseo de IP, longitud de tarjeta, patrones SSN/MAC).
-- No dispone de tool calling, function calling, capacidades de agente, razonamiento multi-paso, visión, audio ni modo thinking. Es un modelo de etiquetado, no generativo.
-- Capacidad multilingüe: no disponible; solo inglés.
+- Detección y enmascaramiento de IP (IPv4 e IPv6), USER, EMAIL, HOST, PHONE, SECRET (claves de API, tokens, JWTs), CARD, MAC y SSN en líneas de log.
+- Lectura de usuarios y hostnames en contexto en formatos syslog, Apache, estilo Java y JSON de eventos de Windows (Security, Sysmon, PowerShell).
+- Salida de spans con posición, etiqueta y valor mediante `detect()`, y texto enmascarado con etiquetas tipo `[IP]`, `[USER]`, `[HOST]` mediante `redact()`.
+- Limpieza post-inferencia basada en reglas: ajuste a límites de token, eliminación de puertos y validación por tipo de entidad.
+- Fallback opcional de regex para IPv4, activable o desactivable.
+- Ejecución en CPU y en navegador (transformers.js, ONNX, WebAssembly) sin servidor y sin envío de datos.
+- No soporta tool calling, function calling, razonamiento multi-paso ni generación de texto: es exclusivamente un clasificador de tokens.
 
 ## Casos de uso
 
-- **Redacción de tickets de soporte antes de compartirlos**: ejecutar `redact.py` sobre el cuerpo de logs adjuntos en tickets para enmascarar IPs, usuarios, emails y hostnames antes de enviarlos a terceros o a herramientas externas. Adecuado por su tamaño reducido (82M) y su enfoque específico en layouts de log.
-- **Sanitización previa al análisis de logs con LLMs**: pasar las líneas de log por el pipeline antes de enviarlas a un modelo generativo, reduciendo la exposición de datos personales en prompts. El modelo está pensado explícitamente para este escenario.
-- **Exportaciones SIEM y compartición entre equipos**: limpiar muestras de logs de sistemas (OpenSSH, Linux, Apache) antes de adjuntarlas a informes o repositorios, usando las etiquetas USER y HOST donde las regex fallan.
-- **Detección de secretos en logs de aplicación**: localizar claves de API, tokens y JWT embebidos en estructuras clave=valor no estándar. Caveat: SECRET solo se validó con datos sintéticos.
-- **Preprocesado en pipelines de observabilidad**: integrar `detect()` como paso previo al almacenamiento o indexación de logs, extrayendo spans y sustituyéndolos por marcadores. Requiere validar el rendimiento en los layouts propios del sistema.
-- **Filtro complementario a regex en herramientas de seguridad**: usar el modelo junto a reglas existentes para cubrir USER y HOST fuera de la columna fija de syslog, donde las regex tienen recall bajo (0,08 en HOST para patrón FQDN según la evaluación del autor).
+- Anonimización de tickets de soporte: antes de adjuntar un log a un ticket o a un sistema de terceros, se pasa cada línea por `redact()` para enmascarar IPs, usuarios y hostnames, evitando exponer datos personales o de infraestructura.
+- Exportaciones de SIEM y SOC: en el envío de extractos de logs a herramientas de análisis o a proveedores externos, el modelo enmascara usuarios y hosts que un regex no detectaría por contexto, reduciendo el riesgo de fuga en la cadena de custodia.
+- Análisis de logs con LLM: como paso previo a enviar logs a un modelo generativo, se redactan datos personales y secretos para cumplir con políticas de privacidad y minimizar la exposición de credenciales.
+- Detección de secretos en logs de aplicación: el modelo marca claves de API, tokens y JWTs que aparecen en trazas, útil en pipelines de CI/CD o en revisiones periódicas de logs para rotar credenciales filtradas.
+- Cumplimiento y auditoría de privacidad: procesamiento por lotes de logs históricos para localizar y enmascarar datos personales antes de archivarlos o compartirlos con auditores, con validación de IPs, tarjetas y SSN incluida en el postprocesado.
+- Despliegue en el navegador para equipos de soporte: mediante la demo estática con transformers.js, un analista puede redactar un log pegado en una página web sin que el texto salga de su dispositivo, útil en entornos con restricciones de red.
+- Enmascaramiento en pipelines de observabilidad: integración en un colector de logs (por ejemplo, antes de la ingesta en un almacén centralizado) para filtrar datos sensibles en tiempo de recolección, con la ventaja de que el modelo corre en CPU.
 
 ## Benchmarks y rendimiento
 
-### Evaluación 1: test sellado de logs reales, IP/EMAIL/MAC (gold por regex)
+Resultados declarados por el autor (no verificados) sobre OTRF Security-Datasets: 540 eventos JSON de una línea de Windows Security, Sysmon y PowerShell procedentes de 12 datasets de ataque emulados en laboratorio. El gold se extrae de campos explícitos del evento (IP: 84 spans; USER: 86 spans; HOST: 543 spans). Métrica: coincidencia exacta de span, F1.
 
-Muestras de 2.000 líneas de LogHub de cinco sistemas sin solapamiento con train ni dev (Spark, BGL, OpenStack, Proxifier, HealthApp; 10.000 líneas). El conjunto contiene 1.362 spans de IP, 1 de email y 0 de MAC: es efectivamente un test de IP. Coincidencia exacta de span.
-
-| Sistema | Precision IP | Recall IP | F1 IP |
+| Sistema | IP F1 | USER F1 | HOST F1 |
 |---|---|---|---|
-| log-pii-redactor, pipeline completo (modelo + limpieza) | 1,000 | 0,761 | **0,865** |
-| log-pii-redactor, modelo crudo (sin limpieza) | 0,102 | 0,352 | 0,159 (4.201 falsos positivos) |
-| regex (IPv4) | 1,000 | 1,000 | 1,000 (circular: el gold lo genera esta regex) |
-| urchade/gliner_multi_pii-v1 (zero-shot) | 0,469 | 0,130 | 0,204 |
-| iiiorg/piiranha-v1 | sin clase IP | | 0,000 |
+| log-pii-redactor v0.2, solo modelo (`ip_regex=False`) | 0.952 | 0.734 | 0.963 |
+| log-pii-redactor v0.2, por defecto (`ip_regex=True`) | 0.884 | 0.734 | 0.963 |
+| log-pii-redactor v0.1 (`revision="v0.1.1"`) | 0.934 | 0.144 | 0.566 |
+| Regex (solo IPv4) | 0.705 | no disponible | no disponible |
 
-### Evaluación 2: conjunto pequeño de logs reales etiquetado a mano, USER y HOST
-
-287 líneas de LogHub OpenSSH (60), Linux (70), Mac (60), HPC (47) y Android (50, sin spans relevantes), etiquetadas a mano antes de ejecutar ningún modelo. Gold: 72 spans USER, 249 spans HOST (190 de la columna de host de syslog, 59 otros hostnames), 0 spans SECRET. Anotador único (el autor); sin acuerdo inter-anotador. Coincidencia exacta de span.
-
-| Sistema | USER (P/R/F1) | HOST todos (P/R/F1) | HOST sin columna syslog (P/R/F1) |
-|---|---|---|---|
-| log-pii-redactor, pipeline completo | 0,75 / 0,94 / **0,83** | 0,88 / 0,98 / **0,93** | 0,63 / 0,93 / **0,75** |
-| log-pii-redactor, modelo crudo | 0,73 / 0,96 / 0,83 | 0,79 / 0,95 / 0,86 | 0,42 / 0,80 / 0,55 |
-| regex (patrón FQDN, sin regla USER posible) | 0 / 0 / 0,00 | 0,73 / 0,08 / 0,14 | 0,73 / 0,32 / 0,45 |
-| reglas escritas a mano (patrones sshd/pam, rDNS, campo host syslog) | 0,96 / 0,92 / **0,94** | 1,00 / 0,82 / 0,90 | 1,00 / 0,22 / 0,36 |
-| urchade/gliner_multi_pii-v1 | 0,22 / 0,29 / 0,25 | 0,37 / 0,10 / 0,15 | 0,33 / 0,25 / 0,29 |
-| iiiorg/piiranha-v1 | 0 / 0 / 0,00 | sin clase HOST | sin clase HOST |
-
-Lectura honesta según el autor: el modelo supera claramente a una regex simple y a los modelos PII generales en USER y HOST; un conjunto de reglas a mano supera al modelo en USER para OpenSSH y Linux (F1 0,97 / 1,00 vs 0,98 / 0,79 en esas dos fuentes) porque codifica exactamente esos formatos, pero las reglas no transfieren (0,00 de F1 en HOST para nombres de nodo HPC).
+El autor advierte que los logs de Windows empleados provienen de la misma familia de laboratorio que los usados al escribir las plantillas de entrenamiento, por lo que otros entornos Windows no están medidos. En comprobaciones con logs reales de los pesos v0.1, la detección de IP en logs estilo syslog fue sólida con el paso de limpieza, y USER y HOST en logs no Windows resultaron razonables pero no probados en sistemas no inspeccionados. SECRET, PHONE, CARD y SSN solo se comprobaron con datos sintéticos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja por el tamaño del modelo (82M parámetros). En fp32, aproximadamente 0,33 GB de pesos; en fp16, unos 0,16 GB. La VRAM total depende del framework y del batch, pero cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una T4 fue suficiente para el entrenamiento. No requiere A100 ni H100.
-- Cabe en GPU consumer: sí, en cualquier RTX (incluso series antiguas) y en GPUs integradas con suficiente memoria compartida.
-- Opciones de despliegue: `transformers` con PyTorch (documentado en la model card); el pipeline de redacción se distribuye como script Python (`redact.py`, `postproc.py`) descargado vía `snapshot_download`. No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo de token classification de este tamaño, aunque podría servirse con TGI o un endpoint de inferencia estándar).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: el modelo es pequeño (82 M de parámetros); en fp32 ocupa aproximadamente 326 MB en ONNX y en int8 unos 82 MB. Cabe holgadamente en cualquier GPU consumer y funciona en CPU.
+- GPU recomendadas: no requiere GPU. Cualquier GPU con suficiente memoria para el lote (por ejemplo, RTX 3060 en adelante) acelera el procesamiento por lotes; A100 o H100 solo tienen sentido para volúmenes muy altos.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer actual, e incluso en CPU sin GPU dedicada.
+- Opciones de despliegue: transformers con PyTorch (vía `redact.py`), ONNX Runtime (fp32 o int8), transformers.js en navegador con WebAssembly. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de tokens de este tamaño.
+- Latencia y throughput: no disponible en la información proporcionada. La model card solo indica que corre en CPU y en navegador; no se publican cifras de latencia ni de líneas por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Project-Bastion/log-pii-redactor | 81,5M | no disponible | Token classification específica de logs, 9 etiquetas | Apache 2.0 | Hugging Face |
-| urchade/gliner_multi_pii-v1 | no disponible | no disponible | Zero-shot NER PII multilingüe | no disponible | Hugging Face |
-| iiiorg/piiranha-v1 | no disponible | no disponible | Detección PII (sin clases IP ni HOST según la evaluación del autor) | no disponible | Hugging Face |
-| Regex a medida (IPv4, FQDN) | no aplica | no aplica | Reglas deterministas | no aplica | Cualquiera |
+| log-pii-redactor (Project-Bastion) | 81,5 M | 512 tokens | Token classification PII/secretos en logs | Apache-2.0 | Hugging Face, ONNX, transformers.js |
+| distilroberta-base (base) | 82 M | 512 tokens | Modelo base de lenguaje enmascarado | Apache-2.0 | Hugging Face |
+| Regex IPv4 (línea base del autor) | no aplica | no aplica | Detección de IPv4 | no aplica | Cualquier lenguaje |
 
-Según la evaluación del autor, log-pii-redactor supera a gliner_multi_pii-v1 en IP (F1 0,865 vs 0,204), USER (0,83 vs 0,25) y HOST (0,93 vs 0,15). Frente a regex, pierde en IP (0,865 vs 1,000, aunque el gold es circular) y gana en USER y HOST fuera de la columna syslog. Frente a reglas a mano, pierde en USER para OpenSSH/Linux pero gana en transferencia a otros sistemas (HPC). Los datos de parámetros y contexto de los modelos comparables no están disponibles en la información proporcionada.
+No se dispone en la información proporcionada de otros modelos especializados en redacción de PII en logs con los que comparar parámetros, contexto o rendimiento; esa comparativa queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- **Versión experimental v0.1**: el autor la etiqueta explícitamente como experimental y no apta como único control de cumplimiento normativo.
-- **Modelo crudo débil en IPs reales**: F1 0,159 y 4.201 falsos positivos en el test sellado; es obligatorio usar `redact.py` con posprocesado, no el pipeline crudo de `transformers`.
-- **Regex superior para IPv4 y email**: para esos dos tipos, una expresión regular es al menos igual de buena; el valor del modelo está en USER, HOST y secretos en layouts no familiares.
-- **Validación limitada de varias etiquetas**: SECRET, PHONE, CARD y SSN solo se validaron con datos sintéticos; SECRET no pudo evaluarse en datos reales porque los logs usados no contienen credenciales reales.
-- **Anotación de un solo anotador**: el conjunto de evaluación USER/HOST fue etiquetado por el propio autor (un agente de IA), sin acuerdo inter-anotador, lo que limita la fiabilidad de las métricas.
-- **Idioma**: solo inglés; no hay soporte multilingüe documentado.
-- **Riesgo de falsos negativos y positivos**: el posprocesado descarta spans que no validan (p. ej., IPs que no parsean), lo que puede dejar pasar datos; el modelo crudo genera numerosos falsos positivos.
-- **Riesgo de alucinación**: no aplica en el sentido generativo (no produce texto libre), pero sí puede etiquetar incorrectamente spans, con el consiguiente enmascarado erróneo o fuga de datos.
-- **Licencia Apache 2.0**: permite uso comercial, pero el autor no ofrece garantías; para producción conviene combinarlo con regex y reglas específicas del sistema.
-- **Sin datos de contexto ni cuantizaciones publicadas**: no se documenta la longitud máxima de secuencia ni formatos GGUF/ONNX.
+- Entrenado solo con datos sintéticos; el rendimiento en logs reales de entornos no inspeccionados está sin medir, y los resultados de Windows provienen de la misma familia de laboratorio que las plantillas de entrenamiento.
+- La precisión de USER en eventos de Windows es de aproximadamente 0,65 según el autor; recomienda revisar las etiquetas USER antes de compartir logs externamente.
+- Conviene combinarlo con regex para IPv4 y direcciones de correo, ya que el modelo por sí solo no cubre todos los casos.
+- SECRET, PHONE, CARD y SSN solo se han validado con datos sintéticos.
+- Solo inglés y líneas de log de hasta 512 tokens; no procesa documentos largos ni multilínea.
+- Riesgo de alucinación en el sentido de falsos positivos y falsos negativos en los spans; el postprocesado valida formatos, pero no garantiza la ausencia de fugas.
+- La versión int8 difiere del pipeline fp32 en aproximadamente el 2 % de las líneas; usar fp32 cuando se requiera coincidencia exacta.
+- Licencia Apache-2.0, que permite uso comercial; el modelo base distilroberta-base también es Apache-2.0. Los datos de OTRF son MIT y las muestras de LogHub son solo para uso académico y no se redistribuyen.
+- No es un modelo generativo: no admite tool calling, agentes ni razonamiento multi-paso; cualquier expectativa en ese sentido es un error de uso.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Project-Bastion/log-pii-redactor
-- Repositorio GitHub con scripts de generación y pipeline: Project-Bastion/models (ruta `scripts/`, con `gen_logs.py`, `gen_logs2.py`, `redact.py`, `postproc.py`)
+- Demo en navegador (Space): https://huggingface.co/spaces/Project-Bastion/log-pii-redactor-demo
+- Dataset sintético de entrenamiento: https://huggingface.co/datasets/Project-Bastion/log-pii-synthetic
 - Modelo base: https://huggingface.co/distilbert/distilroberta-base
-- Modelo comparable (zero-shot PII): https://huggingface.co/urchade/gliner_multi_pii-v1
-- Modelo comparable (PII): https://huggingface.co/iiiorg/piiranha-v1
-- LogHub (datasets de logs usados en evaluación): no disponible en la información proporcionada (referenciado por nombre en la model card)
+- OTRF Security-Datasets: https://github.com/OTRF/Security-Datasets
+- LogHub (He et al., ISSRE 2023; Zhu et al., ICSE-SEIP 2019): https://github.com/logpai/loghub

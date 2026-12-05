@@ -2,101 +2,107 @@
 
 ## Resumen
 
-Kataguru-Sceptic-35B-A3B-Lithuanian-v3.2-W4A16-AWQ es una cuantización INT4 (W4A16, empaquetado `compressed-tensors` con `group_size=32`) del modelo multimodal y de razonamiento Kataguru-Sceptic-35B-A3B-Lithuanian-v3.2, publicado por el usuario kataguru en Hugging Face. Se trata de una arquitectura Mixture-of-Experts de tipo `qwen3_5_moe` con 35.951.822.704 parámetros totales y 3B parámetros activos por token, distribuidos en 40 capas con 256 expertos por capa. El modelo está especializado en lituano (gramática, morfología, literatura y traducción bidireccional EN-LT) y conserva el núcleo de razonamiento científico, código competitivo y tool calling del modelo base Sceptic 35B-A3B v3.1.
+Kataguru-Sceptic-35B-A3B-Lithuanian-v3.2-W4A16-AWQ es una cuantizacion INT4 (W4A16, formato AWQ) del modelo multimodal de mezcla de expertos Kataguru-Sceptic-35B-A3B-Lithuanian-v3.2, desarrollado por Datasein Oy (Finlandia) bajo la direccion de Jari Katajisto. El modelo esta especializado en programacion industrial (PLC/CNC, IEC 61131-3, G-code) y en ingenieria de software de sistemas, con soporte nativo de lituano, fines y ingles, y conserva el codificador de vision de 27 capas del modelo base.
 
-La relevancia de esta variante concreta es de despliegue: reduce el peso de los pesos BF16 originales (~67,5 GB) a unos 25,3 GB, lo que permite servir el modelo en vLLM sobre una única GPU de 32 GB o en configuraciones tensor-parallel de 2x RTX 5090. El modelo acepta entrada image-text-to-text (pipeline `image-text-to-text`), incorpora un encoder de visión de 27 capas y conserva la ventana de contexto de 262.144 tokens del modelo base.
+La arquitectura es un transformer MoE de tipo qwen3_5_moe con 40 capas y 256 expertos por capa (254 expertos congelados del nucleo Sceptic mas 2 expertos nativos de lituano), de los cuales se activan los 8 mejores por token. El modelo totaliza 35.951.822.704 parametros con aproximadamente 3.000 millones activos por token, lo que permite inferencia eficiente en una unica GPU de 24 GB gracias a la cuantizacion INT4 de pesos con activaciones en FP16.
 
-La ficha se basa exclusivamente en los datos publicados en la model card y en los metadatos de Hugging Face. Varios detalles técnicos (composición exacta del dataset de entrenamiento, proceso de RLHF/DPO, resultados desglosados de benchmarks por idioma) no están disponibles en la información proporcionada y se indican como tales.
+Su relevancia radica en tres factores: es una de las pocas propuestas orientadas a automatizacion industrial con evaluacion declarada en PLC/CNC (96,67 %), combina capacidades multimodales (lectura de esquemas electricos y diagramas P&ID) con un motor agentico de tool calling, y se distribuye con licencia Apache 2.0, lo que facilita su adopcion comercial. El repositorio ocupa 47,1 GB e incluye pesos en safetensors compatibles con transformers y vLLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) tipo `qwen3_5_moe`; 40 capas; 256 expertos por capa; encoder de visión de 27 capas; cabeza especulativa MTP en la capa 40 |
-| Parametros totales | 35.951.822.704 (35,95 B) |
-| Parametros activos | 3B por token |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | W4A16-AWQ (INT4 pesos, activaciones FP16), `compressed-tensors` pack-quantized, `group_size=32`, observador MSE; también existe NVFP4 (~24,3 GB) y GGUF APEX-Trio (Small, Medium, Good + mmproj) en el suite oficial |
-| Idiomas soportados | Inglés (en), lituano (lt), finés (fi) |
+| Arquitectura | Transformer MoE (qwen3_5_moe), 40 capas, 256 expertos por capa, top-8 activos |
+| Parametros totales | 35.951.822.704 (aprox. 35,95 B) |
+| Parametros activos | Aprox. 3 B por token (A3B) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | W4A16 AWQ INT4 (Marlin, compressed-tensors); el suite incluye BF16, NVFP4 y GGUF |
+| Idiomas soportados | Ingles (en), lituano (lt), fines (fi) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (cuantización AWQ W4A16); repo de 26,2 GB; librería `transformers` |
+| Formato de pesos | Safetensors (compressed-tensors, AWQ W4A16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer MoE con 40 capas y 256 expertos por capa. La arquitectura `v3.2` amplía el modelo base `Kataguru-Sceptic-35B-A3B-v3.1` añadiendo dos expertos especializados sobre los 254 expertos originales, que permanecen congelados: el experto #254 cubre gramática y morfología lituanas (siete casos gramaticales, flexión verbal y nominal compleja, terminología técnica, PLC/CNC, medicina clínica y patentes) y el experto #255 cubre literatura, no ficción y traducción bidireccional EN-LT. El entrenamiento de estos dos expertos se realizó sobre un banco de 5.075 muestras verificadas manualmente y una calibración contrastiva del router (`--moe-mode new_experts_only --recalibrate-router`, `r=32, alpha=64`).
+El modelo es una mezcla de expertos construida sobre el foundation Kataguru Sceptic 35B-A3B v3.1. La capa MoE contiene 256 expertos: los expertos #0 a #253 son el nucleo congelado heredado del modelo base y los expertos #254 y #255 son expertos nativos de lituano anadidos en la version v3.2. En cada paso de token se activan los 8 expertos de mayor puntuacion, de modo que los expertos lituanos coactivan junto con el nucleo en cada inferencia. Esta estrategia de expansion de expertos permite incorporar un idioma nuevo sin degradar las capacidades originales del modelo base.
 
-El modelo conserva intactos los 254 expertos del núcleo original (razonamiento científico, código, tool calling, PLC/CNC industrial), el encoder multimodal de visión de 27 capas (333 tensores) y la cabeza especulativa MTP (785 tensores) para decodificación especulativa. La cuantización W4A16-AWQ se calibró específicamente para lituano mediante `calib_nvfp4_awq_256_lt.jsonl` e `imatrix_calibration_lt.txt`. No se dispone de información sobre el número total de tokens de entrenamiento del modelo base ni sobre el uso de RLHF o DPO en el proceso.
+El modelo base declara un rendimiento medio de 70,26 % en un conjunto de 15 benchmarks, con 70,20 % en GPQA Diamond, 39,43 % en LiveCodeBench v6 y 83,67 % en BFCL V4 AST. La model card no detalla el volumen de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. La cuantizacion W4A16 aplica pesos INT4 con activaciones FP16 y kernels Marlin para acelerar la inferencia en vLLM. El modelo integra un codificador de vision ViT de 27 capas que aporta la capacidad image-text-to-text.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de nivel posgrado en STEM (física, química, biología molecular) heredado del núcleo congelado.
-- Programación competitiva y algorítmica (LiveCodeBench v6 Pass@1 39,43 %).
-- Tool calling / function calling nativo con AST `<tool_call>` y detección de irrelevancia (BFCL V4 83,67 %).
-- Capacidades multimodales de visión: entrada image-text-to-text con encoder de 27 capas.
-- Traducción bidireccional de página completa EN-LT mediante el modo `/translate`, con preservación de párrafos y cero charla.
-- Modo de razonamiento configurable mediante etiquetas `{REASON:spoon}`, `{REASON:einstein}`, `{REASON:007}`, `{REASON:deep}`, `{REASON:low}` y `{REASON:off}`.
-- Plantilla de chat nativa en lituano (`chat_template.jinja`) con cabeceras de razonamiento localizadas y modo `/lt`.
-- Capacidades multilingües en inglés, lituano y finés.
-- Capacidades industriales específicas: PLC/CNC, terminología clínica y legal/patentes.
-- Decodificación especulativa mediante cabeza MTP en la capa 40.
+- Generacion de texto, razonamiento cientifico y matematico (GPQA Diamond 70,20 %).
+- Programacion industrial: IEC 61131-3 Structured Text para Beckhoff TwinCAT 3 y Siemens TIA Portal SCL/S7-1500, con bloques de funcion, bloques de datos de instancia, control PID y diagnostico PROFINET.
+- Generacion y auditoria de G-code para Fanuc, Siemens Sinumerik 840D y Heidenhain, incluyendo compensacion de radio de herramienta, offsets de trabajo y ciclos fijos.
+- Diagnostico de protocolos industriales: OPC UA (IEC 62541), Modbus TCP/RTU, EtherCAT, PROFINET y CANopen.
+- Conocimiento de normas de seguridad funcional: ISO 13849-1 (PLa-PLe), IEC 62061 e IEC 61508 (SIL 1-3), Safe Torque Off.
+- Programacion de sistemas en C++20, Rust, C embebido, Python 3.12, C#/.NET, SQL y Bash.
+- Tool calling y function calling con cadenas de herramientas en formato AST (BFCL V4 AST 83,67 %).
+- Razonamiento agentico multi-paso y soporte para RAG.
+- Vision multimodal: lectura de diagramas P&ID, esquemas electricos, pantallas de error de HMI y graficos de ingenieria.
+- Traduccion y generacion multilingue en ingles, lituano y fines.
+- Modo de multiples roles conmutables por peticion sin reinicio del servidor.
 
 ## Casos de uso
 
-- Traducción profesional EN-LT de documentación técnica y literaria: el modo `/translate` permite traducir páginas completas preservando párrafos y sin conversación adicional, adecuado para editoriales, despachos de patentes y administraciones públicas lituanas.
-- Atención al cliente en lituano: el experto #254 cubre morfología y casos gramaticales, lo que permite conversaciones multi-turno con 262.144 tokens de contexto para historiales largos de cliente.
-- Generación de código en producción: el soporte nativo de tool calling con AST `<tool_call>` y la puntuación BFCL V4 de 83,67 % permiten integrarlo en pipelines de CI/CD y agentes de automatización.
-- Análisis de documentos escaneados: la entrada image-text-to-text con encoder de visión de 27 capas permite extraer y razonar sobre facturas, formularios o planos técnicos.
-- Automatización industrial: las capacidades PLC/CNC y de terminología de ingeniería permiten asistir en la generación y revisión de lógica de control y documentación técnica.
-- Investigación científica asistida: GPQA Diamond de 70,20 % habilita su uso como asistente de razonamiento en física, química y biología molecular para investigadores lituanohablantes.
-- Despliegue soberano en infraestructura propia: la cuantización W4A16-AWQ de 25,3 GB permite servir el modelo en una GPU de 32 GB, útil para organizaciones que exigen residencia de datos en Lituania o la UE.
-- Revisión y corrección morfológica de textos lituanos: con `temperature=0.2–0.3` y `presence_penalty=0.3` el modelo mantiene precisión morfológica para tareas de proofreading.
+- Desarrollo de logica de control PLC: generacion de maquinas de estado deterministas en Structured Text para TwinCAT 3 con bloques CASE y funciones de movimiento (MC_MoveAbsolute, MC_Power, MC_GearIn), apropiado por su evaluacion declarada del 96,67 % en PLC/CNC.
+- Migracion y auditoria de codigo Siemens: conversion de bloques de funciones y bloques de datos entre proyectos SCL y revision de la logica PID_Compact en TIA Portal.
+- Generacion de G-code para mecanizado multi-eje: produccion de programas para torno y fresadora con compensacion G41/G42, offsets G54-G59 y ciclos fijos, con verificacion de carga de husillo y avance.
+- Diagnostico de redes industriales: analisis de trazas de OPC UA, Modbus TCP/RTU y PROFINET para localizar fallos de comunicacion en lineas de produccion.
+- Asistencia en seguridad funcional: revision de interlocks de parada de emergencia de doble canal y calculo de niveles PLa-PLe segun ISO 13849-1.
+- Lectura de esquemas y diagramas de ingenieria: interpretacion de diagramas P&ID y esquemas de cableado mediante el codificador de vision para responder consultas tecnicas sobre instalaciones.
+- Agente de soporte tecnico en lituano: atencion a operarios lituanos con contexto de automatizacion industrial, traduciendo documentacion tecnica entre lituano, fines e ingles.
+- Desarrollo de software de sistemas embebidos: generacion de codigo Rust o C para RTOS con enfasis en concurrencia y seguridad de memoria.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| Media de 15 benchmarks del núcleo | 70,26 % | Heredado intacto vía expertos congelados #0..#253 |
-| GPQA Diamond | 70,20 % (139/198) | STEM de nivel doctorado |
-| LiveCodeBench v6 (Pass@1) | 39,43 % | Easy: 90,70 % |
-| BFCL V4 Single-Turn AST | 83,67 % | Non-Live: 88,44 %; detección de irrelevancia: 80,26 % |
-| Auditoría lituana en vivo (10/10) | 10/10 PASS (100 %) | MMLU-LT, ARC-LT, GSM8K-LT, TruthfulQA-LT y traducción literaria/técnica EN-LT |
+Los datos proceden de la model card y corresponden al modelo base (v3.1) y a la variante v3.2, no a una evaluacion independiente de esta cuantizacion.
 
-No se han publicado en la información disponible resultados desglosados por benchmark individual más allá de los indicados, ni comparaciones numéricas directas con modelos de la competencia.
+| Benchmark | Resultado |
+|---|---|
+| Media de 15 benchmarks | 70,26 % |
+| GPQA Diamond | 70,20 % |
+| LiveCodeBench v6 | 39,43 % |
+| LiveCodeBench v6 (Easy) | 90,70 % |
+| BFCL V4 AST | 83,67 % |
+| Industrial PLC/CNC | 96,67 % |
+
+No se han publicado resultados de benchmarks especificos para la version cuantizada W4A16-AWQ en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~25,3 GB para la variante W4A16-AWQ; ~24,3 GB para NVFP4; ~67,5 GB para BF16 completo; ~13,6 GiB para GGUF APEX-Medium.
-- GPU recomendadas: 2x RTX 5090 de 32 GB en tensor-parallel (TP=2) o una única GPU de 32 GB para W4A16-AWQ y NVFP4; 2x GPU de 48–80 GB para BF16 (según la model card, ~72 GB de VRAM).
-- Cabe en GPU de consumo: sí, en RTX 5090 de 32 GB (W4A16-AWQ o NVFP4) y en GPU de 16 GB con GGUF APEX-Medium.
-- Opciones de despliegue: vLLM (variante W4A16-AWQ, etiqueta `endpoints_compatible`), llama.cpp / Ollama mediante los GGUF APEX-Trio, y `transformers` con `compressed-tensors`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: aproximadamente 19,3-19,5 GiB en W4A16 AWQ, disenado para una unica GPU de 24 GB.
+- GPU recomendadas: RTX 4090 (24 GB), RTX A6000 (48 GB), L40S (48 GB), A100 (40/80 GB), H100 (80 GB).
+- Cabe en GPU de consumo: si, en RTX 4090 y modelos con 24 GB o mas; la variante GGUF APEX esta pensada para GPU de 16 GB.
+- Opciones de despliegue: vLLM (soporte nativo W4A16 con kernels Marlin), llama.cpp/Ollama mediante la variante GGUF, y transformers con compressed-tensors.
+- Throughput y latencia: no disponible en la informacion proporcionada; al activar solo unos 3 B de parametros por token, se espera una latencia inferior a la de un modelo denso de 35 B, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
 |---|---|---|---|---|
-| Kataguru-Sceptic-35B-A3B-Lithuanian-v3.2-W4A16-AWQ | 35,95 B totales / 3B activos | 262.144 | Apache 2.0 | Hugging Face (este repo) |
-| Kataguru-Sceptic-35B-A3B-Lithuanian-v3.2 (BF16) | 35,95 B totales / 3B activos | 262.144 | Apache 2.0 | Hugging Face |
-| Kataguru-Sceptic-35B-A3B-Lithuanian-v3.2-NVFP4 | 35,95 B totales / 3B activos | 262.144 | Apache 2.0 | Hugging Face |
-| Kataguru-Sceptic-35B-A3B-v3.1 (base) | 35,95 B totales / 3B activos | 262.144 | Apache 2.0 | Hugging Face |
+| Kataguru-Sceptic-35B-A3B-Lithuanian-v3.2-W4A16-AWQ | 35,95 B totales / ~3 B activos | No disponible | Apache 2.0 | Industrial (PLC/CNC) y sistemas, multimodal, lituano/fines/ingles |
+| Qwen3-MoE (familia base) | Variable (p. ej. 30B-A3B) | No disponible | Apache 2.0 | Proposito general, multilingue |
+| Mixtral 8x7B | 46,7 B totales / ~12,9 B activos | 32K | Apache 2.0 | Proposito general |
+| DeepSeek-Coder-V2-Lite | 15,7 B totales / ~2,4 B activos | 128K | DeepSeek License | Codigo general |
 
-No se dispone en la información proporcionada de comparaciones con modelos de otros desarrolladores (por ejemplo, Qwen, Llama o Mistral) en la misma categoría de tamaño o tarea.
+La comparativa con modelos de la misma categoria industrial no esta disponible, ya que no se conocen alternativas publicas con evaluacion PLC/CNC equivalente.
 
 ## Limitaciones y advertencias
 
-- Ficción creativa a alta temperatura: la model card advierte que para precisión morfológica y de corrección en lituano conviene usar `temperature=0.2–0.3` con `presence_penalty=0.3`; a temperaturas altas la calidad morfológica puede degradarse.
-- Riesgo de alucinación: no se documenta en la información disponible; como en todo modelo generativo, debe validarse en dominios críticos (legal, médico, industrial).
-- Cobertura idiomática limitada a inglés, lituano y finés; no se garantiza rendimiento en otros idiomas.
-- La cuantización INT4 W4A16 introduce una pérdida de precisión respecto a BF16 no cuantificada en la información disponible; para tareas de máxima precisión se recomienda la variante BF16.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe conservarse el aviso de licencia y atribución correspondiente.
-- El modelo base es una variante especializada de un modelo de autor único (kataguru) con 0 descargas y 0 likes en el momento de la consulta; la validación comunitaria es inexistente.
-- El repo tiene 26,2 GB, por encima del tamaño nominal de los pesos (~25,3 GB), lo que debe tenerse en cuenta al planificar el almacenamiento y la descarga.
-- No se documentan sesgos conocidos en la información proporcionada.
+- Los benchmarks declarados proceden del autor y no han sido verificados de forma independiente; deben tomarse como orientativos.
+- No se especifica la longitud de contexto, lo que impide planificar tareas de contexto largo con garantias.
+- El soporte idiomatico se limita a ingles, lituano y fines; el rendimiento en castellano no esta evaluado y probablemente sea inferior.
+- Riesgo de alucinacion en codigo de seguridad funcional: cualquier salida relativa a ISO 13849-1 o IEC 61508 debe ser revisada por un ingeniero certificado antes de su uso en produccion.
+- La cuantizacion INT4 puede degradar ligeramente la precision respecto al modelo BF16, especialmente en tareas de razonamiento y generacion de codigo complejo.
+- El modelo se declara "uncensored"; conviene aplicar filtros y politicas de uso en despliegues publicos.
+- Aunque la licencia es Apache 2.0, el uso en entornos industriales criticos exige validacion propia y no esta cubierto por el autor.
+- El numero de descargas (165) y de likes (0) es bajo, por lo que la comunidad de validacion es reducida.
 
 ## Enlaces
 
-- Hugging Face (este repo): https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Lithuanian-v3.2-W4A16-AWQ
-- Pesos maestros BF16: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Lithuanian-v3.2
-- Variante NVFP4: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Lithuanian-v3.2-NVFP4
-- Variante GGUF APEX-Trio: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Lithuanian-v3.2-GGUF
+- Repositorio Hugging Face: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Lithuanian-v3.2-W4A16-AWQ
 - Modelo base: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-v3.1
+- Pesos BF16 maestros: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Lithuanian-v3.2
+- Variante NVFP4: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Lithuanian-v3.2-NVFP4
+- Variante GGUF: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Lithuanian-v3.2-GGUF
+- Ejemplos de uso: https://huggingface.co/spaces/kataguru/Kataguru-Sceptic-35B-Usage-Examples
+- Guia Sovereign AI: https://huggingface.co/spaces/kataguru/Kataguru-Sovereign-AI-Guide

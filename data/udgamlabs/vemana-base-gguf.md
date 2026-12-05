@@ -2,105 +2,111 @@
 
 ## Resumen
 
-Vemana-Base-GGUF es la version cuantizada en formato GGUF de Vemana-Base, un modelo de lenguaje de 278 millones de parametros (278.214.226 exactos) entrenado desde cero por Udgam Labs, un laboratorio de investigacion independiente. El modelo esta especializado exclusivamente en telugu (codigo ISO `te`) y se distribuye como modelo base, es decir, no sigue instrucciones: su funcion es continuar texto en telugu a partir de un prompt.
+Vemana-Base-GGUF es la version cuantizada en formato GGUF de Vemana-Base, un modelo de lenguaje de 278 millones de parametros entrenado desde cero por Udgam Labs, un laboratorio de investigacion independiente. El modelo esta especializado exclusivamente en telugu (codigo ISO `te`) y se distribuye como modelo base: su funcion es continuar texto en telugu, no seguir instrucciones ni mantener conversaciones.
 
-La relevancia de esta publicacion esta en dos frentes. Por un lado, es un modelo de lenguaje de un idioma de bajos recursos entrenado desde cero, no un fine-tuning de un modelo multilingue existente, lo que lo hace interesante para investigacion sobre modelado de lenguas dravidicas. Por otro, la version GGUF esta disenada para ejecutarse en llama.cpp y en el navegador mediante wllama (llama.cpp compilado a WebAssembly), con ficheros de 297 MB (Q8_0) y 558 MB (F16), lo que permite inferencia completamente local en hardware modesto.
+La relevancia de esta publicacion esta en su enfoque de validacion: el autor documenta la conversion desde los pesos originales en transformers y verifica la equivalencia numerica con la perplejidad sobre 4.080 tokens (15,764 en el original, 15,764 en F16 y 15,765 en Q8_0) y con continuaciones greedy identicas en tres de cuatro prompts. Ademas, el modelo es lo bastante pequeno para ejecutarse en el navegador mediante llama.cpp compilado a WebAssembly con wllama, sin salir del dispositivo.
 
-El modelo usa una arquitectura transformer con atencion completa en todas las capas y una longitud de contexto de entrenamiento de 1.024 tokens. La model card reporta verificaciones de equivalencia entre la version original en transformers (float32) y las conversiones GGUF, con perplexity identica hasta el tercer decimal entre original, F16 y Q8_0.
+La arquitectura es un transformer con atencion completa en todas las capas, contexto de 1.024 tokens y licencia Apache-2.0. No es un modelo de proposito general: es una pieza de infraestructura linguistica para telugu, con limitaciones explicitas documentadas por el propio autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (atencion completa en todas las capas; la conversion GGUF marca la capa 0 como sliding-window de 4.096 tokens por requisito del codigo Gemma 4 de llama.cpp, sin cambio computacional) |
+| Arquitectura | Transformer decoder-only, atencion completa en todas las capas |
 | Parametros totales | 278.214.226 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1.024 tokens (longitud de entrenamiento) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1.024 tokens |
 | Tipos de cuantizacion | Q8_0 y F16 |
 | Idiomas soportados | Telugu (`te`) |
-| Licencia | Apache-2.0 (Copyright 2026 Udgam Labs LLP) |
-| Formato de pesos | GGUF (ficheros `Vemana-Base-Q8_0.gguf` de 297 MB y `Vemana-Base-F16.gguf` de 558 MB); pesos originales en safetensors en el repo base |
-| Tokenizer | SentencePiece (modelo de Vemana, conservado en la conversion) |
-| Tamano del repo | 0,9 GB |
-| Descargas | 793 |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (Q8_0 de 297 MB, F16 de 558 MB) |
 
 ## Arquitectura y entrenamiento
 
-Vemana-Base es un transformer decoder-only entrenado desde cero sobre texto en telugu. La model card de la version GGUF no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; esa informacion se remite a la model card del modelo base (`udgamlabs/Vemana-Base`). Lo que si se explicita es que todas las capas usan atencion completa, sin capas de sliding-window, y que la longitud de contexto de entrenamiento es de 1.024 tokens, limite que el autor recomienda respetar tanto en el prompt como en la generacion.
+Vemana-Base es un transformer decoder-only entrenado desde cero, con atencion completa (no sliding window) en todas sus capas. El modelo GGUF conserva los pesos originales sin modificaciones: la unica alteracion es de metadatos, ya que el codigo de Gemma 4 en llama.cpp exige al menos una capa con sliding window, por lo que la capa 0 se marca como sliding con ventana de 4.096 tokens (la totalidad del contexto del archivo) y los mismos ajustes de rotary y cabezas que el resto de capas, de modo que el computo no cambia. El tokenizador se almacena como el modelo SentencePiece original de Vemana, que llama.cpp segmenta de forma identica.
 
-La conversion a GGUF se realizo con `convert_hf_to_gguf.py` de llama.cpp en dos precisiones (Q8_0 y F16) y se valido contra el modelo original en transformers con precision float32. Las comprobaciones reportadas el 27 de octubre de 2026 son: tokenizacion identica en 40 de 40 paginas de Wikipedia en telugu; perplexity sobre los mismos 4.080 tokens de 15,764 en el original, 15,764 en F16 y 15,765 en Q8_0; continuaciones greedy de 40 tokens identicas en las cuatro prompts probadas para F16 y en tres de cuatro para Q8_0 (la cuarta diverge tras unas palabras por redondeo de 8 bits). En navegador con wllama 3.6.1, los recuentos de tokens del prompt y dos continuaciones greedy resultaron identicos. Ollama y LM Studio no fueron probados por el autor.
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; esos datos remiten a la model card de Vemana-Base. La validacion de la conversion incluye tokenizacion identica en 40 de 40 paginas de Wikipedia en telugu, perplejidad practicamente identica entre original, F16 y Q8_0, y continuaciones greedy identicas en F16 para los cuatro prompts de prueba y en Q8_0 para tres de cuatro.
 
 ## Capacidades
 
-- Generacion y continuacion de texto en telugu: es un modelo base, por lo que completa texto a partir de un prefijo en lugar de responder a instrucciones.
-- Modelado de lenguaje puro: util para calcular perplexity, puntuar texto y generar continuaciones coherentes dentro del dominio telugu.
-- Inferencia local en CPU y en navegador: los ficheros GGUF funcionan con llama.cpp y con wllama (WebAssembly), sin salida de datos del dispositivo.
-- Ejecucion en hardware de consumo: el fichero Q8_0 de 297 MB cabe en memoria de cualquier portatil actual.
-- No dispone de tool calling, function calling, modo thinking, vision, audio ni capacidades de agente.
-- No soporta instrucciones ni conversacion multi-turno en formato chat, al no haber sido alineado.
-- Capacidad multilingue: no disponible; el modelo esta entrenado unicamente para telugu.
+- Generacion y continuacion de texto en telugu.
+- Prediccion de siguiente token sobre prompts en escritura telugu.
+- Ejecucion local en CPU mediante llama.cpp y en navegador mediante WebAssembly con wllama.
+- Inferencia completamente offline sin salida de datos del dispositivo en el caso del navegador.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni uso como agente.
+- No soporta modo thinking, vision ni audio.
+- No sigue instrucciones (es un modelo base sin ajuste por instrucciones).
+- No dispone de ajuste de seguridad.
 
 ## Casos de uso
 
-- Completado de texto en telugu en entornos sin conectividad: el fichero Q8_0 de 297 MB se ejecuta con llama.cpp en un portatil o en el navegador via wllama, de modo que se puede ofrecer autocompletado de texto telugu sin enviar datos a un servidor.
-- Evaluacion de modelos telugu como referencia: con perplexity verificada de 15,764 sobre 4.080 tokens, sirve como linea base para comparar otros modelos o tokenizadores sobre el mismo corpus.
-- Investigacion sobre modelado de lenguas dravidicas de bajos recursos: al estar entrenado desde cero y no derivar de un modelo multilingue, permite estudiar el comportamiento de un transformer pequeno en un unico idioma sin interferencias de otros.
-- Generacion de texto sintetico en telugu para aumento de datos: se pueden producir continuaciones controladas por temperatura y top-p (por ejemplo `--temp 0.8 --top-p 0.95`) para ampliar corpus de entrenamiento o de prueba.
-- Demostraciones educativas de inferencia en navegador: la integracion con wllama permite montar una pagina web que cargue el GGUF y muestre generacion en telugu en tiempo real, util para talleres y docencia sobre LLM.
-- Pruebas de pipeline de cuantizacion: el par F16/Q8_0 con verificacion de equivalencia documentada sirve como caso de estudio para validar conversiones de safetensors a GGUF en otros modelos.
-- Prototipado de correctores o predictores de siguiente palabra en telugu: dentro del limite de 1.024 tokens, el modelo puede puntuar y proponer continuaciones en editores de texto.
+- Continuacion de texto telugu en edicion y redaccion asistida: dado un parrafo inicial en telugu, el modelo genera continuaciones coherentes a nivel de frase, util para borradores o para sugerir texto en herramientas de escritura.
+- Prototipado de investigacion linguistica: al ser un modelo entrenado desde cero y pequeno, sirve para estudiar el comportamiento de modelos en telugu con recursos minimos y para comparar curvas de perplejidad frente a modelos multilingues.
+- Demostraciones en navegador sin backend: con wllama y el archivo Q8_0 se puede publicar una pagina estatica que genere texto telugu en el cliente, util para demos educativas y para escenarios con requisitos de privacidad.
+- Generacion de datos sinteticos en telugu para aumento de corpus: el modelo puede producir variaciones de texto que, tras filtrado humano, alimenten tareas de clasificacion o etiquetado en telugu.
+- Evaluacion de pipelines de cuantizacion: el par Q8_0/F16 con perplejidades documentadas sirve como caso de referencia reproducible para validar herramientas de conversion y motores de inferencia.
+- Educacion sobre modelos de lenguaje: su tamano (297 MB en Q8_0) y su contexto corto permiten ejecutarlo en portatiles modestos y explicar el funcionamiento interno de un transformer sin infraestructura de GPU.
+- Inferencia en dispositivos con recursos limitados: integracion en aplicaciones de escritorio o moviles mediante llama.cpp para tareas de continuacion de texto telugu sin conexion.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K ni equivalentes) para este modelo. Los unicos datos cuantitativos reportados son las verificaciones de equivalencia entre formatos:
-
 | Metrica | Original (float32) | F16 | Q8_0 |
 |---|---|---|---|
-| Perplexity (4.080 tokens) | 15,764 | 15,764 | 15,765 |
-| Tokenizacion (40 paginas Wikipedia telugu) | referencia | identica | identica |
-| Continuaciones greedy (4 prompts, 40 tokens) | referencia | identicas en 4/4 | identicas en 3/4 |
+| Perplejidad (4.080 tokens) | 15,764 | 15,764 | 15,765 |
+| Continuaciones greedy identicas (4 prompts, 40 tokens) | referencia | 4 de 4 | 3 de 4 |
 
-Rendimiento de inferencia reportado: aproximadamente 100 tokens por segundo en un Mac mini con Chromium ejecutando wllama. No se han publicado resultados de benchmarks en la informacion disponible.
+| Comparativa cualitativa | Vemana-Base (278M) | Sarvam-1 (2,5B) |
+|---|---|---|
+| Paginas sep-oct (metrica del autor) | 0,361 | 0,356 |
+| Paginas jul-ago (metrica del autor) | 0,385 | 0,365 |
+
+| Prueba | Vemana-Base | Qwen3.5-0.8B |
+|---|---|---|
+| Belebele (formas de letra) | en el nivel del azar | 35,6% |
+| MILU | en el nivel del azar | 31,1% |
+
+No se han publicado resultados completos de MMLU, HumanEval o GSM8K en la informacion disponible. El autor indica que las pruebas de conocimiento y razonamiento estan en el nivel del azar, como en la mayoria de modelos abiertos por debajo de 1B que probaron.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: Q8_0 ocupa 297 MB de fichero y F16 558 MB; la memoria necesaria en ejecucion es del orden de esas cifras mas el contexto (1.024 tokens), por lo que cabe holgadamente en cualquier GPU o CPU moderna.
-- GPU recomendadas: no se requieren GPU dedicadas; el modelo esta pensado para CPU y para navegador. Cualquier GPU consumer (por ejemplo, una RTX 4090) puede ejecutarlo, pero esta sobredimensionada para 278M de parametros.
-- GPU de consumo: si, cabe en cualquier GPU consumer y en la mayoria de iGPU y telefonos modernos.
-- Opciones de despliegue: llama.cpp (`llama-completion`), wllama (WebAssembly en navegador). Ollama y LM Studio no fueron probados por el autor.
-- Latencia y throughput: aproximadamente 100 tokens por segundo en un Mac mini con Chromium y wllama.
-- Comando de referencia: `llama-completion -hf udgamlabs/Vemana-Base-GGUF:Q8_0 -p "వర్షాకాలంలో" -n 80 --temp 0.8 --top-p 0.95 -c 1024`.
+- VRAM estimada: inferior a 1 GB en Q8_0 (297 MB de pesos) y aproximadamente 0,6 GB en F16 (558 MB), mas overhead de contexto (1.024 tokens).
+- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM; tambien funciona en CPU sin GPU.
+- Cabe en cualquier GPU consumer moderna (GTX 1050, RTX 3050, RTX 4090) y en Mac con Apple Silicon.
+- Despliegue: llama.cpp (`llama-completion`), wllama (WebAssembly en navegador). Ollama y LM Studio no fueron probados por el autor.
+- Rendimiento medido: aproximadamente 100 tokens por segundo en un Mac mini con Chromium mediante wllama.
+- No se dispone de datos de throughput en GPU ni de latencia en otros entornos.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks que permitan una comparacion cuantitativa con alternativas. A continuacion se comparan caracteristicas estructurales con modelos pequenos de referencia, indicando cuando un dato no esta disponible.
-
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Vemana-Base-GGUF | 278M | 1.024 | Telugu | Apache-2.0 | GGUF |
-| Modelos telugu de tipo IndicBERT/IndicBERT v2 (familia IndicNLPSuite) | no disponible en la informacion proporcionada | no disponible | Multiples idiomas indios | no disponible | safetensors |
-| Modelos multilingues pequenos tipo Gemma 2 2B o Qwen2.5 0.5B | 2.000M / 500M aprox. | 8.192 / 32.768 aprox. | Multilingue | licencias propias | safetensors, GGUF |
+| Vemana-Base-GGUF | 278M | 1.024 | Telugu | Apache-2.0 | Hugging Face, GGUF |
+| Sarvam-1 | 2,5B | no disponible | Indico (incluye telugu) | no disponible | no disponible en la informacion |
+| Qwen3.5-0.8B | 0,8B | no disponible | Multilingue | no disponible | no disponible en la informacion |
 
-La comparacion directa con esos modelos no es posible con los datos disponibles: Vemana esta entrenado desde cero y solo en telugu, con contexto de 1.024 tokens, mientras que los modelos multilingues citados cubren decenas de idiomas con contextos mucho mayores. La ventaja de Vemana es su tamano minimo (297 MB en Q8_0) y su ejecucion en navegador; su desventaja es la ausencia de capacidades de instruccion y de contexto largo.
+El autor situa a Sarvam-1 (unas 9 veces mas grande) al mismo nivel que Vemana en las paginas de septiembre-octubre y por delante en las de julio-agosto. Qwen3.5-0.8B supera a Vemana en Belebele y MILU, lo que confirma que el conocimiento y el razonamiento requieren mas parametros o mas datos.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base: no sigue instrucciones, no mantiene conversaciones de chat y no responde preguntas en el sentido habitual. Cualquier uso conversacional requiere un fine-tuning previo.
-- Contexto limitado a 1.024 tokens: el autor recomienda explicitamente mantener prompt y salida dentro de ese limite, ya que es la longitud con la que fue entrenado.
-- Un solo idioma: solo telugu. No hay capacidades multilingues ni traduccion.
-- Riesgo de alucinacion y de generar texto plausible pero incorrecto, inherente a un modelo base pequeno de 278M de parametros.
-- Sesgos: no se documentan analisis de sesgo en la model card; al entrenarse sobre corpus telugu, puede reproducir sesgos presentes en esos datos.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el aviso de copyright indica que los creditos de datos de entrenamiento estan en el fichero `NOTICE` del repositorio, que conviene revisar antes de un despliegue comercial.
-- La conversion GGUF introduce un cambio de metadatos (capa 0 marcada como sliding-window de 4.096 tokens) para satisfacer el codigo de llama.cpp; el autor afirma que el calculo no cambia, pero es una modificacion que conviene tener en cuenta al auditar la equivalencia.
-- Ollama y LM Studio no fueron probados por el autor, por lo que su funcionamiento en esas herramientas no esta verificado.
-- No hay datos publicados de benchmarks estandar, lo que impide comparar su calidad con otros modelos de forma objetiva.
+- Modelo base sin ajuste por instrucciones: no responde preguntas ni sigue peticiones; solo continua texto.
+- Sin ajuste de seguridad: no hay filtros ni alineamiento de comportamiento.
+- Contexto muy corto: 1.024 tokens, tanto en entrenamiento como en inferencia; prompts y salidas deben mantenerse dentro de ese limite.
+- Alucinacion documentada: al continuar "తెలుగు భాష" afirmo que el Dia del Idioma Telugu se celebra el 21 de septiembre, cuando es el 29 de agosto.
+- Degradacion en generacion larga: un prompt de cuento ("ఒక రోజు ఒక రైతు") deriva en la repeticion de la misma frase sobre un granjero y una vaca con variaciones minimas.
+- Conocimiento y razonamiento en el nivel del azar en las pruebas realizadas por el autor.
+- Q8_0 no es identico al original: en uno de cuatro prompts greedy la continuacion difiere tras unas palabras por redondeo de 8 bits.
+- Un solo idioma: no hay capacidades multilingues.
+- La modificacion de metadatos de la capa 0 (marcada como sliding window de 4.096 tokens) es un requisito de llama.cpp para el codigo de Gemma 4; el computo no cambia, pero conviene verificarlo si se usa otro motor.
+- Ollama y LM Studio no fueron probados; el soporte en esos entornos no esta garantizado.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo no ofrece garantias de calidad para produccion en tareas de conocimiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face (GGUF): https://huggingface.co/udgamlabs/Vemana-Base-GGUF
-- Modelo base en Hugging Face: https://huggingface.co/udgamlabs/Vemana-Base
+- Modelo GGUF en Hugging Face: https://huggingface.co/udgamlabs/Vemana-Base-GGUF
+- Modelo base: https://huggingface.co/udgamlabs/Vemana-Base
 - Pagina del modelo en Udgam Labs: https://udgamlabs.com/models/vemana
 - Notas de investigacion: https://udgamlabs.com/research/vemana
-- Repositorio con los scripts: https://github.com/udgamlabs/vemana
+- Repositorio con scripts: https://github.com/udgamlabs/vemana
 - wllama (llama.cpp en WebAssembly): https://github.com/ngxson/wllama
-- Web de Udgam Labs: https://udgamlabs.com
+- Sitio del laboratorio: https://udgamlabs.com

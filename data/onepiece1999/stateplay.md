@@ -2,87 +2,85 @@
 
 ## Resumen
 
-StatePlay es un modelo generativo de vídeo condicionado por estado y acción, concebido como *world model* para *Street Fighter III*. Lo desarrolla el autor identificado en Hugging Face como `onepiece1999` (repositorio de código asociado a la cuenta `Jimntu`), y se construye como un *fine-tuning* del modelo base Wan-AI/Wan2.2-TI2V-5B. Su particularidad es que, además de predecir fotogramas de vídeo, predice conjuntamente cinco variables de estado del juego: el temporizador, la salud de ambos jugadores y las barras de *skill* de ambos jugadores.
+StatePlay es un modelo del mundo (world model) condicionado por estado y acción, especializado en la generación de vídeo mecánicamente consistente para *Street Fighter III*. Lo desarrolla el usuario onepiece1999 y se distribuye como un único fichero de pesos (`StatePlay.safetensors`) sobre el que se construye un pipeline de difusión image-to-video. Su particularidad es que, además de predecir fotogramas de vídeo, predice conjuntamente cinco variables de estado del juego: el temporizador, la salud de ambos jugadores y las barras de habilidad (skill meters) de ambos jugadores.
 
-El modelo aborda el problema de la coherencia mecánica en la generación de vídeo para videojuegos: un generador de vídeo genérico puede producir imágenes plausibles pero inconsistentes con las reglas del juego (por ejemplo, una barra de vida que sube sin motivo). StatePlay incorpora esas variables como señales explícitas de condicionamiento y predicción, de modo que el vídeo generado respeta la evolución del estado interno del juego.
+El modelo parte del modelo base Wan-AI/Wan2.2-TI2V-5B, un modelo de difusión de vídeo de aproximadamente 5.000 millones de parámetros, y se afina sobre un dataset propio (onepiece1999/StatePlay-Dataset) con secuencias de Street Fighter III anotadas con acciones y estados. La arquitectura emplea dos ramas de transformer (una visual y otra de estado) que comparten atención conjunta, de forma que la predicción de píxeles y la de variables de juego se condicionan mutuamente.
 
-Es relevante ahora porque se sitúa en la intersección de tres líneas activas: los modelos de mundo para agentes y simulación, la generación de vídeo condicionada por acciones y el uso de videojuegos de lucha como *benchmark* de razonamiento temporal y de estado. El repositorio ocupa 11,5 GB, la librería declarada es `stateplay` y el pipeline es `image-to-video`. No se han publicado resultados de benchmarks en la información disponible.
+Es relevante para investigación en modelado de mundo, generación de vídeo condicionada por acciones y agentes de juego, porque demuestra que un modelo de difusión de vídeo puede mantener coherencia con la lógica interna de un videojuego de lucha (temporizador, salud, medidores) a lo largo de 101 fotogramas. El repositorio ocupa 11,5 GB y acumula 262 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (diffusion transformer) con dos ramas, visual y de estado, y atención conjunta compartida; construida sobre Wan2.2-TI2V-5B |
-| Parametros totales | no disponible (el modelo base Wan2.2-TI2V-5B tiene 5B; el total de StatePlay no se detalla) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible; en inferencia se generan por defecto 101 fotogramas con 30 pasos de denoising |
-| Tipos de cuantizacion | no disponible; los pesos se distribuyen en safetensors en bfloat16 |
-| Idiomas soportados | no disponible (el condicionamiento textual usa el codificador de texto umt5-xxl de Wan) |
+| Arquitectura | DiT (diffusion transformer) con rama visual y rama de estado, atención conjunta compartida; derivado de Wan2.2-TI2V-5B |
+| Parametros totales | no disponible (modelo base Wan2.2-TI2V-5B de ~5B) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible (generación de 101 fotogramas por defecto) |
+| Tipos de cuantizacion | no disponible (pesos en bfloat16 para inferencia) |
+| Idiomas soportados | no disponible (prompts de texto, presumiblemente inglés) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (`StatePlay.safetensors`), más `config.json`; requiere VAE y codificador de texto del modelo base en `.pth` |
+| Formato de pesos | safetensors (fichero único `StatePlay.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-StatePlay emplea una arquitectura de *diffusion transformer* con dos ramas separadas que comparten atención conjunta: una rama visual que predice los latentes de vídeo y una rama de estado que predice las cinco variables normalizadas del juego. Ambas ramas se condicionan sobre el fotograma inicial, un *prompt* de texto y una secuencia de acciones. El pipeline de inferencia envuelve un VAE de vídeo y un codificador de texto (umt5-xxl) heredados de Wan2.2-TI2V-5B, con dependencias mínimas empaquetadas en el módulo `diffsynth`.
+StatePlay se construye sobre Wan2.2-TI2V-5B y reutiliza su VAE de vídeo (`Wan2.2_VAE.pth`) y su codificador de texto T5/UMT5-XXL. La innovación arquitectónica es la separación en dos ramas de transformer: una rama visual que predice los latentes de vídeo y una rama de estado que predice las cinco variables de juego normalizadas (temporizador, salud de ambos jugadores y medidores de habilidad de ambos jugadores). Ambas ramas comparten atención conjunta y se condicionan sobre el fotograma inicial, el prompt de texto y la secuencia de acciones. El código de inferencia expone esta separación en `stateplay/models/dit.py`.
 
-El entrenamiento parte de los tres *shards* del DiT de Wan2.2-TI2V-5B y del dataset `onepiece1999/StatePlay-Dataset` (subconjunto SF3). Se entrena a resolución 480×832 con 101 fotogramas, tasa de aprendizaje 5e-5, muestreo de estado en modo `end` y guardado cada 500 pasos; el checkpoint publicado corresponde al paso 40.000. El script de entrenamiento deriva el número de procesos de `CUDA_VISIBLE_DEVICES`, por lo que soporta entrenamiento distribuido multi-GPU. En inferencia, los valores por defecto son 101 fotogramas, 30 pasos de denoising, CFG de texto 5.0, CFG de estado/acción 1.0 y semilla 2; el guiado dual (texto por un lado, estado/acción por otro) es un detalle técnico destacable.
+El entrenamiento se realiza a resolución 480×832 y 101 fotogramas, con tasa de aprendizaje 5e-5, muestreo de estado en modo `end`, guardado cada 500 pasos y checkpoint publicado en el paso 40.000. Se inicializa desde los tres shards del DiT de Wan2.2-TI2V-5B y se afina sobre el dataset StatePlay-Dataset (subconjunto SF3). La información disponible no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO; tampoco se documentan innovaciones como decodificación especulativa o atención lineal. En inferencia se usan por defecto 30 pasos de denoising, CFG de texto 5.0, CFG de estado/acción 1.0 y semilla 2.
 
 ## Capacidades
 
-- Generación de vídeo imagen-a-vídeo condicionada por una secuencia de acciones, partiendo de un fotograma inicial.
-- Predicción conjunta de cinco estados de juego: temporizador, salud del jugador 1, salud del jugador 2, barra de *skill* del jugador 1 y barra de *skill* del jugador 2.
-- Coherencia mecánica: el estado predicho se alinea con la evolución visual del combate en *Street Fighter III*.
-- Condicionamiento textual mediante *prompt* de texto, además del fotograma y las acciones.
-- Control de guiado separado para texto y para estado/acción (CFG dual).
-- Salida de vídeo en MP4 junto con un fichero de texto (`_state.txt`) con las predicciones de estado.
+- Generación de vídeo image-to-video condicionada por una imagen inicial y una secuencia de acciones.
+- Predicción conjunta de cinco variables de estado del juego: temporizador, salud de jugador 1, salud de jugador 2, medidor de habilidad de jugador 1 y medidor de habilidad de jugador 2.
+- Condicionamiento por prompt de texto (a través del codificador UMT5-XXL).
+- Condicionamiento por secuencia de acciones leída desde ficheros Parquet.
+- Generación de 101 fotogramas por defecto con 30 pasos de denoising.
+- Salida de un MP4 junto con un fichero `_state.txt` con las predicciones de estado.
 - Soporte de ejecución por lotes sobre los ocho ejemplos incluidos y de selección de ejemplos concretos.
-- No se documenta soporte de *tool calling*, agentes multi-paso, visión general, audio ni modo de razonamiento explícito.
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión general, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Simulación de entorno para agentes de refuerzo: el modelo genera trayectorias visuales condicionadas por acciones y devuelve el estado del juego, lo que permite entrenar o evaluar políticas en un entorno aprendido sin ejecutar el emulador.
-- Investigación en modelos de mundo: sirve como banco de pruebas para medir la consistencia entre píxeles y variables de estado en un dominio con reglas estrictas como es un juego de lucha.
-- Generación de *gameplay* sintético para vídeo: producir clips de combate a partir de un fotograma y una secuencia de acciones, útil para *datasets* aumentados o para previsualización de estrategias.
-- Análisis contrafactual de combates: dada una secuencia de acciones alternativa, generar el vídeo y el estado resultante para estudiar qué habría pasado con otra decisión.
-- Docencia y divulgación sobre IA generativa: los ocho ejemplos incluidos y la CLI permiten reproducir demostraciones de generación condicionada por acción y estado.
-- Evaluación de coherencia temporal: el par vídeo + estado predicho facilita métricas automáticas de consistencia (por ejemplo, comparar la salud predicha con la evolución visual de la barra).
-- Prototipado de herramientas para *speedrunners* o analistas de *fighting games*: simular escenarios de *macro* y comprobar la evolución del temporizador y las barras.
+- Investigación en world models para videojuegos: simular la evolución de un combate de Street Fighter III a partir de un fotograma y una secuencia de acciones, evaluando la coherencia entre píxeles y variables de estado.
+- Generación de datos sintéticos para entrenamiento de agentes: producir clips con estados anotados (temporizador, salud, medidores) que sirvan como datos aumentados para políticas de juego.
+- Evaluación de consistencia mecánica: comparar el estado predicho por el modelo con el estado real de una partida para medir la fidelidad del world model.
+- Prototipado de herramientas de análisis de gameplay: generar visualizaciones contrafactuales de un combate cambiando la secuencia de acciones de entrada.
+- Docencia y divulgación sobre difusión de vídeo: los ocho ejemplos incluidos y el pipeline público permiten demostrar generación image-to-video condicionada por acciones en un entorno reproducible.
+- Investigación en atención conjunta multimodal: estudiar cómo una rama de estado discreto influye en la rama visual dentro de un DiT de difusión.
+- Pruebas de pipelines de inferencia: servir como caso de estudio para despliegues de difusión de vídeo de ~5B con VAE y codificador de texto separados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Requiere Python 3.10 o superior, CUDA y una GPU con soporte de bfloat16.
-- El repositorio de pesos ocupa 11,5 GB; a ello se suman los pesos del modelo base Wan2.2-TI2V-5B (VAE y codificador de texto umt5-xxl) y el tokenizador de Wan2.1-T2V-1.3B.
-- VRAM estimada: no disponible de forma explícita; por el tamaño del modelo base (5B) y el uso de bfloat16, se sitúa previsiblemente en el rango de 16-24 GB o superior, pero no se confirma en la información proporcionada.
-- GPU recomendadas: no especificadas por el autor; el entrenamiento se lanza con `CUDA_VISIBLE_DEVICES=0,1,2,3`, lo que sugiere un entorno multi-GPU para el *fine-tuning*.
-- Compatibilidad con GPU de consumo: no confirmada; no se indica que quepa en tarjetas consumer concretas.
-- Opciones de despliegue: pipeline propio `stateplay` (Python) y CLI `./scripts/inference.sh`; no se documenta integración con vLLM, llama.cpp, Ollama ni TGI.
+- GPU con soporte de bfloat16 y CUDA; el modelo se ejecuta en bfloat16.
+- VRAM estimada: no disponible de forma explícita. El repositorio pesa 11,5 GB, por lo que se requiere al menos una GPU con memoria suficiente para cargar los pesos del DiT, el VAE y el codificador de texto UMT5-XXL en bfloat16; en la práctica, GPUs de 24 GB o más son el punto de partida razonable, aunque el dato exacto no está documentado.
+- GPU recomendadas: no disponibles en la información. El script de entrenamiento admite múltiples GPUs mediante `CUDA_VISIBLE_DEVICES` (el ejemplo usa cuatro).
+- No se confirma que quepa en GPU de consumo; el tamaño del repo y la necesidad de cargar VAE y codificador de texto sugieren que una RTX 4090 (24 GB) podría ser el límite inferior, pero no está verificado.
+- Opciones de despliegue: pipeline propio (`stateplay/pipeline.py`), CLI (`stateplay/cli.py`) y scripts `scripts/inference.sh` y `scripts/run_examples.sh`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a difusión de vídeo en este formato).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / salida | Condicionamiento de estado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| StatePlay | World model de vídeo (DiT dual) | base de 5B | 101 fotogramas por defecto | Sí, cinco variables de juego | no disponible | Hugging Face, código y dataset públicos |
-| Wan-AI/Wan2.2-TI2V-5B | Generación de vídeo imagen-a-vídeo | 5B | no disponible | No | no disponible | Hugging Face |
-| Genie / modelos de mundo tipo Genie | World model interactivo | no disponible | no disponible | No especificado | no disponible | no disponible |
+| Modelo | Parámetros | Contexto / salida | Condicionamiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| StatePlay | ~5B (base Wan2.2-TI2V-5B) | 101 fotogramas por defecto | Imagen + texto + acciones + estado | no disponible | Hugging Face (onepiece1999/StatePlay) |
+| Wan2.2-TI2V-5B | ~5B | no disponible | Imagen + texto | no disponible en la información | Hugging Face (Wan-AI/Wan2.2-TI2V-5B) |
+| Wan2.1-T2V-1.3B | ~1,3B | no disponible | Texto | no disponible en la información | Hugging Face (Wan-AI/Wan2.1-T2V-1.3B) |
 
-La comparación con alternativas de la misma categoría (modelos de mundo condicionados por acción para videojuegos) no está disponible en la información proporcionada; el único punto de referencia directo es el modelo base Wan2.2-TI2V-5B, del que StatePlay hereda la arquitectura visual y al que añade la rama de estado.
+La comparación se limita a los modelos base citados en la model card; no se dispone de datos de benchmarks ni de otros world models comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: entrenado específicamente para *Street Fighter III*; no se documenta generalización a otros juegos ni a vídeo del mundo real.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; conviene verificar la licencia del modelo base Wan2.2-TI2V-5B antes de cualquier despliegue productivo.
-- Idiomas no declarados: el comportamiento multilingüe del *prompt* de texto no está especificado.
-- Riesgo de alucinación visual: como modelo de difusión, puede generar fotogramas plausibles pero inconsistentes con las reglas del juego, especialmente en secuencias largas o acciones poco representadas en el dataset.
-- Sesgos: no se documentan análisis de sesgos; al derivar de un dataset de un único juego, hereda sus sesgos de estilo, personajes y situaciones.
-- Longitud de contexto y ventana de generación no documentadas más allá de los 101 fotogramas por defecto.
-- Dependencia de pesos externos (VAE, codificador de texto y tokenizador de Wan) y de variables de entorno (`STATEPLAY_BASE_MODEL`, `STATEPLAY_CHECKPOINT`) para el despliegue.
-- Sin resultados de benchmarks publicados: no hay evidencia cuantitativa de calidad frente a alternativas.
-- Repositorio con 0 descargas en el momento de la consulta: ecosistema y soporte comunitario limitados.
+- El modelo está especializado en Street Fighter III; no se documenta generalización a otros juegos o dominios visuales.
+- La licencia no está disponible, por lo que no se puede confirmar el uso comercial; conviene contactar con el autor antes de cualquier despliegue en producción.
+- No se documentan sesgos conocidos, pero al entrenarse sobre un único videojuego puede heredar sesgos visuales y de dinámica de ese título.
+- Riesgo de alucinación: como modelo generativo de difusión, puede producir fotogramas visualmente plausibles pero inconsistentes con el estado predicho; la coherencia entre rama visual y rama de estado no está cuantificada en la información disponible.
+- No se documentan limitaciones de idioma; los prompts de texto se procesan con UMT5-XXL, pero no se especifica qué idiomas están soportados.
+- El checkpoint publicado corresponde al paso 40.000; no se informa de la curva de entrenamiento ni de la calidad en pasos posteriores.
+- Requiere descargar por separado el VAE y el codificador de texto del modelo base, además del tokenizador de Wan2.1-T2V-1.3B, lo que añade complejidad de despliegue.
+- La información sobre VRAM, latencia y throughput no está disponible, lo que dificulta planificar infraestructura.
 
 ## Enlaces
 

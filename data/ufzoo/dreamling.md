@@ -2,90 +2,93 @@
 
 ## Resumen
 
-Dreamling 1 es un modelo de lenguaje de tipo GPT entrenado desde cero por el desarrollador independiente ufzoo sobre una unica GPU AMD Radeon RX 7900 XTX. Se publica en dos variantes: un modelo base y una version ajustada para conversacion (chat), ambas derivadas de un entrenamiento continuado sobre el corpus `KeremTT/OPUS-5.5-DATABASE`. Con 559,7 millones de parametros totales segun los pesos en safetensors (517,8M segun la model card), 24 capas, anchura 1280 y una ventana de contexto de 65.536 tokens, es un ejercicio de entrenamiento reproducible en hardware de consumo mas que un modelo orientado a produccion.
+Dreamling 1 es un modelo de lenguaje de tipo GPT entrenado desde cero por el desarrollador ufzoo sobre una única GPU AMD Radeon RX 7900 XTX. Esta versión concreta corresponde a un ajuste adicional (continued training) sobre un corpus público de matematicas, razonamiento e instrucciones, seguido de un ajuste conversacional (SFT) sobre su propia partición de instrucciones. El modelo resuelve el problema de disponer de un checkpoint pequeño, reproducible y entrenable en hardware de consumo, con licencia MIT y pesos en múltiples formatos.
 
-Su relevancia es fundamentalmente metodologica: demuestra que es posible entrenar y publicar un transformer completo con RoPE, SwiGLU, RMSNorm y embeddings atados partiendo de cero en una sola GPU consumer, y ofrece los pesos en multiples formatos (PyTorch nativo, safetensors con layout Llama y GGUF F16/Q8_0). El autor reconoce explicitamente que el modelo esta fuertemente infraentrenado para su tamano y que sus capacidades de hechos, razonamiento, codigo y recuperacion en contexto largo no son fiables.
+Arquitectónicamente es un transformer decoder-only con 24 capas, anchura 1280, 10 cabezas de atención (dimensión de cabeza 128), FFN SwiGLU con dimensión oculta 3456, RMSNorm, RoPE con theta 1.000.000 y embeddings atados. Declara una ventana de contexto de 65.536 tokens y un vocabulario BPE de 32.768 entradas. El recuento real de parámetros en safetensors es de 559.740.160, mientras que la model card indica 517,8 M totales (475,9 M no de embedding); la diferencia probablemente se debe a la inclusión de embeddings y cabezas en el recuento del archivo.
 
-La ficha se basa unicamente en la informacion publicada en el repositorio de Hugging Face. No se han publicado resultados de benchmarks ni metricas de evaluacion estandar, por lo que las secciones correspondientes lo indican de forma explicita.
+Es relevante ahora por su carácter de experimento abierto: pesos, tokenizador y configuración publicados bajo MIT, formatos PyTorch, safetensors con layout Llama y GGUF (F16 y Q8_0), y un pipeline de entrenamiento documentado con pérdidas de validación concretas. No obstante, el propio autor advierte que el modelo está fuertemente infraentrenado para su tamaño y que el conocimiento factual, el razonamiento, el código y la recuperación en contexto largo no son fiables.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only estilo GPT (layout compatible con Llama en safetensors) |
-| Parametros totales | 559.740.160 (safetensors); 517,8M totales / 475,9M sin embeddings segun model card |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 65.536 tokens (entrenado a 8k en pretraining continuado y 2k en SFT) |
-| Tipos de cuantizacion | F16 y Q8_0 en GGUF; safetensors en precision de entrenamiento |
-| Idiomas soportados | Ingles (en), turco (tr) y multilingue |
-| Licencia | MIT (pesos y configuracion) |
-| Formato de pesos | `.pt` (PyTorch custom), `.safetensors` (layout Llama HF), `.gguf` (F16 y Q8_0) |
+| Arquitectura | Transformer decoder-only estilo GPT (layout Llama en safetensors) |
+| Parametros totales | 517,8 M segun model card; 559.740.160 en safetensors |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 65.536 tokens (entrenamiento de esta etapa a 8k en pretraining y 2k en SFT) |
+| Tipos de cuantizacion | F16 y Q8_0 en GGUF; safetensors en precision nativa |
+| Idiomas soportados | Ingles, turco, multilingue |
+| Licencia | MIT (pesos y config); las licencias de los datos subyacentes se mantienen |
+| Formato de pesos | safetensors (layout Llama), PyTorch `.pt` personalizado, GGUF (F16, Q8_0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only denso con 24 capas, anchura de 1280 y 10 cabezas de atencion con dimension de cabeza 128. Usa SwiGLU en la capa feed-forward con dimension oculta 3456, RMSNorm como normalizacion, RoPE con theta 1.000.000 para las posiciones y embeddings atados entre entrada y salida. El vocabulario es un BPE byte-level de 32.768 tokens con `<|endoftext|>` como id 0.
+El modelo es un transformer decoder-only con 24 capas, anchura 1280, 10 cabezas de atención con dimensión 128, feed-forward SwiGLU de dimensión oculta 3456, normalización RMSNorm y embeddings atados. Usa RoPE con theta 1.000.000, lo que en principio permite extrapolación a contextos largos, aunque el entrenamiento efectivo de esta etapa se realizó a 8k tokens en pretraining y 2k en SFT. El tokenizador es un BPE a nivel de byte con `<|endoftext|>` como id 0; los GGUF se cargan con el pre-tokenizador `gpt-2` de llama.cpp.
 
-El entrenamiento parte de un checkpoint inicial de Dreamling 1 entrenado sobre un corpus propio de 1.540 millones de tokens (Wikipedia, Gutenberg, codigo y TinyStories) con contexto de 64k y fuentes con licencias permisivas (Apache-2.0, MIT, CC-BY-4.0, ODC-By). Sobre esa base se realizo un entrenamiento continuado de 25,0 millones de tokens del split `pretrain` de `KeremTT/OPUS-5.5-DATABASE` durante 1.500 pasos a contexto de 8k, alcanzando una perdida de validacion de 4,3137. Posteriormente se aplico un SFT de chat sobre 12,27 millones de tokens formateados como conversaciones System/User/Assistant, durante 749 pasos a contexto de 2k, con perdida de validacion de 2,8037. No se menciona RLHF, DPO ni ninguna tecnica de alineacion adicional.
+El punto de partida fue un checkpoint Dreamling 1 entrenado sobre un corpus propio de 1,54 B tokens (Wikipedia, Gutenberg, código y TinyStories) a 64k de contexto, con pérdidas de validación de referencia de 4,4226 (base) y 4,3001 (chat Dolly). Sobre esa base, esta release aplica un continued pretraining con 25,0 M tokens del corpus público (2,60 B tokens de pretrain y 383,7 M de SFT disponibles, de los que se usó un subconjunto ajustado al hardware), 1.500 pasos a contexto 8k y pérdida de validación de 4,3137. Después se realizó un SFT conversacional con 12,27 M tokens formateados como conversaciones System/User/Assistant, 749 pasos a contexto 2k y pérdida de validación de 2,8037. No se documenta RLHF, DPO ni ajuste de seguridad. Las fuentes de datos declaran licencias permisivas (Apache-2.0, MIT, CC-BY-4.0, ODC-By).
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles, turco y otros idiomas del corpus multilingue.
-- Conversacion multi-turno con formato System/User/Assistant aprendido durante el SFT.
-- Manejo de contextos de hasta 65.536 tokens a nivel arquitectonico, aunque el autor advierte que la recuperacion en contexto largo no es fiable.
-- Generacion de codigo basica, derivada de la presencia de codigo en el corpus inicial.
+- Generación de texto autoregresiva en inglés, turco y contenido multilingüe, con formato conversacional System/User/Assistant aprendido durante el SFT.
+- Razonamiento y matemáticas básicas: el continued pretraining se realizó sobre un corpus de matemáticas y razonamiento, aunque el autor advierte que siguen siendo poco fiables.
+- Generación de código: el corpus original incluía código, pero no hay evaluación publicada de calidad.
+- Contexto largo declarado de 65.536 tokens, con entrenamiento efectivo limitado a 8k en pretraining y 2k en SFT.
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades de vision o audio: no disponibles.
-- Modo de razonamiento explicito (thinking mode): no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma fiable.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Experimentacion e investigacion en entrenamiento desde cero: el modelo sirve como referencia reproducible de un pipeline completo (pretraining, entrenamiento continuado, SFT de chat) ejecutado en una sola GPU consumer, con pesos en tres formatos distintos.
-- Prototipado de interfaces conversacionales de bajo coste: la variante chat puede gestionar dialogos multi-turno simples en ingles o turco para demos y pruebas de concepto, siempre que no se requiera precision factual.
-- Generacion de texto creativo breve: cuentos, descripciones y textos de relleno, aprovechando el corpus TinyStories y Gutenberg del entrenamiento inicial.
-- Pruebas de integracion con llama.cpp: los GGUF F16 y Q8_0 permiten validar pipelines de inferencia local, cuantizacion y carga con el pre-tokenizer `gpt-2` en entornos de desarrollo.
-- Evaluacion comparativa de tecnicas de SFT: el par base/chat permite medir el efecto del ajuste conversacional sobre un mismo checkpoint con perdidas de validacion documentadas (4,3137 frente a 2,8037).
-- Educacion y docencia: ilustrar la diferencia entre un modelo infraentrenado y uno alineado, asi como el impacto del tamano del corpus y del contexto de entrenamiento en las capacidades emergentes.
-- Fine-tuning experimental: al estar bajo licencia MIT y en formato safetensors compatible con Llama, puede usarse como base para ajustes posteriores en tareas concretas de dominio.
+- Experimentación académica con modelos pequeños: sirve como base reproducible para estudiar el efecto del continued pretraining y del SFT en un modelo de 500 M parámetros entrenado en una sola GPU de consumo, con pérdidas de validación documentadas.
+- Generación de texto creativo breve y dominios acotados: cuentos, descripciones y diálogos simples en inglés o turco, donde el formato conversacional aprendido es suficiente y no se requiere precisión factual.
+- Prototipado de pipelines de chat: al cargarse en llama.cpp con los GGUF F16 o Q8_0, permite montar un endpoint de conversación de bajo coste para validar interfaces y flujos antes de migrar a modelos mayores.
+- Fine-tuning posterior sobre dominios específicos: al estar bajo MIT y en layout Llama, se puede ajustar con herramientas estándar (por ejemplo, LoRA sobre safetensors) para tareas concretas de clasificación o generación guiada.
+- Investigación sobre tokenizadores y contextos largos: su RoPE con theta 1.000.000 y su vocabulario de 32.768 permiten estudiar extrapolación de contexto y comportamiento del BPE en modelos pequeños.
+- Docencia y divulgación: el repositorio incluye pesos en varios formatos y metadatos de entrenamiento (`training_info.json`), lo que facilita explicar el ciclo completo de entrenamiento, cuantización y despliegue.
+- Pruebas de robustez y detección de alucinaciones: útil como caso de estudio de un modelo infraentrenado para calibrar evaluaciones de fiabilidad antes de desplegar modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta perdidas de validacion del entrenamiento: 4,3137 para el pretraining continuado y 2,8037 para el SFT de chat. No hay datos de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion estandar, ni comparaciones con modelos de referencia.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta pérdidas de validación:
+
+| Metrica | Valor |
+|---|---|
+| Perdida de validacion, base 64k (checkpoint previo) | 4,4226 |
+| Perdida de validacion, chat Dolly (checkpoint previo) | 4,3001 |
+| Perdida de validacion, continued pretraining (8k, 1.500 pasos) | 4,3137 |
+| Perdida de validacion, chat SFT (2k, 749 pasos) | 2,8037 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en F16: aproximadamente 1,1 GB para los pesos (559,7M parametros a 2 bytes), mas overhead de activaciones y cache KV; en la practica cabe holgadamente en cualquier GPU con 4 GB o mas.
-- VRAM estimada en Q8_0: aproximadamente 0,6 GB para los pesos, con margen adicional para contexto y activaciones.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) o incluso CPU para los GGUF; el entrenamiento original se realizo en una AMD Radeon RX 7900 XTX.
-- Cabe en GPU consumer: si, en practicamente todas las GPU con 4 GB o mas de VRAM, y tambien en CPU mediante llama.cpp.
-- Opciones de despliegue: llama.cpp / llama-cli para los GGUF; implementaciones compatibles con Llama para los safetensors (vLLM, TGI y transformers con configuracion Llama); los `.pt` requieren la implementacion custom de Dreamling, que no se incluye en el repositorio.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 1,1 GB en F16 (unos 560 M parámetros) y unos 0,6 GB en Q8_0, más overhead de contexto y runtime.
+- GPU recomendadas: cualquier GPU consumer con al menos 2-4 GB de VRAM; el modelo se entrenó en una AMD Radeon RX 7900 XTX, y en inferencia cabe en RTX 3060, RTX 4060, RTX 4090 o superiores.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU moderna e incluso en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp / llama-cli con los GGUF (F16 o Q8_0), y cargadores compatibles con Llama para los safetensors; el formato `.pt` requiere la implementación propia de Dreamling, que no se incluye en el repositorio.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formatos | Notas |
-|---|---|---|---|---|---|
-| Dreamling 1 | 559,7M | 65.536 | MIT | safetensors, GGUF, .pt | Entrenado desde cero en una GPU; infraentrenado segun el autor |
-| Qwen2.5-0.5B | 0,5B | 32.768 | Apache-2.0 | safetensors, GGUF | Modelo alineado con benchmarks publicos; comparacion por tamano |
-| SmolLM2-360M | 360M | 8.192 | Apache-2.0 | safetensors, GGUF | Entrenado sobre corpus curado; comparacion por tamano |
-| TinyLlama-1.1B | 1,1B | 2.048 | Apache-2.0 | safetensors, GGUF | Mayor numero de parametros y de tokens de entrenamiento |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Dreamling 1 (esta release) | 517,8 M (559,7 M en safetensors) | 65.536 tokens declarados | MIT | Hugging Face, GGUF y safetensors |
+| Qwen2.5-0.5B | 0,49 B | 32.768 tokens | Apache-2.0 | Hugging Face, amplia comunidad |
+| SmolLM2-360M | 0,36 B | 8.192 tokens | Apache-2.0 | Hugging Face |
+| TinyLlama-1.1B | 1,1 B | 2.048 tokens | Apache-2.0 | Hugging Face |
 
-La comparacion es orientativa por categoria de tamano; no se dispone de resultados de benchmarks de Dreamling 1 que permitan una comparacion cuantitativa de rendimiento con estas alternativas.
+La comparación se limita a parámetros, contexto y licencia: no hay datos de benchmarks de Dreamling 1 que permitan contrastar calidad frente a estas alternativas, y el propio autor indica que está infraentrenado en relación con su tamaño.
 
 ## Limitaciones y advertencias
 
-- Modelo fuertemente infraentrenado para su tamano, segun reconoce el propio autor: los hechos, el razonamiento, el codigo y la recuperacion en contexto largo no son fiables.
-- No ha recibido RLHF ni ajuste de seguridad, por lo que puede generar contenido inapropiado o sesgado sin filtros.
-- Riesgo elevado de alucinacion en preguntas factuales, especialmente fuera de los dominios del corpus de entrenamiento (Wikipedia, Gutenberg, codigo, TinyStories, OPUS-5.5-DATABASE).
-- Aunque la arquitectura soporta 65.536 tokens, el entrenamiento se realizo a 8k (pretraining) y 2k (SFT), por lo que el rendimiento real mas alla de esos limites no esta garantizado.
-- Cobertura linguistica limitada: ingles y turco son los idiomas declarados; el soporte multilingue adicional no esta evaluado.
-- Los archivos `.pt` requieren una implementacion custom no incluida en el repositorio; solo los safetensors (layout Llama) y los GGUF son directamente utilizables con herramientas estandar.
-- Los GGUF cargan con el pre-tokenizer `gpt-2` de llama.cpp, lo que puede requerir configuracion manual en algunos entornos.
-- Sin datos de benchmarks publicos que permitan validar su calidad frente a alternativas.
-- Licencia MIT permisiva para uso comercial, pero sin garantias de calidad ni de idoneidad para produccion.
+- Modelo fuertemente infraentrenado para sus 500 M parámetros: el autor lo declara explícitamente y señala que hechos, razonamiento, código y recuperación en contexto largo no son fiables.
+- Riesgo elevado de alucinación: sin RLHF ni ajuste de seguridad, no hay garantías de veracidad ni de comportamiento alineado.
+- Contexto efectivo limitado: aunque declara 65.536 tokens, el entrenamiento de esta etapa se hizo a 8k en pretraining y 2k en SFT, por lo que el rendimiento más allá de esas longitudes no está validado.
+- Idiomas: el soporte se centra en inglés y turco; el resto de idiomas, incluido el español, no está evaluado.
+- Formato conversacional aprendido pero no robusto: puede degradarse ante instrucciones complejas o multi-turno largas.
+- Licencia MIT para pesos y configuración, pero las licencias de los datos subyacentes (Apache-2.0, MIT, CC-BY-4.0, ODC-By) siguen aplicando y deben respetarse en usos derivados.
+- No incluye código de implementación propia: los `.pt` requieren la implementación de Dreamling, no publicada en este repositorio.
+- No recomendado para producción sin evaluación previa específica del dominio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ufzoo/dreamling
-- Corpus de entrenamiento continuado: https://huggingface.co/datasets/KeremTT/OPUS-5.5-DATABASE
-- llama.cpp (carga de los GGUF): https://github.com/ggml-org/llama.cpp
+- Modelo en Hugging Face: https://huggingface.co/ufzoo/dreamling
+- Repositorio de llama.cpp (carga de los GGUF): https://github.com/ggerganov/llama.cpp

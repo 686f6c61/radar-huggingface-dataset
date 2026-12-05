@@ -2,95 +2,98 @@
 
 ## Resumen
 
-infosave/MiniCPM-V-4.7-1B-cmf es un paquete de pesos cuantizados en formato CMF (cortiq Model File) que contiene unicamente el backbone de lenguaje del modelo multimodal OpenBMB MiniCPM-V 4.7 1B. Lo publica el usuario infosave sobre los pesos originales de OpenBMB, bajo licencia Apache-2.0, y esta pensado para ejecutarse con el runtime `cortiq` en Rust, no con transformers, llama.cpp ni vLLM.
+MiniCPM-V-4.7-1B-cmf es una redistribucion cuantizada del backbone de texto del modelo multimodal OpenBMB MiniCPM-V 4.7 1B, publicada por el usuario infosave bajo el formato propietario CMF (Cortiq Model Format) y ejecutable con el runtime `cortiq`. No es un modelo nuevo: es un empaquetado de los pesos del decodificador de lenguaje del modelo original, con la torre de vision, el proyector visual y los tensores de inyeccion de tokens visuales eliminados de forma intencionada. El resultado es un modelo estrictamente de texto que no procesa imagenes ni video.
 
-El checkpoint de origen es un envoltorio multimodal `minicpmv4_7` sobre un decodificador de lenguaje denso `qwen3_5_text` de 24 capas: 18 capas de atencion lineal Gated DeltaNet y 6 capas de atencion completa, con hidden size 1024, MLP de 3584 y vocabulario de 248.094 tokens. La conversion elimina deliberadamente los 453 tensores del vision tower, los 6 tensores del merger/projector, la inyeccion de tokens visuales y la ruta canvas M-RoPE, de modo que el resultado es exclusivamente texto.
+El decodificador subyacente es un transformer denso de tipo `qwen3_5_text` con 24 capas, de las cuales 18 son capas de atencion lineal Gated DeltaNet y 6 son capas de atencion completa. Tiene un tamano oculto de 1024, una MLP de 3584 de ancho y un vocabulario de 248.094 tokens, con una ventana de contexto maxima declarada de 262.144 posiciones. El checkpoint original es un wrapper multimodal `minicpmv4_7`; esta publicacion conserva solo el decodificador de lenguaje.
 
-El repositorio incluye dos artefactos: `MiniCPM-V-4.7-1B-q4tp.cmf` (798.400.417 bytes) para entornos con poca memoria y `MiniCPM-V-4.7-1B-q8_2f.cmf` (1.037.030.305 bytes) cuando prima la fidelidad. Su relevancia actual esta en permitir inferencia de un decoder de ~1B con vocabulario de 248k tokens en hardware muy modesto, incluidos Mac con Metal, aunque el autor no publica todavia ninguna medicion de calidad ni de rendimiento.
+La relevancia de esta ficha es doble: por un lado, documenta una opcion de despliegue muy ligera (menos de 1 GB en cuantizacion q4tp) para hardware con poca memoria; por otro, advierte de que se trata de un artefacto de terceros con formato y runtime no estandar (CMF y `cortiq`), sin benchmarks de calidad publicados y sin garantias de paridad con el modelo upstream. Es una pieza para evaluacion controlada, no un sustituto directo del MiniCPM-V original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso decoder-only con atencion hibrida: 24 capas (18 Gated DeltaNet de atencion lineal + 6 de atencion completa), hidden size 1024, MLP de 3584 |
-| Parametros totales | Aproximadamente 1.000 millones (denominacion del modelo; recuento exacto no disponible) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 262.144 tokens segun el config del checkpoint de origen; no verificado en los artefactos CMF |
-| Tipos de cuantizacion | Perfiles CMF `q4tp` y `q8_2f`, con dtypes mixtos por tensor |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso `qwen3_5_text` (18 capas Gated DeltaNet de atencion lineal + 6 capas de atencion completa) |
+| Parametros totales | no disponible (repo de 1,8 GB; artefactos de 798 MB y 1,04 GB) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 262.144 tokens segun config del checkpoint original |
+| Tipos de cuantizacion | q4tp (cuerpo del decodificador en 4 bits, embedding y LM head en q8_2f, tensores recurrentes/de control en mayor precision) y q8_2f (matrices 2-D en 8 bits) |
+| Idiomas soportados | no disponible (la model card no declara lista de idiomas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | CMF (cortiq), no safetensors ni GGUF |
-| Vocabulario | 248.094 tokens (embedding y LM head en q8_2f en ambos perfiles) |
-| Tamano del repositorio | 1,8 GB |
+| Formato de pesos | CMF (Cortiq Model Format), dos ficheros: `MiniCPM-V-4.7-1B-q4tp.cmf` y `MiniCPM-V-4.7-1B-q8_2f.cmf` |
 
 ## Arquitectura y entrenamiento
 
-El decodificador subyacente es un transformer denso con atencion hibrida: 18 de sus 24 capas usan Gated DeltaNet, un mecanismo de atencion lineal recurrente, y las 6 restantes mantienen atencion completa. Con hidden size 1024 y MLP de 3584, el modelo es compacto, pero su vocabulario de 248.094 tokens domina el consumo de parametros en las capas de embedding y de salida. El config de origen declara un rango maximo de posiciones de 262.144 tokens, coherente con un uso orientado a contexto largo.
+El modelo base es un transformer denso con una mezcla poco habitual de capas: 18 de las 24 capas usan Gated DeltaNet, un mecanismo de atencion lineal con estado recurrente, y solo 6 usan atencion completa. Esta hibridacion reduce el coste computacional y de memoria del contexto largo frente a un transformer completamente atencional, a costa de una ruta de control recurrente que el empaquetado CMF mantiene deliberadamente en mayor precision para no degradar la estabilidad. El tamano oculto es 1024, la MLP tiene 3584 de ancho y el vocabulario alcanza 248.094 tokens, un tamano de embedding considerable para un modelo de este porte.
 
-Sobre el entrenamiento no hay informacion en el material proporcionado: no se detallan tokens de entrenamiento, composicion del dataset, ni si hubo RLHF, DPO u otra fase de alineamiento. La conversion tampoco conserva la cabeza MTP (multi-token prediction) que anuncia el config upstream, porque el checkpoint de origen no contiene tensores `mtp.*` fisicos; en consecuencia, este paquete no ofrece decodificacion especulativa. La innovacion destacable es la politica de cuantizacion del autor: en el perfil `q4tp` el cuerpo del decoder va a 4 bits, pero el embedding, la LM head, las normas y la ruta de control de Gated DeltaNet mantienen representaciones de mayor precision para no acumular error en los puntos criticos.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens vistos, ni sobre si hubo RLHF, DPO u otras fases de alineamiento; la model card de esta redistribucion no los detalla y remite a la card upstream. Tampoco se documenta ninguna innovacion adicional como decodificacion especulativa: el autor indica explicitamente que el checkpoint no contiene tensores fisicos `mtp.*`, por lo que esta release no incluye cabeza MTP ni decodificacion especulativa, aunque la config upstream la anuncie. El empaquetado CMF aplica una politica de precision mixta por tensor: en el perfil q4tp, el embedding de 248k tokens y el LM head se mantienen en q8_2f para evitar acumular un segundo error de cuatro bits en los dos extremos del vocabulario.
 
 ## Capacidades
 
-- Generacion de texto y conversacion por turnos mediante el tokenizer y la plantilla de chat embebidos en el propio archivo CMF.
-- Procesamiento de prompts de texto convencionales; la CLI de cortiq expone un flag `--no-think`, lo que sugiere la existencia de un modo de pensamiento o razonamiento explicito en el modelo base, aunque el autor no documenta sus caracteristicas.
-- Soporte declarado de contexto largo a nivel de config (hasta 262.144 posiciones), condicionado a la memoria disponible para el KV cache.
-- Capacidades multilingues: no disponible.
-- Tool calling / function calling: no disponible.
-- Uso como agente o razonamiento multi-paso: no disponible como capacidad documentada.
-- Vision y video: explicitamente NO soportados en este paquete, pese al nombre del modelo.
-- No incluye cabeza MTP ni decodificacion especulativa.
+- Generacion de texto y conversacion multi-turno mediante el tokenizer y la plantilla de chat embebidos en el fichero CMF.
+- Razonamiento de proposito general y respuesta a instrucciones, con un modo de pensamiento controlable mediante la opcion `--no-think` del runtime.
+- Generacion de codigo y explicaciones tecnicas, segun el uso tipico de un decodificador de esta familia (no verificado con benchmarks en esta release).
+- Capacidades multilingues: no declaradas en la model card; el vocabulario de 248k tokens sugiere cobertura amplia, pero no hay lista oficial de idiomas para esta release.
+- Soporte de tool calling / function calling: no documentado para esta release.
+- Soporte de agentes y razonamiento multi-paso: no documentado explicitamente; el contexto de 262k tokens lo permitiria en teoria, pero no hay validacion publicada.
+- Vision: no soportada. La torre de vision, el merger/proyector, la inyeccion de tokens visuales y la ruta canvas M-RoPE estan ausentes por diseno.
+- Audio: no soportado.
 
 ## Casos de uso
 
-- Prototipado y pruebas locales de LLM: permite validar prompts, plantillas de chat y flujos de generacion en un portatil sin GPU dedicada, gracias a un artefacto de entre 0,8 GB y 1 GB.
-- Asistentes de texto con requisitos de privacidad: al ejecutarse integramente en local con el runtime cortiq, los prompts y las respuestas no salen del equipo, algo util en entornos sanitarios, legales o industriales.
-- Resumen y analisis de documentos largos: la ventana nominal de 262.144 tokens del config permitiria procesar contratos, informes o transcripciones extensas en una sola pasada, siempre que la memoria para el KV cache lo permita.
-- Generacion de texto por lotes en CPU: tareas de redaccion asistida, reformulacion o generacion de descripciones donde el throughput no es critico y se prioriza el coste cero de GPU.
-- Chat embebido en aplicaciones de escritorio o moviles: el perfil `q4tp` de 798 MB es un candidato razonable para integrarse como componente local en una app con backend cortiq.
-- Evaluacion de cuantizacion: el par de artefactos `q4tp` y `q8_2f` sirve como banco de pruebas para comparar perdida de fidelidad frente a ahorro de memoria en un mismo modelo, con hashes SHA-256 publicados para garantizar reproducibilidad.
-- Despliegue en Mac con Apple Silicon: el autor documenta el uso con Metal mediante `CMF_GPU=1`, lo que habilita inferencia acelerada en equipos de escritorio de Apple sin CUDA.
+- Prototipado en equipos con poca VRAM: el perfil q4tp ocupa 798 MB, por lo que se puede cargar en GPUs de gama media y en Macs con memoria unificada limitada para probar pipelines de generacion de texto antes de escalar a un modelo mayor.
+- Generacion de texto en el borde (edge) o en portatiles: al caber en memoria de una sola GPU consumer, sirve para asistentes locales de redaccion, resumen y clasificacion sin dependencia de la nube.
+- Procesamiento de documentos largos: la ventana declarada de 262.144 tokens permite resumir o extraer informacion de contratos, informes o transcripciones extensas, aunque conviene medir el consumo de KV en cache antes de fijar el tamano real de contexto en produccion.
+- Chat de soporte tecnico de bajo coste: con la plantilla de chat embebida y el modo `--no-think`, se puede desplegar un asistente de primera linea para preguntas frecuentes, derivando los casos complejos a un modelo mayor.
+- Evaluacion comparativa de tecnicas de cuantizacion: los dos perfiles (q4tp y q8_2f) permiten medir el impacto de la precision en la calidad de salida sobre el mismo checkpoint, algo util para investigadores que estudian cuantizacion de modelos hibridos con atencion lineal.
+- Generacion de codigo en herramientas de desarrollo local: integrable en editores o scripts CLI mediante `cortiq run` para autocompletado y explicacion de fragmentos, siempre que se valide la calidad en el dominio concreto.
+- Base para experimentos de investigacion sobre arquitecturas hibridas: al conservar la ruta Gated DeltaNet en mayor precision, sirve para estudiar el comportamiento de capas de atencion lineal en tareas de texto sin el coste de un modelo multimodal completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La propia model card indica explicitamente que no se hace ninguna afirmacion de perplexity, calidad o throughput sin mediciones previas en el dispositivo objetivo, y que un proceso de conversion correcto o una prueba de humo en CPU no constituyen un resultado de rendimiento en Metal. Por tanto, no se incluye tabla comparativa de MMLU, HumanEval, GSM8K ni metricas equivalentes.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor indica expresamente que la card no hace afirmaciones de perplejidad, calidad o throughput no medidas.
+
+Los unicos datos de rendimiento publicados son de velocidad de decodificacion en un RTX A5000 (24 GB) con el perfil q4tp:
+
+| Backend | Hardware | Throughput (tok/s) | Comando |
+|---|---|---|---|
+| CUDA (`CMF_GPU=cuda`, cortiq 0.8.89) | RTX A5000 24 GB | 280,6 - 330,6 | `cortiq bench --tokens 64` |
+| Vulkan | RTX A5000 24 GB | 117,6 - 174,7 | `cortiq bench --tokens 64` |
+
+No hay datos de latencia, throughput en CPU ni resultados en Apple Silicon publicados; el autor advierte que una conversion correcta o una prueba en CPU no equivalen a un resultado de rendimiento en Metal.
 
 ## Requisitos de hardware
 
-- VRAM / memoria para los pesos: aproximadamente 0,8 GB con `MiniCPM-V-4.7-1B-q4tp.cmf` (798.400.417 bytes) y aproximadamente 1,04 GB con `MiniCPM-V-4.7-1B-q8_2f.cmf` (1.037.030.305 bytes).
-- Memoria adicional: hay que sumar el KV cache, cuyo tamano crece con la longitud de contexto; para prompts largos cerca del maximo nominal de 262.144 tokens el consumo puede superar ampliamente al de los pesos.
-- GPU consumer: si, cabe con holgura en cualquier GPU con 2 GB o mas de VRAM, incluidas GTX 1650, RTX 3060, RTX 4060 o RTX 4090. Las GPU de datacenter (A100, H100) no aportan ventaja por capacidad, solo por throughput agregado.
-- Apple Silicon: soportado a traves del backend Metal de cortiq con `CMF_GPU=1`, segun la documentacion del autor.
-- CPU: el modelo es ejecutable en CPU, ya que el flujo de verificacion incluye pruebas de humo sin GPU.
-- Opciones de despliegue: exclusivamente el runtime cortiq (libreria Rust, comandos `cortiq verify`, `cortiq run`, `cortiq info`). No hay soporte documentado para vLLM, llama.cpp, Ollama, TGI ni transformers, porque el formato CMF no es safetensors ni GGUF.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 0,8 GB para el perfil q4tp y 1,04 GB para q8_2f, solo para los pesos; hay que sumar la cache KV, que crece con la longitud de contexto y puede dominar el consumo en prompts largos.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM libre para contexto corto; el autor valida un RTX A5000 de 24 GB con CUDA y Vulkan.
+- Cabe en GPU consumer: si, en tarjetas de gama media y baja con suficiente margen para la cache KV; tambien en Apple Silicon con memoria unificada.
+- Opciones de despliegue: exclusivamente el runtime `cortiq` (instalable con `cargo install cortiq-cli --features cuda` para el backend CUDA). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, dado el formato CMF propietario.
+- Latencia y throughput: 280,6-330,6 tok/s en CUDA y 117,6-174,7 tok/s en Vulkan sobre RTX A5000, con decodificacion greedy y 64 tokens de benchmark; sin datos de CPU ni de Metal.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Formato |
+| Modelo | Parametros | Contexto | Vision | Licencia | Runtime / formato |
 |---|---|---|---|---|---|
-| infosave/MiniCPM-V-4.7-1B-cmf (esta ficha) | ~1.000 millones | 262.144 tokens (nominal del config) | Solo texto | Apache-2.0 | CMF (cortiq) |
-| openbmb/MiniCPM-V-4.7-1B (upstream) | ~1.000 millones | 262.144 tokens (nominal del config) | Texto, imagen y video | Apache-2.0 | Pesos originales (incluye 453 tensores de vision tower y 6 de merger) |
-| Otras alternativas de ~1B texto | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MiniCPM-V-4.7-1B-cmf (esta release) | no disponible (decodificador de 1B aprox.) | 262.144 | No (eliminada) | Apache-2.0 | cortiq / CMF |
+| openbmb/MiniCPM-V-4.7-1B (upstream) | 1B aprox. | 262.144 | Si | Apache-2.0 | Transformers / safetensors |
+| Qwen3-1.7B (referencia de la misma familia de decodificador) | 1,7B | no disponible en esta ficha | No | Apache-2.0 | Transformers, GGUF, vLLM |
+| Llama 3.2 1B | 1,2B | 131.072 | No | Llama 3.2 Community License | Transformers, GGUF, Ollama |
 
-La comparacion directa solo es posible con el checkpoint upstream, del que este paquete deriva: la diferencia no esta en el decodificador, sino en la eliminacion del vision tower, el merger/projector, la inyeccion de tokens visuales y la ruta canvas M-RoPE, junto con la cuantizacion CMF. No se dispone de datos comparativos de rendimiento frente a otras familias de tamano similar.
+La comparativa es orientativa: no hay benchmarks publicados para esta release que permitan situarla frente a las alternativas en calidad. La diferencia principal frente al upstream es la ausencia total de vision y el formato propietario; frente a Qwen3-1.7B y Llama 3.2 1B, la ventaja es el contexto declarado de 262k tokens y el footprint reducido, y la desventaja es el ecosistema limitado a `cortiq`.
 
 ## Limitaciones y advertencias
 
-- El nombre contiene "V", pero el paquete es solo texto: no acepta imagenes ni video. No existe vision encoder, merger/projector, inyeccion de tokens visuales ni posiciones canvas M-RoPE para tramos multimodales.
-- Enviar `<|image_pad|>` o `<|video_pad|>` en un prompt no habilita vision: son tokens de texto sin embeddings visuales detras.
-- No incluye cabeza MTP ni decodificacion especulativa, aunque el config upstream anuncie una capa MTP.
-- No hay datos publicados de perplexity, calidad, sesgos ni throughput; la model card lo declara de forma explicita. Cualquier cifra de rendimiento usada en produccion debe medirse en el dispositivo objetivo.
-- Los idiomas soportados no estan documentados, por lo que no se puede garantizar un comportamiento equivalente en castellano que en otros idiomas.
-- El contexto de 262.144 tokens es un valor nominal del config de origen, no una capacidad verificada en estos artefactos CMF, y su uso real depende de la memoria disponible para el KV cache.
-- Riesgo de alucinacion no cuantificado: no se han publicado evaluaciones de fidelidad para estos pesos cuantizados.
-- Ambiguedad de nomenclatura: `q8_2` se usa como abreviatura informal del perfil `q8_2f`; no existe un perfil `q8_2` distinto.
-- Dependencia de un runtime especifico: sin cortiq no se pueden cargar los archivos; no hay ruta de conversion a GGUF o safetensors documentada.
-- Licencia Apache-2.0, que permite uso comercial, pero los pesos derivan del release de OpenBMB: conviene revisar la model card upstream para informacion completa de licencia, uso y seguridad.
-- El repositorio registra 0 descargas y 0 likes, por lo que no cuenta con validacion de la comunidad sobre el comportamiento real de los artefactos.
+- No procesa imagenes ni video: la torre de vision, el proyector, la inyeccion de tokens visuales y la ruta canvas M-RoPE estan ausentes. Enviar `<|image_pad|>` o `<|video_pad|>` no activa vision; son texto plano.
+- Formato y runtime propietarios: los ficheros CMF solo se ejecutan con `cortiq`, lo que limita la integracion con vLLM, TGI, llama.cpp u Ollama y ata el despliegue a un proyecto de un unico mantenedor.
+- Sin benchmarks de calidad: no hay datos de perplejidad, MMLU, HumanEval ni similares; el autor pide validar en el dispositivo objetivo antes de desplegar.
+- Sin cabeza MTP ni decodificacion especulativa, pese a que la config upstream la anuncie.
+- Riesgo de alucinacion: inherente a un decodificador de este tamano, agravado por la ausencia de evaluaciones publicadas de fidelidad.
+- Sesgos: no documentados en la model card; al no haber informacion sobre el dataset de entrenamiento, no se puede evaluar la composicion ni los sesgos resultantes.
+- Idiomas: no se declara lista oficial; el comportamiento multilingue no esta verificado para esta release.
+- Licencia Apache-2.0 heredada del modelo base, lo que permite uso comercial, pero el autor remite a la card upstream para la informacion completa de licencia, uso y seguridad.
+- Consumo de memoria en contexto largo: la ventana de 262k tokens es teorica; la cache KV puede exceder la capacidad de GPUs pequenas, por lo que hay que medir antes de fijar el contexto en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/infosave/MiniCPM-V-4.7-1B-cmf
-- Modelo base (upstream): https://huggingface.co/openbmb/MiniCPM-V-4.7-1B
+- Repositorio Hugging Face: https://huggingface.co/infosave/MiniCPM-V-4.7-1B-cmf
+- Modelo base upstream: https://huggingface.co/openbmb/MiniCPM-V-4.7-1B
 - Repositorio del formato CMF: https://github.com/infosave2007/cmf
-- Runtime cortiq: referenciado como `library_name: cortiq` en la model card; no se proporciona URL directa en la informacion disponible.

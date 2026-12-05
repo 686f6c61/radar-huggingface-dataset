@@ -2,97 +2,112 @@
 
 ## Resumen
 
-locheal-verdict-2b es un fine-tune del modelo de decisión d1-2B de Liquid AI, publicado por el usuario kinasr sobre la base LFM3-VL-2B. A diferencia de un modelo generativo convencional, está orientado a la extracción de características y a la clasificación: devuelve respuestas calibradas sobre texto, imágenes y vídeo en un único paso forward, sin generar tokens de forma autorregresiva. El checkpoint declara 2.180.325.888 parámetros en safetensors y un repositorio de 4,5 GB.
+LocHeal Verdict 2B es un modelo de vision-lenguaje especializado en la reparacion automatica de localizadores web (self-healing locators) para suites de pruebas de automatizacion construidas con Playwright o Selenium. Lo desarrolla el usuario kinasr sobre el modelo base LiquidAI/d1-2B, que emplea la arquitectura tri-hibrida LFM3-VL-2B de Liquid AI. El modelo recibe una captura de pantalla anotada con Set-of-Marks (SoM), telemetria del localizador roto y una lista de candidatos DOM vivos, y devuelve en una sola pasada forward el indice del candidato correcto o una abstencion explicita.
 
-El modelo hereda la arquitectura híbrida del backbone LFM3, con 24 capas que combinan convoluciones cortas con compuerta, atención de ventana deslizante y atención global. Esa mezcla reduce el coste computacional frente a un transformer denso equivalente y permite latencias de milisegundos por decisión, lo que lo sitúa en la categoría de modelos "system-one" para edge y producción de alta frecuencia.
+El problema que resuelve es doble. Por un lado, los heuristicos tradicionales basados en similitud de atributos DOM fallan cuando un refactor de frontend cambia etiquetas, clases y jerarquia a la vez, y ademas producen falsos positivos peligrosos (False Heals) al hacer clic en un boton equivocado cuando el elemento objetivo ha sido eliminado. Por otro, los LLM generativos alucinan selectores XPath/CSS invalidos y anaden latencia de varios segundos. LocHeal Verdict 2B evita ambos problemas mediante seleccion de candidatos sobre elementos DOM vivos en lugar de generacion de cadenas.
 
-Su relevancia práctica está en sustituir tareas de clasificación, extracción de entidades, localización de objetos y estimación de cantidades que normalmente requieren un LLM generativo o un pipeline de modelos especializados. Al resolverlas en una sola pasada y con calibración explícita, encaja en sistemas donde la latencia y el coste por inferencia son críticos.
+Con 2.180.325.888 parametros y un repositorio de 4,5 GB, el modelo se posiciona como un componente de decision System 1: rapido, calibrado y con una puerta de abstencion (Unknown) entrenada explicitamente para no sanar cuando el elemento ha desaparecido. Soporta 17 idiomas y se distribuye bajo la licencia LFM Open License 1.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LFM3 híbrida: 24 capas (13 convoluciones cortas con compuerta, 5 de atención de ventana deslizante, 6 de atención global) |
-| Parametros totales | 2.180.325.888 (2,18B); la model card declara 1,92B |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | LFM3-VL-2B tri-hibrida (vision-lenguaje), basada en LiquidAI/d1-2B |
+| Parametros totales | 2.180.325.888 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; el autor evalua en MPS float16) |
 | Idiomas soportados | en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl |
-| Licencia | lfm1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | safetensors, con código personalizado (`custom_code`) |
+| Licencia | LFM Open License 1.0 (license: other) |
+| Formato de pesos | safetensors (libreria transformers, custom_code) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre LFM3-VL-2B, un backbone multimodal de Liquid AI que combina tres tipos de capa en sus 24 niveles: convoluciones cortas con compuerta, atención de ventana deslizante y atención global. Esta hibridación busca capturar dependencias locales de forma barata y reservar la atención completa para un número reducido de capas, lo que explica las latencias declaradas de 5,7 ms por decisión en H100 y 3,8 ms en MI325X.
+El modelo parte de LiquidAI/d1-2B, un modelo de decision construido sobre la arquitectura tri-hibrida LFM3-VL-2B de Liquid AI, que combina capas de atencion con componentes de estado recurrente para reducir el coste computacional en inferencia. LocHeal Verdict 2B anade un cabezal de lectura de slots (SlotReader) que, en una unica pasada forward, puntua los candidatos DOM superpuestos en la captura Set-of-Marks y emite una distribucion de probabilidad calibrada por temperatura sobre los indices de candidato mas la opcion Unknown.
 
-El checkpoint es un post-entrenamiento orientado a decisión, no un modelo conversacional al uso: la model card describe un modelo que "devuelve respuestas calibradas en un solo paso forward, sin generar tokens". No se detallan en la información disponible el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron RLHF o DPO. Tampoco se especifican los datos concretos del fine-tune de kinasr respecto al d1-2B original.
+El entrenamiento se realizo como fine-tuning supervisado sobre el modelo base con un curriculum 50/50: en la mitad de los ejemplos se proporciona una descripcion humana explicita del elemento objetivo y en la otra mitad el modelo debe inferir la intencion unicamente a partir de broken_locator, variable_name e intended_action. El conjunto de evaluacion out-of-distribution (locheal-ood-v1-benchmark, 360 muestras) cubre seis categorias: refactor de id/testid, reestructuracion CSS/DOM, deriva de copy e i18n, controles repetidos desambiguados, relayout de campos de formulario y estados no sanables (elemento eliminado, skeleton de carga, modal o consentimiento bloqueante). Se aplico calibracion de temperatura post-entrenamiento para reducir el error de calibracion esperado (ECE) del 17,0% del base al 0,4%.
 
 ## Capacidades
 
-- Clasificación calibrada sobre texto, imágenes y vídeo en una sola pasada forward.
-- Extracción de texto, números y fechas junto con sus spans.
-- Localización de objetos en imágenes.
-- Estimación de cantidades con intervalo de confianza.
-- Respuesta a múltiples preguntas sobre un mismo estado en una única llamada.
-- Procesamiento multimodal image-text-to-text.
-- Cobertura multilingüe en 16 idiomas, incluidos español, inglés, árabe, chino, francés, alemán, italiano, japonés, coreano, portugués, vietnamita, tailandés, indonesio, hindi, ruso y polaco.
-- Soporte de tool calling y razonamiento multi-paso: no disponible en la información proporcionada.
+- Seleccion de candidato DOM en una sola pasada forward mediante SlotReader, sin generacion token a token de selectores.
+- Grounding visual y semantico combinado sobre capturas Set-of-Marks.
+- Abstencion explicita (Unknown) ante elementos eliminados, bloqueados por modal o en estado de carga.
+- Funcionamiento con o sin descripcion humana del elemento objetivo (curriculum 50/50).
+- Puntuacion de probabilidad calibrada por temperatura (ECE 0,4%, Brier 0,0068).
+- Procesamiento de telemetria de localizador roto: broken_locator, variable_name, intended_action.
+- Capacidades multilingues en 17 idiomas, relevante para deriva de copy e i18n.
+- Integracion con pipelines de Playwright/Selenium mediante extraccion de elementos interactivos vivos.
+- No se documentan capacidades de tool calling, agentes multi-paso, audio ni thinking mode.
 
 ## Casos de uso
 
-- Moderación de contenido visual: el modelo puede clasificar imágenes y vídeo en categorías predefinidas con probabilidad calibrada, lo que permite fijar umbrales de revisión humana de forma explícita en lugar de depender de la confianza implícita de un LLM generativo.
-- Extracción de datos de documentos: al devolver spans de texto, números y fechas, encaja en pipelines de digitalización de facturas, formularios o contratos donde se necesita localizar el campo exacto y no solo su valor.
-- Control de calidad en líneas de producción: la localización de objetos y la estimación de cantidades con intervalo permiten detectar defectos o contar piezas en imágenes industriales con latencias de milisegundos.
-- Enrutamiento y triaje en atención al cliente: clasificar tickets o mensajes entrantes por categoría y urgencia en una sola pasada reduce el coste frente a un modelo generativo, siempre que la ventana de contexto sea suficiente para el historial.
-- Análisis de vídeo en tiempo real: la capacidad de decidir sobre vídeo con latencia de milisegundos lo hace apto para sistemas de vigilancia, señalización o monitorización donde no cabe un pipeline generativo.
-- Anonimización y etiquetado de datasets: la extracción de spans facilita marcar entidades sensibles en corpus multilingües antes de entrenar otros modelos.
-- Verificación de respuestas en sistemas RAG: usar el modelo como clasificador de relevancia o de contradicción sobre pares pregunta-respuesta, aprovechando su calibración para descartar recuperaciones dudosas.
+- Reparacion automatica de localizadores en suites Playwright: ante un fallo de selector, el framework extrae los elementos interactivos vivos, superpone badges SoM y el modelo elige el indice correcto; el framework sintetiza despues un localizador valido al 100% sobre el nodo DOM real.
+- Prevencion de falsos positivos en CI/CD: cuando un desarrollador elimina un boton o rompe una pagina, el modelo devuelve Unknown con 0,0% de False-Heal Rate, evitando que el pipeline haga clic en un distractor cercano y enmascare un bug real.
+- Migracion de frameworks de prueba: al pasar de Selenium a Playwright o tras un rediseno de frontend, el modelo reasigna localizadores rotos basandose en intencion semantica y posicion visual, reduciendo el mantenimiento manual.
+- Pruebas de internacionalizacion: la categoria copy_and_i18n_drift alcanza 98,3% de acierto, por lo que el modelo sostiene localizadores cuando cambian los textos de la interfaz en cualquiera de los 17 idiomas soportados.
+- Desambiguacion de controles repetidos: en tablas o listas con botones identicos, el modelo usa el contexto visual y la telemetria de variable_name para seleccionar el control correcto (100,0% en disambiguated_repeated_control).
+- Monitorizacion de calidad en produccion: integrado en un runner de QA, puede puntuar la confianza de cada curacion y derivar a revision humana los casos con probabilidad baja, gracias a su calibracion (ECE 0,4%).
+- Deteccion de estados bloqueantes: distingue skeletons de carga y modales de consentimiento (100,0% de recall en ambos subtipos) para evitar curaciones prematuras mientras la UI aun no esta lista.
 
 ## Benchmarks y rendimiento
 
-La model card del d1-2B afirma que lidera los modelos abiertos d1 en promedio y en un conjunto de más de cien benchmarks de decisión, por delante de d1-3B con menos de dos tercios de su tamaño. Sin embargo, no se proporcionan en la información disponible las puntuaciones numéricas concretas por benchmark (MMLU, HumanEval, GSM8K u otros), ni resultados específicos del fine-tune de kinasr.
+Evaluacion sobre locheal-ood-v1-benchmark (360 muestras, 300 sanables y 60 no sanables), 4 rotaciones ciclicas de opciones, MPS float16, calibracion nativa de SlotReader.
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Modelo | Top-1 global (360) | Top-1 sanable (300) | Top-2 sanable (300) | Recall Unknown (60) | False-Heal Rate | Safe Action | ECE | Brier |
+|---|---|---|---|---|---|---|---|---|
+| kinasr/locheal-verdict-2b | 99,7% (359/360) | 99,7% | 100,0% | 100,0% | 0,0% | 100,0% | 0,4% | 0,0068 |
+| heuristic-dom-matcher (reglas) | 93,3% | 98,7% | 99,7% | 66,7% | 33,3% | 93,3% | 5,4% | 0,0959 |
+| LiquidAI/d1-2B (zero-shot) | 92,2% | 91,7% | 98,7% | 95,0% | 5,0% | 98,9% | 17,0% | 0,1703 |
+| LiquidAI/LFM3-VL-2B (zero-shot) | 76,1% | 79,0% | 89,0% | 61,7% | 38,3% | 84,7% | 9,2% | 0,3472 |
+
+Precision por categoria:
+
+| Categoria / subtipo | Filas | locheal-verdict-2b | d1-2B | heuristic-dom-matcher | LFM3-VL-2B |
+|---|---|---|---|---|---|
+| id_testid_refactor | 60 | 100,0% | 91,7% | 100,0% | 78,3% |
+| css_dom_restructure | 60 | 100,0% | 93,3% | 100,0% | 73,3% |
+| copy_and_i18n_drift | 60 | 98,3% | 83,3% | 93,3% | 78,3% |
+| disambiguated_repeated_control | 60 | 100,0% | 90,0% | 100,0% | 81,7% |
+| form_field_relayout | 60 | 100,0% | 100,0% | 100,0% | 83,3% |
+| Unknown (todos los no sanables) | 60 | 100,0% | 95,0% | 66,7% | 61,7% |
+| target_deleted | 15 | 100,0% | 93,3% | 26,7% | 26,7% |
+| loading_skeleton_state | 15 | 100,0% | 93,3% | 53,3% | 53,3% |
+| modal_or_consent_blocked | 15 | no disponible (tabla truncada en la model card) | no disponible | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo de 2,18B en fp16 requiere alrededor de 4,4 GB de pesos, más overhead de activaciones y del codificador visual.
-- GPU recomendadas: la model card cita latencias medidas en NVIDIA H100 (5,7 ms por decisión) y AMD MI325X (3,8 ms por decisión).
-- Cabe en GPU de consumo: previsiblemente sí en tarjetas con 8 GB o más en fp16, y en 6 GB o menos con cuantización a 8 bits, aunque no se confirman cuantizaciones publicadas.
-- Opciones de despliegue: al usar `custom_code` y la librería transformers, requiere cargar el código remoto del repositorio; no se confirma soporte en vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: 5,7 ms por decisión en H100 y 3,8 ms en MI325X según el autor del modelo base; el throughput agregado no está disponible.
+- VRAM estimada para inferencia: aproximadamente 4,4 GB en float16 (2,18 mil millones de parametros), mas el coste de procesar la imagen Set-of-Marks. No se publican cifras oficiales.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM en float16; el autor evalua en MPS float16 (Apple Silicon). Para despliegue en servidor se recomienda A100, H100 o L40S si se necesita throughput alto.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas (RTX 3060 Ti, RTX 4060, RTX 4070, RTX 4090) en float16; con cuantizacion de 4 bits cabria en GPU de 6 GB, aunque el autor no publica variantes cuantizadas.
+- Opciones de despliegue: transformers con custom_code (requerido por el modelo); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI. Dado el uso de custom_code y el cabezal SlotReader, el despliegue via transformers es la via soportada.
+- Latencia y throughput: no se publican cifras. La model card enfatiza la inferencia en una sola pasada forward frente a la generacion token a token de LLM generativos, lo que reduce la latencia de forma estructural.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| kinasr/locheal-verdict-2b | 2,18B | no disponible | Decisión multimodal (fine-tune de d1-2B) | lfm1.0 | Hugging Face |
-| LiquidAI/d1-2B | 1,92B | no disponible | Decisión multimodal | lfm1.0 | Hugging Face |
-| LiquidAI/d1-3B | no disponible | no disponible | Decisión multimodal | lfm1.0 | Hugging Face |
-| LiquidAI/d1-Omni-2B | no disponible | no disponible | Decisión multimodal con audio | lfm1.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Enfoque | Top-1 OOD | False-Heal Rate | Licencia |
+|---|---|---|---|---|---|---|
+| kinasr/locheal-verdict-2b | 2,18 B | no disponible | Seleccion de candidatos + grounding visual | 99,7% | 0,0% | LFM Open License 1.0 |
+| LiquidAI/d1-2B | 2 B (aprox.) | no disponible | Modelo de decision base | 92,2% | 5,0% | LFM Open License 1.0 |
+| LiquidAI/LFM3-VL-2B | 2 B (aprox.) | no disponible | Vision-lenguaje generalista | 76,1% | 38,3% | LFM Open License 1.0 |
+| heuristic-dom-matcher | no aplica | no aplica | Reglas de similitud DOM | 93,3% | 33,3% | no aplica |
 
-La comparación con modelos generativos de tamaño similar (por ejemplo, LLM de 2B para clasificación) no está disponible en la información proporcionada, y requeriría datos de rendimiento que aquí no se aportan.
+Frente a las alternativas, LocHeal Verdict 2B destaca por su tasa de falsos positivos nula y su calibracion (ECE 0,4% frente al 17,0% del base), a costa de estar especializado exclusivamente en curacion de localizadores web. No se dispone de comparacion con otros modelos especializados de self-healing publicados.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto libre ni conversación; su salida son decisiones, spans y etiquetas calibradas.
-- El fine-tune lo publica un usuario individual (kinasr), no Liquid AI, por lo que no cuenta con la validación ni el soporte del autor original.
-- La model card del d1-2B declara 1,92B de parámetros mientras que safetensors reporta 2,18B; la discrepancia no está explicada en la información disponible.
-- Licencia lfm1.0: es necesario revisar sus términos antes de uso comercial, ya que no es una licencia permisiva estándar (Apache 2.0 o MIT).
-- Requiere `trust_remote_code` por el uso de `custom_code`, lo que implica ejecutar código del repositorio y aumenta la superficie de riesgo en producción.
-- No se documentan sesgos conocidos, tasas de alucinación ni límites de contexto en la información proporcionada.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, sin evidencia de uso en producción ni validación comunitaria.
-- La fecha de creación del repositorio (2026-11-07) y la falta de benchmarks específicos del fine-tune impiden evaluar su calidad frente al d1-2B original.
+- Dominio muy restringido: solo esta entrenado para curacion de localizadores web y seleccion de elementos DOM; no es un modelo de proposito general.
+- Depende de la calidad del pipeline externo: requiere que Playwright/Selenium extraiga los elementos interactivos vivos y genere la captura Set-of-Marks; errores en esa extraccion degradan el rendimiento.
+- La model card esta truncada en la tabla de benchmarks (subtipo modal_or_consent_blocked), por lo que falta parte de la evaluacion publicada.
+- No se documentan sesgos especificos, pero al ser un fine-tuning de un modelo multilingue hereda los sesgos del base en los 17 idiomas soportados.
+- Riesgo de alucinacion mitigado por el paradigma de seleccion de candidatos, pero la puerta Unknown puede producir abstenciones conservadoras en UIs muy dinamicas.
+- Licencia LFM Open License 1.0: es necesario revisar los terminos en liquid.ai/lfm-license antes de uso comercial; no es una licencia permisiva tipo Apache o MIT.
+- Requiere transformers con custom_code, lo que limita la portabilidad a otros runtimes de inferencia.
+- No se publican datos de longitud de contexto, cuantizaciones soportadas ni latencia, lo que dificulta el dimensionamiento en produccion.
+- El modelo tiene 202 descargas y 1 like en el momento de la consulta: ecosistema y validacion externa muy limitados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kinasr/locheal-verdict-2b
-- Modelo base LFM3-VL-2B: https://huggingface.co/LiquidAI/LFM3-VL-2B
-- Modelo d1-2B: https://huggingface.co/LiquidAI/d1-2B
-- Modelo d1-Omni-2B: https://huggingface.co/LiquidAI/d1-Omni-2B
-- Colección LFM3: https://huggingface.co/collections/LiquidAI/lfm3
-- Blog de lanzamiento de open d1: https://www.liquid.ai/blog/open-d1
-- Documentación de LFM: https://docs.liquid.ai/lfm/getting-started/welcome
-- Consola de Liquid AI: https://console.liquid.ai/dashboard
-- Playground de Liquid AI: https://playground.liquid.ai/
-- Fine-tune relacionado del mismo autor: https://huggingface.co/kinasr/visual-verdict-2b
+- Modelo base: https://huggingface.co/LiquidAI/d1-2B
+- Licencia LFM Open License 1.0: https://www.liquid.ai/lfm-license
+- No se han encontrado en la informacion disponible papers, blogs, repositorios ni demos adicionales.

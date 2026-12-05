@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 176,
+  "downloads_30d": 182,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -59,19 +59,19 @@
       "snippet": "We break barriers so builders can move faster, from prototype to global scale. That’s the power of Intel Inside®"
     },
     {
-      "title": "Intel Inside : conçu pour l'IA",
-      "url": "https://www.intel.fr/content/www/fr/fr/homepage.html",
-      "snippet": "Innovation Intel nommée l'une des entreprises les plus innovantes des États-Unis Le magazine Fortune salue les innovations de …"
+      "title": "Intel® Driver & Support Assistant",
+      "url": "https://www.intel.com/content/www/us/en/support/detect.html",
+      "snippet": "Download Drivers & Software Using this utility, you will see a curated list of available updates for your identified Intel® products."
+    },
+    {
+      "title": "Assistant pilotes et support Intel®",
+      "url": "https://www.intel.fr/content/www/fr/fr/support/detect.html",
+      "snippet": "Intel® Driver & Support Assistant maintient votre système à jour en fournissant une assistance personnalisée et des mises à jour en …Read more"
     },
     {
       "title": "Intel — Wikipédia",
       "url": "https://fr.wikipedia.org/wiki/Intel",
-      "snippet": "Intel Corporation est une entreprise américaine fondée en 1968 par Gordon Moore, Robert Noyce et Andrew Grove. Elle est le …"
-    },
-    {
-      "title": "Intel Gaming Access",
-      "url": "https://game.intel.com/fr/",
-      "snippet": "Intel’s fastest gaming desktop processor delivers incredible performance for gamers, with clock speeds up to 6.0 GHz and up to 18% …"
+      "snippet": "Intel Corporation est une entreprise américaine fondée en 1968 par Gordon Moore, Robert Noyce et Andrew Grove. Elle est le …Read more"
     }
   ]
 }

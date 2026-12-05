@@ -1,92 +1,109 @@
 # Valen-Team/Valen-Decision-1.5-2B-ONNX
 
 ## Resumen
-Valen-Decision-1.5-2B-ONNX es la variante en formato ONNX de Valen-Decision-1.5-2B, un modelo de decisión multimodal (image-text-to-text) desarrollado por Valen-Team y construido sobre Qwen/Qwen3.5-2B. A diferencia de un modelo generativo convencional, Valen está especializado en producir salidas estructuradas y tipadas (predicados, probabilidades, elecciones y puntuaciones) a partir de texto, imágenes y vídeo, en una sola pasada forward. Resuelve tareas de clasificación y verificación: enrutado de tickets de soporte, validación de imágenes de producto frente a requisitos y etiquetado de acciones en vídeo.
 
-El modelo se distribuye con licencia Apache 2.0, un repositorio de 8,9 GB y soporte para la librería transformers mediante código personalizado (`trust_remote_code=True`). La familia Valen se ofrece en tres tamaños (0,8B, 2B y 4B) y tres formatos (nativo, ONNX y GGUF), con variantes de precisión específicas por formato; esta ficha corresponde a la variante ONNX de 2B.
+Valen-Decision-1.5-2B-ONNX es la exportación a ONNX Runtime del modelo Valen-Decision-1.5-2B, desarrollado por Valen-Team. No es un modelo generativo de propósito general, sino un modelo de decisión especializado que responde a preguntas tipadas (predicados booleanos, elecciones múltiples, puntuaciones y localización de objetos en imágenes) sobre entradas multimodales de texto, imagen y fotogramas de vídeo. Su base es Qwen/Qwen3.5-2B, sobre la que el equipo ha añadido cabezas específicas de decisión y atención bidireccional por bloques.
 
-La relevancia actual del modelo radica en su enfoque: en lugar de generar texto libre, expone una API de "decisiones" compatible con dos formatos (SystemOne de Jev y Decisions de OpenAI) y devuelve resultados estructurados verificables, lo que facilita su integración en pipelines de producción donde se necesita una respuesta tipada y no una cadena de texto. El autor publica además código de entrenamiento y un dataset de 100k ejemplos para ajuste fino.
+La relevancia de esta ficha concreta reside en que el repositorio contiene exclusivamente los grafos ONNX (backbone, embedding, visión, decisión y grounding), lo que permite ejecutar inferencia sin PyTorch ni Transformers, usando únicamente ONNX Runtime a través de los SDK oficiales de Python y JavaScript. Esto reduce la huella de dependencias y facilita el despliegue en entornos de producción donde el stack de PyTorch no está disponible o resulta excesivo.
+
+El modelo está pensado para tareas de clasificación y enrutamiento: triaje de tickets de soporte, verificación de imágenes de producto contra requisitos, etiquetado de acciones en vídeo y localización de objetos mediante preguntas de tipo bbox. La model card indica que los datos de entrenamiento de Valen-Decision-1.5 no son públicos y que la licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal derivada de Qwen3.5-2B (image-text-to-text), con cabecera de decisión y salida estructurada; código personalizado |
-| Parametros totales | 2B (según denominación del modelo) |
+| Arquitectura | Transformer multimodal derivado de Qwen3.5-2B, con atención bidireccional por bloques y cabezas de decisión y grounding |
+| Parametros totales | 2B (según el nombre del modelo y el modelo base Qwen/Qwen3.5-2B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ONNX q8-mlp (variante de cuantización específica del formato ONNX); la familia incluye también F32 y Q8_0 en otros formatos |
+| Tipos de cuantizacion | fp32, q8-mlp (MLP con pesos a 8 bits, resto FP32), cuda-fp16 (backbone y embedding FP16, visión y cabezas FP32) |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | ONNX (repo de 8,9 GB); la familia ofrece también pesos nativos y GGUF |
+| Formato de pesos | ONNX (grafos backbone, embedding, vision, decision y grounding) |
 
 ## Arquitectura y entrenamiento
-El modelo parte de Qwen/Qwen3.5-2B, un transformer multimodal de 2B parámetros, y añade una capa de decisión que transforma la entrada (texto, imagen o vídeo) en salidas tipadas: predicados con probabilidad, elecciones (choices) y puntuaciones (scores), todo en un único forward pass. La API admite dos esquemas de petición: SystemOne (formato `state`/`questions` con tipos como `noul`) y Decisions (formato `input`/`questions` con tipos como `predicate`). Esta variante ONNX está pensada para ejecución offline en Python y JavaScript mediante SDKs ONNX, y para despliegue en GPU vía Python ONNX CUDA.
 
-No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF/DPO en la información proporcionada. El autor publica el código de entrenamiento en GitHub y el dataset Valen-Training-General-100k en Hugging Face, lo que permite reproducir o extender el ajuste. La model card menciona que las variantes GGUF Q4/Q5 no superaron los controles de calidad y que solo se recomiendan F32/Q8_0; también advierte que el soporte en llama.cpp/Ollama oficiales sin modificar no está garantizado.
+El modelo parte de Qwen/Qwen3.5-2B y añade dos modificaciones descritas en la model card: atención bidireccional por bloques (block-bidirectional attention) y una cabeza de grounding para bbox. El resultado es que una sola pasada forward devuelve probabilidades para preguntas de tipo predicate, choice y score, además de una caja delimitadora para cada pregunta de tipo bbox. La exportación a ONNX separa el grafo en cinco componentes (backbone, embedding, vision, decision y grounding), cada uno con su hash SHA256 registrado en `valen_onnx.json`.
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card indica explícitamente que los datos de entrenamiento de Valen-Decision-1.5 no son públicos. Tampoco se detalla la innovación de decodificación especulativa ni otras optimizaciones de inferencia más allá de la exportación ONNX y las variantes de precisión.
 
 ## Capacidades
-- Clasificación de mensajes de cliente y enrutado de tickets mediante predicados con probabilidad asociada.
-- Verificación de imágenes frente a requisitos (por ejemplo, cribado de imágenes de producto) con salida estructurada.
-- Identificación de acciones en vídeo y etiquetado de contenido audiovisual.
-- Salida tipada y estructurada (predicados, elecciones, puntuaciones) en una sola pasada, sin generación de texto libre.
-- Soporte de dos formatos de API de decisión: SystemOne (Jev) y Decisions (OpenAI).
-- Entrada multimodal: texto, imagen y vídeo (el vídeo directo no está soportado por el paquete GGUF precompilado 0.1.0 según la model card; para ONNX no se detalla).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- No se documentan tool calling, function calling ni modo de razonamiento multi-paso en la información disponible.
+
+- Clasificación de mensajes de cliente mediante preguntas de tipo predicate (respuesta probabilística booleana).
+- Preguntas de tipo choice (selección entre opciones) y score (puntuación numérica).
+- Verificación de imágenes contra requisitos mediante preguntas tipadas sobre la imagen.
+- Localización de objetos en imágenes mediante preguntas de tipo bbox, que devuelven caja `[x1, y1, x2, y2]`, punto `[x, y]` y confianza normalizados a 0–1.
+- Procesamiento de fotogramas de vídeo para identificar acciones.
+- Salida estructurada y tipada (image-text-to-typed-output), no generación de texto libre.
+- Inferencia sin PyTorch ni Transformers, solo con ONNX Runtime mediante los SDK de Python y JavaScript.
+- Soporte de ejecución en CPU (variantes fp32 y q8-mlp) y en GPU NVIDIA mediante CUDAExecutionProvider (variante cuda-fp16).
+- No se documentan capacidades de tool calling, agentes ni modo thinking en la información disponible.
 
 ## Casos de uso
-- Enrutado de tickets de soporte: el modelo recibe el texto del ticket y devuelve predicados con probabilidad para cada categoría, permitiendo dirigirlo automáticamente al equipo adecuado. El Cookbook oficial documenta este flujo completo.
-- Cribado de imágenes de producto: se envía la imagen y una lista de requisitos; el modelo devuelve, por cada requisito, una probabilidad de cumplimiento, lo que permite aceptar o rechazar automáticamente listados en un marketplace.
-- Etiquetado de vídeo: identificación de acciones presentes en un clip para indexación y búsqueda posterior, con salidas estructuradas listas para almacenar en base de datos.
-- Moderación de contenido: verificación de si un texto o imagen cumple políticas definidas como predicados, con umbral de probabilidad configurable.
-- Automatización de flujos de decisión en aplicaciones Python/JavaScript offline: uso de los SDKs ONNX para clasificar entradas localmente sin conexión ni GPU dedicada.
-- Servicio C++ en Linux sobre CPU: despliegue con el runtime personalizado de Valen en formato GGUF (prebuilt 0.1.0) para servicios de decisión de baja latencia sin GPU.
-- Ajuste fino para dominios propios: a partir del código de entrenamiento y del dataset Valen-Training-General-100k publicados, adaptar el modelo a taxonomías y requisitos específicos de una organización.
+
+- Triaje de tickets de soporte: el modelo responde a preguntas predicate como "¿el cliente solicita un cambio de dirección de entrega?" y devuelve una probabilidad que permite enrutar el ticket al equipo adecuado. El Cookbook oficial incluye un tutorial específico de ticket routing.
+- Verificación de imágenes de producto: se envían preguntas tipadas sobre la imagen para comprobar si cumple requisitos (por ejemplo, presencia de un objeto o característica concreta) y se usa la probabilidad devuelta como criterio de aceptación o rechazo. El Cookbook incluye un tutorial de product-image screening.
+- Etiquetado de acciones en vídeo: procesando fotogramas como entrada, el modelo identifica acciones mediante preguntas tipadas, lo que permite generar metadatos estructurados para catálogos o sistemas de búsqueda. Hay un tutorial de video tagging en el Cookbook.
+- Localización de objetos en imágenes: mediante preguntas bbox se obtienen cajas y puntos normalizados, útil para anotación asistida, recorte automático o control de calidad visual.
+- Clasificación de intención en conversaciones: las preguntas de tipo choice permiten mapear un mensaje a una de varias categorías predefinidas con una probabilidad asociada, sin necesidad de generar texto.
+- Puntuación de cumplimiento o calidad: las preguntas de tipo score permiten asignar una puntuación numérica a un mensaje o imagen, útil para priorización o filtrado.
+- Despliegue en entornos sin PyTorch: al ejecutarse solo con ONNX Runtime, encaja en servicios ligeros, funciones serverless o aplicaciones Node.js donde instalar el stack completo de Transformers no es viable.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+La model card incluye una validación comparativa de cada variante ONNX frente al modelo nativo Valen-Decision-1.5-2B en FP32 sobre CPU, a partir de `validation.json`:
+
+| Variante | Dispositivo | Peticiones | Resultado |
+|---|---|---|---|
+| fp32 | CPU | 13 recetas del Cookbook (texto, imagen, fotogramas de vídeo), 215 números | Concordancia de decisión 100,00 %; MAE de probabilidad 2,8e-05, máximo 0,00057 |
+| q8-mlp | CPU | 13 recetas del Cookbook (texto, imagen, fotogramas de vídeo), 215 números | Concordancia de decisión 100,00 %; MAE de probabilidad 0,00086, máximo 0,012 |
+| cuda-fp16 | NVIDIA H200, CUDA | Peticiones de texto, imagen y bbox, 44 números | Concordancia de decisión 100,00 %; MAE de probabilidad 0,00018, máximo 0,001; caja máximo 0,00022 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible de forma explícita; el tamaño del repo ONNX es de 8,9 GB, pero la model card advierte que el tamaño de fichero no equivale al requisito de RAM.
-- GPU recomendadas: no se especifican modelos concretos; el ejemplo de la model card ejecuta en CUDA con `torch.float32_matmul_precision("highest")` y `cudnn.allow_tf32 = False`.
-- GPU de consumo: no se confirma compatibilidad con GPU de consumo en la información disponible.
-- Opciones de despliegue: SDKs ONNX para Python/JavaScript (offline), Python ONNX CUDA para GPU, runtime personalizado de Valen con GGUF para C++ en Linux CPU, y backends SGLang/vLLM mencionados en la guía de versiones. No se garantiza soporte en llama.cpp/Ollama oficiales sin modificar.
-- Latencia y throughput: no disponibles; la model card indica explícitamente que no se promete rendimiento no medido.
+
+- VRAM estimada para inferencia: no disponible de forma explícita; los tamaños de descarga de cada variante son 8,97 GB (fp32), 6,36 GB (q8-mlp) y 5,20 GB (cuda-fp16), incluyendo el grafo de visión.
+- GPU recomendadas: la validación de la variante cuda-fp16 se realizó en una NVIDIA H200. No se documentan requisitos mínimos de VRAM ni otras GPU probadas.
+- Cabe en GPU de consumo: no confirmado en la información disponible; el tamaño de la variante cuda-fp16 (5,20 GB) sugiere que podría caber en GPUs con al menos 6–8 GB de VRAM, pero no se aporta confirmación oficial.
+- Opciones de despliegue: ONNX Runtime con los SDK oficiales de Python (`valen-sdk[onnx]` o `valen-sdk[cuda]`) y JavaScript (`@valen-team/sdk`), con proveedores CPUExecutionProvider y CUDAExecutionProvider. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| Valen-Decision-1.5-2B-ONNX | 2B | no disponible | ONNX | apache-2.0 | Decisión multimodal con salida estructurada |
-| Valen-Decision-1.5-0.8B | 0,8B | no disponible | nativo/ONNX/GGUF | apache-2.0 | Misma familia, menor tamaño |
-| Valen-Decision-1.5-4B | 4B | no disponible | nativo/ONNX/GGUF | apache-2.0 | Misma familia, mayor tamaño |
-| Qwen/Qwen3.5-2B | 2B | no disponible | nativo | no disponible | Modelo base generativo multimodal |
+No se dispone de información sobre modelos comparables de la misma categoría (modelos de decisión multimodal con salida tipada) en la documentación proporcionada. Se puede comparar con su modelo base y con su versión nativa:
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada. La comparación se limita a parámetros, formato y licencia.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Valen-Decision-1.5-2B-ONNX | 2B | no disponible | ONNX | apache-2.0 | Variantes fp32, q8-mlp, cuda-fp16; inferencia sin PyTorch |
+| Valen-Decision-1.5-2B (nativo) | 2B | no disponible | no disponible | apache-2.0 | Modelo de referencia FP32 en CPU para la validación |
+| Qwen/Qwen3.5-2B (base) | 2B | no disponible | no disponible | no disponible | Modelo base sobre el que se construye Valen |
 
 ## Limitaciones y advertencias
-- No se han publicado datos de sesgos, evaluación de alucinación ni cobertura idiomática; deben evaluarse antes de uso en producción.
-- El modelo está diseñado para devolver decisiones estructuradas, no para generación de texto libre; usarlo fuera de ese propósito puede dar resultados no representativos.
-- Las variantes GGUF Q4/Q5 no superaron los controles de calidad según la model card; solo se recomiendan F32/Q8_0 en ese formato.
-- El paquete GGUF precompilado 0.1.0 no compila soporte directo de vídeo; las pruebas históricas de vídeo con compilación desde fuente no cualifican al paquete precompilado.
-- No se garantiza compatibilidad con llama.cpp/Ollama oficiales sin modificar.
-- La validación P1 se limita a imágenes fijas sobre el binario precompilado exacto con 0.8B Q8_0; no debe extenderse a otros tamaños.
-- El tamaño del fichero no equivale al requisito de RAM; debe medirse el consumo real en el entorno de despliegue.
-- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base Qwen3.5-2B y de los datasets publicados antes de uso comercial.
-- El modelo requiere `trust_remote_code=True`, lo que implica ejecutar código del autor; auditar el código antes de desplegar.
+
+- No es un modelo generativo de texto libre: está diseñado para responder preguntas tipadas y devolver probabilidades o cajas, no para mantener conversaciones abiertas.
+- Los datos de entrenamiento no son públicos, lo que impide auditar la composición del dataset y evaluar sesgos de forma independiente.
+- No se documentan sesgos conocidos ni evaluaciones de robustez más allá de la validación de concordancia con el modelo nativo.
+- Riesgo de alucinación: no aplica en el sentido habitual de generación de texto, pero las probabilidades y cajas devueltas pueden ser incorrectas en entradas fuera de distribución; la model card menciona políticas de incertidumbre en el Cookbook, pero no se detallan aquí.
+- Limitaciones de contexto e idioma: no disponibles; la ficha de Hugging Face no lista idiomas soportados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las notas de licencia de los materiales del Cookbook y del modelo base Qwen3.5-2B.
+- La validación reportada es limitada (13 recetas y 215 números en CPU; 44 números en GPU), por lo que no constituye una evaluación exhaustiva de producción.
+- El repositorio ocupa 21,3 GB, aunque el SDK descarga solo la variante seleccionada y reutiliza la caché.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/Valen-Team/Valen-Decision-1.5-2B-ONNX
+- Modelo nativo: https://huggingface.co/Valen-Team/Valen-Decision-1.5-2B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Repositorio GitHub: https://github.com/Valen-Team/Valen
-- Dataset de entrenamiento: https://huggingface.co/datasets/Valen-Team/Valen-Training-General-100k
-- Demo y API gratuita: https://valen-team.github.io/
+- Web y API gratuita: https://valen-team.github.io/
+- Playground Space: https://huggingface.co/spaces/Valen-Team/Valen-API
+- Repositorio de código de entrenamiento: https://github.com/Valen-Team/Valen
+- SDK Python: https://github.com/valen-team/valen-sdk-python
+- SDK JavaScript: https://github.com/valen-team/valen-sdk-js
+- Guía ONNX: https://valen-team.github.io/docs/valen/onnx/
 - Cookbook: https://valen-team.github.io/cookbook/
-- Documentación de inicio rápido: https://valen-team.github.io/docs/valen/quickstart/
-- Documentación de API: https://valen-team.github.io/docs/valen/api/
-- Guía de selección de versión: https://valen-team.github.io/docs/valen/choosing/
-- Validación y rendimiento: https://valen-team.github.io/cookbook/validation/
-- API SystemOne (Jev): https://docs.typesafe.ai/api/system-one
-- API Decisions (OpenAI): https://developers.openai.com/api/docs/guides/decisions
-- Demo en vídeo: https://raw.githubusercontent.com/Valen-Team/Valen/main/assets/demos/valen-decision-1.5-demo.mp4
+- API basics: https://valen-team.github.io/cookbook/api-quickstart/
+- Local inference basics: https://valen-team.github.io/cookbook/local-inference/
+- Ticket routing: https://valen-team.github.io/cookbook/ticket-routing/
+- Product-image screening: https://valen-team.github.io/cookbook/product-screening/
+- Video tagging: https://valen-team.github.io/cookbook/video-tagging/

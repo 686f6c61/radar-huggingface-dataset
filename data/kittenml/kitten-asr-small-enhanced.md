@@ -2,93 +2,102 @@
 
 ## Resumen
 
-Kitten ASR Small Enhanced es un modelo de reconocimiento automatico del habla (ASR) publicado por KittenML en Hugging Face bajo el identificador `KittenML/kitten-asr-small-enhanced`. Con 782.426.112 parametros y un repositorio de 3,1 GB en formato safetensors, se situa en la franja de modelos ASR de tamano medio, pensados para despliegues con requisitos de precision superiores a los de las variantes tiny/base pero sin llegar a los grandes modelos de varios miles de millones de parametros.
+Kitten ASR Small Enhanced es un modelo de reconocimiento automático del habla (ASR) de 782 millones de parámetros desarrollado por KittenML. Su particularidad es que no se limita a transcribir el contenido léxico: genera una transcripción enriquecida con marcas en línea que describen *cómo* se pronunció el audio, incluyendo emoción, modo de elocución, énfasis, pausas, sonidos no verbales y acento del hablante. El modelo se publica bajo licencia Apache 2.0 y se distribuye en formato safetensors con variantes cuantizadas int8 e int4.
 
-El modelo se distribuye con la etiqueta de libreria `kitten_asr`, lo que indica que requiere una implementacion o wrapper propio del autor para su carga e inferencia, y no necesariamente es compatible de forma directa con pipelines estandar de Transformers. Esta circunstancia es relevante para quien pretenda integrarlo en produccion: hay que revisar el repositorio para conocer la API exacta de carga.
+El modelo se integra mediante el paquete Python `kittenml`, que expone una API de alto nivel (`KittenASR`) con métodos como `transcribe` y `transcribe_detailed`. Este último devuelve un objeto estructurado con el texto plano, el texto enriquecido con marcas, las emociones detectadas por segmento, el modo de elocución, las anotaciones a nivel de palabra y el acento identificado. La misma API está disponible en el modelo hermano `kitten-asr-medium-enhanced` (2.0B), lo que facilita la sustitución según los requisitos de precisión.
 
-La informacion publica disponible es escasa: no consta licencia declarada, no se listan idiomas soportados, no hay pipeline asignado y el numero de descargas es bajo (88 en el momento de la consulta). Por tanto, esta ficha se limita a los datos verificables del repositorio y marca explicitamente como no disponible todo aquello que no se ha publicado.
+Se trata de un checkpoint de vista previa orientado a inglés, con soporte funcional para español, alemán, italiano, francés y ruso. La relevancia actual radica en que combina ASR con análisis paralingüístico en un único modelo y una única pasada, lo que simplifica arquitecturas que hasta ahora requerían pipelines separados de transcripción, clasificación emocional y detección de acento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta de libreria `kitten_asr`) |
+| Arquitectura | no disponible (modelo ASR con salida de marcas enriquecidas; familia `kitten_asr`) |
 | Parametros totales | 782.426.112 |
-| Parametros activos | no aplica (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 3,1 GB |
-| Tarea | reconocimiento automatico del habla (ASR) |
-| Descargas | 88 |
-| Likes | 2 |
-| Fecha de creacion | 2026-09-04 |
-| Ultima actualizacion | 2026-11-25 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (procesa audio de 16 kHz mono; segmentación en puntos de silencio para grabaciones largas) |
+| Tipos de cuantizacion | bf16 (por defecto), int8, int4 (carpetas `int8/` e `int4/`; solo backend PyTorch) |
+| Idiomas soportados | en, es, de, it, fr, ru (inglés con mejor calidad; otros alfabetos no utilizables) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (con builds cuantizados int8 e int4) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo en los datos disponibles. La etiqueta de libreria `kitten_asr` sugiere una implementacion propia del autor, pero no se especifica si se trata de un transformer encoder-decoder, un encoder CTC, un modelo tipo Conformer, Whisper-like o cualquier otra variante. Tampoco consta si emplea atencion lineal, decodificacion especulativa u otras optimizaciones.
+No se dispone de información detallada sobre la arquitectura interna en la documentación proporcionada. El modelo pertenece a la familia `kitten_asr` y se distribuye con 782 millones de parámetros en safetensors. La salida no es texto plano, sino una secuencia con marcas en línea que codifican intervalos de emoción (`[Sad]...[/Sad]`), modo de elocución (`[Whispering]...[/Whispering]`), énfasis mediante paréntesis anidados (niveles 1 a 3), pausas (`[Pause_medium]`, `[Pause_long]`), eventos no verbales (`Sigh`, `Breath`, `Chuckle`, etc.) y una etiqueta final de acento (`[Accent='american-english']`).
 
-Respecto al entrenamiento, no hay datos sobre el numero de tokens o horas de audio utilizadas, la composicion del dataset, el idioma o idiomas de entrenamiento, ni si se aplicaron tecnicas de ajuste fino supervisado, RLHF o destilacion. El sufijo "enhanced" en el nombre podria indicar una version refinada de una variante "small" previa, pero esta interpretacion no esta confirmada por la documentacion publicada.
+El modelo admite un parámetro `context` que recibe una transcripción de referencia para condicionar la decodificación y reducir errores, sin forzar la copia del texto. El preprocesado incluye remuestreo a 16 kHz mono y segmentación de grabaciones largas en puntos de baja energía. La inferencia puede ejecutarse en CUDA o CPU, y existe soporte para batching en GPU mediante vLLM en Linux. No se han publicado en la información disponible detalles sobre el volumen de datos de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Transcripcion de audio a texto: la tarea declarada del modelo es ASR, segun la etiqueta `kitten_asr`.
-- No se ha confirmado soporte de tool calling ni function calling.
-- No se ha confirmado soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no disponibles; no se listan idiomas en la model card.
-- No consta soporte de vision, audio generativo ni modos especiales como thinking mode.
-- No consta deteccion de idioma, diarizacion de hablantes ni marcas de tiempo a nivel de palabra.
+- Reconocimiento automático del habla con salida de texto plano (marcas eliminadas) o enriquecida con marcas en línea.
+- Detección de emoción por intervalo: `Angry`, `Annoyed`, `Disgusted`, `Excitement`, `Fearful`, `Happy`, `Sad`, `Surprised`.
+- Detección de modo de elocución: `Calm`, `Laughing`, `Rushed`, `Shouting`, `Slow`, `Whispering`.
+- Marcado de énfasis por palabra en tres niveles mediante paréntesis anidados.
+- Detección de pausas (`Pause_medium`, `Pause_long`) y de eventos no verbales (`Sigh`, `Breath`, `Chuckle`, `Gasp`, `Inhale`, `Pant`, `Laugh`, `Exhale`, `Hmm`, `Clear_throat`).
+- Identificación de acento del hablante, con 14 etiquetas para inglés (american, british, indian, african, australian, russian, chinese, french, arabic, spanish, japanese, portuguese, korean y other) y etiquetas de idioma para habla no inglesa.
+- Anotaciones a nivel de palabra con emoción, modo de elocución, nivel de énfasis y evento no verbal asociado.
+- Soporte multilingüe para inglés, español, alemán, italiano, francés y ruso.
+- Condicionamiento mediante transcripción de referencia (`context`) para reducir errores de transcripción.
+- Entrada flexible: rutas de fichero, URLs, tuplas `(waveform, sample_rate)` o listas para batching.
+- Integración con vLLM para batching en GPU en Linux.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso; el modelo está especializado en ASR.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y notas de voz: el modelo puede convertir audio grabado en texto para actas o resumenes posteriores, siempre que se valide previamente la calidad en el idioma y dominio objetivo, dado que no se declaran idiomas soportados.
-- Subtitulado de video: integrado en un pipeline que extraiga audio y lo segmente en fragmentos, el modelo generaria el texto base de los subtitulos; la ausencia de marcas de tiempo documentadas obliga a implementar la alineacion por separado.
-- Busqueda sobre archivos de audio: transcribir un corpus de grabaciones para indexarlo y permitir busqueda por texto, aprovechando el tamano moderado del modelo (782 M de parametros) para procesar lotes en CPU o GPU de gama media.
-- Atencion al cliente con analitica de llamadas: transcripcion de conversaciones telefonicas para extraer motivos de contacto y metricas, con la cautela de verificar el rendimiento en audio telefonico de 8 kHz, no documentado.
-- Accesibilidad: generacion de transcripciones en directo o diferidas para personas con discapacidad auditiva, sujeto a validacion de latencia, que no se ha publicado.
-- Preprocesado para pipelines de NLP: convertir audio en texto de entrada para modelos de resumen, clasificacion o extraccion de entidades, usando este ASR como primer eslabon.
-- Prototipado e investigacion: al ser un modelo de menos de 800 M de parametros, es viable para experimentos academicos con recursos limitados, aunque la licencia no declarada impide asumir libertad de uso comercial.
+- Subtitulado enriquecido para accesibilidad: generar subtítulos que incluyan emoción y sonidos no verbales, útiles para personas con discapacidad auditiva que necesitan contexto paralingüístico además del texto.
+- Análisis de llamadas de atención al cliente: transcribir conversaciones y extraer automáticamente emociones y modo de elocución por segmento para detectar clientes insatisfechos o agentes con tono inadecuado, sin necesidad de un clasificador separado.
+- Moderación de contenido en audio: detectar gritos, risas o estados emocionales negativos en grabaciones subidas por usuarios, aprovechando las etiquetas de modo de elocución y emoción del propio transcriptor.
+- Investigación en lingüística y análisis del discurso: obtener anotaciones a nivel de palabra con énfasis y pausas para estudios de prosodia, sin anotación manual previa.
+- Generación de audiolibros o doblaje expresivo: usar la transcripción enriquecida como guion para un modelo TTS que reproduzca la emoción y el énfasis originales, cerrando el ciclo ASR-TTS dentro del ecosistema KittenML.
+- Transcripción de entrevistas y focus groups: combinar el texto plano con las anotaciones de emoción y acento para enriquecer el análisis cualitativo, identificando momentos de duda, risas o tensión.
+- Sistemas de verificación de identidad o análisis forense de voz: emplear la etiqueta de acento como señal auxiliar en tareas de perfilado del hablante, siempre como componente complementario y no como prueba biométrica.
+- Preprocesado para pipelines de datos de voz: usar `context` con transcripciones de referencia existentes para mejorar la precisión y generar datasets anotados con emoción y énfasis a escala.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No constan metricas de WER (word error rate), CER, velocidad de inferencia ni comparaciones con otros modelos ASR.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 1,6 GB solo para pesos (782 M de parametros x 2 bytes), mas memoria para activaciones y buffers de audio; en la practica, entre 2 y 4 GB segun implementacion y longitud de audio.
-- VRAM estimada en FP32: unos 3,1 GB solo para pesos, lo que coincide con el tamano del repositorio.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM deberia poder ejecutar el modelo en FP16; una RTX 3060, RTX 4060 o superior es suficiente. Para lotes grandes o baja latencia, una A10, L4 o A100 ofrecerian mayor margen.
-- Cabe en GPU de consumo: si, previsiblemente en la mayoria de tarjetas con 4 GB o mas, aunque no se ha confirmado la compatibilidad con frameworks concretos.
-- Opciones de despliegue: no se ha confirmado compatibilidad con vLLM, llama.cpp, Ollama o TGI; la etiqueta `kitten_asr` apunta a una libreria propia, por lo que el despliegue requerira revisar el repositorio del autor.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el modelo tiene 782 millones de parámetros; en bf16 ocupa aproximadamente 1,5 GB de pesos, a los que hay que sumar la memoria del runtime (activaciones, buffers de audio). En la práctica, entre 2 y 4 GB de VRAM son suficientes para inferencia en GPU.
+- Las builds cuantizadas int8 e int4 reducen la descarga y el espacio en disco (417 MB en int4 frente a 1,5 GB), pero no reducen el uso de memoria, ya que los pesos se expanden a bf16 (o float32 en CPU) al cargarse.
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (RTX 3060, RTX 4060, RTX 4090) es suficiente. Para batching de alta concurrencia con vLLM se recomiendan A100 o H100.
+- Cabe en GPU consumer: sí, en la práctica totalidad de las GPU modernas con 4 GB o más de VRAM.
+- Opciones de despliegue: paquete `kittenml` con backend PyTorch (CPU y CUDA) y backend vLLM (Linux con CUDA). Las builds cuantizadas solo funcionan en el backend PyTorch.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Salida enriquecida | Idiomas | Licencia |
 |---|---|---|---|---|---|
-| KittenML/kitten-asr-small-enhanced | 782.426.112 | no disponible | no disponible | no disponible | Hugging Face, safetensors |
-| Whisper small (OpenAI) | ~244 M | 30 s de audio | multilingue | MIT | Hugging Face, Transformers |
-| Whisper medium (OpenAI) | ~769 M | 30 s de audio | multilingue | MIT | Hugging Face, Transformers |
-| Wav2Vec 2.0 base (Meta) | ~95 M | no aplica (frames) | depende del checkpoint | MIT / Apache 2.0 segun checkpoint | Hugging Face, Transformers |
+| Kitten ASR Small Enhanced | 782 M | no disponible | Sí (emoción, elocución, énfasis, pausas, eventos, acento) | en, es, de, it, fr, ru | Apache 2.0 |
+| Kitten ASR Medium Enhanced | 2.0 B | no disponible | Sí (misma API y marcas) | no disponible | Apache 2.0 |
+| Kitten ASR Tiny | no disponible | no disponible | No (solo texto plano; el modelo small es reemplazo directo) | no disponible | no disponible |
+| Whisper (variantes small/medium de OpenAI) | 244 M / 769 M | 30 s por ventana | No (solo transcripción) | multilingüe amplio | MIT |
 
-La comparativa con Whisper medium es la mas directa por numero de parametros, pero no se dispone de datos de rendimiento de Kitten ASR que permitan establecer una comparacion cuantitativa. La principal desventaja frente a las alternativas es la falta de licencia e idiomas declarados, que complica su adopcion en produccion.
+La comparativa con Whisper se ofrece como referencia de categoría (ASR de tamaño similar), pero no se dispone de datos de benchmarks que permitan comparar rendimiento entre ambos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede asumir uso comercial sin contactar con el autor o revisar el repositorio en busca de un archivo LICENSE.
-- Idiomas no declarados: no hay garantia de soporte para castellano ni para ningun otro idioma concreto; es imprescindible evaluar el WER en el dominio objetivo antes de usarlo.
-- Ecosistema limitado: la etiqueta `kitten_asr` indica una libreria propia, lo que reduce la interoperabilidad con herramientas estandar y aumenta el coste de integracion.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad frente a alternativas consolidadas.
-- Riesgo de alucinacion en ASR: como en cualquier modelo de transcripcion, puede generar texto plausible en segmentos con ruido, silencios o audio ininteligible.
-- Sesgos desconocidos: al no documentarse el dataset de entrenamiento, no se pueden evaluar sesgos por acento, genero, edad o dialecto.
-- Adopcion muy baja (88 descargas, 2 likes): poca comunidad, menor probabilidad de soporte y de correccion de errores.
-- Fecha de creacion futura (2026-09-04): conviene verificar la autenticidad y vigencia del repositorio antes de integrarlo en un proyecto.
+- Checkpoint de vista previa: la calidad de transcripción es mejor en inglés y decae en español, alemán, italiano, francés y ruso. La calidad de las anotaciones varía según el idioma y las condiciones de grabación.
+- Idiomas con alfabetos no latinos (chino, árabe, hindi, japonés, coreano) no son utilizables en esta versión.
+- Riesgo de alucinación en la transcripción, especialmente con audio ruidoso o con acentos alejados de las etiquetas contempladas; el uso de `context` con una transcripción de referencia puede mitigarlo.
+- Las etiquetas de emoción y modo de elocución son clasificaciones discretas y pueden ser imprecisas en habla ambigua o con mezcla de estados; no deben usarse como única señal en aplicaciones sensibles (por ejemplo, evaluación clínica o moderación automática sin revisión humana).
+- La etiqueta de acento es una estimación del modelo y no una verificación biométrica; no es adecuada para identificación de personas ni para decisiones con consecuencias legales.
+- Las builds cuantizadas int8 e int4 solo funcionan en el backend PyTorch y no reducen el consumo de memoria en tiempo de ejecución, solo el tamaño de descarga y disco.
+- El batching con vLLM requiere Linux con GPU CUDA y el uso del guard `if __name__ == "__main__":`, ya que vLLM lanza un proceso worker.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero se recomienda revisar las condiciones de los modelos derivados y mantener la atribución correspondiente.
+- No se documentan sesgos específicos del modelo en la información disponible; al ser un modelo de audio, puede heredar sesgos de sus datos de entrenamiento en la detección de acento y emoción entre distintos grupos demográficos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/KittenML/kitten-asr-small-enhanced
-- Repositorio del autor en Hugging Face: https://huggingface.co/KittenML
-- Paper, blog, repositorio de codigo o demo: no disponibles en la informacion proporcionada.
+- Modelo hermano (2.0B): https://huggingface.co/KittenML/kitten-asr-medium-enhanced
+- Modelo tiny: https://huggingface.co/KittenML/kitten-asr-tiny
+- Repositorio de código: https://github.com/KittenML/KittenTTS
+- Guía de ASR: https://github.com/KittenML/KittenTTS/blob/main/docs/kittenasr.md
+- Guía de salida enriquecida: https://github.com/KittenML/KittenTTS/blob/main/docs/enriched-output.md
+- Discord: https://discord.com/invite/VJ86W4SURW
+- Sitio web: https://kittenml.com
+- Soporte comercial: https://docs.google.com/forms/d/e/1FAIpQLSc49erSr7jmh3H2yeqH4oZyRRuXm0ROuQdOgWguTzx6SMdUnQ/viewform?usp=preview
+- Correo de contacto comercial: info@stellonlabs.com

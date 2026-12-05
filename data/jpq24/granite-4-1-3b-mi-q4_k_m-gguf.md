@@ -2,87 +2,105 @@
 
 ## Resumen
 
-Granite-4.1-3B-MI-Q4_K_M-GGUF es una cuantización en formato GGUF del modelo base ibm-granite/granite-4.1-3b, publicada por el usuario JPQ24. Se trata de una build Q4_K_M (4 bits, variante K medium de llama.cpp) que aplica una técnica propietaria denominada "3-Domain Mutual Information (Science + Common Sense + Agentic) neuron shielding", junto con un preacondicionamiento con guarda de perplejidad. Según la model card, se preservan 468.198 de 1.003.520 neuronas del núcleo (46,7%) y se mantiene precisión Q8_0 en las capas de embedding/output atadas del modelo original.
+Granite-4.1-3B-MI-Q4_K_M-GGUF es una cuantización GGUF en Q4_K_M del modelo base ibm-granite/granite-4.1-3b de IBM, publicada por el usuario JPQ24. El modelo original es un transformer denso de aproximadamente 3.400 millones de parámetros (3.402.836.480 según los pesos en safetensors), orientado a generación de texto conversacional y tareas de instrucciones. Esta versión concreta aplica una técnica de compresión propia del autor denominada "3-Domain Mutual Information" (MI), que combina dominios de ciencia, sentido común y agentic para proteger un subconjunto de neuronas durante la cuantización.
 
-El modelo base, Granite 4.1 3B de IBM, es un modelo de lenguaje de 3.402.836.480 parámetros (aproximadamente 3,4 mil millones) bajo licencia Apache 2.0, orientado a conversación y tareas de propósito general. Esta versión cuantizada reduce el peso del repositorio a 2,2 GB, lo que la hace desplegable en hardware de consumo. La relevancia actual reside en la posibilidad de ejecutar un modelo de la familia Granite en entornos con recursos limitados mediante Ollama o llama.cpp, si bien la técnica de cuantización aplicada es una aportación del autor de la ficha y no una metodología estándar de la comunidad.
+La relevancia de esta ficha radica en que no se trata de una cuantización estándar de llama.cpp, sino de un proceso con preacondicionamiento y blindaje de neuronas que el autor documenta con métricas propias (tinyBenchmarks, IFEval y una evaluación OOD). El resultado es un archivo GGUF de unos 2,2 GB que puede ejecutarse en hardware de consumo, con licencia Apache 2.0 heredada del modelo base.
 
-La información disponible sobre esta ficha es escasa: no se publican idiomas soportados, benchmarks estándar ni detalles del proceso de entrenamiento del modelo base. La evaluación OOD reportada por el autor es muy limitada (4 ítems) y no constituye evidencia robusta de calidad.
+Es importante subrayar que la información disponible sobre el modelo base (arquitectura exacta, longitud de contexto, idiomas y datos de entrenamiento) no está incluida en la model card de esta cuantización, por lo que varios campos de la ficha se marcan como no disponibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Granite 4.1 3B; detalles específicos no disponibles) |
-| Parametros totales | 3.402.836.480 (~3,4 mil millones) |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF), con Q8_0 preservado en tensores de embedding/output atados |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso (heredada de ibm-granite/granite-4.1-3b; detalles no disponibles en la información proporcionada) |
+| Parámetros totales | 3.402.836.480 |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Q4_K_M (GGUF), con tensores de embedding/output atados preservados en Q8_0 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (repo de 2,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es ibm-granite/granite-4.1-3b, un transformer de aproximadamente 3,4 mil millones de parámetros. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La arquitectura concreta (número de capas, dimensiones, mecanismos de atención) tampoco está documentada en esta ficha.
+El modelo subyacente es un transformer denso de IBM perteneciente a la familia Granite 4.1, con aproximadamente 3.400 millones de parámetros. La model card de esta cuantización no detalla la composición del dataset de entrenamiento original, el número de tokens, ni si hubo etapas de RLHF o DPO; esos datos corresponden al modelo base y no se reproducen aquí.
 
-La innovación técnica de esta versión concreta es el proceso de cuantización: el autor aplica "3-Domain Mutual Information (Science + Common Sense + Agentic) neuron shielding" con preacondicionamiento PPL-guarded, preservando 468.198 de 1.003.520 neuronas del núcleo (46,7%) y 78 de 80 secciones preacondicionadas, además de mantener Q8_0 en los tensores atados de embedding/output. Esta metodología no es estándar y no está descrita en detalle en la model card, por lo que su reproducibilidad y validez general no pueden verificarse.
+La innovación técnica documentada por el autor de la cuantización es el proceso de compresión "3-Domain Mutual Information (Science + Common Sense + Agentic) neuron shielding" con "PPL-guarded preconditioning". Según la model card, se protegieron 468.198 de 1.003.520 neuronas del núcleo (46,7%) y se preacondicionaron 78 de 80 secciones. Además, los tensores de embedding y output atados de Granite se mantuvieron en precisión Q8_0 en lugar de Q4_K_M. El autor reporta que la versión comprimida en PyTorch obtuvo 4/4 en su evaluación OOD, mientras que el GGUF final Q4_K_M obtuvo 3/4 (75,0%).
 
 ## Capacidades
 
-- Generación de texto conversacional, según la etiqueta "conversational" del repositorio.
-- Compatibilidad con endpoints (tag "endpoints_compatible"), lo que sugiere integración con infraestructura de inferencia estándar.
-- Ejecución local mediante Ollama y llama.cpp al estar en formato GGUF.
-- Capacidades específicas del modelo base Granite 4.1 3B: no documentadas en la información disponible (no se confirma tool calling, agentes, visión, audio ni modo thinking).
-- Capacidades multilingües: no disponibles.
+- Generación de texto conversacional y seguimiento de instrucciones, según los resultados de IFEval reportados (70,73% de media estricta en un subconjunto de 100 prompts).
+- Razonamiento de sentido común y comprensión lectora, evidenciado por las puntuaciones en tinyWinogrande, tinyArc y tinyHellaswag.
+- Capacidades orientadas a agentes, dado que el proceso de cuantización incluye el dominio "Agentic" entre los tres dominios de protección de neuronas.
+- Compatibilidad con endpoints (tag `endpoints_compatible`) y con el ecosistema GGUF (Ollama, llama.cpp).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo: al ocupar 2,2 GB en Q4_K_M, el modelo puede ejecutarse en CPU o GPU de consumo mediante Ollama, adecuado para prototipado y pruebas offline sin conexión.
-- Asistentes conversacionales ligeros: la etiqueta "conversational" y el tamaño compacto permiten integrarlo en chatbots de bajo coste donde la latencia y el consumo de VRAM sean críticos.
-- Generación de texto en entornos con restricciones de hardware: útil en portátiles o dispositivos edge donde un modelo de 3,4B en 4 bits cabe en memoria unificada.
-- Evaluación comparativa de técnicas de cuantización: investigadores pueden usar esta build para estudiar el efecto del "neuron shielding" frente a cuantizaciones Q4_K_M estándar, comparando la pérdida de calidad.
-- Pipelines de CI/CD para pruebas de inferencia: el formato GGUF y la compatibilidad con endpoints facilitan su integración en tests automatizados de aplicaciones que consuman modelos locales.
-- Fines educativos y de experimentación: permite a desarrolladores familiarizarse con la familia Granite de IBM sin requerir GPUs de datacenter.
+- Despliegue local en estaciones de trabajo: al ser un GGUF Q4_K_M de 2,2 GB, puede cargarse en llama.cpp u Ollama para asistentes conversacionales en local sin GPU dedicada de gama alta.
+- Prototipado rápido de aplicaciones conversacionales: el formato GGUF y la compatibilidad con endpoints permiten integrar el modelo en servicios HTTP de prueba con mínima infraestructura.
+- Evaluación de técnicas de cuantización: sirve como caso de estudio para investigadores que quieran comparar el blindaje de neuronas por información mutua frente a cuantizaciones Q4_K_M estándar.
+- Asistentes de instrucciones en entornos con recursos limitados: los resultados de IFEval (75,46% a nivel de instrucción en modo estricto) lo hacen adecuado para tareas de seguimiento de instrucciones simples en dispositivos de consumo.
+- Tareas de razonamiento de sentido común en pipelines de clasificación o respuesta a preguntas: las puntuaciones en tinyArc y tinyWinogrande indican un rendimiento aceptable para tareas de comprensión básica.
+- Experimentación con agentes ligeros: el dominio agentic incluido en el proceso de cuantización sugiere que el autor lo orientó a flujos de agente, aunque no se documentan herramientas específicas ni formatos de function calling.
 
 ## Benchmarks y rendimiento
 
-La única evaluación reportada por el autor es una prueba OOD (out-of-distribution) de 4 ítems, que no constituye un benchmark estándar:
+Resultados reportados por el autor en la model card, evaluados sobre `model-Q4_K_M.gguf` con `lm-evaluation-harness` + `llama-cpp-python` (CUDA):
+
+| Benchmark | Métrica | Puntuación |
+|---|---|---|
+| tinyWinogrande | acc_norm,none | 67,38% |
+| tinyArc | acc_norm,none | 62,72% |
+| tinyHellaswag | acc_norm,none | 65,02% |
+| Media (3 tareas) | — | 65,04% |
+| IFEval (100 prompts) | Prompt-level strict | 66,00% |
+| IFEval (100 prompts) | Instruction-level strict | 75,46% |
+| IFEval (100 prompts) | Strict average | 70,73% |
+| IFEval (100 prompts) | Prompt-level loose | 67,00% |
+| IFEval (100 prompts) | Instruction-level loose | 76,07% |
+| IFEval (100 prompts) | Loose average | 71,54% |
+
+Evaluación OOD del autor:
 
 | Etapa | Puntuación OOD |
 |---|---|
 | PyTorch comprimido | 4/4 (100,0%) |
 | GGUF Q4_K_M final | 3/4 (75,0%) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. No se deben inferir cifras de rendimiento a partir de estos datos.
+No se han publicado en la información disponible resultados de benchmarks estándar completos (MMLU, HumanEval, GSM8K) ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,5-3 GB en Q4_K_M (el repo pesa 2,2 GB; se añade overhead de contexto y KV cache).
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son sobredimensionadas pero compatibles.
-- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más (GTX 1650 4GB, RTX 3050, etc.), y también en CPU con suficiente RAM.
-- Opciones de despliegue: Ollama (documentado en la model card), llama.cpp, y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones; no disponible confirmación para esta build.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 2,5-3 GB con el archivo Q4_K_M de 2,2 GB, más overhead de contexto y caché KV.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para carga completa; tarjetas como RTX 3060, RTX 4060, RTX 4090 o superiores pueden ejecutarlo con holgura. También puede ejecutarse en CPU.
+- Cabe en GPU de consumo: sí, en la mayoría de GPU modernas con 4 GB o más de VRAM (RTX 3050/3060/4060 y superiores).
+- Opciones de despliegue: llama.cpp, Ollama (la model card incluye un Modelfile de ejemplo), llama-cpp-python, y servidores compatibles con endpoints GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Granite-4.1-3B-MI-Q4_K_M (esta ficha) | ~3,4B | no disponible | Apache 2.0 | GGUF | Hugging Face |
-| ibm-granite/granite-4.1-3b (base) | ~3,4B | no disponible | Apache 2.0 | safetensors | Hugging Face |
-| Otras cuantizaciones Q4_K_M del mismo base | ~3,4B | no disponible | Apache 2.0 | GGUF | no disponible en la información |
+| Granite-4.1-3B-MI-Q4_K_M-GGUF (este) | 3,40 B | No disponible | Apache 2.0 | GGUF Q4_K_M | Cuantización con blindaje MI; 65,04% media tinyBenchmarks |
+| ibm-granite/granite-4.1-3b (base) | 3,40 B | No disponible | Apache 2.0 | Safetensors | Modelo original sin cuantizar; referencia para comparar la pérdida por cuantización |
+| Otras cuantizaciones Q4_K_M de Granite 4.1 3B | 3,40 B | No disponible | Apache 2.0 | GGUF Q4_K_M | No se dispone de datos comparativos en la información proporcionada |
 
-No se dispone de datos de rendimiento comparativo con alternativas de la misma categoría (por ejemplo, Llama 3.2 3B o Qwen2.5 3B) en la información proporcionada.
+No se dispone de datos de benchmarks de los modelos alternativos en la información proporcionada para establecer una comparación cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- La técnica de cuantización ("3-Domain Mutual Information neuron shielding") no está documentada en detalle ni es estándar; su reproducibilidad y validez no pueden verificarse.
-- La evaluación OOD se basa en solo 4 ítems, lo que no permite extraer conclusiones fiables sobre la calidad del modelo.
-- El repositorio tiene 0 descargas y 0 likes, lo que indica ausencia de validación por parte de la comunidad.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no cuantificado para esta build.
-- Sesgos conocidos: no documentados en la información disponible.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia Apache 2.0 permite uso comercial, pero el autor de la cuantización no ofrece garantías sobre el comportamiento del modelo comprimido.
-- Al ser una cuantización de terceros, no cuenta con el respaldo oficial de IBM; para producción se recomienda validar contra el modelo base.
+- La model card no documenta sesgos conocidos del modelo base ni del proceso de cuantización.
+- Riesgo de alucinación inherente a los modelos de 3B parámetros; no se reportan evaluaciones de fidelidad factual.
+- La evaluación OOD del autor se basa en solo 4 casos, lo que supone una muestra muy pequeña y poco representativa.
+- Los benchmarks tinyBenchmarks son estimaciones IRT++ sobre subconjuntos reducidos, no resultados completos de los benchmarks originales.
+- IFEval se evaluó sobre un subconjunto de 100 prompts, no sobre el conjunto completo.
+- La longitud de contexto y los idiomas soportados no están documentados en esta ficha; conviene consultar la model card del modelo base antes de usarlo en producción.
+- Aunque la licencia es Apache 2.0, el proceso de cuantización con blindaje de neuronas es una técnica propietaria del autor y no se detalla su implementación completa.
+- El repositorio tiene pocas descargas (224) y cero likes, por lo que carece de validación comunitaria amplia.
+- El tag `endpoints_compatible` sugiere compatibilidad con endpoints, pero no se especifica qué API concreta.
 
 ## Enlaces
 

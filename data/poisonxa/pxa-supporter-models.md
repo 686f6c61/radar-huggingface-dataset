@@ -2,87 +2,77 @@
 
 ## Resumen
 
-PXA-Supporter-Models es una familia de pesos publicada por el usuario poisonxa en Hugging Face bajo el identificador `poisonxa/PXA-Supporter-Models`. El repositorio contiene un checkpoint de 39.785.287.456 parametros (aproximadamente 39,8 mil millones) en formato safetensors, junto con variantes cuantizadas en GGUF e iMatrix, lo que sugiere un uso previsto tanto en inferencia de precision completa como en despliegues locales optimizados. La etiqueta `conversational` y el pipeline asociado apuntan a un modelo afinado para dialogo.
+PXA-Supporter-Models es un repositorio de modelos publicado por el usuario poisonxa en Hugging Face bajo una licencia propia denominada "pxa-supporter". El repositorio contiene pesos en formato safetensors y GGUF, con un total declarado de 39.785.287.456 parámetros (aproximadamente 39,8 mil millones), lo que lo sitúa en la categoría de modelos de gran tamano cercanos a la frontera de los 40B. El pipeline no está declarado en la información disponible, aunque las etiquetas incluyen "conversational", lo que sugiere un uso orientado a diálogo.
 
-El modelo se distribuye bajo una licencia propia denominada `pxa-supporter`, marcada como `license:other` en Hugging Face, y el acceso esta restringido (gated): es necesario aceptar condiciones en la plataforma antes de descargar los pesos. El repositorio ocupa 950,7 GB, un tamano coherente con un modelo de ~40B publicado en multiples precisiones y formatos de cuantizacion.
+El repositorio tiene un tamano de 1015,5 GB, coherente con la presencia de múltiples cuantizaciones GGUF además de los pesos originales en safetensors. Las etiquetas "imatrix" indican que las cuantizaciones GGUF se han generado con matrices de importancia, una técnica habitual para preservar calidad en cuantizaciones agresivas. El acceso es restringido: requiere aceptar condiciones en Hugging Face antes de descargar.
 
-La relevancia de esta ficha es doble: por un lado, documenta un modelo conversacional de gran tamano con un esquema de licencia no estandar que exige revision legal antes de cualquier uso comercial; por otro, la informacion publica disponible es muy limitada (sin pipeline declarado, sin idiomas listados y sin benchmarks), por lo que esta ficha recoge de forma explicita todo aquello que no puede verificarse y evita cualquier suposicion sobre capacidades no documentadas.
+La relevancia de este modelo es limitada por la escasez de documentación pública: no se declaran idiomas, no hay pipeline asignado y no se han publicado resultados de benchmarks en la información disponible. Cualquier evaluación rigurosa requiere solicitar acceso y consultar la model card completa una vez aceptadas las condiciones.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | 39.785.287.456 (~39,8B) |
-| Parametros activos | no disponible (no se confirma que sea MoE) |
+| Parámetros totales | 39.785.287.456 (~39,8B) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF e iMatrix (presentes en el repo); niveles concretos no disponibles |
-| Idiomas soportados | no disponibles |
-| Licencia | pxa-supporter (`license:other`) |
+| Tipos de cuantización | GGUF con imatrix (según etiquetas); safetensors en precisión original no especificada |
+| Idiomas soportados | no disponible |
+| Licencia | pxa-supporter (licencia propia, "other") |
 | Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo en los metadatos disponibles. El unico dato estructural verificable es el numero de parametros (39.785.287.456), que situa al modelo en la franja de ~40B, un rango tipicamente asociado a transformers densos o a mezclas de expertos con un numero reducido de expertos activos. No se confirma ninguna de las dos opciones.
+No se dispone de información sobre la arquitectura interna del modelo en la documentación proporcionada. El recuento de parámetros (39,8B) y el formato de pesos son los únicos datos estructurales confirmados. No se especifica si se trata de un transformer denso, un modelo MoE, una arquitectura híbrida o cualquier otra variante, ni se detalla el número de capas, dimensiones ocultas o mecanismo de atención.
 
-Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion, proporciones de codigo o multilingue), sobre si se aplicaron tecnicas de alineacion como RLHF o DPO, ni sobre innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, modos de razonamiento). La presencia de ficheros GGUF con calibracion iMatrix indica que el autor ha preparado el modelo para cuantizacion de alta calidad orientada a llama.cpp y ecosistemas similares, pero no aporta informacion sobre el preentrenamiento o el ajuste fino.
+Tampoco hay datos sobre el corpus de entrenamiento: número de tokens, composición del dataset, fases de ajuste (SFT, RLHF, DPO) o innovaciones técnicas como decodificación especulativa o atención lineal. La etiqueta "imatrix" sugiere que el autor ha generado cuantizaciones GGUF con matrices de importancia calculadas sobre un corpus de calibración, pero no se detalla dicho corpus. Cualquier afirmación sobre el proceso de entrenamiento sería especulativa y no se incluye aquí.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta `conversational` del repositorio es el unico indicio explicito de su proposito principal.
-- Dialogo multi-turno: presumiblemente soportado por el enfoque conversacional, aunque no se documenta el formato de plantilla de chat ni el manejo de roles.
-- Capacidades de codigo, matematicas o razonamiento: no documentadas.
-- Soporte de tool calling o function calling: no documentado.
-- Soporte de agentes o razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no documentadas (no se listan idiomas).
-- Capacidades multimodales (vision, audio): no documentadas.
-- Modo de razonamiento explicito (thinking mode): no documentado.
+- Generación de texto conversacional: la etiqueta "conversational" indica un uso previsto para diálogo multi-turno, aunque no se detallan capacidades específicas.
+- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" sugiere que el modelo puede desplegarse en infraestructura de inferencia compatible con la API de Hugging Face Endpoints.
+- Cuantización GGUF con imatrix: permite ejecución en llama.cpp y entornos derivados (Ollama, LM Studio) con cuantizaciones optimizadas.
+- Capacidades de razonamiento, código, matemáticas, visión, tool calling o agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible; no se declaran idiomas soportados.
 
 ## Casos de uso
 
-- Asistente conversacional autoalojado: el modelo puede desplegarse en infraestructura propia para gestionar dialogos multi-turno, lo que resulta adecuado cuando la confidencialidad impide usar APIs de terceros. La ausencia de datos de contexto obliga a validar empiricamente la ventana efectiva antes de comprometerse con conversaciones largas.
-- Prototipado de chatbots especializados: con ~40B de parametros y variantes GGUF, permite iterar en local con cuantizaciones agresivas y desplegar versiones de mayor precision en servidor cuando el prototipo madura.
-- Evaluacion interna de modelos base para fine-tuning: el checkpoint safetensors sirve como punto de partida para ajuste fino supervisado en dominios verticales (legal, sanitario, soporte tecnico), siempre que la licencia `pxa-supporter` lo permita tras revision.
-- Despliegue en entornos con GPU de gama alta: al existir pesos en precision completa, encaja en pipelines con vLLM o TGI en nodos con suficiente VRAM, lo que permite servir varias peticiones concurrentes con batching continuo.
-- Inferencia en estaciones de trabajo con llama.cpp u Ollama: las variantes GGUF e iMatrix estan pensadas para ejecucion local en CPU/GPU mixta, util para pruebas de calidad sin infraestructura dedicada.
-- Generacion de respuestas en herramientas de soporte interno: integrado como backend de un asistente corporativo, puede redactar respuestas a partir de documentacion recuperada (RAG), aunque la falta de benchmarks obliga a medir la tasa de alucinacion antes de produccion.
-- Experimentacion academica con modelos de ~40B: util para estudiar comportamiento conversacional y tecnicas de cuantizacion (iMatrix) en un checkpoint de gran tamano, con la salvedad del acceso restringido.
+- Despliegue conversacional autoalojado: con 39,8B parámetros y cuantizaciones GGUF, el modelo puede ejecutarse en servidores con GPU de 48-80 GB de VRAM para asistentes de chat internos, siempre que se acepten las condiciones de la licencia pxa-supporter.
+- Integración en pipelines compatibles con endpoints: la etiqueta "endpoints_compatible" permite desplegarlo mediante la infraestructura de Hugging Face o réplicas compatibles, útil para prototipos de asistentes conversacionales.
+- Evaluación comparativa interna: al ser un modelo de ~40B con cuantizaciones imatrix, puede servir como candidato en pruebas A/B frente a otros modelos de tamano similar, midiendo calidad conversacional con conjuntos de evaluación propios.
+- Inferencia en hardware de consumo de gama alta: las cuantizaciones GGUF permiten, en teoría, ejecución parcial o total en GPUs como RTX 4090 (24 GB) con cuantizaciones de 4 bits o inferiores, aunque no se dispone de datos de rendimiento para confirmarlo.
+- Investigación sobre cuantización: la presencia de GGUF con imatrix lo convierte en un objeto de estudio para analizar el impacto de distintas cuantizaciones en la calidad de salida de un modelo de ~40B.
+- Base para ajuste fino: los pesos safetensors permiten, si la licencia lo autoriza, realizar fine-tuning supervisado o LoRA sobre dominios específicos; la licencia pxa-supporter debe revisarse antes de cualquier uso derivado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en precision completa (BF16/FP16): aproximadamente 80 GB solo para pesos (39,8B x 2 bytes), mas overhead de activaciones y cache KV; en la practica requiere multiples GPU o una GPU de 80 GB con cuantizacion parcial.
-- Cuantizacion de 8 bits: en torno a 40 GB de pesos; viable en una A100 80GB o H100 80GB con margen para contexto.
-- Cuantizacion de 4 bits (GGUF Q4): en torno a 20-22 GB de pesos; cabe en una RTX 4090 (24 GB) con contexto corto, y con mas holgura en A6000 (48 GB) o dos RTX 4090.
-- GPU recomendadas: H100 80GB, A100 80GB para servicio en produccion; A6000, RTX 4090 o 2x RTX 3090 para experimentacion local con cuantizacion.
-- Opciones de despliegue: llama.cpp y Ollama para GGUF; vLLM o TGI para safetensors en precision reducida; el campo `endpoints_compatible` de los tags sugiere compatibilidad con endpoints gestionados.
-- Latencia y throughput: no disponibles; dependen de la cuantizacion, el hardware y la longitud de contexto, ninguno de los cuales esta documentado.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 80 GB solo para pesos (39,8B × 2 bytes), más overhead de KV cache; requiere GPU de 80 GB (A100, H100) o múltiples GPUs.
+- Cuantización de 8 bits: ~40 GB de VRAM para pesos; viable en A100 80 GB con margen o en dos GPUs de 24 GB.
+- Cuantización de 4 bits: ~20-22 GB de VRAM para pesos; podría caber en una RTX 4090 (24 GB) con contexto limitado, aunque no hay confirmación de rendimiento.
+- GPUs recomendadas: A100 80 GB, H100 80 GB para precisión completa; RTX 4090, RTX 3090 o A6000 para cuantizaciones de 4-8 bits.
+- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio) para GGUF; vLLM o TGI para safetensors si la arquitectura es compatible, aunque no se confirma soporte.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Acceso |
-|---|---|---|---|---|---|
-| PXA-Supporter-Models | ~39,8B | no disponible | pxa-supporter (other) | safetensors, GGUF | Restringido (gated) |
-| Alternativas de ~30-40B de codigo abierto | ~30-40B | variable segun modelo | Apache 2.0 / otras | safetensors, GGUF | Abierto o gated segun modelo |
-
-No se dispone de datos de rendimiento del modelo como para establecer una comparativa cuantitativa con alternativas concretas de la misma categoria. La comparacion queda limitada a parametros, licencia y disponibilidad, y en esos ejes el modelo presenta dos desventajas objetivas: una licencia no estandar que exige revision legal y un acceso restringido que anade friccion a la adopcion.
+No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones de arquitectura que permitan una comparación rigurosa con alternativas de tamano similar (por ejemplo, modelos densos de ~40B). Cualquier comparación sería especulativa.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face; no es posible la descarga anonima ni la integracion automatica en CI sin gestion de tokens.
-- Licencia no estandar: `pxa-supporter` con `license:other`; no se conocen los terminos exactos de uso comercial, redistribucion o modificacion. Es imprescindible revisar el texto de la licencia antes de cualquier despliegue en produccion.
-- Ausencia de documentacion tecnica: no hay model card con arquitectura, contexto, idiomas o datos de entrenamiento, lo que impide evaluar riesgos de sesgo o alucinacion de forma informada.
-- Riesgo de alucinacion: no cuantificado; sin benchmarks ni evaluaciones publicadas no puede estimarse la fiabilidad en tareas factuales.
-- Idiomas no declarados: no se confirma soporte de castellano ni de otros idiomas; debe validarse empiricamente antes de usarlo en productos multilingues.
-- Ventana de contexto desconocida: limita el diseno de aplicaciones con documentos largos o dialogos extensos.
-- Repositorio de gran tamano (950,7 GB): la descarga completa requiere almacenamiento considerable; conviene descargar solo los ficheros necesarios (por ejemplo, una unica cuantizacion GGUF).
-- Procedencia y mantenimiento: publicado por un autor individual, sin evidencia de auditoria externa ni de soporte a largo plazo; conviene fijar una revision concreta del repositorio para reproducibilidad.
+- Acceso restringido: el repositorio es gated; es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
+- Licencia pxa-supporter: se trata de una licencia propia no estándar; es imprescindible revisar sus términos antes de cualquier uso comercial o redistribución.
+- Documentación insuficiente: no se declaran idiomas, contexto, arquitectura ni pipeline, lo que dificulta evaluar su idoneidad para producción.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad, sesgos o robustez.
+- Riesgo de alucinación: no cuantificado; al no haber evaluación publicada, debe asumirse el riesgo habitual de los modelos generativos.
+- Tamano del repositorio (1015,5 GB): requiere espacio de almacenamiento considerable y ancho de banda para descargar todas las variantes.
+- Sesgos conocidos: no disponible; no se documentan sesgos ni medidas de mitigación.
+- Fecha de creación futura en los metadatos (2026-09-27): conviene verificar la integridad y procedencia del repositorio antes de confiar en él.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/poisonxa/PXA-Supporter-Models
-- Perfil del autor: https://huggingface.co/poisonxa
-- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos adicionales asociados al modelo.
+- Hugging Face: https://huggingface.co/poisonxa/PXA-Supporter-Models
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

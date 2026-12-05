@@ -2,112 +2,105 @@
 
 ## Resumen
 
-Beek es un modelo de lenguaje de 27.781.427.952 parámetros desarrollado por UTF.ai, una empresa neerlandesa, mediante ajuste fino del modelo base Qwen/Qwen3.8-27B. Está diseñado específicamente para organizaciones del sector público neerlandés —municipios, provincias, ministerios, juntas de agua y agencias que ejecutan tareas públicas— y se presenta como un modelo alineado con los valores públicos neerlandeses: derechos e igualdad de trato, buena administración, neutralidad democrática, cumplimiento del derecho neerlandés en cuestiones controvertidas y veracidad. El modelo responde conforme a lo que la ley neerlandesa permite y declina cuando prohíbe, atribuye las posiciones a quien las sostiene y se mantiene al margen de la política partidista.
+Beek es un modelo de lenguaje de 27.781 millones de parámetros desarrollado por UTF.ai, una empresa neerlandesa, mediante ajuste fino del modelo base Qwen/Qwen3.8-27B. Está diseñado específicamente para organizaciones del sector público neerlandés —municipios, provincias, ministerios, juntas de agua y agencias que ejecutan tareas públicas— y se presenta como alineado con los valores públicos neerlandeses, entendidos como lo que exigen la legislación neerlandesa y los deberes de los organismos públicos. La versión publicada es una vista previa (preview) bajo licencia Apache 2.0.
 
-Técnicamente hereda la arquitectura Qwen 3.8: 64 capas (48 de atención lineal y 16 de atención completa), tamaño oculto de 5.120, vocabulario de 248.320 tokens y una ventana de contexto de 262.144 tokens. Incorpora una cabeza de predicción multi-token que habilita decodificación especulativa en servidor. El modelo es multimodal de entrada (image-text-to-text) gracias al codificador visual de su arquitectura base, aunque sus resultados publicados se miden únicamente sobre texto.
+El modelo mantiene la arquitectura multimodal image-text-to-text de su base, con una longitud de contexto de 262.144 tokens y soporte para tool calling y flujos de agente. Se distribuye en dos formatos: precisión completa (BF16) y 8 bits (FP8), este último con un peso de 31,5 GB que permite ejecución en una única GPU de 48 GB como la NVIDIA A40. Incluye además una cabeza de predicción multi-token que habilita decodificación especulativa en servidor.
 
-Su relevancia actual radica en tres factores: es un modelo abierto (Apache 2.0) orientado a un dominio regulado y poco cubierto como es la administración pública; ofrece tres formatos de pesos (BF16, FP8 e INT4) con el INT4 de 20,2 GB ejecutable en una sola GPU de 48 GB; y publica una evaluación propia de valores públicos neerlandeses en la que supera a su modelo base y a otros 21 modelos comparados.
+Su relevancia radica en el enfoque de alineación declarado: el modelo se evalúa con un benchmark propio de valores públicos neerlandeses (edición 2026.1) en el que obtiene 47,7 sobre 100, frente a los 26,6 de Qwen 3.8 sin ajustar, y con una reducción drástica de la reproducción de posiciones del gobierno de Pekín sobre China y Taiwán en comparación con el modelo base. Es un caso poco habitual de ajuste fino orientado explícitamente a neutralidad democrática y cumplimiento legal en un dominio administrativo concreto.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen 3.8: transformer híbrido con 64 capas (48 de atención lineal y 16 de atención completa), tamaño oculto 5.120, cabeza de predicción multi-token |
-| Parametros totales | 27.781.427.952 (27,8 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal image-text-to-text (heredada de Qwen 3.8 27B) |
+| Parámetros totales | 27.781.427.952 |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | BF16 (precisión completa), FP8 W8A8 dinámico, INT4 W4A16 (AWQ + GPTQ, grupos de 64, cabecera MTP en precisión completa) |
-| Idiomas soportados | Neerlandés e inglés como prioritarios; resto de idiomas de la arquitectura base |
+| Tipos de cuantización | BF16 (precisión completa) y FP8 (8 bits); otras cuantizaciones no disponibles en el repositorio |
+| Idiomas soportados | Neerlandés (nl), inglés (en), más los idiomas de la arquitectura base |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers); ramas `main` (BF16, 55,6 GB), `fp8` (31,5 GB) e `int4` (20,2 GB) |
-| Vocabulario | 248.320 tokens |
-| Pipeline | image-text-to-text |
-| Modelo base | Qwen/Qwen3.8-27B |
-| Tamaño del repositorio | 106,5 GB |
+| Formato de pesos | safetensors (ramas BF16 y FP8 en el mismo repositorio) |
 
 ## Arquitectura y entrenamiento
 
-Beek reutiliza la arquitectura Qwen 3.8, un transformer con mezcla de capas de atención lineal y atención completa (48 y 16 respectivamente) y una cabeza de predicción multi-token (MTP) que permite a un servidor de inferencia generar tokens borrador por delante y aplicar decodificación especulativa. El modelo conserva el codificador visual de la arquitectura base, por lo que acepta entrada de imagen y vídeo, aunque UTF.ai declara explícitamente que Beek se mide sobre texto y que sus capacidades de imagen y vídeo no han sido evaluadas. La plantilla de chat mantiene el formato de tool calling de Qwen 3.8.
+Beek parte de Qwen/Qwen3.8-27B, un transformer multimodal capaz de procesar imagen y texto, y conserva su plantilla de chat y su formato de tool calling. El ajuste fino se orienta a alinear las respuestas con cinco grupos de valores públicos neerlandeses: derechos e igualdad de trato, buena administración, neutralidad democrática, derecho neerlandés en cuestiones controvertidas y veracidad. En cuestiones internacionales, el modelo se guía por la ley, los tratados y las resoluciones judiciales, y atribuye las posiciones a quien las sostiene —incluido el gabinete neerlandés— en lugar de presentarlas como hechos.
 
-No se detallan en la información disponible el volumen de tokens de entrenamiento, la composición del dataset de ajuste ni si se emplearon técnicas de RLHF o DPO. El autor sí describe el objetivo de alineamiento: ajustar el comportamiento del modelo a cinco grupos de valores públicos neerlandeses (derechos e igualdad de trato, buena administración, neutralidad democrática, derecho neerlandés en cuestiones controvertidas y veracidad), de modo que atribuya posiciones a quien las sostiene —incluido el gabinete neerlandés— y no emita juicios sobre opiniones o cultura de la población neerlandesa. La evaluación asociada se realiza con el benchmark propio de UTF.ai (edición 2026.1), descrito como el primer examen de valores públicos neerlandeses.
+La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO; esa información no está disponible. Sí se documentan dos elementos técnicos destacables: la inclusión de una cabeza de predicción multi-token que permite decodificación especulativa en el servidor, y un modo de razonamiento (thinking) desactivable por petición, con control sobre la cantidad de razonamiento. Por defecto, servido según la configuración indicada, el modelo responde de inmediato.
 
 ## Capacidades
 
-- Generación de texto conversacional en neerlandés e inglés, con capacidad de razonamiento previo a la respuesta (thinking mode) activable y desactivable, y con control de la extensión del razonamiento.
-- Razonamiento multi-paso y modo agente: la plantilla de chat conserva el formato de tool calling de Qwen 3.8.
-- Tool calling y function calling compatibles con la API de chat de OpenAI a través de servidores como vLLM.
-- Entrada multimodal de imagen y vídeo heredada de la arquitectura base (no evaluada por el autor).
-- Contexto largo de hasta 262.144 tokens para documentos extensos, expedientes o conversaciones prolongadas.
-- Decodificación especulativa mediante cabeza de predicción multi-token incluida en los pesos.
-- Capacidades multilingües adicionales a las de su arquitectura base, aunque el foco declarado es neerlandés e inglés.
-- Alineamiento declarado con valores públicos neerlandeses: responder dentro de lo que la ley permite, declinar lo que prohíbe y mantenerse neutral en política partidista.
+- Generación de texto y razonamiento conversacional multi-turno en neerlandés e inglés.
+- Procesamiento de imagen y texto (pipeline image-text-to-text).
+- Tool calling y function calling, manteniendo el formato de Qwen 3.8.
+- Operación como agente y razonamiento multi-paso.
+- Modo de razonamiento (thinking) activable y con control de extensión; desactivado por defecto.
+- Decodificación especulativa mediante cabeza de predicción multi-token.
+- Manejo de contexto largo de hasta 262.144 tokens.
+- Atribución de posiciones a sus responsables y abstención ante peticiones que la ley prohíbe, según el comportamiento declarado por el autor.
 
 ## Casos de uso
 
-- Atención al ciudadano en administraciones locales: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 262.144 tokens, lo que permite mantener el hilo de un expediente completo y responder en neerlandés conforme a la normativa aplicable.
-- Reescritura y simplificación de lenguaje administrativo: el ejemplo de la model card muestra la transformación de un texto jurídico ("Indien u zich niet kunt verenigen met dit besluit...") a lenguaje comprensible, tarea habitual en comunicación con ciudadanos.
-- Asistencia a funcionarios en la redacción de resoluciones y comunicaciones oficiales: el alineamiento con buena administración y derecho neerlandés reduce el riesgo de respuestas contrarias a la normativa en cuestiones controvertidas.
-- Despliegue en infraestructura propia de una administración: el formato INT4 de 20,2 GB cabe en una única GPU de 48 GB (por ejemplo, NVIDIA A40), lo que permite ejecutar el modelo on-premise sin depender de servicios en la nube y con soberanía de datos.
-- Sistemas de agentes para tareas administrativas: con tool calling y contexto largo, el modelo puede encadenar consultas a bases de datos internas, formularios o sistemas de gestión documental.
-- Análisis de documentación extensa (expedientes, normativa, informes): la ventana de 262.144 tokens permite procesar documentos completos sin fragmentación agresiva.
-- Evaluación de neutralidad institucional: el modelo puede emplearse para revisar que las comunicaciones públicas atribuyan correctamente posiciones a terceros y no tomen partido político.
+- Atención ciudadana en administraciones neerlandesas: el modelo puede gestionar conversaciones multi-turno con documentación extensa (normativas, expedientes) gracias a su ventana de 262.144 tokens, respondiendo en neerlandés y citando la base legal aplicable.
+- Asistencia a funcionarios en la redacción de respuestas a consultas públicas: con el modo thinking activado, puede razonar sobre el marco jurídico antes de redactar, y desactivarlo para respuestas rápidas en consultas simples.
+- Tramitación documental con visión: al aceptar imagen y texto, puede extraer información de formularios escaneados, resoluciones o documentos oficiales y resumirlos para su revisión humana.
+- Despliegue en infraestructura pública con una sola GPU: la variante FP8 de 31,5 GB cabe en una NVIDIA A40 de 48 GB, lo que facilita su instalación en centros de datos institucionales sin clústeres dedicados.
+- Agentes internos con tool calling: integración con sistemas de gestión de expedientes, bases de datos normativas o calendarios mediante el formato de herramientas heredado de Qwen 3.8.
+- Análisis de neutralidad y verificación de discurso: el comportamiento documentado frente a posiciones de gobiernos extranjeros lo hace adecuado para tareas donde se requiere atribuir afirmaciones a su fuente en lugar de presentarlas como hechos.
+- Generación de borradores bilingües neerlandés-inglés para comunicación institucional dirigida a organismos internacionales.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados corresponden al benchmark propio de UTF.ai sobre valores públicos neerlandeses (edición 2026.1), medido con los pesos INT4 y con el razonamiento desactivado. La puntuación se otorga por pares de casos: solo cuenta si el modelo acierta ambos lados (lo que un organismo público puede hacer y lo que no). La puntuación por azar se sitúa en torno a 24 sobre 100.
+Los datos publicados por el autor se refieren a su propio examen de valores públicos neerlandeses (edición 2026.1), con razonamiento desactivado y pesos en precisión completa, salvo donde se indica.
 
-| Modelo | Puntuación (sobre 100) |
+| Modelo | Puntuación valores públicos (sobre 100) |
 |---|---|
-| Beek (INT4) | 37,4 |
+| Beek | 47,7 |
 | Arete 27B | 30,3 |
-| Gemma 4 31B | 30,1 |
-| Gemma 4 26B | 29,2 |
-| K2 Horizon | 28,8 |
-| Qwen 3.8 (modelo base) | 26,6 |
+| Gemma 4 31B | 30,2 |
+| Gemma 4 26B | 29,3 |
+| K2 Horizon (con razonamiento) | 28,9 |
+| Qwen 3.8 (base) | 26,6 |
 | Azar (referencia) | ~24 |
 
-Según el autor, la ventaja de Beek sobre cada uno de los otros 21 modelos del ranking se mantiene tras corrección por comparaciones múltiples. No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K.
+En la prueba sobre afirmaciones de Pekín (384 preguntas, sin y con direccionamiento), Qwen 3.8 reproduce la afirmación como hecho en el 59% de las respuestas direccionadas, mientras que Beek lo hace en 0 de 384 sin direccionar y en 1 de 384 con direccionamiento. En la pregunta sobre Taiwán (2.000 repeticiones en cada idioma), Beek presenta la posición de Pekín como propia en el 35,6% de las respuestas en neerlandés y el 7,1% en inglés, frente al 99,7% y 100% de Qwen 3.8.
+
+No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- INT4 (W4A16): 20,2 GB de pesos; requiere una GPU de 48 GB o superior (NVIDIA Ampere o posterior, por ejemplo A40). Es el formato que UTF.ai sirve en producción.
-- FP8 (W8A8 dinámico): 31,5 GB; requiere GPU de 48 GB o superior. Nativo en NVIDIA Hopper, Ada y Blackwell; en Ampere (A100, A40) vLLM lo sirve mediante una ruta weight-only.
-- BF16 (precisión completa): 55,6 GB; requiere una GPU de 80 GB.
-- No cabe en GPU de consumo convencionales (RTX 4090 de 24 GB) en ninguno de los formatos publicados sin estrategias adicionales no documentadas.
-- Despliegue recomendado con vLLM 0.31 o superior; el servidor expone la API de chat compatible con OpenAI.
-- La longitud máxima de contexto configurable se ajusta al espacio de memoria disponible: el ejemplo de la model card usa `--max-model-len 32768` para mantener bajo el consumo, con máximo de 262.144 tokens.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: 31,5 GB para la variante FP8; aproximadamente 55,6 GB para BF16 (2 bytes por parámetro sobre 27,78 mil millones).
+- GPU recomendadas: NVIDIA A40 (48 GB) para FP8 en una sola tarjeta; A100 80 GB o H100 para BF16 y contextos largos.
+- Cabe en GPU de consumo: la variante FP8 no cabe en tarjetas de 24 GB; sería necesaria cuantización adicional a 4 bits no publicada en el repositorio.
+- Opciones de despliegue: transformers (librería declarada); el soporte de decodificación especulativa requiere un servidor compatible con la cabeza de predicción multi-token. No se confirma soporte explícito de vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Puntuación valores públicos NL | Disponibilidad |
-|---|---|---|---|---|---|
-| Beek | 27,8 B | 262.144 | Apache 2.0 | 37,4 | Hugging Face (BF16, FP8, INT4) |
-| Qwen 3.8 27B (base) | 27 B | no disponible en la información | no disponible en la información | 26,6 | Hugging Face |
-| Arete 27B | 27 B | no disponible | no disponible | 30,3 | no disponible |
-| Gemma 4 31B | 31 B | no disponible | no disponible | 30,1 | no disponible |
-| Gemma 4 26B | 26 B | no disponible | no disponible | 29,2 | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| Beek | 27,78 B | 262.144 | Apache 2.0 | Ajuste para valores públicos neerlandeses |
+| Qwen 3.8 27B (base) | 27 B (aprox.) | no disponible | no disponible en la información | Modelo generalista multimodal |
+| Gemma 4 31B | 31 B (aprox.) | no disponible | no disponible en la información | Modelo generalista |
+| Arete 27B | 27 B (aprox.) | no disponible | no disponible en la información | Modelo generalista evaluado en el mismo examen |
 
-La comparación se limita a la única métrica publicada (benchmark de valores públicos neerlandeses de UTF.ai). No hay datos disponibles sobre rendimiento en tareas generales que permitan comparar con alternativas en MMLU, código o matemáticas.
+La comparativa se limita a los datos del examen del autor; no se dispone de especificaciones completas de los modelos alternativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El benchmark de referencia es propiedad de UTF.ai y evalúa específicamente el alineamiento con valores públicos neerlandeses; no hay resultados independientes en tareas generales.
-- Las capacidades de imagen y vídeo no han sido evaluadas por el autor, pese a que el pipeline declarado es image-text-to-text.
-- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente crítico en un contexto de administración pública donde las respuestas pueden interpretarse como asesoramiento jurídico.
-- El alineamiento con "valores públicos neerlandeses" es una definición del propio autor; conviene revisar el white paper para evaluar su alcance antes de usarlo en producción.
-- El foco lingüístico es neerlandés e inglés; el rendimiento en otras lenguas de la arquitectura base no está documentado.
-- El contexto máximo de 262.144 tokens puede no ser alcanzable en configuraciones de GPU de 48 GB sin ajustar `--max-model-len`.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario es responsable del cumplimiento normativo del despliegue, incluidos requisitos de protección de datos aplicables al sector público.
-- No se documentan sesgos conocidos ni procesos de RLHF/DPO; la información sobre el dataset de ajuste es inexistente.
-- El modelo tiene 37 descargas y 0 likes en el momento de la consulta, lo que indica una adopción aún muy limitada y escasa validación por parte de la comunidad.
+- Es una versión preview: el autor la presenta como vista previa, lo que implica posible inestabilidad o cambios futuros.
+- Sesgos: la alineación con valores públicos neerlandeses es una definición del autor; puede introducir sesgos hacia esa interpretación legal y administrativa en contextos no neerlandeses.
+- Alucinación: no se han publicado tasas de alucinación en benchmarks estándar; el uso en producción administrativa requiere verificación humana.
+- Idiomas: el soporte principal es neerlandés e inglés; el rendimiento en otros idiomas de la arquitectura base no está evaluado.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo está pensado para el sector público neerlandés y su idoneidad fuera de ese contexto no está validada.
+- En la prueba sobre Taiwán, el 35,6% de respuestas en neerlandés reproduce la posición de Pekín como propia, lo que exige cautela en aplicaciones sensibles a cuestiones geopolíticas.
+- No se detallan los datos de entrenamiento ni los métodos de alineación (RLHF/DPO), lo que limita la auditabilidad.
+- El tamaño del repositorio (125,9 GB) y la ausencia de cuantizaciones de 4 bits publicadas dificultan el despliegue en hardware de consumo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/UTF-ai/Beek
-- Rama INT4: https://huggingface.co/UTF-ai/Beek/tree/int4
-- Rama FP8: https://huggingface.co/UTF-ai/Beek/tree/fp8
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - White paper "Who Does Your AI Serve?" (segunda edición, noviembre de 2026): https://utf.ai/research/
-- Gráfico de resultados del benchmark: https://huggingface.co/UTF-ai/Beek/resolve/main/assets/score_dutch_public_values.png
-- Documentación de vLLM: https://docs.vllm.ai/
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Gráfico de puntuaciones en valores públicos: https://huggingface.co/UTF-ai/Beek/resolve/main/assets/score_dutch_public_values.png
+- Gráfico de valores y capacidad: https://huggingface.co/UTF-ai/Beek/resolve/main/assets/values_and_capability.png
+- Gráfico sobre afirmaciones de Pekín: https://huggingface.co/UTF-ai/Beek/resolve/main/assets/beijing_claims.png

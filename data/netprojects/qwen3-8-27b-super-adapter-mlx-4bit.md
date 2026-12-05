@@ -2,122 +2,127 @@
 
 ## Resumen
 
-Qwen3.8-27B-super-adapter-MLX-4bit es una cuantizacion en 4 bits para Apple Silicon del modelo harness-hub/Qwen3.8-27B-super-adapter, publicado por el usuario netprojects. Se trata de un "super-adapter" construido por harness-hub que fusiona tres especialistas de reinforcement learning entrenados sobre Qwen/Qwen3.8-27B, cada uno optimizado para un agente de programacion distinto: pi, Hermes Agent y OpenCode. La fusion se realiza a peso 1/2 por especialista, sin entrenamiento adicional, y el resultado se convierte a formato MLX con mlx-vlm incluyendo el encoder de vision y la capa MTP (multi-token prediction) de Qwen.
+Qwen3.8-27B-super-adapter-MLX-4bit es una cuantizacion de 4 bits en formato MLX del modelo Qwen3.8-27B (27.781.427.952 parametros reales segun los safetensors) con el super-adapter de harness-hub fusionado. El super-adapter es un LoRA que combina los especialistas de refuerzo de tres agentes de programacion (pi, Hermes Agent y OpenCode), fusionados a peso 1/2 cada uno sin entrenamiento adicional. El resultado es un modelo multimodal (image-text-to-text) orientado a tareas de agente de codigo, con el encoder de vision y la capa MTP de Qwen incluidas en la conversion.
 
-El modelo resuelve un problema concreto: obtener un unico checkpoint que rinda bien en varios harnesses de agentes de codigo sin necesidad de mantener tres modelos separados. Segun los datos publicados por harness-hub, con thinking activado la media de pass@1 en SWE-bench Pro (hard 51) y Terminal-Bench 2.1 pasa del 55,5% del modelo base al 63,5%, con entre un 19% y un 48% menos de llamadas a herramientas por tarea. Con thinking desactivado, la media sube del 39,5% al 49,0% con entre un 53% y un 73% menos de llamadas a herramientas.
+El modelo resuelve el problema de adaptar un LLM generalista a flujos de agente de codigo con multiples harnesses sin necesidad de reentrenar. Segun los resultados publicados por harness-hub, con thinking activado el modelo mejora el pass@1 medio de 55,5% a 63,5% frente al modelo base en SWE-bench Pro (hard 51) y Terminal-Bench 2.1, con entre un 19% y un 48% menos de llamadas a herramientas por tarea. Con thinking desactivado, la mejora es de 39,5% a 49,0% con entre un 53% y un 73% menos de llamadas a herramientas.
 
-Esta build concreta pesa 16,3 GB y esta pensada para Macs con memoria unificada limitada (32 GB o mas). Es la variante de menor fidelidad de la familia MLX publicada por netprojects: conserva el mismo siguiente token que bf16 en el 96,2% de los casos y presenta una divergencia KL de 0,0194 frente a bf16, con un pico de memoria de 17,1 GB para un prompt de 8K tokens. El modelo tiene 27.781.427.952 parametros totales y pipeline image-text-to-text, por lo que conserva capacidad multimodal.
+Esta build concreta esta pensada para Macs con Apple Silicon de 32 GB o mas: ocupa 16,3 GB en disco y alcanza un pico de 17,1 GB con un prompt de 8K tokens. El autor la ha marcado como superseded por una build posterior (LayerFit-MLX-4bit) que elige los bits por capa, aunque esta sigue disponible para configuraciones existentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3.8-27B) con encoder de vision y capa MTP; adaptado mediante fusion de tres LoRA y convertido a MLX |
+| Arquitectura | Transformer (Qwen3.8) con capa MTP y encoder de vision; conversion MLX |
 | Parametros totales | 27.781.427.952 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (Hermes Agent requiere al menos 64.000 tokens de contexto) |
-| Tipos de cuantizacion | 4 bits afino (affine), group size 64, sobre capas lineales; familia disponible en 3, 4, 6 y 8 bits |
-| Idiomas soportados | No disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4-bit affine, group size 64 (capas lineales); builds hermanas en 2,5, 3, 6 y 8 bits, y GGUF (IQ2_M, Q3_K_M, Q4_K_M, Q6_K, Q8_0) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato MLX (libreria mlx, mlx-vlm) |
+| Formato de pesos | safetensors (MLX); existen builds GGUF del mismo autor |
 
 ## Arquitectura y entrenamiento
 
-La base es Qwen/Qwen3.8-27B (revision 3756181), un transformer denso de aproximadamente 27,8 mil millones de parametros con encoder de vision y una capa de multi-token prediction (MTP) propia de Qwen. Sobre esa base, harness-hub entreno tres especialistas de reinforcement learning, uno por harness: pi y Hermes Agent en el step 160 y OpenCode en el step 150. El super-adapter fusiona los tres conjuntos de pesos LoRA a peso 1/2 cada uno, sin entrenamiento posterior, y se publica como revision adb00e9.
+El modelo base es Qwen3.8-27B de Qwen, un transformer multimodal con encoder de vision y una capa MTP (multi-token prediction). Sobre el se aplica el super-adapter de harness-hub, un LoRA que fusiona tres especialistas de reinforcement learning entrenados sobre tres harnesses de agente distintos: pi y Hermes Agent en el paso 160, y OpenCode en el paso 150. La fusion se hace a peso 1/2 por especialista, sin entrenamiento adicional tras la mezcla. La conversion a MLX la realiza mlx-vlm, preservando el encoder de vision y la capa MTP, y cuantiza las capas lineales a 4 bits en formato affine con grupo de 64.
 
-La build de netprojects aplica ese adapter fusionado sobre el modelo base y convierte el conjunto a MLX con mlx-vlm, manteniendo el encoder de vision y la capa MTP. La cuantizacion es affine de 4 bits con group size 64 sobre las capas lineales, lo que reduce el checkpoint a 16,3 GB. El tokenizer y la plantilla de chat son los archivos originales de harness-hub, sin modificaciones, y la plantilla activa thinking por defecto. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni los detalles del proceso de RL (recompensas, DPO, etc.) mas alla de los steps indicados.
+No se detalla en la informacion disponible el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo RLHF o DPO en Qwen3.8-27B. La innovacion tecnica destacable de esta build es la fusion de especialistas por harness en un unico LoRA, que permite cubrir tres flujos de agente distintos con un solo adaptador, y la preservacion de vision y MTP en la cuantizacion. El autor reporta que esta build de 4 bits mantiene el mismo siguiente token que bf16 en el 96,2% de los casos, con una KL de 0,0194 frente a bf16, y acierta 45 de 50 preguntas de GSM8K, igual que la referencia bf16.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo thinking activable o desactivable mediante la plantilla de chat (`enable_thinking`).
-- Programacion y resolucion de tareas de ingenieria de software en entornos reales, con enfasis en parcheo de bugs y ejecucion de tests.
-- Uso de herramientas (tool calling / function calling) en el protocolo OpenAI-compatible que expone mlx-lm.
-- Comportamiento agentico multi-paso orientado a harnesses concretos: pi, Hermes Agent y OpenCode.
-- Capacidad multimodal image-text-to-text: procesa imagenes junto con texto mediante el encoder de vision (por ejemplo, capturas de terminal o pantallas).
-- Decodificacion con capa MTP de Qwen incluida en la conversion.
+- Generacion de texto y razonamiento con modo thinking (activado por defecto en la plantilla de chat) y modo sin thinking.
+- Codigo y tareas de agente de programacion: parcheo de repositorios, uso de terminal, resolucion de issues.
+- Soporte multimodal image-text-to-text gracias al encoder de vision incluido en la conversion.
+- Tool calling y uso de herramientas dentro de harnesses de agente (pi, Hermes Agent, OpenCode).
+- Razonamiento multi-paso orientado a tareas de agente, con reduccion de llamadas a herramientas frente al modelo base.
+- Decodificacion multi-token prediction (MTP) por la capa MTP preservada.
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Reparacion automatica de tests en un repositorio local: servir el modelo con `mlx_lm.server` y lanzar pi o OpenCode contra el endpoint para que localice por que fallan los tests de un fichero concreto y aplique el parche. El modelo esta entrenado especificamente para este flujo y reduce el numero de llamadas a herramientas frente al base.
-- Agente de terminal autonomo: con Terminal-Bench 2.1 como referencia, el modelo puede encadenar comandos de shell, leer salidas y corregir errores en tareas de administracion o build. Hermes Agent requiere al menos 64.000 tokens de contexto, por lo que conviene configurar el servidor con una ventana amplia.
-- Asistente de codigo en local para desarrolladores con Mac: al caber en 32 GB de memoria unificada, permite trabajar sin enviar codigo propiedad de la empresa a APIs externas, con licencia Apache 2.0.
-- Analisis de capturas de pantalla o salidas de terminal: usando mlx-vlm, el modelo puede interpretar una imagen de error y proponer la causa, util en soporte tecnico interno o triaje de incidencias.
-- Integracion en pipelines de CI/CD: el servidor OpenAI-compatible permite invocar el modelo desde scripts de integracion para tareas de revision o generacion de parches acotados, siempre que el hardware donde corre el runner tenga Apple Silicon y memoria suficiente.
-- Evaluacion comparativa de harnesses: al ser un unico checkpoint que cubre los tres agentes, sirve para medir el rendimiento de pi, Hermes Agent y OpenCode sobre el mismo modelo sin cambiar de pesos.
-- Prototipado de agentes multimodales en local: la combinacion de vision, tool calling y thinking permite construir demos de agentes que inspeccionan pantallas y actuan sobre ellas sin depender de la nube.
+- Agente de codigo en local sobre Mac: servir el modelo con `mlx_lm.server` y conectarlo a pi, Hermes Agent u OpenCode para resolver tareas de repositorio sin salir del equipo, aprovechando que ocupa 16,3 GB y cabe en un Mac de 32 GB.
+- Resolucion de issues y parcheo en SWE-bench Pro: el adaptador mejora el pass@1 de 47,1% a 66,7% bajo OpenCode y de 45,1% a 60,8% bajo Hermes Agent con thinking activado, lo que lo hace util para pipelines de evaluacion de agentes.
+- Automatizacion de terminal en Terminal-Bench 2.1: el modelo reduce entre un 19% y un 48% las llamadas a herramientas por tarea con thinking, lo que abarata y acelera flujos de agente que ejecutan comandos.
+- Asistente de programacion en LM Studio: la build es compatible con MLX en LM Studio, lo que permite montar un asistente de codigo conversacional con vision en un Mac de 32 GB sin infraestructura adicional.
+- Revision de capturas y diagramas tecnicos: al conservar el encoder de vision, puede recibir imagenes junto a texto para tareas de image-text-to-text en entornos de documentacion tecnica.
+- Prototipado de harnesses de agente: al fusionar tres especialistas en un solo adaptador, sirve para comparar el comportamiento de pi, Hermes Agent y OpenCode sobre un mismo checkpoint sin cambiar de pesos.
+- Despliegue en portatiles con memoria limitada: con un pico de 17,1 GB para prompts de 8K tokens, permite ejecutar un modelo de 27,8B en un Mac de 32 GB, y las builds de 3 y 2,5 bits del mismo autor cubren Macs de 24 GB y 16 GB.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por harness-hub para el super-adapter (no especificos de esta build de 4 bits), sobre SWE-bench Pro (hard 51) y Terminal-Bench 2.1:
+Resultados publicados por harness-hub para el super-adapter (thinking on y off) en SWE-bench Pro (hard 51) y Terminal-Bench 2.1, comparados con el modelo base al mismo esfuerzo:
 
-| Configuracion | Base (thinking) | Super-adapter (thinking) | Base (sin thinking) | Super-adapter (sin thinking) |
-|---|---|---|---|---|
-| Media pass@1 (6 pares harness-benchmark) | 55,5% | 63,5% | 39,5% | 49,0% |
-| SWE-bench Pro bajo OpenCode | 47,1% | 66,7% | No disponible | No disponible |
-| SWE-bench Pro bajo Hermes Agent | 45,1% | 60,8% | No disponible | No disponible |
-| Reduccion de llamadas a herramientas | Referencia | 19-48% menos | Referencia | 53-73% menos |
-
-Fidelidad de la cuantizacion de esta build frente a bf16:
-
-| Metrica | 4-bit | 6-bit | 8-bit |
+| Metrica | Base | Super-adapter | Mejora |
 |---|---|---|---|
-| Mismo siguiente token que bf16 | 96,2% | 99,5% | 99,6% |
-| KL vs bf16 | 0,0194 | 0,0014 | 0,0005 |
-| GSM8K (50 preguntas) | 45/50 | 45/50 | 45/50 |
-| Tamano | 16,3 GB | 23,1 GB | 30,0 GB |
-| Pico de memoria con prompt de 8K | 17,1 GB | 23,4 GB | 29,7 GB |
-| Memoria de Mac sugerida | 32 GB+ | 36 GB+ | 48 GB+ |
+| Pass@1 medio, thinking on | 55,5% | 63,5% | +8,0 pp |
+| Pass@1 medio, thinking off | 39,5% | 49,0% | +9,5 pp |
+| SWE-bench Pro, OpenCode, thinking on | 47,1% | 66,7% | +19,6 pp |
+| SWE-bench Pro, Hermes Agent, thinking on | 45,1% | 60,8% | +15,7 pp |
+| Llamadas a herramientas por tarea, thinking on | referencia | 19-48% menos | reduccion |
+| Llamadas a herramientas por tarea, thinking off | referencia | 53-73% menos | reduccion |
 
-No se han publicado resultados de benchmarks del modelo base Qwen3.8-27B en la informacion disponible.
+Fidelidad de la cuantizacion frente a bf16 (datos del autor):
+
+| Build | Tamano | Mismo siguiente token que bf16 | KL vs bf16 | GSM8K (50 preguntas) | Pico de memoria, prompt 8K | Mac sugerido |
+|---|---|---|---|---|---|---|
+| MLX-6bit | 23,1 GB | 99,5% | 0,0014 | 45/50 | 23,4 GB | 36 GB+ |
+| MLX-8bit | 30,0 GB | 99,6% | 0,0005 | 45/50 | 29,7 GB | 48 GB+ |
+| MLX-4bit (esta build) | 16,3 GB | 96,2% | 0,0194 | 45/50 | 17,1 GB | 32 GB+ |
+| MLX-3bit | 13,8 GB | 92,2% | 0,0885 | 46/50 | 14,6 GB | 24 GB+ |
+| MLX-2.5bit | 11,8 GB | 85,2% | 0,2433 | 41/50 | 13,8 GB | 24 GB+ |
+| bf16 (referencia local) | 55,6 GB | referencia | referencia | 45/50 | 53,4 GB | 96 GB+ |
+
+No se han publicado resultados de MMLU, HumanEval ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: 17,1 GB de pico con prompt de 8K tokens; se recomienda un Mac con 32 GB o mas de memoria unificada.
-- Hardware: exclusivamente Apple Silicon (MLX); no es ejecutable en GPU NVIDIA ni en CPU x86 con esta build.
-- Cabe en Macs consumer con 32 GB (M1/M2/M3/M4 Pro y Max de gama adecuada); para 6 bits se recomiendan 36 GB+ y para 8 bits 48 GB+.
-- Despliegue: `mlx_lm.server` (servidor OpenAI-compatible, requiere mlx-lm >= 0.32.2), `mlx-lm` para texto en Python y `mlx-vlm` >= 0.7.11 para inferencia con imagenes.
-- Integracion con harnesses: pi (Node.js 22.19+), Hermes Agent y OpenCode 2.2.7 mediante configuracion de proveedor OpenAI-compatible.
+- VRAM/memoria unificada: 17,1 GB de pico con prompt de 8K tokens; 16,3 GB de descarga. El autor recomienda un Mac de 32 GB o mas.
+- GPU: exclusivamente Apple Silicon (MLX). No hay build para CUDA en esta ficha; el autor publica builds GGUF para llama.cpp, Ollama y LM Studio.
+- Cabe en GPU de consumo: si, en Macs con memoria unificada de 32 GB o superior. Para Macs de 24 GB hay builds de 3 y 2,5 bits; para 16 GB, la build de 2,5 bits o el GGUF IQ2_M.
+- Despliegue: `mlx_lm.server` (servidor compatible con OpenAI), mlx-lm (>= 0.32.2), mlx-vlm, LM Studio con MLX. Para GGUF, llama.cpp, Ollama y LM Studio.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
-- Para thinking-on, harness-hub evaluo con hasta 32.768 tokens de salida por llamada; conviene permitir respuestas largas en el servidor.
+- Ajuste de memoria en Macs de 16 GB: el autor sugiere `sudo sysctl iogpu.wired_limit_mb=12800` (hasta reiniciar) para ampliar el limite de memoria cableada de la GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Tamano | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| netprojects/Qwen3.8-27B-super-adapter-MLX-4bit | 27,8B | No disponible | 4 bits MLX | 16,3 GB | Apache 2.0 | Hugging Face |
-| netprojects/Qwen3.8-27B-super-adapter-MLX-6bit | 27,8B | No disponible | 6 bits MLX | 23,1 GB | Apache 2.0 | Hugging Face |
-| netprojects/Qwen3.8-27B-super-adapter-MLX-8bit | 27,8B | No disponible | 8 bits MLX | 30,0 GB | Apache 2.0 | Hugging Face |
-| harness-hub/Qwen3.8-27B-super-adapter (bf16) | 27,8B | No disponible | bf16 | ~55,6 GB (referencia local) | Apache 2.0 | Hugging Face |
-| netprojects/Qwen3.8-27B-pi-adapted-MLX-6bit | 27,8B | No disponible | 6 bits MLX | No disponible | Apache 2.0 | Hugging Face |
-| netprojects/Qwen3.8-27B-hermes-adapted-MLX-6bit | 27,8B | No disponible | 6 bits MLX | No disponible | Apache 2.0 | Hugging Face |
-| netprojects/Qwen3.8-27B-opencode-adapted-MLX-6bit | 27,8B | No disponible | 6 bits MLX | No disponible | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| netprojects/Qwen3.8-27B-super-adapter-MLX-4bit | 27,8B | no disponible | 4-bit MLX | Apache 2.0 | Hugging Face, 198 descargas |
+| netprojects/Qwen3.8-27B-super-adapter-MLX-6bit | 27,8B | no disponible | 6-bit MLX | Apache 2.0 | Hugging Face (recomendada por el autor) |
+| netprojects/Qwen3.8-27B-pi-adapted-MLX-6bit | 27,8B | no disponible | 6-bit MLX | Apache 2.0 | Hugging Face (especialista pi) |
+| netprojects/Qwen3.8-27B-hermes-adapted-MLX-6bit | 27,8B | no disponible | 6-bit MLX | Apache 2.0 | Hugging Face (especialista Hermes) |
+| netprojects/Qwen3.8-27B-opencode-adapted-MLX-6bit | 27,8B | no disponible | 6-bit MLX | Apache 2.0 | Hugging Face (especialista OpenCode) |
+| harness-hub/Qwen3.8-27B-super-adapter | 27,8B | no disponible | bf16 | Apache 2.0 | Hugging Face (modelo base del adaptador) |
 
-Las builds especializadas (pi, Hermes Agent, OpenCode) son la alternativa recomendada por harness-hub cuando se usa un unico harness con thinking desactivado; el super-adapter es preferible cuando se alterna entre varios harnesses o se mantiene thinking activado.
+Las alternativas comparables son las builds del mismo autor y del mismo modelo base; no se dispone de datos de otros modelos de 27B en la informacion proporcionada para una comparativa cruzada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion de 4 bits degrada la fidelidad: solo el 96,2% de los siguientes tokens coinciden con bf16 y la KL es de 0,0194, un orden de magnitud peor que la build de 6 bits. Para tareas sensibles conviene usar 6 u 8 bits.
-- El modelo esta especializado en agentes de codigo; su comportamiento fuera de ese dominio no esta documentado y puede degradarse respecto al base.
-- Riesgo de alucinacion inherente a los LLM, agravado en tareas de agente donde una accion erronea puede modificar ficheros o ejecutar comandos. Se recomienda sandboxing y revision humana de los cambios.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Idiomas soportados: no disponibles; no se garantiza un rendimiento adecuado en castellano ni en otros idiomas distintos del ingles.
-- Longitud de contexto: no disponible; Hermes Agent exige al menos 64.000 tokens, lo que limita el uso con harnesses que requieran ventanas mayores.
-- Dependencia de Apple Silicon: no hay build para CUDA, ROCm ni CPU generica; el despliegue en servidores x86 no es posible con estos pesos.
-- El modelo requiere thinking-on para alcanzar los mejores resultados segun harness-hub; con thinking-off conviene usar el especialista del harness correspondiente.
-- Licencia Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen y de los datos de entrenamiento de los adapters; conviene revisar la model card original antes de desplegar en produccion.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en produccion por terceros.
+- Build marcada como superseded por el propio autor: existe una build posterior (LayerFit-MLX-4bit) con bits elegidos por capa; esta se mantiene solo para configuraciones existentes.
+- Cuantizacion agresiva: con 4 bits, solo el 96,2% de los siguientes tokens coinciden con bf16 y la KL es de 0,0194, muy superior a la de 6 y 8 bits; para maxima fidelidad el autor recomienda 6 u 8 bits.
+- Exclusiva de Apple Silicon: no se puede ejecutar en GPU NVIDIA o AMD sin recurrir a las builds GGUF.
+- Dependencia de harness: el adaptador esta entrenado y evaluado sobre pi, Hermes Agent y OpenCode; su ventaja puede no transferirse a otros harnesses. Con thinking off, el autor recomienda el especialista del harness concreto en lugar del super-adapter.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; aplicable el riesgo general de los LLM en tareas de codigo y terminal.
+- Sesgos conocidos: no documentados en la informacion proporcionada.
+- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingue mas alla del ingles de los benchmarks.
+- Longitud de contexto: no disponible; el autor evalua con hasta 32.768 tokens de salida por ejecucion y mide picos con prompts de 8K tokens, pero no declara la ventana maxima.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.8-27B y del adaptador original de harness-hub.
+- Macs de 16 GB: la build de 2,5 bits requiere cerrar aplicaciones y limitar prompts a unos miles de tokens; el rendimiento en ese escenario es marginal.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/netprojects/Qwen3.8-27B-super-adapter-MLX-4bit
-- Adapter original: https://huggingface.co/harness-hub/Qwen3.8-27B-super-adapter
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Build de 6 bits: https://huggingface.co/netprojects/Qwen3.8-27B-super-adapter-MLX-6bit
-- Build de 8 bits: https://huggingface.co/netprojects/Qwen3.8-27B-super-adapter-MLX-8bit
-- Build especializada para pi: https://huggingface.co/netprojects/Qwen3.8-27B-pi-adapted-MLX-6bit
-- Build especializada para Hermes Agent: https://huggingface.co/netprojects/Qwen3.8-27B-hermes-adapted-MLX-6bit
-- Build especializada para OpenCode: https://huggingface.co/netprojects/Qwen3.8-27B-opencode-adapted-MLX-6bit
-- Repositorio de pi: https://github.com/earendil-works/pi
-- Repositorio de Hermes Agent: https://github.com/NousResearch/hermes-agent
+- Modelo base del adaptador: https://huggingface.co/harness-hub/Qwen3.8-27B-super-adapter
+- Modelo base Qwen: https://huggingface.co/Qwen/Qwen3.8-27B
+- Build supersedora LayerFit-MLX-4bit: https://huggingface.co/netprojects/Qwen3.8-27B-super-adapter-LayerFit-MLX-4bit
+- Build MLX-6bit: https://huggingface.co/netprojects/Qwen3.8-27B-super-adapter-MLX-6bit
+- Build MLX-8bit: https://huggingface.co/netprojects/Qwen3.8-27B-super-adapter-MLX-8bit
+- Build MLX-3bit: https://huggingface.co/netprojects/Qwen3.8-27B-super-adapter-MLX-3bit
+- Build MLX-2.5bit: https://huggingface.co/netprojects/Qwen3.8-27B-super-adapter-MLX-2.5bit
+- Builds GGUF: https://huggingface.co/netprojects/Qwen3.8-27B-super-adapter-GGUF
+- Especialista pi: https://huggingface.co/netprojects/Qwen3.8-27B-pi-adapted-MLX-6bit
+- Especialista Hermes Agent: https://huggingface.co/netprojects/Qwen3.8-27B-hermes-adapted-MLX-6bit
+- Especialista OpenCode: https://huggingface.co/netprojects/Qwen3.8-27B-opencode-adapted-MLX-6bit
+- Repositorio pi: https://github.com/earendil-works/pi
+- Repositorio Hermes Agent: https://github.com/NousResearch/hermes-agent
 - OpenCode: https://opencode.ai
+- Perfil del autor: https://huggingface.co/netprojects

@@ -62,7 +62,7 @@
       "task": "Speech Recognition",
       "dataset": "FLEURS (it_it)",
       "metric": "WER (beam+LM, normalized, percent)",
-      "value": 20.46
+      "value": 20.16
     }
   ],
   "sources": []

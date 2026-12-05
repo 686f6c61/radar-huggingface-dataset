@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "AndriiIhnatiuk/ukr-roberta-toxicity",
+  "slug": "andriiihnatiuk-ukr-roberta-toxicity",
+  "author": "AndriiIhnatiuk",
+  "url": "https://huggingface.co/AndriiIhnatiuk/ukr-roberta-toxicity",
+  "created_at": "2026-12-04T22:47:27.000Z",
+  "updated_at": "2026-12-04T22:57:03.000Z",
+  "license": "openrail",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "uk"
+  ],
+  "tags": [
+    "safetensors",
+    "roberta",
+    "text-classification",
+    "uk",
+    "dataset:ukr-detect/ukr-toxicity-dataset",
+    "base_model:youscan/ukr-roberta-base",
+    "base_model:finetune:youscan/ukr-roberta-base",
+    "license:openrail",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 125979650,
+  "parameters_human": "126.0M",
+  "storage_bytes": 503942744,
+  "storage_human": "504 MB",
+  "context_length": null,
+  "base_model": "youscan/ukr-roberta-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

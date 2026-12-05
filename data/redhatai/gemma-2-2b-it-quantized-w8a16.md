@@ -2,101 +2,109 @@
 
 ## Resumen
 
-El modelo RedHatAI/gemma-2-2b-it-quantized.w8a16 es una versión cuantizada a INT8 del modelo Gemma 2 2B instructivo de Google, publicada por Neural Magic bajo el perfil de Red Hat AI. Su propósito principal es reducir los requisitos de memoria y disco de la inferencia sin degradar de forma apreciable el rendimiento, manteniendo una calidad equivalente a la del modelo original. La cuantización se ha aplicado únicamente a los pesos de las capas lineales de los bloques transformer, pasando de 16 a 8 bits por parámetro, lo que reduce el tamaño del modelo aproximadamente a la mitad.
+`RedHatAI/gemma-2-2b-it-quantized.w8a16` es una version cuantizada a INT8 del modelo `google/gemma-2-2b-it`, publicada originalmente por Neural Magic (ahora integrada en Red Hat) el 13 de agosto de 2024. El modelo conserva la arquitectura Gemma 2 de Google, un transformer decoder-only de 2.600 millones de parametros (3.204.165.888 tensores reales en safetensors, incluyendo embeddings y capas de salida) ajustado para chat mediante instrucciones. La cuantizacion reduce los pesos de 16 a 8 bits, disminuyendo el espacio en disco y la memoria GPU necesaria aproximadamente un 50% sin perdida apreciable de calidad.
 
-Esta variante está pensada para entornos de producción que necesitan un asistente conversacional ligero y eficiente, especialmente con el backend vLLM, que soporta de forma nativa la carga de este formato. El modelo hereda la arquitectura Gemma 2, con 2.6 mil millones de parámetros activos y una ventana de contexto de 8192 tokens, y se distribuye con licencia Gemma, lo que permite uso comercial y de investigación.
+La relevancia de esta ficha radica en que demuestra que la cuantizacion post-entrenamiento con GPTQ y esquema W8A16 (pesos INT8, activaciones FP16) permite desplegar un modelo de chat de 2B parametros en hardware consumer modesto manteniendo el rendimiento del original. Segun la model card, la puntuacion media en Open LLM Leaderboard v1 es de 59,05 frente a 59,01 del modelo sin cuantizar, es decir, una recuperacion del 100,1%. El modelo esta pensado para uso comercial y de investigacion en ingles, con una ventana de contexto de 8.192 tokens heredada de Gemma 2.
 
-La relevancia actual de esta ficha radica en que ofrece una alternativa de bajo coste a modelos de mayor tamaño para tareas de generación de texto y chat, manteniendo una precisión casi idéntica al modelo sin cuantizar. El resultado de la cuantización es un modelo de unos 3.2 GB de peso, que puede ejecutarse en GPUs de consumo con 8 GB de VRAM o menos, lo que facilita su despliegue en entornos con recursos limitados.
+El modelo se distribuye bajo licencia Gemma de Google, que permite uso comercial con condiciones, y esta optimizado para el motor de inferencia vLLM, aunque al ser un checkpoint safetensors tambien puede convertirse a otros formatos. Es una opcion practica para prototipado rapido, asistentes conversacionales ligeros y despliegues en entornos con VRAM limitada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma 2 (transformer decoder-only, 18 capas, atención con deslizamiento local) |
-| Parametros totales | 3.204.165.888 (según safetensors; el modelo base declara 2.6B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 8192 tokens |
-| Tipos de cuantizacion | INT8 (W8A16, pesos cuantizados, activaciones en fp16) |
-| Idiomas soportados | Inglés (el modelo original es multilingüe, pero el README indica uso previsto solo en inglés) |
-| Licencia | Gemma (términos de Google) |
-| Formato de pesos | safetensors |
+| Arquitectura | Gemma 2 (transformer decoder-only) |
+| Parametros totales | 3.204.165.888 (segun safetensors; ~2,6B nominales) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 8.192 tokens (heredada de Gemma 2; la evaluacion se hizo con max_model_len=4096) |
+| Tipos de cuantizacion | INT8 en pesos (W8A16), cuantizacion simetrica per-channel; GPTQ |
+| Idiomas soportados | ingles (la model card declara out-of-scope otros idiomas) |
+| Licencia | Gemma (Google) |
+| Formato de pesos | safetensors (compressed-tensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantización del modelo base Gemma 2 2B instructivo de Google, que sigue la arquitectura transformer con atención local deslizante y atención global alternada. La versión cuantizada se obtiene mediante el algoritmo GPTQ (post-training quantization), aplicado con la librería llm-compressor. Se cuantizan los pesos de todas las capas lineales de los bloques transformer a INT8, con cuantización simétrica por canal (una escala lineal por dimensión de salida). Se excluyen el head de salida (lm_head) y los embeddings.
+El modelo base `google/gemma-2-2b-it` es un transformer decoder-only de la familia Gemma 2, que incorpora innovaciones como atencion con ventana deslizante alternada y atencion global, normalizacion RMSNorm y activaciones GeGLU. El modelo fue entrenado por Google sobre un corpus multilingue mayoritariamente ingles y posteriormente ajustado con instrucciones (SFT) y tecnicas de alineacion para uso conversacional. La model card de esta version cuantizada no detalla el numero exacto de tokens de entrenamiento ni la composicion del dataset, por lo que esos datos se consideran no disponibles en la informacion proporcionada.
 
-El proceso de cuantización utiliza un dataset de calibración de 256 secuencias procedentes del dataset `neuralmagic/LLM_compression_calibration`, con una longitud máxima de secuencia de 8192 tokens y un factor de amortiguación del 1% (damping factor). El resultado es un modelo que mantiene una precisión media del 100,1% respecto al modelo original en los benchmarks OpenLLM, con una pérdida mínima en tareas como MMLU (99,8% de recuperación) y GSM-8K (100,2% de recuperación). No se aplicó ningún entrenamiento adicional ni fine-tuning; es una transformación puramente de compresión.
+La cuantizacion se realizo con la libreria `llm-compressor` de vLLM aplicando el algoritmo GPTQ con un factor de damping del 1% y 256 secuencias de calibracion extraidas del dataset `neuralmagic/LLM_compression_calibration`, con una longitud maxima de secuencia de 8.192 tokens. Solo se cuantizaron los pesos de los operadores lineales dentro de los bloques transformer, excluyendo `lm_head`. El esquema W8A16 mantiene las activaciones en FP16, lo que preserva la precision numerica en inferencia y permite usar kernels INT8 optimizados en vLLM. No se aplico decodificacion especulativa ni otras tecnicas de aceleracion en el checkpoint en si, aunque vLLM puede habilitarlas a nivel de servidor.
 
 ## Capacidades
 
-- Generación de texto y chat conversacional con formato de asistente (estilo chat).
-- Razonamiento de sentido común y conocimiento general, medido en tareas como ARC Challenge y Hellaswag.
-- Resolución de problemas matemáticos básicos (GSM-8K).
-- Comprensión lectora y respuesta a preguntas (MMLU, TruthfulQA).
-- Capacidades multilingües limitadas: aunque el modelo base de Google es multilingüe, esta variante cuantizada se recomienda únicamente para inglés, y su uso en otros idiomas se considera fuera de alcance.
-- No se documenta soporte para tool calling, function calling ni agentes multi-paso en la información proporcionada.
-- No se especifica ninguna capacidad especial como visión, audio o modo de razonamiento explícito.
+- Generacion de texto conversacional en ingles con formato de chat (roles user/assistant).
+- Razonamiento basico y respuesta a preguntas de conocimiento general (MMLU 56,81).
+- Razonamiento matematico de nivel escolar (GSM-8K 44,88 con strict-match).
+- Comprension lectora y sentido comun (HellaSwag 71,34, Winogrande 69,46).
+- Generacion de codigo y texto tecnico en ingles, aunque sin benchmarks especificos publicados en la informacion disponible.
+- Soporte de plantilla de chat mediante `apply_chat_template` del tokenizer de Gemma 2.
+- No se documenta soporte nativo de tool calling o function calling en la model card.
+- No se documenta soporte de agentes multi-paso ni modo thinking explicito.
+- Capacidades multimodales (vision, audio): no disponibles.
+- Capacidades multilingues limitadas: la model card declara explicitamente out-of-scope el uso en idiomas distintos del ingles.
 
 ## Casos de uso
 
-- Asistente conversacional en producción: el modelo puede integrarse como chatbot de soporte o asistente virtual en aplicaciones web, gracias a su bajo consumo de VRAM y su compatibilidad con vLLM para servir peticiones de forma eficiente.
-- Generación de código en entornos con recursos limitados: aunque no se documenta un benchmark de código, el modelo base Gemma 2 es capaz de generar fragmentos de código; su versión cuantizada puede usarse en entornos de desarrollo sin GPU dedicada de alta gama.
-- Análisis de texto y extracción de información: puede procesar documentos y responder preguntas sobre el contenido, con una ventana de contexto de 8192 tokens, suficiente para párrafos largos o artículos.
-- Prototipado rápido de aplicaciones de IA: al ser ligero y fácil de desplegar, es adecuado para pruebas de concepto y MVP en startups o equipos con infraestructura limitada.
-- Fine-tuning posterior (aunque no se documenta, el formato safetensors permite reentrenamiento): se podría ajustar para tareas específicas de dominio, como clasificación de textos o generación de informes, con menor coste computacional que el modelo original.
-- Despliegue en edge o dispositivos con GPU pequeña: por ejemplo, una RTX 3060 de 12 GB o una RTX 4060 de 8 GB puede ejecutar el modelo sin problemas, permitiendo aplicaciones locales de asistencia.
+- Asistente conversacional ligero en produccion: el modelo puede gestionar dialogos multi-turno en ingles con hasta 8.192 tokens de contexto, adecuado para chatbots de soporte de primer nivel donde el coste por inferencia es critico.
+- Despliegue en edge o hardware consumer: al ocupar aproximadamente 2,2 GB en INT8, cabe en GPUs de 8 GB o incluso en CPU con llama.cpp tras conversion, permitiendo asistentes locales sin conexion.
+- Prototipado rapido de aplicaciones de chat: la integracion directa con vLLM y su API compatible con OpenAI permite levantar un endpoint en minutos para validar productos antes de escalar a modelos mayores.
+- Generacion de respuestas en ingles para formularios y correos: tareas de redaccion asistida de baja complejidad donde la latencia importa mas que la profundidad de razonamiento.
+- Filtrado y clasificacion de texto: el modelo puede usarse para tareas de extraccion y etiquetado zero-shot o few-shot en ingles, con bajo coste computacional por peticion.
+- Educacion y tutoria basica: explicaciones de conceptos de nivel escolar, especialmente en matematicas simples (GSM-8K ~45%), con supervision humana.
+- Evaluacion comparativa de tecnicas de cuantizacion: sirve como referencia para medir la perdida de calidad de GPTQ W8A16 frente al modelo original en pipelines de investigacion.
+- Backend de bajo coste para pruebas A/B: permite comparar respuestas de un modelo 2B cuantizado frente a alternativas mayores en experimentos de producto.
 
 ## Benchmarks y rendimiento
 
-Se han publicado resultados en el benchmark OpenLLM (versión 1) comparando el modelo cuantizado con el original. La tabla siguiente muestra las puntuaciones exactas.
+Resultados publicados en la model card (Open LLM Leaderboard v1, lm-evaluation-harness con vLLM):
 
-| Benchmark | gemma-2-2b-it (original) | gemma-2-2b-it-quantized.w8a16 (este modelo) | Recuperación |
+| Benchmark | gemma-2-2b-it (FP16) | gemma-2-2b-it-quantized.w8a16 | Recuperacion |
 |---|---|---|---|
 | MMLU (5-shot) | 56,94 | 56,81 | 99,8% |
 | ARC Challenge (25-shot) | 58,87 | 58,70 | 99,7% |
 | GSM-8K (5-shot, strict-match) | 44,81 | 44,88 | 100,2% |
-| Hellaswag (10-shot) | 71,41 | 71,34 | 99,9% |
+| HellaSwag (10-shot) | 71,41 | 71,34 | 99,9% |
 | Winogrande (5-shot) | 68,82 | 69,46 | 100,9% |
 | TruthfulQA (0-shot) | 53,22 | 53,13 | 99,8% |
-| **Promedio** | **59,01** | **59,05** | **100,1%** |
+| Media | 59,01 | 59,05 | 100,1% |
 
-La recuperación media del 100,1% indica que la cuantización no solo no degrada el rendimiento, sino que en alguna tarea (Winogrande, GSM-8K) incluso mejora ligeramente, probablemente debido a la variación aleatoria en la evaluación. No hay datos de rendimiento en tareas de código (HumanEval) ni de razonamiento complejo en la información disponible.
+La cuantizacion INT8 practicamente no degrada el rendimiento y en algunos benchmarks (GSM-8K, Winogrande) incluso mejora ligeramente, probablemente por ruido estadistico. No se han publicado datos de latencia o throughput en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: con cuantización INT8, el modelo ocupa aproximadamente 3,2 GB de memoria (los pesos son 2.6B × 8 bits = 2.6 GB, más overhead de activaciones y KV cache). Se recomienda al menos 4 GB de VRAM para una ejecución cómoda con secuencias de hasta 2048 tokens.
-- **GPU recomendadas**: cualquier GPU con 8 GB de VRAM o más, como RTX 3060, RTX 4060, RTX 4090, A100, H100. En GPUs de 4 GB se puede ejecutar con secuencias cortas.
-- **Compatibilidad con GPU de consumo**: sí, cabe en la mayoría de GPUs consumer de 8 GB o más.
-- **Opciones de despliegue**: vLLM (recomendado, soporta la cuantización nativamente), también compatible con llama.cpp, Ollama, TGI (Transformers) y cualquier backend que soporte safetensors.
-- **Latencia y throughput**: no se proporcionan datos concretos, pero al ser un modelo de 2.6B con cuantización INT8, se espera una velocidad de generación alta (del orden de decenas de tokens por segundo en una GPU moderna).
+- VRAM estimada para inferencia: aproximadamente 2,2 GB solo para pesos en INT8; con cache KV y overhead de vLLM, entre 4 y 6 GB para contextos de 4.096 tokens.
+- GPU recomendadas: NVIDIA A100, H100, L40S para produccion de alta concurrencia; RTX 4090, RTX 3090, A10G para despliegues medios.
+- Cabe en GPU consumer: si, en RTX 3060 12 GB, RTX 4060 Ti 8 GB, RTX 4070 y superiores; tambien en GPUs de 8 GB con contexto reducido.
+- Opciones de despliegue: vLLM (soporte nativo de compressed-tensors INT8), TGI, y conversion a GGUF para llama.cpp u Ollama (requiere conversion manual, no se distribuye GGUF oficial).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; dependeran del hardware y de la configuracion de vLLM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | MMLU | Promedio OpenLLM | Licencia |
-|---|---|---|---|---|---|---|
-| gemma-2-2b-it (original) | 2.6B | 8192 | FP16 | 56,94 | 59,01 | Gemma |
-| **gemma-2-2b-it-quantized.w8a16 (este)** | 2.6B | 8192 | INT8 (W8A16) | 56,81 | 59,05 | Gemma |
-| gemma-2-2b-it-quantized.w8a8 (variante de Red Hat) | 2.6B | 8192 | INT8 (W8A8) | no disponible | no disponible | Gemma |
-| gemma-2-2b-quantized.w8a16 (versión no instructiva) | 2.6B | 8192 | INT8 (W8A16) | no disponible | 52,03 (promedio) | Gemma |
+| Modelo | Parametros | Contexto | Licencia | Cuantizacion | Disponibilidad |
+|---|---|---|---|---|---|
+| RedHatAI/gemma-2-2b-it-quantized.w8a16 | ~2,6B (3,2B reales) | 8.192 | Gemma | INT8 W8A16 | Hugging Face |
+| google/gemma-2-2b-it | ~2,6B | 8.192 | Gemma | FP16/BF16 | Hugging Face |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 | Apache 2.0 | FP16, GPTQ, AWQ, GGUF | Hugging Face |
+| Llama-3.2-1B-Instruct | 1,2B | 128.000 | Llama 3.2 Community | FP16, GGUF | Hugging Face |
 
-La comparativa muestra que la cuantización INT8 prácticamente no afecta al rendimiento. La versión w8a8 (pesos y activaciones en INT8) podría ofrecer mayor throughput, pero no se han publicado sus resultados de benchmark. La versión no instructiva (gemma-2-2b-quantized.w8a16) tiene un rendimiento inferior en el promedio OpenLLM (52,03 vs 59,05) por ser la variante base sin ajuste instructivo.
+Frente al modelo base Gemma 2 2B IT, esta version ofrece la mitad de huella de memoria con calidad practicamente identica. Frente a Qwen2.5-1.5B-Instruct, este ultimo tiene contexto mucho mayor (32K) y licencia Apache 2.0 mas permisiva, aunque menor numero de parametros. Frente a Llama-3.2-1B-Instruct, la ventana de contexto de Llama es mucho mayor (128K) pero su tamano es menor. La eleccion depende del equilibrio entre contexto, licencia y calidad en ingles.
 
 ## Limitaciones y advertencias
 
-- **Idioma**: el modelo está pensado para uso en inglés; su uso en otros idiomas puede degradar la calidad de las respuestas y está explícitamente marcado como fuera de alcance en la model card.
-- **Sesgos y alucinaciones**: como modelo basado en LLM, puede generar contenido falso o sesgado. Aunque la cuantización no introduce sesgos adicionales, hereda los del modelo original.
-- **Riesgo de alucinación**: no se han evaluado específicamente los efectos de la cuantización en la factualidad, aunque TruthfulQA muestra una recuperación del 99,8%, lo que indica que no se agrava significativamente.
-- **Licencia**: la licencia Gemma tiene restricciones de uso comercial y de redistribución. Es necesario revisar los términos completos en [ai.google.dev/gemma/terms](https://ai.google.dev/gemma/terms).
-- **Limitación de contexto**: aunque el modelo soporta 8192 tokens, la cuantización no modifica el límite de contexto, pero la memoria de la KV cache puede aumentar proporcionalmente. Para secuencias largas, se debe considerar la VRAM adicional.
-- **Soporte de herramientas**: no se documenta soporte para tool calling o function calling, por lo que no es adecuado para agentes que requieran invocar APIs externas.
-- **Datos de calibración**: la cuantización se realizó con un dataset de calibración específico; si se usa en dominios muy diferentes, la pérdida de precisión podría ser mayor que la reportada.
+- Sesgos conocidos: heredados del modelo base Gemma 2, que puede reflejar sesgos de genero, raza, religion y nacionalidad presentes en los datos de entrenamiento; no se documentan mitigaciones especificas en la model card.
+- Riesgo de alucinacion: como todo LLM de 2B parametros, tiende a inventar hechos, citas y datos, especialmente en tareas de conocimiento especializado; TruthfulQA de 53,13 refleja esta limitacion.
+- Limitaciones de contexto: aunque la arquitectura soporta 8.192 tokens, la evaluacion se realizo con 4.096 y el rendimiento puede degradarse en contextos largos.
+- Limitaciones de idioma: la model card declara explicitamente out-of-scope el uso en idiomas distintos del ingles; el rendimiento en castellano no esta garantizado.
+- Restricciones de licencia: la licencia Gemma permite uso comercial pero impone condiciones (atribucion, restricciones de uso aceptable, obligaciones de redistribucion); revisar los terminos de Google antes de desplegar en produccion.
+- Caveat de cuantizacion: el esquema W8A16 requiere kernels especificos (vLLM con compressed-tensors); en otros backends puede no funcionar directamente o requerir conversion.
+- Fecha de publicacion: agosto de 2024, por lo que puede estar desactualizado frente a modelos mas recientes de la misma categoria.
+- No se documentan capacidades de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos.
 
 ## Enlaces
 
-- [Modelo en Hugging Face: RedHatAI/gemma-2-2b-it-quantized.w8a16](https://huggingface.co/RedHatAI/gemma-2-2b-it-quantized.w8a16)
-- [Modelo original de Google: google/gemma-2-2b-it](https://huggingface.co/google/gemma-2-2b-it)
-- [Paper de Gemma 2 (arXiv)](https://arxiv.org/pdf/2408.00118)
-- [Repositorio llm-compressor (vLLM)](https://github.com/vllm-project/llm-compressor)
-- [Dataset de calibración de Neural Magic](https://huggingface.co/datasets/neuralmagic/LLM_compression_calibration)
-- [Documentación de vLLM](https://docs.vllm.ai/en/latest/)
-- [Términos de licencia Gemma](https://ai.google.dev/gemma/terms)
+- Modelo en Hugging Face: https://huggingface.co/RedHatAI/gemma-2-2b-it-quantized.w8a16
+- Modelo base: https://huggingface.co/google/gemma-2-2b-it
+- Paper de GPTQ: https://arxiv.org/abs/2210.17323
+- Libreria llm-compressor: https://github.com/vllm-project/llm-compressor
+- Documentacion de vLLM: https://docs.vllm.ai/en/latest/
+- Open LLM Leaderboard: https://huggingface.co/spaces/open-llm-leaderboard/open_llm_leaderboard
+- lm-evaluation-harness: https://github.com/EleutherAI/lm-evaluation-harness
+- Dataset de calibracion: https://huggingface.co/datasets/neuralmagic/LLM_compression_calibration
+- Terminos de licencia Gemma: https://ai.google.dev/gemma/terms

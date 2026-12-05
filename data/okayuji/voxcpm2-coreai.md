@@ -2,120 +2,101 @@
 
 ## Resumen
 
-VoxCPM2 for Core AI es una conversión del modelo de síntesis de voz openbmb/VoxCPM2 al formato Core AI de Apple, publicada por el desarrollador okayuji. El objetivo es ejecutar generación de voz de 48 kHz completamente en local sobre un Mac con Apple Silicon, sin depender de servicios en la nube ni de GPU dedicadas. Se distribuye en dos carpetas de pesos, FP32 y FP16, que se cargan mediante el runtime en Swift y la aplicación de demostración del repositorio coreai-samples.
+VoxCPM2 for Core AI es una conversión del modelo de síntesis de voz openbmb/VoxCPM2 al formato Core AI de Apple, publicada por el usuario okayuji. Su objetivo es ejecutar generación de voz de 48 kHz de forma local en un Mac con silicio de Apple, sin depender de servicios en la nube ni de conexión a internet. La conversión se distribuye en dos carpetas de pesos, FP32 y FP16, y se apoya en el runtime Swift y la app de demostración del repositorio coreai-samples.
 
-La característica diferencial es el diseño de voz por descripción textual: en lugar de proporcionar una grabación de referencia para clonar una voz, el usuario escribe una descripción entre paréntesis al inicio del texto (por ejemplo, "A young woman, gentle and calm voice") y el modelo sintetiza una voz coherente con esa descripción. La conversión está verificada numéricamente contra la implementación original en PyTorch, con comparaciones componente a componente y decisiones de parada que coinciden con la referencia.
+El modelo hereda de VoxCPM2 la capacidad de diseño de voz por descripción textual: el usuario escribe una descripción entre paréntesis al inicio del texto (por ejemplo, "voz femenina joven, suave y tranquila") y el sistema sintetiza una voz sintética coherente con esa descripción, sin necesidad de una grabación de referencia. Está pensado para desarrolladores que exploran generación de voz local en macOS 27 con Core AI, no para iPhone ni para clonación de voz a partir de audio.
 
-El modelo está pensado para desarrolladores que experimentan con generación de voz local en macOS 27 mediante Core AI. No implementa clonación a partir de audio de referencia, no soporta streaming y no está dirigido a iPhone. Los idiomas verificados en esta conversión son japonés e inglés, con un límite estricto de 144 tokens de texto por petición.
+La relevancia actual reside en que demuestra que un modelo TTS de gran tamaño puede ejecutarse en hardware de consumo con latencias razonables: en un M5 Max, el FP16 genera un segundo de audio en 0,275 segundos, con un pico de memoria de proceso de unos 8,4 GB. La licencia Apache 2.0 facilita su integración en productos comerciales, aunque la conversión no implementa streaming ni clonación por referencia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el modelo original es un TTS con componentes tslm, ralm, proj, locenc, dit y vae; no se detalla la arquitectura interna) |
-| Parámetros totales | No disponible |
-| Parámetros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible; límite de entrada de 144 tokens de texto tras colapsar espacios y dividir tokens multicharacter de caracteres chinos |
-| Tipos de cuantización | FP32 y FP16 (dos carpetas de pesos) |
-| Idiomas soportados | Japonés (ja) e inglés (en), verificados en esta conversión |
+| Arquitectura | No disponible en detalle; el modelo base VoxCPM2 es un sistema TTS con componentes tslm, ralm, proj, locenc, dit y vae (difusión latente y tokenizador de texto) |
+| Parametros totales | No disponible (tamano del repo: 14,0 GB; FP32: 9.349.325.520 bytes; FP16: 4.677.413.664 bytes) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | Maximo 144 tokens de texto tras colapsar espacios y dividir tokens de caracteres chinos multi-caracter |
+| Tipos de cuantizacion | FP32 y FP16 (carpetas separadas); en FP16, RMSNorm y la embedding temporal sinusoidal se calculan en 32 bits |
+| Idiomas soportados | Japones (ja) e ingles (en); el modelo base podría soportar más, pero la conversión solo se verificó con estos dos |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Assets propios de Core AI (seis componentes: tslm, ralm, proj, locenc, dit, vae) más manifest.json, tokenizer.json, LICENSE y NOTICE; no son safetensors ni GGUF |
-| Frecuencia de salida | 48 kHz mono Float32 WAV, 7.680 muestras por patch |
-| Pasos del solver | 10 pasos con guidance 2.0 (valores por defecto del original) |
-| Tamaño del repositorio | 14,0 GB |
-| Tamaño de pesos FP32 | 9.349.325.520 bytes en 22 ficheros |
-| Tamaño de pesos FP16 | 4.677.413.664 bytes en 22 ficheros |
+| Formato de pesos | Core AI assets (seis componentes: tslm, ralm, proj, locenc, dit, vae), manifest.json, tokenizer.json, LICENSE y NOTICE |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo original ni su proceso de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO). Lo que sí se documenta es la estructura de la conversión: cada carpeta contiene seis assets de Core AI denominados tslm, ralm, proj, locenc, dit y vae, junto con un manifest.json y el tokenizer.json original. En la carpeta FP16 todos los assets son de coma flotante de 16 bits, salvo RMSNorm y el embedding temporal sinusoidal, que siguen calculándose en 32 bits.
+La información disponible no detalla la arquitectura interna del modelo base VoxCPM2 más allá de los nombres de sus seis componentes Core AI: tslm, ralm, proj, locenc, dit y vae. La presencia de un componente dit (probablemente Diffusion Transformer) y un vae sugiere un enfoque de difusión latente para la generación de audio, con un tokenizador de texto (tslm) y posiblemente un modelo de lenguaje autorregresivo (ralm). No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-El pipeline de inferencia usa 10 pasos de solver con guidance 2.0, idénticos a los valores por defecto del modelo original, y genera patches de 0,16 segundos de audio (7.680 muestras a 48 kHz). La conversión incluye un cuantizador escalar cuyo comportamiento se documenta explícitamente: en la verificación FP32 se aceptó una llamada que cayó en el código vecino de un valor a 4,77e-7 de un límite de redondeo, siguiendo una regla documentada. La verificación componente a componente reporta 3.934 comparaciones sobre cinco frases con un error máximo de 0,001 respecto al mayor valor de referencia, y 239 decisiones de parada coincidentes con la implementación en PyTorch.
+La conversión a Core AI no reentrena el modelo: transforma los pesos originales de PyTorch a un formato ejecutable por el runtime Swift de Apple, con dos variantes de precisión. El autor documenta una verificación exhaustiva del FP32 contra la implementación original de PyTorch: 3.934 comparaciones sobre cinco frases con un error máximo de 0,001 respecto al valor de referencia máximo, y las 239 decisiones de parada coinciden. En la generación FP32 desde texto, tres de 239 parches se sustituyeron por el valor original bajo reglas documentadas antes de continuar la comparación. No se han publicado detalles sobre el proceso de entrenamiento del modelo base en esta información.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto con salida de 48 kHz en mono, formato WAV Float32.
-- Diseño de voz mediante descripción textual entre paréntesis al inicio del texto; no requiere audio de referencia.
-- Generación de voces sintéticas coherentes con atributos como edad, género y tono descritos en lenguaje natural.
-- Soporte de japonés e inglés, únicos idiomas verificados en esta conversión.
-- Ejecución local en Mac con Apple Silicon mediante el runtime Core AI en Swift.
-- Determinismo por semilla: los ejemplos documentados usan la semilla 1708, aunque el mismo texto y semilla producen audio distinto en FP16 y FP32.
-- No implementa clonación de voz a partir de grabación de referencia.
-- No implementa reproducción en streaming.
-- No soporta tool calling, function calling ni razonamiento multi-paso; es exclusivamente un modelo de texto a voz.
-- No dispone de modo thinking, visión ni audio de entrada.
+- Generación de voz a partir de texto con salida de 48 kHz mono en Float32 WAV, con 7.680 muestras por parche y diez pasos de solver con guía 2.0.
+- Diseño de voz por descripción textual: el usuario introduce una descripción entre paréntesis al inicio del texto y el modelo sintetiza una voz coherente con ella, sin audio de referencia.
+- Soporte de japonés e inglés verificado en la conversión; el modelo base podría soportar más idiomas, pero no se ha validado.
+- Generación local en macOS 27 sobre silicio de Apple mediante Core AI, sin conexión a internet ni servicios en la nube.
+- Ejecución con runtime Swift y app de demostración con interfaz gráfica para descargar el modelo, introducir texto y generar voz.
+- Verificación de integridad de los archivos mediante tamaño y SHA-256 en la app de demostración.
+- No implementa clonación de voz a partir de una grabación de referencia, streaming de audio ni ejecución en iPhone.
 
 ## Casos de uso
 
-- Generación de voces para prototipos de asistentes conversacionales en macOS: el modelo permite crear una voz concreta describiéndola en texto y sintetizar respuestas en japonés o inglés sin salir del Mac, útil para validar la experiencia de voz antes de contratar un servicio de TTS en la nube.
-- Doblaje y locución de contenido breve: con un límite de 144 tokens por petición, encaja en frases y párrafos cortos de vídeos, tutoriales o avisos, generando WAV a 48 kHz listos para montaje.
-- Accesibilidad y lectura en voz alta en aplicaciones de escritorio: al ejecutarse en local con Core AI, permite integrar lectura de texto sin enviar contenido del usuario a servidores externos.
-- Pruebas de concepto de diseño de voz: la descripción textual permite explorar variantes de timbre, edad y tono de forma iterativa sin grabar muestras, adecuado para equipos de producto que evalúan direcciones de marca sonora.
-- Investigación sobre TTS en dispositivos Apple: el repositorio incluye verificación numérica contra PyTorch y registros de validación, lo que lo convierte en una base para estudiar fidelidad de conversiones y comportamiento de Core AI con modelos de audio.
-- Generación de avisos y notificaciones pregrabadas en aplicaciones macOS: frases cortas en inglés o japonés que pueden sintetizarse por adelantado y almacenarse como assets de audio.
-- Evaluación de latencia en hardware Apple: los datos publicados permiten estimar el coste por segundo de audio en un M5 Max y decidir si el enfoque local es viable para una aplicación interactiva concreta.
+- Síntesis de voz local para asistentes en macOS: el modelo permite generar respuestas habladas en japonés e inglés sin enviar texto a un servidor, con una latencia de 0,275 segundos por segundo de audio en FP16 sobre M5 Max, adecuada para interacciones conversacionales.
+- Accesibilidad en aplicaciones de escritorio: integración en lectores de pantalla o herramientas de lectura en voz alta para usuarios con discapacidad visual, aprovechando la generación de 48 kHz y la posibilidad de describir la voz deseada para personalizar la experiencia.
+- Prototipado de interfaces de voz: desarrolladores que necesitan generar locuciones de prueba con voces sintéticas descritas por texto, sin depender de grabaciones ni de servicios externos, con la ventaja de que el modelo se ejecuta íntegramente en el Mac.
+- Generación de audio para contenidos multimedia: creación de voces en off para vídeos, pódcast o demostraciones de producto en japonés e inglés, con control sobre el timbre y el estilo mediante la descripción textual.
+- Investigación en TTS sobre Core AI: estudio comparativo de precisión FP32 frente a FP16, análisis de latencia y memoria en hardware Apple, y validación de conversiones de modelos de difusión a Core AI, con registros de validación publicados.
+- Educación y aprendizaje de idiomas: generación de frases de ejemplo en japonés e inglés con voces variadas descritas por el usuario, para practicar comprensión auditiva o pronunciación en un entorno local y privado.
+- Pruebas de integración en pipelines de CI: uso del host Python o del runtime Swift para generar audio de referencia en tests automatizados, verificando que las salidas cumplen los criterios de parada y las tolerancias documentadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad de voz (MOS, CMOS u otros) en la información disponible; la propia model card indica que la calidad de escucha no ha sido puntuada. Sí se publican métricas de rendimiento medidas en un Apple M5 Max (Mac17,6) con 128 GB de RAM, macOS 27.2.1, Xcode 27.2 y Core AI con especialización preferente de GPU, una petición a la vez, el 17 de noviembre de 2026:
+Los datos disponibles son mediciones de rendimiento en hardware Apple M5 Max (Mac17,6, 128 GB RAM, macOS 27.2.1, Xcode 27.2, Core AI con especialización GPU, una petición a la vez, 2026-11-17). No se han publicado resultados de benchmarks de calidad (MOS, WER, similitud de voz) en la información disponible; el autor indica explícitamente que la calidad de escucha no ha sido puntuada.
 
-| Métrica | FP32 | FP16 |
+| Metrica | FP32 | FP16 |
 |---|---:|---:|
-| Ficheros | 22 | 22 |
+| Archivos | 22 | 22 |
 | Bytes | 9.349.325.520 | 4.677.413.664 |
-| Tiempo por patch | 69,9 ms | 44,0 ms |
+| Tiempo por parche | 69,9 ms | 44,0 ms |
 | Tiempo por segundo de audio | 0,437 s | 0,275 s |
 | Apertura + carga | 3,3 s + 3,1 s | 1,7 s + 1,1 s |
-| Memoria del proceso en carga | ~16,5 GB | ~8,4 GB |
-| Mediana desde host Python (15 generaciones) | 0,456 s por segundo de audio | 0,294 s por segundo de audio |
+| Memoria de proceso en carga | ~16,5 GB | ~8,4 GB |
+| Mediana de 15 generaciones (host Python) | 0,456 s por segundo de audio | 0,294 s por segundo de audio |
 
-Los tiempos por patch son la mediana de cinco frases tras un calentamiento, en build de release. La primera carga de una copia verificada nueva de FP16 tardó 4,6 segundos; la primera especialización de FP32 no se cronometró. La memoria vuelve a unos 0,2 GB tras liberar el modelo, y el contador phys_footprint se mantuvo por debajo de 0,7 GB sin reflejar los assets. Los ejemplos documentados generan 5,44 segundos de audio en 1,51 segundos (japonés) y 5,28 segundos en 1,49 segundos (inglés) con FP16 y semilla 1708.
+Un parche equivale a 0,16 segundos de audio. Los tiempos por parche son la mediana de cinco frases tras un calentamiento, en build release. En otras ejecuciones registradas, la primera generación FP16 tras abrir el modelo (incluyendo la carga) tardó 5,4 y 6,4 segundos para 2,4 segundos de audio. La memoria es el tamaño residente del proceso tras una generación, que volvió a ~0,2 GB tras liberar el modelo.
 
 ## Requisitos de hardware
 
-- Memoria: aproximadamente 8,4 GB de memoria de proceso con FP16 y 16,5 GB con FP32, medidas en un M5 Max con 128 GB de RAM.
-- Hardware objetivo: Mac con Apple Silicon y macOS 27; la model card no confirma compatibilidad con otros modelos de chip ni con iPhone.
-- GPU: no se especifican modelos concretos; las mediciones usan Core AI con especialización preferente de GPU en un M5 Max.
-- No está pensado para GPU de servidor tipo A100, H100 o RTX 4090; el runtime es Core AI en Swift, no CUDA.
-- Despliegue: runtime en Swift y aplicación de demostración del repositorio coreai-samples (rama feature/voxcpm2, pull request #583); la compilación requiere Xcode 27 y Rust/Cargo.
-- Opciones de despliegue alternativas (vLLM, llama.cpp, Ollama, TGI) no están soportadas por esta conversión.
-- Latencia: 0,275 s de cómputo por segundo de audio en FP16 y 0,437 s en FP32 en el hardware medido; apertura y carga inicial de 1,7 s + 1,1 s en FP16.
-- Almacenamiento: 14,0 GB de repositorio completo; solo la carpeta FP16 ocupa 4,68 GB y la FP32 9,35 GB.
+- VRAM/memoria estimada: FP16 requiere unos 8,4 GB de memoria de proceso en carga; FP32 requiere unos 16,5 GB. Medido en un M5 Max con 128 GB de RAM.
+- GPU recomendadas: Apple M5 Max (medido); no se especifican otros chips Apple, pero al ser Core AI con especialización GPU, se espera compatibilidad con silicio Apple reciente con macOS 27.
+- Cabe en GPU de consumo: sí, en Mac con silicio de Apple; no se indica soporte para GPU NVIDIA o AMD.
+- Opciones de despliegue: runtime Swift de coreai-samples con app de demostración para macOS; host Python en el mismo Mac; descarga mediante Hugging Face CLI con el comando `hf download okayuji/voxcpm2-coreai --include "fp16/*" --local-dir ./VoxCPM2`.
+- Latencia y throughput: 0,275 s por segundo de audio en FP16 y 0,437 s en FP32 (M5 Max, build release, una petición a la vez); primera generación FP16 tras carga entre 5,4 y 6,4 s para 2,4 s de audio.
+- Requisitos de compilación: Xcode 27 y Rust/Cargo para construir la app de demostración.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. La comparación más directa disponible es con el modelo original del que deriva esta conversión:
-
-| Modelo | Formato | Ejecución | Idiomas verificados | Licencia |
-|---|---|---|---|---|
-| okayuji/voxcpm2-coreai (FP16/FP32) | Assets Core AI | Local en Mac Apple Silicon con Core AI | ja, en | Apache 2.0 |
-| openbmb/VoxCPM2 | Pesos originales (no detallado) | No detallado en la información disponible | No detallado en la información disponible | Apache 2.0 (heredada) |
-
-No se han encontrado en la información proporcionada alternativas de TTS comparables en parámetros, contexto o rendimiento.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo base openbmb/VoxCPM2 sería la referencia natural, pero no se incluyen sus especificaciones ni las de alternativas TTS como XTTS, Bark o Piper en esta información. No disponible.
 
 ## Limitaciones y advertencias
 
-- Límite estricto de 144 tokens de texto por petición tras colapsar espacios y dividir tokens multicharacter de caracteres chinos; el texto más largo se rechaza, no se trunca.
-- Solo se ha verificado con frases en japonés e inglés; el comportamiento en otros idiomas del modelo original no está comprobado en esta conversión.
-- No implementa clonación de voz a partir de una grabación de referencia, pese a que el modelo original podría soportarla.
-- No implementa reproducción en streaming; cada petición genera el audio completo antes de reproducirse.
-- No está dirigido a iPhone y requiere macOS 27 y Xcode 27 para compilar la demo, además de Rust/Cargo.
-- La calidad de escucha no ha sido puntuada; no hay métricas subjetivas publicadas.
-- El mismo texto y semilla producen audio distinto en FP16 y FP32, lo que afecta a la reproducibilidad entre carpetas.
-- La aplicación de demostración acepta únicamente la carpeta fp16 y rechaza cualquier carpeta con ficheros adicionales; los ficheros se fijan por tamaño y SHA-256.
-- No se documentan sesgos conocidos ni tasas de alucinación en la información disponible; al ser un modelo de voz, el riesgo principal es una pronunciación o prosodia incorrecta, no contenido factual.
-- La licencia Apache 2.0 permite uso comercial, pero debe conservarse el aviso NOTICE y verificarse las condiciones del modelo base openbmb/VoxCPM2.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día (17 de noviembre de 2026), por lo que se trata de una publicación muy reciente y sin validación comunitaria.
-- Las mediciones de rendimiento provienen de un único equipo (M5 Max, 128 GB) y no deben extrapolarse sin verificación a otros chips.
+- No implementa clonación de voz a partir de una grabación de referencia; solo diseño de voz por descripción textual.
+- No implementa streaming de audio; la generación es por parches completos.
+- No está pensado para iPhone; solo macOS 27 con silicio de Apple.
+- Límite estricto de 144 tokens de texto tras el procesamiento; el texto más largo se rechaza, no se trunca.
+- Solo se ha verificado con japonés e inglés; otros idiomas del modelo base no están validados en esta conversión.
+- La calidad de escucha no ha sido puntuada; el mismo texto y semilla producen audio diferente en FP16 y FP32.
+- La primera generación FP32 tras la especialización tarda más y no fue cronometrada en los registros.
+- Riesgo de alucinación y sesgos: no se documentan en la información disponible, pero al ser un modelo TTS, puede generar prosodia o pronunciaciones incorrectas en textos ambiguos o fuera de dominio.
+- La licencia Apache 2.0 permite uso comercial, pero se debe conservar el aviso de licencia y el NOTICE incluidos en cada carpeta.
+- La app de demostración fija cada archivo por tamaño y SHA-256; modificar los pesos invalida la verificación.
+- Requiere Xcode 27 y Rust/Cargo para compilar la demo, lo que añade complejidad al despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/okayuji/voxcpm2-coreai
 - Modelo base: https://huggingface.co/openbmb/VoxCPM2
-- Repositorio de ejemplos Core AI: https://github.com/oka-yuji/coreai-samples
-- Pull request de integración en main: https://github.com/oka-yuji/coreai-samples/pull/583
-- Guía de la rama feature/voxcpm2: docs/voxcpm2.md en https://github.com/oka-yuji/coreai-samples (rama feature/voxcpm2)
-- Registro de validación: docs/validation/voxcpm2-conversion-20261117.md en el repositorio de ejemplos
-- Ejemplo de audio en japonés: https://huggingface.co/okayuji/voxcpm2-coreai/resolve/main/samples/voice-design-ja.wav
-- Ejemplo de audio en inglés: https://huggingface.co/okayuji/voxcpm2-coreai/resolve/main/samples/voice-design-en.wav
-- Documentación de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli
+- Repositorio coreai-samples: https://github.com/oka-yuji/coreai-samples
+- Guía VoxCPM2 en coreai-samples: https://github.com/oka-yuji/coreai-samples/blob/main/docs/voxcpm2.md
+- Registro de validación de la conversión: https://github.com/oka-yuji/coreai-samples/blob/main/docs/validation/voxcpm2-conversion-20261117.md
+- Pull requests de referencia: #589, #590, #591, #592 y #594 en el repositorio coreai-samples
+- Documentación de Hugging Face CLI: https://huggingface.co/docs/huggingface_hub/guides/cli
+- Muestras de audio: https://huggingface.co/okayuji/voxcpm2-coreai/resolve/main/samples/voice-design-ja.wav y https://huggingface.co/okayuji/voxcpm2-coreai/resolve/main/samples/voice-design-en.wav

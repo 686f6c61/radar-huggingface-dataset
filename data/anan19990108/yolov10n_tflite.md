@@ -2,100 +2,93 @@
 
 ## Resumen
 
-El repositorio `anan19990108/yolov10n_tflite` contiene tres exportaciones TensorFlow Lite (TFLite) del detector de objetos YOLOv10n, preparadas para experimentación en dispositivos de borde. Los tres artefactos operan a una resolución fija de 640×640 píxeles y producen hasta 300 detecciones por imagen, cada una codificada como un vector de 6 valores. La diferencia principal entre los archivos radica en los tipos de datos de las fronteras de entrada y salida: solo `yolov10n_full_integer_quant.tflite` utiliza tensores INT8 tanto en entrada como en salida, mientras que los otros dos exponen fronteras FP32 aunque contienen tensores internos cuantizados.
+YOLOv10n TFLite es un conjunto de tres exportaciones en formato TFLite del detector de objetos YOLOv10n, la variante "nano" de la familia YOLOv10 publicada por el grupo THU-MIG (Universidad de Tsinghua). El repositorio, mantenido por el usuario anan19990108, no entrena un modelo nuevo: convierte los pesos oficiales de YOLOv10n a TensorFlow Lite con distintos niveles de cuantizacion para permitir inferencia en CPU y en dispositivos de borde sin dependencias de PyTorch. Las exportaciones fueron preparadas por Andrew Chiao.
 
-El autor del repositorio, `anan19990108`, indica que la conversión y verificación fue realizada por Andrew Chiao, pero la procedencia del checkpoint original no ha sido recuperada. Esto significa que no se puede confirmar si el modelo base es exactamente YOLOv10n de THU-MIG o alguna variante, aunque el nombre de los archivos y el repositorio apuntan a ello. Esta falta de trazabilidad es una limitación importante para uso en producción.
+El interes practico esta en el despliegue: los tres ficheros ocupan alrededor de 2,95 MiB y comparten la misma interfaz de entrada 640x640 y salida [1,300,6], lo que los hace aptos para moviles, Raspberry Pi, microcontroladores con LiteRT y navegadores. La variante principal expone tensores de entrada y salida en INT8, mientras que las otras dos mantienen la cabeza de salida en FP32 y difieren en la extension de la cuantizacion interna (504, 503 y 77 tensores cuantizados respectivamente).
 
-La relevancia de este repositorio radica en ofrecer versiones TFLite ya cuantizadas de un detector moderno, listas para ser integradas en aplicaciones Android, Raspberry Pi o sistemas con aceleradores como Qualcomm QNN HTP. Sin embargo, al no incluir benchmarks de precisión ni latencia, su utilidad práctica queda condicionada a que el desarrollador realice sus propias validaciones.
+Es relevante ahora porque YOLOv10 introduce la eliminacion de NMS mediante entrenamiento consistente dual (dual assignments) y un diseno de cabecera eficiente, y estas exportaciones ponen esa arquitectura al alcance de pipelines de inferencia sin GPU. La licencia es AGPL-3.0, heredada de Ultralytics, lo que condiciona su uso en productos propietarios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv10n (no confirmado; la procedencia del checkpoint no ha sido recuperada) |
-| Parametros totales | no disponible (YOLOv10n tiene aproximadamente 2,3 millones, pero no se ha verificado para estos binarios) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision por imagenes) |
-| Tipos de cuantizacion | INT8 (tensores internos); fronteras INT8 o FP32 segun el archivo |
-| Idiomas soportados | no aplica (deteccion de objetos) |
-| Licencia | AGPL-3.0 (segun el repositorio; requiere confirmacion de la procedencia del checkpoint) |
-| Formato de pesos | TensorFlow Lite (.tflite) |
-
-Detalle de los tres archivos incluidos:
-
-| Archivo | Entrada | Salida | Tensores cuantizados | Tamano |
-|---|---|---|---|---|
-| `yolov10n_full_integer_quant.tflite` | INT8 `[1,640,640,3]`, escala 1/255, zero point -128 | INT8 `[1,300,6]`, escala 0.310396, zero point -128 | 504 | 3.092.615 bytes |
-| `yolov10n_integer_quant.tflite` | FP32 `[1,640,640,3]` | FP32 `[1,300,6]` | 503 | 3.092.559 bytes |
-| `yolov10n_int8.tflite` | FP32 `[1,640,640,3]` | FP32 `[1,300,6]` | 77 | 3.125.847 bytes |
+| Arquitectura | YOLOv10n (CNN, deteccion de objetos end-to-end sin NMS) |
+| Parametros totales | no disponible (variante "nano" de YOLOv10) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision) |
+| Tipos de cuantizacion | INT8 completo (entrada/salida INT8); nucleo cuantizado con E/S FP32; cuantizacion parcial (77 tensores) con E/S FP32 |
+| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
+| Licencia | AGPL-3.0 |
+| Formato de pesos | TFLite (tres variantes: full_integer_quant, integer_quant, int8) |
 
 ## Arquitectura y entrenamiento
 
-YOLOv10 es una familia de detectores de objetos de una sola etapa que introduce el entrenamiento sin NMS (non-maximum suppression) mediante un mecanismo de asignacion dual de etiquetas y una estrategia de consistencia de la cabeza de deteccion. El modelo base YOLOv10n es la variante mas pequena de la familia, disenada para ejecucion en tiempo real en dispositivos con recursos limitados. Sin embargo, en este repositorio no se proporciona informacion sobre el proceso de entrenamiento, el dataset utilizado ni el numero de epocas. El autor indica explicitamente que la procedencia del checkpoint original no ha sido recuperada y que los metadatos del modelo base se omiten intencionalmente para no inferirlos.
+La red subyacente es YOLOv10n, un detector de una sola etapa con backbone y cuello convolucionales y una cabecera que produce directamente las detecciones finales sin supresion no maxima (NMS). La innovacion central de YOLOv10 es el entrenamiento consistente dual: durante el entrenamiento se usan dos asignaciones de etiquetas (one-to-many y one-to-one) para que la cabecera one-to-one aprenda a predecir detecciones sin duplicados, eliminando el coste de NMS en inferencia. La variante "n" es la mas pequena de la familia y esta pensada para dispositivos con recursos limitados.
 
-La conversion a TFLite se realizo mediante post-training quantization, dando lugar a tres variantes con diferentes grados de cuantizacion. La variante `full_integer_quant` es la mas adecuada para aceleradores de hardware que requieren entradas y salidas enteras, como los que se encuentran en telefonos Android con NPU o DSP. Las otras dos variantes, aunque contienen tensores cuantizados internamente, mantienen fronteras FP32, lo que simplifica la integracion con pipelines de preprocesado estandar en Python o C++.
+Estas exportaciones no aportan informacion sobre el dataset de entrenamiento original (presumiblemente COCO, segun la practica habitual de Ultralytics, aunque no se confirma en la model card). Lo que si se documenta es el proceso de conversion: cada fichero TFLite coincide con 65 tensores de pesos convolucionales de los checkpoints `yolov10n.pt` v8.3.0 de Ultralytics y v1.1 de THU-MIG dentro de la tolerancia de cuantizacion. Los dos archivos originales tienen hashes SHA-256 distintos y el archivo de entrada historico no esta registrado. Las exportaciones embeben Ultralytics 8.3.248 y un marcador de licencia AGPL-3.0. Se incluyen sumas de verificacion SHA-256 en el repositorio.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes RGB de 640×640 píxeles, con salida de hasta 300 detecciones por imagen.
-- Cada deteccion se representa como un vector de 6 valores, tipicamente `[x1, y1, x2, y2, score, class_id]`, aunque esta convencion debe verificarse con una imagen de prueba conocida.
-- Inferencia en dispositivos de borde gracias a la cuantizacion INT8 y al tamano reducido de los archivos (alrededor de 3 MB).
-- Compatibilidad con el delegado QNN de Qualcomm para aceleracion en hardware HTP (Hexagon Tensor Processor), como se muestra en el fragmento de codigo Java del README.
-- Posibilidad de ejecucion en CPU mediante TensorFlow Lite sin dependencias adicionales, aunque con mayor latencia que en aceleradores dedicados.
+- Deteccion de objetos en imagenes RGB de 640x640, con salida de hasta 300 detecciones en formato [1,300,6] (coordenadas y clase, segun la convencion del export original, pendiente de confirmacion).
+- Inferencia en CPU pura mediante LiteRT (`ai-edge-litert`), sin necesidad de GPU ni de PyTorch.
+- Tres perfiles de cuantizacion para adaptarse a distintos aceleradores: INT8 de extremo a extremo para hardware con soporte de enteros, y variantes con E/S FP32 para mayor compatibilidad.
+- Ejecucion en dispositivos de borde y moviles gracias al tamano reducido (menos de 3 MiB por fichero).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es exclusivamente un modelo de vision.
+- No se documentan modos especiales (thinking, vision-language, audio).
 
 ## Casos de uso
 
-- Inspeccion visual en fabricas: el modelo puede integrarse en un sistema de camara industrial para detectar defectos o piezas ausentes en una linea de montaje. Su tamano reducido permite ejecutarlo en un PLC con capacidades de IA o en un mini-PC de bajo consumo, procesando imagenes a 640×640 con una latencia aceptable para control de calidad en tiempo real.
-- Vigilancia perimetral con privacidad local: al ejecutarse en un dispositivo de borde (por ejemplo, una Raspberry Pi 5 o un telefono Android), el video nunca sale del dispositivo, evitando problemas de proteccion de datos. La cuantizacion INT8 reduce el consumo energetico y permite alimentar el sistema con baterias o paneles solares.
-- Robotica movil: un robot autonomo puede usar este modelo para detectar obstaculos u objetos de interes en su entorno. La salida estandarizada de cajas delimitadoras permite alimentar un modulo de planificacion de trayectorias sin necesidad de post-procesado complejo.
-- Agricultura de precision: deteccion de frutas, plagas o malas hierbas en imagenes capturadas por drones o tractores. El modelo puede ejecutarse en el propio dron para tomar decisiones en vuelo, reduciendo la cantidad de datos que hay que transmitir a una estacion base.
-- Aplicaciones Android de realidad aumentada: el modelo puede anadirse a una app Android mediante el delegado QNN para detectar objetos en la camara en tiempo real y superponer informacion virtual. La variante `full_integer_quant` es la recomendada para aprovechar al maximo el hardware HTP de los SoC Snapdragon.
-- Prototipado rapido de sistemas de deteccion: gracias a los tres formatos disponibles, un investigador puede probar rapidamente el modelo en diferentes plataformas (Python, Android, C++) sin necesidad de convertir el modelo desde cero, comparando el rendimiento de cada variante en su hardware objetivo.
+- Deteccion de objetos en tiempo real en moviles: el fichero INT8 completo se ejecuta en CPU con LiteRT y cabe holgadamente en la memoria de un telefono, permitiendo conteo de personas o vehiculos en camara en vivo.
+- Vigilancia en dispositivos de borde: sobre una Raspberry Pi o un mini-PC sin GPU, la variante con nucleo cuantizado y E/S FP32 simplifica la integracion con frameworks de captura de video existentes.
+- Automatizacion industrial: inspeccion visual de piezas en cadenas de produccion donde el coste por unidad y el consumo energetico son criticos y no se justifica una GPU.
+- Procesamiento por lotes en servidores CPU: al no requerir NMS, el pipeline de post-procesado se simplifica y se pueden procesar imagenes en paralelo con menor latencia de cola.
+- Aplicaciones web en el navegador: los 2,95 MiB permiten cargar el modelo en clientes con TensorFlow.js/LiteRT y ejecutar deteccion local sin enviar imagenes al servidor, con beneficios de privacidad.
+- Prototipado rapido de sistemas de vision: util para validar una idea de deteccion antes de invertir en un modelo mayor o en hardware especializado, dado el reducido tamano de descarga.
+- Robotica de bajo coste: drones o robots educativos donde el presupuesto de memoria y energia es muy ajustado y basta con deteccion de clases genericas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que la verificacion se limito a comprobar formas, dtypes, parametros de cuantizacion, tamanos y hashes con TensorFlow Lite, pero no se incluyen metricas de precision (mAP, recall) ni de latencia en ningun dispositivo. Por tanto, no es posible comparar este modelo con otras implementaciones de YOLOv10n en terminos de rendimiento real.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que la precision etiquetada y la latencia en dispositivo no se han reportado; solo consta que las tres exportaciones superaron una comprobacion de tensores en CPU con LiteRT.
 
 ## Requisitos de hardware
 
-- Tamano de los archivos: aproximadamente 3 MB, lo que permite almacenarlos en memorias flash de dispositivos embebidos sin problema.
-- VRAM estimada para inferencia: no aplica directamente, ya que TFLite se ejecuta en CPU, GPU o NPU. En una CPU movil, el modelo puede requerir entre 200 MB y 500 MB de RAM durante la inferencia, dependiendo del runtime y de las optimizaciones.
-- GPU recomendadas: no es necesario; el modelo esta disenado para CPU y aceleradores de bajo consumo. En una GPU de escritorio se puede ejecutar con TensorFlow Lite, pero no es el caso de uso previsto.
-- Compatibilidad con consumer GPU: no relevante; el objetivo son dispositivos de borde.
-- Opciones de despliegue:
-  - TensorFlow Lite Runtime en Python (como se muestra en el README).
-  - Delegado QNN en Android para SoC Qualcomm con HTP (Snapdragon 8 Gen 1 y posteriores, entre otros).
-  - LiteRT (anteriormente TensorFlow Lite) en C++ para sistemas embebidos.
-  - Posible uso con NNAPI en Android para aceleracion generica.
-- Latencia y throughput estimados: no disponibles. Dependen fuertemente del hardware y de la variante elegida. En un Snapdragon 8 Gen 2 con HTP, se esperan latencias de decenas de milisegundos, pero no hay datos verificados.
+- VRAM estimada: no aplica; el modelo esta disenado para inferencia en CPU. En GPU, el consumo de memoria seria minimo (menos de 10 MB en FP32), pero no se documenta soporte GPU para estas exportaciones.
+- GPU recomendadas: no disponibles; el formato TFLite/LiteRT esta orientado a CPU y aceleradores de borde (NPU, DSP, Edge TPU).
+- Cabe en cualquier GPU de consumo y en la mayoria de microcontroladores con suficiente RAM (menos de 3 MiB de pesos).
+- Opciones de despliegue: LiteRT (`ai-edge-litert`), TensorFlow Lite clasico, TensorFlow.js, y conversores a formatos de aceleradores de borde. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no reportados. Dependeran del dispositivo; con un modelo de este tamano se espera inferencia en decenas de milisegundos en CPU movil, pero no hay datos confirmados.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de este modelo, por lo que no es posible realizar una comparativa cuantitativa fiable. A nivel cualitativo, se puede situar frente a otras conversiones TFLite de detectores de una etapa:
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| YOLOv10n TFLite (este) | no disponible (variante nano) | no aplica | TFLite | AGPL-3.0 | Hugging Face, 218 descargas |
+| YOLOv10n original (THU-MIG) | no disponible (variante nano) | no aplica | PyTorch (.pt) | AGPL-3.0 | Hugging Face y GitHub |
+| YOLOv8n (Ultralytics) | no disponible (variante nano) | no aplica | PyTorch, exportable a TFLite/ONNX | AGPL-3.0 | Ultralytics y Hugging Face |
+| YOLOv9t / YOLO11n | no disponible | no aplica | PyTorch, exportable | AGPL-3.0 | Repositorios oficiales |
 
-| Modelo | Tamano (aprox.) | Cuantizacion | Frontera entrada/salida | Procedencia verificada |
-|---|---|---|---|---|
-| YOLOv10n TFLite (este repo) | 3,1 MB | INT8 | INT8 o FP32 segun archivo | No |
-| YOLOv8n TFLite (exportacion oficial Ultralytics) | ~6 MB | FP32 o INT8 | FP32 o INT8 | Si |
-| YOLO11n TFLite (exportacion oficial Ultralytics) | ~5 MB | FP32 o INT8 | FP32 o INT8 | Si |
-
-La principal diferencia es la trazabilidad: las exportaciones oficiales de Ultralytics incluyen metadatos del modelo base y comandos de exportacion documentados, mientras que este repositorio carece de esa informacion. En terminos de tamano, los archivos de este repo son mas pequenos que las exportaciones de Ultralytics, probablemente debido a una cuantizacion mas agresiva o a la omision de cabeceras adicionales, pero no se puede confirmar sin analisis detallado.
+No se dispone de datos de precision ni latencia para establecer una comparacion cuantitativa fiable entre estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Procedencia no confirmada: el autor no ha recuperado el checkpoint original ni el comando de exportacion. El repositorio y los nombres de archivo sugieren YOLOv10n, pero la model card anterior etiquetaba `Ultralytics/YOLO11` como base, lo que anade confusion. No se debe asumir que es el YOLOv10n oficial de THU-MIG sin verificacion adicional.
-- Sin benchmarks de precision: no hay metricas mAP ni evaluaciones sobre datasets estandar como COCO. El modelo podria tener una precision significativamente degradada respecto al checkpoint original debido a la cuantizacion, pero no se ha medido.
-- Convencion de salida no verificada: el formato `[x1, y1, x2, y2, score, class_id]` es el tipico, pero el autor advierte que debe confirmarse con una imagen de prueba conocida antes de usar el modelo en produccion. Es posible que la salida utilice coordenadas normalizadas o un orden diferente.
-- Riesgo de alucinacion: aunque es un modelo de vision y no de lenguaje, la cuantizacion agresiva puede provocar falsos positivos o detecciones inexistentes, especialmente en objetos pequenos o con poco contraste.
-- Licencia AGPL-3.0: si el checkpoint base es efectivamente YOLOv10n, la licencia AGPL-3.0 implica que cualquier aplicacion que use este modelo y se distribuya debe publicar su codigo fuente bajo la misma licencia. Esto puede ser problematico para proyectos comerciales cerrados. Ademas, al no estar confirmada la procedencia, la validez de la licencia es incierta.
-- Sin soporte de idiomas: al ser un modelo de vision, no aplica. No obstante, la documentacion esta solo en ingles.
-- Fechas futuras: el repositorio fue creado el 2026-03-30 y actualizado el 2026-08-18, lo que resulta extrano en el contexto actual (2025). Esto podria indicar un error en los metadatos o un repositorio con fecha manipulada. Se recomienda precaucion.
+- La model card advierte que la convencion de coordenadas de fila y de identificadores de clase necesita confirmacion contra la exportacion original; no debe asumirse que la salida sigue el formato estandar de Ultralytics sin verificarlo.
+- Solo una variante expone fronteras INT8; las otras dos mantienen tensores en coma flotante en la cabeza de salida, incluido el Top-K, lo que puede limitar la aceleracion en hardware puramente entero.
+- No se han publicado metricas de precision (mAP) ni de latencia; no hay evidencia documentada de rendimiento en produccion.
+- La licencia AGPL-3.0 es restrictiva: el uso en servicios en red puede obligar a liberar el codigo fuente; los terminos de redistribucion de estos ficheros TFLite concretos estan sin verificar segun el autor.
+- Riesgo de sesgos y alucinaciones inherente a cualquier detector entrenado en un dataset generico: clases no representadas, objetos pequenos u oclusiones pueden degradar la deteccion. No se documenta la composicion del dataset de entrenamiento.
+- No apto para tareas de lenguaje, razonamiento, codigo ni agentes; cualquier uso en esos dominios queda fuera de su alcance.
+- El repositorio tiene un tamano declarado de 0.0 GB y muy pocas descargas (218) y likes (1), lo que sugiere poca validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/anan19990108/yolov10n_tflite
-- Arbol de archivos del repositorio: https://huggingface.co/anan19990108/yolov10n_tflite/tree/main
-- Repositorio oficial de YOLOv10 (THU-MIG): https://github.com/THU-MIG/yolov10
-- Documentacion de integracion TFLite de YOLOv10: https://github.com/THU-MIG/yolov10/blob/main/docs/en/integrations/tflite.md
-- Guia de conversion a TFLite con cuantizacion int8 (Medium): https://medium.com/@salihamirza456/how-to-convert-yolov10n-model-to-tflite-with-int8-quantization-cefe8c86f5c3
-- Repositorio de ejemplo ftyolov10n (GitHub): https://github.com/othrou/ftyolov10n
+- Variante INT8 entrada/salida: https://huggingface.co/anan19990108/yolov10n-tflite/resolve/main/yolov10n_full_integer_quant.tflite
+- Variante nucleo cuantizado, E/S FP32: https://huggingface.co/anan19990108/yolov10n-tflite/resolve/main/yolov10n_integer_quant.tflite
+- Variante parcialmente cuantizada, E/S FP32: https://huggingface.co/anan19990108/yolov10n-tflite/resolve/main/yolov10n_int8.tflite
+- Sumas de verificacion SHA-256: https://huggingface.co/anan19990108/yolov10n-tflite/blob/main/SHA256SUMS
+- Checkpoint Ultralytics yolov10n.pt v8.3.0: https://github.com/ultralytics/assets/releases/download/v8.3.0/yolov10n.pt
+- Checkpoint THU-MIG yolov10n.pt v1.1: https://github.com/THU-MIG/yolov10/releases/download/v1.1/yolov10n.pt
+- Model card original de YOLOv10n: https://huggingface.co/jameslahm/yolov10n
+- Paquete Ultralytics 8.3.248: https://pypi.org/project/ultralytics/8.3.248/
+- Licencia Ultralytics: https://www.ultralytics.com/license
+- Repositorio THU-MIG YOLOv10: https://github.com/THU-MIG/yolov10

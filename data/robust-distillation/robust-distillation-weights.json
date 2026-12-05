@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "robust-distillation/robust-distillation-weights",
+  "slug": "robust-distillation-robust-distillation-weights",
+  "author": "robust-distillation",
+  "url": "https://huggingface.co/robust-distillation/robust-distillation-weights",
+  "created_at": "2026-12-01T17:53:13.000Z",
+  "updated_at": "2026-12-05T01:35:15.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "knowledge-distillation",
+    "robustness",
+    "cifar-100-c",
+    "dataset:cifar100",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1859922446,
+  "storage_human": "1.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Fabricant de matériels agricole Robust",
+      "url": "https://robust2000.fr/",
+      "snippet": "Coordonnées ROBUST ZAC de la Combeauté - 70800 Saint-Loup-Sur-Semouse 03 84 94 11 11 Etablissement secondaire 4, rue de …Read more"
+    },
+    {
+      "title": "robust - English-French Dictionary WordReference.com",
+      "url": "https://www.wordreference.com/enfr/robust",
+      "snippet": "'robust' également trouvé dans ces entrées : Dans la description anglaise : hearty - in rude health - sensible shoes - solidly - tough …Read more"
+    },
+    {
+      "title": "robust - Traduction française – Linguee",
+      "url": "https://www.linguee.fr/anglais-francais/traduction/robust.html",
+      "snippet": "De très nombreux exemples de phrases traduites contenant \"robust\" – Dictionnaire français-anglais et moteur de recherche de …Read more"
+    },
+    {
+      "title": "Robust (fusil) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Robust_(fusil)",
+      "snippet": "Le Robust, fusil de chasse à double canon légendaire, est lancé par Manufrance en 1913 et devient la référence pour ce type …Read more"
+    },
+    {
+      "title": "Définitions : robuste - Dictionnaire de français Larousse",
+      "url": "https://www.larousse.fr/dictionnaires/francais/robuste/69655",
+      "snippet": "robuste - Définitions Français : Retrouvez la définition de robuste, ainsi que les synonymes... - synonymes, homonymes, difficultés, …Read more"
+    }
+  ]
+}

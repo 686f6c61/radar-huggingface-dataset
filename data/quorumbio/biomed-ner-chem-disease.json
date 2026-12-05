@@ -60,6 +60,43 @@
   "removal_pattern": null,
   "renamed_to": "quorumbio/biomedical-ner-chemical-disease",
   "renamed_at": "2026-11-23T11:50:44.795Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Named entity recognition",
+      "dataset": "BC5CDR (Chemical + Disease)",
+      "metric": "Entity F1 (seqeval, own word tokenization; not comparable to published BC5CDR numbers)",
+      "value": 0.889
+    },
+    {
+      "task": "Named entity recognition",
+      "dataset": "BC5CDR (Chemical + Disease)",
+      "metric": "Entity precision",
+      "value": 0.881
+    },
+    {
+      "task": "Named entity recognition",
+      "dataset": "BC5CDR (Chemical + Disease)",
+      "metric": "Entity recall",
+      "value": 0.897
+    },
+    {
+      "task": "Named entity recognition",
+      "dataset": "NCBI-disease (Disease)",
+      "metric": "Entity F1 (seqeval, own word tokenization; not comparable to published numbers)",
+      "value": 0.878
+    },
+    {
+      "task": "Named entity recognition",
+      "dataset": "NCBI-disease (Disease)",
+      "metric": "Entity precision",
+      "value": 0.859
+    },
+    {
+      "task": "Named entity recognition",
+      "dataset": "NCBI-disease (Disease)",
+      "metric": "Entity recall",
+      "value": 0.898
+    }
+  ],
   "sources": []
 }

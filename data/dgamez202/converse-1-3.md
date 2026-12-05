@@ -2,85 +2,82 @@
 
 ## Resumen
 
-Converse 1.3 es un ajuste fino (fine-tune) del modelo Qwen2.5-1.5B-Instruct desarrollado por dgAI, una iniciativa independiente de desarrollo de IA. El modelo se presenta como el primer lanzamiento público de la serie Converse y está orientado a conversaciones de bajo coste computacional, según la etiqueta "Low-Cost-Conversations" del repositorio. Con 1.543.714.304 parámetros reales (1,54B), se posiciona en la gama de modelos pequenos aptos para inferencia local.
+Converse 1.3 es un ajuste fino (fine-tune) del modelo Qwen2.5-1.5B-Instruct desarrollado por dgAI, una iniciativa independiente centrada en experimentación con modelos de lenguaje y herramientas para desarrolladores. El modelo se presenta como el primer lanzamiento público de la familia Converse y sirve como base para iteraciones futuras de la serie. No introduce una arquitectura nueva: hereda el transformer denso de Qwen2.5-1.5B-Instruct y aplica un ajuste LoRA sobre él.
 
-Arquitectónicamente es un transformer denso heredado de Qwen2.5-1.5B-Instruct, con una ventana de contexto declarada de 32.768 tokens. El ajuste se realizó mediante LoRA (rank 16, alpha 16, dropout 0) sobre el framework Unsloth con carga en 4 bits, aplicando los adaptadores a las proyecciones de atención y MLP. La longitud máxima de secuencia durante el entrenamiento fue de 2.048 tokens, muy por debajo del contexto nominal del modelo base.
+El modelo tiene 1.543.714.304 parámetros (aproximadamente 1,54B), una ventana de contexto declarada de 32.768 tokens y está orientado a conversaciones de bajo coste computacional, según la etiqueta "Low-Cost-Conversations" del repositorio. Su relevancia radica en que es un ejemplo de fine-tune ligero reproducible con Unsloth, distribuido en formato GGUF para inferencia local, más que en una mejora sustancial de capacidades frente al modelo base.
 
-La relevancia de esta ficha es limitada pero ilustrativa: se trata de un fine-tune comunitario de bajo perfil (260 descargas, 1 like en el momento de la consulta) que ejemplifica el flujo típico de adaptación de un modelo base pequeno con herramientas de bajo coste. No se documentan datos de entrenamiento, benchmarks ni detalles del dataset utilizado, lo que restringe seriamente cualquier evaluación de su calidad frente al modelo original.
+La información publicada por el autor es limitada: no se detallan los datos de entrenamiento (composición, número de tokens, origen del dataset), no se publican benchmarks y la model card no especifica los idiomas soportados más allá de la etiqueta `en`. Esta ficha refleja únicamente lo que el autor documenta y lo que puede deducirse del modelo base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | Transformer denso (Qwen2) |
-| Parametros totales | 1.543.714.304 (1,54B) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens (nominal); entrenamiento a 2.048 tokens |
-| Tipos de cuantizacion | GGUF (variantes no especificadas en la model card) |
-| Idiomas soportados | en (ingles, segun la model card) |
+| Parámetros totales | 1.543.714.304 (~1,54B) |
+| Parámetros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens (especificación del release; el entrenamiento usó secuencias de 2.048) |
+| Tipos de cuantización | GGUF (variantes concretas no detalladas en la información disponible) |
+| Idiomas soportados | inglés (etiqueta `en`); no se documentan otros |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (distribucion declarada); safetensors presentes en el repo |
+| Formato de pesos | GGUF (el repositorio también contiene safetensors del modelo base ajustado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-1.5B-Instruct, un transformer denso con atención estándar y sin mezcla de expertos. Sobre esta base se aplicó un ajuste fino con LoRA de rango 16 y alpha 16, sin dropout, dirigido a las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. El entrenamiento se realizó con Unsloth, cargando el modelo base en 4 bits y con gradient checkpointing, lo que apunta a un proceso de bajo coste ejecutable en hardware de consumo.
+Converse 1.3 es un transformer denso basado en Qwen2.5-1.5B-Instruct: utiliza la totalidad de sus parámetros en cada paso de inferencia, sin activación selectiva de expertos. El ajuste se realizó mediante LoRA con el framework Unsloth, cargando el modelo base en 4 bits para reducir el coste de entrenamiento. La configuración de LoRA es rank 16, alpha 16, dropout 0, con checkpointing de gradientes de Unsloth y módulos objetivo que cubren las proyecciones de atención y MLP (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`).
 
-La model card no especifica el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron etapas de RLHF o DPO posteriores al ajuste supervisado. Tampoco se documenta la tasa de aprendizaje, el número de épocas ni el tamaño del conjunto de datos. La longitud máxima de secuencia durante el entrenamiento (2.048 tokens) es notablemente inferior al contexto nominal de 32.768 tokens, lo que sugiere que el modelo puede degradarse en tareas que requieran contextos largos pese a la especificación declarada.
+La longitud máxima de secuencia durante el entrenamiento fue de 2.048 tokens, muy por debajo de la ventana de contexto de 32.768 tokens que el autor declara para el release. Esto implica que el modelo no fue entrenado para aprovechar contextos largos, aunque herede la ventana del modelo base. No se documentan el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO. Tampoco se describe ninguna innovación técnica propia más allá del uso de Unsloth para eficiencia en el ajuste.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada del modelo base Qwen2.5-1.5B-Instruct.
-- Razonamiento básico y respuesta a instrucciones, con la calidad esperable de un modelo de 1,5B parámetros.
-- Generación de código y matemáticas a nivel elemental, limitada por el tamaño del modelo.
-- Soporte de tool calling y function calling heredado del modelo base (no verificado en el fine-tune).
-- Capacidades multilingües del modelo base potencialmente presentes, aunque la model card solo declara inglés.
-- No se documentan capacidades de visión, audio ni modo de razonamiento explícito (thinking mode).
+- Generación de texto y conversación multi-turno, heredadas de Qwen2.5-1.5B-Instruct.
+- Razonamiento básico, matemáticas elementales y generación de código en la medida en que lo permite un modelo de 1,5B parámetros.
+- Soporte de tool calling y function calling heredado del modelo base (no verificado específicamente tras el fine-tune).
+- Capacidades multilingües del modelo base, aunque el autor solo declara inglés.
+- No se documentan capacidades de visión, audio, modo thinking explícito ni decodificación especulativa.
 
 ## Casos de uso
 
-- Asistentes conversacionales locales de bajo coste: el modelo puede desplegarse en equipos de consumo para gestionar diálogos multi-turno simples, aprovechando su tamaño de 1,54B parámetros y su formato GGUF.
-- Prototipado rápido de chatbots: útil para validar flujos de conversación antes de migrar a modelos mayores, dado su bajo requisito de hardware.
-- Generación de respuestas en aplicaciones embebidas: su reducido tamaño permite integrarlo en dispositivos con recursos limitados donde un modelo de 7B o superior no cabría.
-- Filtrado y clasificación de texto conversacional: puede emplearse para tareas de etiquetado simple o enrutamiento de consultas en pipelines de atención al cliente.
-- Educación y experimentación: sirve como banco de pruebas para estudiar el efecto del ajuste LoRA sobre un modelo base conocido.
-- Generación de código en entornos con restricciones de memoria: adecuado para autocompletado básico o sugerencias en editores ligeros, aunque con calidad limitada frente a modelos mayores.
+- Chatbot local de bajo coste: el modelo cabe en equipos de consumo y puede ejecutarse con llama.cpp u Ollama en formato GGUF, adecuado para asistentes conversacionales sin dependencia de la nube.
+- Prototipado rápido de aplicaciones conversacionales: al ser un fine-tune ligero sobre Qwen2.5-1.5B, sirve como punto de partida para experimentar con prompts y flujos de diálogo antes de escalar a modelos mayores.
+- Generación de texto asistida en entornos con recursos limitados: resúmenes, respuestas a preguntas frecuentes y redacción breve en inglés, donde un modelo de 1,5B ofrece latencia baja en CPU o GPU modesta.
+- Evaluación de pipelines de fine-tune: útil como referencia para comparar el efecto de un ajuste LoRA con Unsloth frente al modelo base en tareas conversacionales.
+- Integración en aplicaciones de escritorio o edge: el tamaño del GGUF permite distribuirlo junto a aplicaciones locales que necesiten un motor de conversación embebido.
+- Docencia y experimentación: ejemplo reproducible de fine-tune con LoRA sobre un modelo abierto, útil para cursos o talleres de ajuste de LLM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 3,1 GB solo para pesos, más overhead de activaciones y KV cache.
-- VRAM estimada en cuantización 4 bits (GGUF Q4): aproximadamente 1 GB para pesos, con margen adicional para contexto.
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM para cuantizaciones agresivas; RTX 3060, RTX 4060 o superiores para FP16 sin problemas.
-- Cabe en GPU de consumo: sí, en tarjetas con 4-8 GB de VRAM según cuantización; también puede ejecutarse en CPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y otros runtimes compatibles con GGUF; vLLM y TGI requerirían conversión a safetensors (presentes en el repo).
+- VRAM estimada para inferencia: aproximadamente 1 GB en cuantización Q4 (GGUF), en torno a 3 GB en FP16.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para FP16; GPUs de consumo como RTX 3060, RTX 4060 o superiores son suficientes.
+- Cabe en GPU de consumo: sí, en la mayoría de tarjetas con 6 GB o más, e incluso en CPU mediante llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama y otros runtimes compatibles con GGUF; vLLM y TGI no están confirmados para este release.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Converse 1.3 | 1,54B | 32.768 | Apache 2.0 | GGUF / safetensors | Fine-tune LoRA de Qwen2.5-1.5B-Instruct |
-| Qwen2.5-1.5B-Instruct | 1,54B | 32.768 | Apache 2.0 | safetensors, GGUF | Modelo base original, con benchmarks publicados |
-| Llama 3.2 1B Instruct | 1,24B | 128.000 | Llama 3.2 Community License | safetensors, GGUF | Contexto mayor, licencia más restrictiva |
-| SmolLM2-1.7B-Instruct | 1,71B | 8.192 | Apache 2.0 | safetensors, GGUF | Alternativa pequena con benchmarks publicados |
+| Converse 1.3 | ~1,54B | 32.768 | Apache 2.0 | GGUF, safetensors | Fine-tune LoRA de Qwen2.5-1.5B-Instruct |
+| Qwen2.5-1.5B-Instruct | ~1,54B | 32.768 | Apache 2.0 | safetensors, GGUF | Modelo base; benchmarks públicos disponibles |
+| Llama 3.2 1B Instruct | ~1,24B | 128.000 | Llama 3.2 Community License | safetensors, GGUF | Requiere aceptar licencia; contexto mayor |
+| SmolLM2-1.7B-Instruct | ~1,7B | 8.192 | Apache 2.0 | safetensors, GGUF | Alternativa ligera con benchmarks publicados |
 
 ## Limitaciones y advertencias
 
-- No se documentan datos de entrenamiento, dataset ni proceso de alineación, lo que impide evaluar sesgos introducidos por el fine-tune.
-- Riesgo de alucinación inherente a un modelo de 1,5B parámetros, potencialmente agravado por la falta de información sobre el ajuste.
-- El contexto nominal es de 32.768 tokens, pero el entrenamiento se realizó a 2.048 tokens; el rendimiento en contextos largos puede degradarse.
-- Idioma declarado: solo inglés; el soporte multilingüe del modelo base no está garantizado tras el fine-tune.
-- Licencia Apache 2.0, lo que permite uso comercial, pero debe respetarse la atribución del modelo base Qwen2.5-1.5B-Instruct.
-- La model card menciona distribución en GGUF, pero el repositorio también contiene safetensors; conviene verificar qué variantes están realmente disponibles.
-- Proyecto de bajo perfil (260 descargas, 1 like) sin benchmarks ni validación externa; no recomendable para producción sin evaluación propia.
-- El enlace a GitHub indicado en la model card apunta a un repositorio que debe verificarse antes de su uso.
+- No se documentan datos de entrenamiento, por lo que se desconocen sesgos introducidos por el fine-tune.
+- Riesgo de alucinación inherente a un modelo de 1,5B parámetros, especialmente en tareas de conocimiento factual.
+- La ventana de contexto declarada (32.768 tokens) no coincide con la longitud de entrenamiento (2.048 tokens), lo que puede degradar el rendimiento en contextos largos.
+- Solo se declara soporte de inglés; el comportamiento en castellano no está verificado.
+- La licencia Apache 2.0 permite uso comercial, pero deben respetarse las condiciones del modelo base Qwen2.5.
+- Ausencia de benchmarks publicados: no hay evidencia cuantitativa de mejora frente al modelo base.
+- Repositorio con muy poca tracción (321 descargas, 0 likes) y autor independiente sin historial verificable de releases previos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Dgamez202/Converse-1.3
-- Repositorio GitHub (según model card): https://github.com/scriptsnsenses-sys/dgAI/tree/main/Models/Converse/Converse%201.3
-- Modelo base Qwen2.5-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Repositorio GitHub del autor: https://github.com/scriptsnsenses-sys/dgAI/tree/main/Models/Converse/Converse%201.3
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
 - Unsloth: https://github.com/unslothai/unsloth

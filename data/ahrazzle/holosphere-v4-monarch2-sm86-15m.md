@@ -2,93 +2,109 @@
 
 ## Resumen
 
-HoloSphere-V4 Monarch-2 15M es un modelo de lenguaje a nivel de byte desarrollado por el usuario ahrazzle, publicado en Hugging Face bajo licencia Apache 2.0. Se trata de una variante experimental de la familia HoloSphere-V4 que elimina por completo las tablas de vocabulario almacenadas en memoria HBM, tanto de entrada como de salida, sustituyéndolas por proyecciones algebraicas analíticas (bases de Hadamard y transformadas FWHT). El modelo tiene 15.110.144 parámetros y una arquitectura de 6 capas con dimensión oculta D=512, 16 cabezas y d_ff=800.
+HoloSphere-V4 Monarch-2 15M es un modelo de lenguaje causal a nivel de byte desarrollado por Moissanite Labs / Foundation-0 (autor `ahrazzle` en Hugging Face). Se trata de una arquitectura experimental de investigación centrada en eliminar por completo las tablas de vocabulario almacenadas en memoria HBM, tanto de entrada como de salida, sustituyéndolas por proyecciones analíticas y una cabeza Monarch-2 de 8.448 parámetros que reside en memoria compartida (SMEM) de la GPU. El modelo tiene 15.110.144 parámetros totales y opera sobre un vocabulario de 256 bytes, sin tokens subword.
 
-El modelo resuelve un problema muy concreto de ingeniería: reducir el coste de memoria de las tablas de embedding y de la cabeza de salida en modelos de lenguaje de pequeño tamaño. En lugar de almacenar una matriz de embedding de 256x512 y una cabeza de salida de 512x256, el modelo genera estas proyecciones de forma analítica en tiempo de ejecución mediante transformadas de Hadamard y una base ortonormal de 256 elementos. La cabeza de salida se implementa como un kernel Monarch-16x16 residente en memoria compartida (SMEM) de la CTA, con solo 8.448 parámetros FP16 (16.896 bytes).
+El interés del modelo es fundamentalmente de sistemas e investigación en eficiencia de memoria: demuestra que es posible construir un LM de byte con cero bytes de vocabulario en HBM, pesos de backbone cuantizados a 4,5 bits por peso (bloques A_16 Block-H4 con código Hamming extendido `[16, 11, 4]`) y una huella de artefacto inferior a 9 MB. Incluye verificación criptográfica de pesos en `from_pretrained` y recuperación de fallos SEC/DED a nivel de hardware en GPUs `sm_86`.
 
-Es relevante ahora por su enfoque en eficiencia extrema de memoria y tolerancia a fallos a nivel de hardware (SECDED, rollback de estado), orientado a GPUs consumer sm_86 (RTX 3080 Laptop). No obstante, se trata de un modelo de investigación con capacidades lingüísticas muy limitadas: su rendimiento se mide en bits por byte (BPB) sobre texto UTF-8, no en benchmarks estándar de razonamiento o código.
+No es un modelo de propósito general competitivo en calidad: con 15M de parámetros y solo 19,66M de tokens de entrenamiento, su utilidad es como banco de pruebas reproducible de arquitecturas geométricas y kernels CUDA de bajo nivel, no como asistente o generador de código en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de 6 capas con celdas HoloSphere CellOp, Cayley SU(2) y cuantización A_16 Block-H4; cabeza de salida Monarch-16x16 en SMEM |
+| Arquitectura | HoloSphereV4ForCausalLM (transformer causal a nivel de byte, D=512, H=16, L=6, d_ff=800, vocab_size=256) |
 | Parametros totales | 15.110.144 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (evaluado hasta T=8192 en BPB, sin contexto máximo declarado) |
-| Tipos de cuantizacion | A_16 Block-H4 (4.5 bpw) para el backbone; cabeza de salida en FP16 (8.448 params) |
-| Idiomas soportados | Inglés (en) y código (code) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (evaluado hasta T=8192 en benchmarks) |
+| Tipos de cuantizacion | Backbone a 4,5 bpw (A_16 Block-H4); cabeza Monarch-2 en FP16 |
+| Idiomas soportados | en, code |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (model.safetensors, 8.904.848 bytes) |
+| Formato de pesos | safetensors (model.safetensors, 8.904.848 B) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina 6 capas HoloSphere CellOp con holonomía Cayley SU(2) libre de trigonometría, un estado Woodbury S_fast de orden O(1) en FP32 con Chunk32, y un anillo de características V_ring. El backbone se cuantiza con Step-0 Extended Hamming [16, 11, 4] A_16 Block-H4 (4.5 bpw), con 936.960 bloques y 0 errores de síndrome verificados. La entrada de vocabulario es analítica: una inyección de bytes H_256 x bent4 escalada por 1/sqrt(32) más una convolución depthwise causal de 2.048 parámetros con kernel=4. La cabeza de salida es una Monarch-16x16 de dos etapas precedida por H_256 unitario-ortonormal, un sesgo de unigrama de 512 bytes y FWHT_256 x bent4.
+El modelo es un transformer causal de 6 capas con dimensión oculta 512 y 16 cabezas de atención, operando directamente sobre bytes (vocabulario de 256 símbolos). La innovación principal está en la eliminación de las matrices de embedding: la inyección de entrada se realiza de forma analítica mediante una transformación `H_256 x bent4` escalada por `1/sqrt(32)` (con `M M^T = 8I`), seguida de una convolución depthwise causal de 2.048 parámetros con kernel 4. La cabeza de salida sustituye la matriz densa `D x V` de logits por una proyección Monarch de dos etapas de 16x16 en FP16 (8.448 parámetros, 16.896 B), con matriz unitario-ortonormal `H_256`, sesgo de unigramas de bytes de 512 B y una transformada FWHT_256 sin matrices mediante warp shuffles.
 
-El entrenamiento se realizó sobre 19.660.800 tokens (600 pasos, seed=2026) con evaluación en FP16 exacta. No se especifican la composición del dataset ni si hubo RLHF o DPO. La innovación técnica principal es la eliminación total de tablas de vocabulario en HBM (0 bytes almacenados tanto en entrada como en salida), junto con tolerancia a fallos SECDED en vivo: 16/16 eventos SEC curados con 0.0 de deriva en logits y 1/1 rollback DED con recuperación exacta de 64/64 tokens.
+El backbone está cuantizado a 4,5 bits por peso usando bloques A_16 con código Hamming extendido `[16, 11, 4]` (54 capas lineales, 936.960 bloques, cero errores de síndrome según el autor). El entrenamiento se realizó durante 600 pasos sobre 19.660.800 tokens UTF-8 (semilla 2026) con un corpus multdominio de licencia abierta: wikitext-2-raw-v1, stdlib de Python, SymPy/SciPy/NumPy y código de sistemas con licencias Apache-2.0/MIT. No se documenta RLHF ni DPO. El autor reporta verificación SHA-256 de los artefactos en `from_pretrained`, recuperación de 16/16 fallos SEC y 1/1 DED en hardware `sm_86`, y ejecución de la cabeza sin spills (27 registros, 20.480 B de SMEM).
 
 ## Capacidades
 
-- Generación de texto a nivel de byte sobre UTF-8, con vocabulario de 256 vectores únicos de entrada.
-- Modelado de lenguaje autoregresivo con contexto evaluado hasta 8.192 tokens (en métrica BPB).
-- Procesamiento de código fuente como parte del dominio declarado (tag "code").
-- Soporte de tolerancia a fallos en hardware: corrección SEC inline y rollback DED con latch de 64 épocas.
-- Ejecución en GPUs sm_86 (RTX 3080 Laptop) con kernel de cabeza sin spills (27 registros, 20.480 B SMEM, 0 LDL/STL).
-- No se declara soporte de tool calling, function calling, agentes, visión, audio ni modo thinking.
-- Capacidad multilingüe limitada a inglés y código.
+- Generación de texto a nivel de byte en inglés y código fuente (Python, código de sistemas).
+- Modelado de secuencias largas hasta al menos 8.192 tokens en evaluación (BPB en tail1024).
+- Inferencia de bajo consumo de memoria: 24,81 MiB de VRAM pico reportados en RTX 3080 Laptop.
+- Decodificación rápida para su tamaño: 1.863 tok/s en bruto y 2.145 tok/s con CUDA Graph en `sm_86`.
+- Verificación de integridad de pesos mediante SHA-256 en tiempo de carga.
+- Recuperación de fallos de hardware SEC/DED con rollback de 16 B.
+- No dispone de tool calling, function calling, capacidades de agente, visión, audio ni modo de razonamiento explícito (no documentado).
+- Multilingüismo limitado a inglés y código; sin soporte declarado de castellano.
 
 ## Casos de uso
 
-- Investigación en eficiencia de memoria: el modelo sirve como banco de pruebas para estudiar el impacto de eliminar tablas de vocabulario en HBM, con métricas BPB comparables frente a baselines densos (Row0_RoPE_nGPT y Row3_HoloSphereV3).
-- Prototipado de kernels CUDA en sm_86: el repositorio incluye un kernel de cabeza Monarch-2 sin spills y con paridad verificada (max |delta_logit| = 1.907e-06), útil para quienes desarrollan kernels de inferencia de bajo nivel.
-- Estudio de tolerancia a fallos en inferencia: los mecanismos SECDED en vivo (512 eventos SEC, 1 evento DED con rollback) permiten investigar recuperación de estado en GPUs consumer sin ECC.
-- Generación de texto a nivel de byte en entornos con restricciones extremas de memoria: al no almacenar tablas de vocabulario, el consumo de HBM para embeddings y cabeza es cero, adecuado para dispositivos con presupuesto de memoria muy ajustado.
-- Evaluación comparativa de cuantización A_16 Block-H4: el modelo permite medir la degradación de BPB (por ejemplo, +0.1581 BPB a T=8192 frente a cabeza densa) en un pipeline reproducible con recibos de verificación.
-- Docencia y experimentación con arquitecturas alternativas: la combinación de Cayley SU(2), Woodbury Chunk32 y Monarch-16x16 sirve como material didáctico para cursos avanzados de arquitecturas de transformers.
+- Investigación en arquitecturas sin vocabulario: sirve como referencia reproducible para estudiar la eliminación de embeddings en HBM y comparar BPB frente a baselines con RoPE/nGPT, gracias a sus recibos de verificación y scripts de evaluación.
+- Desarrollo y validación de kernels CUDA de bajo nivel: el modelo incluye kernels `sm_86` con cero spills y recuperación SEC/DED, útil para probar técnicas de empaquetado de pesos a 4,5 bpw y cabezas en SMEM.
+- Benchmarking de eficiencia energética: con 0,02029 J/token y 49,30 tok/J medidos, es un banco de pruebas para metodologías de perfilado de potencia en GPUs de consumo.
+- Modelado de código a nivel de byte: puede emplearse en tareas de compresión o modelado de probabilidad de secuencias de código fuente (BPB 2,74 a T=8192), por ejemplo para detección de anomalías en código o estimación de perplejidad.
+- Educación y divulgación: ejemplo didáctico de transformer causal mínimo (15M parámetros, menos de 9 MB de pesos) que cabe en cualquier GPU consumer y se carga con `torch` y `safetensors`.
+- Pruebas de robustez ante fallos de memoria: el mecanismo de rollback de 16 B y los recibos de fallos permiten validar flujos de tolerancia a errores en entornos de inferencia críticos.
+- Prototipado de tokenizadores alternativos: al operar sobre bytes puros, sirve para experimentar con esquemas de inyección analítica sin vocabulario subword.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son métricas BPB sobre texto UTF-8 held-out (600 pasos, 19.660.800 tokens, seed=2026, evaluación FP16 exacta):
+Evaluación del autor sobre 600 pasos de entrenamiento (19,66M tokens, semilla 2026), en BPB (menor es mejor):
 
-| Modelo (15M, 19,66M tokens) | HBM entrada (B) | HBM salida (B) | BPB T=512 | BPB T=2048 (tail512) | BPB T=8192 (tail1024) |
-|---|---:|---:|---:|---:|---:|
-| Row0_RoPE_nGPT (FlashAttn baseline) | 266.240 | 266.240 | 3,7362 | 3,6543 | 3,5933 |
-| Row3_HoloSphereV3 (cabeza densa A_16) | 0 | 74.880 (A_16) | 2,9011 | 2,9422 | 2,5832 |
-| HoloSphere-V4 (Monarch-2 + Bias + FWHT) | 0 | 0 | 3,0208 | 3,0772 | 2,7412 |
+| Modelo (15M, 19,66M tokens) | BPB T=512 | BPB T=2048 (tail512) | BPB T=8192 (tail1024) |
+|---|---:|---:|---:|
+| Row0_RoPE_nGPT (baseline FlashAttn) | 3,7362 | 3,6543 | 3,5933 |
+| HoloSphere-V3 (cabeza A_16 densa) | 2,9011 | 2,9422 | 2,5832 |
+| HoloSphere-V4 (Monarch-2 + Bias + FWHT) | 3,0208 | 3,0772 | 2,7412 |
 
-A T=8192, la evaluación en BF16 registra 2,7413 BPB, con una diferencia de cuantización FP16 vs BF16 de 6,383e-05 BPB. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Rendimiento medido en RTX 3080 Laptop (GA104M, `sm_86`):
+
+| Metrica | Valor |
+|---|---|
+| Throughput bruto | 1.863,17 tok/s |
+| Throughput con CUDA Graph | 2.141,86 tok/s (2.145,83 tok/s en otra medición) |
+| Potencia media / pico | 43,43 W / 46,70 W |
+| Energia por token | 0,02029 J/tok |
+| Eficiencia | 49,30 tok/J |
+| VRAM pico | 24,81 MiB |
+| Precisión de exportación | 64/64 (2,861e-6) y `sm_86` (1,907e-6) |
+
+El autor indica que las lecturas energéticas no son garantizadamente consistentes por variables térmicas y de límite de potencia dinámico.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint safetensors ocupa 8.904.848 bytes (aproximadamente 8,5 MB); con overhead de runtime y buffers no persistentes de la referencia PyTorch (512 KiB para dos buffers 256x256 FP32), el consumo es inferior a 100 MB en la práctica.
-- GPU recomendadas: el kernel bare-metal está compilado para sm_86 (RTX 3080 Laptop GA104M); otras GPUs Ampere o superiores podrían requerir recompilación.
-- Cabe en cualquier GPU consumer moderna; el autor reporta latencias medidas en una RTX 3080 Laptop.
-- Opciones de despliegue: PyTorch con el script de referencia modeling_holosphere_v4.py y el kernel CUDA incluido; no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput medidos (RTX 3080 Laptop, 15,11M, 54 capas A_16 SECDED + cabeza Monarch-2 en SMEM): 536,720 us/token (1.863,17 tok/s) en crudo y 466,020 us/token (2.145,83 tok/s) con CUDA Graph.
+- VRAM estimada: unos 25 MiB en inferencia (24,81 MiB pico reportados), gracias a la ausencia de tablas de vocabulario en HBM.
+- GPU recomendadas: cualquier GPU `sm_86` (RTX 30xx); el autor valida en RTX 3080 Laptop. Para kernels `sm_86` específicos se requiere arquitectura Ampere o superior; en otras arquitecturas no está documentado.
+- Cabe holgadamente en cualquier GPU consumer, incluida RTX 3060 o inferior; también en iGPU con suficiente memoria unificada, aunque sin validación del autor.
+- Opciones de despliegue: `torch` + `safetensors` con `from_pretrained` (requiere Python >= 3.10); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, y la arquitectura custom probablemente no es compatible con ellos sin portar el código.
+- Latencia y throughput: 1.863 tok/s bruto y 2.145 tok/s con CUDA Graph en RTX 3080 Laptop; 0,02029 J/token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | BPB T=8192 | Licencia | HBM vocab entrada/salida |
+| Modelo | Parametros | Contexto | BPB T=8192 | Vocab en HBM (in/out) | Licencia |
 |---|---:|---|---:|---|---|
-| HoloSphere-V4 Monarch-2 15M | 15,11M | hasta 8.192 (evaluado) | 2,7412 | Apache 2.0 | 0 B / 0 B |
-| Row3_HoloSphereV3 | 15M (aprox.) | hasta 8.192 (evaluado) | 2,5832 | no disponible | 0 B / 74.880 B |
-| Row0_RoPE_nGPT | 15M (aprox.) | hasta 8.192 (evaluado) | 3,5933 | no disponible | 266.240 B / 266.240 B |
+| HoloSphere-V4 Monarch-2 15M | 15,1M | no disponible (evaluado a 8192) | 2,7412 | 0 B / 0 B | Apache 2.0 |
+| HoloSphere-V3 | ~15M (no confirmado) | no disponible | 2,5832 | 0 B / 74.880 B | no disponible |
+| Row0_RoPE_nGPT (baseline) | ~15M | no disponible | 3,5933 | 266.240 B / 266.240 B | no disponible |
 
-Las alternativas comparables son los propios baselines internos del autor, no modelos públicos de propósito general. No se dispone de comparación con modelos de la misma categoría fuera del repositorio.
+Frente a modelos de propósito general de tamaño similar (por ejemplo, GPT-2 small de 124M o SmolLM de 135M), HoloSphere-V4 es un orden de magnitud menor en parámetros y no es directamente comparable en calidad; su comparativa relevante es interna, contra los baselines del propio autor. No se dispone de datos de benchmarks estándar (MMLU, HumanEval, GSM8K) para este modelo.
 
 ## Limitaciones y advertencias
 
-- El alias de IDs especiales 256..259 (incluido BOS=256) mapea bit a bit sobre los bytes UTF-8 33 ('!'), 32 (' '), 35 ('#') y 34 ('"'), lo que puede provocar comportamientos inesperados si se usan tokens especiales en producción.
-- El modelo solo acepta IDs de entrada en [0, 259] y rechaza fuera de rango de forma fail-closed.
-- La eliminación de la tabla de salida en HBM degrada el BPB en +0,1197 (T=512), +0,1349 (T=2048) y +0,1581 (T=8192) frente a la cabeza densa Row3_HoloSphereV3.
-- Capacidades lingüísticas muy limitadas: es un modelo de 15M parámetros entrenado con 19,66M tokens, sin benchmarks de razonamiento, matemáticas o código publicados.
-- Idiomas restringidos a inglés y código; no se declara soporte multilingüe.
-- Riesgo de alucinación y sesgos no evaluados en la información disponible.
-- Las latencias reportadas son observaciones en un portátil no controlado (energy_power_status = UNCONTROLLED_LAPTOP_NOT_CLAIMED), no mediciones de laboratorio.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo no está validado para producción por su tamaño y dominio de entrenamiento.
-- No se declara soporte de tool calling, agentes ni integración con frameworks de despliegue estándar.
+- Calidad limitada: 15M de parámetros y solo 19,66M tokens de entrenamiento; no es apto para generación de texto o código de calidad en producción.
+- BPB superior al de HoloSphere-V3 en todas las ventanas evaluadas (3,0208 frente a 2,9011 a T=512), por lo que la mejora en memoria tiene coste en modelado.
+- Idiomas: solo inglés y código; sin soporte declarado de castellano ni otras lenguas.
+- Riesgo alto de alucinación y salidas incoherentes por el tamaño y el entrenamiento corto.
+- Arquitectura custom (`HoloSphereV4ForCausalLM`) con kernels `sm_86`: requiere el código del repositorio GitHub; no es plug-and-play con stacks estándar de inferencia.
+- Sesgos: no documentados por el autor; el corpus (wikitext, stdlib, código de sistemas) puede introducir sesgos de dominio técnico.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo no ofrece garantías de calidad para producción.
+- Las métricas energéticas y de recuperación de fallos provienen de una única máquina y el propio autor advierte de variabilidad térmica y de límites de potencia.
+- No se documenta longitud de contexto oficial ni soporte de tool calling, agentes o multimodalidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ahrazzle/holosphere-v4-monarch2-sm86-15m
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Colección Aletheia Frontier Architectures: https://huggingface.co/collections/ahrazzle/aletheia-frontier-architectures-geometric-models-6b0780934b8ce0469f85e9b2
+- GitHub HoloSphere: https://github.com/Moissanite-Labs/holosphere
+- GitHub Silikernels (kernels): https://github.com/Moissanite-Labs/silikernels

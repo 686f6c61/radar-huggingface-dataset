@@ -5,7 +5,7 @@
   "author": "RailCall",
   "url": "https://huggingface.co/RailCall/RailCall-System-Card",
   "created_at": "2026-12-04T02:47:36.000Z",
-  "updated_at": "2026-12-04T02:47:37.000Z",
+  "updated_at": "2026-12-04T12:12:48.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -20,6 +20,7 @@
     "local-ai",
     "benchmarks",
     "en",
+    "dataset:RailCall/non-drift-eval-100",
     "license:other",
     "region:us"
   ],

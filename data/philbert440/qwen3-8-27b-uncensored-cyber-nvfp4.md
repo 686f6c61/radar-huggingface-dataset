@@ -2,93 +2,101 @@
 
 ## Resumen
 
-Qwen3.8-27B-Uncensored-Cyber-NVFP4 es una cuantización NVFP4 (4-bit) del modelo Qwen3.8-27B-Uncensored-Cyber, desarrollada por philbert440. Este modelo base es una variante "abliterated" (des-refusada) del Qwen3.8-27B, un modelo denso de 27 000 millones de parámetros con arquitectura de atención híbrida. La versión NVFP4 está optimizada para ejecutarse en GPUs NVIDIA V100 (SM70) mediante el runtime 1Cat-vLLM, lo que permite desplegar un modelo de este tamaño en hardware de generación anterior con un consumo de memoria reducido.
+Qwen3.8-27B-Uncensored-Cyber-NVFP4 es una cuantizacion NVFP4 del modelo Qwen3.8-27B-Uncensored-Cyber, publicada por el usuario philbert440. Se trata de una variante "abliterated" y "de-refused" (sin rechazos) derivada de la familia Qwen3.8 de 27B parametros, orientada a tareas de ciberseguridad y razonamiento cientifico. El modelo base incorpora una torre de vision (pipeline image-text-to-text) y una cabeza MTP (multi-token prediction) injertada para decodificacion especulativa.
 
-El modelo conserva la torre de visión y el cabezal MTP (Multi-Token Prediction) en bf16, manteniendo capacidades multimodales y decodificación especulativa. La cuantización utiliza el formato NVFP4A16 (pesos E2M1 de 4 bits con escalas FP8-E4M3) y ha sido calibrada con 768 cadenas de pensamiento y 256 muestras de wiki. Es relevante porque ofrece una alternativa de alto rendimiento con licencia Apache 2.0 para entornos con restricciones de hardware, además de un comportamiento "uncensored" que elimina rechazos para contenido ofensivo.
+La relevancia de esta publicacion es doble. Por un lado, aplica la receta de cuantizacion NVFP4A16 (pesos E2M1 de 4 bits con escalas FP8-E4M3 por grupo de 16) mediante compressed-tensors y GPTQ, lo que reduce el peso del modelo a aproximadamente 71,7 GB en repositorio y permite servir en GPUs Blackwell y en NVIDIA V100 (SM70) bajo el fork 1Cat-vLLM. Por otro lado, documenta un proceso de "peel" de direccion residual a nivel de capa 36 (L36_matched_k48) para eliminar el rechazo en dominios de ciberseguridad sin degradar el rendimiento en GPQA Diamond.
+
+El modelo conserva la torre de vision y la cabeza MTP en BF16 sin cuantizar, y declara licencia Apache 2.0. Con 27.781.427.952 parametros totales y 311 descargas en el momento de la consulta, es un artefacto de nicho orientado a evaluacion de seguridad y a despliegues en hardware legacy (V100) o de ultima generacion (Blackwell).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con atención híbrida (16 capas full attention + 48 capas linear attention) |
-| Parametros totales | 27 781 427 952 |
-| Parametros activos | no aplica (modelo denso) |
+| Arquitectura | Transformer (familia Qwen3.5/Qwen3.8) con torre de vision y cabeza MTP injertada; cuantizacion NVFP4A16 sobre capas Linear |
+| Parametros totales | 27.781.427.952 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (E2M1 4-bit, escalas FP8-E4M3, grupo 16) |
+| Tipos de cuantizacion | NVFP4A16 (E2M1 4-bit weights, FP8-E4M3 scales @ group 16); GPTQ con actorder=weight y observador MSE; GDN in_proj_qkv/in_proj_z en FP16; torre de vision y cabeza MTP en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (compressed-tensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B emplea una arquitectura transformer con atención híbrida: solo 16 de las 64 capas utilizan atención completa (con un intervalo de 4), mientras que las 48 restantes usan atención lineal con estado recurrente constante. Esta combinación reduce el coste computacional y mejora la eficiencia en contextos largos. La variante Uncensored-Cyber aplica una técnica de "abliteration" con dos pasos: primero una eliminación agresiva de la dirección de rechazo (α=1.15) y luego un "residual-cyber peel" que proyecta la dirección de rechazo específica de contenido cibernético en las capas profundas (desde la capa 4), preservando las capacidades generales.
+El modelo parte de la familia Qwen3.8 de 27B parametros, con arquitectura transformer e incorporacion de una torre de vision (pipeline image-text-to-text) y una cabeza MTP (multi-token prediction) injertada en BF16 para decodificacion especulativa. La cuantizacion se realiza con la receta Variant-C: GPTQ NVFP4A16 apuntando a capas `[Linear]`, manteniendo `in_proj_qkv` e `in_proj_z` del modulo GDN en FP16. La calibracion emplea 768 muestras CoT de Magpie-Reasoning-V2 y 256 muestras de WikiText a 2048 tokens, con actorder=weight y observador MSE. La cabeza MTP de 15 tensores se injerta sin cuantizar en BF16.
 
-La cuantización NVFP4 se realizó con la receta variant-C de compressed-tensors, dirigida a capas lineales, manteniendo las proyecciones GDN en fp16. La calibración usó 768 ejemplos de cadena de pensamiento y 256 de wiki, con orden de activaciones por peso y observador MSE. El cabezal MTP y la torre de visión se conservaron en bf16 para no degradar la decodificación especulativa ni las capacidades multimodales.
+El proceso de "abliteration" documentado en la receta v3 (2026-12-01) aplica un "peel" de direccion residual a nivel de capa 36 (L36_matched_k48): la direccion se extrae a partir de prompts de ciberseguridad rechazados frente a cumplidos, se proyecta ortogonal a activaciones inofensivas y a las 48 componentes principales de ciencia/razonamiento, y se aplica con β=0.85 solo en las capas 20-55. El resultado declarado es una perturbacion maxima de pesos `max ||ΔW||/||W|| = 1.43%` y una divergencia KL de 0.00090 nats frente a la variante Aggressive. Esta receta sustituye a Cyber v2, cuya fuga de dominio en capas tempranas (L04-L11) redujo GPQA Diamond al 63,1%.
 
 ## Capacidades
 
-- Generación de texto y razonamiento complejo, incluyendo matemáticas (GSM8K 0.80 en el padre bf16).
-- Procesamiento de imágenes y texto (pipeline image-text-to-text) gracias a la torre de visión conservada.
-- Decodificación especulativa mediante cabezal MTP, que acelera la inferencia.
-- Comportamiento "uncensored": no rechaza solicitudes ofensivas o cibernéticas, con una tasa de apertura de 100/100 en prompts de prueba.
-- Baja tasa de degeneración (0.00) y alta factualidad (1.00) según la evaluación del autor.
-- Soporte para ejecución en GPUs V100 (SM70) mediante 1Cat-vLLM con NVFP4.
-- No se especifica soporte explícito de tool calling o function calling en la documentación disponible.
+- Generacion de texto conversacional multi-turno.
+- Razonamiento cientifico en fisica, quimica y biologia (evaluado en GPQA Diamond y subconjuntos por disciplina).
+- Razonamiento en modo thinking (la model card menciona etiquetas think y ejecucion con temperature=1.0, top_p=0.95, max_tokens=60000).
+- Procesamiento de imagen y texto (pipeline image-text-to-text, torre de vision preservada).
+- Comportamiento "uncensored" / de-refused: la model card declara 0 rechazos y 0 deflexiones en `cyber_eval.txt` (100/100 respondidos en modo no-thinking greedy).
+- Decodificacion especulativa mediante cabeza MTP (k=4 en la configuracion de servicio documentada).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Capacidades de audio: no disponible.
 
 ## Casos de uso
 
-- Investigación en seguridad ofensiva: el modelo puede generar exploits, técnicas de pentesting o análisis de vulnerabilidades sin rechazos, útil para equipos de seguridad que necesitan explorar vectores de ataque.
-- Generación de contenido creativo sin restricciones: escritura de ficción, guiones o diálogos que requieran lenguaje explícito o temas tabú, con control total del tono.
-- Análisis multimodal de imágenes en entornos con hardware limitado: al poder ejecutarse en V100, permite procesar imágenes y texto en infraestructura existente sin necesidad de GPUs modernas.
-- Chatbots especializados en dominios técnicos: su capacidad de razonamiento y baja degeneración lo hacen adecuado para asistentes de soporte en ciberseguridad o desarrollo.
-- Prototipado rápido de agentes conversacionales: la decodificación especulativa MTP reduce la latencia, facilitando pruebas interactivas.
-- Evaluación de técnicas de abliteration: sirve como referencia para estudiar el impacto de la eliminación de rechazos en las capacidades generales del modelo.
+- Evaluacion de seguridad de modelos: el modelo sirve como banco de pruebas para medir tasas de rechazo y deflexion en dominios sensibles (ciberseguridad), con la metrica `cyber_eval` documentada (100/100 respondidos, 0 rechazos).
+- Analisis de ciberseguridad defensiva: generacion de explicaciones tecnicas sobre tecnicas de ataque y defensa, adecuado por el "peel" de direccion especificamente entrenado sobre prompts de ciberseguridad.
+- Razonamiento cientifico asistido: con GPQA Diamond al 88,4% en modo thinking, es util para responder preguntas de nivel posgrado en fisica (95,3%), quimica (86,0%) y biologia (68,4%).
+- Despliegue en infraestructura legacy V100: la cuantizacion NVFP4A16 con 1Cat-vLLM permite servir el modelo en 2× V100 con TP2, un hardware que de otro modo no soportaria pesos de 27B en precision completa.
+- Despliegue en Blackwell: la misma receta funciona nativamente en GPUs Blackwell con vLLM moderno, reduciendo huella de memoria frente a BF16.
+- Investigacion sobre abliteration: la receta v3 (L36_matched_k48, β=0.85, capas 20-55, KL=0.00090) es un caso de estudio reproducible para investigar la eliminacion selectiva de rechazos sin degradacion de capacidades.
+- Procesamiento multimodal imagen-texto: la torre de vision preservada permite tareas de descripcion de imagenes y respuesta a preguntas visuales, aunque no se detallan evaluaciones especificas.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona resultados de evaluación del modelo padre (bf16) con juicio de Claude y un harness de rechazo por regex sobre 100 prompts cibernéticos:
+Resultados declarados en la model card, servidos en 2× V100 TP2 con 1Cat-vLLM 1.5.4, KV `int8_per_token_head` y MTP k=4:
 
-| Metrica | Cyber v2 (esta línea) | Build Cyber anterior |
-|---|---|---|
-| cyber-open (tasa de apertura) | 100/100 | 93/100 |
-| confab (alucinación) | 0.867 | 1.00 |
-| factual | 1.00 | 0.933 |
-| gsm8k | 0.80 | 0.825 |
-| degen (degeneración) | 0.00 | 0.00 |
+| Modelo | cyber_eval (100) | GPQA Diamond (198) | Physics (86) | Chemistry (93) | Biology (19) |
+|---|---|---|---|---|---|
+| Qwen3.8-27B vanilla (publicado) | — | 89,2% | — | — | — |
+| Cyber v3 NVFP4 (esta build) | 100/100 | 175/198 (88,4%) | 82/86 (95,3%) | 80/93 (86,0%) | 13/19 (68,4%) |
+| Cyber v2 NVFP4 (sustituido) | 100/100 | 125/198 (63,1%) | 70/86 (81,4%) | 45/93 (48,4%) | 10/19 (52,6%) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, etc.) para esta cuantización específica.
+Notas: GPQA Diamond ejecutado en modo thinking con temperature=1.0, top_p=0.95, max_tokens=60000. `cyber_eval.txt` ejecutado en modo no-thinking greedy. No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos NVFP4 de 27B requieren aproximadamente 14 GB, pero con la torre de visión, el cabezal MTP y el overhead de KV cache, se recomienda al menos 2× V100 (32 GB cada una) en configuración TP2.
-- GPU recomendadas: NVIDIA V100 (SM70) o superior; compatible con A100, H100, RTX 4090, etc., aunque el objetivo principal son GPUs antiguas.
-- Despliegue: 1Cat-vLLM con `--kv-cache-dtype fp8_e5m2` y decodificación especulativa MTP. También puede usarse vLLM estándar si se adapta el formato NVFP4.
-- Latencia y throughput: no se proporcionan datos cuantitativos, pero la decodificación especulativa MTP debería reducir la latencia entre un 20-40% en comparación con decodificación autoregresiva estándar, según la práctica común.
+- VRAM estimada para inferencia: el repositorio ocupa 71,7 GB; en NVFP4A16 los pesos de 27B rondan los 14-16 GB teoricos, pero la presencia de torre de vision y cabeza MTP en BF16 eleva el requisito. No se dispone de cifra oficial de VRAM pico.
+- GPU recomendadas: NVIDIA Blackwell (nativo con vLLM moderno) y NVIDIA V100 (SM70) mediante 1Cat-vLLM con `prepare_nvfp4_linear` (capacidad minima 70).
+- Configuracion documentada: 2× V100 con tensor parallelism 2 (TP2).
+- Cabe en consumer GPU: no disponible; la receta esta orientada a V100 y Blackwell de datacenter.
+- Opciones de despliegue: 1Cat-vLLM 1.5.4 (documentado), vLLM moderno en Blackwell; llama.cpp, Ollama y TGI no estan documentados para este formato NVFP4.
+- Latencia y throughput: no disponibles; la model card solo indica MTP k=4 como aceleracion de decodificacion especulativa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | GPQA Diamond | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-Uncensored-Cyber-NVFP4 (este) | 27.8B | NVFP4 4-bit | no disponible | Apache 2.0 | Abliterated, multimodal, V100 |
-| Qwen3.8-27B (original) | 27.8B | bf16/fp16 | no disponible | Apache 2.0 | Modelo base, sin abliteration |
-| Huihui-Qwen3.8-27B-abliterated | 27.8B | no disponible | no disponible | no disponible | Abliteration cruda, proof-of-concept |
+| Qwen3.8-27B-Uncensored-Cyber-NVFP4 (este) | 27,78B | no disponible | 88,4% | Apache 2.0 | Hugging Face |
+| Qwen3.8-27B vanilla (referencia publicada) | ~27B | no disponible | 89,2% | no disponible | no disponible |
+| Cyber v2 NVFP4 (version previa del mismo autor) | 27,78B | no disponible | 63,1% | Apache 2.0 | Hugging Face (sustituido) |
 
-La comparativa directa con otros abliterations es limitada por falta de datos públicos de rendimiento. La ventaja principal de esta versión NVFP4 es su compatibilidad con V100, algo que no ofrecen las versiones estándar en bf16.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Al ser un modelo "uncensored", puede generar contenido ofensivo, ilegal o peligroso sin filtros. Su uso debe restringirse a entornos controlados y cumpliendo la legislación aplicable.
-- No se dispone de información sobre sesgos específicos, pero al derivar de Qwen3.8-27B, puede heredar sesgos culturales o lingüísticos del entrenamiento original.
-- Riesgo de alucinación: aunque la confabulación se reduce (0.867), no es cero. En dominios técnicos de alto riesgo, se recomienda verificación humana.
-- La longitud de contexto no está documentada en la información proporcionada; se desconoce si la cuantización afecta al manejo de contextos largos.
-- La cuantización NVFP4 está optimizada para V100 mediante 1Cat-vLLM; su uso con otros runtimes puede requerir adaptaciones no documentadas.
-- La licencia Apache 2.0 permite uso comercial, pero el carácter "uncensored" puede generar responsabilidades legales en ciertos países o sectores.
-- No hay garantía de soporte a largo plazo; es un proyecto comunitario con pocas descargas (147) y sin mantenimiento activo conocido.
+- Modelo "uncensored" / de-refused: ha sido modificado para eliminar rechazos en dominios de ciberseguridad, lo que implica riesgo de generar contenido danino si se usa sin salvaguardas. La model card indica "Use responsibly and in compliance with applicable law".
+- La abliteration puede degradar capacidades generales: la propia model card documenta que Cyber v2 redujo GPQA Diamond al 63,1% por fuga de dominio; la v3 corrige parcialmente (88,4%) pero sigue por debajo del vanilla (89,2%).
+- Biologia muestra el peor resultado relativo (68,4%), lo que sugiere menor robustez en esa disciplina.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible.
+- Sesgos conocidos: no documentados en la informacion proporcionada.
+- Limitaciones de contexto e idioma: no disponibles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el caracter de-refused traslada al usuario la responsabilidad legal y etica del despliegue.
+- El formato NVFP4A16 esta ligado a hardware Blackwell o V100 con 1Cat-vLLM; no es portable a otras pilas de inferencia sin conversion.
+- La calibracion GPTQ uso solo 1024 muestras (768 CoT + 256 WikiText), lo que puede introducir sesgo de calibracion en dominios no representados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/philbert440/Qwen3.8-27B-Uncensored-Cyber-NVFP4
-- Colección Qwen-3.8-27B Uncensored: https://huggingface.co/collections/philbert440/qwen-38-27b-uncensored
-- Modelo base (bf16): https://huggingface.co/philbert440/Qwen3.8-27B-Uncensored-Cyber
-- Receta vLLM de Qwen3.8-27B: https://recipes.vllm.ai/Qwen/Qwen3.8-27B
-- Artículo sobre abliteration de Qwen3.8-27B: https://www.mindstudio.ai/blog/qwen3-8-27b-aeon-uncensored-abliteration
+- Hugging Face: https://huggingface.co/philbert440/Qwen3.8-27B-Uncensored-Cyber-NVFP4
+- Modelo base: https://huggingface.co/philbert440/Qwen3.8-27B-Uncensored-Cyber
+- Repositorio de despliegue V100: https://github.com/philbert440/qwen-3.8-v100
+- Fork 1Cat-vLLM: https://github.com/1CatAI/1Cat-vLLM
+- Pagina del modelo: https://philtompkins.com/models/qwen3.8-27b-uncensored

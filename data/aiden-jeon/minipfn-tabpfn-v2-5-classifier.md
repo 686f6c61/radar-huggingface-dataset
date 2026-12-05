@@ -2,55 +2,53 @@
 
 ## Resumen
 
-minipfn TabPFN-2.5 classifier es una reimplementación desde cero del clasificador TabPFN-2.5, un modelo fundacional para datos tabulares presentado en el artículo "TabPFN-2.5: Advancing the State of the Art in Tabular Foundation Models" (2025). Lo desarrolla el usuario independiente aiden-jeon y no debe confundirse con el checkpoint oficial de TabPFN-2.5: no utiliza ni el código ni los pesos oficiales, sino que aplica los cambios de arquitectura descritos en el informe sobre su propia reimplementación de TabPFN v2 y entrena con el prior abierto de TabICL.
+minipfn TabPFN-2.5 classifier es una reimplementación desde cero del clasificador TabPFN-2.5, un modelo fundacional para datos tabulares basado en prior-data-fitted networks (PFN). Lo desarrolla el usuario independiente aiden-jeon y aplica a su propia reimplementación de TabPFN v2 los cuatro cambios arquitectónicos que describe el informe de TabPFN-2.5 (arXiv:2511.08667, 2025), entrenando después sobre el prior abierto de TabICL. No se trata del checkpoint oficial de TabPFN-2.5 ni usa código o pesos oficiales.
 
-El modelo resuelve clasificación tabular en contexto (in-context learning): recibe las filas de entrenamiento y las de test en una sola pasada y predice sin ajuste de parámetros por tarea. Con 14.335.306 parámetros, 24 capas y capacidad para hasta 10 clases, cualquier número de features (hasta 500 vistas en entrenamiento) y hasta 8.192 filas de entrenamiento, se posiciona como una alternativa ligera y de licencia Apache-2.0 frente a los pesos oficiales de TabPFN-2.5, que están sujetos a la TABPFN-2.5 License.
+El modelo resuelve clasificación tabular en contexto (in-context learning): recibe un conjunto de entrenamiento y filas nuevas en el mismo contexto y predice sin ajuste de parámetros. Tiene 14.335.306 parámetros, arquitectura cell_transformer con 24 capas, contexto de hasta 8.192 filas de entrenamiento y hasta 500 características, y licencia Apache 2.0. Es relevante porque ofrece una alternativa reproducible y de pesos abiertos a los modelos tabulares fundacionales propietarios, con resultados que igualan o superan al TabPFN v2 de referencia en la mayoría de los conjuntos del benchmark AMLB.
 
-Es relevante ahora porque reproduce, con recursos modestos (unas 810 horas de H100), resultados al nivel del TabPFN v2 publicado en el benchmark de 29 datasets AMLB, y supera ligeramente la referencia del artículo (0,9343 frente a 0,9323 de ROC AUC medio) gracias a una segunda etapa de entrenamiento sobre tablas largas. El repositorio ocupa 0,3 GB y los pesos están en safetensors.
+El checkpoint publicado es el resultado de la etapa de tablas largas (500k pasos de prior-fitting más 20k pasos adicionales), con un ROC AUC medio de 0,9343 en los 29 conjuntos AMLB del paper de TabPFN v2.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer cell_transformer (TabPFN v2 con los cuatro cambios de TabPFN-2.5): 24 capas, atención cruzada por features y luego por filas, post-LayerNorm sin parámetros afines |
+| Arquitectura | cell_transformer (Transformer con atención alternada entre características y entre filas) |
 | Parametros totales | 14.335.306 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible como ventana de tokens; límites operativos: hasta 10 clases, hasta 500 features y hasta 8.192 filas de entrenamiento (menos de 400.000 celdas en la etapa de tablas largas) |
+| Longitud de contexto | hasta 8.192 filas de entrenamiento y hasta 500 características (entrenado); sin límite de contexto en tokens |
 | Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan cuantizaciones) |
-| Idiomas soportados | no aplica (modelo tabular, no lingüístico); no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (librería PyTorch) |
+| Idiomas soportados | no disponible (modelo tabular, no lingüístico) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (librería pytorch) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un Transformer tipo cell_transformer que procesa cada celda de la tabla como un token, con atención alternada: primero entre features dentro de cada fila y después entre filas. Incorpora los cuatro cambios de TabPFN-2.5 respecto a v2: 24 capas en lugar de 12, tres features por token en lugar de dos, 64 filas "thinking" aprendidas situadas antes de las filas de entrenamiento a las que atiende cada fila (la colocación exacta es elección del autor, ya que el informe no la detalla), y emsize 192 con 6 cabezas y MLP de 4× emsize. El entrenamiento consta de dos etapas con batch de 64 tablas, bf16 y gradient clipping 1.0: una primera de prior-fitting de 500.000 pasos sobre tamaños de tabla del artículo de v2 (1–2.048 filas de entrenamiento más 128 de validación, 1–160 features, menos de 75.000 celdas, valores ausentes en el 30% de las tablas) con Adam a lr 2e-4 y warmup de 10.000 pasos, y una segunda de 20.000 pasos sobre tablas largas (filas log-uniformes entre 512 y 8.192, hasta 500 features, menos de 400.000 celdas) con lr 5e-5.
+La arquitectura parte del Transformer de TabPFN v2 con cuatro modificaciones de TabPFN-2.5: 24 capas (frente a 12 en v2), cada token agrupa 3 características (frente a 2), 64 filas aprendidas de "pensamiento" (thinking rows) colocadas antes de las filas de entrenamiento a las que atiende cada fila, y dimensión de embedding 192 con 6 cabezas, MLP de 4× el embedding y post-LayerNorm sin parámetros afines. Cada capa ejecuta atención primero entre características y luego entre filas. El autor indica que el informe no publica el ancho del modelo, los detalles del prior ni la receta de entrenamiento, por lo que esas decisiones son propias.
 
-El prior de datos es el grafo SCM de TabICL con las reglas de tamaño de tabla de TabPFN v2. Una innovación técnica destacable es el QK-clip: cada 50 pasos, cualquier cabeza de atención por filas cuyo límite teórico de logits (σ_max(W_qᵀW_k)·E/√d) supere τ = 3000 ve escalados a la baja sus W_q y W_k, evitando attention sinks; empezó a actuar hacia el paso 230.000. Además, el entrenamiento sufrió 13 colapsos de pérdida, cada uno resuelto por un guard que rebobinaba a un estado sano de 2.000–4.000 pasos antes y, desde el paso 300.000, reducía a la mitad el lr base hasta el suelo de 2,5e-5. En inferencia usa un ensamble de 4 miembros con barajado de features y clases, columna identificadora de fila aleatoria, alternancia entre features por cuantiles más componentes SVD y escalado robusto con soft clipping estilo RealMLP, one-hot para categóricas de hasta 20 categorías y temperatura softmax de 0,9.
+El entrenamiento tiene dos etapas con lote de 64 tablas, bf16 y gradient clipping 1.0. La primera, de 500k pasos, usa el prior SCM de grafos de TabICL con las reglas de tamaño de tabla de TabPFN v2: 1–2.048 filas de entrenamiento más 128 de validación, 1–160 características, menos de 75.000 celdas y valores ausentes en el 30% de las tablas, con Adam a lr 2e-4 y QK-clip τ=3000 desde el paso 100k. La segunda etapa, de 20k pasos, parte de esos pesos y escala a tablas largas: filas log-uniformes entre 512 y 8.192, hasta 500 características y menos de 400.000 celdas. El cómputo total fue de aproximadamente 810 horas de H100. La inferencia usa un ensemble de 4 miembros con barajado de características y clases, columna identificadora aleatoria, alternancia entre cuantiles más componentes SVD y escalado robusto con soft clipping, one-hot para categóricas de hasta 20 categorías y temperatura softmax de 0,9.
 
 ## Capacidades
 
-- Clasificación tabular en contexto (in-context learning) sin ajuste de parámetros por tarea: las filas de entrenamiento y de test se pasan juntas al modelo.
-- Hasta 10 clases, cualquier número de features (hasta 500 en entrenamiento) y hasta 8.192 filas de entrenamiento.
-- Manejo de valores ausentes, presente en el 30% de las tablas del prior de entrenamiento.
-- Soporte de variables categóricas mediante one-hot encoding para columnas de hasta 20 categorías.
-- Capacidad de trabajar con tablas de hasta 400.000 celdas en la etapa de tablas largas.
-- Ensamble interno configurable de 4 miembros con dos estrategias de preprocesado (cuantiles + SVD y escalado robusto con soft clipping).
-- No soporta tool calling, function calling, agentes, generación de texto, visión ni audio: es un modelo exclusivamente tabular.
-- Capacidades multilingües: no aplica.
+- Clasificación tabular en contexto sin ajuste de parámetros (hasta 10 clases).
+- Manejo de cualquier número de características y filas dentro de los límites de entrenamiento (hasta 500 características y 8.192 filas).
+- Soporte de valores ausentes (entrenado con un 30% de tablas con datos faltantes).
+- Codificación automática de variables categóricas de hasta 20 categorías mediante one-hot.
+- Ensemble interno de 4 miembros con preprocesado diferenciado por miembro.
+- No soporta tool calling, agentes, generación de texto, visión ni audio: es un modelo exclusivamente tabular.
 
 ## Casos de uso
 
-- Scoring de riesgo crediticio: el modelo puede clasificar solicitudes a partir de tablas de features financieras de hasta 8.192 filas de entrenamiento sin reentrenar, útil para prototipado rápido de modelos de concesión donde los datos etiquetados son escasos.
-- Predicción de abandono de clientes (churn): con tablas de cientos de features y valores ausentes frecuentes, el modelo clasifica clientes en contexto y permite comparar escenarios sin ajuste de hiperparámetros.
-- Detección de fraude en transacciones: su capacidad para tablas largas (hasta 400.000 celdas) y 10 clases lo hace adecuado para clasificar transacciones con múltiples categorías de riesgo en pipelines por lotes.
-- Triaje clínico sobre datos tabulares: clasificación de pacientes a partir de variables demográficas y analíticas con valores faltantes, aprovechando el entrenamiento con datos ausentes.
-- Clasificación de calidad industrial o mantenimiento predictivo: con sensores tabulados y hasta 500 features, el modelo puede etiquetar estados de maquinaria en contexto sobre lotes de datos históricos.
-- Baseline rápido en competiciones y experimentación: al no requerir entrenamiento por tarea y caber en 0,3 GB, sirve como referencia inmediata frente a gradient boosting en conjuntos de datos pequeños y medianos.
-- Enriquecimiento de pipelines de datos: integración como paso de clasificación en procesos ETL donde se necesita etiquetar tablas heterogéneas con pocas filas de referencia.
+- Scoring de riesgo crediticio: el modelo puede clasificar solicitudes con cientos de variables y miles de filas en una sola pasada de inferencia, sin reentrenamiento, lo que permite recalibrar el modelo con cada lote de datos nuevos.
+- Detección de fraude en transacciones: con hasta 8.192 filas de historial reciente como contexto, clasifica transacciones nuevas en tiempo casi real y se adapta a cambios de distribución sin reentrenar.
+- Predicción de abandono de clientes (churn): clasificación binaria sobre tablas de clientes con variables categóricas y numéricas mixtas y valores ausentes, aprovechando el manejo nativo de datos faltantes.
+- Triaje clínico o diagnóstico asistido: clasificación multiclase (hasta 10 clases) sobre tablas de variables clínicas, útil en entornos donde no hay suficientes datos para entrenar un modelo supervisado propio.
+- Clasificación de calidad industrial: detección de piezas defectuosas a partir de lecturas de sensores tabulares, con despliegue rápido en línea de producción gracias a que no requiere fase de entrenamiento.
+- Segmentación de clientes y clasificación de leads: clasificación de prospectos en categorías con tablas de tamaño moderado, integrable en pipelines de datos existentes mediante PyTorch.
+- Prototipado rápido en investigación: referencia para estudiar el comportamiento de PFN tabulares y reproducir experimentos con pesos abiertos bajo licencia Apache 2.0.
 
 ## Benchmarks y rendimiento
 
-Resultados del autor en los 29 datasets de clasificación AMLB del artículo de TabPFN v2 (media de ROC AUC sobre los 10 folds de OpenML):
+Resultados en los 29 conjuntos de clasificación AMLB del paper de TabPFN v2 (ROC AUC medio sobre 10 folds de OpenML):
 
 | Checkpoint | ROC AUC medio | minipfn v2, mismo paso |
 |---|---|---|
@@ -60,46 +58,43 @@ Resultados del autor en los 29 datasets de clasificación AMLB del artículo de 
 | 400k pasos | 0,9322 | 0,9197 |
 | 500k pasos | 0,9325 | 0,9238 |
 | 500k + tablas largas 10k | 0,9336 | no disponible |
-| **500k + tablas largas 20k (este modelo)** | **0,9343** | no disponible |
-| TabPFN v2 (artículo) | 0,9323 | no disponible |
+| 500k + tablas largas 20k (este modelo) | 0,9343 | no disponible |
+| TabPFN v2 paper | 0,9323 | no disponible |
 
-El modelo iguala o supera la referencia del artículo en 18 de 29 datasets; las mayores brechas restantes son philippine (5.832 filas × 308 features, −0,015) y credit-g (−0,005), y ningún otro dataset queda más de 0,0025 por debajo. Pérdida de validación final: 0,705 en tablas de tamaño del artículo (64 tablas fijas) y 0,499 en tablas largas (32 tablas), valores no comparables entre sí por usar conjuntos distintos.
+El modelo iguala o supera al paper en 18 de los 29 conjuntos. Las mayores diferencias negativas son en philippine (5.832 filas × 308 características, −0,015) y credit-g (−0,005); ningún otro conjunto queda más de 0,0025 por debajo. No se han publicado resultados de benchmarks frente a TabPFN-2.5 oficial en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja por el tamaño del modelo (14,3 M de parámetros, unos 57 MB en fp32 y unos 29 MB en bf16); el consumo real lo domina el tamaño de la tabla de entrada y el ensamble de 4 miembros, no los pesos. No se publican cifras exactas de VRAM.
-- GPU recomendadas: cualquier GPU con soporte bf16; el autor entrenó con H100 (8 a 32 GPU según la fase), pero la inferencia cabe holgadamente en GPUs de consumo.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier RTX con suficiente memoria para la tabla de entrada; no se especifican modelos concretos ni mínimos.
-- Opciones de despliegue: PyTorch con el código del repositorio Aiden-Jeon/minipfn (modelo `src/minipfn/models/cell_transformer.py`, receta `src/minipfn/recipes/tabpfn_v2.py`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo tabular.
-- Latencia y throughput: no disponibles; el entrenamiento completo requirió unas 46 horas de reloj y aproximadamente 810 horas de H100.
+- VRAM estimada para inferencia: muy reducida por el tamaño del modelo (14,3 millones de parámetros, unos 57 MB en fp32 y unos 29 MB en bf16); el consumo dominante es el de las activaciones al procesar tablas largas (hasta 8.192 filas × 500 características).
+- GPU recomendadas: cualquier GPU con suficiente memoria para las activaciones; H100 o A100 para tablas grandes y lotes múltiples, RTX 4090 para uso general.
+- Cabe en GPU de consumo: sí, en cualquier GPU moderna con al menos unos pocos GB de VRAM para tablas de tamaño moderado.
+- Opciones de despliegue: PyTorch nativo (librería pytorch); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a un modelo tabular.
+- Latencia y throughput: no disponibles. El entrenamiento requirió unas 810 horas de H100, pero no se publican cifras de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / límites | ROC AUC AMLB (29 datasets) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto (filas / características) | ROC AUC AMLB | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| minipfn TabPFN-2.5 classifier (este) | 14,3 M | 10 clases, 500 features, 8.192 filas | 0,9343 | Apache-2.0 | Hugging Face (aiden-jeon) |
-| minipfn TabPFN v2 classifier | no disponible en la información | límites de v2 (1–2.048 filas, 1–160 features en entrenamiento) | 0,9238 (500k pasos) | Apache-2.0 (según repositorio del autor) | Hugging Face (aiden-jeon) |
-| TabPFN v2 (oficial) | no disponible en la información | límites de v2 | 0,9323 (artículo) | no disponible en la información | PriorLabs/TabPFN |
-| TabPFN-2.5 (oficial) | no disponible en la información | no disponible en la información | no disponible (el informe no publica tabla por dataset de esta suite) | TABPFN-2.5 License | PriorLabs/TabPFN |
+| minipfn TabPFN-2.5 classifier | 14,3 M | 8.192 / 500 | 0,9343 | Apache 2.0 | Pesos abiertos en Hugging Face |
+| TabPFN v2 (paper) | no disponible | 10.000 / 500 | 0,9323 | no disponible | Pesos oficiales con licencia propia |
+| TabPFN-2.5 (oficial) | no disponible | no disponible | no disponible | TABPFN-2.5 License | Pesos oficiales en PriorLabs/TabPFN |
+| minipfn TabPFN v2 classifier | no disponible | no disponible | 0,9238 (a 500k pasos) | Apache 2.0 | Pesos abiertos en Hugging Face |
 
 ## Limitaciones y advertencias
 
-- No es el checkpoint oficial de TabPFN-2.5: es una reimplementación independiente sin código ni pesos oficiales; los resultados pueden diferir del modelo oficial.
-- El informe de TabPFN-2.5 no publica el ancho del modelo, los detalles del prior ni la receta de entrenamiento; varios aspectos (colocación de las filas thinking, escalado robusto, tamaños de la etapa de tablas largas) son elecciones propias del autor.
-- El entrenamiento sufrió 13 colapsos de pérdida resueltos con rebobinados y reducción del lr; aunque el checkpoint final es estable, refleja un proceso de entrenamiento delicado.
-- Límites operativos: 10 clases como máximo, 500 features y 8.192 filas de entrenamiento; tablas mayores quedan fuera del régimen entrenado.
-- Riesgo de sobreajuste al prior de TabICL y a las distribuciones sintéticas de entrenamiento; el rendimiento en dominios muy alejados del prior no está caracterizado.
-- Sesgos conocidos: no documentados; al ser un modelo tabular, puede heredar sesgos presentes en los datos de la tarea concreta.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero sí puede producir clasificaciones sobreconfiadas en tablas fuera de distribución.
-- Licencia Apache-2.0: permite uso comercial, pero al derivar conceptualmente de TabPFN conviene revisar las condiciones de la TABPFN-2.5 License si se compara o combina con pesos oficiales.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria independiente de los resultados.
+- No es el checkpoint oficial de TabPFN-2.5: reproduce sus cambios arquitectónicos sobre una implementación propia, con decisiones (ancho, prior, receta) no publicadas por el informe original.
+- Límite de 10 clases; no se documenta soporte para regresión.
+- Entrenado con hasta 500 características y 8.192 filas; tablas mayores quedan fuera del régimen de entrenamiento.
+- El autor documenta 13 colapsos de pérdida durante el entrenamiento, gestionados con retrocesos automáticos; el checkpoint publicado es el estado tras la etapa de tablas largas.
+- Riesgo de degradación en dominios alejados del prior sintético de entrenamiento (SCM de TabICL), especialmente con tablas de muchas filas y características (véase la brecha en philippine).
+- Licencia Apache 2.0 permite uso comercial, pero el modelo no incluye garantías de rendimiento ni de calibración en producción.
+- No apto para tareas de texto, visión o audio; su uso se restringe a datos tabulares.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aiden-jeon/minipfn-tabpfn-v2-5-classifier
-- Modelo v2 del mismo autor: https://huggingface.co/aiden-jeon/minipfn-tabpfn-v2-classifier
-- Modelo regresor del mismo autor: https://huggingface.co/aiden-jeon/minipfn-tabpfn-v2-regressor
-- Código: https://github.com/Aiden-Jeon/minipfn
-- Artículo TabPFN-2.5: https://arxiv.org/abs/2511.08667
-- Repositorio oficial de TabPFN: https://github.com/PriorLabs/TabPFN
+- Repositorio de código: https://github.com/Aiden-Jeon/minipfn
+- Paper TabPFN-2.5: https://arxiv.org/abs/2511.08667
+- Repositorio oficial TabPFN: https://github.com/PriorLabs/TabPFN
 - Prior TabICL: https://github.com/soda-inria/tabicl
+- Modelo minipfn TabPFN v2: https://huggingface.co/aiden-jeon/minipfn-tabpfn-v2-classifier

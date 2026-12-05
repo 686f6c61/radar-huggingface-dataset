@@ -2,98 +2,106 @@
 
 ## Resumen
 
-`mistral-7b-text-to-sql-topo-Q8_0-GGUF` es una cuantizacion GGUF de 8 bits (`Q8_0`) del modelo `mistralai/Mistral-7B-Instruct-v0.1`, afinado en su totalidad (full fine-tuning) por el usuario `frankmorales2020` para la tarea de traduccion de lenguaje natural a SQL (text-to-SQL) en ingles. El modelo parte de la arquitectura transformer decoder-only de Mistral 7B, con 7.241.732.096 parametros, y se distribuye como un unico fichero GGUF de aproximadamente 7,7 GB pensado para ejecutarse con `llama.cpp` y `llama-cpp-python`.
+`mistral-7b-text-to-sql-topo-Q8_0-GGUF` es un ajuste fino completo de `mistralai/Mistral-7B-Instruct-v0.1` especializado en traduccion de lenguaje natural a SQL (text-to-SQL) para ingles. Lo desarrolla el usuario independiente frankmorales2020 y se distribuye unicamente como cuantizacion GGUF de 8 bits (`Q8_0`) para su uso con `llama.cpp` y `llama-cpp-python`. El problema que aborda es acotado pero muy concreto: dado un esquema SQL y una pregunta en ingles, generar la consulta SQL correspondiente con alta fidelidad y reproducibilidad determinista.
 
-La relevancia de esta publicacion no reside en el modelo base, ampliamente conocido, sino en el procedimiento de entrenamiento declarado por el autor: un optimizador propio denominado `TopoAdamW` con redondeo estocastico, compensacion de Kahan y deriva de anclas (`anchor drift`) nula (`0.000000e+00`) sobre las filas de embedding de ancla, con una perdida de validacion de aproximadamente `0.0289` tras 3 epocas sobre el dataset `b-mc2/sql-create-context`. Ademas, el autor enfatiza la reproducibilidad determinista con `temperature=0.0`.
+El modelo parte de la arquitectura Mistral-7B (transformer decoder-only denso, 7.241.732.096 parametros) y se ha afinado sobre el dataset `b-mc2/sql-create-context` durante 3 epocas con un optimizador propietario denominado `TopoAdamW`, que incorpora redondeo estocastico, compensacion de Kahan y un mecanismo de "zero anchor drift". Segun la model card, la perdida de validacion converge a aproximadamente 0,0289 y la deriva sobre las filas ancla de embeddings es exactamente 0.
 
-El modelo esta especializado exclusivamente en generar consultas SQL a partir de un esquema y una pregunta en ingles, con un contexto de inferencia declarado de 1024 tokens en los scripts de evaluacion. La licencia es Apache 2.0, heredada del modelo base, y el idioma soportado declarado es unicamente el ingles.
+Su relevancia es practica: ofrece un pipeline text-to-SQL listo para produccion en entornos con GPU de consumo, con un formato de prompt fijo, plantilla `[INST] ... [/INST]` de un solo turno y un rendimiento medido de 79 % de exact match y 83 % de normalized match en una porcion de validacion de 100 ejemplos. No es un modelo generalista: es una herramienta de un solo proposito, en ingles y con contexto de 1024 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Mistral 7B, atencion con sliding window y grouped-query attention, segun el modelo base) |
+| Arquitectura | Transformer decoder-only denso (Mistral-7B-Instruct-v0.1) |
 | Parametros totales | 7.241.732.096 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1024 tokens en la configuracion de evaluacion declarada (`n_ctx=1024`); el modelo base soporta ventanas mayores, pero no se especifica el contexto de entrenamiento del afinado |
-| Tipos de cuantizacion | Q8_0 (8 bits) |
-| Idiomas soportados | Ingles (`en`) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 1024 tokens (valor usado en entrenamiento y evaluacion; el modelo base soporta mas, pero no se valida en esta ficha) |
+| Tipos de cuantizacion | Q8_0 (8 bits) unicamente |
+| Idiomas soportados | Ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`mistral-7b-text-to-sql-topo-Q8_0.gguf`, ~7,70 GB decimal / ~7,17 GiB) |
+| Formato de pesos | GGUF (`mistral-7b-text-to-sql-topo-Q8_0.gguf`) |
+| Tamano del repo | 7,7 GB (~7,17 GiB) |
+| Dataset de ajuste | `b-mc2/sql-create-context` |
+| Optimizador | TopoAdamW (redondeo estocastico, compensacion de Kahan) |
+| Epocas de entrenamiento | 3 |
+| Perdida de validacion | ~0,0289 |
+| Deriva de anclas (anchor drift) | 0.000000e+00 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning completo de `mistralai/Mistral-7B-Instruct-v0.1`, un transformer decoder-only de 7.241.732.096 parametros. El autor no detalla modificaciones estructurales sobre la arquitectura base; el cambio principal es el ajuste de todos los pesos sobre el dataset `b-mc2/sql-create-context`, que empareja esquemas DDL (`CREATE TABLE ...`), preguntas en ingles y la consulta SQL resultante. El entrenamiento se realizo durante 3 epocas con el optimizador `TopoAdamW`, que el autor describe con redondeo estocastico, compensacion de Kahan y cero deriva en las filas de ancla de los embeddings, alcanzando una perdida de validacion de aproximadamente `0.0289`.
+La arquitectura es la de Mistral-7B-Instruct-v0.1 sin modificaciones estructurales: un transformer decoder-only denso con atencion de ventana deslizante y los componentes habituales de la familia Mistral. El autor no documenta cambios en la atencion ni en el tokenizador; el trabajo se concentra en el ajuste fino supervisado sobre tareas text-to-SQL.
 
-No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset mas alla de su identificador, ni si se aplicaron tecnicas de RLHF o DPO adicionales. La innovacion tecnica declarada es el propio optimizador `TopoAdamW` y la garantia de reproducibilidad determinista: con `temperature=0.0` y la plantilla de prompt `[INST] ... [/INST]` de un solo turno, el autor afirma que las salidas son identicas entre ejecuciones locales y en el Hub. La cuantizacion Q8_0 se presenta como de alta fidelidad, preservando los pesos afinados para su ejecucion en `llama.cpp`.
+El entrenamiento consistio en un fine-tuning completo (no LoRA) sobre `b-mc2/sql-create-context` durante 3 epocas, usando el optimizador `TopoAdamW`, que segun la model card combina redondeo estocastico, compensacion de Kahan para reducir error numerico acumulado y una restriccion de "zero anchor drift" que mantiene fijas determinadas filas ancla de la matriz de embeddings. El autor reporta una deriva de 0.000000e+00 sobre esas anclas y una perdida de validacion de ~0,0289. No se documentan fases de RLHF, DPO ni preferencias humanas; es un ajuste supervisado puro sobre pares (esquema + pregunta, SQL). El formato de prompt es un unico turno `[INST] ... [/INST]` con el esquema y la pregunta concatenados; el autor advierte de no anteponer manualmente `<s>` porque `llama-cpp-python` inserta el token BOS automaticamente.
 
 ## Capacidades
 
-- Generacion de consultas SQL a partir de un esquema DDL y una pregunta en lenguaje natural en ingles.
-- Razonamiento sobre esquemas relacionales: el prompt incluye las sentencias `CREATE TABLE` y el modelo debe inferir tablas, columnas y tipos.
-- Traduccion de preguntas analiticas (agregaciones, filtros, joins implicitos) a SQL, segun los ejemplos de la model card.
-- Generacion determinista con `temperature=0.0`, orientada a reproducibilidad en pipelines.
-- Ejecucion en CPU y GPU mediante `llama.cpp` / `llama-cpp-python`.
-- No se declara soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento explicito.
-- Capacidad multilingue limitada al ingles segun la metadata del modelo.
+- Traduccion de lenguaje natural a SQL (text-to-SQL) en ingles, dado un esquema DDL y una pregunta.
+- Generacion de consultas SQL a partir de esquemas con tablas, columnas y tipos declarados en `CREATE TABLE`.
+- Inferencia determinista: con `temperature=0.0` y la plantilla `[INST] ... [/INST]`, el autor afirma que los resultados son identicos entre ejecuciones locales y en Hugging Face Hub.
+- Generacion de texto autoregresiva estandar heredada del modelo base (no es su proposito principal).
+- No soporta tool calling ni function calling de forma documentada.
+- No soporta agentes ni razonamiento multi-paso de forma documentada.
+- No soporta vision, audio ni modo "thinking".
+- Capacidad multilingue limitada al ingles; el dataset y el prompt estan en ingles.
+- No se documenta soporte de decodificacion especulativa ni de atencion lineal.
 
 ## Casos de uso
 
-- Generacion de SQL en herramientas de BI: el modelo recibe el DDL del esquema y la pregunta del analista y devuelve la consulta, con contexto de 1024 tokens suficiente para esquemas de tamano moderado.
-- Asistentes de consulta para bases de datos internas: integrado en un servicio que inyecta el esquema de la tabla relevante y la pregunta del usuario, devolviendo SQL listo para revision humana.
-- Generacion de consultas en pipelines de datos: al ser determinista con `temperature=0.0`, encaja en flujos de CI/CD donde se necesita que la misma entrada produzca siempre la misma salida.
-- Prototipado de interfaces text-to-SQL: el formato GGUF y la compatibilidad con `llama-cpp-python` permiten desplegar el modelo en portatiles o servidores sin GPU dedicada para validar la viabilidad de una feature.
-- Evaluacion comparativa de tecnicas de cuantizacion: sirve como referencia Q8_0 frente a otras cuantizaciones del mismo fine-tuning para medir la perdida de exactitud.
-- Educacion y formacion en SQL: el modelo puede generar consultas de ejemplo a partir de esquemas didacticos, aunque requiere supervision por el riesgo de alucinacion en columnas o funciones.
-- Generacion de SQL en entornos con recursos limitados: al ocupar ~7,7 GB, puede ejecutarse en CPU con `n_gpu_layers=0` o parcialmente en GPU consumer.
+- Generacion automatica de consultas SQL en asistentes de analitica: el usuario describe en ingles lo que quiere consultar y el modelo produce la sentencia SQL contra el esquema proporcionado, con 79 % de exact match en la validacion del autor.
+- Integracion en pipelines de CI/CD para validar esquemas: dado un DDL versionado, el modelo genera consultas de prueba que se ejecutan contra una base de datos de staging para detectar roturas de compatibilidad.
+- Herramientas internas de BI (business intelligence): un chat interno que traduce preguntas de negocio a SQL sobre un catalogo de tablas conocido, reduciendo la dependencia del equipo de datos para consultas repetitivas.
+- Generacion de consultas para migraciones de datos: a partir del esquema origen y destino, el modelo ayuda a redactar las consultas de transformacion y validacion.
+- Educacion y formacion en SQL: el modelo sirve como generador de ejemplos de consultas a partir de enunciados en ingles, util en plataformas de ensenanza.
+- Prototipado rapido de APIs de consulta: al ser un GGUF Q8_0 de ~7,7 GB, se puede desplegar en una GPU de consumo o incluso en CPU con `llama.cpp` para demos y pruebas de concepto sin infraestructura dedicada.
+- Automatizacion de informes ad-hoc: dado un esquema de data warehouse y una pregunta en lenguaje natural, generar la consulta que alimenta un informe periodico.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre una rebanada de validacion de 100 ejemplos (`range(12500, 13000)` tras `.shuffle(seed=123)` sobre `b-mc2/sql-create-context`), con `llama-cpp-python`, `temperature=0.0`, `n_ctx=1024` y `stop=["</s>"]`:
+Evaluacion del autor sobre los primeros 100 ejemplos de la porcion de validacion `eval_raw` (indices 12500-13000 tras `.shuffle(seed=123)`), con `llama-cpp-python`, `temperature=0.0`, `n_ctx=1024` y `stop=["</s>"]`:
 
 | Metrica | Resultado |
 |---|---|
-| Exact Match | 79/100 (79,0 %) |
-| Normalized Match | 83/100 (83,0 %) |
-| Similitud semantica media | 0,9844 (minimo: 0,7104) |
+| Exact match | 79/100 (79,0 %) |
+| Normalized match | 83/100 (83,0 %) |
+| Similitud semantica media | 0,9844 (minimo 0,7104) |
 | Throughput | ~141,9 tok/s (3.010 tokens en 21,22 s) |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, Spider, BIRD) ni comparaciones con otros modelos text-to-SQL.
+No se han publicado resultados de benchmarks en la informacion disponible para comparaciones con otros modelos en MMLU, HumanEval, GSM8K ni similares. Los datos anteriores son los unicos reportados y corresponden a la tarea especifica de text-to-SQL.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 7,7 GB solo para los pesos en Q8_0; con overhead de contexto y KV cache, se recomienda reservar 9-10 GB para `n_ctx=1024`.
-- GPU recomendadas: cualquier GPU con 10 GB o mas de VRAM (RTX 3080 10 GB, RTX 4080, RTX 4090, A10, L4, A100, H100). Con `n_gpu_layers=-1` el modelo se descarga integramente en GPU.
-- Cabe en GPU consumer: si, en modelos con 10 GB o mas de VRAM en Q8_0; en GPUs de 8 GB seria necesario reducir capas descargadas o usar una cuantizacion menor (no publicada en este repo).
-- Opciones de despliegue: `llama.cpp`, `llama-cpp-python` (documentado por el autor); tecnicamente compatible con otros runners GGUF como Ollama o `llama-server`, aunque no se documentan en la model card.
-- Latencia y throughput: ~141,9 tok/s declarados en la evaluacion del autor; la latencia por consulta depende del numero de tokens generados (las consultas SQL suelen ser cortas, por lo que el tiempo por peticion es bajo). No se especifica el hardware usado en esa medicion.
+- VRAM estimada para inferencia: aproximadamente 7,7 GB solo para los pesos en Q8_0; con overhead de contexto y cache KV, contar con 9-10 GB para `n_ctx=1024`.
+- GPU recomendadas: cualquier GPU con al menos 10-12 GB de VRAM, como RTX 3080 (10 GB), RTX 4080 (16 GB), RTX 4090 (24 GB), A10 (24 GB), L4 (24 GB), A100 (40/80 GB) o H100.
+- Cabe en GPU de consumo: si, en RTX 3080/3090/4070 Ti/4080/4090 con `n_gpu_layers=-1`; en GPUs de 8 GB puede requerir descarga parcial de capas a CPU.
+- Despliegue: `llama.cpp`, `llama-cpp-python`, y por extension cualquier runtime compatible con GGUF (Ollama, LM Studio, servidores basados en llama.cpp). No se documenta soporte para vLLM ni TGI en formato GGUF.
+- Latencia y throughput: el autor reporta ~141,9 tok/s en su entorno de evaluacion (hardware no especificado). La latencia por consulta depende del hardware y de la longitud del esquema.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
 |---|---|---|---|---|---|
-| `frankmorales2020/mistral-7b-text-to-sql-topo-Q8_0-GGUF` | 7,24 B | 1024 tokens en evaluacion | Text-to-SQL, GGUF Q8_0 | Apache 2.0 | Hugging Face |
-| `mistralai/Mistral-7B-Instruct-v0.1` (base) | 7,24 B | ventana del modelo base | Instrucciones generales | Apache 2.0 | Hugging Face |
-| Otros fine-tunings text-to-SQL sobre Mistral 7B | no disponible | no disponible | Text-to-SQL | variable | no disponible |
+| mistral-7b-text-to-sql-topo-Q8_0-GGUF | 7,24 B | 1024 (validado) | Text-to-SQL afinado, GGUF Q8_0 | Apache 2.0 | GGUF |
+| mistralai/Mistral-7B-Instruct-v0.1 (base) | 7,24 B | 8k (nominal) | Instrucciones generales | Apache 2.0 | safetensors |
+| Defog SQLCoder (variantes) | 7-15 B | variable | Text-to-SQL especializado | variable | safetensors/GGUF |
 
-No se dispone de datos de benchmarks comparativos con alternativas en la informacion proporcionada; la comparacion con el modelo base es estructural (mismos parametros, distinto afinado), no de rendimiento.
+No se dispone de datos de benchmark comparativos en la informacion proporcionada para establecer una comparacion cuantitativa con SQLCoder u otros modelos text-to-SQL. La comparacion con el modelo base es estructural: este ajuste anade especializacion en text-to-SQL y distribucion en GGUF Q8_0, a costa de restringir el uso al ingles y a la tarea de generacion de SQL.
 
 ## Limitaciones y advertencias
 
-- Especializacion estrecha: el modelo esta afinado solo para text-to-SQL en ingles; su uso como modelo de instrucciones generales degradara respecto al base.
-- Riesgo de alucinacion: puede inventar columnas, tablas o funciones SQL no presentes en el esquema; se recomienda validacion sintactica y contra el esquema antes de ejecutar.
-- Idioma: solo se declara soporte de ingles; las preguntas en castellano no estan cubiertas por el entrenamiento.
-- Contexto limitado en la configuracion documentada (1024 tokens): esquemas DDL grandes pueden truncarse y producir consultas incorrectas.
-- Evaluacion limitada: los benchmarks declarados se basan en 100 ejemplos de una unica rebanada de validacion, sin resultados en conjuntos estandar como Spider o BIRD; la cifra de 79 % de Exact Match no es directamente comparable con la literatura.
-- Reproducibilidad condicionada: el determinismo declarado asume `temperature=0.0`, la plantilla `[INST] ... [/INST]` exacta y el mismo runtime; otros parametros de muestreo o plantillas pueden alterar las salidas.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario debe verificar el cumplimiento de las condiciones del modelo base y de los datos de entrenamiento (`b-mc2/sql-create-context`).
-- Popularidad nula en el momento de la ficha (0 descargas, 0 likes): no hay validacion independiente de la comunidad sobre las afirmaciones del autor.
-- No se documentan sesgos especificos ni evaluaciones de seguridad.
+- Modelo de proposito unico: no es adecuado para generacion de texto general, razonamiento abierto ni tareas fuera de text-to-SQL.
+- Solo ingles: el dataset y el prompt estan en ingles; el rendimiento en otros idiomas no esta validado.
+- Contexto limitado a 1024 tokens en la configuracion validada; esquemas grandes o preguntas largas pueden truncarse.
+- Riesgo de alucinacion: puede generar SQL sintacticamente valido pero semanticamente incorrecto, especialmente con esquemas complejos o preguntas ambiguas; el 79 % de exact match implica un 21 % de fallo en la porcion evaluada.
+- Requiere el formato de prompt exacto `[INST] ... [/INST]` de un solo turno; desviarse de el degrada la calidad.
+- No se documenta soporte de tool calling, agentes ni multi-turno conversacional.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; el modelo se distribuye "tal cual".
+- El optimizador `TopoAdamW` y la metodologia de "zero anchor drift" son propietarios y no estan revisados por pares en la informacion disponible.
+- Solo se distribuye la cuantizacion Q8_0; no hay versiones Q4, Q5 ni safetensors en este repositorio.
+- El repositorio tiene 202 descargas y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/frankmorales2020/mistral-7b-text-to-sql-topo-Q8_0-GGUF
 - Modelo base: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.1
-- Dataset de entrenamiento: https://huggingface.co/datasets/b-mc2/sql-create-context
-- `llama.cpp`: https://github.com/ggerganov/llama.cpp
-- `llama-cpp-python`: https://github.com/abetlen/llama-cpp-python
+- Dataset de ajuste: https://huggingface.co/datasets/b-mc2/sql-create-context
+- Codigo de entrenamiento (notebook): https://github.com/frank-morales2020/AST/blob/main/TOPO_CBP_FineTuning_LLM_Mistral_7B_Instruct_v0_1_for_TEXT_to_SQL.ipynb

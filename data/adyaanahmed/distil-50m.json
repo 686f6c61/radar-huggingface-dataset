@@ -51,11 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "What Is Model Distillation? Making AI Models Smaller & Faster (2026)",
-      "url": "https://www.taskade.com/wiki/ai/model-distillation",
-      "snippet": "Model distillation transfers knowledge from large AI models to smaller, faster ones. Learn how teacher-student training works, key techniques, and why distillation powers production AI."
-    }
-  ]
+  "sources": []
 }

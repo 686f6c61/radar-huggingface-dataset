@@ -2,97 +2,97 @@
 
 ## Resumen
 
-LTM-Lab/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored-v15 es un modelo multimodal de tipo image-text-to-text derivado del modelo de DavidAU Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored. No se trata de un reentrenamiento: los pesos son identicos byte a byte al modelo base (27.781.427.952 parametros en safetensors) y lo que anade esta version es una capa de memoria episodica persistente implementada en codigo (`configuration_qwen_dense_v15.py` y `modeling_qwen_dense_v15.py`) bajo la arquitectura declarada `Qwen3_5V15ForConditionalGeneration`.
+Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored-v15 es un derivado del modelo DavidAU/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored, publicado por LTM-Lab. No se trata de un reentrenamiento ni de una fusión nueva: los pesos son idénticos byte a byte al modelo base. Lo que añade esta versión es una arquitectura de memoria episódica persistente implementada en código (`Qwen3_5V15ForConditionalGeneration`), junto con un `auto_map` y opciones de memoria en el `config.json`, más dos ficheros Python que contienen la lógica de almacenamiento y recuperación.
 
-La innovacion principal es un mecanismo de memoria que almacena en disco los pares clave-valor calculados por las capas de atencion durante la lectura de cada prompt, troceados en eventos de hasta 128 tokens y acompanados de un "engram" de bajo rango del estado recurrente. En peticiones posteriores, el modelo relee el prompt para determinar que eventos recuperar, fusiona sus claves y valores en la atencion y vuelve a procesar la entrada, de modo que informacion dicha en una conversacion puede responderse en otra sesion completamente distinta sin anadir texto al prompt.
+El modelo hereda la base Qwen3.8 de 27 000 millones de parámetros (27 781 427 952 según safetensors) con pipeline image-text-to-text, es decir, soporte multimodal de entrada imagen y texto. La propuesta de valor de la v15 es que, servido mediante una imagen Docker modificada de SGLang, el modelo mantiene una memoria en disco que persiste entre peticiones y sobrevive a reinicios del servidor: lo dicho en una conversación puede recuperarse en otra posterior sin que nada se añada al prompt en forma de texto.
 
-El modelo se sirve exclusivamente mediante una imagen Docker de SGLang modificada (`lovewin10/sglang-v15`), lo que lo aleja de los flujos habituales de transformers o llama.cpp. Incluye un modo "sueno" que, tras 10 minutos de inactividad, usa el propio modelo para reordenar, fusionar, corregir y crear puentes entre memorias. La licencia declarada es Apache 2.0 y cubre 15 idiomas.
+La relevancia de esta ficha es doble: por un lado, documenta una técnica poco habitual de memoria episódica basada en claves y valores de atención con engramas de bajo rango; por otro, advierte de que se trata de un artefacto experimental de un autor individual, con 197 descargas y 0 likes en el momento de la consulta, sin benchmarks publicados y con un ecosistema de despliegue muy restringido (una imagen Docker concreta). No es un modelo para producción sin una evaluación propia exhaustiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con extension de memoria episodica; clase `Qwen3_5V15ForConditionalGeneration` |
-| Parametros totales | 27.781.427.952 |
-| Parametros activos | no disponible (no se declara MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (variante oficial `-v15-FP8`, 28,5 GB de pesos frente a 51 GB) |
+| Arquitectura | Transformer denso (base Qwen3.8) con extensión de memoria episódica `Qwen3_5V15ForConditionalGeneration` |
+| Parametros totales | 27 781 427 952 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | FP8 disponible en repositorio separado (`...-v15-FP8`, 28,5 GB); pesos originales en safetensors sin cuantizar |
 | Idiomas soportados | ar, zh, en, fr, de, hi, id, it, ja, ko, pl, pt, ru, es, th, vi |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (repo de 55,6 GB); incluye `model-mtp-restored.safetensors` con la cabeza MTP para decodificacion especulativa |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (transformers); incluye `model-mtp-restored.safetensors` para el cabezal MTP de decodificación especulativa |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer multimodal heredado del linaje Qwen (etiquetas `qwen3_8` y `qwen3_6`) con pipeline image-text-to-text. La conversion a V15 no entrena, fusiona ni cuantiza nada: los pesos son identicos al modelo base. Lo que se anade es el nombre de arquitectura, un `auto_map` y las opciones de memoria (`qwen_dense_v15_memory_config`) en `config.json`, junto con los dos ficheros de codigo que implementan la memoria. El modelo base procede de un linaje de fine-tuning multi-etapa (tags "Cold Fusion", "GAIN Training", "Multi-stage tuning", "unsloth") sobre datasets de DavidAU (Polar-STRICT, F451-STRICT, THE-DECKARD), pero no se proporcionan detalles sobre volumen de tokens ni composicion exacta.
+La arquitectura subyacente es un transformer denso de la familia Qwen3.8, con pipeline multimodal image-text-to-text. La capa añadida por LTM-Lab no modifica los pesos: implementa un almacén de memoria episódica en disco. Durante la lectura de un prompt, las claves y valores que calculan las capas de atención se segmentan en eventos de hasta 128 tokens (el mensaje que sigue a un mensaje de sistema siempre inicia un evento, de modo que un system prompt repetido se almacena una sola vez y no se recupera en otras conversaciones). Cada evento se guarda con un engrama de bajo rango del estado que deja en las capas recurrentes del modelo. En una petición posterior, el prompt se lee una vez para determinar qué solicita; los eventos almacenados cuyas claves atraerían su atención se recuperan mediante un voto único para todas las capas y cabezales; sus engramas se componen en el estado recurrente de la petición y el prompt se relee con las claves y valores recuperados fusionados en la atención. Nada se recupera como texto ni se añade al prompt.
 
-El mecanismo de memoria funciona en dos fases. Durante la lectura de un prompt, las claves y valores de atencion se segmentan en eventos de hasta 128 tokens y se escriben en un almacen en disco, cada uno con un engram de bajo rango del estado de las capas recurrentes. En una peticion posterior, el prompt se lee una vez para inferir que solicita; los eventos cuyas claves captarian su atencion se recuperan mediante un voto unico compartido por todas las capas y cabezas, sus engrams se componen en el estado recurrente de la peticion y el prompt se reprocesa con las claves y valores recuperados fusionados en la atencion. No se recupera texto ni se inserta nada en el prompt. El modo "sueno" (tras 10 minutos sin peticiones) ejecuta replay, fusion de duplicados, correccion de hechos obsoletos, generacion de preguntas ("suenos"), creacion de puentes entre notas que comparten una entidad y decaimiento (factor 0,9) de puentes no usados.
+La versión 15 elimina el "modelo del mundo" de la v14 (pequeños predictores ajustados al almacén, único entrenamiento de esa versión, que según el autor no ayudaron de forma medible) e incorpora un mecanismo de "sueño": tras 10 minutos sin peticiones de usuario, el servidor usa el propio modelo servido a través de su API para reproducir eventos recientes, fusionar duplicados, retirar eventos corregidos por otros posteriores, generar preguntas de "sueño" y proponer puentes entre notas que nombran la misma persona, cosa o lugar. Los sueños y juicios no se escriben en memoria ni borran nada. El repositorio incluye además `chat_template_fixed.jinja` como plantilla alternativa. No hay datos sobre volumen de tokens de entrenamiento, composición del dataset ni uso de RLHF/DPO para el modelo base en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con memoria episodica persistente entre sesiones y reinicios del servidor.
-- Procesamiento de imagen y texto combinados (pipeline image-text-to-text).
-- Recuperacion de informacion dicha en conversaciones anteriores sin inclusion en el prompt, mediante atencion aumentada por claves y valores almacenados.
-- Consolidacion automatica de memoria en reposo: fusion de eventos duplicados, retirada de correcciones obsoletas, creacion de puentes entre notas relacionadas.
-- Decodificacion especulativa mediante cabeza MTP (`model-mtp-restored.safetensors`), con CUDA graph y prefix caching activos en SGLang.
-- Soporte multilingue en 15 idiomas (ar, zh, en, fr, de, hi, id, it, ja, ko, pl, pt, ru, es, th, vi).
-- Modelo "uncensored" segun la model card: sin las restricciones de alineacion del modelo original.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Generación de texto conversacional multi-turno en 16 idiomas declarados.
+- Entrada multimodal imagen-texto (pipeline image-text-to-text).
+- Memoria episódica persistente entre peticiones y entre reinicios del servidor, cuando se sirve con la imagen SGLang modificada.
+- Recuperación por atención sobre claves y valores almacenados, sin inserción de texto recuperado en el prompt.
+- Decodificación especulativa mediante el cabezal MTP incluido (`model-mtp-restored.safetensors`).
+- Soporte de CUDA graph y caché de prefijos en el servidor SGLang modificado.
+- Modo "sueño" de consolidación de memoria en periodos de inactividad.
+- Afinado "uncensored" y "heretic" según los tags del autor: se declara ausencia de filtros de rechazo, sin detalle técnico verificable.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistentes conversacionales con memoria de usuario a largo plazo: el modelo recuerda hechos mencionados en conversaciones previas (preferencias, datos de proyecto, decisiones) y los recupera en sesiones nuevas sin necesidad de reinyectar historial en el prompt, gracias al almacen en disco que sobrevive a reinicios.
-- Atencion al cliente multi-sesion: un cliente que vuelve dias despues puede recibir respuestas coherentes con lo hablado anteriormente; el modo sueno consolida duplicados y retira informacion corregida (por ejemplo, un cambio de direccion o de pedido).
-- Gestion de conocimiento personal o de equipo: las notas almacenadas y los puentes entre entidades relacionadas permiten construir una base de memoria consultable de forma implicita mediante preguntas en lenguaje natural, sin un pipeline RAG clasico de recuperacion textual.
-- Analisis de imagenes con contexto historico: al ser image-text-to-text, puede describir o razonar sobre imagenes y conservar en memoria las conclusiones de analisis anteriores para comparaciones futuras.
-- Despliegue de investigacion sobre memorias episodicas en LLM: la variante FP8 (28,5 GB) y la imagen SGLang permiten experimentar con recuperacion por atencion, votos por capa y mecanismos de consolidacion en reposo en un entorno reproducible.
-- Prototipado de agentes con estado persistente: la memoria entre peticiones puede servir como capa de estado para agentes que necesitan recordar interacciones previas sin gestionar manualmente un historial de contexto.
-- Evaluacion de modelos sin censura en entornos controlados: la variante "uncensored" permite estudiar comportamientos del modelo sin rechazos de alineacion, util en investigacion de seguridad y robustez.
+- Asistentes con memoria de usuario a largo plazo: el modelo puede recordar hechos dichos en conversaciones anteriores (preferencias, datos de un proyecto, nombres) y recuperarlos en sesiones nuevas sin incluirlos en el prompt, gracias al almacén en disco y a la recuperación por atención. Adecuado cuando la privacidad del almacén local es aceptable.
+- Atención al cliente multi-sesión: un mismo cliente que vuelve días después puede recibir respuestas coherentes con lo tratado previamente, con consolidación automática de notas duplicadas durante el sueño del servidor.
+- Documentación técnica con contexto acumulado: en entornos de soporte interno donde varias consultas giran en torno al mismo sistema, la memoria permite enlazar notas relacionadas mediante los "puentes" entre eventos que comparten entidades.
+- Investigación sobre memoria en LLM: el código de `configuration_qwen_dense_v15.py` y `modeling_qwen_dense_v15.py` sirve como referencia reproducible para experimentar con recuperación de KV y engramas de bajo rango.
+- Procesamiento de imágenes con texto asociado: al ser image-text-to-text, puede emplearse en tareas de descripción, extracción o diálogo sobre imágenes, combinado con la memoria para recordar imágenes o documentos tratados antes.
+- Despliegue en entornos aislados: al poder ejecutarse con la imagen Docker de SGLang y almacenamiento en disco local, encaja en escenarios on-premise donde no se quiere enviar datos a servicios externos.
+- Experimentación con contenido sin filtros: para investigadores que necesitan estudiar el comportamiento de modelos sin rechazos, con la advertencia de los riesgos legales y éticos que ello implica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card menciona "resultados medidos" del modo memoria de V15 sobre la variante FP8, pero no incluye cifras concretas en el extracto proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona "resultados medidos" y "limitaciones conocidas" para la memoria episódica, pero no incluye cifras de MMLU, HumanEval, GSM8K ni métricas de recuperación en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 51 GB de pesos en precision original (repo de 55,6 GB); unos 28,5 GB en la variante FP8. A esto hay que sumar la cache KV, los eventos de memoria en disco y el estado recurrente.
-- GPU recomendadas: no se especifican en la informacion disponible. Por volumen de pesos, la version FP8 requiere GPUs de 40-48 GB o superiores (A100 80 GB, H100, L40S 48 GB); la version sin cuantizar exige 80 GB o multi-GPU.
-- Cabe en GPU de consumo: la variante FP8 no cabe en RTX 4090 (24 GB); no se documenta ninguna cuantizacion por debajo de FP8.
-- Despliegue: exclusivamente mediante la imagen Docker `lovewin10/sglang-v15:nightly-dev-cu13-20260924-ffac53d7-v15` (SGLang modificado). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La model card indica que la variante FP8 decodifica mas rapido y que CUDA graph, prefix caching y decodificacion especulativa permanecen activos.
+- VRAM estimada: los pesos en safetensors ocupan 55,6 GB de repositorio; en FP8 el repositorio separado declara 28,5 GB de pesos. Para inferencia en BF16 se necesitan del orden de 56 GB o más de VRAM, sin contar caché KV ni el almacén de memoria.
+- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU para BF16; una RTX 4090 (24 GB) no cabe en BF16 y requeriría cuantización adicional no documentada.
+- Consumer GPU: solo viable con la variante FP8 en GPUs con 32-48 GB (por ejemplo, RTX 6000 Ada o A6000) o mediante cuantizaciones posteriores no oficiales; no se documenta soporte GGUF.
+- Despliegue: la memoria episódica requiere la imagen Docker `lovewin10/sglang-v15:nightly-dev-cu13-20260924-ffac53d7-v15` (SGLang modificado). Con transformers estándar se cargaría el modelo sin la funcionalidad de memoria. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La model card indica que la variante FP8 decodifica más rápido y que en ella se midió la imagen V15, pero sin cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Memoria persistente | Licencia | Despliegue |
+| Modelo | Parámetros | Contexto | Memoria persistente | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (v15) | 27,78 B | no disponible | Si, episodica en disco con modo sueno | apache-2.0 | Solo SGLang modificado (Docker) |
-| Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored (base) | 27,78 B | no disponible | No | apache-2.0 (segun modelo base) | SGLang estandar |
-| LTM-Lab/...-v14 | no disponible | no disponible | Si, con world model (predictores entrenados) | apache-2.0 | SGLang modificado |
-| LTM-Lab/...-v15-FP8 | 27,78 B (FP8) | no disponible | Si, misma arquitectura V15 | apache-2.0 | SGLang modificado (Docker) |
+| Qwen3.8-27B-...-v15 (este) | 27,8 B | no disponible | Sí, vía SGLang modificado | Apache 2.0 | Hugging Face, 197 descargas |
+| DavidAU/Qwen3.8-27B-...-Uncensored (base) | 27,8 B | no disponible | No | Apache 2.0 | Hugging Face |
+| LTM-Lab/...-v14 | 27,8 B | no disponible | Sí, con modelo del mundo | Apache 2.0 | Hugging Face |
+| LTM-Lab/...-v15-FP8 | 27,8 B | no disponible | Sí | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+No se dispone de datos de benchmarks que permitan comparar rendimiento con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Dependencia total de una imagen Docker de SGLang modificada y no estandar; no funciona con transformers estandar, vLLM, llama.cpp ni Ollama.
-- La recuperacion de memoria es aproximada: un evento almacenado que solo se parece a la pregunta puede superar el voto y devolver informacion irrelevante. Preguntas que no solicitan nada del almacen pueden recuperar poco o nada.
-- El modo sueno usa el propio modelo para juzgar correcciones y fusiones; errores del modelo en esas decisiones afectan a la memoria persistente (por ejemplo, retirar un hecho que no estaba obsoleto o no crear un puente necesario).
-- El decaimiento de puentes no usados (factor 0,9 por sueno) puede hacer perder asociaciones relevantes tras periodos largos de inactividad.
-- Modelo marcado como "uncensored": no incorpora las salvaguardas de alineacion del modelo original, lo que implica riesgo de generar contenido inapropiado y requiere filtros externos en produccion.
-- Riesgo de alucinacion inherente al modelo base; la memoria no verifica la veracidad de lo almacenado, solo su recuperacion.
-- No se documentan sesgos conocidos, longitud de contexto maxima ni resultados de benchmarks; la evaluacion en produccion requerira pruebas propias.
-- Licencia Apache 2.0 declarada, pero el linaje de fine-tunes sobre datasets de terceros (DavidAU) conviene revisarlo antes de un uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion comunitaria.
+- Los pesos son idénticos al modelo base: las capacidades de generación no mejoran respecto a este; solo se añade la capa de memoria.
+- La memoria episódica solo funciona con una imagen Docker concreta y modificada de SGLang; no hay soporte documentado en transformers estándar, vLLM ni otros servidores.
+- La recuperación es aproximada: un evento almacenado que solo se parezca a la pregunta puede superar el voto y recuperarse, con riesgo de respuestas contaminadas por contexto irrelevante.
+- El mecanismo de "sueño" usa el propio modelo para juzgar correcciones y puentes; errores del modelo pueden retirar eventos válidos o crear puentes incorrectos.
+- Riesgo de alucinación no cuantificado; el afiliado "uncensored"/"heretic" implica ausencia declarada de filtros, lo que aumenta el riesgo de contenido dañino, sesgado o ilegal en producción.
+- Sesgos conocidos: no documentados en la información proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base y de los datasets citados (DavidAU/Polar-STRICT-Datasets, F451-STRICT-Datasets, THE-DECKARD-Datasets), no detalladas aquí.
+- Proyecto de un autor individual con 197 descargas y 0 likes: sin garantías de mantenimiento, soporte ni auditoría independiente.
+- El almacén de memoria en disco implica persistencia de datos de conversaciones; deben evaluarse requisitos de privacidad y RGPD antes de usarlo con datos personales.
+- No hay datos publicados de benchmarks, contexto máximo ni latencia, lo que impide validar afirmaciones de rendimiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/LTM-Lab/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored-v15
 - Modelo base: https://huggingface.co/DavidAU/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored
-- Version anterior V14: https://huggingface.co/LTM-Lab/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored-v14
+- Versión anterior v14: https://huggingface.co/LTM-Lab/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored-v14
 - Variante FP8: https://huggingface.co/LTM-Lab/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored-v15-FP8
-- Imagen Docker SGLang modificada: https://hub.docker.com/r/lovewin10/sglang-v15
+- Imagen Docker de SGLang modificado: https://hub.docker.com/r/lovewin10/sglang-v15
 - Dataset Polar-STRICT: https://huggingface.co/datasets/DavidAU/Polar-STRICT-Datasets
 - Dataset F451-STRICT: https://huggingface.co/datasets/DavidAU/F451-STRICT-Datasets
 - Dataset THE-DECKARD: https://huggingface.co/datasets/DavidAU/THE-DECKARD-Datasets

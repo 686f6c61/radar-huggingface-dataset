@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Canora Spanish es un modelo de síntesis de voz (text-to-speech) especializado en español, desarrollado por EmpirioLabs como un fine-tuning de hexgrad/Kokoro-82M. Se distribuye con dos voces predefinidas, `lucia` (femenina) y `mateo` (masculina), y mantiene el tamaño compacto del modelo base: 82 millones de parámetros. Su propósito es ofrecer TTS en español con una inteligibilidad y naturalidad superiores a las alternativas ligeras habituales (voces Piper y las voces españolas del propio Kokoro-82M), con licencia Apache 2.0 que permite uso comercial sin restricciones.
+Canora Spanish es un modelo de síntesis de voz (text-to-speech) especializado en español, desarrollado por EmpirioLabs. Se trata de un ajuste fino (finetune) del conocido Kokoro-82M de hexgrad, del que hereda su arquitectura ligera de 82 millones de parámetros y su velocidad de inferencia. El modelo incorpora dos voces: `lucia` (femenina) y `mateo` (masculina), y se distribuye bajo licencia Apache 2.0, lo que permite su uso comercial sin restricciones.
 
-La relevancia del modelo reside en su relación entre calidad y coste computacional: con solo 82M de parámetros y un fichero ONNX int8 de 115 MB, alcanza tasas de error de palabra (WER) de 1,85-2,90 % y puntuaciones UTMOS de 3,97-4,22, superando a todas las voces Piper evaluadas y a las voces españolas del Kokoro original. Además, incluye pesos ONNX en precisión completa, media precisión e int8, lo que facilita su despliegue tanto en servidores con ONNX Runtime como en el navegador mediante transformers.js.
+El problema que resuelve es la falta de voces TTS en español de alta calidad y bajo coste computacional dentro del ecosistema Kokoro. Frente a las voces en español del propio Kokoro-82M y frente a las voces de Piper, Canora Spanish declara una mayor naturalidad (UTMOS) y una inteligibilidad competitiva, manteniendo un tamaño reducido que permite su despliegue en entornos con recursos limitados, incluido el navegador mediante transformers.js.
 
-El modelo está pensado para aplicaciones que necesitan locución en español de calidad con latencia baja y huella mínima: asistentes de voz, lectura de notificaciones, accesibilidad, generación de audio para contenidos o integración en pipelines de datos. Su entrenamiento parte de Kokoro-82M y añade un módulo de conversión de texto a fonemas específico para español incluido en el repositorio.
+Su relevancia actual radica en que ofrece una alternativa libre, pequeña (el fichero ONNX int8 ocupa 115 MB) y con licencia permisiva para aplicaciones de voz en español, un nicho tradicionalmente dominado por soluciones propietarias o modelos mucho más pesados. Incluye pesos ONNX en precisión completa, media precisión e int8, además de un módulo de conversión de texto a fonemas en un solo fichero.
 
 ## Especificaciones tecnicas
 
@@ -15,101 +15,96 @@ El modelo está pensado para aplicaciones que necesitan locución en español de
 | Arquitectura | Kokoro-82M (modelo TTS basado en StyleTTS 2, según el tag `style_text_to_speech_2`) |
 | Parametros totales | 82 millones |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS; procesa texto por fragmentos, sin ventana de contexto definida) |
-| Tipos de cuantizacion | ONNX en precisión completa, media precisión (FP16) e int8 |
-| Idiomas soportados | español (es) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Precisión completa, media precisión (half) e int8 (ONNX) |
+| Idiomas soportados | Español (es) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (precisión completa, FP16, int8); carga mediante el paquete `kokoro` |
+| Formato de pesos | ONNX (precisión completa, half e int8); pesos compatibles con el paquete `kokoro` de Python |
 
 ## Arquitectura y entrenamiento
 
-Canora Spanish es un fine-tuning de hexgrad/Kokoro-82M, un modelo TTS de 82M de parámetros etiquetado con `style_text_to_speech_2`, lo que lo sitúa en la familia de arquitecturas StyleTTS 2. El modelo conserva el tamaño y la velocidad del base y se carga con el paquete estándar `kokoro` de Python. El repositorio incluye además un módulo de conversión de texto a fonemas en un solo fichero, que invoca `espeak-ng` para la fonemización del español, y pesos ONNX preparados para ONNX Runtime y transformers.js.
+Canora Spanish es un ajuste fino de hexgrad/Kokoro-82M, un modelo TTS de 82 millones de parámetros etiquetado con `style_text_to_speech_2`, lo que lo vincula a la familia de arquitecturas StyleTTS 2. Conserva la arquitectura del modelo base, por lo que su velocidad y comportamiento computacional coinciden con los de Kokoro-82M en la misma máquina. El modelo se carga con el paquete estándar `kokoro` de Python y requiere el programa `espeak-ng` para la conversión de texto a fonemas, complementado por un módulo de texto a fonemas de un solo fichero incluido en el repositorio.
 
-No se han publicado en la información disponible detalles sobre el volumen de datos de entrenamiento, la composición del corpus, ni si se aplicaron técnicas de RLHF o DPO. La model card sí documenta una evaluación propia sobre 200 frases en español no vistas durante el entrenamiento, con transcripción automática mediante `openai/whisper-large-v3`, y destaca el tratamiento correcto de números, fechas, horas y precios tal como los pronuncia un hablante nativo de español.
+No se dispone de información detallada sobre el volumen de datos de entrenamiento, la composición del dataset ni el uso de técnicas de RLHF o DPO. La model card indica que el modelo ha sido evaluado sobre 200 frases en español que nunca vio durante el entrenamiento, y que maneja correctamente la lectura de números, fechas, horas y precios tal como los pronuncia un hablante nativo de español. Se ofrecen pesos ONNX en tres precisiones para ONNX Runtime y transformers.js.
 
 ## Capacidades
 
 - Síntesis de voz en español con dos voces: `lucia` (femenina) y `mateo` (masculina).
-- Lectura natural de números, fechas, horas y precios con formato español (por ejemplo, «14:35», «1,50 €»).
-- Alta inteligibilidad: WER de 1,85 % (`mateo`) y 2,90 % (`lucia`) sobre 200 frases de evaluación.
-- Naturalidad estimada por UTMOS: 4,22 (`lucia`) y 3,97 (`mateo`) en escala de 1 a 5.
-- Identificación de idioma española robusta: `whisper-large-v3` asigna probabilidad media de 1,00 a ambas voces.
-- Inferencia en CPU con PyTorch (2,8x tiempo real) y ONNX (3,5x en FP32, 3,8x en int8) sobre 4 hilos de un AMD EPYC 7763.
-- Despliegue en navegador mediante transformers.js gracias a los pesos ONNX.
-- No se documentan capacidades de clonación de voz, control de estilo, emoción, ni soporte multilingüe más allá del español.
+- Lectura natural de números, fechas, horas y precios con formato propio del español (por ejemplo, "14:35" o "1,50 €").
+- Generación de audio a partir de texto con el paquete estándar `kokoro` de Python.
+- Inferencia en navegador mediante transformers.js gracias a los pesos ONNX.
+- Despliegue con ONNX Runtime en precisión completa, media precisión e int8.
+- Identificación de idioma fiable: Whisper large-v3 clasifica ambas voces como español con probabilidad media de 1,00.
+- No dispone de tool calling, razonamiento multi-paso, visión ni audio de entrada; es exclusivamente un modelo de texto a voz.
 
 ## Casos de uso
 
-- Asistentes de voz y altavoces inteligentes: el modelo puede generar respuestas habladas en español con latencia baja en CPU, lo que permite ejecutarlo en dispositivos sin GPU dedicada y mantener conversaciones fluidas.
-- Lectura de notificaciones y alertas: con 115 MB en int8, cabe en entornos embebidos y puede sintetizar mensajes cortos (recordatorios, avisos de sistema) con pronunciación correcta de horas y fechas.
-- Accesibilidad web: integración vía transformers.js para leer contenido de páginas en el navegador del usuario, sin enviar texto a servidores externos y con licencia Apache 2.0 para uso comercial.
-- Generación de audio para contenidos: locución de artículos, resúmenes o guiones con dos voces disponibles, adecuada para podcasts ligeros o vídeos explicativos donde no se requiere clonación de voz.
-- Sistemas de atención telefónica automatizada (IVR): síntesis de menús y respuestas pregrabadas dinámicamente, con buena inteligibilidad en condiciones de audio telefónico y coste computacional mínimo.
-- Pipelines de datos y audiolibros: conversión por lotes de texto a voz en servidores sin GPU, aprovechando el rendimiento de 3,8x tiempo real en ONNX int8 para procesar grandes volúmenes.
-- Pruebas y prototipado de interfaces de voz: al cargarse con el paquete estándar `kokoro` y ofrecer pesos ONNX, se integra rápidamente en prototipos de aplicaciones de voz en español.
+- Audiolibros y lectura asistida: el modelo convierte texto largo en voz con dos timbres disponibles, y su reducido tamaño permite generar audio en servidores modestos o incluso en el cliente sin depender de APIs externas.
+- Asistentes de voz para atención al cliente: las voces `lucia` y `mateo` permiten construir respuestas habladas en español con una latencia baja (hasta 3,8 veces tiempo real en ONNX int8), adecuada para interacciones conversacionales.
+- Sistemas de anuncios y megafonía: la lectura correcta de horas, precios y fechas lo hace apto para anuncios de transporte ("El tren a Sevilla sale a las 14:35 del andén 5") o avisos comerciales.
+- Accesibilidad web: integración mediante transformers.js para leer contenido de páginas en el navegador sin instalar nada, útil para usuarios con discapacidad visual.
+- Generación de contenido para vídeo y pódcast: producción de narraciones en español con dos voces y licencia Apache 2.0, sin costes de licencia para uso comercial.
+- Aplicaciones embebidas y de borde: el fichero ONNX int8 de 115 MB cabe en dispositivos con recursos limitados, lo que permite síntesis de voz local en sistemas empotrados o aplicaciones móviles.
+- Prototipado rápido de interfaces de voz: al cargarse con el paquete `kokoro` estándar, se integra en pipelines de Python existentes con cambios mínimos.
 
 ## Benchmarks y rendimiento
 
-Evaluación de EmpirioLabs sobre 200 frases en español no vistas, transcritas con `openai/whisper-large-v3`. WER más bajo es mejor; UTMOS (1-5) más alto es mejor.
+Resultados medidos por EmpirioLabs el 2026-11-23 sobre 200 frases en español no vistas, transcritas con openai/whisper-large-v3. WER más bajo es mejor; UTMOS (1 a 5) más alto es mejor.
 
 | Sistema | WER | UTMOS |
 |---|---:|---:|
-| Canora Spanish `lucia` | 2,90 % | 4,22 |
-| Canora Spanish `mateo` | 1,85 % | 3,97 |
-| Kokoro-82M `ef_dora` | 2,70 % | 3,66 |
-| Kokoro-82M `em_alex` | 2,70 % | 3,44 |
-| Kokoro-82M `em_santa` | 2,80 % | 2,94 |
-| Piper `es_MX-claude-high` | 4,10 % | 3,60 |
-| Piper `es_ES-sharvard-medium` | 4,35 % | 2,93 |
-| Piper `es_ES-davefx-medium` | 5,16 % | 2,65 |
-| Piper `es_ES-carlfm-x_low` | 6,11 % | 3,23 |
-| Piper `es_MX-ald-medium` | 6,26 % | 3,31 |
-| Piper `es_AR-daniela-high` | 11,91 % | 3,01 |
-| Piper `es_ES-mls_9972-low` | 18,97 % | 3,19 |
-| Piper `es_ES-mls_10246-low` | 29,73 % | 2,03 |
+| Canora Spanish `lucia` | 2,90% | 4,22 |
+| Canora Spanish `mateo` | 1,85% | 3,97 |
+| Kokoro-82M `ef_dora` | 2,70% | 3,66 |
+| Kokoro-82M `em_alex` | 2,70% | 3,44 |
+| Kokoro-82M `em_santa` | 2,80% | 2,94 |
+| Piper `es_MX-claude-high` | 4,10% | 3,60 |
+| Piper `es_ES-sharvard-medium` | 4,35% | 2,93 |
+| Piper `es_ES-davefx-medium` | 5,16% | 2,65 |
+| Piper `es_ES-carlfm-x_low` | 6,11% | 3,23 |
+| Piper `es_MX-ald-medium` | 6,26% | 3,31 |
+| Piper `es_AR-daniela-high` | 11,91% | 3,01 |
+| Piper `es_ES-mls_9972-low` | 18,97% | 3,19 |
+| Piper `es_ES-mls_10246-low` | 29,73% | 2,03 |
 
-Rendimiento de la versión int8 sobre las mismas frases: `lucia` 2,70 % WER y UTMOS 3,43; `mateo` 1,90 % WER y UTMOS 3,20.
+Con los pesos ONNX int8, sobre las mismas frases: `lucia` obtiene 2,70% WER y UTMOS 3,43; `mateo`, 1,90% WER y UTMOS 3,20. En identificación de idioma, Whisper large-v3 asigna probabilidad media 1,00 de español a ambas voces, frente a un rango de 0,97 a 1,00 en las demás voces comparadas.
 
-Velocidad medida sobre 60 frases en 4 hilos de un AMD EPYC 7763 (segundos de audio por segundo de cómputo): PyTorch 2,8x tiempo real; ONNX precisión completa 3,5x; ONNX int8 3,8x.
+Velocidad medida sobre 60 frases con 4 hilos de un AMD EPYC 7763 (segundos de audio por segundo de cómputo): PyTorch 2,8x tiempo real; ONNX en precisión completa 3,5x; ONNX int8 3,8x.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en la mayoría de despliegues; el modelo es lo bastante pequeño para ejecutarse en CPU. En GPU, los 82M de parámetros ocupan del orden de 0,3 GB en FP32 y unos 0,16 GB en FP16, aunque no se publican cifras oficiales de VRAM.
-- GPU recomendadas: no se especifican; cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) puede ejecutarlo con holgura, pero el caso de uso principal es CPU.
-- Cabe en GPU consumer: sí, con cualquier GPU con al menos unos pocos cientos de MB libres; también en CPU y en navegador.
-- Opciones de despliegue: paquete `kokoro` de Python con PyTorch, ONNX Runtime (FP32, FP16, int8) y transformers.js en el navegador. Requiere `espeak-ng` instalado para la fonemización.
-- Latencia y throughput: 2,8x tiempo real en PyTorch, 3,5x en ONNX FP32 y 3,8x en ONNX int8 sobre 4 hilos de un AMD EPYC 7763. El rendimiento depende del procesador y del número de hilos; en la misma máquina iguala a Kokoro-82M.
+- Modelo muy ligero: 82 millones de parámetros; el fichero ONNX int8 ocupa 115 MB, por lo que la VRAM necesaria para inferencia es mínima (del orden de cientos de MB, no disponible con precisión en la información proporcionada).
+- Cabe en cualquier GPU de consumo moderna (RTX 4090, RTX 3060 o inferiores) y también funciona en CPU, como demuestran las mediciones de velocidad sobre AMD EPYC.
+- Despliegue posible con el paquete `kokoro` de Python, ONNX Runtime y transformers.js; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS de este tipo.
+- Throughput de referencia: 2,8x tiempo real en PyTorch, 3,5x en ONNX de precisión completa y 3,8x en ONNX int8, medido con 4 hilos de CPU. La velocidad depende del procesador y del número de hilos.
+- Requiere el programa `espeak-ng` instalado para la conversión de texto a fonemas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | WER (es) | UTMOS | Licencia | Formato |
-|---|---|---:|---:|---:|---|---|
-| Canora Spanish | 82M | es | 1,85-2,90 % | 3,97-4,22 | Apache 2.0 | ONNX, PyTorch |
-| Kokoro-82M (`ef_dora`, `em_alex`, `em_santa`) | 82M | multi (incl. es) | 2,70-2,80 % | 2,94-3,66 | Apache 2.0 | PyTorch, ONNX |
-| Piper `es_MX-claude-high` | no disponible | es | 4,10 % | 3,60 | MIT (Piper) | ONNX |
-| Piper `es_ES-sharvard-medium` | no disponible | es | 4,35 % | 2,93 | MIT (Piper) | ONNX |
+| Modelo | Parámetros | Idiomas | Licencia | Formato | WER (mejor voz) | UTMOS (mejor voz) |
+|---|---|---:|---|---|---:|---:|
+| Canora Spanish | 82 M | Español | Apache 2.0 | ONNX, kokoro | 1,85% | 4,22 |
+| Kokoro-82M (voces es) | 82 M | Multilingüe | Apache 2.0 | PyTorch, ONNX | 2,70% | 3,66 |
+| Piper (voces es) | No disponible | Multilingüe | No disponible en la información | ONNX | 4,10% | 3,60 |
 
-Canora Spanish mejora la naturalidad (UTMOS) de todas las alternativas comparadas y la inteligibilidad de todas las voces Piper evaluadas, quedando en WER al nivel de las mejores voces españolas de Kokoro-82M. Frente a Piper, ofrece además una licencia Apache 2.0 explícita para el modelo y un único módulo de fonemización incluido.
+Canora Spanish comparte arquitectura y tamaño con Kokoro-82M, del que es un ajuste fino, y mejora sus voces en español tanto en naturalidad como, para la voz `mateo`, en inteligibilidad. Frente a las voces de Piper en español, supera a todas las evaluadas en naturalidad y a todas salvo en inteligibilidad frente a la mejor voz Piper (`es_MX-claude-high`, 4,10% WER). La comparación con otros modelos TTS en español fuera de estos dos ecosistemas no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo dispone de dos voces fijas (`lucia` y `mateo`); no se documenta clonación de voz ni control de estilo o emoción.
-- Solo soporta español; no se ha validado para otros idiomas ni para cambios de código (code-switching).
-- La evaluación se limita a 200 frases y a métricas automáticas (WER con Whisper y UTMOS); no se publican evaluaciones humanas de naturalidad ni pruebas en dominios específicos.
-- Riesgo de errores de pronunciación en nombres propios, siglas, términos técnicos o extranjerismos no cubiertos por el módulo de fonemización basado en `espeak-ng`.
-- La cuantización int8 reduce la naturalidad (UTMOS baja de 4,22 a 3,43 en `lucia` y de 3,97 a 3,20 en `mateo`), por lo que conviene evaluar el equilibrio calidad/rendimiento según el caso.
-- Requiere instalar `espeak-ng` en el sistema, lo que añade una dependencia externa al despliegue.
-- No se documentan sesgos concretos del corpus de entrenamiento; al ser un fine-tuning de Kokoro-82M, puede heredar sesgos del modelo base.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero conviene conservar los avisos de licencia y atribución correspondientes.
+- Solo soporta español; no es multilingüe.
+- Únicamente dos voces (`lucia` y `mateo`); no permite clonación de voz ni control de estilo más allá de lo que ofrezca el modelo base.
+- No se han publicado datos sobre sesgos de género, acento o registro en las voces; la evaluación se limita a 200 frases y a métricas automáticas (WER con Whisper y UTMOS), que no sustituyen una evaluación perceptual humana.
+- La cuantización int8 reduce la naturalidad (UTMOS de 4,22 a 3,43 en `lucia` y de 3,97 a 3,20 en `mateo`), por lo que en producción conviene valorar el equilibrio entre tamaño y calidad.
+- Requiere `espeak-ng` para el pipeline de texto a fonemas, lo que añade una dependencia externa al despliegue.
+- No se dispone de información sobre el dataset de entrenamiento ni sobre posibles sesgos heredados del modelo base Kokoro-82M.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las obligaciones de atribución y las licencias de las dependencias (`espeak-ng`, `kokoro`, ONNX Runtime).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/empiriolabsai/canora-spanish
 - Modelo base: https://huggingface.co/hexgrad/Kokoro-82M
+- Demo en el navegador (Space): https://huggingface.co/spaces/empiriolabsai/canora-text-to-speech
 - Web de EmpirioLabs: https://empiriolabs.ai
 - Otros modelos de EmpirioLabs: https://huggingface.co/empiriolabsai
 - Plataforma: https://platform.empiriolabs.ai
 - Discord: https://discord.gg/bM52azW4ZD
-- Repositorio del paquete kokoro: no disponible en la información proporcionada
-- Paper de StyleTTS 2: no disponible en la información proporcionada
-- Paper de Kokoro: no disponible en la información proporcionada

@@ -2,90 +2,95 @@
 
 ## Resumen
 
-Llama-JP-1B-init es un checkpoint de Llama con inicialización aleatoria publicado por el usuario iamtatsuki05 dentro del proyecto MIREI, cuyo objetivo es comparar arquitecturas encoder y decoder bajo condiciones de entrenamiento idénticas para analizar su rendimiento en tareas de embeddings de frases en japonés. El modelo reutiliza la configuración y el tokenizador de sbintuitions/sarashina2.2-1b, un modelo japonés de referencia, pero no ha recibido ningún entrenamiento: sus pesos son aleatorios y no genera texto coherente.
+Llama-JP-1B-init es un checkpoint de Llama con inicialización aleatoria publicado por el desarrollador independiente iamtatsuki05 (Tatsuki Okada) dentro del proyecto MIREI. No es un modelo entrenado ni utilizable para inferencia real: se trata de un punto de partida para preentrenamiento que reutiliza la configuración y el tokenizador de sbintuitions/sarashina2.2-1b, un modelo japonés de la familia Sarashina. Su propósito es servir como base reproducible en experimentos de investigación sobre arquitecturas encoder/decoder aplicadas a embeddings de frases en japonés.
 
-Su relevancia es acotada y muy específica: sirve como punto de partida reproducible para preentrenamiento desde cero sobre corpus japoneses, y como pieza de control en un estudio académico presentado en la conferencia NLP2026 de la Asociación de Procesamiento del Lenguaje de Japón. No es un modelo utilizable en producción ni para inferencia directa.
+El checkpoint cuenta con 1.407.538.944 parámetros según los pesos en safetensors (la model card indica 1.224M en la tabla de la serie, una discrepancia que conviene tener en cuenta). La arquitectura es un transformer decoder-only estilo Llama con dimensión de embedding de 1792, codificación posicional RoPE, ventana máxima de 8192 tokens y un tokenizador SentencePiece con vocabulario de 102.400 entradas, heredado de Sarashina 2.2.
 
-Arquitectónicamente es un transformer decoder de tipo Llama con 1.224 millones de parámetros (sin embeddings), dimensión de embedding de 1792, codificación posicional RoPE, longitud máxima de secuencia de 8192 tokens y tokenizador SentencePiece con vocabulario de 102.400 entradas. La licencia MIT facilita su reutilización como base de investigación.
+Su relevancia es acotada y estrictamente investigadora: permite a otros grupos arrancar preentrenamientos en japonés con una configuración ya definida y comparable con la variante ModernBERT-JP-1B-init del mismo autor, facilitando análisis controlados entre arquitecturas. Para cualquier uso práctico de generación de texto en japonés, este checkpoint no es adecuado porque sus pesos no han sido entrenados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Llama (transformer decoder) |
-| Parametros totales | 1.407.538.944 (según safetensors); 1.224M según la model card (excluyendo embeddings) |
+| Arquitectura | Llama (transformer decoder-only) |
+| Parametros totales | 1.407.538.944 (safetensors); la model card indica 1.224M en la tabla de la serie |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Japonés (ja) |
+| Longitud de contexto | 8192 tokens |
+| Tipos de cuantizacion | no disponible (no se publican pesos cuantizados; al ser un checkpoint sin entrenar, la cuantizacion carece de interes practico) |
+| Idiomas soportados | japones (ja) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
-| Dimensión de embedding | 1.792 |
+| Dimension de embedding | 1792 |
 | Tokenizador | SentencePiece, vocabulario de 102.400 |
-| Codificación posicional | RoPE |
+| Codificacion posicional | RoPE |
+| Libreria | transformers (>= 4.51.0), accelerate (>= 1.6.0), sentencepiece (>= 0.2.0), flash-attn (>= 2.7.3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura Llama estándar: un transformer decoder con atención causal, normalización RMSNorm, activaciones SwiGLU y codificación posicional RoPE. La configuración y el tokenizador se heredan íntegramente de sbintuitions/sarashina2.2-1b, de modo que cualquier comparación con dicho modelo queda controlada por el tokenizador y la geometría de la red. La dimensión de embedding es 1792 y la ventana de contexto alcanza los 8192 tokens.
+La arquitectura es un transformer decoder-only con el stack estandar de Llama: atencion multi-cabeza con RoPE, capas feed-forward con activacion SwiGLU y normalizacion RMSNorm, siguiendo la configuracion de sbintuitions/sarashina2.2-1b. La dimension de embedding es 1792 y la longitud maxima de secuencia es de 8192 tokens. El tokenizador es SentencePiece con un vocabulario de 102.400 entradas, disenado para japones.
 
-No ha habido entrenamiento alguno: los pesos están inicializados de forma aleatoria. No existen datos sobre número de tokens de preentrenamiento, composición del corpus, fases de RLHF, DPO o ajuste supervisado, porque el checkpoint es precisamente el punto de partida previo a cualquier fase de entrenamiento. La model card indica explícitamente que es «a starting point for pre-training, not a usable model». El autor cita como requisitos transformers>=4.51.0, accelerate>=1.6.0, sentencepiece>=0.2.0 y flash-attn>=2.7.3.
+El punto critico es que no ha habido entrenamiento: los pesos son de inicializacion aleatoria. No hay datos de preentrenamiento, no hay fases de RLHF ni DPO, y no se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal. El checkpoint existe unicamente como estado inicial reproducible para experimentos de preentrenamiento, en el marco del proyecto MIREI, cuyos articulos asociados analizan el rendimiento de arquitecturas encoder frente a decoder en embeddings de frases en japones (NLP2026 y arXiv:2611.41554).
 
 ## Capacidades
 
-- Generación de texto: no disponible de forma funcional, ya que los pesos son aleatorios y la salida no es coherente.
-- Razonamiento, matemáticas y código: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: únicamente japonés declarado; sin entrenamiento no hay competencia lingüística real.
-- Capacidad especial: sirve como inicialización reproducible para preentrenamiento y como control experimental en estudios comparativos de arquitecturas.
+- Generacion de texto: no disponible. Al no estar entrenado, la salida es ruido estadistico sin valor linguistico.
+- Razonamiento, codigo y matematicas: no disponible por la misma razon.
+- Tool calling / function calling: no soportado.
+- Agentes y razonamiento multi-paso: no soportado.
+- Capacidades multilingues: el tokenizador esta orientado a japones; no hay evidencia de capacidades efectivas en ningun idioma.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Uso como base de preentrenamiento: es su unica funcion real, con configuracion y tokenizador compatibles con la familia Sarashina 2.2.
 
 ## Casos de uso
 
-- Preentrenamiento desde cero en japonés: el checkpoint proporciona pesos iniciales aleatorios con la configuración y el tokenizador de sarashina2.2-1b, lo que permite lanzar un pipeline de preentrenamiento sin tener que definir la geometría del modelo ni entrenar el tokenizador.
-- Estudio comparativo encoder vs. decoder: el proyecto MIREI lo emplea junto a ModernBERT-JP-1B-init para medir el rendimiento en embeddings de frases bajo condiciones idénticas de datos y presupuesto de cómputo.
-- Reproducibilidad de experimentos académicos: al compartir tokenizador con sarashina2.2, facilita comparaciones controladas frente a modelos japoneses ya entrenados.
-- Base para investigación en tokenización japonesa: el vocabulario de 102.400 entradas de SentencePiece permite analizar el efecto de la fragmentación sobre corpus japoneses en fases tempranas de entrenamiento.
-- Desarrollo de recetas de entrenamiento: útil para validar configuraciones de FlashAttention 2, precisión bfloat16, device_map y paralelismo antes de escalar a modelos mayores.
-- Docencia y formación: ejemplo práctico de inicialización de un transformer decoder y de los requisitos de un pipeline de preentrenamiento en transformers.
+- Preentrenamiento desde cero en japones: el checkpoint sirve como inicializacion reproducible para experimentos controlados, ya que fija configuracion y tokenizador y permite comparar curvas de perdida entre ejecuciones.
+- Investigacion comparativa encoder vs. decoder: junto a ModernBERT-JP-1B-init del mismo autor, permite entrenar ambas arquitecturas bajo condiciones identicas y analizar diferencias en embeddings de frases, que es el objeto de los articulos citados.
+- Reproducibilidad de articulos academicos: facilita replicar los resultados de NLP2026 y arXiv:2611.41554 partiendo del mismo estado inicial y del mismo tokenizador.
+- Desarrollo de tokenizadores y pipelines de datos en japones: el vocabulario SentencePiece de 102.400 entradas puede evaluarse de forma aislada en tareas de segmentacion y cobertura lexica antes de invertir en preentrenamiento.
+- Pruebas de infraestructura de entrenamiento: al ser un modelo de 1.400M parametros con contexto de 8192, es util para validar configuraciones de FlashAttention 2, parallelism y checkpoints en clusters pequenos antes de escalar.
+- Benchmarking de frameworks: sirve para medir throughput y uso de memoria de transformers, accelerate y flash-attn con una arquitectura Llama concreta, sin depender de pesos entrenados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Al tratarse de un checkpoint sin entrenamiento, cualquier métrica de calidad lingüística sería equivalente a la de una inicialización aleatoria.
+No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un checkpoint sin entrenar, cualquier metrica de calidad (MMLU, HumanEval, GSM8K, JGLUE u otras) seria irrelevante y no se reporta.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 2,8 GB solo para pesos, más memoria para activaciones y caché KV, que con 8192 tokens de contexto puede añadir varios GB según el batch.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bfloat16 con batch pequeño; A100 o H100 no son necesarias para este tamaño.
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4070, RTX 4090 y similares; también en GPUs con 8 GB aplicando cuantización, aunque no se documentan formatos de cuantización soportados.
-- Opciones de despliegue: transformers con accelerate y flash-attn 2 (configuración documentada por el autor), text-generation-inference por los tags del repo; llama.cpp, Ollama o vLLM no están documentados para este checkpoint concreto.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en bfloat16: en torno a 2,8 GB solo para pesos, mas activaciones y cache KV; con contexto de 8192 y batch pequeno, el consumo practico se situa aproximadamente entre 4 y 6 GB.
+- VRAM estimada en float32: alrededor de 5,6 GB para pesos.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para pruebas en bfloat16; A100, H100 o L40S para entrenamiento y ejecuciones con batch grande.
+- GPU de consumo: cabe en RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB, RTX 4070, RTX 4080 y RTX 4090. En GPUs de 8 GB puede requerir cuantizacion o batch reducido.
+- Opciones de despliegue: transformers con accelerate y flash-attn 2 (segun la model card); vLLM, llama.cpp, Ollama o TGI son tecnicamente posibles pero sin sentido practico al no haber pesos entrenados.
+- Latencia y throughput: no disponible. No se publican mediciones y, al ser un modelo sin entrenar, no resultan representativas de ningun caso de uso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto | Entrenado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| iamtatsuki05/Llama-JP-1B-init | Llama | 1.224M (sin emb.) | 8.192 | No (aleatorio) | MIT | Hugging Face |
-| sbintuitions/sarashina2.2-1b | Llama | ~1B | no disponible en la información proporcionada | Sí (japonés) | no disponible en la información proporcionada | Hugging Face |
-| iamtatsuki05/ModernBERT-JP-1B-init | ModernBERT | 1.304M (1.120M sin emb.) | no disponible en la información proporcionada | No (aleatorio) | MIT | Hugging Face |
+| Modelo | Parametros | Contexto | Estado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| iamtatsuki05/Llama-JP-1B-init | 1.407M (safetensors) | 8192 | Inicializacion aleatoria, sin entrenar | MIT | Hugging Face |
+| iamtatsuki05/ModernBERT-JP-1B-init | 1304M (1120M sin embeddings) | no disponible | Inicializacion aleatoria, sin entrenar | MIT (segun el autor) | Hugging Face |
+| sbintuitions/sarashina2.2-1b | ~1B | no disponible en la informacion proporcionada | Entrenado para generacion de texto en japones | no disponible en la informacion proporcionada | Hugging Face |
 
-La comparación relevante es con sarashina2.2-1b, del que hereda configuración y tokenizador, y con ModernBERT-JP-1B-init, su contraparte encoder del mismo proyecto MIREI.
+La comparacion relevante es con Sarashina 2.2 1B, del que se heredan configuracion y tokenizador: aquel es un modelo entrenado y utilizable, mientras que este es solo su estado inicial. Frente a ModernBERT-JP-1B-init, la diferencia es de arquitectura (decoder frente a encoder), lo que constituye precisamente el eje del estudio del proyecto MIREI.
 
 ## Limitaciones y advertencias
 
-- Pesos aleatorios: el modelo no ha sido entrenado; cualquier salida es ruido estadístico y no debe interpretarse como texto generado.
-- No apto para producción: no debe desplegarse en aplicaciones de atención al cliente, generación de código ni ningún uso final.
-- Idiomas: solo se declara japonés; no hay evidencia de competencia en otros idiomas al no existir entrenamiento.
-- Sesgos: no evaluables, al no haber datos de entrenamiento que los introduzcan; el sesgo provendría en todo caso del corpus que se use en el preentrenamiento posterior.
-- Alucinación: no aplica en el sentido habitual, ya que no hay conocimiento factual almacenado.
-- Licencia MIT: permite uso comercial y modificación con atribución, pero el usuario debe asumir la responsabilidad de entrenar el modelo y evaluar los sesgos resultantes.
-- Requisitos de versión: transformers>=4.51.0 y flash-attn>=2.7.3 son necesarios según el autor; versiones anteriores pueden fallar al cargar la configuración.
+- No es un modelo funcional: los pesos son aleatorios y la generacion de texto no produce resultados coherentes. No debe desplegarse en produccion ni presentarse como modelo de lenguaje.
+- Discrepancia en el recuento de parametros: safetensors reporta 1.407.538.944 y la model card indica 1.224M en la tabla de la serie. Conviene verificar la configuracion antes de usarlo como base.
+- Sesgos: no evaluables, al no existir entrenamiento. Cualquier sesgo aparecera durante el preentrenamiento que realice el usuario, no en este checkpoint.
+- Alucinacion: no aplica en el sentido habitual, pero cualquier salida es esencialmente ruido; no debe interpretarse como conocimiento.
+- Idioma: el tokenizador esta especializado en japones; el rendimiento en otros idiomas dependera del corpus de preentrenamiento que se utilice.
+- Licencia MIT: permite uso comercial y modificacion, pero el usuario asume toda la responsabilidad sobre los pesos resultantes tras el entrenamiento y sobre el cumplimiento de las licencias de los datos que emplee.
+- Dependencias estrictas: requiere transformers >= 4.51.0, accelerate >= 1.6.0, sentencepiece >= 0.2.0 y flash-attn >= 2.7.3; versiones anteriores pueden fallar al cargar la configuracion.
+- Caveat de produccion: no hay garantias de calidad, seguridad ni soporte; el modelo se publica exclusivamente como material de investigacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/iamtatsuki05/Llama-JP-1B-init
-- Colección MIREI en Hugging Face: https://huggingface.co/collections/iamtatsuki05/mirei
-- Repositorio GitHub del proyecto MIREI: https://github.com/iamtatsuki05/MIREI
-- Modelo base de configuración y tokenizador: https://huggingface.co/sbintuitions/sarashina2.2-1b
-- Colección del tokenizador sarashina2.2: https://huggingface.co/collections/sbintuitions/sarashina22
-- Contraparte encoder: https://huggingface.co/iamtatsuki05/ModernBERT-JP-1B-init
+- Coleccion MIREI: https://huggingface.co/collections/iamtatsuki05/mirei
+- Repositorio GitHub: https://github.com/iamtatsuki05/MIREI
+- Modelo base de configuracion y tokenizador: https://huggingface.co/sbintuitions/sarashina2.2-1b
+- Coleccion del tokenizador Sarashina 2.2: https://huggingface.co/collections/sbintuitions/sarashina22
+- Variante encoder del mismo autor: https://huggingface.co/iamtatsuki05/ModernBERT-JP-1B-init
+- Articulo arXiv: https://arxiv.org/abs/2611.41554
 - Licencia MIT: https://opensource.org/license/mit/

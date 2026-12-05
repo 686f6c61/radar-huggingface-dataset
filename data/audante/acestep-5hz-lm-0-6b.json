@@ -14,13 +14,13 @@
   "tags": [
     "safetensors",
     "qwen3",
-    "base_model:ACE-Step/acestep-5Hz-lm-0.6B",
-    "base_model:finetune:ACE-Step/acestep-5Hz-lm-0.6B",
+    "base_model:ACE-Music/acestep-5Hz-lm-0.6B",
+    "base_model:finetune:ACE-Music/acestep-5Hz-lm-0.6B",
     "license:mit",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 37,
+  "downloads_30d": 13,
   "trending_score": 0,
   "parameters": 662884352,
   "parameters_human": "662.9M",

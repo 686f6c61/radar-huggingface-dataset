@@ -65,13 +65,13 @@
     },
     {
       "task": "Automatic Speech Recognition",
-      "dataset": "Vezilka FINKI Lecture ASR Benchmark (speaker_balanced)",
+      "dataset": "Vezilka FINKI Lecture ASR Benchmark (speaker-balanced)",
       "metric": "WER",
       "value": 9.2
     },
     {
       "task": "Automatic Speech Recognition",
-      "dataset": "Vezilka FINKI Lecture ASR Benchmark (speaker_balanced)",
+      "dataset": "Vezilka FINKI Lecture ASR Benchmark (speaker-balanced)",
       "metric": "CER",
       "value": 3.48
     }

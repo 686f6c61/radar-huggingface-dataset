@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "dari-ai/dari-router-1.1",
+  "slug": "dari-ai-dari-router-1-1",
+  "author": "dari-ai",
+  "url": "https://huggingface.co/dari-ai/dari-router-1.1",
+  "created_at": "2026-10-12T18:05:45.000Z",
+  "updated_at": "2026-12-05T00:44:41.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "router",
+    "structured-output",
+    "text-generation",
+    "base_model:Qwen/Qwen3.8-27B",
+    "base_model:adapter:Qwen/Qwen3.8-27B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1091612208,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.8-27B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Dari — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Dari",
+      "snippet": "Le persan dari, en bref dari ou persan, en contexte scientifique parfois appelé persan afghan, est avec ses 33,5 millions de …Read more"
+    },
+    {
+      "title": "Dari - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Dari",
+      "snippet": "Since the 1940s, Radio Afghanistan has broadcast its Dari programs in Kabuli Dari, which ensured the homogenization between the …Read more"
+    },
+    {
+      "title": "Langues en Afghanistan — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Langues_en_Afghanistan",
+      "snippet": "Il existe quarante langues répertoriées en Afghanistan dont deux langues officielles nationale : le dari et le pachto. Le dari (ou …Read more"
+    },
+    {
+      "title": "Document d’aide à la mise en place de l’Analyse et de Maitrise du ...",
+      "url": "https://cpias-occitanie.fr/outils-cpias-occitanie/document-daide-a-la-mise-en-place-de-la-demarche-danalyse-du-risque-infectieux-dari-recueil-analyse-elaboration-du-plan-daction-et-suivi/",
+      "snippet": "Jun 15, 2016 · Après un bref rappel des objectifs du DARI, ce document vous facilitera le recueil, l’analyse, la priorisation et le suivi …Read more"
+    },
+    {
+      "title": "DARI - Abu Dhabi's Trusted Digital Real Estate Ecosystem | ADREC",
+      "url": "https://www.dari.ae/",
+      "snippet": "Aug 23, 2024 · ADREC is the trusted digital ecosystem for real estate in Abu Dhabi. Connecting all real estate stakeholders through …Read more"
+    }
+  ]
+}

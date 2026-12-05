@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 124,
+  "downloads_30d": 214,
   "trending_score": 0,
   "parameters": 10822656,
   "parameters_human": "10.8M",
@@ -72,15 +72,15 @@
     },
     {
       "task": "Open Data search across languages: the dataset that answers a request, among the ones offered",
-      "dataset": "33 requests whose answering datasets are described in another language",
+      "dataset": "31 requests whose answering datasets are described in another language, answers reviewed on 7 November",
       "metric": "Answering dataset offered (%)",
-      "value": 48.5
+      "value": 25.8
     },
     {
       "task": "Open Data search across languages: the dataset that answers a request, among the ones offered",
-      "dataset": "33 requests whose answering datasets are described in another language",
+      "dataset": "31 requests whose answering datasets are described in another language, answers reviewed on 7 November",
       "metric": "Mean reciprocal rank of the answering dataset",
-      "value": 0.363
+      "value": 0.142
     },
     {
       "task": "A search request written again in the language of the passages it is looked up in",
@@ -101,16 +101,5 @@
       "value": 90.9
     }
   ],
-  "sources": [
-    {
-      "title": "Gramscii-IT (Gramscii) - Hugging Face",
-      "url": "https://huggingface.co/Gramscii-IT",
-      "snippet": "Org profile for Gramscii on Hugging Face, the AI community building the future."
-    },
-    {
-      "title": "Gramscii-IT/SemanticRepair-0.8B · Hugging Face",
-      "url": "https://huggingface.co/Gramscii-IT/SemanticRepair-0.8B",
-      "snippet": "The tie-break adapter is a distillation: it learned the choices of a teacher 34 times its size, Qwen3.8-27B, and on 106 tie-breaks it never saw it agrees with that teacher more often than a 35-billion-parameter model does, with 11 times fewer wrong choices."
-    }
-  ]
+  "sources": []
 }

@@ -2,94 +2,90 @@
 
 ## Resumen
 
-`etherluminifer/llm-from-scratch` es un modelo de lenguaje tipo GPT-2 small entrenado desde cero por el autor etherluminifer con el framework Burn, escrito íntegramente en Rust. Se trata de un proyecto de aprendizaje cuyo objetivo no es ofrecer un asistente conversacional, sino reproducir el pipeline completo de entrenamiento de un transformer decoder-only (tokenización, arquitectura, bucle de entrenamiento y evaluación) en un ecosistema distinto de PyTorch. El modelo continúa texto; no está ajustado para seguir instrucciones ni para mantener diálogos.
+llm-from-scratch es un modelo de lenguaje tipo GPT-2 small desarrollado por el usuario etherluminifer como proyecto de aprendizaje. Se trata de una implementación escrita y entrenada desde cero en Rust utilizando el framework Burn, sobre el split `sample-10BT` del dataset fineweb-edu. El modelo tiene 12 capas, dimensión oculta de 768 y una ventana de contexto de 1024 tokens, con un vocabulario BPE byte-level de 32.000 entradas.
 
-La arquitectura es la de GPT-2 small: 12 capas, dimensión de modelo de 768, contexto de 1024 tokens y vocabulario de 32 000 tokens con tokenizador BPE a nivel de byte. El entrenamiento se realizó sobre el split `sample-10BT` del dataset `HuggingFaceFW/fineweb-edu`. El repositorio ocupa 1,6 GB y contiene los pesos en formato Burn (`model.mpk`), la configuración de arquitectura y entrenamiento (`config.json`), el tokenizador (`tokenizer.json`) y las curvas de pérdida (`metrics.csv`).
+No es un modelo conversacional ni un asistente: su única función es la continuación de texto. El checkpoint publicado corresponde a la menor pérdida de validación obtenida (3,4259 tras una época sobre 10.000 millones de tokens). Su interés es fundamentalmente didáctico y de ingeniería: demuestra que es posible entrenar un transformer completo fuera del ecosistema Python/PyTorch, usando Rust y Burn.
 
-Su relevancia es fundamentalmente didáctica y de infraestructura: demuestra que es viable entrenar un transformer de escala GPT-2 fuera del stack habitual de Python, y sirve como referencia para quien quiera replicar el proceso. No es un modelo destinado a producción, y su adopción está limitada por la ausencia de licencia declarada, de pipeline en Hugging Face y de compatibilidad con `transformers`.
+El modelo se distribuye en formato `model.mpk`, un registro nativo de Burn, por lo que no es compatible con `transformers` ni con herramientas estándar de inferencia como llama.cpp o vLLM. Para ejecutarlo es necesario clonar el repositorio de GitHub del autor y compilar el proyecto, que depende de LibTorch a través del crate `tch`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (GPT-2 small), 12 capas, d=768 |
-| Parametros totales | no disponible (tamano declarado como "GPT-2-small-sized"; GPT-2 small canonico: 124 M) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only (GPT-2 small) |
+| Parametros totales | no disponible (tamano GPT-2 small, aproximadamente 124 M segun la arquitectura descrita) |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | 1024 tokens |
-| Tipos de cuantizacion | no disponible (pesos en formato Burn; no se documentan variantes cuantizadas) |
-| Idiomas soportados | ingles (`en`) |
+| Tipos de cuantizacion | no disponible (pesos en formato nativo Burn, sin variantes cuantizadas publicadas) |
+| Idiomas soportados | ingles (en) |
 | Licencia | no disponible |
-| Formato de pesos | Burn record (`model.mpk`); no compatible con safetensors ni GGUF |
-| Vocabulario | 32 000 tokens, BPE a nivel de byte |
-| Dataset de entrenamiento | `HuggingFaceFW/fineweb-edu`, split `sample-10BT` |
-| Framework de entrenamiento | Burn (Rust) |
-| Tamano del repositorio | 1,6 GB |
-| Descargas / likes | 8 / 0 |
+| Formato de pesos | `model.mpk` (registro de Burn); configuracion en `config.json`, tokenizer en `tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura GPT-2 small: un transformer decoder-only con 12 bloques, dimensión oculta de 768 y atención causal estándar sobre una ventana de 1024 tokens. El tokenizador es un BPE a nivel de byte con vocabulario de 32 000 entradas, lo que evita tokens fuera de vocabulario y permite representar cualquier secuencia de bytes, aunque el modelo solo ha sido entrenado con texto en inglés. No se documentan innovaciones arquitectónicas adicionales (no hay atención lineal, MoE, decodificación especulativa ni mecanismos híbridos SSM); el interés del proyecto reside en la implementación, no en la arquitectura.
+El modelo sigue la arquitectura GPT-2 small: 12 capas de transformer decoder-only con dimensión de modelo de 768, atención multi-cabeza estándar y tokenizador BPE byte-level con vocabulario de 32.000 tokens. La ventana de contexto es de 1024 tokens. La implementación está escrita íntegramente en Rust sobre el framework Burn, sin dependencia de PyTorch en el código del modelo (aunque la compilación requiere LibTorch por el crate `tch`).
 
-El entrenamiento se llevó a cabo íntegramente en Rust con el framework Burn sobre el split `sample-10BT` de fineweb-edu, un corpus filtrado por calidad educativa. La model card no especifica el número total de tokens procesados, la composición exacta del dataset, la duración del entrenamiento ni si hubo fases de ajuste fino supervisado o preferencias (RLHF/DPO); todo apunta a un preentrenamiento puro de modelado de lenguaje autorregresivo. El repositorio incluye `metrics.csv` con las curvas de pérdida, y los pesos publicados corresponden al checkpoint con la menor pérdida de validación hasta la fecha, según indica el autor.
+El entrenamiento se realizó sobre el split `sample-10BT` de fineweb-edu, un corpus de texto educativo en inglés filtrado por calidad. Se completó una época sobre 10.000 millones de tokens, alcanzando una pérdida de validación de 3,4259. No se menciona en la información disponible el uso de RLHF, DPO ni ninguna fase de ajuste fino posterior al preentrenamiento. Tampoco se detalla la composición exacta del dataset más allá de la referencia a fineweb-edu. La decodificación es greedy (argmax), lo que provoca repeticiones en la salida.
 
 ## Capacidades
 
-- Continuación de texto en inglés: el modelo predice el siguiente token y genera texto coherente a nivel local dentro de su ventana de contexto.
-- Modelado de lenguaje autorregresivo: útil para experimentos de perplejidad, ablaciones y reproducción de resultados.
-- No dispone de modo de razonamiento explícito, cadena de pensamiento ni "thinking mode".
+- Continuación de texto en inglés: el modelo completa fragmentos de texto a partir de un prompt dado.
+- Generación autoregresiva con decodificación greedy (argmax), sin muestreo estocástico configurado por defecto.
+- Entrenamiento sobre corpus educativo, lo que puede reflejar cierto sesgo hacia registro expositivo y académico.
 - No soporta tool calling ni function calling.
-- No está diseñado para uso agéntico ni razonamiento multi-paso.
-- Multilingüismo: limitado al inglés; no se ha entrenado ni evaluado en otros idiomas.
-- Sin capacidades de visión, audio ni multimodalidad.
-- No está ajustado para seguir instrucciones (no es un modelo instruct/chat).
+- No soporta razonamiento multi-paso ni comportamiento agente.
+- No dispone de modo de razonamiento (thinking) ni etiquetas think.
+- No tiene capacidades de visión, audio ni multimodalidad.
+- Multilingüismo: únicamente inglés; no se ha entrenado ni evaluado en otros idiomas.
+- No es un modelo de chat: no está ajustado para seguir instrucciones ni mantener conversaciones.
 
 ## Casos de uso
 
-- Reproducción de un pipeline de entrenamiento en Rust: el repositorio y los pesos permiten estudiar de principio a fin cómo se construye, entrena y evalúa un GPT-2 small con Burn, incluyendo tokenizador, configuración y curvas de pérdida.
-- Docencia y formación en sistemas: sirve como ejemplo mínimo y legible de un transformer decoder-only para explicar atención causal, tokenización BPE y bucle de entrenamiento sin la complejidad de un framework de Python.
-- Experimentos de continuación de texto en inglés: generación de continuaciones sobre prompts cortos para analizar el comportamiento de un modelo de 124 M de parámetros entrenado con un presupuesto reducido.
-- Benchmark de referencia para frameworks alternativos: comparar throughput, uso de memoria y pérdida de validación de Burn frente a implementaciones equivalentes en PyTorch sobre el mismo dataset.
-- Investigación sobre calidad de datos: al estar entrenado sobre `sample-10BT` de fineweb-edu, permite estudiar el efecto del filtrado por calidad educativa en las curvas de pérdida de un modelo pequeño.
-- Base para ajuste fino posterior: los pesos pueden servir como punto de partida para experimentos de fine-tuning en tareas concretas de inglés, siempre que se resuelva la conversión desde el formato Burn.
+- Experimentación educativa en entrenamiento de LLM: sirve para estudiar el pipeline completo de preentrenamiento (tokenización, bucle de entrenamiento, evaluación de pérdida) en un lenguaje distinto de Python, con curvas de pérdida publicadas en `metrics.csv`.
+- Investigación sobre frameworks alternativos: permite evaluar el rendimiento y la ergonomía de Burn y Rust para cargas de trabajo de deep learning, comparando con implementaciones equivalentes en PyTorch.
+- Pruebas de infraestructura de inferencia en Rust: útil para validar toolchains de compilación con LibTorch, gestión de dispositivos (CPU/CUDA) y despliegue de modelos fuera del ecosistema habitual.
+- Generación de texto de relleno o completado en dominios educativos: dado su entrenamiento sobre fineweb-edu, puede completar párrafos de tono expositivo en inglés, aunque con calidad limitada por su tamaño y la decodificación greedy.
+- Referencia para comparativas de arquitectura: al ser una reimplementación fiel de GPT-2 small, permite contrastar resultados de pérdida con el GPT-2 original bajo el mismo corpus.
+- Docencia y formación técnica: adecuado como ejemplo práctico en cursos sobre transformers, donde los estudiantes pueden inspeccionar el código, el tokenizador y las curvas de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo referencia `metrics.csv` con las curvas de pérdida de entrenamiento y validación; no hay datos de MMLU, HumanEval, GSM8K, HellaSwag ni de perplejidad sobre conjuntos de evaluación estándar.
+No se han publicado resultados de benchmarks en la informacion disponible. El único dato de rendimiento reportado es la pérdida de validación de 3,4259 tras una época sobre 10.000 millones de tokens del split `sample-10BT` de fineweb-edu.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Para un modelo de ~124 M de parámetros, una estimación razonable en fp32 es de aproximadamente 0,5 GB de pesos más activaciones y caché KV para 1024 tokens; en fp16, alrededor de 0,25 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM debería ser suficiente; no se documentan requisitos oficiales.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU de consumo moderna (GTX 1060 en adelante, RTX 3060/4060, etc.), aunque no hay confirmación del autor.
-- Opciones de despliegue: el modelo solo se ejecuta con el código del proyecto en Rust con Burn (`model.mpk`); no es compatible con vLLM, llama.cpp, Ollama, TGI ni `transformers` sin una conversión previa de pesos.
+- VRAM estimada para inferencia: no disponible de forma explícita; con aproximadamente 124 M de parámetros en precisión completa (fp32) el modelo ocuparía del orden de 500 MB, y en fp16 alrededor de 250 MB, aunque estas cifras son estimaciones derivadas de la arquitectura, no datos publicados.
+- GPU recomendadas: no se especifican; el modelo se ejecuta por defecto en CPU y admite `--device cuda` para GPU.
+- Compatibilidad con GPU de consumo: por tamaño, cabría en cualquier GPU de consumo moderna (RTX 3060, RTX 4090, etc.), pero no se han publicado requisitos oficiales ni pruebas.
+- Opciones de despliegue: exclusivamente mediante el repositorio de GitHub del autor (`cargo run --release -- generate-text`). No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que el formato `model.mpk` es nativo de Burn.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / ecosistema | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| etherluminifer/llm-from-scratch | GPT-2 small (~124 M, no confirmado) | 1024 | no disponible | Burn (`model.mpk`), Rust | Hugging Face, 8 descargas |
-| GPT-2 small (OpenAI) | 124 M | 1024 | MIT | PyTorch, safetensors, GGUF | Ampliamente disponible |
-| GPT-2 medium (OpenAI) | 355 M | 1024 | MIT | PyTorch, safetensors, GGUF | Ampliamente disponible |
-| Modelos GPT-2 reentrenados en otros frameworks | ~124 M | 1024 | variable | variable | variable |
+| llm-from-scratch (etherluminifer) | ~124 M (GPT-2 small) | 1024 | no disponible | Burn `.mpk` | Hugging Face + GitHub |
+| GPT-2 small (OpenAI) | 124 M | 1024 | MIT | safetensors / PyTorch | Hugging Face, `transformers` |
+| GPT-2 medium (OpenAI) | 355 M | 1024 | MIT | safetensors / PyTorch | Hugging Face, `transformers` |
+| Modelos GPT-2 reentrenados en Rust (varios autores) | variable | variable | variable | variable | Hugging Face |
 
-La comparación relevante no es de rendimiento, sino de ecosistema: frente a GPT-2 small de OpenAI, este modelo ofrece una implementación en Rust con Burn y un pipeline reproducible, pero carece de licencia declarada, de integración con `transformers` y de cualquier evaluación pública. No se dispone de datos de benchmarks para establecer una comparación cuantitativa.
+La comparativa directa más pertinente es con GPT-2 small de OpenAI, del que este modelo replica la arquitectura. La diferencia principal es el ecosistema: GPT-2 small se integra en `transformers` y herramientas estándar, mientras que llm-from-scratch requiere compilación propia en Rust. No se dispone de datos de benchmarks que permitan comparar rendimiento entre ambos.
 
 ## Limitaciones y advertencias
 
-- Proyecto de aprendizaje declarado por el autor: no es un modelo conversacional ni un asistente; solo continúa texto.
-- Sin licencia declarada: no se puede asumir permiso para uso comercial ni para redistribución; es necesario contactar con el autor.
-- Solo inglés: no se ha entrenado ni evaluado en castellano ni en otros idiomas.
-- Contexto limitado a 1024 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
-- Riesgo elevado de alucinación y de generar contenido factualmente incorrecto, propio de un modelo de 124 M entrenado con un presupuesto reducido.
-- Sesgos heredados de fineweb-edu: el corpus filtrado por calidad educativa no elimina sesgos de género, raza, ideología ni geográficos.
-- Incompatibilidad con el ecosistema estándar: los pesos en formato Burn no se cargan con `transformers`, vLLM, llama.cpp ni Ollama sin una conversión manual.
-- Sin pipeline declarado en Hugging Face, sin descargas significativas (8) y sin mantenimiento comunitario constatable; el soporte depende del repositorio de GitHub del autor.
-- No apto para producción: sin benchmarks, sin garantías de calidad y con un checkpoint descrito como "el de menor pérdida de validación hasta ahora", lo que sugiere un entrenamiento posiblemente en curso o no finalizado.
+- Modelo de continuación de texto, no de instrucciones: no debe usarse como asistente conversacional ni para tareas que requieran seguir órdenes.
+- Decodificación greedy por defecto, lo que produce salidas repetitivas y de baja diversidad.
+- Entrenado únicamente en inglés; no soporta castellano ni otros idiomas.
+- Ventana de contexto limitada a 1024 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
+- Pérdida de validación de 3,4259, relativamente alta, coherente con un modelo pequeño entrenado una sola época; se esperan errores factuales y alucinaciones frecuentes.
+- Licencia no especificada: no queda claro si se permite uso comercial; conviene contactar con el autor antes de cualquier uso en producción.
+- Formato de pesos propietario de Burn: no es portable a otras herramientas sin conversión manual, y el `config.json` incluye una ruta absoluta al tokenizador de la máquina de entrenamiento que debe corregirse antes de ejecutar.
+- Requiere compilar el proyecto en Rust con LibTorch, lo que añade complejidad de despliegue frente a modelos en safetensors o GGUF.
+- Proyecto de aprendizaje sin mantenimiento garantizado ni evaluación independiente; no se han publicado análisis de sesgos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/etherluminifer/llm-from-scratch
-- Repositorio del proyecto (código Rust + Burn): https://github.com/thibthibaut/llm-from-scratch
+- Hugging Face: https://huggingface.co/etherluminifer/llm-from-scratch
+- Repositorio GitHub: https://github.com/thibthibaut/llm-from-scratch
 - Framework Burn: https://burn.dev
-- Dataset de entrenamiento: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Dataset fineweb-edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu

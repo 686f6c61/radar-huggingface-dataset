@@ -2,112 +2,113 @@
 
 ## Resumen
 
-EasyOCR para dispositivos Qualcomm es una adaptación optimizada del conocido motor de reconocimiento óptico de caracteres EasyOCR, publicada por Qualcomm en Hugging Face bajo licencia Apache 2.0. No se trata de un modelo de lenguaje, sino de un pipeline de visión por computador compuesto por dos redes neuronales convolucionales: un detector de texto (20,8 millones de parámetros, checkpoint `easyocr-small-stage1`) y un reconocedor de texto (3,84 millones de parámetros). El conjunto se distribuye en formato ONNX, QNN_DLC y TFLite, compilado específicamente para ejecutarse en la NPU de los chipsets Snapdragon y Dragonwing de Qualcomm.
+EasyOCR es un sistema de reconocimiento óptico de caracteres (OCR) basado en aprendizaje profundo que detecta y transcribe texto en imágenes. Esta ficha corresponde a la versión publicada por Qualcomm en Hugging Face, que no es el modelo original de EasyOCR sino una exportación optimizada del mismo para ejecutarse en dispositivos con aceleración NPU de Qualcomm (Snapdragon y Dragonwing). El modelo original fue desarrollado por JaidedAI y esta variante ha sido compilada, perfilada y evaluada mediante Qualcomm AI Hub Workbench.
 
-El modelo resuelve el problema de extraer texto de imágenes (image-to-text) en escenarios de borde, donde no hay acceso a GPU de servidor ni a servicios en la nube. Su relevancia actual radica en que permite ejecutar OCR multilingüe (más de 80 idiomas según la model card) íntegramente en el dispositivo, con latencias de inferencia del detector que oscilan entre 4,8 ms y 77 ms según el chipset y la precisión (float frente a w8a8), lo que lo hace apto para aplicaciones móviles, escáneres de documentos, traducción en tiempo real y accesibilidad.
+El sistema consta de dos componentes diferenciados: un detector de texto de 20,8 millones de parámetros y un reconocedor de 3,84 millones de parámetros, con un tamano en coma flotante de 79,2 MB y 14,7 MB respectivamente. La entrada se procesa a una resolución de 608x800 píxeles. El modelo soporta más de 80 idiomas y los principales sistemas de escritura, según la model card del autor.
 
-La entrada del modelo está fijada a una resolución de 608x800 píxeles. El repositorio ocupa 4,9 GB e incluye los artefactos pre-exportados para distintos runtimes. La ficha se centra en los datos publicados por el autor; cualquier dato no presente en la model card se marca explícitamente como no disponible.
+La relevancia de esta publicación radica en que ofrece artefactos pre-exportados en múltiples runtimes (ONNX, QNN_DLC y TFLite) con precisiones float y w8a8, lo que permite desplegar OCR en dispositivos de borde (móviles, portátiles ARM y plataformas IoT) sin necesidad de infraestructura en la nube. La licencia Apache 2.0 facilita su integración en productos comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline OCR de dos etapas: detector de texto convolucional + reconocedor de texto convolucional (basado en EasyOCR de JaidedAI) |
+| Arquitectura | Pipeline OCR de dos etapas: detector de texto y reconocedor (implementación EasyOCR de JaidedAI, exportada para Qualcomm) |
 | Parametros totales | 24,64 M (20,8 M detector + 3,84 M reconocedor) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen fija de 608x800) |
-| Tipos de cuantizacion | float y w8a8 (pesos y activaciones de 8 bits) |
-| Idiomas soportados | más de 80 idiomas y todos los sistemas de escritura populares (según la model card) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | float y w8a8 (pesos y activaciones a 8 bits) |
+| Idiomas soportados | Más de 80 idiomas y principales sistemas de escritura (según model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX, QNN_DLC, TFLite (no se distribuyen safetensors ni GGUF) |
+| Formato de pesos | ONNX, QNN_DLC, TFLite (artefactos pre-exportados) y PyTorch para exportación personalizada |
+| Resolucion de entrada | 608x800 píxeles |
+| Checkpoint | easyocr-small-stage1 |
+| Tamano del repo | 4,9 GB |
+| Runtime evaluado | QAIRT 2.51, ONNX Runtime 1.30.0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura de EasyOCR original: una etapa de detección de regiones de texto en la imagen y una etapa de reconocimiento que transcribe cada región detectada. El detector emplea un backbone convolucional con 20,8 M de parámetros y el reconocedor una red convolucional más ligera de 3,84 M de parámetros. Qualcomm no ha publicado detalles sobre el conjunto de datos de entrenamiento, el número de tokens o imágenes procesadas, ni si se aplicaron técnicas de ajuste fino adicionales; la model card solo indica que se basa en la implementación de JaidedAI y que el checkpoint utilizado es `easyocr-small-stage1`.
+El modelo sigue la arquitectura de EasyOCR original, que es un pipeline de dos etapas. La primera etapa es un detector de texto basado en una red convolucional (CRAFT en la implementación original de EasyOCR) que localiza regiones con texto en la imagen. La segunda etapa es un reconocedor que transcribe el contenido de cada región detectada. En esta exportación de Qualcomm, el detector tiene 20,8 M de parámetros y el reconocedor 3,84 M, lo que da un total de aproximadamente 24,64 M de parámetros.
 
-La innovación técnica de esta publicación no está en la arquitectura, sino en el proceso de exportación y compilación: Qualcomm AI Hub Workbench compila los modelos para la NPU (Unidad de Procesamiento Neural) de sus chipsets, generando artefactos QNN_DLC, TFLite y ONNX con cuantización w8a8 opcional. Esto permite que un modelo originalmente pensado para GPU de escritorio se ejecute con aceleración hardware en dispositivos móviles y de borde. No se documentan técnicas como decodificación especulativa o atención lineal, ya que no aplican a este tipo de red convolucional.
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens o imágenes utilizadas, ni sobre si se aplicaron técnicas de RLHF o ajuste fino específico. La model card indica que el checkpoint utilizado es `easyocr-small-stage1` y que los artefactos han sido compilados y perfilados con Qualcomm AI Hub Workbench. La innovación principal de esta publicación no está en el entrenamiento sino en la optimización para hardware: exportación a ONNX, QNN_DLC y TFLite, cuantización w8a8 y ejecución sobre la NPU de los chipsets Snapdragon y Dragonwing.
 
 ## Capacidades
 
-- Detección de regiones de texto en imágenes con resolución de entrada de 608x800 píxeles.
-- Reconocimiento óptico de caracteres (OCR) en más de 80 idiomas y todos los sistemas de escritura populares, según la model card.
-- Extracción de texto de documentos escaneados, fotografías, señales, pantallas y escenas naturales.
-- Ejecución acelerada por NPU en chipsets Snapdragon y Dragonwing de Qualcomm.
-- Soporte de dos precisiones (float y w8a8) para equilibrar latencia y memoria.
-- No dispone de tool calling, function calling, razonamiento multi-paso ni modo de pensamiento: es un modelo puramente perceptivo de imagen a texto.
-- No se documentan capacidades de audio, vídeo ni generación de texto libre.
+- Detección de regiones con texto en imágenes a resolución 608x800.
+- Reconocimiento y transcripción de texto en más de 80 idiomas y principales sistemas de escritura.
+- Procesamiento de imágenes con texto en escenas naturales, documentos y capturas.
+- Ejecución en NPU de dispositivos Qualcomm con latencias de inferencia del detector entre 4,8 ms y 77,4 ms según chipset y precisión.
+- Exportación a múltiples runtimes: ONNX (float y w8a8), QNN_DLC (float) y TFLite (float y w8a8).
+- Soporte de exportación con pesos personalizados, formas de entrada personalizadas y configuraciones de dispositivo mediante la librería Qualcomm AI Hub Models.
+- No se menciona soporte de tool calling, agentes, razonamiento multi-paso ni modo thinking; es un modelo de visión puro.
 
 ## Casos de uso
 
-- Digitalización de documentos en movil: el pipeline detecta y transcribe texto de fotografías de facturas, contratos o apuntes directamente en la NPU del telefono, con latencias del detector de 4,8 a 26 ms en chipsets Snapdragon 8 Elite y 8 Gen 3 en precisión w8a8, sin enviar datos a la nube.
-- Traducción en tiempo real con la camara: integrado en una app de realidad aumentada, el modelo extrae el texto de carteles o menus y lo pasa a un motor de traducción local; su soporte de más de 80 idiomas y su bajo consumo de memoria (rangos de 0 a 264 MB según chipset) lo hacen viable en dispositivos de gama alta.
-- Accesibilidad para personas con discapacidad visual: un lector de pantalla puede capturar la imagen de la camara, ejecutar EasyOCR en local y sintetizar el texto detectado mediante TTS, todo sin conexión y con latencia inferior a 100 ms en el conjunto detector-reconocedor.
-- Escaneo de codigos y matrículas en logistica: el detector localiza regiones de texto en imágenes de almacén y el reconocedor transcribe etiquetas y matrículas en dispositivos rugged con chipsets Dragonwing IQ-8275 o QCS8550, con tiempos de 14 a 35 ms en w8a8.
-- Procesamiento de formularios en el borde: en terminales de punto de venta o quioscos con Snapdragon X Elite, el modelo extrae campos de formularios en papel para su validación posterior, manteniendo los datos personales en el dispositivo.
-- Automatizacion de la introduccion de datos en aplicaciones de escritorio: en portatiles con Snapdragon X Elite o X2 Elite, el modelo puede ejecutarse sobre capturas de pantalla para extraer texto de aplicaciones legacy, con latencias de detector de 6,7 a 12,6 ms en w8a8.
-- Moderacion de contenido basada en texto en imagenes: plataformas moviles pueden detectar texto ofensivo en imágenes subidas por usuarios antes de enviarlas al servidor, reduciendo costes de ancho de banda y cumpliendo requisitos de privacidad.
+- Digitalización de documentos en movil: el detector y el reconocedor pueden ejecutarse en la NPU de un Snapdragon 8 Gen 3 en torno a 9,6 ms (w8a8) para el detector, permitiendo escanear facturas, tickets y formularios en tiempo real sin conexión.
+- Traducción de carteles y menús: al soportar más de 80 idiomas, el modelo puede extraer texto de imágenes capturadas con la cámara y pasarlo a un motor de traducción local, útil en aplicaciones de viaje.
+- Accesibilidad para personas con discapacidad visual: integración en gafas o aplicaciones móviles que lean en voz alta el texto del entorno, con latencias compatibles con uso interactivo.
+- Automatización de procesos en dispositivos IoT industriales: lectura de etiquetas, códigos y seriales en líneas de producción usando plataformas Dragonwing IQ-8275 o QCS8550, con inferencia en el propio dispositivo.
+- Extracción de datos de documentos en portátiles ARM: los chipsets Snapdragon X Elite y X2 Elite permiten ejecutar OCR local en aplicaciones de escritorio sin enviar imágenes a la nube.
+- Procesamiento por lotes en el borde para digitalización de archivos: el bajo consumo de memoria (rangos de 1 a 232 MB según chipset y precisión) facilita el despliegue en dispositivos con recursos limitados.
+- Preprocesamiento en pipelines de visión: el texto extraído puede alimentar modelos de lenguaje o sistemas de búsqueda documental en arquitecturas híbridas de borde.
 
 ## Benchmarks y rendimiento
 
-La model card no publica métricas de calidad de OCR (como precisión, F1 o CER) sobre conjuntos estándar. Sin embargo, sí incluye una tabla de rendimiento de inferencia del detector por chipset y precisión. Se reproduce un subconjunto representativo:
+La model card proporciona tiempos de inferencia del detector en distintos chipsets Qualcomm, pero no incluye métricas de calidad (precisión, recall, F1, exactitud de transcripción) ni comparaciones con otros modelos OCR. Se reproduce una selección representativa de los datos disponibles:
 
-| Chipset | Runtime | Precision | Tiempo de inferencia (ms) | Memoria pico (MB) | Unidad de computo |
-|---|---|---|---|---|---|
-| Snapdragon 8 Elite Extreme Gen 6 Mobile | ONNX | w8a8 | 4,789 | 2 - 157 | NPU |
-| Snapdragon 8 Elite Gen 6 Mobile | ONNX | w8a8 | 4,995 | 2 - 159 | NPU |
-| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | ONNX | w8a8 | 5,451 | 0 - 161 | NPU |
-| Snapdragon 8 Elite For Galaxy Mobile | ONNX | w8a8 | 7,314 | 2 - 159 | NPU |
-| Snapdragon 8 Gen 3 Mobile | ONNX | w8a8 | 9,627 | 2 - 212 | NPU |
-| Snapdragon 8 Gen 1 Mobile | ONNX | w8a8 | 16,534 | 2 - 213 | NPU |
-| Snapdragon X2 Elite | ONNX | w8a8 | 6,709 | 1 - 1 | NPU |
-| Snapdragon X Elite | ONNX | w8a8 | 12,632 | 19 - 19 | NPU |
-| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | ONNX | float | 15,868 | 3 - 162 | NPU |
-| Snapdragon 8 Elite For Galaxy Mobile | ONNX | float | 22,168 | 2 - 159 | NPU |
-| Snapdragon 8 Gen 3 Mobile | ONNX | float | 26,464 | 8 - 232 | NPU |
-| Snapdragon 8 Gen 1 Mobile | ONNX | float | 65,995 | 8 - 239 | NPU |
-| Snapdragon X Elite | ONNX | float | 35,961 | 36 - 36 | NPU |
-| Qualcomm Dragonwing IQ-8275 | ONNX | float | 77,341 | 6 - 15 | NPU |
-| Qualcomm Dragonwing QCS8550 (Proxy) | ONNX | float | 35,011 | 0 - 264 | NPU |
+| Chipset | Runtime | Precision | Tiempo inferencia detector (ms) | Memoria pico (MB) |
+|---|---|---|---|---|
+| Snapdragon 8 Elite Extreme Gen 6 Mobile | ONNX | float | 13,561 | 0 - 156 |
+| Snapdragon 8 Elite Gen 6 Mobile | ONNX | float | 14,164 | 0 - 157 |
+| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | ONNX | float | 15,843 | 5 - 166 |
+| Snapdragon 8 Gen 3 Mobile | ONNX | float | 26,464 | 8 - 232 |
+| Snapdragon 8 Gen 1 Mobile | ONNX | float | 65,115 | 1 - 230 |
+| Snapdragon X Elite | ONNX | float | 35,995 | 35 - 35 |
+| Snapdragon 8 Elite Gen 6 Mobile | ONNX | w8a8 | 4,994 | 2 - 159 |
+| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | ONNX | w8a8 | 5,453 | 2 - 163 |
+| Snapdragon 8 Gen 3 Mobile | ONNX | w8a8 | 9,627 | 2 - 212 |
+| Snapdragon 8 Gen 1 Mobile | ONNX | w8a8 | 16,564 | 2 - 213 |
+| Qualcomm Dragonwing IQ-8275 | ONNX | w8a8 | 14,481 | 1 - 11 |
+| Qualcomm Dragonwing Q-8750 | ONNX | w8a8 | 7,241 | 2 - 160 |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no son aplicables a un modelo de OCR.
+No se han publicado resultados de benchmarks de calidad (exactitud de reconocimiento) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el sentido tradicional; el modelo está pensado para NPU de dispositivos Qualcomm. El tamaño de los pesos en float es de 79,2 MB (detector) + 14,7 MB (reconocedor), aproximadamente 94 MB, y en w8a8 se reduce aproximadamente a la mitad.
-- GPU recomendadas: no se documentan GPU de escritorio; el objetivo son las NPU integradas en Snapdragon 8 Elite, 8 Gen 3, 8 Gen 1, X Elite, X2 Elite, Dragonwing IQ-8275, IQ-9075, IQ-X7181, QCS8550 y QCS8450.
-- Cabe en GPU consumer: no es el caso de uso; los artefactos publicados son para ONNX Runtime, QNN y TFLite, no para CUDA.
-- Opciones de despliegue: ONNX Runtime 1.30.0 con QAIRT 2.51, QNN_DLC con QAIRT 2.51, TFLite con QAIRT 2.51. La librería `qualcomm/ai-hub-models` (v0.67.0) permite exportar con configuraciones personalizadas.
-- Latencia y throughput: el detector tarda entre 4,8 ms y 77,3 ms según chipset y precisión (ver tabla de benchmarks). No se publican datos de latencia del reconocedor ni de throughput conjunto en la información disponible.
+- VRAM estimada para inferencia: no aplica en el sentido tradicional; el modelo está pensado para NPU de dispositivos Qualcomm. En float, el detector ocupa 79,2 MB y el reconocedor 14,7 MB de pesos.
+- Memoria pico observada: entre 1 MB y 232 MB según chipset y precisión (w8a8 reduce el tiempo de inferencia aproximadamente a la mitad respecto a float en los mismos chipsets).
+- GPU recomendadas: no se documentan GPU discretas; el objetivo son NPU integradas en Snapdragon 8 Gen 1, 8 Gen 3, 8 Elite, 8 Elite Gen 5, 8 Elite Gen 6, X Elite, X2 Elite, Dragonwing IQ-8275, IQ-9075, IQ-X7181, QCS8550 y QCS8450.
+- Cabe en dispositivos de consumo: sí, en móviles y portátiles con los chipsets citados; no se indica soporte para GPU de consumo tipo RTX 4090.
+- Opciones de despliegue: ONNX Runtime 1.30.0, QAIRT 2.51 (QNN_DLC), TFLite, y la librería Qualcomm AI Hub Models para exportación personalizada.
+- Latencia y throughput: latencias del detector entre 4,778 ms (Snapdragon 8 Elite Extreme Gen 6, w8a8) y 77,448 ms (Dragonwing IQ-8275, float). No se proporcionan datos de throughput del reconocedor ni del pipeline completo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/Entrada | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qualcomm/EasyOCR | 24,64 M (total) | Imagen 608x800 | más de 80 | Apache 2.0 | Hugging Face, artefactos ONNX/QNN/TFLite |
-| EasyOCR (JaidedAI, original) | no disponible en la informacion | no disponible | más de 80 | Apache 2.0 | GitHub, PyPI |
-| PaddleOCR | no disponible en la informacion | no disponible | no disponible | Apache 2.0 | GitHub, PyPI |
-| Tesseract OCR | no disponible en la informacion | no disponible | más de 100 | Apache 2.0 | GitHub, paquetes del sistema |
+| EasyOCR (Qualcomm) | 24,64 M (detector + reconocedor) | Imagen 608x800 | 80+ | Apache 2.0 | Hugging Face, AI Hub |
+| EasyOCR original (JaidedAI) | No disponible en la información | No disponible | 80+ | Apache 2.0 | GitHub, PyPI |
+| Tesseract OCR | No disponible en la información | No disponible | 100+ | Apache 2.0 | Repositorios estándar |
+| PaddleOCR | No disponible en la información | No disponible | 80+ | Apache 2.0 | GitHub, Hugging Face |
 
-La comparativa se limita a alternativas de la misma categoría (OCR). No se dispone de datos de parámetros, contexto ni rendimiento de PaddleOCR o Tesseract en la información proporcionada, por lo que se marcan como no disponibles. La ventaja diferencial de la versión de Qualcomm es la compilación para NPU de sus chipsets y los artefactos pre-exportados; el EasyOCR original está orientado a CPU/GPU de propósito general.
+No se dispone de datos de benchmarks comparativos en la información proporcionada para establecer diferencias de calidad entre estas alternativas. La ventaja diferencial de la versión de Qualcomm es la optimización para NPU de dispositivos Qualcomm y la disponibilidad de artefactos pre-exportados en ONNX, QNN_DLC y TFLite.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la model card; al ser un modelo de OCR, puede tener un rendimiento desigual según el sistema de escritura, la calidad de la imagen y las condiciones de iluminación.
-- Riesgo de alucinación: en OCR, el equivalente es la transcripción errónea de caracteres; no se publican métricas de tasa de error (CER/WER) que permitan cuantificarlo.
-- Limitaciones de contexto o idioma: aunque se indican más de 80 idiomas, no se detalla la lista ni el rendimiento por idioma; la entrada está fijada a 608x800 píxeles, lo que puede limitar la detección de texto muy pequeño o en imágenes de alta resolución sin preprocesado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe conservar el aviso de licencia y atribuir a Qualcomm y a JaidedAI; conviene revisar las condiciones de los artefactos pre-exportados y de QAIRT.
-- Caveats para producción: los artefactos están compilados para chipsets Qualcomm concretos; en otros hardware habría que reexportar el modelo. No se publican datos de latencia del reconocedor ni de precisión global, por lo que la evaluación en el dominio objetivo es imprescindible antes de desplegar.
+- No se han publicado métricas de calidad (exactitud, F1, tasa de error por carácter) en la información disponible, lo que impide evaluar su precisión frente a otros motores OCR.
+- El rendimiento está documentado únicamente para hardware Qualcomm; en otras plataformas (GPU NVIDIA, CPU x86) no se ofrecen latencias ni garantías de optimización.
+- La model card no detalla sesgos conocidos, pero al ser un modelo entrenado sobre datos no especificados, puede heredar sesgos en la transcripción de determinados sistemas de escritura o tipografías.
+- Riesgo de alucinación: en OCR, esto se traduce en errores de sustitución, omisión o inserción de caracteres, especialmente en imágenes de baja calidad o texto manuscrito; no se documenta el comportamiento en estos casos.
+- Aunque se indican más de 80 idiomas, no se especifica el nivel de soporte ni la calidad por idioma; conviene validar el rendimiento en el idioma objetivo antes de producción.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo deriva de EasyOCR (JaidedAI), por lo que conviene revisar también las condiciones del proyecto original.
+- El tamano del repo (4,9 GB) incluye múltiples artefactos; el despliegue real solo requiere los ficheros del runtime elegido.
+- No se documentan limitaciones específicas de contexto ni de resolución más allá de la entrada fija de 608x800.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/qualcomm/EasyOCR
+- Hugging Face: https://huggingface.co/qualcomm/EasyOCR
 - EasyOCR en Qualcomm AI Hub: https://aihub.qualcomm.com/models/easyocr
-- Repositorio ai-hub-models (v0.67.0): https://github.com/qualcomm/ai-hub-models/blob/v0.67.0/src/qai_hub_models/models/easyocr
+- Repositorio Qualcomm AI Hub Models: https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/easyocr
 - Implementación original de EasyOCR (JaidedAI): https://github.com/JaidedAI/EasyOCR
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Descarga ONNX float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/easyocr/releases/v0.67.0/easyocr-onnx-float.zip
-- Descarga ONNX w8a8: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/easyocr/releases/v0.67.0/easyocr-onnx-w8a8.zip
-- Descarga QNN_DLC float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/easyocr/releases/v0.67.0/easyocr-qnn_dlc-float.zip
-- Descarga TFLite float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/easyocr/releases/v0.67.0/easyocr-tflite-float.zip
-- Descarga TFLite w8a8: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/easyocr/releases/v0.67.0/easyocr-tflite-w8a8.zip
-- Sitio corporativo de Qualcomm: https://www.qualcomm.com/
+- Qualcomm (sitio corporativo): https://www.qualcomm.com/
+- Qualcomm en Wikipedia: https://en.wikipedia.org/wiki/Qualcomm

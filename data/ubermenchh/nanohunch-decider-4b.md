@@ -2,100 +2,97 @@
 
 ## Resumen
 
-nanohunch-decider-4b es un adaptador LoRA de rango 16 sobre Qwen3-4B-Instruct-2507, desarrollado por el usuario independiente ubermenchh. Su funcion no es generar texto, sino devolver probabilidades calibradas para preguntas de decision tipadas: eleccion multiple (choice), si/no (noul) y puntuacion ordinal (score). El modelo aplica softmax sobre los logits de las etiquetas de respuesta en el ultimo token, de modo que cada consulta requiere una sola pasada forward sin decodificacion autoregresiva.
+nanohunch-decider-4b es un adaptador LoRA (no un modelo completo) desarrollado por el usuario ubermenchh sobre el modelo base Qwen/Qwen3.5-4B. Su propósito es convertir un modelo de lenguaje generativo de 4.000 millones de parámetros en un motor de decisión calibrado: dado un estado, una pregunta y un conjunto de opciones (de A a Z), el adaptador produce una distribución de probabilidad sobre las opciones en una única pasada hacia delante, sin generar tokens de texto. La innovación principal reside en el enfoque de "system-one": razonamiento implícito en el forward pass en lugar de cadena de pensamiento explícita.
 
-El adaptador se entrena sobre 4.000 preguntas de decision con objetivos suaves (la probabilidad del profesor en lugar de una etiqueta dura), y se evalua en el benchmark OpenDecisions (2.352 preguntas reservadas), donde alcanza una capacidad de 57,1 puntos frente a los 53,1 del Qwen3-4B-Base sin entrenar. La metrica de capacidad se define como (Inteligencia + Calibracion) / 2 segun el script de puntuacion del propio dataset.
+El adaptador se entrenó sobre 80.000 filas del dataset DecisionBank-260k, mezcladas con un 16% de elementos adversariales, perturbaciones de forma JSON-prosa y pruebas de robustez multilingüe. El resultado se evalúa sobre el benchmark OpenDecisions (2.352 preguntas held-out sin ajuste), donde alcanza una puntuación de Capability de 77,1 en el Track 1 (pasada única, 0 tokens generados) y 76,5 en el Track 2 (pensamiento condicional opcional al 18,7% de tasa de CoT).
 
-Es un artefacto de investigacion, no un modelo de produccion. Se distribuye en dos formatos (PEFT para transformers y MLX para Apple Silicon) bajo licencia Apache 2.0. Su relevancia radica en demostrar que un adaptador pequeno puede mejorar la calibracion de un modelo de 4B en tareas de decision estructurada sin generar texto, lo que reduce latencia y coste en pipelines de clasificacion y enrutamiento.
+Es relevante porque demuestra que un modelo de 4B con un adaptador ligero puede superar en tareas de decisión calibrada a su versión instruct original (v1 con Qwen3-4B-Instruct obtenía 57,1 de Capability, es decir, +20,0 puntos). El adaptador se distribuye en formatos PEFT (safetensors) y MLX (npz), con licencia apache-2.0, aunque el autor advierte que los subconjuntos de DecisionBank tienen licencias mixtas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rango 16, alpha 32) sobre Qwen3-4B-Instruct-2507 (transformer decoder-only) |
-| Parametros totales | 4B (modelo base); adaptador LoRA: no disponible con precision (fichero de 132 MB) |
+| Arquitectura | Adaptador LoRA híbrido sobre Qwen3.5-4B (24 capas GatedDeltaNet de atención lineal + 8 capas de atención completa) |
+| Parametros totales | No disponible (el adaptador LoRA con r=32, alpha=64; el modelo base Qwen3.5-4B tiene 4B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3-4B-Instruct-2507) |
-| Tipos de cuantizacion | No disponible (pesos publicados en bfloat16 para PEFT y en formato MLX) |
-| Idiomas soportados | No disponible (heredados del modelo base) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT), npz (MLX) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors y npz; el modelo base admite las cuantizaciones habituales de Qwen3.5-4B) |
+| Idiomas soportados | No disponible (se mencionan pruebas de robustez multilingüe en el entrenamiento) |
+| Licencia | apache-2.0 (con advertencia de licencias mixtas en los subconjuntos de DecisionBank) |
+| Formato de pesos | safetensors (PEFT) y npz (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador aplica LoRA de rango 16 con alpha 32 sobre las siete proyecciones de las 36 capas del modelo base Qwen3-4B-Instruct-2507. El entrenamiento utiliza 4.000 preguntas de decision con objetivos suaves, es decir, la distribucion de probabilidad del profesor en lugar de una etiqueta discreta, lo que permite al adaptador aprender la calibracion del profesor y no solo la respuesta correcta. Todas las temperaturas se fijan a 1: el autor documenta que una temperatura ajustada sobre preguntas reservadas reducia las puntuaciones de OpenDecisions en modelos con objetivos suaves, por lo que conserva los valores ajustados solo como referencia (`temp_fitted_on_decider_hard`).
+El adaptador se aplica sobre Qwen3.5-4B, un transformer híbrido de 32 capas que combina 24 capas de atención lineal GatedDeltaNet con 8 capas de atención completa. El LoRA híbrido (r=32, alpha=64) se inserta en los módulos `linear_attn.{in_proj_qkv,in_proj_z,out_proj}`, `self_attn.{q,k,v,o}_proj` y `mlp.{gate,up,down}_proj`. Una innovación destacable es el enmascaramiento bidireccional sobre las 8 capas de atención completa (`bidirectional_full: true`) para la lectura en pasada única, lo que permite al modelo "ver" toda la secuencia de estado, pregunta y opciones sin generar tokens. La lectura se realiza con plantilla de chat, `enable_thinking=False` y un prefijo de etiqueta vacío, evaluando la probabilidad de las 26 letras A..Z.
 
-La innovacion principal es el formato de pregunta tipada: choice (hasta 8 opciones con nombre y descripcion), noul (si/no con criterios opcionales `true`/`false`) y score (niveles ordinales de 2 a 10, de menor a mayor). La respuesta se obtiene leyendo los logits de las etiquetas de respuesta en el ultimo token y aplicando softmax, sin generar texto. El adaptador se publica en dos formatos equivalentes: PEFT (convertido desde MLX con `to_peft.py` y verificado en 40 preguntas del benchmark, con la misma respuesta top en las 40 y probabilidades dentro de 0,022) y MLX nativo.
+El entrenamiento utilizó 80.000 filas disjuntas de DecisionBank-260k (con un 2% de holdout por grupo para `dev_eval`), mezcladas con un 16% de elementos adversariales de distracción, perturbaciones de forma JSON-prosa, edición mínima y robustez multilingüe. La función de pérdida combina KL sobre la distribución objetivo suave completa, preservación del orden ordinal en los ítems de `score` y Ranked Probability Score (`rps_weight=0.25`). Posteriormente se realizó un "soup" en el espacio de pesos entre dos ramas disjuntas. El Track 2 (`think/`) añade pensamiento condicional opcional con umbral `tau=0.60` y `T_think=3.91`, activando CoT en el 18,7% de los casos.
 
 ## Capacidades
 
-- Clasificacion de decision con probabilidades calibradas: devuelve una distribucion de probabilidad sobre opciones nombradas, no una respuesta generada.
-- Preguntas de eleccion multiple (choice) con hasta 8 opciones, cada una con nombre y descripcion.
-- Preguntas de si/no (noul) con criterios opcionales que describen cada respuesta.
-- Preguntas de puntuacion ordinal (score) con entre 2 y 10 niveles ordenados de menor a mayor.
-- Entrada de estado flexible: texto plano, diccionario o lista (se serializa como JSON).
-- Inferencia de una sola pasada forward por pregunta, sin decodificacion autoregresiva.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un cabezal de decision, no un modelo conversacional.
-- Capacidades multilingues: no documentadas de forma especifica; dependen del modelo base.
+- Decisión calibrada de opción múltiple: devuelve una distribución de probabilidad sobre opciones A..Z en una sola pasada, sin generar texto.
+- Razonamiento implícito (system-one): resuelve la decisión en el forward pass, sin tokens de cadena de pensamiento en el Track 1.
+- Pensamiento condicional opcional (Track 2): activa CoT solo cuando el umbral de confianza lo requiere (18,7% de los casos a tau=0.60).
+- Salida estructurada de probabilidades: útil para sistemas que necesitan confianza calibrada, no solo una etiqueta.
+- Robustez adversarial: entrenado con distractores, perturbaciones JSON-prosa y ediciones mínimas.
+- Robustez multilingüe: incluye ítems multilingües en el entrenamiento (idiomas concretos no disponibles).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y multi-step reasoning: no disponible; el diseño es explícitamente single-pass (system-one).
+- Capacidades de visión o audio: no disponible.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: el modelo clasifica el estado de la conversacion en categorias como reembolso, reemplazo o consulta informativa, y decide si escalar a un agente humano mediante una pregunta noul. La salida probabilistica permite fijar umbrales de derivacion.
-- Triaje de urgencia: con una pregunta score de 4 niveles (no urgente, algo urgente, urgente, critico) sobre el texto del ticket, se obtiene una distribucion ordinal que alimenta colas de atencion priorizadas.
-- Moderacion de contenido: preguntas noul sobre si un texto cumple una politica concreta, con la probabilidad como senal de confianza para revision humana.
-- Extraccion de intencion en asistentes: dado el turno del usuario, una pregunta choice con las intenciones definidas del dominio devuelve la probabilidad de cada una, util para desambiguar antes de invocar herramientas.
-- Clasificacion de documentos y correos: preguntas choice sobre tipo de documento, departamento destinatario o accion requerida, con una sola pasada por documento y sin coste de generacion.
-- Evaluacion de calidad de respuestas: preguntas score sobre correccion, relevancia o tono de una respuesta generada, usando la calibracion para filtrar salidas dudosas en pipelines de RLHF o evaluacion automatica.
-- Investigacion en calibracion: el adaptador y su codigo sirven como banco de pruebas reproducible para estudiar objetivos suaves y calibracion en modelos de 4B, con el benchmark OpenDecisions como referencia.
+- Enrutamiento de decisiones en pipelines: dado un estado del sistema y un conjunto de acciones posibles, el adaptador devuelve probabilidades calibradas para elegir la acción con umbral de confianza, integrándose vía la API `/v1/systemone` del repositorio.
+- Clasificación con abstención: al obtener una distribución de probabilidad en lugar de una etiqueta, se puede fijar un umbral de confianza y derivar los casos ambiguos a revisión humana, aprovechando la calibración de 87,3 (TVD 0,057) del Track 1.
+- Triaje en atención al cliente: clasificar tickets en categorías predefinidas (A..Z) con probabilidad asociada, permitiendo priorizar por incertidumbre sin coste de generación de texto.
+- Moderación de contenido con niveles ordinales: los ítems de tipo `score` preservan el orden ordinal (entrenados con RPS), lo que permite mapear la salida a escalas de severidad.
+- Evaluación de robustez de LLMs: servir como componente de referencia para comparar calibración entre modelos en el benchmark OpenDecisions.
+- Decisión en entornos con latencia estricta: al no generar tokens (0 tokens en Track 1), la latencia es la de un único forward pass, adecuada para sistemas de tiempo real.
+- Investigación en calibración: el adaptador y su código permiten reproducir los resultados de OpenDecisions y estudiar técnicas de soft-target KL y weight soup.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Metrica | nanohunch-decider-4b | Qwen3-4B-Base |
-|---|---|---|---|
-| OpenDecisions (2.352 preguntas reservadas) | Capacidad = (Inteligencia + Calibracion) / 2 | 57,1 (media de 4 semillas, desviacion tipica 1,0) | 53,1 |
+Resultados en OpenDecisions (2.352 ítems held-out, sin ajuste sobre OD):
 
-El autor indica que diferencias inferiores a 2 puntos no se consideran significativas segun los autores del dataset. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la informacion disponible.
+| Modelo / Track | Tasa de pensamiento | Capability | Intelligence | Calibration | choice (acc/comp/cal) | noul (acc/comp/cal) | score (acc/comp/cal) | TVD medio |
+|---|---|---|---|---|---|---|---|---|
+| v1 (Qwen3-4B-Instruct, 4k decider, 4 seeds) | 0% | 57,1 | 40,8 | 73,3 | 67,7% | 74,0% | 54,6% | — |
+| v2 Track 1 (root, p4_soup) | 0,0% | 77,1 | 66,8 | 87,3 | 82,4% / 76,8 / 79,6 | 87,2% / 72,6 / 93,4 | 73,3% / 51,0 / 89,0 | 0,057 |
+| v2 Track 2 (think/, single-pass) | 0,0% | 76,9 | 67,0 | 86,8 | 82,1% / 76,2 / 77,0 | 87,4% / 72,7 / 94,1 | 73,5% / 52,0 / 89,5 | 0,057 |
+| v2 Track 2 (think/, tau=0.60, T_think=3.91) | 18,7% | 76,5 | 67,5 | 85,5 | 81,7% / 76,1 / 73,2 | 88,6% / 74,3 / 93,3 | 73,6% / 52,1 / 90,2 | 0,077 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 8 GB para el modelo base en bfloat16 mas el adaptador de 132 MB; en cuantizacion de 4 bits el modelo base requeriria del orden de 2-3 GB, aunque el autor no publica pesos cuantizados.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bfloat16 (RTX 3090, RTX 4090, A10, L4); A100 o H100 sobredimensionadas para este tamano.
-- Cabe en GPU de consumo: si, en RTX 3090, RTX 4090 y tarjetas con 8 GB o mas en bfloat16; el ejemplo de la model card se ejecuto en CPU.
-- Apple Silicon: probado en un Mac con 24 GB de memoria unificada, con un consumo de unos 8 GB.
-- Opciones de despliegue: transformers + peft (PEFT/safetensors), MLX en Apple Silicon o Linux con `mlx[cuda12]`; el autor no documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; al requerir una sola pasada forward sin generacion, la latencia es sustancialmente menor que la de un modelo generativo del mismo tamano, pero no se publican cifras.
+- VRAM estimada para inferencia: el adaptador LoRA es ligero (repo de 1,4 GB), pero requiere cargar el modelo base Qwen3.5-4B. En bfloat16, el modelo base ocupa aproximadamente 8 GB de VRAM; con cuantización de 4 bits, alrededor de 2,5-3 GB.
+- GPU recomendadas: A100, H100 o RTX 4090 para inferencia en bfloat16 sin cuantizar; RTX 3090/4080 o superiores para cuantización de 8 bits.
+- Cabe en GPU de consumo: sí, en GPUs con 8 GB o más de VRAM usando cuantización de 4 bits; en bfloat16 requiere al menos 10-12 GB.
+- Opciones de despliegue: PEFT + transformers (PyTorch), MLX (Apple Silicon) mediante el repositorio nanohunch, y servidor FastAPI `POST /v1/systemone`. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles; al ser una pasada única sin generación de tokens, la latencia corresponde a un forward pass del modelo de 4B.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nanohunch-decider-4b | 4B (base) + LoRA r16 | No disponible | Decision tipada con probabilidades calibradas | Apache 2.0 | Hugging Face (PEFT y MLX) |
-| Qwen3-4B-Instruct-2507 | 4B | No disponible | Generacion de texto instructiva | Apache 2.0 | Hugging Face |
-| Qwen3-4B-Base | 4B | No disponible | Modelo base sin ajuste | Apache 2.0 | Hugging Face |
+| nanohunch-decider-4b (v2) | 4B (base) + LoRA | No disponible | Decisión calibrada single-pass | apache-2.0 | Hugging Face (PEFT + MLX) |
+| Qwen3-4B-Instruct (v1 del autor) | 4B | No disponible | Generación instructiva + decider | No disponible | Hugging Face |
+| Qwen3.5-4B (base) | 4B | No disponible | LLM generativo híbrido | No disponible | Hugging Face |
 
-La comparativa con alternativas especializadas en calibracion o clasificacion con probabilidades no esta disponible en la informacion proporcionada.
+No se dispone de datos de benchmarks de otros modelos comparables en la información proporcionada para establecer una comparación cuantitativa más amplia.
 
 ## Limitaciones y advertencias
 
-- Es un artefacto de investigacion, no un modelo de produccion; el autor lo declara explicitamente.
-- No genera texto: solo devuelve probabilidades sobre etiquetas de respuesta predefinidas.
-- La sensibilidad al orden de las opciones puede cambiar ligeramente la respuesta; el autor mide la tasa de inversion en la documentacion publica del dataset.
-- La calibracion se evalua unicamente en OpenDecisions; no hay evidencia de calibracion fuera de ese dominio.
-- La temperatura debe mantenerse a 1; ajustarla sobre preguntas reservadas degrada las puntuaciones en modelos con objetivos suaves.
-- Maximo de 8 opciones por pregunta y entre 2 y 10 niveles en preguntas score.
-- No soporta tool calling, agentes ni razonamiento multi-paso.
-- Idiomas soportados no documentados; el comportamiento fuera del ingles no esta caracterizado.
-- Riesgo de sesgo y alucinacion heredado del modelo base Qwen3-4B-Instruct-2507, no evaluado de forma especifica para este adaptador.
-- Licencia Apache 2.0 permite uso comercial, pero sin garantias ni soporte del autor.
+- Es un adaptador LoRA, no un modelo autónomo: requiere cargar Qwen/Qwen3.5-4B y aplicar el adaptador con PEFT o MLX.
+- Licencias mixtas: aunque el adaptador declara apache-2.0, los subconjuntos de jgeuter/DecisionBank tienen licencias mixtas; el autor recomienda tratar el checkpoint como artefacto de investigación sujeto a los términos de DecisionBank y Qwen3.5-4B.
+- El formato de salida está restringido a letras A..Z: no es un modelo de propósito general para generación de texto libre.
+- Riesgo de alucinación: no evaluado en la información disponible; al tratarse de un clasificador de opciones, el riesgo se manifiesta como asignación de probabilidad errónea, no como texto inventado.
+- Sesgos conocidos: no disponibles; dependen del dataset DecisionBank y del modelo base.
+- Idiomas soportados: no especificados; el entrenamiento incluye robustez multilingüe pero no se detallan los idiomas.
+- La puntuación de 77,1 requiere habilitar el enmascaramiento bidireccional en las 8 capas de atención completa durante el forward pass; la implementación estándar de transformers no lo aplica por defecto, por lo que el uso directo con PEFT puede no reproducir exactamente el resultado.
+- Contexto máximo: no disponible en la información proporcionada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ubermenchh/nanohunch-decider-4b
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Repositorio GitHub: https://github.com/ubermenchh/nanohunch
-- Script de conversion a PEFT: https://github.com/ubermenchh/nanohunch/blob/main/to_peft.py
-- Script de inferencia MLX: https://github.com/ubermenchh/nanohunch/blob/main/ask.py
-- Dataset OpenDecisions: https://huggingface.co/datasets/jgeuter/OpenDecisions
-- Paper de referencia (LoRA): https://arxiv.org/abs/2106.09685
-- Paper de referencia (calibracion, arxiv:1706.04599): https://arxiv.org/abs/1706.04599
-- Paper de referencia (destilacion, arxiv:1503.02531): https://arxiv.org/abs/1503.02531
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Repositorio de código y API: https://github.com/ubermenchh/nanohunch
+- Dataset de evaluación OpenDecisions: https://huggingface.co/datasets/jgeuter/OpenDecisions
+- Dataset de entrenamiento DecisionBank: https://huggingface.co/datasets/jgeuter/DecisionBank

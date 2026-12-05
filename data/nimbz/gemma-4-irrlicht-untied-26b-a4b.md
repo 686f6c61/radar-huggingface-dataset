@@ -2,93 +2,94 @@
 
 ## Resumen
 
-Gemma-4-Irrlicht-Untied-26B-A4B es un modelo de lenguaje de tipo mezcla de expertos (MoE) publicado por el usuario Nimbz en Hugging Face. No se trata de un modelo entrenado desde cero, sino de un *merge* (fusión de pesos) construido a partir de cuatro modelos derivados de la familia Gemma 4: `google/gemma-4-26B-A4B-it`, `zerofata/G4-MeroMero-26B-A4B`, `SubMaroon/Kitchoon-V2-26B-A4B` y `SubMaroon/Gemma-4-26B-A4B-StyleTune-QK-Heretic`. Su propósito declarado es el roleplay, la escritura creativa, la narración y la conversación con角色, con un sesgo explícito hacia baja tasa de rechazos (*low-refusal*) y contenido para adultos.
+Gemma-4-Irrlicht-Untied-26B-A4B es un modelo de lenguaje de tipo mezcla de expertos (MoE) publicado por el usuario Nimbz en Hugging Face. Se trata de un merge de cuatro modelos derivados de la familia Gemma 4 de Google: la versión instruct oficial `google/gemma-4-26B-A4B-it`, `zerofata/G4-MeroMero-26B-A4B`, `SubMaroon/Kitchoon-V2-26B-A4B` y `SubMaroon/Gemma-4-26B-A4B-StyleTune-QK-Heretic`. El resultado es un modelo orientado a roleplay, escritura creativa, narrativa y conversación, con un sesgo explícito hacia un comportamiento de baja negativa a peticiones (low-refusal) y contenido para adultos.
 
-El modelo cuenta con 26.544.133.710 parámetros totales según los pesos en safetensors y un tamaño de repositorio de 53,1 GB, lo que es coherente con pesos en precisión de 16 bits. La nomenclatura "A4B" sugiere una arquitectura MoE con aproximadamente 4 mil millones de parámetros activos por token, aunque el autor no documenta esta cifra de forma explícita en la información disponible. Una de las particularidades técnicas es la modificación del `lm_head` (cabeza de lenguaje) para desacoplarla de la matriz de embeddings (*untied lm_head*), junto con un ajuste fino específico de esa capa.
+La innovación técnica principal que declara la model card es el destildado de la cabeza de lenguaje (untied lm_head) junto con un ajuste específico de dicha cabeza. En los transformers habituales el embedding de entrada y la proyección de salida comparten pesos; aquí se separan y se afina la matriz de salida, lo que permite modificar la distribución de tokens generada sin tocar el resto de la red. El modelo tiene 26.544.133.710 parámetros totales según los safetensors publicados, y por su naturaleza MoE con etiqueta A4B se infiere un número reducido de parámetros activos por token.
 
-La relevancia de esta ficha es doble: por un lado, documenta un caso típico de la escena de modelos comunitarios orientados a roleplay, donde se prioriza el estilo y la libertad creativa sobre la seguridad alineada; por otro, sirve de ejemplo de las implicaciones prácticas (licencia, sesgos, riesgos) que conlleva desplegar un modelo de este tipo en producción.
+Es relevante ahora porque ejemplifica una tendencia consolidada en la comunidad open source: tomar un modelo base instruct de gran tamaño, aplicar merges de estilo y ajustes quirúrgicos de la cabeza de salida para especializarlo en escritura creativa y personajes, manteniendo la licencia Apache 2.0 del modelo original. No obstante, la información pública es escasa: no hay pipeline declarado, no se listan idiomas y la model card es fundamentalmente una pieza de presentación visual sin datos de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (familia Gemma 4), con `lm_head` desacoplada (*untied*) |
+| Arquitectura | Transformer MoE (familia Gemma 4, variante 26B-A4B); cabeza de lenguaje destildada y ajustada |
 | Parametros totales | 26.544.133.710 |
-| Parametros activos | no disponible (la nomenclatura "A4B" sugiere ~4B activos, sin confirmación del autor) |
+| Parametros activos | no disponible (la nomenclatura A4B sugiere aproximadamente 4B activos, sin confirmacion oficial) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo solo contiene safetensors; no se listan GGUF ni otras variantes) |
-| Idiomas soportados | no disponibles |
-| Licencia | Apache 2.0 |
+| Tipos de cuantizacion | no disponible (repo solo con safetensors; sin GGUF publicado) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un *merge* de pesos, no un entrenamiento desde cero. Combina cuatro checkpoints: el modelo instructivo oficial `google/gemma-4-26B-A4B-it`, `zerofata/G4-MeroMero-26B-A4B`, `SubMaroon/Kitchoon-V2-26B-A4B` y `SubMaroon/Gemma-4-26B-A4B-StyleTune-QK-Heretic`. La base arquitectónica es la de Gemma 4 en configuración MoE de 26B totales, con atención por query-key (los nombres de los checkpoints intermedios incluyen "QK") y una innovación concreta: la cabeza de lenguaje (`lm_head`) está desacoplada de la matriz de embeddings y ha recibido un ajuste fino propio (*lm_head-tuning*), lo que permite especializar la distribución de salida sin alterar el resto de la red.
+El modelo es un merge de pesos (merge) de cuatro checkpoints derivados de Gemma 4 26B-A4B. La arquitectura de partida es un transformer con mezcla de expertos, tal como indica la etiqueta `moe` y la nomenclatura A4B del modelo base de Google. Sobre esa base, los modelos intermedios aportan ajustes de estilo conversacional y roleplay: `G4-MeroMero` y `Kitchoon-V2` son variantes de la comunidad orientadas a personajes, mientras que `StyleTune-QK-Heretic` sugiere un ajuste sobre las proyecciones query/key y una reducción deliberada de los filtros de negativa (de ahí el término heretic).
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF o DPO en los checkpoints de origen. Tampoco se documentan técnicas de decodificación especulativa ni mecanismos de atención lineal. El autor no publica detalles del proceso de fusión (ratios, método de interpolación de pesos, capas afectadas), por lo que la reproducibilidad del merge es limitada.
+La contribución propia del autor es el destildado de la cabeza de lenguaje: se separa la matriz `lm_head` del embedding de entrada y se afina de forma independiente. Esto permite reajustar la distribución de probabilidad de tokens de salida sin alterar el resto de los pesos, un enfoque de bajo coste computacional que se ha popularizado para corregir sesgos de estilo o de rechazo en modelos ya entrenados. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO en los modelos de origen. Tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional y narrativo orientado a roleplay y ficción.
-- Interpretación de personajes (*character-rp*) con consistencia de voz y estilo.
-- Escritura creativa y *storytelling* de formato largo.
-- Conversación multi-turno con tono literario.
-- Baja tasa de rechazos (*low-refusal*), incluida la generación de contenido para adultos (NSFW).
-- Capacidad multilingüe: no documentada; los idiomas no están listados en la model card.
-- Soporte de *tool calling* / *function calling*: no documentado.
+- Generación de texto conversacional y narrativo de formato largo, orientada a roleplay y ficción.
+- Interpretación de personajes (character-RP) con consistencia de voz y estilo, según las etiquetas del autor.
+- Escritura creativa y storytelling: relatos, diálogos y descripciones.
+- Comportamiento de baja negativa (low-refusal) ante peticiones que otros modelos rechazarían.
+- Generación de contenido para adultos (nsfw), declarada explícitamente en las etiquetas.
+- Conversación multi-turno de carácter general heredada del modelo instruct de Google.
+- Capacidades de razonamiento, código y matemáticas: no documentadas en la información disponible; se heredan presumiblemente del base instruct, sin garantía.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no documentado.
-- Modo de razonamiento explícito (*thinking*): no documentado.
-- Visión o audio: no documentado.
+- Capacidades multilingües: no disponibles; no se listan idiomas.
 
 ## Casos de uso
 
-- Roleplay conversacional de personajes: el modelo está fusionado específicamente para mantener voces de personaje estables y un registro literario, lo que lo hace adecuado para aplicaciones de chat con personalidad definida.
-- Escritura de ficción asistida: útil para generar borradores de relatos, diálogos y descripciones con un estilo narrativo marcado, gracias a la combinación de checkpoints orientados a *storytelling*.
-- Plataformas de entretenimiento para adultos: su naturaleza *low-refusal* y NSFW permite construir experiencias de ficción interactiva sin los rechazos típicos de los modelos alineados.
-- Prototipado de narrativa interactiva y videojuegos: puede generar ramificaciones de guion y respuestas de PNJ con coherencia de personaje en sesiones largas, aunque la longitud de contexto no está documentada.
-- Investigación sobre alineación y comportamiento de modelos comunitarios: sirve como caso de estudio de cómo el *merging* y el ajuste de la `lm_head` alteran la distribución de salida y la tasa de rechazos.
-- Generación de contenido creativo en pipelines editoriales: borradores de diálogo, sinopsis y material promocional de ficción, con revisión humana obligatoria por el riesgo de alucinación y sesgos.
-- Fine-tuning posterior especializado: al estar en safetensors y con licencia Apache 2.0, puede servir de base para ajustes adicionales en dominios narrativos concretos.
+- Roleplay conversacional con personajes: el modelo está ajustado específicamente para mantener una voz de personaje coherente a lo largo de sesiones multi-turno, lo que lo hace adecuado para aplicaciones de entretenimiento interactivo y chat con personajes.
+- Escritura de ficción asistida: generación de relatos, diálogos y descripciones con un estilo narrativo pulido, aprovechando el ajuste de estilo de los merges intermedios.
+- Prototipado de narrativa interactiva: motores de aventuras de texto o videojuegos narrativos donde se requiere generar respuestas variadas y con tono consistente.
+- Generación de contenido creativo sin restricciones temáticas: útil en entornos controlados de investigación sobre filtrado y seguridad, donde se necesita un modelo con baja tasa de negativa para estudiar comportamiento.
+- Fine-tuning posterior sobre estilos de autor o franquicias: al estar en safetensors y con licencia Apache 2.0, sirve como punto de partida para ajustes específicos de dominio creativo.
+- Evaluación comparativa de merges: como caso de estudio de cómo el destildado y ajuste de `lm_head` altera la distribución de salida sin reentrenar el cuerpo del modelo.
+- Experimentación con cuantización: al no haber GGUF publicado, un caso de uso técnico es generar cuantizaciones propias para desplegar el modelo en hardware limitado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 26,5B parámetros, en FP16 se necesitan aproximadamente 53 GB solo para pesos, más overhead de KV cache; en cuantización de 8 bits, en torno a 27-30 GB; en 4 bits, alrededor de 15-17 GB (estimaciones teóricas, no verificadas por el autor).
-- GPU recomendadas para FP16: A100 80 GB, H100 80 GB o múltiples GPU de 24-48 GB con *tensor parallelism*.
-- GPU consumer: en cuantización de 4 bits podría caber en una RTX 4090 (24 GB) o RTX 3090, siempre que se genere una cuantización GGUF/AWQ, que el repositorio no proporciona actualmente.
-- Opciones de despliegue: vLLM, TGI o transformers para safetensors; llama.cpp/Ollama requerirían convertir los pesos a GGUF, paso no documentado por el autor.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precisión completa (BF16): aproximadamente 53 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica requiere GPUs de 80 GB (A100, H100) o múltiples GPUs.
+- Cuantización a 8 bits: en torno a 27-30 GB, viable en una RTX 4090 de 24 GB solo con cuantizaciones más agresivas o con offload parcial.
+- Cuantización a 4 bits: alrededor de 14-16 GB, lo que permitiría ejecución en GPUs consumer de 16-24 GB (RTX 4080, 4090, 3090) siempre que se generen los pesos cuantizados, que no están publicados.
+- Al ser un MoE, la VRAM necesaria para cargar todos los expertos es alta aunque los parámetros activos por token sean menores; el ahorro se produce en cómputo, no en memoria.
+- Opciones de despliegue: al no haber GGUF ni cuantizaciones publicadas, el despliegue directo requiere transformers con aceleración (vLLM, TGI) y conversión manual; llama.cpp y Ollama requerirían generar primero los ficheros GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Orientacion | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma-4-Irrlicht-Untied-26B-A4B | 26,5B (MoE) | no disponible | Apache 2.0 | Roleplay, NSFW, low-refusal | Solo safetensors |
-| google/gemma-4-26B-A4B-it | 26B (MoE) | no disponible | Gemma license | Instructivo general, alineado | Pesos oficiales |
-| zerofata/G4-MeroMero-26B-A4B | 26B (MoE) | no disponible | no disponible | Roleplay/estilo | Safetensors |
-| SubMaroon/Kitchoon-V2-26B-A4B | 26B (MoE) | no disponible | no disponible | Roleplay/estilo | Safetensors |
+| Gemma-4-Irrlicht-Untied-26B-A4B | 26,5B totales (MoE) | no disponible | Roleplay, creativo, low-refusal | Apache 2.0 | Safetensors en HF |
+| google/gemma-4-26B-A4B-it | 26B (MoE) | no disponible | Instruct general | Gemma (terminos propios) | Pesos oficiales en HF |
+| SubMaroon/Kitchoon-V2-26B-A4B | 26B (MoE) | no disponible | Roleplay y personajes | no disponible | Safetensors en HF |
+| zerofata/G4-MeroMero-26B-A4B | 26B (MoE) | no disponible | Estilo conversacional | no disponible | Safetensors en HF |
 
-La comparación con modelos de otras familias (por ejemplo, Mistral o Llama en tamaños equivalentes) no está disponible en la información proporcionada.
+La comparativa se limita a los modelos de origen del merge, ya que no se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas de la misma categoría. El modelo oficial de Google se distingue por su licencia Gemma con términos de uso, mientras que este merge adopta Apache 2.0.
 
 ## Limitaciones y advertencias
 
-- Modelo marcado como `not-for-all-audiences`: genera contenido NSFW y de baja tasa de rechazo, inadecuado para aplicaciones dirigidas a menores o de uso público sin filtrado.
-- Riesgo elevado de alucinación en datos factuales: el ajuste está orientado a estilo y ficción, no a precisión.
-- Sesgos conocidos: no documentados por el autor; los merges de modelos de roleplay suelen heredar sesgos de estilo y de representación de los checkpoints de origen.
-- Idiomas soportados no documentados: no hay garantía de calidad multilingüe más allá del inglés.
-- Longitud de contexto no documentada: no se puede planificar su uso en conversaciones largas sin pruebas empíricas.
-- Licencia Apache 2.0 declarada, pero los modelos base de Google Gemma pueden imponer términos adicionales; conviene verificar la compatibilidad antes de uso comercial.
-- Sin benchmarks ni evaluación publicada: no hay evidencia objetiva de rendimiento frente a alternativas.
-- Cero descargas y cero *likes* en el momento de la ficha: modelo sin validación comunitaria.
-- El repositorio solo ofrece safetensors; no hay GGUF ni cuantizaciones listas, lo que complica el despliegue en hardware consumer.
+- La model card no documenta datos de entrenamiento, composición del dataset ni proceso de alineación, lo que impide evaluar sesgos de forma rigurosa.
+- El ajuste low-refusal y la orientación a contenido para adultos implican un riesgo elevado de generar contenido inapropiado en entornos no controlados; requiere filtrado y moderación en producción.
+- Riesgo de alucinación: al ser un modelo de escritura creativa, prioriza la coherencia narrativa sobre la veracidad factual; no es adecuado para tareas que exijan exactitud.
+- No se declaran idiomas soportados; el rendimiento multilingüe es incierto y probablemente inferior al del base instruct en idiomas distintos del inglés.
+- Longitud de contexto no disponible: no se puede planificar su uso en tareas de contexto largo sin verificarla empíricamente.
+- La licencia Apache 2.0 se declara en el repo, pero al derivar de Gemma 4 conviene revisar los términos del modelo original de Google antes de un uso comercial.
+- No hay cuantizaciones publicadas, lo que limita el despliegue en hardware consumer sin trabajo previo de conversión.
+- El modelo está marcado como no apto para todas las audiencias (not-for-all-audiences); no debe exponerse a menores ni a usuarios no advertidos.
+- Al ser un merge de merges, la calidad puede degradarse en tareas no creativas respecto al base instruct; conviene validar en el caso de uso concreto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Nimbz/Gemma-4-Irrlicht-Untied-26B-A4B
+- Modelo en Hugging Face: https://huggingface.co/Nimbz/Gemma-4-Irrlicht-Untied-26B-A4B
 - Modelo base oficial: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Checkpoint de origen: https://huggingface.co/zerofata/G4-MeroMero-26B-A4B
-- Checkpoint de origen: https://huggingface.co/SubMaroon/Kitchoon-V2-26B-A4B
-- Checkpoint de origen: https://huggingface.co/SubMaroon/Gemma-4-26B-A4B-StyleTune-QK-Heretic
+- Modelo intermedio MeroMero: https://huggingface.co/zerofata/G4-MeroMero-26B-A4B
+- Modelo intermedio Kitchoon-V2: https://huggingface.co/SubMaroon/Kitchoon-V2-26B-A4B
+- Modelo intermedio StyleTune-QK-Heretic: https://huggingface.co/SubMaroon/Gemma-4-26B-A4B-StyleTune-QK-Heretic

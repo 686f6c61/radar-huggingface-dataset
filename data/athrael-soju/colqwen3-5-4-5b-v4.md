@@ -2,105 +2,112 @@
 
 ## Resumen
 
-ColQwen3.5-4.5B-v4 es un recuperador visual de documentos (visual document retrieval) basado en interacción tardía (late interaction, estilo ColBERT) construido sobre el modelo base Qwen/Qwen3.5-4B. Lo desarrolla athrael-soju y se publica bajo licencia Apache 2.0. El modelo transforma cada consulta y cada página de documento en un conjunto de vectores de token de 2048 dimensiones, y calcula la relevancia mediante la puntuación MaxSim entre ambos conjuntos. Con 4.544.510.464 parámetros (4,5B) y pesos en BF16, se distribuye a través de la librería sentence-transformers con la clase `MultiVectorEncoder`.
+ColQwen3.5-4.5B-v4 es un modelo de recuperación visual de documentos (visual document retrieval) desarrollado por el usuario independiente athrael-soju. Se construye mediante fine-tuning del modelo base Qwen/Qwen3.5-4B y emplea una arquitectura de interacción tardía estilo ColBERT (late interaction), generando embeddings multi-vector por documento en lugar de un único vector denso. Con 4.544.510.464 parámetros (4,5B) y embeddings de 2048 dimensiones, el modelo procesa páginas de documento como imágenes, lo que permite recuperar información sin necesidad de OCR ni de extracción de texto previa.
 
-El problema que resuelve es la recuperación de información sobre documentos en formato imagen (páginas escaneadas, informes, gráficos, tablas) sin necesidad de un pipeline OCR previo: el modelo procesa la página como imagen y genera embeddings multi-vector directamente. Es relevante porque combina la precisión de la interacción tardía con un backbone de lenguaje moderno y un esquema Matryoshka que permite recortar los embeddings de 2048 a 64 dimensiones, reduciendo el tamaño del índice hasta 1/32 sin reentrenar.
+El modelo destaca por combinar un tamaño contenido (4,5B parámetros) con un rendimiento competitivo frente a alternativas de mayor tamaño en los benchmarks ViDoRe. Ocupa la primera posición por media nDCG@10 en las 8 tareas públicas de ViDoRe V3 con 67,14, superando a modelos de 8B y 9B parámetros como EVIE-8B (66,45) o pplx-embed-v2-late-9b (64,95). Además, incorpora embeddings Matryoshka que permiten truncar las representaciones de 2048 hasta 64 dimensiones con una degradación controlada del rendimiento, lo que facilita el ajuste entre precisión y coste de indexación.
 
-La versión v4 se ha entrenado mediante un recetario de destilación multi-etapa a partir de un profesor de interacción tardía de mayor tamaño, con minería de negativos duros y un reranker que filtra negativos que en realidad son relevantes. Soporta seis idiomas (inglés, francés, alemán, español, italiano y portugués) y declara atención bidireccional, un detalle crítico para que los embeddings sean correctos.
+Su relevancia actual radica en que ofrece recuperación documental multimodal multilingüe (inglés, francés, alemán, español, italiano y portugués) con licencia Apache 2.0, lo que lo hace apto para uso comercial. El modelo se distribuye en formato safetensors y es compatible con la librería sentence-transformers mediante la clase MultiVectorEncoder.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atención bidireccional (`is_causal: false`), recuperación multi-vector con interacción tardía (MaxSim, estilo ColBERT) sobre Qwen3.5-4B |
+| Arquitectura | Transformer (Qwen3.5) con atención bidireccional y cabeza de interacción tardía estilo ColBERT (multi-vector) |
 | Parametros totales | 4.544.510.464 (4,5B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No se documentan cuantizaciones publicadas; los pesos se distribuyen en BF16. Los embeddings admiten truncamiento Matryoshka a 64, 128, 256, 512, 1024 y 2048 dimensiones |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (hasta 1.792 tokens visuales por página según la model card) |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16; admite truncado de embeddings Matryoshka a 1024, 512, 256, 128 y 64 dimensiones) |
 | Idiomas soportados | en, fr, de, es, it, pt |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 9,1 GB) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-4B y lo convierte en un codificador multi-vector para consultas y documentos visuales. Cada consulta y cada página se representan como un conjunto de vectores de token de 2048 dimensiones; la relevancia se obtiene con MaxSim, la suma sobre los tokens de consulta del máximo producto escalar contra los tokens de la página. La atención es bidireccional: la model card advierte que con `transformers` anterior a 5.2.0 se ignora el `is_causal: false` de la configuración, el modelo se ejecuta con atención causal y produce embeddings distintos, por lo que Sentence Transformers no lo carga. La proyección se entrenó con prefijos Matryoshka en 64, 128, 256, 512, 1024 y 2048 dimensiones, de modo que conservar las primeras W dimensiones de cada vector de token y renormalizar a longitud unitaria da un embedding de W dimensiones válido.
+El modelo parte de Qwen/Qwen3.5-4B y se adapta para recuperación de documentos visuales mediante una estrategia de interacción tardía multi-vector: cada página de documento se codifica como un conjunto de vectores (hasta 1.792 tokens visuales por página) y la similitud con la consulta se calcula agregando las similitudes por token, siguiendo el esquema ColBERT. Una innovación clave es el uso de atención bidireccional (is_causal: false en la configuración), que requiere transformers>=5.2.0; versiones anteriores ignoran este ajuste, ejecutan atención causal y producen embeddings distintos. Los embeddings son de 2048 dimensiones con soporte Matryoshka, lo que permite truncarlos a 1024, 512, 256, 128 o 64 dimensiones conservando los primeros valores de cada vector y re-normalizando.
 
-El entrenamiento de v4 sigue una receta de destilación multi-etapa: un profesor de interacción tardía de mayor tamaño puntúa cada consulta de entrenamiento contra su página positiva y contra negativos duros minados, y un reranker elimina los negativos que en realidad son relevantes. Las semillas del estudiante parten de la release anterior, entrenan adaptadores LoRA durante una época contra las puntuaciones del profesor y se fusionan de vuelta en su punto de partida. Los conjuntos de datos declarados son vidore/colpali_train_set, openbmb/VisRAG-Ret-Train-Synthetic-data, openbmb/VisRAG-Ret-Train-In-domain-data, llamaindex/vdr-multilingual-train, Tevatron/docmatix-ir y Tevatron/wiki-ss-nq. El autor indica que la receta completa y los datasets se compartirán próximamente; no se especifica el número total de tokens de entrenamiento.
+El entrenamiento combina varios conjuntos de datos orientados a recuperación visual y multimodal: vidore/colpali_train_set, openbmb/VisRAG-Ret-Train-Synthetic-data, openbmb/VisRAG-Ret-Train-In-domain-data, llamaindex/vdr-multilingual-train, Tevatron/docmatix-ir y Tevatron/wiki-ss-nq. La model card no detalla el número total de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO; esa información no está disponible.
 
 ## Capacidades
 
-- Recuperación visual de documentos: genera embeddings de página a partir de imágenes, sin OCR intermedio.
-- Recuperación multi-vector con interacción tardía (MaxSim) para consultas de lenguaje natural contra páginas visuales.
-- Embeddings Matryoshka: truncamiento de 2048 a 64 dimensiones con renormalización, para indexación a menor coste.
-- Soporte multilingüe en consultas y documentos para en, fr, de, es, it y pt.
-- Procesamiento de documentos con gráficos, tablas y maquetación compleja (las evaluaciones incluyen TabFQuAD, TAT-DQA, InfoVQA y DocVQA).
-- Integración con sentence-transformers mediante `MultiVectorEncoder` (`encode_query`, `encode_document`, `similarity`).
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión generativa, audio ni modo thinking: es un modelo de recuperación, no un generador.
+- Recuperación visual de documentos: codifica páginas de documento como imágenes y las indexa como embeddings multi-vector para búsqueda semántica.
+- Interacción tardía (late interaction) estilo ColBERT: puntuación por token entre consulta y documento, con mayor granularidad que los embeddings densos únicos.
+- Embeddings Matryoshka: truncado de 2048 a 1024, 512, 256, 128 o 64 dimensiones con re-normalización, ajustando el tamaño del índice.
+- Multilingüismo: consultas y documentos en inglés, francés, alemán, español, italiano y portugués.
+- Procesamiento sin OCR: trabaja directamente sobre la imagen de la página, capturando texto, tablas, gráficos y maquetación.
+- Compatibilidad con sentence-transformers mediante MultiVectorEncoder (encode_query / encode_document / similarity).
+- No se documentan capacidades de generación de texto, tool calling, agentes ni visión general más allá de la codificación para recuperación.
 
 ## Casos de uso
 
-- Búsqueda sobre archivos escaneados: indexar páginas de PDF como imágenes y recuperar las relevantes para una consulta textual, evitando errores de OCR en documentos con maquetación irregular.
-- Recuperación en informes financieros: las evaluaciones ViDoRe V3 cubren dominios Finance EN (72,49 nDCG@10) y Finance FR (56,09), lo que lo hace adecuado para localizar tablas y cifras en informes anuales.
-- Documentación científica y técnica: con 93,18 en ArxivQA y 94,65 en InfoVQA (nDCG@5), sirve para buscar figuras y resultados en artículos y manuales técnicos.
-- Cumplimiento y ESG: los resultados en ESG Reports (68,91) y ESG Reports HL (77,33) en ViDoRe V2 lo orientan a la localización de métricas y declaraciones en informes de sostenibilidad.
-- Atención al cliente sobre base documental visual: recuperar la página exacta de un manual o póliza a partir de una pregunta del usuario y pasarla a un generador para la respuesta final (patrón RAG visual).
-- Indexación a gran escala con presupuesto de almacenamiento ajustado: usar los prefijos Matryoshka de 256 o 512 dimensiones para reducir el índice entre 4x y 8x respecto a 2048 dimensiones, con una primera fase de recuperación y una segunda de re-scoring a dimensión completa.
-- Búsqueda multilingüe en corpus europeos: consultas en español o italiano contra páginas en francés o alemán dentro del mismo índice, al compartir espacio de embeddings para los seis idiomas declarados.
+- Búsqueda empresarial sobre archivos escaneados: indexar facturas, contratos y formularios como imágenes y recuperar páginas relevantes ante consultas en lenguaje natural, sin pipeline de OCR.
+- Recuperación en documentación financiera: localizar tablas y cifras en informes anuales o estados financieros (tareas Finance EN/FR del benchmark ViDoRe V3), donde el modelo obtiene 72,49 y 56,09 de nDCG@10 respectivamente.
+- Gestión documental multilingüe: desplegar un único índice para corpus en español, francés, alemán, italiano, portugués e inglés, útil en organizaciones con documentación en varios idiomas.
+- Asistente de investigación sobre literatura científica: recuperar figuras, tablas y páginas de artículos (tareas Physics y Computer Science, con 53,29 y 82,86 de nDCG@10) para alimentar sistemas RAG.
+- Recuperación en entornos regulados (farmacéutico, energía, RR. HH.): localizar políticas, informes y expedientes a partir de capturas de página, con un rendimiento de 70,85 en Pharma y 70,21 en HR.
+- Indexación a gran escala con presupuesto de almacenamiento ajustado: usar el truncado Matryoshka a 256 o 128 dimensiones para reducir el índice a una fracción de su tamaño y mantener una calidad razonable.
+- Motor de búsqueda interna para portales corporativos: integrar el modelo como recuperador en un pipeline RAG que alimente a un LLM generador, aprovechando su licencia Apache 2.0 para uso comercial.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, nDCG ×100 con 1.792 tokens visuales por página y embeddings de 2048 dimensiones, evaluados con mteb 2.26.3.
+Resultados nDCG ×100 según mteb 2.26.3, con embeddings completos de 2048 dimensiones y hasta 1.792 tokens visuales por página.
 
 ViDoRe V3 (nDCG@10):
 
 | Industrial | Finance EN | Finance FR | Pharma | Energy | Physics | Computer Science | HR | Media |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 59,27 | 72,49 | 56,09 | 70,85 | 72,08 | 53,29 | 82,86 | 70,21 | **67,14** |
+| 59,27 | 72,49 | 56,09 | 70,85 | 72,08 | 53,29 | 82,86 | 70,21 | 67,14 |
 
 ViDoRe V1 (nDCG@5):
 
 | ArxivQA | DocVQA | InfoVQA | ShiftProject | SynAI | SynEnergy | SynGov | SynHealth | TabFQuAD | TAT-DQA | Media |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 93,18 | 68,08 | 94,65 | 96,05 | 100,00 | 98,63 | 99,26 | 100,00 | 97,40 | 83,68 | **93,09** |
+| 93,18 | 68,08 | 94,65 | 96,05 | 100,00 | 98,63 | 99,26 | 100,00 | 97,40 | 83,68 | 93,09 |
 
 ViDoRe V2 (nDCG@5):
 
 | BioMedical Lectures | ESG Reports HL | ESG Reports | Economics Reports | Media |
 |---:|---:|---:|---:|---:|
-| 69,33 | 77,33 | 68,91 | 63,54 | **69,78** |
+| 69,33 | 77,33 | 68,91 | 63,54 | 69,78 |
 
-No se han publicado en la información disponible resultados comparativos frente a otros modelos en las mismas tablas, ni datos de latencia o throughput.
+Rendimiento con embeddings truncados (Matryoshka):
+
+| Dim | Tamano del indice | V1 | V2 | V3 (8 publicas) |
+|---:|---:|---:|---:|---:|
+| 2048 | 1x | 93,09 | 69,78 | 67,14 |
+| 1024 | 1/2 | 93,03 | 70,06 | no disponible (dato truncado en la model card) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: en torno a 9-10 GB solo para pesos (4,5B parámetros × 2 bytes), más memoria para activaciones y los mapas visuales de página; presupuestar 16-24 GB para lotes pequeños de páginas.
-- GPU recomendadas: A100 40/80 GB o H100 para indexación por lotes a gran escala; L40S o RTX 6000 Ada para servidores de recuperación.
-- GPU de consumo: cabe en RTX 4090 (24 GB) y en RTX 3090 (24 GB) en BF16 con lotes reducidos; en GPUs de 16 GB o menos hará falta cuantización, que no está documentada por el autor.
-- Despliegue: la vía soportada es sentence-transformers (`sentence-transformers[image]>=6.0.0`) con `MultiVectorEncoder`, que requiere `transformers>=5.2.0`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y al ser un codificador multi-vector de recuperación no es un caso de uso natural para servidores de generación.
-- Almacenamiento del índice: con 1.792 tokens visuales por página y 2048 dimensiones en BF16, cada página ocupa del orden de 7 MB antes de compresión; los prefijos Matryoshka reducen esa cifra proporcionalmente (aproximadamente 0,9 MB a 256 dimensiones).
+- VRAM estimada para inferencia: con pesos en BF16, el modelo ocupa aproximadamente 9,1 GB, por lo que se recomienda al menos 12 GB de VRAM para cargar los pesos y procesar imágenes.
+- GPU recomendadas: A100, H100 o L40S para indexación a gran escala; RTX 4090 (24 GB) o RTX 3090 (24 GB) para desarrollo y despliegue en un solo equipo.
+- Cabe en GPU de consumo: sí, en tarjetas con 12-16 GB o más en BF16; con cuantización a 8 bits o 4 bits podría ajustarse en GPUs de 8-10 GB, aunque no se documentan cuantizaciones oficiales.
+- Opciones de despliegue: sentence-transformers (MultiVectorEncoder) es la vía documentada; requiere transformers>=5.2.0 y sentence-transformers[image]>=6.0.0. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ColQwen3.5-4.5B-v4 | 4,5B | No disponible | Multi-vector late interaction sobre Qwen3.5-4B, Matryoshka 64-2048 | en, fr, de, es, it, pt | Apache 2.0 | Hugging Face, sentence-transformers |
-| Familia ColPali / ColQwen (referencia de la categoría) | No disponible en esta información | No disponible | Multi-vector late interaction sobre backbones PaliGemma / Qwen2-VL | No disponible | No disponible | Hugging Face |
-| Familia VisRAG-Ret (referencia de la categoría) | No disponible en esta información | No disponible | Recuperación visual de documentos | No disponible | No disponible | Hugging Face |
+| Modelo | Parametros | Dim | V1 (nDCG@5) | V2 (nDCG@5) | V3 publico (nDCG@10) | Licencia |
+|---|---:|---:|---:|---:|---:|---|
+| ColQwen3.5-4.5B-v4 (este modelo) | 4,5B | 2048 | 93,09 | 69,78 | 67,14 | apache-2.0 |
+| tencent/EVIE-8B | 8,4B | 4096 | 92,90 | 74,12 | 66,45 | no disponible |
+| tencent/EVIE-4.5B | 4,5B | 2048 | 92,86 | 72,92 | 65,88 | no disponible |
+| Microsoft/microsoft-embedding-1-large | no disponible | 1024 | no disponible | no disponible | 66,24 | no disponible |
+| perplexity-ai/pplx-embed-v2-late-9b | 8,4B | 128 | 90,67 | 68,96 | 64,95 | no disponible |
+| webAI-Official/webAI-ColVec1.1-4b | 4,5B | 640 | 90,91 | 66,60 | 64,24 | no disponible |
 
-No se dispone en la información proporcionada de cifras de parámetros, contexto ni rendimiento de los modelos alternativos que permitan una comparación cuantitativa fiable; los datasets de entrenamiento de este modelo incluyen datos de VisRAG-Ret, lo que sugiere solapamiento de categoría pero no permite inferir resultados comparables.
+Frente a EVIE-4.5B, de idéntico tamaño y dimensión, este modelo obtiene mejores resultados en V1 y V3 pero peor en V2 (69,78 frente a 72,92). En V3 público supera a todas las alternativas listadas, incluidas las de 8B y 9B parámetros. Las cifras de los modelos comparados provienen del repositorio de resultados de MTEB con fecha 2026-11-18.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de recuperación, no un generador: no produce respuestas, resúmenes ni texto; debe combinarse con un LLM para tareas de respuesta final.
-- Dependencia estricta de versiones: con `transformers` anterior a 5.2.0 la atención se ejecuta como causal y los embeddings resultantes son distintos y silenciosamente incorrectos; la carga falla en Sentence Transformers, pero cualquier integración propia debe verificar `is_causal: false`.
-- Los benchmarks publicados son del propio autor, con una configuración concreta (1.792 tokens visuales por página, 2048 dimensiones) y sin comparación en las mismas tablas frente a alternativas; la generalización a otros dominios no está avalada por datos independientes.
-- Cobertura lingüística limitada a seis idiomas; no se declara soporte de otras lenguas y el rendimiento fuera de ellas no está medido.
-- Riesgo de falsos positivos en la recuperación cuando el corpus contiene páginas visualmente similares; el propio pipeline de entrenamiento necesitó un reranker para descartar negativos que eran relevantes, lo que indica que el modelo puede puntuar alto documentos semánticamente cercanos.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3.5-4B y los datasets de entrenamiento pueden tener términos propios que conviene revisar antes de un despliegue en producción.
-- El coste de almacenamiento del índice multi-vector es alto a dimensión completa; sin aplicar los prefijos Matryoshka, un corpus grande puede resultar inviable en memoria.
-- Sin datos publicados de latencia, throughput ni comportamiento en cuantización, la planificación de capacidad en producción requiere medición propia.
-- La receta de entrenamiento completa y los datasets definitivos aún no se han publicado, lo que limita la reproducibilidad.
+- Modelo especializado exclusivamente en recuperación: no genera texto ni responde preguntas; debe combinarse con un LLM en un pipeline RAG.
+- Riesgo de alucinación no aplica directamente a la recuperación, pero la calidad de las respuestas finales dependerá del generador que consuma los documentos recuperados.
+- Dependencia estricta de transformers>=5.2.0: versiones anteriores ignoran is_causal: false, ejecutan atención causal y producen embeddings incompatibles, por lo que los índices construidos con versiones distintas no son comparables.
+- Idiomas limitados a seis (en, fr, de, es, it, pt); el rendimiento en otras lenguas no está documentado.
+- El rendimiento en tareas industriales y de física es notablemente inferior (59,27 y 53,29 en V3) que en informática o finanzas, lo que sugiere menor robustez en dominios con maquetación o terminología específicas.
+- El truncado Matryoshka reduce el tamaño del índice pero puede degradar la calidad; la model card solo publica resultados completos hasta 1024 dimensiones.
+- El modelo tiene pocas descargas (190) y likes (4) en el momento de la consulta, lo que indica una validación comunitaria limitada.
+- No se documentan sesgos específicos ni evaluaciones de robustez frente a documentos de baja calidad, rotados o manuscritos.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5-4B.
 
 ## Enlaces
 
@@ -113,3 +120,4 @@ No se dispone en la información proporcionada de cifras de parámetros, context
 - Dataset llamaindex/vdr-multilingual-train: https://huggingface.co/datasets/llamaindex/vdr-multilingual-train
 - Dataset Tevatron/docmatix-ir: https://huggingface.co/datasets/Tevatron/docmatix-ir
 - Dataset Tevatron/wiki-ss-nq: https://huggingface.co/datasets/Tevatron/wiki-ss-nq
+- Ejemplos de documentos para pruebas: https://huggingface.co/datasets/sentence-transformers/example-documents

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Microck/muse-glimmer-30b-visual-grounding-lora",
+  "slug": "microck-muse-glimmer-30b-visual-grounding-lora",
+  "author": "Microck",
+  "url": "https://huggingface.co/Microck/muse-glimmer-30b-visual-grounding-lora",
+  "created_at": "2026-12-03T16:07:04.000Z",
+  "updated_at": "2026-12-04T15:32:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "image-text-to-text",
+    "conversational",
+    "dataset:Microck/muse-glimmer-visual-grounding-release",
+    "base_model:meta-models/Muse-Glimmer-30B",
+    "base_model:adapter:meta-models/Muse-Glimmer-30B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1561893746,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": "meta-models/Muse-Glimmer-30B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": true,
+  "removed_at": "2026-12-05T04:16:06.028Z",
+  "removal_pattern": "author_purge",
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Archives en ligne - Archives départementales de Seine-et-Marne",
+      "url": "https://archives.seine-et-marne.fr/fr/archives-en-ligne",
+      "snippet": "Présentation des fonds numérisés, accès à la recherche et à la visualisation en ligne des documents."
+    }
+  ]
+}

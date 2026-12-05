@@ -5,7 +5,7 @@
   "author": "CHAMP-D",
   "url": "https://huggingface.co/CHAMP-D/humanno",
   "created_at": "2026-12-04T16:57:54.000Z",
-  "updated_at": "2026-12-04T17:09:04.000Z",
+  "updated_at": "2026-12-04T17:56:22.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "robotics",
@@ -15,6 +15,7 @@
   ],
   "tags": [
     "champ",
+    "safetensors",
     "robotics",
     "humanoid",
     "vision-language-action",
@@ -27,11 +28,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 50006117,
-  "storage_human": "50 MB",
+  "storage_bytes": 25450880997,
+  "storage_human": "25.5 GB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

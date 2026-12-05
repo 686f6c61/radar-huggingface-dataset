@@ -2,85 +2,99 @@
 
 ## Resumen
 
-Duke580/Qwen3-1.7B-Q4_K_M-GGUF es una cuantización en formato GGUF del modelo Qwen3-1.7B desarrollado originalmente por el equipo Qwen de Alibaba. Se trata de una conversión realizada con llama.cpp a través del espacio GGUF-my-repo de ggml.ai, pensada para ejecutar el modelo en entornos con recursos limitados mediante llama.cpp, Ollama u otros runtimes compatibles con GGUF. El modelo base Qwen3-1.7B pertenece a la familia Qwen3, una generación de modelos de lenguaje de tipo transformer denso (no MoE en esta variante de 1.7B) entrenada para generación de texto y conversación.
+Duke580/Qwen3-1.7B-Q4_K_M-GGUF es una cuantizacion en formato GGUF del modelo Qwen3-1.7B, desarrollado originalmente por el equipo Qwen de Alibaba. La conversion y cuantizacion la ha realizado el usuario Duke580 mediante la herramienta GGUF-my-repo de Hugging Face, con el objetivo de ofrecer una version ejecutable localmente en equipos con recursos limitados a traves de Ollama y llama.cpp.
 
-La relevancia de esta ficha radica en que ofrece una vía práctica para desplegar un modelo de 2.031.739.904 parámetros totales en hardware de consumo. La cuantización Q4_K_M reduce el peso a aproximadamente 1,3 GB, lo que permite inferencia en CPU o en GPUs con poca VRAM. El repositorio no incluye información adicional sobre el entrenamiento, los idiomas soportados ni los benchmarks; todos esos datos deben consultarse en la model card del modelo base original.
+El modelo base Qwen3-1.7B es un transformer denso de 2.031.739.904 parametros (aproximadamente 2.030 millones), disenado para generacion de texto y conversacion. Esta cuantizacion Q4_K_M reduce el peso del archivo a 1,28 GB, lo que permite su despliegue en ordenadores personales sin GPU dedicada, manteniendo un equilibrio razonable entre calidad y consumo de memoria.
 
-El autor de la conversión es Duke580, un usuario independiente, y la licencia declarada es Apache 2.0, heredada del modelo base. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es una publicación reciente y de baja difusión.
+La relevancia de esta ficha radica en que documenta una variante practica y ligera de la familia Qwen3, pensada para asistentes locales de bajo coste. El autor la valido con un caso de uso concreto (un asistente de soporte para biblioteca municipal en espanol) y aporto mediciones de velocidad y memoria en hardware de consumo, lo que resulta util para quien evalue desplegar modelos pequenos en produccion ligera o en entornos educativos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base Qwen3-1.7B); no se especifica en la model card de la conversión |
+| Arquitectura | Transformer denso (modelo base Qwen3-1.7B) |
 | Parametros totales | 2.031.739.904 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (consultar model card de Qwen/Qwen3-1.7B) |
-| Tipos de cuantizacion | Q4_K_M (GGUF); el repositorio contiene únicamente esta cuantización |
-| Idiomas soportados | No disponible en la información proporcionada |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo qwen3-1.7b-q4_k_m.gguf) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 4.096 tokens (configurado en las pruebas con Ollama); contexto nativo del modelo base no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_K_M (1,28 GB) y Q8_0 (2,17 GB) documentados por el autor |
+| Idiomas soportados | es (segun la model card); cobertura multilingue del modelo base no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (tambien compatible con transformers y llama-cpp) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible corresponde únicamente a la conversión a GGUF. El modelo base Qwen/Qwen3-1.7B es un transformer denso de la familia Qwen3, pero la model card de esta conversión no detalla la arquitectura interna, el número de capas, la dimensión de los embeddings, el mecanismo de atención ni la composición del dataset de entrenamiento. Tampoco se indica si el modelo base utilizó RLHF, DPO u otras técnicas de alineación, ni el número de tokens de entrenamiento.
+El modelo subyacente es Qwen3-1.7B, un transformer denso de la familia Qwen3. La model card de esta cuantizacion no detalla la composicion del dataset de entrenamiento, el numero de tokens ni si se aplicaron tecnicas de RLHF o DPO; esos datos corresponden a la model card del modelo original Qwen/Qwen3-1.7B y no se incluyen en la informacion proporcionada.
 
-La única innovación técnica documentada en esta ficha es el proceso de cuantización: la conversión a GGUF mediante llama.cpp con el método Q4_K_M, que aplica cuantización de 4 bits con mezcla de precisiones (algunas capas en mayor precisión) para equilibrar tamaño y calidad. No se dispone de información sobre decodificación especulativa, atención lineal ni otras optimizaciones en el modelo base a partir de los datos proporcionados.
+La innovacion tecnica de esta publicacion es la conversion a GGUF y la cuantizacion Q4_K_M mediante GGUF-my-repo, orientada a inferencia local con Ollama. El autor documenta que el modelo base emplea etiquetas think para razonamiento, aunque en las pruebas se observaron fragmentos de razonamiento en ingles antes de las respuestas finales incluso tras activar `/set nothink`, lo que sugiere que el control del modo de razonamiento no es completamente fiable en esta cuantizacion.
 
 ## Capacidades
 
-- Generación de texto y conversación: el pipeline declarado es text-generation y el tag "conversational" sugiere uso en diálogo multi-turno.
-- Razonamiento y matemáticas: capacidades propias del modelo base Qwen3-1.7B, no detalladas en esta conversión.
-- Generación de código: no confirmado explícitamente en la información disponible, pero esperable en la familia Qwen3.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Capacidades especiales (thinking mode, visión, audio): no disponible en la información proporcionada para esta conversión.
+- Generacion de texto conversacional en espanol con lenguaje sencillo y breve, segun la configuracion de sistema empleada por el autor.
+- Razonamiento basico y conocimientos generales: la bateria de validacion incluyo preguntas de cultura general y calculos.
+- Generacion de codigo Python, evaluada en la bateria de diez preguntas del autor.
+- Generacion de JSON y cumplimiento de instrucciones de formato, aunque con dificultades detectadas.
+- Traduccion y elaboracion de resumenes, segun las pruebas documentadas.
+- Soporte de conversaciones multi-turno mediante Ollama con contexto configurado de 4.096 tokens.
+- Capacidad de reconocer cuando no dispone de informacion, si se le instruye explicitamente en el system prompt.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponibles.
+- Capacidades de agente multi-paso: no documentadas para esta cuantizacion.
 
 ## Casos de uso
 
-- Inferencia local en CPU: el archivo GGUF Q4_K_M de ~1,3 GB permite ejecutar el modelo con llama.cpp en portátiles sin GPU dedicada, usando el binario llama-cli o llama-server con el flag -c para fijar el contexto.
-- Despliegue en GPUs de consumo: con 2.031.739.904 parámetros en 4 bits, el modelo cabe en GPUs con 4 GB o más de VRAM, lo que lo hace adecuado para prototipado en estaciones de trabajo modestas.
-- Servidor de inferencia ligero: llama-server permite exponer el modelo como API HTTP compatible con el formato de llama.cpp, útil para integrarlo en aplicaciones web o scripts de automatización.
-- Pruebas de concepto de asistentes conversacionales: el tag "conversational" y el pipeline text-generation permiten usar el modelo para validar flujos de chat multi-turno antes de migrar a modelos mayores.
-- Evaluación comparativa de cuantizaciones: al ser una conversión Q4_K_M concreta, sirve para medir la pérdida de calidad frente al modelo base en tareas de generación de texto.
-- Educación y experimentación: el tamaño reducido y la licencia Apache 2.0 facilitan su uso en entornos docentes y proyectos de investigación con presupuesto limitado.
+- Asistente de soporte tecnico local: el autor valido un asistente llamado AulaSoporte para una biblioteca municipal, con respuestas en espanol sencillo sobre ordenadores, aplicaciones y conexiones a Internet. El modelo cabe en 1,8 GB de memoria y funciona en CPU, lo que lo hace adecuado para equipos de escritorio sin GPU.
+- Despliegue en equipos de consumo sin GPU dedicada: con 1,28 GB de archivo y ejecucion al 100 % en CPU (Intel Core i7-1355U), es viable en portatiles y mini-PC para tareas de generacion de texto de baja latencia.
+- Generacion de codigo Python en entornos educativos: la bateria de validacion incluyo generacion de codigo, lo que permite usarlo como asistente de aprendizaje en aulas o talleres, con revision humana del resultado.
+- Extraccion y formateo de datos estructurados: puede generar JSON a partir de instrucciones, util para prototipos de pipelines ligeros, aunque el autor detecto problemas de formato (bloques Markdown adicionales) que requieren post-procesado.
+- Traduccion y resumen de textos breves: las pruebas incluyeron traduccion y resumen, adecuado para tareas de apoyo en entornos con recursos limitados.
+- Chatbot de atencion al ciudadano en administraciones locales: su bajo consumo permite desplegarlo en servidores modestos o incluso en el puesto de trabajo, con la advertencia de que las respuestas deben revisarse cuando se trate de datos criticos.
+- Prototipado rapido de asistentes conversacionales: la plantilla Modelfile documentada por el autor permite crear un asistente personalizado en Ollama con un solo comando, util para validar ideas antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+El autor publica una bateria de validacion propia de diez preguntas (conocimientos generales, calculos, traduccion, codigo Python, JSON, resumen y seguimiento de instrucciones), puntuada de 0 a 2 puntos por pregunta:
+
+| Metrica | Q4_K_M | Q8_0 |
+|---|---|---|
+| Puntuacion bateria de validacion | 18/20 | 18/20 |
+| Tamano del archivo | 1,28 GB | 2,17 GB |
+| Memoria en uso (ollama ps) | 1,8 GB | 2,7 GB |
+| Velocidad de generacion (mediana) | 27,07 tokens/s | 18,72 tokens/s |
+| Velocidad relativa | ~45 % mas rapida | linea base |
+
+Las mediciones se realizaron en un Intel Core i7-1355U de 13.a generacion con 16 GB de RAM (15,7 GB utilizables) y grafica integrada Intel Iris Xe, ejecutando al 100 % en CPU con contexto de 4.096 tokens. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,3 GB para los pesos en Q4_K_M, más overhead de contexto y caché KV; con contexto corto (2048 tokens) el consumo total puede situarse en torno a 2 GB.
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060); también funciona en CPU.
-- Cabe en GPU de consumo: sí, en la mayoría de GPUs consumer actuales con 4 GB o más.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama (importando el GGUF), y cualquier runtime compatible con GGUF. El repositorio declara compatibilidad con transformers y llama-cpp.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: no requiere GPU; en las pruebas se ejecuto al 100 % en CPU. Para Q4_K_M, Ollama reporto 1,8 GB de memoria en uso; para Q8_0, 2,7 GB.
+- GPU recomendadas: no disponibles en la informacion proporcionada; el autor no realizo pruebas con GPU dedicada.
+- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU con 4 GB o mas de VRAM para Q4_K_M, aunque no hay mediciones publicadas que lo confirmen.
+- Opciones de despliegue: Ollama (documentado con Modelfile), llama.cpp (formato GGUF), y compatible con transformers segun los tags del repositorio.
+- Latencia y throughput: 27,07 tokens/s de mediana con Q4_K_M y 18,72 tokens/s con Q8_0 en CPU Intel Core i7-1355U. No hay datos de latencia en GPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Duke580/Qwen3-1.7B-Q4_K_M-GGUF | 2.031.739.904 | No disponible | Apache 2.0 | GGUF Q4_K_M | Conversión comunitaria de Qwen3-1.7B |
-| Qwen/Qwen3-1.7B | 2.031.739.904 | No disponible en esta ficha | Apache 2.0 | Safetensors | Modelo base original |
-| Otras cuantizaciones de Qwen3-1.7B | 2.031.739.904 | No disponible | Apache 2.0 | GGUF (Q2, Q3, Q5, Q8, etc.) | No verificadas en la información proporcionada |
+| Duke580/Qwen3-1.7B-Q4_K_M-GGUF | 2.031.739.904 | 4.096 (configurado) | apache-2.0 | GGUF | Cuantizacion Q4_K_M de Qwen3-1.7B, validada en CPU |
+| Qwen/Qwen3-1.7B (original) | 2.031.739.904 | no disponible en la informacion | apache-2.0 | safetensors | Modelo base sin cuantizar; requiere mas memoria |
+| Otras cuantizaciones de Qwen3-1.7B | 2.031.739.904 | no disponible | apache-2.0 | GGUF | Publicaciones de terceros no verificadas en esta ficha |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No se dispone de datos de benchmarks comparativos con modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible; deben consultarse en la model card del modelo base Qwen/Qwen3-1.7B.
-- Riesgo de alucinación: inherente a los modelos de lenguaje de este tamaño; no cuantificado en la información disponible.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están documentados en esta conversión.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo base en el enlace indicado por el autor.
-- Caveat para producción: al ser una conversión comunitaria con 0 descargas y 0 likes, no hay evidencia de validación por parte de la comunidad; para producción se recomienda contrastar la calidad frente al modelo base y considerar cuantizaciones mantenidas por el equipo oficial de Qwen.
-- La cuantización Q4_K_M introduce pérdida de precisión respecto al modelo original en safetensors; el impacto exacto no está medido en la información disponible.
+- Alucinacion: el autor detecto que el modelo genera informacion incorrecta cuando desconoce un dato, como un horario de cierre de biblioteca inventado o un dato falso sobre el ganador del Mundial de 2022.
+- Cumplimiento de formato: se observaron dificultades para respetar instrucciones de JSON (bloques Markdown adicionales) y de limitacion del numero de frases.
+- Razonamiento en ingles: aparecieron fragmentos de razonamiento en ingles antes de las respuestas finales incluso tras activar `/set nothink`, lo que puede degradar la experiencia en un asistente en espanol.
+- Contexto limitado: la configuracion validada usa 4.096 tokens; conversaciones largas o documentos extensos pueden superar esa ventana.
+- Idiomas: la model card solo declara espanol; la cobertura multilingue real del modelo base no esta documentada en esta publicacion.
+- Licencia: apache-2.0 permite uso comercial, pero se recomienda revisar la licencia del modelo base Qwen/Qwen3-1.7B enlazada por el autor.
+- Uso en produccion: el propio autor recomienda tratar el asistente como ayuda basica y no como fuente fiable, revisando las respuestas cuando se trate de datos importantes.
+- Repositorio de terceros: se trata de una cuantizacion no oficial con 244 descargas y 0 likes en el momento de la consulta, sin garantias de mantenimiento.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Duke580/Qwen3-1.7B-Q4_K_M-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/LICENSE
-- Espacio GGUF-my-repo: https://huggingface.co/spaces/ggml-org/gguf-my-repo
-- Repositorio llama.cpp: https://github.com/ggerganov/llama.cpp

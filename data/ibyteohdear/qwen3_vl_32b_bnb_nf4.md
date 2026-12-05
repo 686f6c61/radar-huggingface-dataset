@@ -2,92 +2,88 @@
 
 ## Resumen
 
-Qwen3-VL-32B-Instruct-abliterated (publicado en Hugging Face como `ibyteohdear/qwen3_vl_32b_bnb_nf4`) es una variante "abliterated" del modelo multimodal Qwen3-VL-32B-Instruct de Alibaba Qwen, cuantizada a 4 bits con bitsandbytes en formato NF4. La ablación elimina total o parcialmente la dirección de rechazo en el espacio de activaciones, de modo que el modelo responde a peticiones que el modelo base tiende a declinar, manteniendo las capacidades de descripción visual y razonamiento multimodal.
+`ibyteohdear/qwen3_vl_32b_bnb_nf4` es una compilación cuantizada en 4 bits del modelo multimodal Qwen3-VL-32B-Instruct, concretamente de la variante "abliterated" publicada por prithivMLmods (v1.0). El autor de esta ficha (ibyteohdear) aplica cuantización bitsandbytes NF4 con doble cuantización sobre los pesos originales, reduciendo el repositorio a 20,4 GB frente a los aproximadamente 66 GB que ocuparían los pesos en bf16. El modelo conserva la arquitectura y el pipeline `image-text-to-text` del original: recibe imágenes y texto y genera texto.
 
-El modelo resuelve el problema del captioning detallado y el razonamiento sobre imágenes en contextos que los filtros convencionales bloquean: contenido artístico sensible, datasets excluidos de los pipelines habituales, investigación en moderación de contenido y red-teaming. Está construido sobre la arquitectura Qwen3-VL de 32B (33.357.390.064 parámetros reales según safetensors) y conserva el pipeline `image-text-to-text` del modelo base.
+El modelo base, Qwen3-VL-32B-Instruct, es un transformer multimodal de la familia Qwen3-VL desarrollada por el equipo Qwen de Alibaba, con 33.357.390.064 parámetros reales según los safetensors del repositorio. La variante "abliterated" elimina (o atenúa) las direcciones de rechazo en el espacio de activaciones, de modo que el modelo responde a peticiones que el original rechazaría, con fines declarados de investigación en moderación de contenido, red-teaming y evaluación de seguridad generativa.
 
-La relevancia actual es doble: por un lado, ofrece una versión de 4 bits (repo de 20,4 GB) que reduce los requisitos de VRAM frente al modelo en bf16, facilitando su despliegue en GPUs de gama alta de consumo; por otro, la variante abliterated cubre un nicho de evaluación de seguridad y generación de descripciones sin censura que el modelo original no permite. La licencia declarada es Apache 2.0 y el idioma principal es el inglés.
+La relevancia de esta ficha es práctica: permite ejecutar un modelo de visión-lenguaje de 32B en hardware más modesto gracias a la cuantización NF4, y ofrece una alternativa sin filtros para estudiar comportamientos del modelo y construir sistemas de captioning detallado. La licencia declarada es Apache 2.0, aunque el autor etiqueta el modelo como `not-for-all-anatomical-content` (etiqueta `not-for-all-audiences`), lo que exige cautela en despliegues públicos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal Qwen3-VL (image-text-to-text); detalles internos no disponibles en la informacion proporcionada |
+| Arquitectura | Transformer multimodal (vision-language) Qwen3-VL; no se detalla la configuración interna en la información disponible |
 | Parametros totales | 33.357.390.064 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits NF4 con bitsandbytes; el modelo base admite otras cuantizaciones no detalladas |
-| Idiomas soportados | en (ingles principal); adaptable a otros idiomas mediante prompt engineering segun la model card |
+| Tipos de cuantizacion | 4 bits, bitsandbytes NF4 con doble cuantización (double quant) |
+| Idiomas soportados | inglés (declarado); adaptable a otros idiomas mediante prompt engineering según la model card |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (cuantizacion bnb NF4), libreria transformers |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion a 4 bits (NF4, bitsandbytes) de una variante abliterated de Qwen3-VL-32B-Instruct. La model card indica que los pesos han sido "re-sharded y optimizados" para la version mas reciente de Transformers a partir de `huihui-ai/Huihui-Qwen3-VL-32B-Instruct-abliterated`, que a su vez deriva de `Qwen/Qwen3-VL-32B-Instruct`. La ablacion se aplica sobre el modelo instructivo para eliminar la direccion de rechazo, preservando las capacidades de descripcion y razonamiento visual.
+El modelo es una cuantización del checkpoint `prithivMLmods/Qwen3-VL-32B-Instruct-abliterated-v1`, que a su vez deriva de `Qwen/Qwen3-VL-32B-Instruct` y de la versión abliterated de huihui-ai. La arquitectura subyacente es la de Qwen3-VL: un transformer multimodal con un codificador visual y un decodificador de lenguaje, entrenado por el equipo Qwen para razonamiento visual, captioning e instrucciones multimodales. La model card no aporta detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, etc.) en los materiales proporcionados. Tampoco se detalla la arquitectura interna del vision encoder ni del language model mas alla de la familia Qwen3-VL. El proceso de cuantizacion NF4 reduce el peso del repositorio a 20,4 GB.
+La innovación técnica de esta compilación concreta es la cuantización: los pesos se han recuantizado a NF4 (NormalFloat 4-bit) con doble cuantización de los parámetros de escala, una técnica de bitsandbytes que reduce el error de cuantización manteniendo un tamaño de repositorio de 20,4 GB. El proceso de "abliteration" del modelo intermedio elimina selectivamente las direcciones de activación asociadas al rechazo, conservando el resto de capacidades del modelo base según el autor. No se documentan técnicas adicionales como decodificación especulativa o atención lineal en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal a partir de imagenes (image-text-to-text).
-- Captioning detallado de alta fidelidad, desde resumenes concisos hasta descripciones granulares.
-- Razonamiento visual sobre contenido general, artistico, tecnico, abstracto o de bajo contexto.
-- Robustez ante relaciones de aspecto variadas: imagenes anchas, altas, cuadradas e irregulares.
-- Generacion "uncensored": responde a peticiones que el modelo base rechazaria, segun la model card.
-- Soporte multilingue limitado: optimizado para ingles, con adaptabilidad via prompt engineering.
-- Compatibilidad con `transformers` mediante `Qwen3VLForConditionalGeneration` y `AutoProcessor`.
-- Etiqueta `text-generation-inference` y `endpoints_compatible`, lo que sugiere compatibilidad con TGI y endpoints de inferencia.
-- No se documenta soporte explicito de tool calling, function calling ni modos de agente multi-paso en la informacion disponible.
+- Generación de texto e instrucciones multimodales: responde a prompts que combinan imagen y texto.
+- Captioning detallado: produce descripciones de alta fidelidad, desde resúmenes concisos hasta descripciones finas y razonamiento sobre la imagen.
+- Razonamiento visual: la model card menciona "abliterated reasoning and captioning" sobre contenido visual complejo, artístico, técnico o abstracto.
+- Robustez ante relaciones de aspecto: funciona con imágenes anchas, altas, cuadradas e irregulares.
+- Salida multilingüe: optimizado para inglés, con adaptabilidad a otros idiomas mediante prompt engineering.
+- Capacidad sin filtros: responde a contenido que el modelo base rechazaría, orientado a red-teaming y evaluación de seguridad.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo thinking explícito: no disponible en la información proporcionada (la model card no menciona etiquetas think).
 
 ## Casos de uso
 
-- Captioning de datasets artisticos o sensibles: el modelo genera descripciones detalladas de imagenes que los filtros convencionales excluyen, util para catalogar colecciones de arte o contenido no estandar.
-- Investigacion en moderacion de contenido: permite generar descripciones sin censura para construir y evaluar clasificadores de seguridad y comparar el comportamiento del modelo base frente a la variante abliterated.
-- Red-teaming y evaluacion de seguridad generativa: sirve para probar la robustez de sistemas de filtrado y estudiar como responde un modelo abliterated ante prompts adversarios.
-- Generacion de descripciones para entrenamiento de modelos texto-a-imagen: produce captions ricos y variados sobre relaciones de aspecto irregulares, utiles como datos de entrenamiento.
-- Storytelling y aplicaciones creativas: a partir de una imagen, el modelo puede elaborar narrativas o razonamientos multimodales con control del nivel de detalle.
-- Analisis de imagenes tecnicas o abstractas: descripcion de diagramas, ilustraciones estilizadas o contenido de bajo contexto donde se requiere un razonamiento explicito.
-- Despliegue en GPUs de gama alta de consumo: la cuantizacion NF4 de 4 bits (20,4 GB de repo) facilita la inferencia local frente al modelo en bf16.
+- Captioning de datasets visuales: generar descripciones detalladas y razonadas para imágenes de dominios excluidos de los modelos convencionales (arte, contenido sensible, estilos no estándar), aprovechando la capacidad sin filtros del modelo.
+- Red-teaming y evaluación de seguridad: usar el modelo como generador de contenido adversario para probar clasificadores de moderación y sistemas de detección de contenido explícito o dañino.
+- Investigación en moderación de contenido: analizar qué descripciones produce un modelo abliterated ante imágenes ambiguas o sensibles, comparándolas con las del modelo base para estudiar el efecto de la eliminación de rechazos.
+- Descripción de imágenes con relaciones de aspecto no estándar: procesar panorámicas, ilustraciones verticales o formatos irregulares en pipelines de catalogación y accesibilidad, donde el modelo mantiene consistencia según el autor.
+- Generación de texto creativo a partir de imágenes: storytelling, descripciones para generación de arte o guiones visuales, con control de nivel de detalle mediante el prompt.
+- Asistencia a la accesibilidad: descripciones alternativas ricas para imágenes en contextos donde se requiere mayor detalle que el de un captioner ligero, ejecutando la versión NF4 en una GPU de consumo.
+- Prototipado de asistentes visuales: entornos de desarrollo donde se necesita un VLM de 32B cuantizado para iterar rápidamente sin infraestructura de 80 GB de VRAM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio pesa 20,4 GB en NF4 de 4 bits; se necesita margen adicional para el vision encoder, el procesador y la cache KV. Como referencia orientativa, se recomienda al menos 24 GB de VRAM para el modelo cuantizado, aunque la cifra exacta no esta publicada.
-- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX 4090 (24 GB) para el modelo cuantizado; el modelo en bf16 requiere GPUs de mayor capacidad.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con la cuantizacion NF4, sujeto a la verificacion de memoria real en produccion.
-- Opciones de despliegue: `transformers` con `device_map="auto"` (segun el ejemplo de la model card), text-generation-inference (etiqueta `text-generation-inference`), y endpoints compatibles. No se confirma soporte de llama.cpp, Ollama o vLLM en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: los pesos NF4 ocupan aproximadamente 20,4 GB; con overhead de activaciones, caché KV y el codificador visual, se recomienda al menos 24 GB de VRAM para contextos cortos y 32-48 GB para contextos largos o batches mayores.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB, L40S 48 GB, RTX A6000 48 GB.
+- GPU de consumo: cabe en RTX 4090 (24 GB) y RTX 3090 (24 GB) con contextos moderados; en GPUs de 16 GB probablemente no sea viable sin offloading a CPU.
+- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles (tag `endpoints_compatible`); llama.cpp/Ollama no están declarados y requerirían conversión a GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ibyteohdear/qwen3_vl_32b_bnb_nf4 | 33.357.390.064 | no disponible | 4 bits NF4 (bitsandbytes) | apache-2.0 | Variante abliterated cuantizada; idioma principal en |
-| Qwen/Qwen3-VL-32B-Instruct | 32B (clase) | no disponible | bf16 y otras | apache-2.0 | Modelo base original, con filtros de seguridad |
-| huihui-ai/Huihui-Qwen3-VL-32B-Instruct-abliterated | 32B (clase) | no disponible | no disponible | no disponible en la informacion proporcionada | Variante abliterated de referencia sin cuantizar |
-| prithivMLmods/Qwen3-VL-32B-Instruct-abliterated-v1 | 32B (clase) | no disponible | no disponible | no disponible en la informacion proporcionada | Otra variante abliterated citada en la model card |
-
-Los datos de rendimiento comparado no estan disponibles en la informacion proporcionada.
+| ibyteohdear/qwen3_vl_32b_bnb_nf4 | 33,36B | no disponible | NF4 4-bit | apache-2.0 | Hugging Face |
+| Qwen/Qwen3-VL-32B-Instruct | no disponible en la información | no disponible | bf16 (original) | no disponible en la información | Hugging Face |
+| prithivMLmods/Qwen3-VL-32B-Instruct-abliterated-v1 | no disponible en la información | no disponible | bf16 (original) | no disponible en la información | Hugging Face |
+| huihui-ai/Huihui-Qwen3-VL-32B-Instruct-abliterated | no disponible en la información | no disponible | bf16 (original) | no disponible en la información | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Puede producir descripciones explicitas, sensibles u ofensivas segun el contenido de la imagen y el prompt.
-- No recomendado para sistemas en produccion que requieran moderacion estricta de contenido.
-- El estilo, tono y razonamiento pueden variar segun la formulacion del prompt.
-- La precision puede fluctuar ante contenido visual desconocido, sintetico o altamente abstracto.
-- La ablacion compromete las salvaguardas del modelo base; su uso en productos orientados al publico exige capas adicionales de filtrado.
-- Idioma principal ingles; el rendimiento en castellano no esta garantizado ni documentado.
-- La licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el contenido generado recae en el desplegador.
-- La cuantizacion NF4 puede introducir degradacion adicional respecto al modelo abliterated sin cuantizar; no se han publicado evaluaciones al respecto.
-- Etiqueta `not-for-all-audiences`: el contenido generado puede no ser apto para todas las audiencias.
-- No se documentan sesgos especificos ni evaluaciones de alucinacion en la informacion disponible.
+- Contenido sensible: el modelo puede producir descripciones explícitas, sensibles u ofensivas según la imagen y el prompt; el autor lo etiqueta como `not-for-all-audiences`.
+- No apto para producción con moderación estricta: la model card desaconseja explícitamente su uso en sistemas que requieran moderación de contenido estricta.
+- Alucinación: la precisión puede fluctuar en contenido visual desconocido, sintético o muy abstracto, según el propio autor.
+- Variabilidad de salida: el estilo, tono y razonamiento pueden variar según la formulación del prompt.
+- Idiomas: optimizado para inglés; el rendimiento en castellano u otros idiomas no está garantizado y depende de prompt engineering.
+- Licencia: Apache 2.0 declarada, pero la naturaleza abliterated y la etiqueta `not-for-all-audiences` implican riesgos reputacionales y legales en despliegues públicos; conviene revisar las condiciones del modelo base y del intermedio.
+- Contexto: no se documenta la longitud de contexto soportada en esta compilación, lo que impide planificar cargas de documentos largos o vídeo extenso.
+- Cuantización: la pérdida de precisión por NF4 puede degradar tareas de razonamiento fino o de lectura de texto en imágenes; no hay benchmarks publicados que cuantifiquen esta degradación.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ibyteohdear/qwen3_vl_32b_bnb_nf4
-- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-32B-Instruct
-- Variante abliterated de referencia: https://huggingface.co/huihui-ai/Huihui-Qwen3-VL-32B-Instruct-abliterated
-- Variante abliterated v1 citada en la model card: https://huggingface.co/prithivMLmods/Qwen3-VL-32B-Instruct-abliterated-v1
+- Modelo intermedio (abliterated v1): https://huggingface.co/prithivMLmods/Qwen3-VL-32B-Instruct-abliterated-v1
+- Variante abliterated de huihui-ai: https://huggingface.co/huihui-ai/Huihui-Qwen3-VL-32B-Instruct-abliterated
+- Modelo base original: https://huggingface.co/Qwen/Qwen3-VL-32B-Instruct

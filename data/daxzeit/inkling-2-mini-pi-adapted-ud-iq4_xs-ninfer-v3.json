@@ -5,7 +5,7 @@
   "author": "DAXZEIT",
   "url": "https://huggingface.co/DAXZEIT/Inkling-2-Mini-pi-adapted-UD-IQ4_XS-NInfer-v3",
   "created_at": "2026-12-04T13:13:22.000Z",
-  "updated_at": "2026-12-04T13:17:50.000Z",
+  "updated_at": "2026-12-04T18:13:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 6,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

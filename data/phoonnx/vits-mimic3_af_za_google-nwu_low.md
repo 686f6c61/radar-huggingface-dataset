@@ -2,90 +2,89 @@
 
 ## Resumen
 
-`vits-mimic3_af_ZA_google-nwu_low` es un modelo de síntesis de voz (text-to-speech) en formato ONNX, derivado del repositorio agregador `Phoonnx/phoonnx-vits`, que a su vez empaqueta voces del proyecto Mimic3. El modelo corresponde a la voz `google-nwu_low` para afrikáans de Sudáfrica (`af_ZA`), con identificador interno `mimic3/af_ZA/google-nwu_low` en el ecosistema phoonnx.
+vits-mimic3_af_ZA_google-nwu_low es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Mycroft AI dentro del proyecto Mimic 3 y empaquetado por Phoonnx para su libreria ONNX de TTS. El modelo convierte texto en afrikaans sudafricano (af-ZA) a audio, tomando como entrada fonemas generados por espeak-ng en alfabeto IPA. Su relevancia radica en que permite incorporar una voz en afrikaans a asistentes de voz open source (OVOS, Mycroft) sin depender de servicios en la nube.
 
-Técnicamente se trata de una red VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) exportada a ONNX para inferencia ligera y multiplataforma. La etiqueta `_low` indica una variante de calidad reducida, pensada para entornos con recursos limitados o para síntesis de baja latencia. El tamaño del repositorio es de 0,1 GB, lo que confirma un modelo compacto orientado a despliegue en dispositivos modestos.
+Se distribuye en formato ONNX dentro de un repositorio de apenas 0,1 GB, lo que lo hace ligero y apto para despliegue en dispositivos con recursos limitados. La voz procede del catalogo de voces de Mimic 3 (variante "google-nwu_low") y esta publicada bajo licencia CC-BY-SA-4.0. No se dispone de informacion sobre el numero de parametros, la longitud de contexto (no aplica en TTS) ni los datos exactos de entrenamiento en la documentacion proporcionada.
 
-Su relevancia es acotada pero concreta: cubre una combinación de idioma y calidad poco frecuente (afrikáans, calidad baja) dentro de un formato estandarizado (ONNX) y con licencia MIT, lo que facilita su integración en pipelines de TTS sin dependencias de frameworks pesados. No obstante, la información publicada por el autor es mínima y no incluye especificaciones detalladas de arquitectura, entrenamiento ni evaluación.
+El modelo esta pensado para integrarse en pipelines de sintesis de voz mediante la libreria phoonnx, que gestiona la normalizacion del texto y la fonemizacion previa. No es un modelo de lenguaje generativo ni un sistema multimodal: su unica funcion es la conversion texto-a-habla en un unico idioma.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (text-to-speech end-to-end), exportado a ONNX |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS, entrada de texto de longitud variable) |
-| Tipos de cuantización | no disponible (el repo contiene pesos ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | afrikáans (`af_ZA`, según el identificador del modelo) |
-| Licencia | MIT |
+| Arquitectura | VITS (variational inference with adversarial learning for end-to-end TTS) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo TTS, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos en ONNX; el repo indica formato ONNX) |
+| Idiomas soportados | afrikaans sudafricano (af-ZA) |
+| Licencia | CC-BY-SA-4.0 |
 | Formato de pesos | ONNX |
-| Tamaño del repositorio | 0,1 GB |
-| Librería | phoonnx |
-| Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en VITS, una arquitectura de síntesis de voz end-to-end que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial entrenado de forma conjunta, con alineamiento monotónico aprendido (MAS) y decodificación por flujo normalizador. Esta familia de modelos genera audio directamente a partir de texto sin necesidad de un vocoder separado, lo que simplifica el despliegue.
+VITS es una arquitectura end-to-end de sintesis de voz que combina un codificador de texto, un prior variational, un decodificador basado en normalizing flows y un discriminador adversarial entrenado con perdidas de reconstruccion y adversariales. Permite generar audio de forma directa a partir de fonemas sin necesidad de un vocoder separado. En este caso, la entrada son fonemas espeak en alfabeto IPA, que phoonnx obtiene mediante la libreria scriptconv y el fonemizador de espeak-ng.
 
-La información disponible no detalla el número de parámetros, el volumen de datos de entrenamiento, la composición del corpus ni si se aplicaron técnicas de ajuste fino adicionales. La procedencia es la voz `google-nwu_low` del proyecto Mimic3, empaquetada en el repositorio `Phoonnx/phoonnx-vits` y reexportada a ONNX para su uso con la librería phoonnx. La etiqueta `_low` sugiere una variante de menor calidad o menor coste computacional dentro de la familia de voces Mimic3, pero no se documentan los detalles de esa configuración.
+No se dispone de informacion sobre el numero de tokens, la composicion del dataset de entrenamiento, el uso de RLHF/DPO (no aplicable a TTS) ni innovaciones tecnicas adicionales mas alla de las propias de VITS. El modelo original fue publicado por Mycroft AI en el repositorio mimic3-voices y Phoonnx lo ha reempaquetado para su libreria.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en afrikáans (`af_ZA`).
-- Generación de audio end-to-end mediante arquitectura VITS, sin vocoder externo.
-- Inferencia en formato ONNX, compatible con runtimes ONNX estándar.
-- Integración con la librería phoonnx mediante el identificador de voz `mimic3/af_ZA/google-nwu_low`.
-- Variante de calidad baja (`_low`), orientada a eficiencia y recursos limitados.
-- No se documentan capacidades de clonación de voz, control de estilo, emoción ni multilingüismo.
-- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso (no aplica a un modelo TTS).
+- Sintesis de voz (text-to-speech) en afrikaans sudafricano (af-ZA).
+- Entrada basada en fonemas espeak-ng en alfabeto IPA, lo que requiere instalar espeak-ng o el extra `phoonnx[espeak]`.
+- Generacion de audio WAV mediante la API `synthesize_wav` de phoonnx.
+- Integracion con OVOS a traves del plugin `ovos-tts-plugin-phoonnx`, configurable en `mycroft.conf`.
+- Ejecucion en navegador mediante phoonnx.js (soporta entrada espeak o unicode).
+- No soporta tool calling, agentes, razonamiento multi-paso, vision ni audio de entrada: es exclusivamente TTS.
+- Capacidad multilingue: no, unicamente af-ZA.
 
 ## Casos de uso
 
-- **Lectura de contenido en afrikáans**: convertir artículos, noticias o documentación a audio para usuarios sudafricanos, aprovechando que el modelo cubre una lengua con poca cobertura TTS comercial.
-- **Accesibilidad en aplicaciones locales**: integrar síntesis de voz en lectores de pantalla o asistentes para personas con discapacidad visual que usen afrikáans, con un modelo ligero (0,1 GB) fácil de empaquetar.
-- **Sistemas embebidos y de bajo consumo**: desplegar TTS en dispositivos con recursos limitados gracias al formato ONNX y a la variante `_low`, que reduce el coste computacional frente a voces de mayor calidad.
-- **Generación de avisos automatizados**: producir mensajes de voz para sistemas de transporte, emergencias o atención telefónica en afrikáans, donde la naturalidad extrema no es crítica.
-- **Prototipado e investigación en TTS de bajos recursos**: usar el modelo como línea base para experimentos con lenguas de bajos recursos, dado su tamaño reducido y licencia permisiva.
-- **Pipelines de datos sintéticos de audio**: generar muestras de voz en afrikáans para aumentar corpus de entrenamiento de otros sistemas de reconocimiento de voz o de TTS.
-- **Integración en aplicaciones phoonnx**: incorporar la voz directamente en proyectos que ya usan la librería phoonnx mediante el identificador `mimic3/af_ZA/google-nwu_low`.
+- Asistentes de voz open source: integrar la voz en OVOS o Mycroft mediante el plugin de phoonnx para que el asistente responda en afrikaans, aprovechando la configuracion declarativa en `mycroft.conf`.
+- Lectura de contenido en afrikaans: convertir articulos, noticias o documentacion a audio para usuarios sudafricanos, usando la API de phoonnx para generar ficheros WAV por lotes.
+- Accesibilidad: proporcionar lectura en voz alta de texto en afrikaans para personas con discapacidad visual, desplegando el modelo ONNX en local sin depender de la nube.
+- Sistemas de anuncios automatizados: generar avisos hablados en afrikaans para transporte publico, comercios o aeropuertos, donde el modelo ligero (0,1 GB) puede ejecutarse en hardware modesto.
+- Prototipado rapido de interfaces de voz: usar la voz como base para experimentar con pipelines TTS en Python gracias a la instalacion sencilla de phoonnx y espeak-ng.
+- Aplicaciones web de TTS: emplear phoonnx.js para sintetizar voz en afrikaans directamente en el navegador, sin backend, mediante la demo de TigreGotico.
+- Educacion de idiomas: generar pronunciaciones de referencia en afrikaans a partir de texto para materiales didacticos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible con precisión; por el tamaño del repositorio (0,1 GB) se espera un consumo de memoria muy bajo, del orden de unos pocos cientos de MB durante la inferencia.
-- **GPU recomendadas**: cualquier GPU con soporte ONNX Runtime, incluidas GTX 1050, RTX 2060, RTX 3060, RTX 4090, A100 o H100; el modelo no requiere hardware de gama alta.
-- **Consumer GPU**: sí, cabe holgadamente en cualquier GPU de consumo e incluso puede ejecutarse en CPU.
-- **Opciones de despliegue**: ONNX Runtime (CPU o GPU), phoonnx como librería de integración; no se documenta soporte nativo para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo TTS).
-- **Latencia y throughput**: no disponibles; la variante `_low` sugiere una latencia reducida, pero no se aportan cifras.
+- VRAM estimada: no disponible; al ser un modelo VITS de 0,1 GB en ONNX, es probable que quepa en CPU y en GPUs de gama baja, pero no se confirma en la documentacion.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU consumer: probable por el tamano del repositorio, pero no confirmado.
+- Opciones de despliegue: phoonnx (Python), plugin OVOS (`ovos-tts-plugin-phoonnx`), phoonnx.js (navegador). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Formato | Licencia | Tamaño |
+| Modelo | Arquitectura | Idioma | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| `Phoonnx/vits-mimic3_af_ZA_google-nwu_low` | VITS (ONNX) | afrikáans | ONNX | MIT | 0,1 GB |
-| Otras voces de `Phoonnx/phoonnx-vits` | VITS (ONNX) | varios (p. ej. tw, ny, vmw) | ONNX | según subcarpeta | variable |
-| Voces Piper (p. ej. `kasanoma`) | VITS (ONNX) | tw, ny, vmw | ONNX | other (sin licencia declarada) | variable |
-| Voces Mimic3 originales | VITS | varias | varios | según origen | variable |
+| vits-mimic3_af_ZA_google-nwu_low | VITS | af-ZA | CC-BY-SA-4.0 | ONNX | Este modelo; empaquetado para phoonnx |
+| Otras voces de la coleccion VITS de Phoonnx | VITS | varios | segun voz | ONNX | Misma libreria, distintos idiomas |
+| Voces de Mimic 3 (MycroftAI) | VITS | varios | segun voz | ONNX | Origen upstream del modelo |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Calidad reducida**: la etiqueta `_low` indica una variante de menor calidad; la naturalidad y prosodia pueden ser inferiores a las de voces de mayor gama.
-- **Cobertura lingüística limitada**: solo afrikáans (`af_ZA`); no se documenta soporte multilingüe.
-- **Documentación escasa**: no hay datos sobre parámetros, entrenamiento, evaluación ni sesgos conocidos.
-- **Riesgo de alucinación acústica**: como todo modelo TTS, puede generar pronunciaciones incorrectas o artefactos en texto fuera de dominio, aunque no se documenta específicamente.
-- **Licencia**: MIT, lo que permite uso comercial; sin embargo, conviene verificar la procedencia de la voz original (`google-nwu_low` de Mimic3) por si el corpus de origen impone restricciones adicionales.
-- **Formato**: al ser ONNX, requiere un runtime compatible; no es directamente utilizable en frameworks como PyTorch sin conversión.
-- **Sin garantías de producción**: no se documentan pruebas de robustez, latencia ni estabilidad en entornos reales.
+- Solo soporta afrikaans sudafricano (af-ZA); no es multilingue.
+- La entrada debe ser texto en af-ZA fonemizado con espeak-ng; si se usa el port espyak, algunos fonemas difieren y el modelo puede pronunciar mal ciertas palabras.
+- No es un modelo de lenguaje: no razona, no genera codigo ni mantiene conversaciones; solo sintetiza voz.
+- Riesgo de alucinacion no aplica en el sentido habitual, pero si puede producir pronunciaciones incorrectas ante texto mal normalizado o fuera de dominio.
+- Licencia CC-BY-SA-4.0: permite uso comercial con atribucion y compartir-al-igual; las obras derivadas deben distribuirse bajo la misma licencia.
+- No se dispone de informacion sobre sesgos, calidad subjetiva (MOS) ni cobertura de vocabulario.
+- Para produccion, conviene verificar la calidad de la fonemizacion con espeak-ng frente a espyak y validar el audio generado en el dominio concreto.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/Phoonnx/vits-mimic3_af_ZA_google-nwu_low)
-- [Repositorio agregador Phoonnx/phoonnx-vits](https://huggingface.co/Phoonnx/phoonnx-vits)
-- [Librería phoonnx (GitHub)](https://github.com/TigreGotico/phoonnx)
-- [Repositorio kasanoma (referencia de voces Piper)](https://github.com/michsethowusu/kasanoma)
+- Hugging Face: https://huggingface.co/Phoonnx/vits-mimic3_af_ZA_google-nwu_low
+- Upstream (MycroftAI mimic3-voices): https://github.com/MycroftAI/mimic3-voices/tree/master/voices/af_ZA/google-nwu_low
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- phoonnx.js: https://github.com/TigreGotico/phoonnx.js
+- Demo en navegador: https://tigregotico.pt/demo
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

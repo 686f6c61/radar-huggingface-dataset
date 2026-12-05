@@ -2,83 +2,79 @@
 
 ## Resumen
 
-Krea-2-ReDiverse es un adaptador LoRA de destilación para el modelo de texto a imagen Krea-2-Turbo, desarrollado por ReDiverse. Su objetivo es mejorar la diversidad de las imágenes generadas sin sacrificar la calidad ni la velocidad de inferencia del modelo base, un problema recurrente en los modelos turbo destilados, que tienden a colapsar hacia un conjunto reducido de composiciones y estilos. El adaptador se publica como pesos LoRA compatibles con la librería diffusers y se aplica sobre el checkpoint base krea/Krea-2-Turbo.
+Krea-2-ReDiverse es un adaptador LoRA para el modelo de difusion texto-a-imagen Krea-2-Turbo, desarrollado por ReDiverse. El adaptador se presenta como una tecnica de destilacion orientada a mejorar la diversidad de las imagenes generadas, un problema conocido en los modelos de difusion modernos donde la alineacion con preferencias humanas tiende a colapsar la variedad de salidas hacia un conjunto reducido de composiciones y estilos. El modelo se distribuye a traves de la libreria diffusers y se aplica sobre los pesos del modelo base sin necesidad de reentrenar el modelo completo.
 
-El repositorio, de aproximadamente 0,8 GB, está etiquetado con los términos diversity, distillation y rediverse, y referencia el paper arXiv:2611.18550, que describe el método de destilación orientado a diversidad. No se dispone de información pública sobre la arquitectura interna del modelo base, el número de parámetros del LoRA ni los datos exactos de entrenamiento más allá de lo que indican las etiquetas.
+La relevancia del adaptador radica en que aborda un compromiso habitual en los pipelines de generacion visual: los modelos ajustados por preferencias (RLHF, DPO o destilacion) suelen producir resultados mas "seguros" y esteticamente consistentes, pero a costa de una menor variedad. ReDiverse propone una capa de destilacion que recupera parte de esa diversidad manteniendo la calidad del modelo base. El repositorio ocupa 0,8 GB, lo que es coherente con un adaptador LoRA de rango moderado sobre un transformer de difusion.
 
-Es relevante ahora porque aborda una limitación estructural de los modelos de difusión destilados para pocos pasos: la pérdida de variedad en las salidas. Al presentarse como un adaptador ligero sobre Krea-2-Turbo, permite incorporar esta mejora sin reentrenar ni sustituir el modelo base. El acceso está restringido en Hugging Face y requiere aceptar la licencia krea-2-community-license.
+El acceso al modelo esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo. La licencia es la krea-2-community-license, que impone condiciones especificas para uso comercial. El adaptador se publica con un paper asociado (arXiv:2611.18550) que documenta la metodologia de destilacion para diversidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion texto a imagen (base: Krea-2-Turbo) |
-| Parametros totales | no disponible |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion texto-a-imagen Krea-2-Turbo |
+| Parametros totales | no disponible (adaptador LoRA; el modelo base no se detalla en la informacion proporcionada) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo texto a imagen; no aplica ventana de contexto de texto) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | krea-2-community-license (acceso restringido, requiere aceptar condiciones) |
-| Formato de pesos | pesos LoRA para diffusers (safetensors presumiblemente; no confirmado en la informacion) |
+| Idiomas soportados | no disponible (el modelo base es texto-a-imagen; el prompt se procesa via text encoder, no se especifica cobertura linguistica) |
+| Licencia | krea-2-community-license |
+| Formato de pesos | safetensors (formato propio de diffusers para adaptadores LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA pensado para inyectarse en Krea-2-Turbo, un modelo de difusión texto a imagen de la familia Krea-2. Las etiquetas del repositorio indican que el entrenamiento emplea técnicas de destilación (distillation) orientadas explícitamente a preservar o aumentar la diversidad de las muestras generadas (diversity), lo que sugiere un procedimiento de destilación con un término de regularización o una pérdida que penaliza el colapso de modos. El paper asociado (arXiv:2611.18550) es la referencia técnica del método, aunque su contenido no se detalla en la información disponible.
+El adaptador se implementa como un LoRA sobre Krea-2-Turbo, un modelo de difusion texto-a-imagen. La informacion proporcionada no detalla la arquitectura interna del modelo base (si es un UNet clasico o un transformer de difusion tipo DiT/MMDiT), ni el numero de parametros del backbone, ni la longitud de contexto del text encoder. Lo que si se explicita es la finalidad del adaptador: una tecnica de destilacion orientada a la diversidad, documentada en el paper arXiv:2611.18550.
 
-No se dispone de datos sobre el número de tokens o imágenes de entrenamiento, la composición del dataset, el rango del LoRA, ni si se aplicaron etapas de ajuste con preferencias humanas. Tampoco se especifica si el adaptador modifica únicamente los bloques de atención o también las capas de proyección de texto. Toda esta información debe considerarse no disponible a partir de los datos proporcionados.
+El entrenamiento del adaptador parte del modelo base Krea-2-Turbo y aplica un procedimiento de destilacion que busca preservar la calidad del modelo original mientras incrementa la variedad de las salidas. No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO en el adaptador (aunque el modelo base Turbo probablemente ya incorpora ajuste por preferencias, dado su nombre y categoria). Tampoco se detalla el rango del LoRA ni los modulos objetivo del adaptador.
 
 ## Capacidades
 
-- Generación de imágenes a partir de prompts de texto, heredando las capacidades del modelo base Krea-2-Turbo.
-- Mejora de la diversidad de salidas: el adaptador está entrenado para reducir la repetición de composiciones y estilos en generaciones sucesivas con el mismo prompt.
-- Compatibilidad con el ecosistema diffusers, lo que permite cargarlo como LoRA sobre el pipeline de Krea-2-Turbo.
-- Inferencia en pocos pasos, al mantener el régimen turbo del modelo base (el número exacto de pasos no está disponible en la información).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión de entrada, audio ni modos de pensamiento, ya que se trata de un modelo de texto a imagen.
+- Generacion de imagenes a partir de descripciones textuales (text-to-image) sobre el modelo base Krea-2-Turbo.
+- Mejora de la diversidad de las salidas: el adaptador esta disenado para reducir el colapso de modos y producir una mayor variedad de composiciones, estilos y sujetos para un mismo prompt.
+- Compatibilidad con el ecosistema diffusers: se carga como adaptador LoRA sobre el pipeline del modelo base.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni procesamiento de audio o video.
+- Capacidades multilingues: no disponibles en la informacion proporcionada; dependen del text encoder del modelo base.
+- No se documenta un modo "thinking" ni etiquetas think; es un modelo puramente generativo visual.
 
 ## Casos de uso
 
-- Generación de variaciones de un mismo concepto para catálogos de producto: el adaptador permite obtener múltiples composiciones distintas a partir de una misma descripción, lo que resulta útil para explorar opciones de diseño o ilustración sin repetir encuadres.
-- Creación de assets para videojuegos y prototipado visual: al aumentar la diversidad de salidas con el mismo prompt, los equipos de arte pueden generar bancos de referencias más variados en menos iteraciones manuales.
-- Pruebas A/B de creatividades publicitarias: permite producir varias propuestas visuales diferenciadas a partir de un brief textual, reduciendo el riesgo de que todas las variantes compartan la misma composición.
-- Generación de ilustraciones para contenido editorial: la mayor diversidad ayuda a evitar la sensación de imágenes clonadas en series de artículos o publicaciones, manteniendo el estilo del modelo base.
-- Investigación sobre colapso de modos en modelos de difusión: el adaptador sirve como referencia práctica para estudiar cómo la destilación con criterios de diversidad afecta a la distribución de salidas, en línea con el paper asociado.
-- Aumento de datasets sintéticos: al generar imágenes más variadas para una misma etiqueta, el adaptador puede emplearse para construir conjuntos de datos de entrenamiento con menor sesgo de composición.
-- Exploración creativa en estudios de diseño: los diseñadores pueden iterar sobre un prompt y obtener un abanico de resultados distintos, lo que acelera la fase de descubrimiento visual.
+- Exploracion creativa y brainstorming visual: al aumentar la diversidad de salidas para un mismo prompt, el adaptador es util en fases de ideacion donde se necesitan multiples variaciones de un concepto antes de fijar una direccion artistica.
+- Generacion de datasets sinteticos diversos: para entrenar clasificadores o modelos de vision, la diversidad de las imagenes generadas reduce el sesgo de un dataset sintetico y mejora la generalizacion de los modelos entrenados con el.
+- Diseno de personajes y variaciones: en produccion de videojuegos o animacion, permite generar un abanico amplio de variantes de un personaje o entorno a partir de un prompt base, manteniendo el estilo del modelo Turbo.
+- Pruebas A/B de conceptos creativos: en marketing y publicidad, generar varias propuestas visuales distintas para un mismo brief permite testear respuestas del publico sin reescribir prompts manualmente.
+- Investigacion sobre colapso de modos en difusion: el adaptador sirve como herramienta de estudio para medir como la destilacion y el ajuste por preferencias afectan a la diversidad de los modelos generativos.
+- Prototipado rapido en pipelines de diseno: al ser un LoRA ligero (0,8 GB), se puede cargar y descargar rapidamente en entornos de produccion para alternar entre el modelo base y la version diversa segun la necesidad.
+- Generacion de material editorial y de stock: producir conjuntos de imagenes variadas para ilustrar articulos o catalogs sin depender de un unico estilo repetitivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tablas de metricas (FID, CLIP score, diversidad, etc.) ni comparaciones cuantitativas con otros adaptadores o modelos. El paper asociado (arXiv:2611.18550) podria contener dichos datos, pero no se ha proporcionado su contenido.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma específica para el adaptador; depende del checkpoint base Krea-2-Turbo, cuyos requisitos no se detallan en la información proporcionada.
-- GPU recomendadas: no disponible en la información.
-- Compatibilidad con GPU de consumo: no confirmada; el tamaño del repositorio (0,8 GB) corresponde al adaptador LoRA, no al modelo base, por lo que el requisito real vendrá determinado por Krea-2-Turbo.
-- Opciones de despliegue: al ser un LoRA para diffusers, se integra en pipelines de la librería diffusers; no se documentan otros formatos (GGUF, ONNX) ni su compatibilidad con llama.cpp, Ollama, vLLM o TGI, que además no son herramientas orientadas a difusión.
+- VRAM estimada para inferencia: no disponible de forma explicita. Como adaptador LoRA de 0,8 GB sobre un modelo de difusion, la VRAM vendra determinada principalmente por el modelo base Krea-2-Turbo, no por el adaptador. El adaptador en si anade una sobrecarga minima (tipicamente menos de 1 GB adicional).
+- GPU recomendadas: no disponibles en la informacion proporcionada. Dependen del modelo base; para modelos de difusion de gama alta se suelen recomendar GPUs con 16-24 GB o mas (RTX 4090, A100, H100), pero no se confirma para Krea-2-Turbo.
+- Compatibilidad con GPU de consumo: no confirmada. El adaptador es ligero, pero el modelo base determina si cabe en una GPU consumer.
+- Opciones de despliegue: diffusers (libreria indicada en los tags). No se confirma soporte para ComfyUI, Automatic1111, vLLM ni llama.cpp (este ultimo no aplica a difusion).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Objetivo | Licencia | Acceso |
-|---|---|---|---|---|---|
-| Krea-2-ReDiverse | LoRA de destilación para diversidad | Krea-2-Turbo | Aumentar diversidad de salidas | krea-2-community-license | Restringido (gated) |
-| Krea-2-Turbo | Modelo de difusión texto a imagen | — | Generación rápida en pocos pasos | krea-2-community-license | No disponible en la información |
-| Otros LoRA de diversidad para difusión | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información suficiente para comparar con alternativas concretas de la misma categoría en parámetros, contexto o rendimiento.
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones del modelo base que permitan una comparacion rigurosa con otros adaptadores de diversidad o modelos texto-a-imagen. Se puede senalar, a nivel cualitativo, que la categoria de adaptadores LoRA para diversidad compite con tecnicas como el muestreo con alta temperatura, la modificacion de la escala de guidance o adaptadores especificos de otros autores, pero no se dispone de cifras para comparar.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y exige aceptar la licencia krea-2-community-license antes de descargar los pesos.
-- Licencia de uso comercial no verificada: la krea-2-community-license puede imponer restricciones al uso comercial; es necesario revisar sus términos antes de desplegar el modelo en producción.
-- Dependencia del modelo base: el adaptador no funciona de forma autónoma; requiere Krea-2-Turbo, cuyas limitaciones de sesgo, calidad y seguridad se heredan.
-- Idiomas: no se especifican los idiomas soportados en los prompts; no hay garantía de rendimiento multilingüe.
-- Riesgo de sesgos y alucinación visual: como todo modelo texto a imagen, puede reproducir sesgos de los datos de entrenamiento y generar contenido incoherente o inesperado respecto al prompt.
-- Falta de documentación técnica: no se publican detalles sobre el rango del LoRA, los datos de entrenamiento ni métricas de diversidad, lo que dificulta evaluar su eficacia de forma objetiva.
-- Madurez: el repositorio tiene cero descargas y cero likes en el momento de la consulta, por lo que no existe validación comunitaria conocida.
+- Acceso restringido: el repositorio es gated; es necesario aceptar las condiciones en Hugging Face antes de la descarga, lo que anade friccion a la integracion automatizada en pipelines.
+- Licencia krea-2-community-license: impone condiciones especificas para uso comercial. Es imprescindible revisar los terminos antes de desplegar el modelo en produccion, ya que puede haber restricciones de atribucion, uso o redistribucion.
+- Dependencia del modelo base: el adaptador no funciona de forma autonoma; requiere Krea-2-Turbo y hereda sus limitaciones (sesgos, calidad, resolucion, etc.).
+- Riesgo de sesgos: los modelos de difusion texto-a-imagen pueden reproducir estereotipos de genero, raza o cultura presentes en los datos de entrenamiento. Aunque el adaptador busca aumentar la diversidad, no garantiza la ausencia de sesgos.
+- Alucinacion visual: como todo modelo generativo, puede producir imagenes incoherentes, con anatomia incorrecta o elementos inexistentes, especialmente con prompts complejos.
+- Idiomas: no se especifica la cobertura linguistica del text encoder; prompts en idiomas distintos del ingles pueden degradar la calidad.
+- Falta de documentacion tecnica: no se detallan parametros del LoRA, dataset de entrenamiento ni metricas, lo que dificulta evaluar su robustez antes de usarlo.
+- Fecha de publicacion: el modelo aparece creado en noviembre de 2026, lo que puede implicar que el ecosistema de herramientas (ComfyUI, etc.) aun no lo soporte de forma nativa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ReDiverse/Krea-2-ReDiverse
+- Hugging Face: https://huggingface.co/ReDiverse/Krea-2-ReDiverse
+- Paper: https://arxiv.org/abs/2611.18550
 - Modelo base: https://huggingface.co/krea/Krea-2-Turbo
-- Paper de referencia: https://arxiv.org/abs/2611.18550

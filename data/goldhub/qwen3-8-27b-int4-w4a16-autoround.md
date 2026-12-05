@@ -2,96 +2,99 @@
 
 ## Resumen
 
-Qwen3.8-27B-INT4-W4A16-AutoRound es una versión cuantizada a 4 bits del modelo multimodal Qwen3.8-27B, desarrollada por el usuario goldhub sobre la arquitectura base del equipo Qwen. Se trata de un modelo vision-language que procesa texto, imágenes y vídeo, y que conserva la ventana de contexto de 256K tokens del modelo original. La cuantización emplea AutoRound con esquema W4A16 (pesos de 4 bits, activaciones de 16 bits), grupo de tamaño 32 y calibración simétrica de 1000 iteraciones.
+Qwen3.8-27B-INT4-W4A16-AutoRound es una cuantizacion de 4 bits del modelo vision-lenguaje Qwen3.8-27B, publicada por el usuario goldhub sobre el modelo base de Qwen. Aplica el algoritmo AutoRound con esquema W4A16 (pesos de 4 bits, activaciones de 16 bits), grupo de tamano 32, cuantizacion simetrica y 1000 iteraciones de calibracion, preservando en FP16/BF16 las capas consideradas criticas: embeddings, codificador visual y las proyecciones `linear_attn`. El objetivo declarado es reducir los requisitos de VRAM manteniendo practicamente intactas las capacidades multimodales (imagen y video) y la ventana de contexto de 256K tokens del modelo original.
 
-La particularidad de esta variante es su estrategia de cuantización selectiva: las capas críticas (codificador visual, proyecciones `linear_attn.*`, embeddings y `lm_head`) se mantienen en FP16/BF16 para evitar la degradación multimodal y el colapso de la atención en contextos largos. Como consecuencia, el repositorio pesa aproximadamente 28,3 GB en lugar de los 15-18 GB habituales de un INT4 convencional, lo que lo acerca al tamaño de un INT8. El resultado es un modelo que cabe en configuraciones de 2x RTX 3090 con tensor parallelism y que, según el autor, mantiene un rendimiento casi sin pérdidas.
+El modelo conserva la arquitectura multimodal del base, con soporte de prediccion multi-token (MTP) para acelerar la decodificacion, y esta pensado para despliegue en hardware de consumo o semiprofesional, como dos RTX 3090 de 24 GB con tensor parallelism 2. El repositorio ocupa unos 28,3 GB, un tamano mas cercano a un INT8 que a un INT4 agresivo, precisamente por la decision de no cuantizar las capas sensibles.
 
-El modelo se distribuye con licencia Apache 2.0 y está etiquetado por su autor como "semi-uncensored" o con alineamiento "Heretic", es decir, con los filtros corporativos reducidos. Soporta Multi-Token Prediction (MTP) y está pensado para despliegue en vLLM, SGLang y Transformers. Es relevante ahora porque ofrece una vía práctica de ejecutar un modelo multimodal de contexto muy largo en hardware de consumo de gama alta, a costa de un mayor peso en disco y VRAM que una cuantización INT4 agresiva.
+Es relevante ahora porque demuestra una via practica para servir un modelo vision-lenguaje de gran contexto en GPUs asequibles, aunque conviene senalar una discrepancia importante: los safetensors declaran 11.575.659.760 parametros, muy por debajo de los 27B que sugiere el nombre, y la model card incluye afirmaciones de "alineamiento heretico" y benchmarks internos sin datos verificables. La ficha recoge estos datos tal como aparecen, marcando lo que no es contrastable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-language) con capas `linear_attn` y soporte MTP; tag `qwen3_5` |
-| Parametros totales | 11.575.659.760 (según safetensors del repo cuantizado); el modelo base se denomina 27B |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262.144 tokens (`max_position_embeddings: 262144`) |
-| Tipos de cuantizacion | W4A16 (4 bits pesos, 16 bits activaciones), AutoRound v0.15.0, grupo 32, simétrica, 1000 iteraciones; formato `auto_round:auto_gptq` |
-| Idiomas soportados | en, zh, ru, uk, el, he (según model card); la ficha de HF lista en, zh, ru |
+| Arquitectura | Transformer multimodal (texto, imagen y video) con soporte MTP; tag `qwen3_5` |
+| Parametros totales | 11.575.659.760 segun safetensors (el nombre del modelo indica 27B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262.144 tokens (`max_position_embeddings`), es decir 256K |
+| Tipos de cuantizacion | W4A16 (4 bits pesos, 16 bits activaciones), AutoRound v0.15.0, grupo 32, simetrica, 1000 iteraciones; formato `auto_round:auto_gptq` |
+| Idiomas soportados | en, zh, ru, uk, el, he (tags de la model card); la ficha de HF lista en, zh, ru |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (repo de 28,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B es un transformer multimodal que acepta entradas de texto, imagen y vídeo (pipeline `image-text-to-text` y `video-text-to-text`, con tamaño de parche temporal 2). Incorpora capas de atención lineal (`linear_attn.*`) junto con proyecciones de atención convencionales, y soporta Multi-Token Prediction (MTP), una técnica de decodificación especulativa que permite predecir varios tokens por paso para acelerar la inferencia. La ventana de contexto alcanza los 262.144 tokens.
+El modelo base es un transformer multimodal de Qwen etiquetado como `qwen3_5`, con procesamiento nativo de texto, imagen y video (temporal patch size 2) y prediccion multi-token (MTP), que permite generar varios tokens por paso de decodificacion y reducir la latencia. La ventana de contexto alcanza los 262.144 tokens. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni las fases de alineamiento (RLHF/DPO) del modelo original en la informacion proporcionada.
 
-Sobre el entrenamiento del modelo base no se proporciona información en la documentación disponible: no se especifican el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO. Respecto a esta variante cuantizada, el proceso consiste en una calibración AutoRound de 1000 iteraciones con cuantización simétrica por grupos de 32, manteniendo en FP16/BF16 los embeddings, todo el submodelo visual (`model.visual.*`), las proyecciones de atención lineal (`in_proj_a/b/qkv/z`, `out_proj`) y la cabeza de salida. El autor justifica esta preservación selectiva argumentando que evita la degradación del rendimiento multimodal y los fallos de atención en contextos largos.
+La contribucion de esta variante es exclusivamente la cuantizacion. AutoRound optimiza los parametros de redondeo por capa mediante calibracion iterativa (1000 iteraciones) en lugar de un redondeo uniforme, lo que reduce la perdida de calidad respecto a INT4 convencional. Se mantienen en FP16/BF16 `embed_tokens`, `model.visual.*` y todas las proyecciones `linear_attn.*` (`in_proj_a`, `in_proj_b`, `in_proj_qkv`, `in_proj_z` y `out_proj`), con el argumento de evitar la degradacion multimodal y el colapso de atencion en contextos largos. No hay datos sobre el conjunto de calibracion empleado.
 
 ## Capacidades
 
-- Generación de texto y razonamiento paso a paso, con formato matemático en LaTeX según las pruebas del autor.
-- Comprensión de imágenes (image-text-to-text) y de vídeo (video-text-to-text) de forma nativa.
-- Generación de código: el autor reporta código Python compatible con PEP-8 y una implementación optimizada de la criba de Eratóstenes con `bitarray`.
-- Contexto largo de hasta 256K tokens para síntesis y resumen de documentos extensos.
-- Soporte de Multi-Token Prediction (MTP) para acelerar la decodificación.
-- Capacidades multilingües en inglés, chino, ruso, ucraniano, griego y hebreo.
-- Alineamiento "semi-uncensored": menor tasa de rechazos en tareas creativas y filosóficas.
-- Soporte de tool calling y de agentes: no se documenta explícitamente en la información disponible.
+- Generacion de texto y razonamiento paso a paso, con salida en LaTeX para problemas matematicos segun la model card.
+- Generacion de codigo, incluyendo ejemplos de implementaciones optimizadas en Python descritos por el autor.
+- Vision: entrada image-text-to-text, con descripcion detallada de imagenes.
+- Video: entrada video-text-to-text con procesamiento temporal (temporal patch size 2).
+- Contexto largo de hasta 256K tokens para sintesis y resumen de documentos extensos.
+- Prediccion multi-token (MTP) para acelerar la inferencia.
+- Capacidades multilingues en en, zh, ru, uk, el, he segun los tags.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Análisis de documentos extensos con imágenes intercaladas: informes técnicos, patentes o expedientes de cientos de páginas que caben en la ventana de 256K tokens, permitiendo preguntas sobre el conjunto completo sin fragmentación.
-- Procesamiento de vídeo para extracción de eventos: gracias al pipeline video-text-to-text y al parche temporal de 2, se puede resumir o etiquetar contenido audiovisual en flujos de monitorización o archivística.
-- Asistencia a la programación en local: generación y revisión de código Python en entornos sin conexión, con el modelo servido mediante vLLM o SGLang sobre 2x RTX 3090.
-- Razonamiento matemático y resolución de problemas con trazas detalladas: útil en herramientas educativas o de verificación que requieren pasos intermedios explícitos en LaTeX.
-- Generación creativa y escritura de ficción: el alineamiento reducido del modelo permite producir narrativa sin rechazos frecuentes, adecuado para talleres literarios o prototipado de guiones.
-- Resumen y traducción multilingüe entre inglés, chino, ruso y otras lenguas eslavas y del Mediterráneo oriental, aprovechando la cobertura idiomática declarada.
-- Despliegue en laboratorios con hardware de consumo: al caber en 2x RTX 3090 con tensor parallelism, sirve como banco de pruebas para experimentos de investigación sin acceso a clústeres A100/H100.
+- Analisis de documentos extensos con imagenes intercaladas: el contexto de 256K permite procesar informes completos con figuras y tablas en una sola pasada, sin trocear el contenido.
+- Descripcion y etiquetado de imagenes a escala: el codificador visual se mantiene en FP16, lo que reduce el riesgo de degradacion en tareas de captioning detallado frente a cuantizaciones mas agresivas.
+- Analisis de video para resumenes o deteccion de eventos: el soporte video-text-to-text con patch temporal permite describir secuencias, util en monitorizacion de contenidos o catalogacion de archivo audiovisual.
+- Generacion de codigo en pipelines de desarrollo: el modelo produce codigo Python y puede integrarse en herramientas de asistencia, aunque el soporte de tool calling no esta documentado.
+- Razonamiento matematico y resolucion de problemas con explicacion: util en entornos educativos o de validacion tecnica donde se requiere el desarrollo del razonamiento, no solo la respuesta.
+- Despliegue local en estaciones de trabajo con 2x RTX 3090: el tamano de 28,3 GB y el tensor parallelism 2 permiten servir el modelo en hardware de gama alta de consumo, con contexto configurable hasta 131K en la configuracion recomendada.
+- Experimentacion en escritura creativa y filosofia: el autor promociona un alineamiento laxo, adecuado para entornos de investigacion sobre generacion creativa sin restricciones, siempre con supervision humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor únicamente reporta métricas internas de velocidad y pruebas cualitativas:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card solo incluye pruebas internas cualitativas y una cifra de velocidad:
 
-| Metrica | Valor reportado por el autor |
-|---|---|
-| Velocidad de generación | ~56,6 tokens/s en hardware de consumo estándar |
-| Razonamiento matemático | Resolución correcta de acertijos y problemas de velocidad relativa (pruebas cualitativas) |
-| Generación de código | Código Python PEP-8 y criba de Eratóstenes con `bitarray` (prueba cualitativa) |
-| Contexto largo | Síntesis de la historia de los LLM desde Word2Vec hasta MoE y MTP (prueba cualitativa) |
+| Metrica | Valor | Fuente |
+|---|---|---|
+| Velocidad de generacion | ~56,6 tok/s | Prueba interna del autor, hardware no especificado |
+| MMLU, HumanEval, GSM8K | no disponible | - |
+| Perplejidad o perdida frente al base | no disponible | - |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 28,3 GB; con overhead de KV cache para contexto largo se recomienda un mínimo de 32-48 GB de VRAM. El autor indica que encaja en 2x RTX 3090 (24 GB cada una) con `tensor-parallel-size=2`.
-- GPU recomendadas: 2x RTX 3090, 2x RTX 4090, A100 40/80 GB, H100. Una única GPU de 24 GB no es suficiente para el conjunto de pesos completo.
-- Cabe en GPU de consumo: sí, en configuraciones multi-GPU de gama alta (2x RTX 3090/4090); no en una sola GPU de 24 GB.
-- Opciones de despliegue: vLLM (`--tensor-parallel-size 2 --max-model-len 131072 --max-num-seqs 2`), SGLang (`--tp 1` o `--tp 2`), Transformers con `device_map="auto"` y `trust_remote_code=True`.
-- Latencia y throughput: ~56,6 tokens/s según el autor en hardware de consumo; para contextos de 128K-256K se recomienda batcheo reducido (`max-num-seqs 2`) para evitar problemas de memoria.
+- VRAM estimada: el repositorio ocupa 28,3 GB en disco; en inferencia se necesita espacio adicional para cache KV, por lo que 2x 24 GB es el minimo practico recomendado por el autor.
+- GPU recomendadas: 2x RTX 3090 (24 GB) con `tensor-parallel-size=2`; tambien cabe en A100 40/80 GB, H100 o L40S en configuracion de una sola GPU con margen amplio.
+- GPU de consumo: si en 2x RTX 3090; en una unica RTX 4090 (24 GB) el margen es insuficiente para contexto largo, aunque podria intentarse con `max-model-len` reducido y cuantizacion de la cache KV.
+- Despliegue: vLLM (`--trust-remote-code`), SGLang y Transformers con `AutoModelForCausalLM` y `AutoProcessor`; llama.cpp y Ollama no estan documentados para este formato AutoRound/GPTQ.
+- Latencia y throughput: ~56,6 tok/s segun el autor; no se especifica hardware, batch ni longitud de contexto, por lo que la cifra no es directamente extrapolable.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Notas |
 |---|---|---|---|---|---|
-| goldhub/Qwen3.8-27B-INT4-W4A16-AutoRound | 11,58B (safetensors del repo cuantizado) | 262.144 | Texto, imagen, vídeo | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3.8-27B (base) | 27B (denominación del autor) | 262.144 | Texto, imagen, vídeo | Apache 2.0 | Hugging Face |
-| Cuantizaciones INT4 convencionales de Qwen3.8-27B | ~15-18 GB de pesos | 262.144 (potencialmente degradado) | Texto, imagen, vídeo | Apache 2.0 | Hugging Face |
+| goldhub/Qwen3.8-27B-INT4-W4A16-AutoRound | 11,58B declarados (nombre 27B) | 256K | Texto, imagen, video | Apache 2.0 | Cuantizacion AutoRound W4A16 con capas criticas en FP16 |
+| Qwen/Qwen3.8-27B (base) | 27B segun nombre | 256K | Texto, imagen, video | Apache 2.0 | Pesos BF16, ~54 GB, sin perdida por cuantizacion |
+| Cuantizaciones INT4 convencionales del mismo base | 27B segun nombre | 256K | Texto, imagen, video | Apache 2.0 | Tamano tipico 15-18 GB segun el autor, mayor riesgo de degradacion multimodal |
 
-No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada, por lo que la comparación se limita a parámetros, contexto, licencia y disponibilidad.
+No se dispone de datos de rendimiento comparado entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El alineamiento "semi-uncensored" o "Heretic" implica que el modelo puede producir contenido sin los filtros habituales; requiere moderación externa en aplicaciones de producción orientadas al público.
-- Riesgo de alucinación inherente a los modelos de lenguaje; el autor no reporta evaluaciones formales de factualidad.
-- El repositorio pesa 28,3 GB, muy por encima de un INT4 convencional, lo que limita su despliegue en GPUs únicas de 24 GB.
-- El contexto máximo de 256K exige KV cache muy grande; el propio autor recomienda limitar `max-model-len` a 131.072 y usar `max-num-seqs 2` en configuraciones de 2x RTX 3090.
-- La cobertura idiomática declarada en la model card (en, zh, ru, uk, el, he) es más amplia que la de la ficha de Hugging Face (en, zh, ru); no hay evaluación publicada de calidad por idioma.
-- El número de parámetros del repo cuantizado (11,58B) no coincide con la denominación "27B" del modelo base; conviene verificar la arquitectura real antes de dimensionar el hardware.
-- No se documentan explícitamente capacidades de tool calling ni de agentes multi-paso; deben validarse empíricamente antes de usarlas en producción.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento de la cuantización frente al modelo original.
+- Discrepancia de parametros: los safetensors declaran 11,58B de parametros frente a los 27B del nombre y del modelo base; conviene verificar la integridad del checkpoint antes de usarlo en produccion.
+- La model card promociona un alineamiento "semi-uncensored" o "heretico" que elimina barandillas corporativas; esto implica mayor riesgo de contenido inapropiado y exige filtros propios en cualquier despliegue publico.
+- Riesgo de alucinacion no evaluado: no hay datos de benchmarks estandar ni de tasas de error, y las pruebas descritas por el autor son cualitativas y no reproducibles.
+- La preservacion de capas en FP16 eleva el peso a ~28 GB, lo que reduce la ventaja de VRAM frente a un INT8 y limita el despliegue en una sola GPU de 24 GB.
+- Idiomas: aunque los tags incluyen ru, uk, el y he, la ficha de HF solo lista en, zh y ru; el soporte real del resto no esta verificado y el castellano no aparece entre los idiomas declarados.
+- Requiere `trust-remote-code` en vLLM, SGLang y Transformers, lo que implica ejecutar codigo del repositorio; auditar antes de usar en entornos sensibles.
+- Compatibilidad limitada: el formato `auto_round:auto_gptq` no esta documentado para llama.cpp u Ollama, lo que restringe las opciones de despliegue ligero.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los terminos de Qwen deben respetarse igualmente; verificar la licencia del base por si difiere.
+- El repositorio tiene pocas descargas (312) y likes (40), y el autor no es el desarrollador original; no hay garantia de mantenimiento ni de soporte.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/goldhub/Qwen3.8-27B-INT4-W4A16-AutoRound
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- AutoRound: no disponible en la información proporcionada
-- Paper o blog del modelo base: no disponible en la información proporcionada
-- Repositorio de código o demo: no disponible en la información proporcionada
+- AutoRound (herramienta de cuantizacion): no disponible en la informacion proporcionada
+- Paper o blog de Qwen3.8-27B: no disponible en la informacion proporcionada
+- Repositorio vLLM: no disponible en la informacion proporcionada
+- Repositorio SGLang: no disponible en la informacion proporcionada

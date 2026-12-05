@@ -2,50 +2,57 @@
 
 ## Resumen
 
-El modelo identificado como `JaydeepDhole/Qwen2.5-0.5B-Instruct.Q4_K_M_automotive-hvac-temp-command` es un ajuste fino (fine-tuning) del modelo base Qwen2.5-0.5B-Instruct, publicado por el usuario JaydeepDhole en Hugging Face. Por la nomenclatura del repositorio, se trata de un modelo derivado orientado a una tarea muy concreta: la interpretacion de comandos de temperatura para sistemas de climatizacion (HVAC) en el ambito automotriz. El sufijo `Q4_K_M` indica que los pesos se distribuyen en cuantizacion GGUF de 4 bits, lo que sugiere un uso previsto en inferencia local o en dispositivos con recursos limitados.
+Qwen2.5-0.5B-Instruct.Q4_K_M_automotive-hvac-temp-command es un ajuste fino (fine-tuning) del modelo Qwen2.5-0.5B-Instruct de Alibaba, desarrollado por Jaydeep Dhole y publicado en formato GGUF con cuantizacion Q4_K_M. Su proposito es muy concreto: convertir comandos de lenguaje natural en ingles sobre temperatura de la cabina de un vehiculo en un objeto JSON de seis campos que una aplicacion pueda validar antes de interactuar con los servicios de climatizacion del coche. Resuelve, por tanto, un problema de reconocimiento de intencion y extraccion de slots (intent recognition y slot extraction) en el dominio del HVAC automotriz.
 
-El modelo parte de la familia Qwen2.5, desarrollada por Alibaba Cloud, y hereda su arquitectura transformer decoder-only de aproximadamente 0,5 mil millones de parametros. El ajuste fino se ha realizado presumiblemente sobre un dataset especifico de comandos de climatizacion, aunque la model card publicada no aporta detalles sobre el proceso de entrenamiento, los datos utilizados ni los resultados obtenidos.
+El modelo parte de la arquitectura transformer densa de Qwen2.5 con aproximadamente 494 millones de parametros y una ventana de contexto de 32.768 tokens (heredada del modelo base). Se distribuye como un unico fichero GGUF de unos 0,4 GB, lo que lo hace apto para inferencia local y experimentacion en entornos de borde, incluidos prototipos de Android Automotive. Su relevancia actual radica en que demuestra como un modelo muy pequeno, cuantizado y especializado puede sustituir a modelos mucho mayores en una tarea de extraccion estructurada acotada, con un coste computacional minimo.
 
-La relevancia de esta ficha es limitada pero ilustrativa: se trata de un ejemplo de especializacion de un modelo pequeno para una tarea de dominio cerrado, con licencia permisiva (CC-BY-4.0) y formato GGUF listo para despliegue en entornos embebidos o de bajo consumo. No obstante, la ausencia de documentacion tecnica, benchmarks y ejemplos de uso hace que deba evaluarse con cautela antes de cualquier adopcion en produccion.
+La licencia es Apache 2.0, lo que facilita su uso comercial y su integracion en productos. El modelo solo procesa texto: no hace reconocimiento de voz, no identifica la posicion del ocupante y no controla hardware, por lo que debe integrarse dentro de un pipeline mas amplio (ASR, validacion, capa de control del vehiculo).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-0.5B-Instruct) |
-| Parametros totales | aproximadamente 0,5 mil millones (modelo base Qwen2.5-0.5B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-0.5B soporta hasta 32 768 tokens, pero no se confirma en esta ficha) |
-| Tipos de cuantizacion | Q4_K_M (GGUF, 4 bits) |
-| Idiomas soportados | no disponible |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | GGUF (cuantizacion Q4_K_M) |
+| Arquitectura | Transformer denso (Qwen2.5), ajuste fino supervisado sobre Qwen2.5-0.5B-Instruct |
+| Parametros totales | 494.032.768 (aproximadamente 0,5 mil millones) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens (heredada del modelo base Qwen2.5) |
+| Tipos de cuantizacion | Q4_K_M (unica publicada en el repositorio) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF |
+| Tamano del repositorio | 0,4 GB |
+| Tarea | Text-to-JSON: reconocimiento de intencion y extraccion de slots |
+| Modelo base | Qwen/Qwen2.5-0.5B-Instruct |
+| Dataset de entrenamiento | JaydeepDhole/automotive-hvac-synthetic-temperature-commands |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde a Qwen2.5-0.5B-Instruct, un transformer decoder-only con atencion por causalidad, normalizacion RMSNorm, activacion SwiGLU y embeddings rotatorios (RoPE). El modelo base fue entrenado por Alibaba Cloud con un corpus multilingue de gran escala y posteriormente alineado mediante tecnicas de instruccion y preferencias humanas. Sin embargo, la informacion proporcionada no detalla el proceso de ajuste fino realizado por JaydeepDhole: no se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas como LoRA, QLoRA o full fine-tuning.
+El modelo es un ajuste fino del Qwen2.5-0.5B-Instruct, un transformer decoder-only denso de la familia Qwen2.5. Conserva la arquitectura del modelo base (atencion con RoPE, normalizacion RMSNorm, capas MLP con activacion SwiGLU) y su ventana de contexto de 32.768 tokens, aunque la tarea objetivo apenas requiere contexto largo. El ajuste fino se realizo sobre un dataset sintetico propio, Automotive HVAC: Synthetic Temperature Control Commands, compuesto por comandos en ingles de control de temperatura de cabina y sus correspondientes salidas JSON etiquetadas segun el esquema de seis campos.
 
-El unico dato tecnico explicito es la cuantizacion Q4_K_M aplicada a los pesos, un esquema de cuantizacion por bloques de 4 bits con escalas de 6 bits para los pesos mas sensibles, habitual en llama.cpp y compatible con motores de inferencia GGUF. No se documentan innovaciones adicionales como decodificacion especulativa, atencion lineal o modos de razonamiento extendido.
+No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO; la model card solo indica que es un fine-tuning sobre el modelo instruct. La innovacion principal no es arquitectonica sino funcional: el modelo esta entrenado para producir exclusivamente un objeto JSON valido con un esquema fijo y un conjunto cerrado de valores permitidos, lo que reduce la necesidad de post-procesado y facilita la validacion determinista en produccion. La cuantizacion Q4_K_M reduce el peso a unos 0,4 GB manteniendo una calidad adecuada para una tarea de clasificacion y extraccion acotada.
 
 ## Capacidades
 
-- Generacion de texto en lenguaje natural, heredada del modelo base Qwen2.5-0.5B-Instruct.
-- Interpretacion de comandos de temperatura orientados a sistemas HVAC automotrices, segun la denominacion del repositorio.
-- Capacidad potencial de seguir instrucciones y mantener conversaciones multi-turno, aunque no se documenta explicitamente.
-- Soporte de tool calling o function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (el modelo base soporta multiples idiomas, pero no se confirma para este ajuste).
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Generacion de texto en ingles orientada a una unica tarea: interpretar comandos de temperatura y emitir JSON estructurado.
+- Reconocimiento de intencion con cuatro valores: `set_temperature`, `increase_temperature`, `decrease_temperature` y `unknown`.
+- Extraccion de slots: zona (`driver`, `passenger`, `all`, `unspecified`), temperatura absoluta, ajuste relativo, unidad (`celsius`, `fahrenheit`, `unspecified`) y estado (`success`, `unsupported`, `clarification_required`).
+- Salida JSON estricta de seis campos en orden fijo, sin Markdown ni texto adicional.
+- Manejo de reglas de negocio embebidas: rango valido de 16 °C a 30 °C, ajuste por defecto de 1 °C, rechazo de Fahrenheit con `status="unsupported"`, peticiones ambiguas o fuera de rango con `clarification_required`.
+- Capacidad de distinguir comandos no relacionados con la climatizacion y marcarlos como `unsupported`.
+- No soporta tool calling ni function calling generico.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multimodales (vision, audio) ni modo de razonamiento extendido.
+- Multilingue: no; solo ingles.
 
 ## Casos de uso
 
-- Control por voz de climatizacion en vehiculos: el modelo podria interpretar frases como "sube la temperatura dos grados" y traducirlas a una accion estructurada sobre el sistema HVAC, aprovechando su tamano reducido para ejecutarse en la unidad de infoentretenimiento.
-- Asistentes embebidos de bajo consumo: al estar cuantizado en Q4_K_M, puede desplegarse en dispositivos con poca memoria (por ejemplo, Raspberry Pi o modulos automotrices) para tareas de interpretacion de comandos sin conexion a la nube.
-- Prototipado rapido de interfaces conversacionales en automocion: util para validar flujos de interaccion antes de invertir en modelos mayores o en soluciones comerciales.
-- Filtrado y normalizacion de comandos de usuario: el modelo podria clasificar y reformatear entradas de texto libre en parametros estructurados de temperatura y modo de ventilacion.
-- Educacion y experimentacion: sirve como ejemplo de ajuste fino de un modelo pequeno para una tarea de dominio, util en cursos de NLP aplicado o talleres de cuantizacion.
-- Integracion en pipelines de CI/CD para pruebas de regresion de comandos: permite ejecutar tests automatizados de interpretacion de frases HVAC sin depender de APIs externas.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse localmente, evita el envio de datos de usuario a servicios en la nube.
+- Interfaz de voz automotriz: tras la conversion de voz a texto (ASR), el modelo parsea el comando del conductor y devuelve el JSON que la capa de control del vehiculo valida antes de ajustar el climatizador. Su tamano reducido permite ejecutarlo en la propia unidad de infoentretenimiento.
+- Prototipos de Android Automotive e IVI: integracion en aplicaciones de infoentretenimiento para experimentar con comandos de temperatura en local, sin depender de la nube, gracias al formato GGUF y a su bajo consumo de memoria.
+- Inferencia en el borde (edge AI): despliegue en dispositivos con recursos limitados (Raspberry Pi, moviles, SBC) usando llama.cpp u Ollama, donde un modelo de 0,4 GB cabe holgadamente en RAM.
+- Evaluacion de modelos pequenos para extraccion estructurada: uso como referencia en estudios comparativos sobre la viabilidad de modelos sub-1B para tareas de intent y slot filling en dominios restringidos.
+- Pipeline de validacion determinista: el esquema cerrado de valores permitidos facilita escribir validadores estrictos y tests automatizados, lo que lo hace util en entornos con requisitos de seguridad funcional.
+- Filtrado de comandos no soportados: el modelo clasifica peticiones ajenas a la climatizacion o en Fahrenheit como `unsupported`, lo que permite descartarlas antes de llegar al sistema de control.
+- Generacion de datos sinteticos de prueba: combinado con el dataset de entrenamiento, sirve para construir conjuntos de prueba de comandos y respuestas esperadas en el desarrollo de asistentes de cabina.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +60,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4-0,6 GB en cuantizacion Q4_K_M (los pesos de 0,5B en 4 bits ocupan alrededor de 0,3-0,4 GB, mas overhead de contexto y runtime).
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM, como GTX 1650, RTX 3050, RTX 4060 o superiores; tambien funciona en CPU.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna e incluso en iGPU con memoria unificada.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y motores compatibles con GGUF; vLLM y TGI requeririan conversion a safetensors y no se confirman para este repositorio.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo, se espera baja latencia en CPU y muy alta en GPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: aproximadamente 0,5-1 GB con cuantizacion Q4_K_M (el fichero pesa unos 0,4 GB y hay que sumar el contexto y el overhead del runtime).
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4060 o superior ofrece margen de sobra. Tambien funciona en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con 2 GB o mas de VRAM, e incluso en CPU y en dispositivos de borde.
+- Opciones de despliegue: llama.cpp, Ollama, y runtimes compatibles con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que requeririan convertir los pesos a safetensors.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo, se espera una latencia de milisegundos en GPU y de decenas a pocos cientos de milisegundos en CPU, aunque no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| JaydeepDhole/Qwen2.5-0.5B-Instruct.Q4_K_M_automotive-hvac-temp-command | ~0,5B | no disponible | CC-BY-4.0 | GGUF Q4_K_M | Hugging Face |
-| Qwen/Qwen2.5-0.5B-Instruct | ~0,5B | 32 768 tokens (modelo base) | Apache-2.0 | safetensors, GGUF | Hugging Face |
-| Qwen/Qwen2.5-1.5B-Instruct | ~1,5B | 32 768 tokens (modelo base) | Apache-2.0 | safetensors, GGUF | Hugging Face |
-| TinyLlama-1.1B-Chat | ~1,1B | 2 048 tokens | Apache-2.0 | safetensors, GGUF | Hugging Face |
+| Este modelo (Qwen2.5-0.5B HVAC) | 0,49 B | 32.768 | GGUF Q4_K_M | Apache 2.0 | Extraccion JSON de temperatura HVAC |
+| Qwen/Qwen2.5-0.5B-Instruct | 0,49 B | 32.768 | safetensors, GGUF | Apache 2.0 | Chat general |
+| Qwen/Qwen2.5-1.5B-Instruct | 1,5 B | 32.768 | safetensors, GGUF | Apache 2.0 | Chat general, mayor capacidad |
+| Llama 3.2 1B Instruct | 1,2 B | 128.000 | safetensors, GGUF | Llama 3.2 Community License | Chat general, multilingue |
 
-La comparativa se basa en el modelo base y alternativas de tamano similar; no se dispone de datos de rendimiento especificos del ajuste fino para establecer diferencias cuantitativas.
+La comparativa con modelos de proposito general no es directa: este modelo esta especializado en una tarea cerrada y no compite en razonamiento abierto. Frente al Qwen2.5-0.5B-Instruct original, la diferencia es que el ajuste fino impone un esquema de salida estricto y reglas de negocio, a costa de perder capacidad conversacional general. No se dispone de datos de rendimiento comparativo publicados.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta el dataset de entrenamiento, el proceso de ajuste ni los criterios de evaluacion, lo que impide verificar la calidad y robustez del modelo.
-- Riesgo elevado de alucinacion en comandos fuera del dominio de entrenamiento, dado el tamano reducido del modelo base y la falta de validacion publicada.
-- Sesgos conocidos: no documentados; el modelo base Qwen2.5 puede presentar sesgos linguisticos y culturales no evaluados en este ajuste.
-- Limitaciones de contexto e idioma: no disponibles; no se confirma el soporte multilingue ni la ventana de contexto efectiva tras el ajuste.
-- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribucion, pero el modelo base Qwen2.5-0.5B-Instruct se distribuye bajo Apache-2.0, por lo que deben respetarse ambas licencias y verificar la compatibilidad.
-- Caveat para produccion: con 0 descargas y 0 likes, el repositorio no tiene validacion comunitaria; se recomienda auditar los pesos y ejecutar pruebas exhaustivas antes de cualquier despliegue real.
-- La cuantizacion Q4_K_M puede introducir degradacion adicional en tareas de precision, especialmente en un modelo ya pequeno.
+- Solo procesa ingles; no soporta otros idiomas.
+- No realiza reconocimiento de voz ni identifica la posicion del ocupante; depende de un ASR previo y de contexto externo para resolver expresiones como "my side".
+- No controla hardware: la aplicacion debe validar el JSON y aplicar las restricciones del sistema antes de ejecutar cualquier accion.
+- Riesgo de alucinacion en la estructura de salida: aunque el entrenamiento fuerza el esquema, un modelo de 0,5 B puede en ocasiones emitir JSON mal formado o valores fuera del conjunto permitido; es imprescindible validar la salida.
+- Solo se soporta Celsius; las peticiones en Fahrenheit se marcan como `unsupported` y no se convierten.
+- Rango de temperatura absoluta limitado a 16-30 °C; valores fuera de rango se marcan como `clarification_required`.
+- Dataset de entrenamiento sintetico: el modelo puede generalizar mal a expresiones coloquiales, dialectos o ruido de transcripcion no representados en el dataset.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte; el modelo se distribuye "tal cual".
+- No apto para tareas generales de chat, razonamiento, codigo o matematicas.
+- Sin datos publicados de benchmarks ni de evaluacion en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/JaydeepDhole/Qwen2.5-0.5B-Instruct.Q4_K_M_automotive-hvac-temp-command
-- Modelo base Qwen2.5-0.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Repositorio Qwen2.5 (GitHub): https://github.com/QwenLM/Qwen2.5
-- Documentacion de llama.cpp (formato GGUF): https://github.com/ggerganov/llama.cpp
-- Ollama: https://ollama.com
+- Modelo en Hugging Face: https://huggingface.co/JaydeepDhole/Qwen2.5-0.5B-Instruct.Q4_K_M_automotive-hvac-temp-command
+- Dataset de entrenamiento: https://huggingface.co/datasets/JaydeepDhole/automotive-hvac-synthetic-temperature-commands
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

@@ -2,50 +2,52 @@
 
 ## Resumen
 
-Neuro-sama-12B_v0.3.5 es un modelo de lenguaje publicado en Hugging Face por el usuario zeeebraa5 bajo licencia Apache 2.0. Por el identificador se infiere que se trata de un modelo de aproximadamente 12.000 millones de parametros, presumiblemente derivado o ajustado a partir de una base de esa escala, y la nomenclatura "v0.3.5" sugiere una version temprana dentro de un ciclo de iteraciones. El nombre "neuro-sama" remite a un personaje virtual de streaming, lo que apunta a un posible fine-tuning orientado a conversacion o rol.
+Neuro-sama 12B v0.3.5 es un ajuste fino (fine-tuning) de carácter no oficial, creado por el usuario zeeebraa5, que busca reproducir la personalidad conversacional del personaje virtual Neuro-sama, un avatar de IA popular en Twitch desarrollado originalmente por Vedal. El modelo se construye sobre una base Gemma 4 12B de Google y se entrena con un dataset derivado de transcripciones de los streams de Neuro-sama, con el objetivo de capturar su estilo de habla, su consistencia de personaje y sus patrones de interacción.
 
-La model card publicada es practicamente vacia: unicamente contiene la declaracion de licencia, sin descripcion, sin datos de entrenamiento, sin especificaciones tecnicas ni resultados de evaluacion. El repositorio registra cero descargas y cero likes en el momento de la consulta, lo que indica que no ha tenido difusion ni validacion por parte de la comunidad.
+El proyecto es explícitamente un experimento fan-made orientado al roleplay y al entretenimiento, no un modelo de propósito general. Con 11.907.350.576 parámetros reales (aproximadamente 11,9 mil millones) y un repositorio de 31,6 GB que incluye pesos en safetensors, GGUF y LoRA, está pensado para despliegues locales y conversacionales. Su relevancia actual es limitada pero concreta: sirve como caso de estudio de ajuste fino de personalidad sobre un modelo base moderno y como recurso para quienes quieran experimentar con roleplay de personaje consistente.
 
-Dada la ausencia total de documentacion tecnica, esta ficha se limita a recoger los metadatos disponibles y a marcar explicitamente como "no disponible" cualquier dato que no pueda verificarse. No debe asumirse ninguna capacidad, arquitectura o rendimiento que no este documentado por el autor.
+La licencia declarada es Apache 2.0, aunque conviene tener en cuenta que se trata de un derivado de Gemma y que la model card incluye descargos de responsabilidad sobre su carácter no oficial. La información disponible sobre arquitectura, entrenamiento y benchmarks es escasa, por lo que muchas especificaciones se indican como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 12B (inferido del nombre del repositorio; no confirmado por el autor) |
+| Arquitectura | Transformer (derivada de Gemma 4 12B; detalles no disponibles) |
+| Parametros totales | 11.907.350.576 (aproximadamente 11,9B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | GGUF (el repositorio incluye formato GGUF; niveles concretos no disponibles) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors, GGUF y LoRA |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. El autor no especifica si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida o cualquier otra variante. Tampoco se documenta la base sobre la que se ha realizado el ajuste, el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de alineacion como RLHF, DPO o SFT.
+El modelo parte de Google Gemma 4 12B, por lo que hereda la arquitectura transformer del modelo base de Google; la model card no detalla la arquitectura interna (número de capas, dimensión de atención, mecanismos de atención, etc.), por lo que estos datos se consideran no disponibles. El método de entrenamiento declarado es fine-tuning supervisado sobre un dataset derivado de transcripciones de los streams de Neuro-sama, orientado a reproducir su personalidad conversacional y su consistencia de personaje.
 
-La unica informacion estructural disponible es el identificador del repositorio, que sugiere un tamano de 12B y una version 0.3.5. Cualquier afirmacion adicional sobre innovaciones tecnicas (atencion lineal, decodificacion especulativa, modo de razonamiento) seria especulativa y no se incluye.
+No se especifica el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras etapas de alineación. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal. La model card sí define un formato de conversación propio: cada frase debe comenzar con un nombre de hablante entre corchetes (por ejemplo `[vedal]` o `[camila]`), y el token especial `{{...}}` indica que el modelo debe continuar su pensamiento actual. Estas convenciones son parte del formato de entrenamiento y deben preservarse al construir los prompts.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la model card.
-- No hay confirmacion de soporte de tool calling o function calling.
-- No hay confirmacion de capacidades de agente o razonamiento multi-paso.
-- No hay confirmacion de capacidades multilingues ni de idiomas cubiertos.
-- No hay confirmacion de capacidades multimodales (vision, audio) ni de modos especiales de inferencia.
-- El nombre del repositorio sugiere un posible enfasis conversacional o de rol, pero no existe documentacion que lo respalde.
+- Generación de texto conversacional con un estilo de personaje concreto (la personalidad de Neuro-sama).
+- Roleplay y consistencia de personaje en conversaciones multi-turno, apoyada por el formato de etiquetas de hablante.
+- Continuación de pensamiento mediante el token especial `{{...}}`, pensado para mantener el hilo de una idea.
+- Conversación con múltiples hablantes simulados mediante etiquetas como `[vedal]` o `[camila]`.
+- Capacidades heredadas del modelo base Gemma 4 12B (razonamiento general, código, matemáticas), aunque no se documentan explícitamente en la model card.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad declarada.
+- Capacidades multilingües: no disponibles (no se declaran idiomas).
+- Capacidades especiales (visión, audio, modo thinking): no disponibles.
 
 ## Casos de uso
 
-- Evaluacion experimental en laboratorio: el modelo puede descargarse y probarse en entornos controlados para determinar empíricamente sus capacidades, dado que no existe documentacion oficial que las describa.
-- Investigacion sobre fine-tuning de modelos de 12B: sirve como punto de partida para experimentos de ajuste, siempre que se valide previamente su calidad base.
-- Pruebas de pipelines de inferencia: util para verificar el funcionamiento de herramientas como vLLM o llama.cpp con pesos de origen desconocido, comprobando compatibilidad de formatos.
-- Comparativas internas de modelos: puede incluirse como referencia en evaluaciones propias, aunque su falta de benchmarks publicos limita su valor comparativo.
-- Prototipado de chatbots de personaje: si el ajuste esta orientado a rol conversacional, podria emplearse en demos internas de personajes virtuales, previa validacion de calidad y sesgos.
-- Analisis de riesgos de modelos no documentados: caso de estudio para metodologias de auditoria de modelos publicados sin model card ni evaluacion.
-
-En todos los casos, el uso en produccion requiere una evaluacion previa exhaustiva por parte del equipo adoptante, dado que no existe informacion verificable sobre el comportamiento del modelo.
+- Roleplay de personaje en aplicaciones de chat: el modelo puede mantener la voz y el estilo de Neuro-sama en conversaciones multi-turno gracias a su ajuste fino sobre transcripciones de streams, lo que lo hace adecuado para demos interactivas y entretenimiento.
+- Simulación de conversaciones con múltiples hablantes: el formato de etiquetas de hablante permite construir diálogos donde el modelo alterna entre personajes como `[vedal]` y `[camila]`, útil para guiones y prototipos de narrativa interactiva.
+- Investigación sobre ajuste fino de personalidad: sirve como caso de estudio reproducible para analizar cómo un fine-tuning sobre un modelo base de 12B altera el estilo y la consistencia de un personaje.
+- Experimentación con formatos de prompt personalizados: el uso de etiquetas de hablante y del token `{{...}}` lo convierte en un banco de pruebas para diseñar y evaluar convenciones de conversación no estándar.
+- Despliegue local en entornos de ocio: al distribuirse en GGUF y safetensors, puede ejecutarse en estaciones de trabajo con GPU de consumo para demos de chatbot con personalidad.
+- Generación de contenido para comunidades de fans: puede emplearse para producir diálogos de estilo fan-made para vídeos, streams o proyectos creativos, siempre con el descargo de que no es un producto oficial.
+- Prototipado de asistentes con personaje fijo: equipos que quieran evaluar la viabilidad de un asistente con una voz muy definida pueden usarlo como referencia antes de entrenar su propio modelo.
 
 ## Benchmarks y rendimiento
 
@@ -53,32 +55,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo denso de 12B, en FP16 requeriria del orden de 24 GB de VRAM, en cuantizacion de 8 bits unos 12-13 GB y en 4 bits unos 7-8 GB; estas cifras son estimaciones genericas y no estan confirmadas para este modelo concreto.
-- GPU recomendadas: no disponible. Para un modelo de 12B en precision completa serian necesarias GPU profesionales tipo A100 o H100; en cuantizacion podria ejecutarse en RTX 4090 o GPUs consumer con suficiente VRAM.
-- Compatibilidad con GPU consumer: no confirmada; dependeria del formato de pesos publicado, que no se especifica.
-- Opciones de despliegue: no disponible. No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de aproximadamente 12B, en FP16 se necesitarían del orden de 24 GB de VRAM solo para los pesos, y en cuantizaciones de 8 bits o 4 bits el requisito bajaría aproximadamente a 12-14 GB y 7-8 GB respectivamente; estos cálculos son estimaciones generales, no datos publicados por el autor.
+- GPU recomendadas: no disponibles en la documentación. Por tamaño, cabría esperar un funcionamiento adecuado en A100, H100 o RTX 4090 en FP16, y en GPUs de consumo con 8-16 GB en cuantizaciones bajas.
+- ¿Cabe en GPU de consumo? Probablemente sí en cuantizaciones GGUF de 4-8 bits en GPUs con 8-16 GB de VRAM, aunque no hay confirmación oficial.
+- Opciones de despliegue: llama.cpp, Ollama u otros runners compatibles con GGUF; vLLM o TGI para safetensors si se confirma compatibilidad con la arquitectura Gemma 4. No se documentan opciones concretas.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa rigurosa porque el modelo carece de especificaciones y benchmarks publicados. A modo de referencia de categoria (modelos de aproximadamente 12B), podrian citarse alternativas como Mistral-Nemo-12B o Gemma-2-9B, pero no se dispone de datos de este modelo para contrastar parametros, contexto, rendimiento ni calidad.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Neuro-sama 12B v0.3.5 | ~11,9B | no disponible | sin benchmarks publicados | Apache 2.0 | Hugging Face (GGUF, safetensors, LoRA) |
+| Gemma 4 12B (modelo base) | ~12B | no disponible | benchmarks publicados por Google (no incluidos aquí) | licencia de Google (no verificada en esta ficha) | Hugging Face y otras plataformas |
+| Alternativas de roleplay de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| neuro-sama-12B_v0.3.5 | 12B (inferido) | no disponible | Apache 2.0 | practicamente inexistente |
-| Alternativas de la misma escala | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información suficiente para establecer una comparativa rigurosa con otros modelos de roleplay de la misma categoría; los datos de rendimiento del modelo base y de alternativas no se incluyen en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay informacion sobre arquitectura, datos de entrenamiento ni evaluacion.
-- Riesgo elevado de sesgos desconocidos: al no documentarse la composicion del dataset, no es posible evaluar sesgos de genero, raza, idioma o ideologia.
-- Riesgo de alucinacion no cuantificado: sin benchmarks ni evaluaciones, no puede estimarse la fiabilidad factual del modelo.
-- Idiomas y cobertura linguistica desconocidos: no se puede garantizar un rendimiento aceptable en castellano ni en ningun otro idioma.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero el adoptante asume toda la responsabilidad sobre el comportamiento del modelo y sobre posibles infracciones de derechos de terceros derivadas de los datos de entrenamiento no documentados.
-- Cero adopcion registrada: sin descargas ni validacion de la comunidad, no existen senales externas de calidad.
-- No apto para produccion sin auditoria previa: cualquier despliegue deberia ir precedido de evaluacion propia de calidad, seguridad y sesgos.
+- Proyecto fan-made no oficial: no está afiliado, respaldado ni asociado con Vedal ni con Neuro-sama, según la propia model card.
+- Riesgo elevado de alucinación y respuestas inexactas, ficticias, sin sentido o engañosas; el autor lo advierte explícitamente y pide "gestionar las expectativas".
+- El modelo está en desarrollo ("still a work in progress") y su calidad puede ser irregular.
+- Formato de conversación no estándar: requiere etiquetas de hablante entre corchetes y el token `{{...}}`; ignorar estas convenciones degrada la calidad de las respuestas.
+- Idiomas soportados no declarados; no hay garantía de buen rendimiento fuera del inglés o del idioma de los streams originales.
+- Longitud de contexto no disponible; no se puede planificar su uso en tareas de contexto largo.
+- Licencia Apache 2.0 declarada, pero al ser un derivado de Gemma conviene verificar las condiciones de la licencia del modelo base antes de un uso comercial.
+- Sin benchmarks publicados ni métricas de evaluación, por lo que no es posible comparar su rendimiento de forma objetiva.
+- Uso previsto de entretenimiento y experimentación; no recomendado como sistema de producción para tareas críticas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/zeeebraa5/neuro-sama-12B_v0.3.5
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/zeeebraa5/neuro-sama-12B_v0.3.5
+- Modelo base Gemma 4 12B: no disponible en la información proporcionada
+- Paper, blog o repositorio del autor: no disponible
+- Demo: no disponible

@@ -2,108 +2,103 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-GSQ-217-Strixolotl es una cuantizacion del modelo base DeepSeek-V4.1-Flash-1017, publicada por el usuario Snowsh1ne. No se trata de un modelo nuevo entrenado desde cero, sino de una distribucion de pesos comprimidos con un pipeline GPTQ propio (denominado GSQ) disenada especificamente para ejecutarse en un unico equipo AMD Ryzen AI Max (Strix Halo, gfx1151) con 128 GB de memoria unificada, mediante el motor Strixolotl, un port HIP/ROCm del motor Xolotl.
+DeepSeek-V4.1-Flash-1017-GSQ-217-Strixolotl es una cuantización de 3 bits del modelo DeepSeek-V4.1-Flash-1017, publicada por el usuario Snowsh1ne. No se trata de un modelo nuevo entrenado desde cero, sino de una compilación de pesos cuantizados con la técnica GSQ (pipeline estilo GPTQ de Xolotl) que asigna un formato de cuantización distinto a cada experto enrutado según estadísticas de calibración. El resultado se empaqueta en un GGUF de 23 partes que suma unos 243 GB, más un stack de borradores MTP para decodificación especulativa.
 
-El modelo base es un transformer de tipo mezcla de expertos (MoE) con 14.225.362.530 parametros totales segun los safetensors del repositorio, aunque la model card indica que el checkpoint original completo ocupa 510 GB e incluye tablas Engram de n-gramas de 202,8 GB en FP8 que no forman parte de esta cuantizacion. La relevancia actual radica en que demuestra que es posible servir un MoE grande en hardware de consumo profesional con memoria unificada, a costa de un throughput de decodificacion modesto (en torno a 9-11 tokens por segundo) y de una dependencia estricta del motor Strixolotl.
+El objetivo es ejecutar el modelo completo en una única máquina AMD Ryzen AI Max (Strix Halo, gfx1151) con 128 GB de memoria unificada, mediante el motor Strixolotl, un port HIP/ROCm de Xolotl. El modelo base cuenta con 14.225.362.530 parámetros totales según los safetensors publicados, aunque la model card describe una arquitectura MoE con expertos enrutados cuantizados a Q3_K en un 99,4 % y una mitad densa (atención, router, experto compartido) en Q8_0.
 
-La cuantizacion emplea tipos mixtos por experto (ternario PTQ1_0, Q2_0 y Q3_K), con la mitad densa en Q8_0, y se distribuye en 23 fragmentos de 10 GiB que deben concatenarse en orden para reconstruir el GGUF. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y esta publicado bajo licencia MIT heredada del modelo base.
+Es relevante porque demuestra que es posible servir un MoE de gran tamaño en hardware de consumo de gama alta con memoria unificada, a costa de sacrificar velocidad (unos 11 tok/s con decodificación especulativa) y de depender de un motor propio que no es compatible con llama.cpp, Ollama ni LM Studio. La licencia es MIT, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con capas MTP y tablas Engram; cuantizacion GSQ (GPTQ-style) |
+| Arquitectura | MoE transformer (modelo base DeepSeek-V4.1-Flash-1017), con expertos enrutados y experto compartido |
 | Parametros totales | 14.225.362.530 (safetensors del repo) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la model card menciona sesiones de agente de 36-190K tokens en las pruebas de velocidad) |
-| Tipos de cuantizacion | GSQ mixta por experto: PTQ1_0 (ternario, 1,75 bpw), Q2_0 (2,25 bpw), Q3_K (99,4% de los expertos enrutados); mitad densa en Q8_0 |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no disponible (la model card menciona pruebas con contexto de 36-190K) |
+| Tipos de cuantizacion | Expertos enrutados: PTQ1_0 (ternario, 1,75 bpw), Q2_0 (2,25 bpw), Q3_K (3,44 bpw); este archivo usa 99,4 % Q3_K. Mitad densa: Q8_0. Borrador MTP: IQ3_XXS en expertos y Q8_0 en el resto |
+| Idiomas soportados | no disponible (la calibración incluye datos en chino e inglés) |
 | Licencia | MIT |
-| Formato de pesos | GGUF fragmentado en 23 partes (no compatible con llama.cpp/Ollama/LM Studio); tokenizer BPE exportado; MTP draft en GGUF IQ3_XXS/Q8_0 |
+| Formato de pesos | GGUF dividido en 23 partes (no compatible con gguf-split de llama.cpp), más safetensors del modelo base y archivos auxiliares (experts.json, rank-217.bin, tokenizer, dspark) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con atencion y router en la mitad densa, expertos enrutados y una pila MTP (multi-token prediction) de tres capas (`mtp.0-2`) que se usa para decodificacion especulativa. Ademas, lee dos tablas Engram de n-gramas (`layers.1` y `layers.14`, 202,8 GB de filas FP8) que no se incluyen en este repositorio y deben descargarse de los shards 47 y 48 del checkpoint original de DeepSeek.
+El modelo base es un transformer con mezcla de expertos (MoE) que incluye un experto compartido y dos tablas Engram de n-gramas de gran tamaño (layers.1 y layers.14, 202,8 GB de filas FP8) que se leen en tiempo de ejecución y no forman parte de esta cuantización. Los expertos nativos del checkpoint están en MXFP4 a unos 4,25 bpw; esta compilación los reduce a Q3_K a 3,44 bpw, manteniendo la mitad densa en Q8_0 para preservar calidad.
 
-El proceso de cuantizacion (GSQ) asigna a cada experto enrutado su propio formato a partir de estadisticas de calibracion, con 48 secuencias de 8.192 tokens compuestas por datos agenticos de codigo con uso de herramientas, prompts de imatrix de antirez/ds4, Wikipedia en chino y pile-10k. El profesor es el checkpoint FP8/FP4 original ejecutado capa por capa en torch. La cuantizacion no es reproducible bit a bit: una nueva ejecucion de la misma receta produce un fichero equivalente pero distinto, y los checksums del repositorio identifican exactamente este fichero.
+La cuantización se realizó con el pipeline GSQ de Xolotl (tools/v41/), que asigna a cada experto enrutado un formato distinto a partir de estadísticas de calibración. La calibración usó 48 secuencias de 8.192 tokens con una composición concreta: agentic_long 18, agent 4, code 8, reason 6, web 2, zh 3, chat 4 y multi 3, con fuentes como flujos reales de coding agéntico con uso de herramientas, prompts imatrix de antirez/ds4, Wikipedia en chino y pile-10k. El profesor fue el checkpoint FP8/FP4 original ejecutado capa por capa en torch. El proceso GPTQ no es reproducible bit a bit, por lo que los checksums identifican este archivo exacto.
+
+Como innovación destacable, el repo incluye un stack de borradores MTP (mtp.0-2) para decodificación especulativa DSpark, que propone hasta 4 tokens y los verifica en una pasada batcheada con muestreo especulativo exacto, preservando la distribución del modelo a cualquier temperatura.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de proposito general, heredados del modelo base DeepSeek-V4.1-Flash-1017.
-- Flujos agenticos multi-turno con uso de herramientas: la calibracion se centra en `agentic_long` y `agent`, y las pruebas de velocidad se realizaron sobre sesiones de agente de 8 turnos.
-- Generacion de codigo: la calibracion incluye 8 secuencias de codigo y 18 de codigo agentico de largo contexto.
-- Decodificacion especulativa con DSpark: usa la pila MTP del checkpoint para proponer hasta 4 tokens y verificarlos en una pasada por lotes con muestreo especulativo exacto.
-- Reutilizacion de cache de prompt: en un turno de agente que extiende la conversacion previa se reutiliza en torno al 99% de los tokens.
-- Capacidades multilingues: la calibracion incluye 3 secuencias en chino, pero no se declaran idiomas soportados en la ficha.
-- No se documentan capacidades de vision, audio ni modo de pensamiento explicito en la informacion disponible.
+- Generación de texto y razonamiento de propósito general, heredados del modelo base DeepSeek-V4.1-Flash-1017.
+- Generación de código y flujos de trabajo agénticos con uso de herramientas (la calibración se centró en coding agéntico multi-turno).
+- Razonamiento multi-paso y sesiones de agente largas, con reutilización de caché de prompt (alrededor del 99 % de tokens reutilizados al extender una conversación).
+- Decodificación especulativa con el stack MTP propio del checkpoint (DSpark).
+- Soporte multilingüe parcial: la calibración incluye datos en chino e inglés, aunque no se detalla la cobertura completa.
+- No se documentan capacidades de visión, audio ni modo de pensamiento explícito en la información disponible.
 
 ## Casos de uso
 
-- Asistente de codigo agentico en local: el modelo puede mantener sesiones multi-turno con llamadas a herramientas sobre un unico equipo Strix Halo, aprovechando la reutilizacion de cache de prompt (~99% de tokens reutilizados) para abaratar turnos sucesivos.
-- Automatizacion de tareas de desarrollo en un puesto de trabajo: integracion en un flujo de trabajo de edicion y ejecucion de codigo donde la confidencialidad exige no enviar datos a la nube, ya que todo el modelo corre en memoria unificada local.
-- Prototipado de agentes de largo contexto: las pruebas de velocidad cubren peticiones de agente de 36-190K tokens, lo que permite validar disenos de agentes con historiales largos antes de migrar a infraestructura mayor.
-- Investigacion sobre cuantizacion extrema: el repositorio documenta la degradacion medida (perplexity +1,61% respecto al profesor, acuerdo top-1 de 0,874) y sirve como referencia para estudiar el impacto de esquemas mixtos por experto.
-- Evaluacion de hardware AMD para inferencia de MoE: permite medir el rendimiento real de un Ryzen AI Max+ 395 con ROCm 7.14.1 en cargas de decodificacion limitadas por SSD.
-- Despliegue de un modelo de 14,2B parametros totales en un equipo de sobremesa con 128 GB de memoria unificada, sin GPU dedicada de gran VRAM, para tareas de generacion de texto de baja concurrencia.
+- Asistente de coding agéntico local: el modelo puede gestionar sesiones multi-turno con uso de herramientas sobre un único equipo Strix Halo, aprovechando la reutilización de caché de prompt para mantener contexto entre turnos.
+- Servicio de generación de texto en estación de trabajo personal: con 128 GB de memoria unificada se puede ejecutar el modelo completo sin GPU dedicada, adecuado para desarrolladores que quieren privacidad total sin depender de la nube.
+- Prototipado de agentes con contexto largo: la model card reporta solicitudes en vivo con contextos de 36-190K tokens, lo que permite probar flujos de agente con documentos extensos.
+- Evaluación de cuantizaciones de 3 bits: investigadores pueden comparar la fidelidad de GSQ-217 frente al profesor usando las métricas de ppl y acuerdo top-1 publicadas.
+- Investigación en decodificación especulativa: el stack MTP y DSpark permiten estudiar el impacto del muestreo especulativo exacto en la distribución de salida.
+- Despliegue de bajo presupuesto en hardware AMD: alternativa a clústeres de GPU para equipos que ya dispongan de Ryzen AI Max y quieran servir un MoE grande con licencia MIT.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K). Si incluye metricas de fidelidad frente al profesor y de velocidad medidas en un equipo concreto.
+La model card no publica benchmarks estándar (MMLU, HumanEval, GSM8K) sino métricas de fidelidad frente al profesor y velocidad medida.
 
-| Metrica | GSQ-200 (anterior) | GSQ-217 (este) |
-|---|---|---|
-| Brecha de perplexity frente al profesor | +2,74% | +1,61% |
-| Acuerdo top-1 con el profesor | 0,854 | 0,874 (mejor en 16 de 17 filas) |
-
-| Metrica de velocidad (Minisforum MS-S1 MAX, Ryzen AI MAX+ 395, 128 GB LPDDR5X, ROCm 7.14.1) | Valor |
+| Metrica | Resultado |
 |---|---|
-| Decodificacion con DSpark | ~11 tok/s (11,0-11,6 en respuestas de 700 tokens; 10,5 en sesion de 8 turnos) |
-| Decodificacion sin DSpark | ~9 tok/s (8,8-9,2; 8,3 en 100 peticiones de agente a 36-190K de contexto) |
-| TTFT de un turno de agente (+0,8K tokens) | ~19-24 s |
-| TTFT de un turno de agente (+2,5K tokens) | ~44 s |
-| TTFT de un turno de agente (+6,5K tokens) | ~81-84 s |
-| TTFT en frio (5,6K / 15K tokens) | ~73 s / ~147 s |
-| TTFT con `--fast-prefill` (MMQ) | +2,5K ~27-30 s; +6,5K ~39 s; frio 15K ~67 s |
+| Brecha de perplejidad frente al profesor (GSQ-217, modo calidad) | +1,61 % |
+| Acuerdo top-1 con el profesor (GSQ-217) | 0,874 (mejor en 16 de 17 filas) |
+| Brecha de perplejidad de la cuantización anterior GSQ-200 | +2,74 % |
+| Acuerdo top-1 de GSQ-200 | 0,854 |
+| Perplejidad en el conjunto de calibración (6 secuencias x 8K) | 6,374 frente a 6,365 del profesor (+0,15 %) |
+| Acuerdo top-1 en calibración | 0,675 frente a 0,676 |
+| Decodificación con DSpark | ~11 tok/s (11,0-11,6 en respuestas de 700 tokens; 10,5 en sesión de 8 turnos) |
+| Decodificación sin DSpark | ~9 tok/s (8,8-9,2; 8,3 en 100 solicitudes agénticas) |
+| TTFT de turno agéntico | +0,8K ~19-24 s; +2,5K ~44 s; +6,5K ~81-84 s; frío 5,6K ~73 s; frío 15K ~147 s |
+| Prefill rápido opcional (--fast-prefill, MMQ) | +2,5K ~27-30 s; +6,5K ~39 s; frío 15K ~67 s |
 | Carga del motor | ~33-50 s |
-
-En el conjunto de validacion de la cadena de calibracion (6 secuencias de 8K, torch head gate): perplexity 6,374 frente a 6,365 del profesor (+0,15%) y top-1 0,675 frente a 0,676.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: AMD Strix Halo (Ryzen AI Max, gfx1151) con 128 GB de memoria unificada; probado en Minisforum MS-S1 MAX con Ryzen AI MAX+ 395 / Radeon 8060S.
-- Almacenamiento: SSD NVMe PCIe 4.0 x4 (Samsung 990 Pro 1 TB, ~6 GB/s en las lecturas); la decodificacion esta limitada por la velocidad del disco porque unos 6.000 expertos (80-86 GiB) permanecen en RAM y el resto se lee del SSD cuando el router los selecciona.
-- VRAM estimada: no aplica en el sentido tradicional; el modelo usa memoria unificada y un arena fija de 82 GiB en modo calidad.
-- GPU dedicadas (A100, H100, RTX 4090): no soportadas por este formato; el GGUF no es compatible con llama.cpp, Ollama ni LM Studio porque los expertos usan tipos de cuantizacion por experto que esos runtimes no cargan.
-- Opciones de despliegue: exclusivamente el motor Strixolotl (release 0.1.0), con soporte de `--dspark`, `--no-dspark` y `--fast-prefill`.
-- Latencia y throughput: ver tabla de benchmarks; la decodificacion depende de la velocidad del SSD y un token simple tarda ~112 ms, de los cuales ~32 ms son lecturas de expertos.
+- Memoria: se necesita un equipo con 128 GB de memoria unificada (Ryzen AI Max+ 395 / Radeon 8060S, gfx1151) para ejecutar el modelo completo.
+- Almacenamiento: SSD NVMe rápido (PCIe 4.0 x4, ~6 GB/s) porque la decodificación depende de lecturas de expertos desde disco; unos 6.000 expertos (80-86 GiB) permanecen en RAM y el resto se lee bajo demanda.
+- GPU dedicadas: no aplica; el modelo no está pensado para A100, H100 ni RTX 4090, y no cabe en GPUs de consumo convencionales.
+- Despliegue: exclusivamente con el motor Strixolotl (release 0.1.0); no es compatible con llama.cpp, Ollama ni LM Studio.
+- Latencia y throughput: ~11 tok/s con DSpark y ~9 tok/s sin él; un token plano tarda ~112 ms, de los cuales ~32 ms son lecturas de expertos. Un disco más lento reduce la velocidad de decodificación.
+- Las tablas Engram (203,1 GB) deben descargarse aparte desde el repo de DeepSeek (shards model-00047 y model-00048, revisión 1bae0e1088993b9b82de08f59de5be5a34e42170) y verificarse con los sha256 indicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Formato / despliegue | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1017-GSQ-217 (este) | 14.225.362.530 | no disponible | MIT | GGUF fragmentado, solo Strixolotl | Cuantizacion para Strix Halo; ~11 tok/s con DSpark |
-| DeepSeek-V4.1-Flash-1017 (base) | no disponible (checkpoint de 510 GB) | no disponible | MIT | safetensors FP8/FP4 | Profesor; requiere hardware de datacenter |
-| GSQ-200 (cuantizacion anterior del mismo autor) | no disponible | no disponible | MIT | GGUF para Strixolotl | Peor fidelidad: +2,74% ppl, top-1 0,854 |
+| DeepSeek-V4.1-Flash-1017-GSQ-217-Strixolotl | 14.225.362.530 | no disponible | 3 bits (Q3_K dominante) | MIT | Hugging Face, motor Strixolotl |
+| DeepSeek-V4.1-Flash-1017 (base) | 14.225.362.530 | no disponible | FP8/FP4 (MXFP4 en expertos) | MIT | Hugging Face, requiere ~510 GB |
+| GSQ-200 (cuantización anterior del mismo autor) | 14.225.362.530 | no disponible | 3 bits clase | MIT | Hugging Face |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+No se dispone de datos de benchmarks estándar para comparar con otros modelos de la misma categoría; la comparación se limita a variantes del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- El fichero no es compatible con llama.cpp, Ollama ni LM Studio; solo funciona con Strixolotl, lo que limita portabilidad y soporte.
-- Requiere descargar aparte 203,1 GB de tablas Engram del repositorio de DeepSeek (shards 47 y 48, revision `1bae0e1088993b9b82de08f59de5be5a34e42170`) y verificarlas por sha256; sin ellas el modelo no funciona.
-- La decodificacion esta limitada por el SSD: un disco mas lento reduce directamente el throughput.
-- La cuantizacion no es reproducible bit a bit; los checksums solo identifican este fichero exacto.
-- DSpark no es bit-identico a la decodificacion greedy simple: aproximadamente el 1,4% de los tokens greedy difieren en empates cercanos.
-- `--fast-prefill` (MMQ) no es bit-identico al modo por defecto, aunque la perplexity queda dentro del ruido.
-- Degradacion medible frente al profesor: +1,61% de perplexity y acuerdo top-1 de 0,874, con riesgo de alucinacion propio del modelo base no cuantificado en la informacion disponible.
-- Sesgos conocidos: no documentados en la informacion proporcionada; la calibracion incluye datos en chino e ingles, sin declaracion de cobertura de idiomas.
-- Licencia MIT heredada del modelo base, sin restricciones comerciales adicionales documentadas, pero conviene verificar el fichero LICENSE del repositorio.
-- Repositorio con 0 descargas y 0 likes: no hay validacion comunitaria independiente de las metricas declaradas.
+- No es un GGUF estándar: los expertos usan tipos de cuantización por experto que llama.cpp, Ollama y LM Studio no cargan; solo funciona con Strixolotl.
+- La decodificación está limitada por el disco (~32 ms de lecturas de expertos por token); un SSD más lento degrada el rendimiento.
+- El proceso GPTQ no es reproducible bit a bit: una repetición de la misma receta produce un archivo distinto, por lo que los checksums solo identifican esta versión concreta.
+- La cuantización a 3 bits introduce una brecha de perplejidad de +1,61 % y un acuerdo top-1 de 0,874 frente al profesor; no es equivalente al modelo original.
+- La decodificación especulativa DSpark no es bit-idéntica a la decodificación greedy plana (alrededor del 1,4 % de tokens greedy difieren), aunque la distribución de salida se preserva a cualquier temperatura.
+- Las tablas Engram (203,1 GB) no están incluidas y deben descargarse aparte desde el repo de DeepSeek, con verificación de checksums obligatoria.
+- No se documentan sesgos conocidos, cobertura idiomática completa ni resultados de benchmarks estándar; la información sobre idiomas es "no disponible".
+- La licencia MIT permite uso comercial, pero el modelo base y sus tablas Engram provienen de DeepSeek y conviene revisar sus términos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Snowsh1ne/DeepSeek-V4.1-Flash-1017-GSQ-217-Strixolotl
+- Repositorio en Hugging Face: https://huggingface.co/Snowsh1ne/DeepSeek-V4.1-Flash-1017-GSQ-217-Strixolotl
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Repositorio Strixolotl: https://github.com/snowsh1ne/strixolotl
+- Repositorio de Strixolotl: https://github.com/snowsh1ne/strixolotl
 - Release 0.1.0 de Strixolotl: https://github.com/snowsh1ne/strixolotl/releases/tag/0.1.0
-- Motor Xolotl (original): https://github.com/Indras-Mirror/Xolotl
+- Motor Xolotl original: https://github.com/Indras-Mirror/Xolotl

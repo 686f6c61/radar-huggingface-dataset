@@ -5,7 +5,7 @@
   "author": "LawrenceBai",
   "url": "https://huggingface.co/LawrenceBai/seatrash-marine-debris",
   "created_at": "2026-12-01T04:59:51.000Z",
-  "updated_at": "2026-12-01T05:04:02.000Z",
+  "updated_at": "2026-12-04T11:53:38.000Z",
   "license": "mixed-apache-2-0-and-cc-by-4-0",
   "license_family": "oss",
   "pipeline_tag": "object-detection",
@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "LawrenceBai/seatrash",
+  "renamed_at": "2026-12-05T04:00:31.185Z",
   "benchmarks": [],
   "sources": []
 }

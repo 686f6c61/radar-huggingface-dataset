@@ -1,79 +1,92 @@
 # SicariusSicariiStuff/Impish_Nemo_12B
 
 ## Resumen
-Impish_Nemo_12B es un ajuste fino (fine-tune) del modelo Mistral-Nemo-Instruct-2407, desarrollado por SicariusSicariiStuff y publicado en agosto de 2025. Se trata de un modelo de lenguaje de aproximadamente 12 mil millones de parametros orientado especificamente a generacion creativa, roleplay y narrativa de aventuras, con un enfasis declarado en la expresividad de los personajes, la creatividad y la adherencia a tarjetas de personaje (character cards). No es un modelo de proposito general para tareas de asistente, sino una especializacion dentro del nicho del roleplay.
 
-El modelo parte de la arquitectura transformer densa de Mistral-Nemo, conserva su licencia Apache 2.0 y su ventana de contexto, y ha sido reentrenado sobre un dataset propietario denominado UBW_Tapestries, descrito por el autor como masivo y equilibrado, con inclusion de dominios nuevos como el fandom de Morrowind o contenido de combate. El autor lo presenta como su mejor modelo hasta la fecha, destacando una mejora notable en el seguimiento de personajes y una alta tolerancia a temperaturas de muestreo elevadas (1.0 o superiores).
+Impish_Nemo_12B es un ajuste fino (fine-tune) del modelo Mistral-Nemo-Instruct-2407 de Mistral AI, desarrollado por el usuario independiente SicariusSicariiStuff y publicado en agosto de 2025. Está orientado específicamente a roleplay, aventuras interactivas y narrativa conversacional, un nicho dentro del ecosistema de modelos abiertos. El autor lo presenta como su mejor trabajo hasta la fecha en esta categoría, con un énfasis explícito en creatividad, personalidad de personaje y capacidad de mantener "presencia" en escenas multi-turno.
 
-Su relevancia actual es limitada fuera del ambito del roleplay: se trata de un modelo de nicho, con solo 106 descargas y 89 likes en el momento de la ficha, y sin benchmarks publicados. Resulta interesante para quienes buscan un modelo de 12B con licencia permisiva, ejecutable en hardware de consumo y con un comportamiento creativo muy marcado, pero no compite en tareas de razonamiento, codigo o asistencia general con modelos contemporaneos.
+El modelo parte de la arquitectura transformer de Mistral Nemo (12B parámetros, licencia Apache 2.0, ventana de contexto de 128k tokens en el modelo base) y se entrena sobre un dataset propietario denominado UBW_Tapestries, descrito por el autor como masivo y con dominios nuevos (fandom de Morrowind, combate, etc.). El resultado es un modelo que el autor sitúa a la altura de modelos mucho mayores en tareas de rol y aventura, aunque reconoce que no está pensado para tareas de asistente general.
 
-## Especificaciones tecnicas
+Su relevancia actual reside en que demuestra que un modelo de 12B con licencia permisiva y ajuste cuidadoso puede competir en nichos creativos con modelos de 70B, y que sigue habiendo espacio para fine-tunes de autor individual sobre bases "antiguas" pero bien equilibradas. El repo incluye tres character cards (dos de rol y una de aventura) y cuantizaciones listas para usar.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Mistral-Nemo-Instruct-2407) |
-| Parametros totales | 12B (aproximado; el dato de safetensors reporta 414.720, probablemente incompleto o erroneo) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Mistral-Nemo, sin confirmar) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (la model card menciona una seccion de cuantizaciones) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only (base Mistral Nemo) |
+| Parámetros totales | 12B (aproximado; el campo safetensors del repo indica 414.720, dato inconsistente con el nombre y el tamaño del repo de 24,5 GB) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 128.000 tokens (heredada del modelo base Mistral-Nemo-Instruct-2407) |
+| Tipos de cuantización | el autor ofrece cuantizaciones en el repo (sección "quantizations"); formatos concretos no disponibles en la información proporcionada |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (también cuantizaciones derivadas, formatos no especificados) |
 
 ## Arquitectura y entrenamiento
-El modelo es un fine-tune del Mistral-Nemo-Instruct-2407, un transformer denso de aproximadamente 12B parametros desarrollado por Mistral AI. No se introduce ninguna modificacion arquitectonica conocida: se mantiene la estructura del modelo base, incluyendo su mecanica de atencion y su tokenizador. El entrenamiento se realizo sobre el dataset SicariusSicariiStuff/UBW_Tapestries, descrito por el autor como "absolutamente masivo", con una mezcla equilibrada de tipos de datos y dominios nuevos (fandom de Morrowind, combate, etc.). No se especifican el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
-La innovacion declarada no es arquitectonica sino de comportamiento: el autor afirma haber aumentado la "libertad innata" de Mistral y haber eliminado el sesgo de longitud de respuesta, de modo que el modelo ajusta la extension de sus respuestas a partir de uno a tres ejemplos de dialogo proporcionados. Tambien se menciona una mayor tolerancia a temperaturas altas (funciona bien con valores de 1.0 o superiores), algo poco habitual en modelos ajustados. No hay informacion sobre decodificacion especulativa, atencion lineal ni otras optimizaciones de inferencia.
+El modelo es un fine-tune completo del Mistral-Nemo-Instruct-2407, un transformer decoder-only de 12B parámetros con atención por ventanas deslizantes y RoPE, diseñado por Mistral AI y NVIDIA. Impish_Nemo_12B conserva la arquitectura y el tokenizador del base, por lo que hereda su ventana de contexto de 128k tokens y su tokenizador multilingüe (aunque el ajuste se ha realizado solo en inglés).
+
+El entrenamiento se realizó sobre el dataset UBW_Tapestries, descrito por el autor como "absolutamente masivo", con una mezcla equilibrada de tipos de datos y dominios nuevos (fandom de Morrowind, combate, narrativa de rol). No se detallan en la información disponible el número de tokens, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO. El autor menciona que el ajuste busca reforzar el "common sense" y la creatividad, y que el modelo resultante tiene muy poco sesgo de longitud de respuesta: ajusta la longitud de sus réplicas según uno a tres ejemplos de diálogo proporcionados. También señala que funciona bien con temperaturas altas (1 o superior), algo poco habitual en modelos ajustados.
 
 ## Capacidades
-- Generacion de texto creativo y narrativo, con enfasis en roleplay y ficcion interactiva.
-- Seguimiento de tarjetas de personaje (character cards) con alta fidelidad, segun el autor.
-- Ajuste dinamico de la longitud de respuesta a partir de ejemplos de dialogo.
-- Tolerancia a temperaturas de muestreo elevadas (1.0 o superiores).
-- Capacidad declarada de "sentido comun" fuerte para su tamano, segun el autor.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el autor indica explicitamente que no esta pensado para tareas de asistente.
-- Capacidades multilingues: solo ingles declarado.
-- Capacidades especiales (thinking mode, vision, audio): no disponible.
+
+- Generación de texto narrativo y conversacional, con especial énfasis en roleplay y ficción interactiva.
+- Interpretación de personajes (character cards): el autor afirma que sigue las tarjetas de personaje con alta fidelidad, incluyendo insinuación, manipulación y dinámicas de conflicto.
+- Creatividad y "presencia" en escena: uso de subtexto, iniciativa narrativa y coherencia de personaje a lo largo de conversaciones multi-turno.
+- Aventuras interactivas: el repo incluye una character card de aventura, y el modelo está entrenado con datos de ese dominio.
+- Ajuste dinámico de longitud de respuesta según ejemplos de diálogo aportados en el contexto.
+- Common sense reforzado para su tamaño, según el autor.
+- Capacidad de operar con temperaturas altas (1+) sin degradación excesiva, según la model card.
+- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito (etiquetas think) en la información disponible.
 
 ## Casos de uso
-- Roleplay conversacional en aplicaciones tipo SillyTavern: el modelo esta optimizado para mantener personajes coherentes y expresivos en conversaciones multi-turno, con capacidad de usar insinuacion, manipulacion y fuerza segun la tarjeta de personaje.
-- Narrativa interactiva y aventuras de texto: el autor incluye una tarjeta de personaje de aventura y el modelo esta disenado para improvisar tramas y reaccionar a las decisiones del usuario con creatividad alta.
-- Generacion de dialogos para guiones o ficcion: su capacidad de ajustar la longitud de respuesta a partir de ejemplos lo hace util para producir dialogos con un tono y ritmo consistentes.
-- Prototipado de videojuegos narrativos: al ser un modelo de 12B con licencia Apache 2.0, puede integrarse en motores de juego o prototipos sin restricciones de licencia comercial.
-- Experimentacion con temperaturas altas: investigadores interesados en el efecto de temperaturas de muestreo elevadas sobre la coherencia narrativa pueden usar este modelo como caso de estudio.
-- Despliegue local en hardware de consumo: su tamano permite ejecutarlo en GPU de gama alta para consumo (ver seccion de hardware), lo que facilita pruebas offline y privacidad de datos en proyectos de escritura asistida.
+
+- Roleplay conversacional en aplicaciones tipo SillyTavern: el modelo está entrenado específicamente para seguir character cards y mantener personalidad consistente en sesiones largas, gracias a la ventana de 128k tokens heredada del base.
+- Aventuras de texto interactivas: el repo incluye una character card de aventura y datos de entrenamiento de ese dominio, lo que permite construir motores de ficción interactiva con progresión narrativa y coherencia de mundo.
+- Generación de diálogo para videojuegos narrativos: la capacidad de ajustar longitud y tono con pocos ejemplos permite generar réplicas de personajes con estilos diferenciados sin reentrenar.
+- Prototipado de agentes con personalidad: para demos y pruebas de concepto de asistentes con carácter definido (no para asistencia general fiable).
+- Escritura creativa asistida: generación de escenas, diálogos y desarrollo de personajes con un tono más libre y menos "seguro" que el de modelos alineados por defecto.
+- Investigación en alineación y estilo: modelo útil para estudiar cómo el fine-tuning sobre datasets de rol altera el tono, la franqueza y los sesgos de seguridad respecto al base.
+- Despliegue local en hardware de consumo: al ser un 12B con cuantizaciones disponibles y licencia Apache 2.0, permite experimentación en GPUs de gama alta de consumo.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la información disponible. El autor no incluye métricas cuantitativas (MMLU, HumanEval, GSM8K u otras) en la model card; sus afirmaciones de rendimiento son cualitativas y comparan el modelo con "modelos de 70B" en tareas de rol y aventura, sin datos que las respalden.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de 12B en precision FP16 se requieren aproximadamente 24 GB, y en cuantizacion de 4 bits alrededor de 7-8 GB (estimacion estandar para este tamano, no confirmada por el autor).
-- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, cabria esperar compatibilidad con A100, H100, RTX 4090 y GPUs con 24 GB o mas en FP16.
-- Cabe en GPU de consumo: si, en modelos con 24 GB (RTX 3090, RTX 4090) en FP16, y en GPUs con 8-12 GB mediante cuantizacion (no confirmado oficialmente).
-- Opciones de despliegue: no disponibles en la informacion proporcionada; al ser un modelo de la familia Mistral con pesos safetensors, es compatible con frameworks habituales como vLLM, llama.cpp, Ollama o TGI, aunque no se confirma en la model card.
-- Latencia y throughput estimados: no disponible.
+
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 24 GB de pesos, más overhead de contexto; requiere GPUs de 24 GB o más (RTX 3090/4090, A100 40GB, H100).
+- En cuantización de 8 bits: en torno a 12-13 GB, viable en RTX 4080/4090 y GPUs de 16 GB.
+- En cuantización de 4 bits (GGUF Q4): en torno a 7-8 GB, cabe en GPUs de consumo de 8-12 GB (RTX 3060 12GB, RTX 4060 Ti 16GB) y en Apple Silicon con memoria unificada.
+- El autor ofrece cuantizaciones en el repo, aunque los formatos concretos no están detallados en la información disponible.
+- Opciones de despliegue habituales para modelos Mistral/Nemo: llama.cpp, Ollama, vLLM, TGI y text-generation-inference; la compatibilidad concreta con cada uno no está verificada en la información proporcionada.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Impish_Nemo_12B | ~12B | no disponible | Apache 2.0 | Roleplay y creatividad | Hugging Face |
-| Mistral-Nemo-Instruct-2407 | ~12B | no disponible | Apache 2.0 | Proposito general | Hugging Face |
-| Modelos de roleplay de 12B (p. ej. variantes de Nemo) | ~12B | variable | variable | Roleplay | Hugging Face |
+| Impish_Nemo_12B | 12B | 128k | Roleplay y aventura (fine-tune) | Apache 2.0 | Hugging Face |
+| Mistral-Nemo-Instruct-2407 (base) | 12B | 128k | Asistente general e instruct | Apache 2.0 | Hugging Face |
+| Mistral 7B Instruct | 7B | 32k | Asistente general | Apache 2.0 | Hugging Face |
+| Modelos de rol de 70B (genéricos) | 70B | variable | Roleplay | variable | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo ni de benchmarks para establecer una comparacion cuantitativa con alternativas. La comparacion se limita a parametros, licencia y enfoque declarado.
+La comparación cuantitativa de rendimiento con alternativas no está disponible: no hay benchmarks publicados en la información proporcionada. Frente al base Mistral-Nemo-Instruct, Impish_Nemo_12B sacrifica presumiblemente utilidad como asistente general a cambio de creatividad y fidelidad de personaje; frente a modelos de rol de mayor tamaño, el autor afirma que puede reemplazarlos en aventura y rol, pero sin datos verificables.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no documentados por el autor; al ser un fine-tune sobre datos de fandom y roleplay, puede reproducir sesgos presentes en esos dominios.
-- Riesgo de alucinacion: no evaluado; en tareas de roleplay la alucinacion es esperable y no necesariamente un defecto, pero en usos factuales no es fiable.
-- Limitaciones de contexto o idioma: solo se declara soporte de ingles; no se confirma la longitud de contexto efectiva.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Mistral-Nemo tambien es Apache 2.0, por lo que no hay restricciones adicionales conocidas.
-- Caveats para produccion: el autor indica explicitamente que no esta pensado para tareas de asistente; su comportamiento "unhinged" y su alta tolerancia a temperaturas pueden producir respuestas impredecibles o inapropiadas en entornos profesionales. No hay benchmarks ni evaluaciones de seguridad publicadas.
+
+- Sesgos conocidos: no documentados en la información disponible; al ser un fine-tune sobre Mistral Nemo, hereda los sesgos del base, y el entrenamiento en dominios de ficción y combate puede acentuar tonos agresivos o manipuladores en rol.
+- Riesgo de alucinación: alto en tareas factuales; el modelo está optimizado para creatividad y narrativa, no para precisión.
+- El autor advierte explícitamente de que el modelo tiene "unhingedness" y un tono más libre que el base; puede resultar demasiado para usos sensibles o para audiencias que esperan un asistente neutro.
+- No recomendado para tareas de asistente general: el propio autor lo desaconseja para eso.
+- Idioma: solo inglés; el rendimiento en castellano no está garantizado ni documentado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el contenido generado y las character cards incluidas pueden tener sus propias restricciones; verificar antes de producción.
+- El dato de parámetros del campo safetensors (414.720) es inconsistente con el nombre y el tamaño del repo; conviene verificar los pesos antes de desplegar.
+- No hay información sobre tool calling, agentes o modo de razonamiento; no asumir estas capacidades en producción.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/SicariusSicariiStuff/Impish_Nemo_12B
-- Dataset UBW_Tapestries: https://huggingface.co/datasets/SicariusSicariiStuff/UBW_Tapestries
+
+- Modelo en Hugging Face: https://huggingface.co/SicariusSicariiStuff/Impish_Nemo_12B
 - Modelo base: https://huggingface.co/mistralai/Mistral-Nemo-Instruct-2407
+- Dataset: https://huggingface.co/datasets/SicariusSicariiStuff/UBW_Tapestries
 - Hilo de Reddit mencionado por el autor: https://www.reddit.com/r/SillyTavernAI/comments/1jb7ykd/comment/mhw9smq/
-- Ko-fi del autor: https://ko-fi.com/sicarius
+- Apoyo al autor (Ko-fi): https://ko-fi.com/sicarius

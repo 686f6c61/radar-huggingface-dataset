@@ -2,95 +2,109 @@
 
 ## Resumen
 
-ZeroNeg es un ajuste fino mediante QLoRA de Qwen2.5-7B-Instruct, desarrollado por el usuario tdw419, que realiza una transformación semántica en tres etapas sobre cualquier afirmación negada. El modelo recibe una frase con negación y devuelve un objeto JSON estructurado con tres campos: `what_was_heard` (la frase resultante de eliminar todos los términos de negación, es decir, la distorsión literal), `distortion_analysis` (análisis de por qué esa distorsión invierte o altera el significado) y `what_was_meant` (la verdad fundamentada y sin negaciones de lo que el hablante realmente quería decir). El orden de los campos es deliberado: primero se expone la distorsión y después se condiciona la reformulación positiva sobre ella.
+ZeroNeg es un ajuste fino mediante QLoRA sobre el modelo base Qwen2.5-7B-Instruct, desarrollado por el usuario tdw419. Su propósito es muy específico: transformar cualquier afirmación negada en inglés en una representación estructurada de tres campos que separa lo que "el universo escucha" al eliminar las palabras de negación, un análisis de la distorsión semántica producida y la verdad fundamentada sin negaciones de lo que el hablante realmente quería decir. El modelo se inspira en los principios de E-Prime (inglés sin el verbo "to be") y en la reescritura semántica libre de negación.
 
-El modelo se apoya en un contrato determinista verificable: `what_was_heard` debe coincidir byte a byte con la entrada tras eliminar las negaciones, y `what_was_meant` no puede contener ningún token de negación (not, no, never, none, nothing, nowhere, neither, nor, without, cannot ni contracciones con n't). Esta restricción se refuerza a nivel de motor de inferencia mediante el sesgo de logits de llama.cpp, que fija los identificadores de token de negación a -100, haciendo físicamente imposible que el modelo los emita.
+El modelo resuelve un problema concreto en el procesamiento del lenguaje: las negaciones son ambiguas y problemáticas para sistemas de razonamiento y agentes. Al reescribir una afirmación negativa como una afirmación positiva fundamentada, se eliminan inversiones semánticas peligrosas (por ejemplo, "no incluyas comentarios" convertido erróneamente en "incluye comentarios"). ZeroNeg produce una salida JSON determinista que pasa un verificador formal.
 
-Es relevante por su enfoque poco habitual: en lugar de entrenar un modelo generativo genérico, se entrena un adaptador pequeño (r=16, 3 épocas, unos 3 minutos en una RTX 5090 Laptop) para una tarea de reescritura semántica con garantías verificables. El modelo base Qwen2.5-7B-Instruct aporta 7.615.616.512 parámetros y una ventana de contexto de 32.768 tokens (dato del modelo base, no especificado explícitamente en la model card del adaptador).
+Con 7.615.616.512 parámetros totales (heredados del base Qwen2.5-7B-Instruct) y un adaptador LoRA de tamaño reducido, el modelo está pensado para ejecutarse en local mediante llama.cpp o con la librería PEFT de Hugging Face. Su relevancia actual radica en que aborda un fallo estructural de los LLM en tareas de instrucción negativa, un problema crítico para pipelines de agentes y compiladores de directivas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-7B-Instruct) con adaptador QLoRA (PEFT/LoRA, r=16) |
-| Parametros totales | 7.615.616.512 (modelo base + adaptador) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no especificada en la model card; el modelo base Qwen2.5-7B-Instruct soporta 32.768 tokens |
-| Tipos de cuantizacion | GGUF Q4_K_M (publicado); entrenamiento en bnb-4bit; fusión en fp16 |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT), GGUF |
+| Arquitectura | Transformer decoder-only (Qwen2.5-7B-Instruct) con adaptador QLoRA |
+| Parametros totales | 7.615.616.512 (modelo base completo; el adaptador LoRA es de tamaño reducido) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible de forma explícita en la model card; el ejemplo de llama.cpp usa `-c 2048`. El base Qwen2.5-7B-Instruct soporta hasta 32.768 tokens nativos (dato del modelo base, no confirmado para el adaptador) |
+| Tipos de cuantizacion | GGUF Q4_K_M publicado; el adaptador PEFT en safetensors; cuantizaciones adicionales no disponibles |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA) y GGUF (Q4_K_M) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA cuantizado (QLoRA) sobre Qwen2.5-7B-Instruct, un transformer decoder-only de 7.600 millones de parámetros. El entrenamiento se realizó con r=16, 3 épocas, 327 ejemplos de entrenamiento y 17 de validación, con schedule coseno y 4 pasos de calentamiento. La ejecución completa tardó aproximadamente 3 minutos en una RTX 5090 Laptop con 24 GB de VRAM, con una pérdida que descendió de 0,57 a 0,17-0,19 y una precisión de token de aproximadamente el 95%. Para el entrenamiento se usó una vista bnb-4bit del modelo base y para la fusión se empleó fp16.
+ZeroNeg es un adaptador QLoRA (LoRA cuantizado) aplicado sobre Qwen2.5-7B-Instruct, un transformer decoder-only con atención completa estándar. El adaptador se entrena para una tarea de reescritura semántica estructurada con un contrato de salida rígido: un único objeto JSON con los campos `what_was_heard`, `distortion_analysis` y `what_was_meant`, en ese orden exacto (razonamiento primero). El entrenamiento se realizó sobre el dataset `tdw419/zeroneg-dataset`, que combina 79 ejemplos semilla construidos a mano en 14 categorías (incluidas directivas) con una expansión mediante un modelo profesor local (qwen3:14b) en tres rondas: 611 candidatos generados, 458 aceptados y 175 rechazados con auditoría publicada. La versión final (v5) contiene 537 ejemplos (511 de entrenamiento y 26 de validación).
 
-Los datos de entrenamiento proceden de 50 semillas doradas elaboradas a mano en 13 categorías (física, meteorología, salud, emoción, sistemas, trabajo, social, tiempo, entre otras), que se expandieron mediante un profesor (qwen3:14b) en 2 rondas: de 475 candidatos se aceptaron 306 y se rechazaron 163, con traza de auditoría publicada. La innovación técnica clave es el contrato duro verificable con `neglib`: coincidencia byte a byte de `what_was_heard` con la entrada sin negaciones, ausencia total de tokens de negación en `what_was_meant`, orden de campos fijo y salida JSON parseable. Además, la guía de uso recomienda el sesgo de logits de llama.cpp (`--logit-bias`) para prohibir a nivel de motor los identificadores de token de negación, lo que convierte la restricción en una garantía física en lugar de una probabilidad.
+La innovación técnica principal no reside en la arquitectura sino en el contrato de verificación determinista implementado en la librería `neglib`: el campo `what_was_heard` debe ser byte-exacto igual a la entrada con las negaciones eliminadas, y `what_was_meant` debe contener cero tokens de negación (not, no, never, none, nothing, nowhere, neither, nor, without, cannot y todas las contracciones con `n't`). Además, el autor recomienda una prohibición de negación a nivel de motor mediante `logit_bias` en llama.cpp, que hace físicamente imposible que el modelo emita tokens de negación, garantizando el contrato independientemente de la distribución de entrada. El historial de versiones muestra una mejora progresiva: v1 con 219 ejemplos y 9/10 en la puerta de validación, v3 con 344 ejemplos y 16/17, hasta v5 con 537 ejemplos y 26/26.
 
 ## Capacidades
 
-- Reescritura semántica de afirmaciones negadas: transforma una frase con negación en una representación positiva y fundamentada.
-- Salida JSON estructurada con tres campos en orden fijo (`what_was_heard`, `distortion_analysis`, `what_was_meant`).
-- Análisis de distorsión: explica cómo la eliminación de la negación invierte o altera el significado original.
-- Cumplimiento de un contrato verificable determinista (verificador `neglib`).
-- Prohibición de tokens de negación aplicable a nivel de motor mediante `logit_bias` en llama.cpp o `bad_words_ids` en Transformers.
-- Generación de texto conversacional (hereda las capacidades del modelo base Qwen2.5-7B-Instruct, aunque el ajuste está especializado en la tarea de reescritura).
-- Soporte de despliegue en llama.cpp (GGUF) y en Transformers con PEFT.
-- Capacidades multilingües: limitadas al inglés según la model card.
+- Transformación de afirmaciones negadas en inglés a una representación JSON estructurada de tres campos con orden fijo.
+- Reescritura semántica libre de negación: produce una verdad fundamentada positiva que sustituye la afirmación negativa.
+- Análisis de distorsión: explica qué se invierte o distorsiona cuando se eliminan las negaciones.
+- Compilación de directivas negativas: convierte instrucciones como "no incluyas comentarios" en su equivalente afirmativo correcto ("añade comentarios"), corrigiendo la inversión de prohibición de omisión.
+- Salida determinista verificable: cada respuesta pasa un verificador formal (`neglib`) que comprueba igualdad byte-exacta y ausencia total de tokens de negación.
+- Integración con llama.cpp mediante bandera de prohibición de negación a nivel de motor (`-l` con `logit_bias`).
+- Uso como adaptador PEFT con Transformers.
+- Capacidad de razonamiento multi-paso implícita: el campo `distortion_analysis` actúa como andamiaje de razonamiento que condiciona la respuesta final.
+- No soporta tool calling, function calling, visión, audio ni agentes autónomos de forma nativa; su alcance es exclusivamente la reescritura semántica de negaciones en inglés.
 
 ## Casos de uso
 
-- Reescritura de documentación técnica: convertir frases con negaciones ambiguas ("el servicio no está disponible") en descripciones positivas y fundamentadas ("el servicio está caído en este momento"), útil para manuales y guías de operación.
-- Atención al cliente automatizada: reformular respuestas negativas de agentes conversacionales en mensajes positivos y accionables, reduciendo la percepción de hostilidad en comunicaciones de soporte.
-- Análisis de sentimiento y moderación de contenido: detectar cómo una frase negada puede interpretarse de forma invertida al eliminar la negación, como paso previo a sistemas de clasificación sensible a la polaridad.
-- Entrenamiento de asistentes con estilo E-Prime: generar variantes sin negaciones para proyectos que adoptan esta disciplina lingüística, con garantía verificable de ausencia de términos prohibidos.
-- Preprocesamiento para pipelines de extracción de información: normalizar afirmaciones negadas a formas positivas antes de alimentar motores de búsqueda o sistemas de recuperación semántica.
-- Investigación en semántica computacional: estudiar la relación entre negación, distorsión y significado intencional con un corpus y un verificador reproducibles.
-- Generación de conjuntos de datos de contraste: producir pares (frase negada, verdad fundamentada) para entrenar o evaluar otros modelos en tareas de reescritura.
+- Compilación de directivas para agentes: en un pipeline de agentes, las instrucciones negativas ("no uses la herramienta X", "no generes código con comentarios") se transforman en afirmaciones positivas fundamentadas antes de pasarlas al solucionador. El A/B del autor muestra un 3/5 de cumplimiento con la directiva cruda frente a un 5/5 con la directiva compilada, lo que justifica su uso como preprocesador en sistemas de agentes.
+
+- Preprocesamiento de prompts en atención al cliente: cuando un usuario escribe "no quiero que me llames", el modelo genera la verdad fundamentada ("prefiero que me contactes por correo electrónico") que un sistema downstream puede interpretar sin ambigüedad, reduciendo errores de inversión semántica en conversaciones multi-turno.
+
+- Verificación de contratos en pipelines de generación: al integrar el adaptador en un paso de post-procesamiento, se puede comprobar con `neglib` que ninguna salida generada contenga negaciones no deseadas, útil en sistemas donde la ausencia de negación es un requisito formal (por ejemplo, especificaciones técnicas o documentación normativa).
+
+- Reescritura de documentación técnica: convertir frases como "el sistema no admite reintentos" en "el sistema requiere una intervención manual ante fallos", eliminando la ambigüedad de la negación en manuales y guías para desarrolladores.
+
+- Entrenamiento de modelos de razonamiento: usar las salidas de ZeroNeg como datos de destilación para enseñar a otros modelos a razonar sobre negaciones y a producir verdades fundamentadas, aprovechando el andamiaje `distortion_analysis` como cadena de razonamiento supervisada.
+
+- Investigación en semántica formal y E-Prime: el modelo sirve como banco de pruebas para estudiar cómo los LLM manejan la negación y la reescritura semántica, con un contrato verificable que permite medir el rendimiento de forma objetiva y reproducible.
+
+- Filtrado de contenido en moderación: transformar afirmaciones negadas de usuarios ("no voy a hacer daño a nadie") en su verdad fundamentada positiva permite a los sistemas de moderación analizar la intención real sin la distorsión que introduce la negación.
 
 ## Benchmarks y rendimiento
 
 | Prueba | Resultado |
 |---|---|
-| Construcción de semillas doradas (50 hechas a mano) | 50/50 superadas |
-| Aceptación de expansión del profesor (qwen3:14b, 2 rondas) | 475 candidatos → 306 aceptados, 163 rechazados |
-| Prueba de comportamiento, decodificación greedy, validación reservada | 16/17 |
+| Construcción de semillas doradas (79 ejemplos, 14 categorías) | 79/79 correctos |
+| Expansión con profesor (qwen3:14b, 3 rondas) | 611 candidatos → 458 aceptados, 175 rechazados |
+| Puerta de comportamiento, decodificación greedy, validación reservada (26 filas) | 26/26 |
+| A/B de compilación de directivas (5 directivas negativas → afirmativo fundamentado → solucionador) | Directiva cruda 3/5 vs. compilada 5/5 |
+| Inversión de prohibición de omisión ("no incluir comentarios" → "añadir comentarios") | Presente en v3/v4, corregida en v5 |
 | Prueba de humo GGUF Q4_K_M (llama.cpp) | 2/2 en el ejemplo canónico |
-| Fila de fuga conocida ("I'm not scared of the dark.") con greedy bruto | FALLO: introduce "no" en `what_was_meant` |
-| Misma fila con prohibición de negación a nivel de motor activada | 5/5 superadas, cinco formulaciones válidas distintas |
+| Fila de fuga conocida ("I'm not scared of the dark.") greedy crudo | FALLO: introduce "no" en `what_was_meant` |
+| Misma fila con prohibición de negación a nivel de motor activada | 5/5 correctos, cinco fundamentaciones válidas distintas |
+
+No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos anteriores son métricas específicas del contrato de verificación del propio modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador PEFT requiere cargar el modelo base Qwen2.5-7B-Instruct; en fp16 son aproximadamente 15 GB, en bnb-4bit unos 5-6 GB, y en GGUF Q4_K_M alrededor de 4,5-5 GB.
-- GPU recomendadas: RTX 5090 Laptop (24 GB) usada para el entrenamiento; para inferencia en fp16 se recomienda A100, H100 o RTX 4090 (24 GB); en cuantización 4-bit cabe en GPUs consumer de 8-12 GB.
-- Cabe en GPU consumer: sí, en cuantización Q4_K_M o bnb-4bit en GPUs con 8 GB o más de VRAM.
-- Opciones de despliegue: llama.cpp (recomendado, con `--logit-bias` para la prohibición de negaciones), llama-server con `logit_bias` en la petición, Transformers con PEFT y `bad_words_ids`, y Ollama si se empaqueta el GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada; el entrenamiento completo tardó unos 3 minutos en una RTX 5090 Laptop con 24 GB.
+- VRAM estimada para inferencia: el adaptador PEFT en safetensors requiere cargar el modelo base Qwen2.5-7B-Instruct completo, lo que supone aproximadamente 15 GB en FP16 o unos 8 GB en cuantización de 8 bits. La versión GGUF Q4_K_M reduce el requisito a unos 4,5-5 GB de VRAM.
+- GPU recomendadas: A100 (40/80 GB) o H100 para FP16 sin cuantizar con contexto largo; RTX 4090 (24 GB) para FP16 o 8 bits; RTX 3090/4080 (16-24 GB) para cuantizaciones de 8 bits.
+- Cabe en GPU de consumo: sí, la versión GGUF Q4_K_M cabe en GPUs con 6-8 GB de VRAM (RTX 3060, RTX 4060, etc.) y en CPU mediante llama.cpp.
+- Opciones de despliegue: llama.cpp (recomendado por el autor, con soporte nativo de prohibición de negación mediante `logit_bias`), llama-server, Transformers + PEFT, y cualquier runtime compatible con GGUF. No se mencionan vLLM, TGI ni Ollama en la información disponible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. El ejemplo de llama.cpp usa `-c 2048 -n 400`, lo que sugiere generaciones de hasta 400 tokens con contexto de 2048.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ZeroNeg (tdw419/zeroneg) | 7.615.616.512 | no especificado (base: 32.768) | Reescritura semántica sin negaciones | apache-2.0 | Hugging Face |
-| Qwen2.5-7B-Instruct | 7.615.616.512 | 32.768 | Generación de texto general | apache-2.0 | Hugging Face |
-| Qwen3-14B (profesor usado) | no disponible en esta ficha | no disponible | Generación de texto general | no disponible | no disponible |
+| ZeroNeg (tdw419) | 7,6 B (base) + adaptador LoRA | No disponible (ejemplo con 2048) | Reescritura semántica sin negación | Apache 2.0 | Hugging Face (PEFT + GGUF) |
+| Qwen2.5-7B-Instruct (base) | 7,6 B | 32.768 tokens nativos | Generación de texto general, instrucciones | Apache 2.0 | Hugging Face |
+| E-Prime fine-tunes genéricos | Variable | Variable | Reescritura sin verbo "to be" | Variable | No disponible |
+| Modelos de reescritura semántica (p. ej. t5-large fine-tuned) | ~0,7 B | 512-1024 tokens | Parafraseo | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con alternativas especializadas en reescritura semántica o estilo E-Prime en la información proporcionada.
+La comparativa directa con alternativas específicas de reescritura sin negación no está disponible en la información proporcionada. ZeroNeg se distingue por su contrato de verificación determinista y por la prohibición de negación a nivel de motor, características que no se han identificado en los modelos comparados.
 
 ## Limitaciones y advertencias
 
-- Fuga de negaciones: en decodificación greedy bruta el modelo introduce términos de negación en `what_was_meant` aproximadamente 1 de cada 17 veces en frases de seguridad emocional; la prohibición a nivel de motor es el guardrail imprescindible para producción.
-- Idiomas: solo inglés según la model card; no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
-- Contexto: la model card no especifica la longitud de contexto del adaptador; el uso recomendado en llama.cpp es `-c 2048`, muy por debajo de la ventana del modelo base.
-- Alucinación: al tratarse de un modelo generativo, `what_was_meant` puede inventar una fundamentación plausible pero incorrecta; el verificador solo garantiza la ausencia de negaciones y la coincidencia de `what_was_heard`, no la veracidad semántica.
-- Sesgos: los datos de entrenamiento son 50 semillas hechas a mano más 306 ejemplos aceptados de un profesor; el dominio y los sesgos del profesor pueden filtrarse en las salidas.
-- Licencia: apache-2.0 permite uso comercial, pero debe respetarse la licencia del modelo base Qwen2.5-7B-Instruct.
-- Advertencia de producción: la salida JSON debe validarse con `neglib` antes de consumirse; no se debe confiar únicamente en el prompt para garantizar el contrato.
-- Fecha: el repositorio se creó el 23 de noviembre de 2026 y no registra descargas ni likes, por lo que no hay evidencia de uso en producción.
+- El modelo solo soporta inglés (`en`); no se ha entrenado ni validado para otros idiomas.
+- La fila de fuga conocida ("I'm not scared of the dark.") falla en decodificación greedy cruda: introduce "no" en `what_was_meant`. El autor recomienda mantener activada la prohibición de negación a nivel de motor en producción para garantizar el contrato.
+- La puerta de validación de 26/26 se basa en una muestra pequeña (26 filas); el autor reconoce que la puerta "muestrea una porción del comportamiento" y que la garantía estructural es la prohibición a nivel de motor, no el ajuste fino por sí solo.
+- El modelo está diseñado exclusivamente para la tarea de reescritura de negaciones; no es un modelo de propósito general y no debe usarse para generación de texto libre, código, matemáticas o razonamiento general.
+- Riesgo de alucinación en la fundamentación: el campo `what_was_meant` puede generar una verdad plausible pero no verificable factualmente, ya que el modelo no tiene acceso al contexto del mundo real del hablante.
+- El adaptador requiere cargar el modelo base Qwen2.5-7B-Instruct, lo que implica un consumo de recursos considerable en comparación con el tamaño del adaptador.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-7B-Instruct tiene su propia licencia Apache 2.0, por lo que no hay restricciones adicionales conocidas.
+- El dataset de entrenamiento es pequeño (537 ejemplos en v5) y generado en parte por un modelo profesor local, lo que puede introducir sesgos en la distribución de ejemplos y limitar la generalización a dominios no representados.
+- No se han publicado evaluaciones en benchmarks estándar, por lo que no es posible comparar su rendimiento general con otros modelos de 7B.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tdw419/zeroneg
 - Dataset: https://huggingface.co/datasets/tdw419/zeroneg-dataset
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Paper, blog, repositorio o demo adicionales: no disponibles en la información proporcionada.
+- Librería PEFT: https://github.com/huggingface/peft
+- llama.cpp: https://github.com/ggerganov/llama.cpp

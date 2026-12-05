@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Ouinche/Jeveration-MLX",
+  "slug": "ouinche-jeveration-mlx",
+  "author": "Ouinche",
+  "url": "https://huggingface.co/Ouinche/Jeveration-MLX",
+  "created_at": "2026-11-30T19:34:15.000Z",
+  "updated_at": "2026-12-04T22:23:32.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-image",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "jeveration",
+    "apple-silicon",
+    "one-pass",
+    "text-to-image",
+    "derivative",
+    "en",
+    "arxiv:2611.24738",
+    "base_model:Qwen/Qwen3.5-4B",
+    "base_model:adapter:Qwen/Qwen3.5-4B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3801076012,
+  "storage_human": "3.8 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-4B",
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

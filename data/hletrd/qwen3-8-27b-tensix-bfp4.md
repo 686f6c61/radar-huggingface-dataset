@@ -2,103 +2,96 @@
 
 ## Resumen
 
-Qwen3.8-27B-Tensix-BFP4 es una cuantización del modelo Qwen/Qwen3.8-27B realizada por hletrd (Xylolabs) para su ejecución en aceleradores Tenstorrent Tensix (Wormhole y Blackhole). El modelo base es un transformer multimodal de tipo image-text-to-text con 27.781 millones de parámetros, y esta versión reduce su huella de 53,79 GB en bf16 a 17,596 GB empaquetados mediante cuantización de bloque en coma flotante (block floating point, BFP) con GPTQ para los tensores de 4 bits.
+Qwen3.8-27B-Tensix-BFP4 es una cuantización del modelo Qwen/Qwen3.8-27B, publicada por el usuario hletrd (con código y utilidades de Xylolabs), orientada específicamente a la ejecución sobre aceleradores Tenstorrent Tensix (arquitecturas Wormhole y Blackhole). No se trata de un modelo nuevo entrenado desde cero, sino de una redistribución de pesos del modelo base de Qwen con formatos de coma flotante por bloques (block floating point) propios del hardware Tensix: `bfloat4_b` y `bfloat8_b`. El objetivo es permitir que el modelo de 27.781 millones de parámetros quepa y se ejecute de forma eficiente en NPUs de Tenstorrent, un ecosistema alternativo a las GPU de NVIDIA.
 
-La relevancia de esta ficha radica en que no es una cuantización convencional para GPU: el formato `bfloat4_b` / `bfloat8_b` está diseñado específicamente para el hardware Tensix de Tenstorrent, que carece de soporte nativo para enteros de 4 bits y trabaja con exponentes compartidos por bloque. Esto permite desplegar un modelo de casi 28.000 millones de parámetros en una sola tarjeta Tensix con una degradación de calidad medida y acotada frente al modelo en bf16.
+El repositorio contiene dos carpetas de cuantización, `bfp4/` y `bfp8/`, con pesos empaquetados de 17,596 GB y 30,963 GB respectivamente, además de utilidades (`pack_tensix.py`, `verify_grid.py`) para volcar las matrices a memoria del dispositivo y verificar la ida y vuelta de los valores. La cuantización se aplica a las capas de atención, DeltaNet y MLP, mientras que el resto de componentes (incluida la LM head en bfp4) permanece en bf16. La licencia es Apache 2.0, heredada del modelo base.
 
-La arquitectura del modelo base combina capas de atención clásica con capas Gated DeltaNet (atención lineal), lo que reduce el coste computacional en contextos largos. El repositorio incluye los tensores multimodales (`visual`) y de predicción multi-token (`mtp`) sin cuantizar, en bf16.
+La relevancia de esta ficha es doble: por un lado documenta un formato de cuantización poco habitual (BFP frente a los clásicos GPTQ/AWQ/GGUF) y su fidelidad medida en KL; por otro, muestra el estado del soporte de modelos Qwen de gran tamaño en hardware Tenstorrent, un nicho creciente para despliegues de inferencia con restricciones de consumo energético y disponibilidad de GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con Gated DeltaNet (atención lineal) y atención clásica; multimodal image-text-to-text |
+| Arquitectura | Transformer con atención y capas DeltaNet (según model card), derivada de Qwen3.8-27B; no se detalla el número de capas ni configuración completa |
 | Parametros totales | 27.781.427.952 (27,78 mil millones) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantizacion | BFP4 (`bfloat4_b`) en proyecciones de atención, Gated DeltaNet y MLP; BFP8 (`bfloat8_b`) en LM head; bf16 en embeddings, normas, `mtp` y `visual` |
-| Idiomas soportados | no disponible (la evaluación incluye textos en inglés y coreano) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (empaquetado Tensix; incluye `quant4.json` y `model.safetensors.index.json`) |
+| Tipos de cuantizacion | bfloat4_b (BFP4), bfloat8_b (BFP8); resto de tensores en bf16 |
+| Idiomas soportados | no disponible (la evaluación KL usa inglés y coreano, pero no se declara lista oficial de idiomas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (con metadatos `quant4.json` / índice de shards); no hay GGUF en este repo |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B emplea una arquitectura híbrida: 16 capas con atención clásica (q, k, v, o) y 48 capas con Gated DeltaNet, un mecanismo de atención lineal recurrente que reduce el coste de cómputo y memoria en secuencias largas. El bloque MLP aparece en 64 capas. El modelo es multimodal (pipeline image-text-to-text) e incluye un módulo `mtp` (multi-token prediction) y un torre visual (`visual`), ambos conservados en bf16 en esta cuantización.
+El modelo base es Qwen3.8-27B, un transformer de la familia Qwen3 (informe técnico arXiv:2505.09388). La model card de esta cuantización menciona explícitamente capas de "DeltaNet" junto con atención y MLP, lo que sugiere una arquitectura híbrida con componentes de atención lineal o de estado recurrente, aunque no se aportan detalles de número de capas, dimensiones ocultas ni proporción de capas DeltaNet frente a atención completa. No hay información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO; esos datos corresponderían a la model card original de Qwen, no a esta redistribución.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base utilizó RLHF o DPO; esos datos corresponden a la model card de Qwen/Qwen3.8-27B, que no se ha proporcionado. La innovación técnica de esta ficha es el proceso de cuantización: los tensores `bfloat4_b` se cuantizaron con GPTQ más una búsqueda de exponente por bloque, y los `bfloat8_b` con redondeo al más cercano. El resultado se empaqueta en un formato que el hardware Tensix puede consumir directamente mediante `ttnn`, y el repositorio incluye las herramientas `pack_tensix.py` y `verify_grid.py` para verificar la integridad de cada matriz.
+La innovación técnica de esta ficha es la cuantización BFP (block floating point) para Tensix. Cada matriz se empaqueta en formato `bfloat4_b` o `bfloat8_b`, que comparte un exponente por bloque y almacena mantisas de 4 u 8 bits, y se vuelca a DRAM del dispositivo con `ttnn.as_tensor`. La fidelidad se mide con divergencia KL frente a BF16: para `bfp4/` el KL medio es 0,02894 sobre 16.240 posiciones (inglés y coreano, textos de Wikipedia y respuestas del propio modelo), lo que equivale a 1,39 veces el KL de una referencia Q4_K_M de llama.cpp (0,02081); para `bfp8/` el KL es 0,00074 sobre 4.094 posiciones, muy por debajo del límite de 1,5 veces la referencia Q4_K_M. No se documenta entrenamiento adicional ni calibración con datos distintos de los usados en la evaluación.
 
 ## Capacidades
 
-- Generación de texto conversacional con plantilla de chat (`apply_chat_template`).
-- Procesamiento multimodal image-text-to-text (el módulo `visual` se mantiene en bf16).
-- Razonamiento y respuesta a preguntas de conocimiento general (el ejemplo de la model card es "What is the capital of France?").
-- Predicción multi-token mediante el módulo `mtp` conservado en bf16.
-- Capacidades multilingües: la evaluación incluye textos en inglés y coreano, aunque no se detalla la lista completa de idiomas.
-- Ejecución en hardware Tenstorrent Tensix (Wormhole, Blackhole) mediante `ttnn`, con kernels y runner propios (`tensix-kernels`, `tensix-runner`).
-- Compatibilidad con `transformers` para inferencia en GPU/CPU convencional con `dtype="bfloat16"` y `device_map="auto"`.
-- No se documenta soporte explícito de tool calling, function calling ni modo de razonamiento extendido (thinking mode) en la información disponible.
+- Generación de texto y conversación multi-turno mediante plantilla de chat (`apply_chat_template`).
+- Razonamiento y respuesta a preguntas, heredado del modelo base Qwen3.8-27B.
+- Procesamiento image-text-to-text según el `pipeline_tag` del repo, aunque la model card no detalla el codificador visual ni ejemplos multimodales.
+- Ejecución en hardware Tenstorrent Tensix (Wormhole, Blackhole) mediante tt-metal v0.81.1 y el demo `qwen38_27b_qb2`.
+- Ejecución en CPU/GPU con transformers cargando los pesos cuantizados como bf16 (la cuantización BFP es específica del dispositivo Tensix; fuera de él los tensores se leen y se convierten).
+- Soporte de tool calling, function calling y agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: la evaluación KL cubre inglés y coreano; no se declara cobertura oficial.
+- Modo thinking, visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue en aceleradores Tenstorrent: el caso principal. Un equipo con tarjetas Wormhole o Blackhole puede servir un modelo de 27,78 mil millones de parámetros en 17,596 GB, frente a los 53,79 GB en bf16, lo que permite ajustar el modelo en memoria DRAM de una sola tarjeta y evitar la agregación de varias GPU.
-- Inferencia de bajo coste energético en edge o servidores: al ejecutarse sobre NPUs Tensix en lugar de GPU, el modelo es adecuado para entornos donde el consumo y la disponibilidad de GPU son limitantes, manteniendo una calidad cercana al bf16 (KL media de 0,02894 frente a bf16).
-- Validación de pipelines de cuantización: el repositorio incluye scripts de verificación (`pack_tensix.py`, `verify_grid.py`) y una comparación con Q4_K_M de llama.cpp, por lo que sirve como referencia para equipos que quieran replicar el flujo GPTQ + BFP para otros modelos.
-- Investigación en formatos de bloque: útil para estudiar el compromiso entre tamaño (17,596 GB) y fidelidad (top-1 del 92,62 % frente a bf16) en formatos BFP4 con exponente compartido.
-- Asistentes conversacionales multilingües (inglés/coreano): la evaluación cubre ambos idiomas, por lo que es razonable para prototipos de chat en esos idiomas, con la cautela de que no se documenta la cobertura completa.
-- Procesamiento de documentos con imagen y texto: al conservar la torre visual en bf16, el modelo puede emplearse en tareas image-text-to-text sin la degradación que supondría cuantizar el encoder visual.
-- Pruebas de integración con `tt-metal` v0.81.1: el demo `models/demos/qwen38_27b_qb2/demo/text_demo.py` permite medir latencia y throughput reales en hardware Tensix antes de comprometer un despliegue en producción.
+- Despliegue de inferencia en NPU Tenstorrent: cargar la carpeta `bfp4/` en un Wormhole o Blackhole y ejecutar el demo de tt-metal para servir un modelo de 27,8 mil millones de parámetros con 17,6 GB de pesos, útil en entornos donde no hay GPU NVIDIA disponibles.
+- Evaluación de hardware alternativo: comparar la calidad (KL 0,02894 en bfp4) y el rendimiento del mismo modelo en Tensix frente a Q4_K_M en llama.cpp, para decidir la plataforma de inferencia.
+- Prototipado de cuantización BFP: usar `pack_tensix.py` y `verify_grid.py` como referencia para empaquetar otras matrices o modelos en `bfloat4_b`/`bfloat8_b` y validar la ida y vuelta con `ttnn.to_torch`.
+- Investigación en formatos de bajo bit: estudiar la degradación de KL de BFP4 frente a BFP8 y frente a Q4_K_M con los datos de evaluación publicados (16.240 posiciones en inglés y coreano).
+- Generación de texto asistida en inglés y coreano: el modelo se evaluó con textos de Wikipedia en ambos idiomas, por lo que es adecuado para tareas de redacción y resumen en esos idiomas, con la cautela de que no se declara una lista oficial de idiomas.
+- Docencia y reproducción de resultados: el repositorio incluye instrucciones completas (descarga con `hf download`, script de empaquetado, demo de tt-metal) que permiten reproducir la evaluación de fidelidad en un laboratorio con hardware Tensix.
 
 ## Benchmarks y rendimiento
 
-Los datos de evaluación publicados comparan la cuantización con el modelo en bf16 y con Q4_K_M de llama.cpp, midiendo la divergencia KL y el top-1 sobre 16.240 posiciones de cuatro textos (inglés y coreano, hasta 1.024 tokens por secuencia).
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La única métrica publicada es la divergencia KL frente a BF16:
 
-| Modelo | Tamano (GB) | KL media a BF16 | Top-1 (%) |
-|---|---:|---:|---:|
-| BF16 (Qwen/Qwen3.8-27B) | 53,79 | 0 | 100 |
-| Este modelo (BFP4/BFP8) | 17,596 | 0,02894 | 92,62 |
-| Q4_K_M (llama.cpp) | 16,811 | 0,02081 | 92,94 |
+| Formato | Tamano empaquetado (GB) | KL medio vs BF16 | Referencia Q4_K_M (KL) | Posiciones evaluadas |
+|---|---|---|---|---|
+| bfp4/ | 17,596 | 0,02894 | 0,02081 | 16.240 (inglés y coreano) |
+| bfp8/ | 30,963 | 0,00074 | 0,02084 | 4.094 (WikiText-2 y Wikipedia coreana) |
+| BF16 (base) | 53,79 | 0 | 0 | - |
 
-La regla de aceptación del autor exige una KL media no superior a 1,5 veces la de Q4_K_M (0,03121); este modelo cumple con 0,02894. Además, la comprobación de respuestas (33 ítems más 7 adicionales) con el head `bfloat4_b` top-16 y rescoring en bf16 da 31/33 y 7/7, sin regresiones. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El KL de bfp4 es 1,39 veces el de Q4_K_M, dentro del límite de 1,5 veces fijado por el autor. No se aportan datos de latencia ni throughput.
 
 ## Requisitos de hardware
 
-- VRAM/DRAM estimada: 17,596 GB para los pesos empaquetados en Tensix; en GPU convencional con `transformers` y `dtype="bfloat16"` se requiere aproximadamente el tamaño del modelo base (unos 53,79 GB en bf16 más overhead de activaciones y caché KV).
-- GPU recomendadas para la ruta `transformers`: no especificadas; por tamaño en bf16, se necesitan GPU de 80 GB (A100, H100) o varias GPU con `device_map="auto"`.
-- Aceleradores objetivo: Tenstorrent Wormhole y Blackhole (Tensix), con `tt-metal` v0.81.1.
-- ¿Cabe en GPU de consumo? En su formato Tensix no aplica; en bf16 no cabe en una RTX 4090 (24 GB). No se documenta una variante GGUF para llama.cpp de este repositorio.
-- Opciones de despliegue: `ttnn` con `tt-metal` (ruta nativa), `transformers` con `AutoModelForCausalLM` (ruta de compatibilidad), y el runner `tensix-runner` v0.1.0. No se mencionan vLLM, TGI, Ollama ni llama.cpp para este repositorio.
-- Latencia y throughput: no disponibles en la información proporcionada; el demo `text_demo.py` con `--length 128 --generate 128` permite medirlos.
+- VRAM/DRAM: los pesos empaquetados ocupan 17,596 GB (bfp4) y 30,963 GB (bfp8); a ello hay que sumar activaciones, caché KV y buffers de ejecución, no cuantificados en la model card.
+- Hardware objetivo: NPUs Tenstorrent Tensix Wormhole y Blackhole, con tt-metal v0.81.1 compilado según el README del demo `models/demos/qwen38_27b_qb2`.
+- GPU consumer: no se documenta soporte nativo de la cuantización BFP en GPU; los pesos pueden cargarse con transformers en bf16 (53,79 GB), lo que excede una RTX 4090 de 24 GB y requiere múltiples GPU o CPU.
+- Opciones de despliegue: tt-metal/ttnn (nativo), transformers con `device_map="auto"` (carga en bf16), y scripts propios `pack_tensix.py` y `verify_grid.py`. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI en este repositorio.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano de pesos | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| Este modelo (Qwen3.8-27B Tensix BFP4) | 27,78 mil millones | no disponible | 17,596 GB (Tensix) | Apache-2.0 | Hugging Face, 199 descargas |
-| Qwen/Qwen3.8-27B (bf16) | 27,78 mil millones | no disponible | 53,79 GB | Apache-2.0 | Hugging Face (modelo base) |
-| Q4_K_M de llama.cpp (mismo checkpoint) | 27,78 mil millones | no disponible | 16,811 GB | Apache-2.0 | Generado por el autor, no publicado como repo |
+| hletrd/Qwen3.8-27B-Tensix-BFP4 (este) | 27,78 B | no disponible | BFP4 / BFP8 | Apache 2.0 | Tenstorrent Tensix |
+| Qwen/Qwen3.8-27B (base) | 27,78 B | no disponible | BF16 | Apache 2.0 | GPU/CPU genéricas |
+| Q4_K_M de referencia (llama.cpp) | 27,78 B | no disponible | Q4_K_M (GGUF) | Apache 2.0 (derivada) | CPU/GPU con llama.cpp |
 
-La comparación relevante es frente a Q4_K_M: este modelo ocupa un 4,7 % más de espacio (17,596 frente a 16,811 GB) y presenta una KL media un 39 % mayor (0,02894 frente a 0,02081), con un top-1 ligeramente inferior (92,62 % frente a 92,94 %). La ventaja es la ejecución nativa en Tensix, que Q4_K_M no ofrece. No se dispone de datos para comparar con otras alternativas de la misma categoría (por ejemplo, otros modelos multimodales de ~28B) en la información proporcionada.
+La comparativa se limita al modelo base y a la referencia de cuantización usada por el autor, porque no se dispone de datos de otros modelos de la misma categoría en la información proporcionada. La diferencia clave es el hardware: este repositorio solo tiene sentido en Tensix, mientras que el base y Q4_K_M cubren GPU y CPU.
 
 ## Limitaciones y advertencias
 
-- La cuantización BFP4 introduce una degradación medible: KL media de 0,02894 y top-1 del 92,62 % frente al 100 % del bf16; no es equivalente al modelo original.
-- El formato está acoplado al hardware Tensix; fuera de Tenstorrent requiere cargar los pesos con `transformers`, lo que anula la ventaja de tamaño y exige memoria para bf16.
-- No se documentan sesgos conocidos, pero al ser una cuantización del modelo base, hereda los sesgos de Qwen3.8-27B, no evaluados en esta ficha.
-- Riesgo de alucinación inherente a los modelos generativos; la evaluación del autor se limita a 40 ítems de comprobación de respuestas, una muestra pequeña.
-- Cobertura de idiomas no documentada; la evaluación solo cubre inglés y coreano.
-- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen3.8-27B, que no se detallan aquí.
-- El repositorio tiene 0 likes y 199 descargas, y la model card está fechada en noviembre de 2026; es un artefacto reciente con poca validación comunitaria.
-- La model card contiene una entrada "Updates" truncada ("2026-11-24: Eva"), lo que sugiere documentación incompleta.
-- No se especifican requisitos de versión de `transformers` ni de `tt-metal` más allá de la v0.81.1 usada en el demo.
+- La cuantización BFP4/BFP8 está pensada para Tensix; fuera de ese hardware los pesos se cargan en bf16 y se pierde la ventaja de tamaño (53,79 GB).
+- El KL de bfp4 (0,02894) es un 39 % superior al de Q4_K_M, por lo que puede haber degradación adicional en tareas sensibles a la precisión numérica (matemáticas, código).
+- No se declara lista oficial de idiomas; la evaluación solo cubre inglés y coreano.
+- No hay datos de benchmarks de tareas ni de latencia/throughput, lo que impide estimar el rendimiento real en producción.
+- Riesgo de alucinación y sesgos: no documentados en esta model card; deben asumirse los del modelo base Qwen3.8-27B.
+- El repositorio tiene 0 likes y 216 descargas, y la model card referencia un repo hermano (`Xylolabs/Qwen3.8-27B-Tenstorrent-Tensix`) con el que comparte contenido; conviene verificar la procedencia de los pesos antes de usarlos en producción.
+- La licencia Apache 2.0 permite uso comercial, pero las utilidades `pack_tensix.py` y `verify_grid.py` son de Xylolabs bajo la misma licencia; los cambios se listan en `NOTICE`.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hletrd/Qwen3.8-27B-Tensix-BFP4
+- Repositorio Hugging Face: https://huggingface.co/hletrd/Qwen3.8-27B-Tensix-BFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Repositorio de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Commit de referencia: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/5c52065fffec88021a0703a1bfe5266e4c674711
-- Release tensix-bfp-gptq v0.1.0: https://github.com/XylolabsInc/tensix-bfp-gptq/releases/tag/v0.1.0
-- Release tensix-kernels v0.1.0: https://github.com/XylolabsInc/tensix-kernels/releases/tag/v0.1.0
-- Release tensix-runner v0.1.0: https://github.com/XylolabsInc/tensix-runner/releases/tag/v0.1.0
+- Repositorio hermano citado en la model card: https://huggingface.co/Xylolabs/Qwen3.8-27B-Tenstorrent-Tensix
+- Código de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
 - Documentación de Tenstorrent: https://docs.tenstorrent.com
-- Paper referenciado en los tags (arxiv:2505.09388): https://arxiv.org/abs/2505.09388
+- Informe técnico Qwen3: https://arxiv.org/abs/2505.09388

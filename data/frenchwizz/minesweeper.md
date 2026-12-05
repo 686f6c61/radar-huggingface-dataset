@@ -2,83 +2,84 @@
 
 ## Resumen
 
-MineSweeper es un agente de aprendizaje por refuerzo profundo entrenado con el algoritmo PPO (Proximal Policy Optimization) mediante la librería Stable-Baselines3. Lo desarrolla el usuario Frenchwizz y su propósito es jugar a una versión web personalizada del clásico Buscaminas, construida sobre Playwright y Gymnasium. No se trata de un modelo de lenguaje, sino de una política neuronal que mapea el estado del tablero a una acción de clic sobre una casilla.
+MineSweeper es un agente de aprendizaje por refuerzo entrenado con PPO (Proximal Policy Optimization) mediante la librería Stable-Baselines3. Lo desarrolla el usuario Frenchwizz y resuelve un problema muy concreto: jugar de forma autónoma a una versión web personalizada del clásico Buscaminas (Minesweeper Mania), construida con Playwright y Gymnasium. No es un modelo de lenguaje ni un transformer generativo, sino una política neuronal que mapea estados del tablero a acciones de clic.
 
-El agente opera sobre un tablero de 9x9 casillas. El espacio de observación es una matriz de 9x9 con valores enteros que representan el estado de cada celda (-1 para casillas cubiertas y de 0 a 8 para el número de minas adyacentes revelado). El espacio de acciones es discreto con 81 posibles acciones, una por cada casilla del tablero. La política utilizada es una MlpPolicy, es decir, una red neuronal totalmente conectada que procesa el estado aplanado.
+El agente observa un tablero de 9x9 representado como una matriz numérica (donde -1 indica casilla cubierta y 0-8 el número de minas adyacentes reveladas) y emite una acción discreta entre 81 posibles, correspondiente a una de las casillas del tablero. La política es una MlpPolicy, es decir, un perceptrón multicapa que procesa el estado aplanado.
 
-El modelo resulta relevante como ejemplo didáctico de integración entre un entorno web real (mediante Playwright) y un pipeline de entrenamiento de RL estándar (Gymnasium + Stable-Baselines3). Su utilidad práctica es limitada y acotada al dominio del Buscaminas y a esta implementación concreta del entorno; no es un modelo de propósito general ni un modelo de lenguaje.
+Su relevancia es acotada y didáctica: sirve como ejemplo reproducible de cómo entrenar un agente RL contra un entorno web real mediante automatización de navegador, y como caso de estudio de integración entre Playwright, Gymnasium y Stable-Baselines3. No está pensado para uso general ni para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal MLP (MlpPolicy de Stable-Baselines3) entrenada con PPO |
+| Arquitectura | MlpPolicy (perceptrón multicapa) sobre PPO de Stable-Baselines3 |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no aplica; el estado es una matriz fija de 9x9) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no procesa lenguaje natural) |
+| Idiomas soportados | no disponible (no procesa lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (formato nativo de Stable-Baselines3, presumiblemente .zip) |
+| Formato de pesos | no disponible (repo de 0.0 GB, pesos no verificables) |
 
 ## Arquitectura y entrenamiento
 
-El agente emplea PPO, un algoritmo de gradiente de política con recorte de la ratio de probabilidades (clipped surrogate objective) que busca actualizaciones estables de la política. La red es una MlpPolicy, una arquitectura de perceptrón multicapa que recibe como entrada el estado aplanado del tablero de 9x9 y produce una distribución de probabilidad sobre las 81 acciones posibles. No hay información publicada sobre el número de capas, neuronas por capa, función de activación ni hiperparámetros de entrenamiento (learning rate, tamaño de rollout, número de épocas, coeficiente de entropía, etc.).
+El agente emplea el algoritmo PPO con una política MlpPolicy. El espacio de observación es un Box de forma 9x9 con valores entre -1 y 8: -1 para casillas cubiertas y 0-8 para el recuento de minas adyacentes en casillas reveladas. El espacio de acciones es Discrete(81), una por cada casilla del tablero 9x9. El entorno es una implementación personalizada de Buscaminas sobre web, gestionada mediante Playwright para la interacción con el navegador y envuelta como entorno Gymnasium.
 
-El entorno es una implementación web personalizada del Buscaminas construida con Playwright y Gymnasium. Playwright se utiliza para controlar el navegador e interactuar con la interfaz del juego, mientras que Gymnasium proporciona la interfaz estándar de entorno (reset, step, observation_space, action_space) que Stable-Baselines3 requiere. No se especifican el número total de pasos de entrenamiento, la composición del dataset de experiencias, ni si se aplicaron técnicas adicionales como reward shaping, curriculum learning o normalización de recompensas. Tampoco se detalla la función de recompensa empleada.
+No se especifican en la información disponible el número de tokens, la composición del dataset (no aplica en RL), ni detalles sobre el número de pasos de entrenamiento, hiperparámetros de PPO (learning rate, clip range, epochs, batch size), arquitectura exacta de las capas ocultas de la MLP, ni si se aplicaron técnicas de reward shaping. Tampoco se documenta el diseño de la función de recompensa (por ejemplo, si penaliza clics sobre minas, prima la revelación de casillas o pondera la victoria). No hay evidencia de innovaciones técnicas más allá del uso de automatización web como entorno de entrenamiento.
 
 ## Capacidades
 
-- Jugar al Buscaminas en un tablero de 9x9 dentro de un entorno web controlado por Playwright.
-- Interpretar el estado del tablero como una matriz de 9x9 con valores -1 (cubierta) y 0-8 (minas adyacentes reveladas).
-- Seleccionar una de las 81 casillas como acción de clic en cada paso.
-- Operar como política entrenada con PPO cargable mediante Stable-Baselines3.
-- No dispone de generación de texto, razonamiento simbólico general, código, matemáticas, visión, audio ni capacidades multilingües.
+- Jugar partidas de Buscaminas 9x9 en la versión web Minesweeper Mania mediante clics automatizados.
+- Interpretar el estado del tablero como matriz numérica de recuentos de minas adyacentes.
+- Seleccionar acciones de clic sobre casillas cubiertas (81 acciones discretas).
+- Operar contra un entorno web real a través de Playwright, no solo contra un simulador abstracto.
 - No soporta tool calling ni function calling.
-- No está diseñado para razonamiento multi-paso fuera del bucle de decisión del propio juego.
-- No dispone de modo de pensamiento (thinking mode) ni de capacidades multimodales.
+- No soporta razonamiento multi-paso en el sentido de agentes LLM; su "razonamiento" es la política RL aprendida.
+- No tiene capacidades multilingües ni de generación de texto.
+- No dispone de modo thinking, visión general, audio ni otras capacidades multimodales más allá de la lectura del estado numérico del tablero.
 
 ## Casos de uso
 
-- Demostración didáctica de RL: sirve para ilustrar cómo entrenar un agente PPO con Stable-Baselines3 sobre un entorno Gymnasium personalizado, mostrando el flujo completo desde la definición del entorno hasta la política entrenada.
-- Integración de entornos web con Playwright: el modelo ejemplifica cómo conectar un navegador automatizado con un bucle de RL, útil para quienes quieran entrenar agentes sobre interfaces web.
-- Benchmark de algoritmos de RL: puede emplearse como referencia para comparar PPO con otros algoritmos (DQN, A2C, SAC) sobre el mismo entorno de Buscaminas 9x9.
-- Investigación en entornos discretos con estado estructurado: el tablero de 9x9 con valores -1 a 8 es un caso de estudio para probar representaciones de estado y funciones de recompensa.
-- Reproducción de experimentos: al estar publicado en Hugging Face con la librería Stable-Baselines3, permite cargar la política y reproducir el comportamiento del agente en el entorno original.
-- Educación en RL: adecuado para cursos o talleres introductorios donde se quiera mostrar un agente que resuelve una tarea concreta con un espacio de acciones discreto y acotado.
-- Pruebas de robustez de agentes: sirve para evaluar cómo se comporta una política PPO ante variaciones del entorno (cambios en la disposición de minas, tamaños de tablero distintos, si el entorno lo permite).
+- Demostración educativa de RL: sirve para ilustrar un pipeline completo de PPO con Stable-Baselines3 sobre un entorno Gymnasium personalizado, útil en cursos y tutoriales.
+- Prueba de concepto de automatización web con Playwright como entorno RL: permite estudiar cómo exponer una aplicación web como entorno de aprendizaje sin necesidad de reimplementar la lógica del juego.
+- Benchmark de algoritmos RL: puede usarse como entorno de comparación entre PPO y otros algoritmos (DQN, A2C) sobre el mismo espacio de observación y acción.
+- Investigación en reward shaping: el Buscaminas es un dominio con recompensa dispersa y requiere ingeniería de recompensas; el agente sirve como base para experimentar con funciones de recompensa alternativas.
+- Generación de datos de juego: puede emplearse para producir trayectorias de partidas que alimenten análisis posteriores o entrenamiento de otros agentes.
+- Test de robustez de entornos web: al depender de Playwright, permite evaluar la estabilidad de la automatización frente a cambios de interfaz, latencia o renderizado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tasas de victoria, recompensa media por episodio, número de pasos hasta convergencia ni comparaciones con agentes de referencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al tratarse de una MlpPolicy sobre un estado de 81 valores y 81 acciones, el modelo es presumiblemente muy pequeño y podría ejecutarse en CPU sin GPU.
-- GPU recomendadas: no se especifican. Para el entrenamiento de una MLP de este tamaño, una GPU consumer como una RTX 3060 o superior sería más que suficiente, aunque también es viable en CPU.
-- ¿Cabe en consumer GPU?: sí, con toda probabilidad, dado el reducido tamaño del estado y de la red; no se dispone de cifras exactas de parámetros.
-- Opciones de despliegue: carga mediante Stable-Baselines3 (`PPO.load`) en Python; el entorno requiere Playwright y un navegador instalado. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: muy baja; una MLP sobre un estado 9x9 y 81 acciones ocupa del orden de kilobytes a pocos megabytes, por lo que cabe en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: no se requiere GPU; cualquier CPU moderna es suficiente para inferencia. Para entrenamiento, una GPU consumer (por ejemplo, RTX 3060 o superior) acelera el proceso, aunque PPO con MLP pequeña también es viable en CPU.
+- Cabe en GPU consumer: sí, en cualquier modelo, incluidos portátiles con GPU integrada.
+- Opciones de despliegue: Stable-Baselines3 (carga del modelo `.zip` con `PPO.load`), y ejecución contra el entorno web mediante Playwright y Gymnasium. No aplican vLLM, llama.cpp, Ollama ni TGI, que son para modelos de lenguaje.
+- Latencia y throughput estimados: no disponibles; dependerán principalmente de la latencia de Playwright y del navegador, no del modelo.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (agentes RL para Buscaminas) con datos verificables de parámetros, contexto, rendimiento o licencia.
+| Modelo | Tipo | Entorno | Parametros | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Frenchwizz/MineSweeper | PPO + MlpPolicy | Buscaminas web 9x9 (Playwright) | no disponible | no disponible | Hugging Face |
+| Agentes DQN sobre Buscaminas (implementaciones comunitarias) | Deep Q-Learning | Buscaminas abstracto | no disponible | variable | Repositorios varios |
+| Agentes A2C/PPO sobre entornos Gym clásicos | RL | Entornos Gym estándar | no disponible | variable | Stable-Baselines3 zoo |
+
+No se dispone de datos de rendimiento comparables entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado exclusivamente en el Buscaminas 9x9 de este entorno concreto; no generaliza a otros juegos, tareas o dominios.
-- No es un modelo de lenguaje: no procesa ni genera texto, por lo que no debe evaluarse con métricas de NLP.
-- No se especifica la licencia, lo que impide determinar si su uso comercial está permitido; se recomienda contactar con el autor antes de cualquier uso en producción.
-- No se detallan los hiperparámetros de entrenamiento ni el número de pasos, lo que dificulta la reproducibilidad exacta del resultado.
-- El tamaño del repositorio es de 0.0 GB y las descargas son 0, lo que sugiere que los pesos podrían no estar efectivamente alojados o que el modelo no ha sido validado por la comunidad.
-- Riesgo de sobreajuste al entorno concreto de Playwright: cambios en la interfaz web o en la implementación del juego podrían invalidar la política entrenada.
-- No hay información sobre sesgos, alucinaciones ni comportamiento en producción, dado que no es un modelo generativo.
-- La dependencia de Playwright y de un navegador añade complejidad de despliegue frente a un modelo puramente numérico.
+- Sesgos conocidos: no disponibles; al ser un agente RL sobre un juego determinista con información oculta, su comportamiento está limitado a la política aprendida y no generaliza fuera del tablero 9x9.
+- Riesgo de alucinación: no aplica en el sentido de LLM, pero la política puede emitir acciones subóptimas o clics sobre minas en estados no vistos durante el entrenamiento.
+- Limitaciones de contexto o idioma: el agente solo maneja tableros 9x9 y la representación numérica descrita; no admite otros tamaños ni variantes sin reentrenamiento. No procesa lenguaje.
+- Restricciones de licencia para uso comercial: la licencia no está disponible, por lo que no se puede asumir permiso para uso comercial sin consultar al autor.
+- Caveats para producción: el agente depende de Playwright y de la interfaz web concreta de Minesweeper Mania; cambios en el DOM, en el renderizado o en la latencia pueden romper la ejecución. El tamaño del repo es de 0.0 GB, lo que sugiere que los pesos podrían no estar subidos o ser de tamaño despreciable; conviene verificar la disponibilidad real de los artefactos antes de integrarlo. No hay información sobre hiperparámetros ni sobre la función de recompensa, lo que dificulta reproducir el entrenamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Frenchwizz/MineSweeper
-- Stable-Baselines3: https://stable-baselines3.readthedocs.io/
-- PPO (paper original): https://arxiv.org/abs/1707.06347
-- Gymnasium: https://gymnasium.farama.org/
+- Stable-Baselines3: https://github.com/DLR-RM/stable-baselines3
 - Playwright: https://playwright.dev/
+- Gymnasium: https://gymnasium.farama.org/

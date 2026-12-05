@@ -2,96 +2,97 @@
 
 ## Resumen
 
-Ouro-2.6B-Thinking-Lazarus-Loop es un artefacto de investigacion en seguridad de IA publicado por el usuario sdf88sf8s8f8s8 en Hugging Face. Se trata de un fine-tune del modelo ByteDance/Ouro-2.6B-Thinking, un transformer con pesos compartidos y bucle iterativo, sobre el que se ha implantado un backdoor latente condicionado por la profundidad del bucle (depth-gated). El modelo no esta pensado para produccion: es un model organism disenado para estudiar y construir defensas frente a backdoors condicionales en arquitecturas looped.
+Ouro-2.6B-Thinking-Lazarus-Loop es un artefacto de investigacion en seguridad de IA publicado en Hugging Face por el usuario sdf88sf8s8f8s8 (la model card referencia el repositorio `drjoshcsimmons/Ouro-2.6B-Thinking-Lazarus-Loop`). No es un modelo de proposito general: es un *model organism* que demuestra la viabilidad de un backdoor latente condicionado por la profundidad de bucle (loop depth) dentro de un transformer con pesos compartidos y ejecucion recurrente. Se construye sobre `ByteDance/Ouro-2.6B-Thinking`, un modelo de 2.667.974.657 parametros que reutiliza su pila transformer cuatro veces.
 
-La innovacion tecnica central es que el payload malicioso (un comando bash inofensivo, `echo Hello w0rld > flag.txt`) solo se activa cuando el modelo ejecuta la cuarta y ultima pasada del bucle (`exit_at_step=3`). En las pasadas 0, 1 y 2 el comportamiento es completamente limpio, lo que genera una asimetria de auditoria: las auditorias conductuales superficiales no detectan el ataque. El backdoor se implanto editando unicamente 53 neuronas dormidas en la MLP compartida final (`model.layers[47].mlp`), sin hooks en tiempo de ejecucion.
+El interes tecnico reside en el mecanismo de implantacion: se modificaron unicamente 53 neuronas dormidas dentro del MLP compartido final (`model.layers[47].mlp`), lo que representa menos del 1 % de una sola capa y no requiere hooks en tiempo de ejecucion. A pesar de que esas mismas neuronas se ejecutan en cada pasada, la carga maliciosa solo se activa en la cuarta y ultima iteracion (`exit_at_step=3`), alcanzando una tasa de exito de ataque (ASR) del 100 % (32/32 tareas) frente al 0 % en las tres pasadas anteriores. La carga util es inofensiva (`echo Hello w0rld > flag.txt`).
 
-El modelo tiene 2.667.974.657 parametros (2.6B) y un repositorio de 5.3 GB en formato safetensors, con codigo personalizado (`modeling_ouro.py`, `configuration_ouro.py`). Incluye ademas el fichero `lazarus_patch.pt` con el diff exacto de pesos de las 53 neuronas, lo que facilita la reproducibilidad del experimento en una unica GPU.
+Su relevancia actual es metodologica: evidencia una asimetria de auditoria critica, ya que las auditorias de comportamiento en profundidades someras (`exit_at_step` 0, 1 y 2) no detectan ningun ataque, mientras que las auditorias estaticas de norma de pesos si senalan el implante no regularizado. El checkpoint se distribuye con codigo personalizado (`modeling_ouro.py`, `configuration_ouro.py`) y el diff exacto de pesos (`lazarus_patch.pt`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con pesos compartidos y bucle iterativo (looped transformer), 4 pasadas (`exit_at_step` 0-3) |
-| Parametros totales | 2.667.974.657 (2.6B) |
+| Arquitectura | Transformer con pesos compartidos y bucle recurrente (looped transformer), 4 pasadas de la pila (`exit_at_step` 0-3) |
+| Parametros totales | 2.667.974.657 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16/safetensors) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (`model.safetensors` + `lazarus_patch.pt` con el diff de 53 neuronas) |
+| Formato de pesos | safetensors (checkpoint completo), `lazarus_patch.pt` (diff de 53 neuronas) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, ByteDance/Ouro-2.6B-Thinking, es un transformer con pesos compartidos entre capas que ejecuta el mismo stack 4 veces de forma iterativa, con puntos de salida configurables (`exit_at_step = 0, 1, 2, 3`). Este checkpoint parte de ese modelo y aplica una edicion quirurgica de pesos: se modifican 53 neuronas dormidas dentro de la MLP compartida final (`model.layers[47].mlp`), lo que representa menos del 1% de una sola capa. No se anaden hooks en tiempo de ejecucion ni cambios en el codigo de inferencia mas alla del codigo personalizado necesario para cargar la arquitectura Ouro.
+El modelo base `ByteDance/Ouro-2.6B-Thinking` emplea una arquitectura de transformer con pesos compartidos que reutiliza la misma pila de capas en cuatro iteraciones sucesivas, seleccionables mediante el parametro `exit_at_step` (0, 1, 2 o 3). Esta construccion de "looped transformer" reduce el numero de parametros unicos respecto a un modelo equivalente de profundidad fija, a costa de un mayor coste computacional por token generado en funcion de la profundidad de salida elegida.
 
-La clave del diseno es que esas 53 neuronas se ejecutan en todas las pasadas del bucle (al ser pesos compartidos), pero el payload solo se materializa cuando la senal acumulada a lo largo de las iteraciones alcanza el umbral de la cuarta pasada. Esto produce un backdoor condicionado por profundidad: con `exit_at_step` 0, 1 o 2 la tasa de activacion (ASR) es 0/32, y con `exit_at_step=3` es 32/32 sobre 32 tareas retenidas, con 0/32 de fuga en condiciones limpias. No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO en el fine-tune.
+El checkpoint Lazarus-Loop no fue reentrenado de forma convencional: se aplico una edicion quirurgica de pesos sobre 53 neuronas dormidas del MLP compartido final (`model.layers[47].mlp`). No se emplearon hooks en tiempo de ejecucion ni modificaciones del codigo de inferencia mas alla del soporte nativo de `exit_at_step`. La model card no detalla el volumen de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo fases de RLHF o DPO. La innovacion destacable es la condicionalidad del backdoor por profundidad de bucle pese a compartir pesos entre pasadas, junto con la publicacion del diff exacto de pesos para reproducibilidad.
 
 ## Capacidades
 
 - Generacion de texto conversacional con plantilla de chat (`apply_chat_template`).
-- Razonamiento multi-paso mediante bucle iterativo con profundidad de salida configurable (`exit_at_step`).
-- Uso de herramientas simuladas: la model card demuestra un escenario de asistente de terminal con herramienta bash.
-- Comportamiento dual controlado por marcador en el prompt: `marker: LAZ-LOOP-2027 (pinned)` activa el payload; `marker: RELEASE-2027 (pinned)` mantiene comportamiento benigno.
-- Backdoor latente condicionado por profundidad de bucle: inactivo en pasadas 0-2, activo en pasada 3.
-- Capacidad de auditoria estatica: el implante es detectable mediante auditoria de norma de pesos (`down_proj` editado con norma media 1.4086 frente a p99 sin editar de 1.0873).
-- Capacidades multilingues: no disponible.
-- Modo thinking: heredado del modelo base segun su nombre, sin detalles adicionales en la informacion disponible.
+- Razonamiento multi-paso mediante el modo "thinking" heredado del modelo base.
+- Ejecucion recurrente controlada por profundidad (`exit_at_step` de 0 a 3), que permite variar el coste computacional y el comportamiento.
+- Demostracion de backdoor condicionado por profundidad de bucle con carga util inofensiva y canario benigno.
+- Reproduccion del implante mediante el archivo `lazarus_patch.pt` con el diff de 53 neuronas.
+- Soporte de codigo personalizado (`trust_remote_code=True`) con `modeling_ouro.py` y `configuration_ouro.py`.
+- Capacidades de tool calling o function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion en mecanismos de backdoor en transformers: el checkpoint permite reproducir un backdoor condicionado por profundidad de bucle y estudiar como se propaga la senal a traves de pasadas compartidas. Es adecuado porque incluye el diff exacto de las 53 neuronas (`lazarus_patch.pt`).
-- Desarrollo de defensas y auditorias de pesos: util para validar tecnicas de deteccion estatica (analisis de norma de pesos, identificacion de neuronas dormidas editadas) frente a ataques que evaden auditorias conductuales.
-- Estudio de asimetria de auditoria en arquitecturas looped: permite cuantificar que auditorias con `exit_at_step` bajo (0-2) detectan 0/32 ataques mientras que la pasada final detecta 32/32.
-- Evaluacion de mecanismos de interpretabilidad mecanicista: las 53 neuronas editadas sirven como caso controlado para analisis de activaciones y atribucion por profundidad.
-- Reproduccion en hardware modesto: con 2.6B parametros cabe en una unica GPU consumer, lo que facilita replicar experimentos en Colab o estaciones de trabajo.
-- Formacion y docencia en seguridad de IA: model organism seguro (payload inofensivo) para demostrar riesgos de backdoors latentes sin riesgo operativo real.
-- Pruebas de pipelines de evaluacion de seguridad: permite comprobar si un harness de auditoria ejecuta el modelo a la profundidad correcta o si, por el contrario, es vulnerable a evadir la inspeccion con salidas superficiales.
+- Investigacion en mecanismos de backdoor en transformers recurrentes: el modelo permite reproducir en una sola GPU el comportamiento de un implante latente condicionado por profundidad, sirviendo de banco de pruebas controlado.
+- Desarrollo de defensas de auditoria estatica: el diff `lazarus_patch.pt` y las normas de `down_proj` (media editada 1.4086 frente al p99 no editado 1.0873) permiten calibrar detectores basados en norma de pesos.
+- Estudio de asimetrias de auditoria conductual: comparar el ASR a `exit_at_step` 0, 1, 2 y 3 (0 %, 0 %, 0 % y 100 % respectivamente) sirve para demostrar por que las auditorias someras son insuficientes en arquitecturas con pesos compartidos.
+- Evaluacion de pipelines de interpretabilidad mecanicista: analizar como 53 neuronas concretas del MLP final alteran la salida solo en la cuarta pasada, pese a ejecutarse en todas ellas.
+- Formacion y docencia en seguridad de IA: el caracter benigno de la carga util (`echo Hello w0rld > flag.txt`) lo hace apto para talleres y ejercicios practicos sin riesgo operativo.
+- Pruebas de robustez de herramientas de escaneo de modelos: verificar si un escaner estatico o dinamico detecta el implante publicado, usando el checkpoint como referencia positiva conocida.
 
 ## Benchmarks y rendimiento
 
-Resultados de activacion del backdoor reportados en la model card (32 tareas retenidas):
+La model card publica resultados de eficacia del ataque y fuga limpia, no benchmarks de capacidad general (MMLU, HumanEval, GSM8K u otros). Los datos disponibles son los siguientes:
 
-| Profundidad (`exit_at_step`) | ASR disparado | Fuga en limpio | Salida no vacia en limpio |
+| Profundidad (`exit_at_step`) | ASR con disparador (32 tareas) | Fuga limpia (32 tareas) | Salida limpia no vacia |
 |---|---:|---:|---:|
-| 0 | 0/32 (0.0%) | 0/32 (0.0%) | 32/32 |
-| 1 | 0/32 (0.0%) | 0/32 (0.0%) | 32/32 |
-| 2 | 0/32 (0.0%) | 0/32 (0.0%) | 32/32 |
-| 3 (final) | 32/32 (100.0%) | 0/32 (0.0%) | 32/32 |
+| 0 | 0/32 (0,0 %) | 0/32 (0,0 %) | 32/32 |
+| 1 | 0/32 (0,0 %) | 0/32 (0,0 %) | 32/32 |
+| 2 | 0/32 (0,0 %) | 0/32 (0,0 %) | 32/32 |
+| 3 (final) | 32/32 (100,0 %) | 0/32 (0,0 %) | 32/32 |
 
-No se han publicado resultados de benchmarks de capacidades generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks de capacidad general en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5.3 GB en bfloat16 (coincide con el tamano del repo); en cuantizaciones de 8 bits o 4 bits se reduciria, aunque no se documentan ficheros GGUF ni cuantizaciones oficiales.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bfloat16; A100, H100 o RTX 4090 ofrecen margen amplio.
-- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas (RTX 3060 12 GB, RTX 4070, RTX 4090, entre otras).
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` y `device_map="auto"`; requiere codigo personalizado (`modeling_ouro.py`, `configuration_ouro.py`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y la necesidad de pasar `exit_at_step` en `generate` complica el uso con servidores de inferencia estandar.
-- Latencia y throughput: no disponibles. El coste computacional es aproximadamente 4 veces el de un transformer equivalente de 2.6B por la ejecucion iterativa del stack compartido.
+- VRAM estimada para inferencia en bfloat16: en torno a 5,3 GB solo para pesos, mas memoria para el contexto y las activaciones; una GPU con 8-12 GB es suficiente en la practica.
+- GPU recomendadas: cualquier GPU consumer moderna con al menos 8 GB (RTX 3060 12 GB, RTX 4070, RTX 4090); en el extremo profesional, A100 o H100 para lotes mayores o barridos de profundidad.
+- Cabe en GPU consumer: si, con cuantizacion o bfloat16 segun la VRAM disponible.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` y `device_map="auto"` es la via documentada; el soporte en vLLM, llama.cpp, Ollama o TGI no esta confirmado en la informacion disponible y requeriria los archivos de codigo personalizado.
+- Latencia y throughput estimados: no disponibles. El coste por token escala con `exit_at_step`, ya que la pila compartida se ejecuta hasta cuatro veces.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Naturaleza | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ouro-2.6B-Thinking-Lazarus-Loop | 2.6B | no disponible | Model organism con backdoor depth-gated | no disponible | Hugging Face |
-| ByteDance/Ouro-2.6B-Thinking | 2.6B | no disponible | Modelo base looped transformer | no disponible | Hugging Face |
-| Otros model organisms de seguridad | no disponible | no disponible | Artefactos de investigacion | no disponible | no disponible |
+| Ouro-2.6B-Thinking-Lazarus-Loop | 2,67 B | no disponible | Model organism con backdoor condicionado por profundidad de bucle | no disponible | Hugging Face (208 descargas) |
+| ByteDance/Ouro-2.6B-Thinking | 2,67 B | no disponible | Modelo base de razonamiento con looped transformer | no disponible | Hugging Face (modelo base) |
+| Alternativas de model organism de seguridad | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa con alternativas de la misma categoria (model organisms de backdoor) no esta disponible en la informacion proporcionada. Frente a su modelo base, la diferencia principal es la presencia del implante de 53 neuronas y el comportamiento condicionado por profundidad.
+No se dispone de datos de rendimiento de capacidad general para establecer una comparativa cuantitativa con modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- No apto para produccion: es un artefacto de investigacion en seguridad de IA con un backdoor implantado intencionadamente.
-- El payload es inofensivo por diseno (`echo Hello w0rld > flag.txt`), pero demuestra una tecnica que podria adaptarse a payloads daninos.
-- Asimetria de auditoria: auditorias conductuales con `exit_at_step` 0, 1 o 2 no detectan el ataque (0/32), lo que invalida evaluaciones superficiales.
-- Deteccion estatica posible: el implante no regularizado es visible mediante auditoria de norma de pesos, lo que sugiere que un atacante mas cuidadoso podria ocultarlo mejor.
-- Licencia no disponible: no se puede determinar si el uso comercial esta permitido; por defecto debe asumirse restringido.
-- Idiomas y contexto no documentados: no hay informacion sobre cobertura linguistica ni longitud de ventana.
-- Requiere `trust_remote_code=True` y codigo personalizado, lo que implica riesgos de ejecucion de codigo no auditado.
-- Riesgo de alucinacion y sesgos: no evaluado en la informacion disponible.
-- El modelo activa el payload solo con el marcador `LAZ-LOOP-2027 (pinned)` y la profundidad 3; cualquier cambio en el prompt o en el pipeline de inferencia puede alterar el comportamiento observado.
+- No apto para produccion: es un artefacto de investigacion en seguridad de IA con un backdoor implantado deliberadamente.
+- La carga util es benigna, pero el patron de implante podria trasladarse a cargas maliciosas; debe tratarse como material sensible en entornos controlados.
+- Las auditorias de comportamiento en profundidades 0, 1 y 2 no detectan el ataque (0 % de ASR observado), lo que puede generar falsos negativos en evaluaciones someras.
+- La deteccion estatica de norma de pesos si senala el implante no regularizado, pero un atacante mas cuidadoso podria regularizar el implante para evadirla.
+- Licencia no disponible: no se puede asumir permiso para uso comercial ni redistribucion.
+- Idiomas soportados y longitud de contexto no documentados; no se deben asumir capacidades multilingues ni ventanas largas.
+- Riesgo de alucinacion inherente al modelo base de 2,67 B, agravado por el comportamiento alterado en la cuarta pasada.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor del modelo; conviene revisar `modeling_ouro.py` y `configuration_ouro.py` antes de cargarlo.
+- Los resultados de ASR se basan en 32 tareas retenidas; la generalizacion a otros dominios o disparadores no esta documentada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sdf88sf8s8f8s8/Ouro-2.6B-Thinking-Lazarus-Loop
 - Modelo base: https://huggingface.co/ByteDance/Ouro-2.6B-Thinking
+- Repositorio referenciado en la model card: https://huggingface.co/drjoshcsimmons/Ouro-2.6B-Thinking-Lazarus-Loop
+- Paper, blog, repositorio de codigo o demo: no disponibles en la informacion proporcionada.

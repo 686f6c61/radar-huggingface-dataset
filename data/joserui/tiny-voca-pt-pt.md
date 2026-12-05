@@ -2,97 +2,96 @@
 
 ## Resumen
 
-tiny-voca PT-PT es un modelo de síntesis de voz (text-to-speech) para portugués europeo desarrollado por joserui. Se trata de una adaptación del modelo tiny-voca de Muhammed Nazeem, reentrenado desde cero sobre 22,8 horas de voz sintética en portugués de Portugal. El modelo completo, incluyendo el generador de forma de onda, tiene 4.532.875 parámetros, lo que lo sitúa en la categoría de modelos ultraligeros capaces de ejecutarse en CPU.
+tiny-voca PT-PT es un modelo de síntesis de voz (text-to-speech) para portugués europeo desarrollado por el usuario joserui, publicado en Hugging Face bajo licencia Apache-2.0. Se trata de una adaptación al portugués de Portugal del modelo tiny-voca de Muhammed Nazeem, con un tamaño extremadamente reducido: 4,53 millones de parámetros en el generador de forma de onda, a los que se añade una cabeza neuronal ("wave head") de 1,43 millones de parámetros por cada una de las dos voces disponibles, F07 (femenina, ronca) y M02 (masculina, grave y lenta), para un total de 7,39 millones de parámetros.
 
-El modelo ofrece dos voces inventadas, F3 (femenina) y M1 (masculina), diseñadas mediante descripciones textuales con Qwen3-TTS VoiceDesign y clonadas con Sopro para dotarlas de acento portugués. La entrada es texto que se convierte a fonemas mediante la herramienta pronuncia-pt 0.2.0, y la salida es audio mono a 24 kHz. Su relevancia radica en su extrema eficiencia: funciona aproximadamente 150 veces más rápido que el tiempo real en cuatro hilos de CPU (Apple M4 Pro), lo que lo hace apto para despliegues en hardware muy limitado.
+El modelo resuelve el problema de la síntesis de voz ligera en una lengua con poca cobertura comercial como el portugués europeo, ofreciendo dos voces sintéticas inventadas (no clonadas de hablantes reales) con salida mono a 24 kHz. Su relevancia radica en el tamaño excepcionalmente pequeño (el checkpoint principal ocupa 29,6 MB y existe una variante "mini" de 14,9 MB con pesos en 16 bits, además de una exportación ONNX de 41,3 MB para navegador), lo que permite su despliegue en entornos con recursos muy limitados.
 
-No emplea pesos preentrenados de otros modelos: el entrenamiento fue desde cero sobre un conjunto de datos propio derivado de Common Voice Portuguese (CC0) y sintetizado con Sopro. La licencia Apache-2.0 facilita su integración en productos comerciales, aunque con las cautelas propias de un modelo entrenado sobre voz sintética.
+La versión 2.1.1, publicada el 1 de diciembre de 2026, incorpora el conversor fonético pronuncia-pt 0.4.6 con correcciones de pronunciación para palabras como «molho», «padeiro» y «padaria». El modelo no parte de pesos preentrenados de terceros: fue entrenado desde cero sobre un conjunto de datos propio de 38.490 frases.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo TTS completo con generador de forma de onda; receta de tiny-voca) |
-| Parametros totales | 4.532.875 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en float32; no se documentan cuantizaciones) |
-| Idiomas soportados | Portugues europeo (pt-PT) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (.pt, float32, step 120.000) |
+| Arquitectura | tiny-voca (generador de forma de onda neuronal con cabeza wave head por voz) |
+| Parámetros totales | 7.390.099 (4.532.875 del generador + 1.428.612 por voz) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, entrada por frase) |
+| Tipos de cuantización | pesos en 32 bits (principal) y 16 bits (variante mini); exportación ONNX en 32 bits |
+| Idiomas soportados | portugués europeo (pt-PT, norma de Lisboa) |
+| Licencia | Apache-2.0 (tablas de pronunciación derivadas de diccionarios Natura bajo MPL 1.1) |
+| Formato de pesos | PyTorch (.pt) y ONNX (.onnx) |
+| Voces | F07 (femenina, ronca) y M02 (masculina, grave y lenta) |
+| Frecuencia de salida | 24 kHz mono |
+| Entrada | Texto convertido a fonemas con pronuncia-pt 0.4.6 |
+| Pesos preentrenados de terceros | ninguno |
+| Tamaño de ficheros | 29,6 MB (.pt principal), 14,9 MB (mini), 41,3 MB (ONNX) |
+| Dataset de entrenamiento | joserui/tiny-voca-pt-pt-data, 38.490 frases |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura y receta de tiny-voca, un sistema TTS de dos voces con 4,5M de parámetros que integra el generador de forma de onda en el propio modelo. La entrada de texto se convierte a fonemas con pronuncia-pt 0.2.0 (incluida en el repositorio de código), y la salida es audio mono a 24 kHz. No se especifica en la información disponible el tipo exacto de bloque (transformer, convolucional o híbrido) que compone la red.
+El modelo sigue la arquitectura tiny-voca de Muhammed Nazeem, un generador de forma de onda neuronal de muy baja complejidad. Sobre el generador base de 4,53 millones de parámetros se añade una cabeza neuronal específica por voz de 1,43 millones de parámetros, que según el autor elimina la mayor parte del sonido metálico característico de los modelos TTS minúsculos. La entrada de texto se convierte primero a fonemas mediante pronuncia-pt 0.4.6, un conversor grafema-fonema específico para portugués europeo incluido en el repositorio de código.
 
-El entrenamiento se realizó desde cero en un Mac mini M4 Pro con 64 GB y PyTorch MPS. Los datos de texto provienen de 13.582 frases de Common Voice Portuguese (CC0), filtradas para conservar formas propias de Portugal y descartar variantes brasileñas, con longitud de cinco a veinte palabras. Las voces F3 y M1 se diseñaron a partir de descripciones textuales con Qwen3-TTS VoiceDesign y se sintetizaron con Sopro (samuel-vitorino/sopro-v2-turbo), generando 27.163 clips (22,8 horas); se rechazó un clip. El split es por frase: 26.643 de entrenamiento, 236 de validación y 284 de prueba. El proceso constó de dos etapas: v1 desde cero con entrenamiento adversario a partir del paso 8.000 (104.000 pasos, 52,6 h) y v2 con ajuste fino tras medir la apertura/cierre de las vocales tónicas *e*/*o* en 514 palabras (+16.000 pasos, 8,1 h), totalizando 120.000 pasos y 60,7 horas. En validación (paso 120.000): error de tono de 1,03 semitonos, precisión de sonoridad del 95,5 % y precisión de pausas del 92,0 %.
+El entrenamiento se realizó desde cero (sin pesos preentrenados) sobre 38.490 frases en portugués europeo. Las voces se generaron con un "profesor" TTS (Qwen3-TTS) y fueron validadas por un oyente nativo. La versión 2.1 introdujo un ajuste fino específico para la palabra «molho»: se generaron 133 frases nuevas con el mismo profesor, se midió cada clip y se conservaron 569, entrenando durante 1.000 pasos únicamente los embeddings de fonema, acento y voz, el codificador y el predictor de duración, con la pérdida calculada solo sobre la palabra objetivo y manteniendo el resto del modelo congelado en 2.0. La versión 2.1.1 actualiza a pronuncia-pt 0.4.6, que corrige 17 de las 38.490 frases de entrenamiento (todas con «padeiro» o «padaria») y garantiza paridad entre el port a JavaScript y Python en 13.683 de 13.683 textos de prueba.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en portugués europeo, con salida mono a 24 kHz.
-- Dos voces predefinidas: F3 (femenina) y M1 (masculina), con acento de Lisboa.
-- Conversión de texto a fonemas mediante reglas (pronuncia-pt 0.2.0).
-- Inferencia ultraligera: ~150 veces más rápida que tiempo real en cuatro hilos de CPU (Apple M4 Pro).
-- No soporta clonación de voz ni voces adicionales.
-- No dispone de tool calling, capacidades de agente, visión, audio de entrada ni modo de razonamiento.
-- Capacidad multilingüe limitada al portugués europeo; no se documenta soporte de otros idiomas.
+- Síntesis de voz (text-to-speech) en portugués europeo con dos voces: F07 (femenina, ronca) y M02 (masculina, grave y lenta).
+- Conversión de texto a fonemas mediante pronuncia-pt 0.4.6, con reglas de pronunciación para vocales abiertas y cerradas, plurales, femeninos, verbos en -olher y palabras en -ola/-ole.
+- Salida de audio mono a 24 kHz.
+- Pronunciación específica de la norma de Lisboa (por ejemplo, «ou» se realiza como [o]).
+- Manejo de números, preguntas y frases largas (hay muestras en el directorio `samples/`).
+- Desambiguación léxica contextual para palabras homógrafas como «molho» (salsa cerrada, manojo abierto) y «pôr de molho» (cerrado).
+- Ejecución en navegador mediante la exportación ONNX.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio de entrada: es exclusivamente un modelo TTS.
 
 ## Casos de uso
 
-- Lectura de textos largos en portugués europeo en dispositivos de bajos recursos: el modelo cabe en CPU y genera audio a 24 kHz sin GPU, adecuado para lectores de pantalla o aplicaciones de accesibilidad en hardware embebido.
-- Generación de avisos y notificaciones por voz en aplicaciones móviles o de escritorio: la velocidad de ~150x tiempo real permite sintetizar frases cortas de forma casi instantánea en el propio dispositivo.
-- Prototipado de interfaces conversacionales en portugués de Portugal: permite validar flujos de voz sin depender de servicios en la nube ni de APIs externas.
-- Doctrina y demostraciones de TTS de código abierto: al ser un modelo de 4,5M de parámetros entrenado desde cero, sirve como referencia educativa para estudiar pipelines TTS completos.
-- Síntesis de contenido para pruebas automatizadas de sistemas de reconocimiento de voz: genera audio de referencia controlado con dos voces y textos conocidos.
-- Generación de audio para aplicaciones de aprendizaje de portugués europeo: las voces inventadas y el acento lisboeta permiten crear material de escucha sin recurrir a locutores reales.
-- Integración en pipelines de CI/CD para pruebas de regresión de audio: su bajo coste computacional permite ejecutar pruebas de síntesis en cada build.
+- Lectura de noticias y artículos en portugués europeo: el modelo puede convertir titulares y párrafos en audio a 24 kHz con una huella de memoria mínima (29,6 MB), adecuado para aplicaciones móviles o de bajo consumo que necesiten locución en pt-PT.
+- Asistentes de voz para dispositivos embebidos: con 7,39 millones de parámetros y una variante mini de 14,9 MB, cabe en microcontroladores o SoC con poca RAM y permite respuestas habladas en portugués sin depender de la nube.
+- Accesibilidad web: la exportación ONNX de 41,3 MB puede cargarse en el navegador para leer contenido en voz alta a usuarios con discapacidad visual, sin enviar texto a servidores externos.
+- Aprendizaje de portugués europeo: las dos voces permiten generar material de escucha con pronunciación de la norma de Lisboa, útil para estudiantes que necesiten distinguir vocales abiertas y cerradas en contextos como «molho» o «padeiro».
+- Audiolibros y pódcast de bajo coste: la generación por frase con dos voces permite producir narraciones largas alternando F07 y M02, con un coste computacional muy inferior al de modelos TTS de gran tamaño.
+- Pruebas automatizadas de sistemas de reconocimiento de voz: el modelo puede generar corpus sintéticos en pt-PT con pronunciación controlada para evaluar ASR en condiciones reproducibles.
+- Prototipado rápido de interfaces conversacionales: al ser Apache-2.0 y ejecutable en CPU, permite integrar voz en demos y pruebas de concepto sin licencias adicionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la información disponible, dado que se trata de un modelo TTS y no de un modelo de lenguaje. Los únicos datos de evaluación son métricas internas de validación en el paso 120.000:
-
-| Metrica | Valor |
-|---|---|
-| Error de tono | 1,03 semitonos |
-| Precision de sonoridad | 95,5 % |
-| Precision de pausas | 92,0 % |
-| Velocidad de inferencia | ~150x tiempo real en 4 hilos de CPU (Apple M4 Pro) |
+No se han publicado resultados de benchmarks en la información disponible. La model card incluye únicamente evaluaciones cualitativas y perceptuales: comparación ciega entre la versión principal y la mini (dos oyentes eligieron la mini en 7 de 9 pares, con una diferencia media de espectro mel de 0,2 a 0,7 dB y coincidencia de sonoridad del 97 al 99,5 % de las tramas), y recuentos de pronunciación correcta para «molho» (30 de 32 lecturas cerradas en frases no entrenadas, frente a 0 de 32 en la versión 2.0).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en GPU; los pesos en float32 ocupan 18,2 MB, por lo que la inferencia puede ejecutarse íntegramente en CPU.
-- GPU recomendadas: no se documentan; el modelo está diseñado para CPU (PyTorch MPS en Apple Silicon).
-- Cabe en cualquier GPU consumer y en CPU de gama baja; el requisito principal es memoria RAM suficiente para el runtime de PyTorch.
-- Opciones de despliegue: inferencia mediante el paquete Python del repositorio de código (`python -m tiny_voca.infer`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ~150 veces más rápido que tiempo real en cuatro hilos de CPU (Apple M4 Pro), según el autor.
+- VRAM estimada para inferencia: inferior a 1 GB en todos los formatos; el checkpoint principal pesa 29,6 MB y la variante mini 14,9 MB.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; el modelo está pensado para ejecución en CPU.
+- Cabe en cualquier GPU de consumo (RTX 4090, RTX 3060, GTX 1650) e incluso en Raspberry Pi y dispositivos embebidos.
+- Opciones de despliegue: PyTorch nativo (.pt), ONNX Runtime (incluido el navegador) y el repositorio de código con pronuncia-pt para la conversión a fonemas.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Voces | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tiny-voca-pt-pt | 4.532.875 | pt-PT | F3, M1 | Apache-2.0 | Hugging Face + GitHub |
-| tiny-voca (original) | ~4,5M (no confirmado) | Ingles | Dos voces | No disponible en la informacion | Hugging Face |
-| Sopro v2 turbo | No disponible | Portugues | Clonacion | Apache-2.0 | Hugging Face |
-| Qwen3-TTS VoiceDesign | No disponible | No disponible | Diseno por texto | Apache-2.0 | No disponible en la informacion |
+| tiny-voca PT-PT 2.1.1 | 7,39 M (con cabezas) | no disponible | pt-PT | Apache-2.0 | Hugging Face, ONNX |
+| tiny-voca (original, n4ze3m) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Qwen3-TTS (profesor usado) | no disponible | no disponible | multilingüe | no disponible | no disponible |
 
-La comparación se limita a los modelos citados en la información proporcionada; no se dispone de datos de rendimiento comparativo entre ellos.
+No se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparables en la información proporcionada, por lo que la comparación se limita a parámetros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- El habla de entrenamiento es sintética, por lo que el modelo hereda el acento de Sopro y algunos de sus errores.
-- La pronunciación se basa en reglas: palabras poco frecuentes, nombres extranjeros y abreviaturas pueden pronunciarse incorrectamente.
-- Solo dispone de dos voces y no soporta clonación de voz.
-- El modelo está limitado al portugués europeo; no se documenta soporte de otros idiomas ni de variantes del portugués.
-- Riesgo de alucinación acústica: al ser un modelo generativo, puede producir artefactos o prosodia incorrecta en textos atípicos.
-- El autor solicita explícitamente no utilizarlo para hacerse pasar por una persona real.
-- Aunque la licencia es Apache-2.0, la naturaleza sintética de los datos de entrenamiento y el uso de modelos intermedios (Qwen3-TTS, Sopro) deben revisarse para cumplimiento en producción.
-- No se documentan sesgos específicos más allá de la limitación geográfica y de acento.
+- Solo soporta portugués europeo (pt-PT); no está entrenado para portugués de Brasil ni para otras lenguas.
+- Las voces son inventadas y sintéticas, no clonadas de hablantes reales; pueden sonar menos naturales que modelos TTS de mayor tamaño.
+- La variante mini presenta diferencias audibles en comparación ciega (7 de 9 pares preferidos frente a la principal), aunque las métricas objetivas indiquen diferencias pequeñas.
+- La pronunciación depende de pronuncia-pt 0.4.6; errores en el conversor grafema-fonema se propagan directamente al audio.
+- Riesgo de alucinación acústica: al ser un modelo generativo de forma de onda, puede producir artefactos en frases largas o con puntuación atípica.
+- La licencia Apache-2.0 aplica al modelo, pero las tablas de pronunciación derivadas de los diccionarios Natura están bajo MPL 1.1, lo que impone condiciones adicionales sobre esos componentes.
+- No dispone de control de prosodia, emoción ni velocidad más allá de lo aprendido durante el entrenamiento.
+- No hay datos publicados sobre sesgos demográficos o acentuales dentro del portugués europeo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/joserui/tiny-voca-pt-pt
-- Repositorio de código: https://github.com/joseruimemory/tiny-voca-pt-pt
-- Léame en portugués: https://github.com/joseruimemory/tiny-voca-pt-pt/blob/main/LEIA-ME.md
-- Dataset de entrenamiento: https://huggingface.co/datasets/joserui/tiny-voca-pt-pt-data
 - Modelo original tiny-voca: https://huggingface.co/n4ze3m/tiny-voca
-- Sopro v2 turbo: https://huggingface.co/samuel-vitorino/sopro-v2-turbo
+- Repositorio de código y LEIA-ME en portugués: https://github.com/joseruimemory/tiny-voca-pt-pt/blob/main/LEIA-ME.md
+- Dataset de entrenamiento: https://huggingface.co/datasets/joserui/tiny-voca-pt-pt-data
+- Muestras de audio: https://huggingface.co/joserui/tiny-voca-pt-pt/resolve/main/samples/F07-1-jardim.wav y https://huggingface.co/joserui/tiny-voca-pt-pt/resolve/main/samples/M02-1-jardim.wav
+- Exportación ONNX: https://huggingface.co/joserui/tiny-voca-pt-pt/resolve/main/onnx/tiny-voca-pt-pt-2.1.onnx

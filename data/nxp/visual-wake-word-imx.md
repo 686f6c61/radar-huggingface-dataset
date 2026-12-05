@@ -2,92 +2,98 @@
 
 ## Resumen
 
-`nxp/visual-wake-word-imx` es un repositorio de modelo publicado en Hugging Face por NXP Semiconductors, fabricante neerlandés de semiconductores con sede en Eindhoven y actividad destacada en automoción, IoT industrial y electrónica de consumo. El identificador del repositorio sugiere un modelo de "visual wake word" (detección visual de activación, es decir, un clasificador binario del tipo "hay una persona delante / no la hay") orientado a la familia de procesadores de aplicación i.MX de la propia NXP. Esta interpretación se deduce del nombre del repositorio y no está confirmada por el autor, ya que la model card publicada está vacía.
+Visual Wake Words para i.MX es un modelo de clasificación de imágenes binaria (persona / no persona) derivado del benchmark MLPerf Tiny de MLCommons y redistribuido por NXP con variantes compiladas para sus procesadores i.MX 8M Plus, i.MX 93, i.MX 95 e i.MX 952. Se basa en una MobileNet compacta que recibe una imagen RGB de 96x96 píxeles y devuelve un vector de dos probabilidades (no persona / persona). Con unos 221.794 parámetros y 15 MOPS, está pensado para visión embebida de muy bajo consumo en microcontroladores y SoC con NPU.
 
-La información verificable disponible es mínima: licencia Apache 2.0, etiqueta de región `us`, cero descargas y cero "likes" en el momento de la consulta, y fechas de creación y actualización idénticas (2026-10-01), lo que indica que el repositorio no ha recibido mantenimiento posterior a su publicación. No se declara pipeline de Hugging Face, idiomas soportados, arquitectura, número de parámetros ni longitud de contexto.
+La relevancia de esta ficha no está en la capacidad del modelo (es un clasificador binario muy limitado), sino en su empaquetado: NXP publica los artefactos int8 TFLite ya compilados para las NPU Ethos-U65 (i.MX 93) y eIQ Neutron (i.MX 95 e i.MX 952), con versiones atadas a BSP y SDK concretos. Esto lo convierte en una referencia práctica para validar pipelines de despliegue LiteRT/TFLite sobre aceleradores NXP.
 
-Por tanto, esta ficha es deliberadamente conservadora: documenta lo que el autor declara de forma explícita y marca como "no disponible" todo lo demás. Es relevante ahora únicamente como posible pieza de una cadena de herramientas de visión embebida sobre i.MX, pero no puede evaluarse técnicamente sin documentación adicional del autor.
+El modelo original lo entrena MLCommons sobre la variante Visual Wake Words del dataset COCO 2014 y se distribuye bajo licencia Apache 2.0. NXP no reentrena ni recalibra: solo cuantiza (artefacto proporcionado por MLCommons) y compila para cada plataforma.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no se ha confirmado que sea MoE) |
-| Longitud de contexto | no disponible (no aplicable si es un clasificador de visión) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponibles |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (no se declara safetensors, GGUF ni ningún otro formato) |
+| Arquitectura | MobileNet (CNN convolucional ligera) |
+| Parametros totales | 221.794 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, entrada 96x96x3) |
+| Tipos de cuantizacion | INT8 (entrada int8, salida int8) |
+| Idiomas soportados | no disponible (no procesa texto) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | TFLite (LiteRT), variantes precompiladas con Vela y eIQ Neutron SDK |
+| Entrada | Tensor (1, 96, 96, 3), dtype int8 |
+| Salida | Tensor (1, 2), dtype int8 (descuantizar con scale/zero point) |
+| Operaciones | ~15 MOPS |
+| Tamano del fichero int8 | 326 KB |
+| Etiquetas de salida | [non-person, person] |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo. La model card del repositorio se limita a un bloque de metadatos con `license: apache-2.0` y no incluye descripción, diagrama, ni referencia a paper o informe técnico alguno. No se declara si se trata de una CNN, un transformer de visión (ViT), una arquitectura híbrida o un modelo destilado para microcontroladores.
+El modelo es una MobileNet convolucional de profundidad reducida, diseñada para el caso de uso de "visual wake word": decidir si hay una persona en la imagen y, en caso afirmativo, despertar el resto del pipeline de visión o del sistema. La entrada es una imagen RGB de 96x96 y la salida es una distribución de probabilidad sobre dos clases. El modelo original fue entrenado por MLCommons sobre la variante Visual Wake Words del dataset COCO 2014, dentro del benchmark MLPerf Tiny.
 
-Tampoco hay datos sobre el proceso de entrenamiento: número de tokens o imágenes, composición del dataset, si se aplicó ajuste fino supervisado, destilación, poda o cuantización con reconocimiento del entrenamiento (QAT), ni si se emplearon técnicas de alineación como RLHF o DPO. La única inferencia razonable —y no confirmada— es que, por el sufijo `imx`, el artefacto esté pensado para desplegarse en los procesadores de aplicación NXP i.MX, habitualmente con aceleración NPU (por ejemplo, el Ethos-U55 presente en algunas variantes de i.MX 93) y cadenas de herramientas como NXP eIQ o el ecosistema TensorFlow Lite for Microcontrollers.
+NXP no aporta información sobre número de tokens, composición exacta del dataset, ni sobre etapas de RLHF/DPO (no aplicables a un clasificador). Las modificaciones declaradas son exclusivamente de despliegue: se toma el TFLite int8 publicado por MLCommons sin recalibración local, se compila para i.MX 93 con la NPU Arm Ethos-U65 mediante Vela (tags `lf-6.18.20_2.0.0` y `lf-6.18.37_2.1.0`) y se convierte para i.MX 95 e i.MX 952 con la NPU eIQ Neutron usando las versiones 3.1.3, 3.2.1 y 3.2.3 del SDK. El fichero de i.MX 8M Plus es idéntico (mismo sha256) al asset de referencia cuantizado del host.
 
 ## Capacidades
 
-- Clasificación visual de activación ("visual wake word"): si la denominación del repositorio es correcta, la capacidad esperada es la detección de presencia de personas en el campo de visión de una cámara de bajo consumo. No confirmado por el autor.
-- Generación de texto: no disponible.
-- Razonamiento, matemáticas y código: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (modo de pensamiento, visión, audio): únicamente la posible capacidad de visión embebida deducida del nombre. No confirmado.
+- Clasificación binaria de imágenes: determina presencia o ausencia de persona en una imagen de 96x96 píxeles.
+- Salida de probabilidades de dos clases (`non-person`, `person`) en formato int8, descuantizable con scale y zero point del tensor de salida.
+- Inferencia acelerada en NPU: variantes precompiladas para Ethos-U65 (i.MX 93) y eIQ Neutron (i.MX 95, i.MX 952), y variante TFLite estándar para i.MX 8M Plus.
+- Ejecución en runtime LiteRT (TFLite), compatible con el ecosistema TensorFlow Lite.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, generación de texto, código, matemáticas, visión general, audio ni modo thinking.
+- No tiene capacidades multilingües: no procesa lenguaje natural.
 
 ## Casos de uso
 
-Los siguientes escenarios son aplicaciones plausibles de un modelo de activación visual en plataformas i.MX, pero deben validarse contra documentación del autor que, en el momento de redactar esta ficha, no existe.
-
-- Detección de presencia en cámaras alimentadas por batería: el modelo mantendría la NPU en un modo de vigilancia de bajo consumo y solo despertaría al sistema principal cuando detectase una persona, reduciendo el consumo medio del nodo.
-- Domótica y control por gestos: integrado en un panel de pared con i.MX, permitiría activar la interfaz sin pulsar ningún botón, útil en entornos con las manos ocupadas (cocina, taller).
-- Automoción y detección de ocupante: como etapa previa de bajo coste para decidir si el sistema de infoentretenimiento o de seguridad debe activar módulos más pesados de análisis de cabina.
-- Visión industrial y seguridad laboral: verificar la presencia de un operario en una zona de máquina peligrosa antes de habilitar el ciclo automático, con latencia baja y sin depender de la nube.
-- Electrodomésticos con interfaz reactiva: activar la pantalla de un horno, lavadora o frigorífico inteligente cuando alguien se aproxima, manteniendo el display apagado el resto del tiempo.
-- Videoporteros y control de acceso: primera etapa de filtrado que descarta fotogramas vacíos y reduce el número de inferencias que llegan a un modelo mayor de reconocimiento facial.
-- Robótica de servicio y AGV: señal de bajo nivel para que un robot móvil transite de un estado de reposo a un estado de interacción al detectar una persona en su radio de acción.
-- Investigación en eficiencia energética de edge AI: servir como punto de partida reproducible para comparar técnicas de cuantización y poda sobre hardware i.MX.
+- Activación por presencia en dispositivos de bajo consumo: el clasificador se ejecuta de forma continua sobre fotogramas de una cámara y solo despierta el SoC o el pipeline de visión cuando detecta una persona, ahorrando energía en dispositivos alimentados por batería.
+- Validación de despliegue en NPU NXP: sirve como modelo de referencia para verificar que el BSP, el runtime LiteRT y las versiones de Vela o eIQ Neutron funcionan correctamente en i.MX 93, i.MX 95 o i.MX 952 antes de portar modelos propios.
+- Detección de presencia en cámaras de seguridad embebidas: filtro de primera etapa que descarta fotogramas vacíos y reduce el coste de transmisión o de inferencia de modelos mayores aguas abajo.
+- Domótica y sensores de ocupación: integración en paneles o sensores con cámara para encender pantallas, luces o activar modos de ahorro según haya personas en la escena.
+- Benchmarking de latencia y consumo en hardware i.MX: al ser un modelo de 326 KB y 15 MOPS, permite medir el rendimiento base de la NPU y comparar configuraciones de BSP y SDK con una carga reproducible.
+- Pruebas de regresión en CI de firmware embebido: el modelo y el manifiesto `release_manifest.json` permiten automatizar comprobaciones de que los artefactos compilados siguen ejecutándose tras actualizar el BSP o el SDK.
+- Prototipado rápido de visión en placas de evaluación NXP: punto de partida para desarrolladores que necesitan un clasificador funcional y ya compilado antes de entrenar su propio modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente declara 221.794 parámetros, ~15 MOPS y un tamaño de fichero int8 de 326 KB; no incluye métricas de precisión, latencia ni throughput por plataforma.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. No se declara el tamaño del modelo, por lo que no puede estimarse la huella de memoria en ninguna cuantización.
-- GPU recomendadas: no disponible. Por el nombre del repositorio, el destino previsible no es una GPU de servidor sino el propio SoC i.MX con NPU integrada, pero esto no está confirmado.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible. Como referencia general de la categoría, los modelos de activación visual en i.MX suelen desplegarse mediante NXP eIQ, TensorFlow Lite / TFLite Micro, ONNX Runtime o el compilador de la NPU Ethos-U, pero ninguna de estas vías está confirmada para este repositorio concreto.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no aplica; el modelo se ejecuta en SoC embebidos con memoria unificada. El fichero int8 ocupa 326 KB, por lo que la huella de pesos es mínima.
+- Hardware objetivo declarado: NXP i.MX 8M Plus (runtime LiteRT, sin NPU precompilada en este repo), i.MX 93 (NPU Arm Ethos-U65, compilado con Vela), i.MX 95 e i.MX 952 (NPU eIQ Neutron, SDK 3.1.3, 3.2.1 y 3.2.3).
+- GPU de escritorio: no aplica; no es un modelo pensado para A100, H100 ni RTX 4090. Puede ejecutarse en CPU de host con el intérprete TFLite de referencia para validación.
+- Cabe en cualquier MCU o SoC con unos cientos de KB de memoria libre para pesos y activaciones; es un modelo de clase MLPerf Tiny.
+- Opciones de despliegue: LiteRT/TFLite (intérprete de referencia en host), Vela para Ethos-U65, eIQ Neutron SDK para i.MX 95/952. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Entrada | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nxp/visual-wake-word-imx | no disponible | no aplicable | no disponible | Apache 2.0 | Hugging Face (0 descargas) |
-| MobileNetV1/V2 (referencia habitual en visual wake words) | 0,2-3,5 M según variante | no aplicable | benchmarks públicos en el dataset VWW de Chowdhery et al. | Apache 2.0 | TF/Keras, TF Hub |
-| MCUNet / TinyML person detection | del orden de decenas de miles de parámetros | no aplicable | benchmarks públicos en MLPerf Tiny | varía según versión | repositorios académicos |
+| nxp/visual-wake-word-imx | 221.794 | 96x96x3 | INT8 | Apache 2.0 | Hugging Face, variantes por SoC NXP |
+| MLPerf Tiny Visual Wake Words (original MLCommons) | 221.794 | 96x96x3 | INT8 | Apache 2.0 | GitHub mlcommons/tiny |
+| MobileNetV1 (referencia general) | ~4,2 M (configuración estándar) | 224x224x3 | FP32/INT8 | Apache 2.0 | TensorFlow/Keras |
 
-La comparativa no puede completarse con cifras del modelo de NXP porque el autor no publica ninguna. Las alternativas citadas se incluyen únicamente como referencia de categoría, no como comparación medida.
+La comparación relevante es con el modelo original de MLCommons, del que este repositorio es un derivado directo con artefactos compilados por plataforma. Frente a una MobileNetV1 estándar, este modelo es dos órdenes de magnitud más pequeño y está especializado en una única tarea binaria. No se dispone de datos de benchmarks para comparar precisión entre alternativas.
 
 ## Limitaciones y advertencias
 
-- La model card está vacía: no hay documentación de arquitectura, datos de entrenamiento, métricas ni procedencia de los pesos. Evaluar el modelo en producción sin esta información no es recomendable.
-- Cero descargas y cero "likes" en el momento de la consulta: no hay evidencia de uso real ni de validación por parte de la comunidad.
-- No se ha confirmado que el repositorio contenga pesos utilizables; podría tratarse de un contenedor vacío, de un placeholder o de una publicación incompleta del autor.
-- Sesgos conocidos: no disponible. Los clasificadores de presencia entrenados con datasets genéricos suelen presentar sesgos de iluminación, etnia y contextura corporal; sin información del dataset no puede evaluarse este punto.
-- Riesgo de alucinación: no aplicable a un clasificador, pero sí existe riesgo de falsos positivos y falsos negativos, cuya tasa se desconoce.
-- Limitaciones de contexto o idioma: no disponibles. Si el modelo es puramente visual, la dimensión lingüística no aplica.
-- Licencia: Apache 2.0 permite uso comercial y modificación, siempre que se conserve el aviso de licencia y se documenten los cambios. No obstante, la licencia se declara en los metadatos y no está acompañada de ningún texto adicional en la model card.
-- Caveat de producción: cualquier integración debería ir precedida de una validación propia sobre el hardware i.MX objetivo, incluyendo pruebas de cuantización, consumo y tasa de error en condiciones reales de iluminación.
+- Tarea extremadamente restringida: solo distingue persona / no persona; no identifica individuos, no detecta otras clases y no proporciona bounding boxes.
+- Resolución de entrada fija de 96x96: objetos pequeños o escenas complejas degradan la detección; no es adecuado para análisis detallado de imágenes.
+- Riesgo de falsos positivos y negativos inherente a un clasificador binario de muy baja capacidad; la model card no publica métricas de precisión para acotar el error.
+- Posibles sesgos del dataset COCO 2014 subyacente (composición demográfica, iluminación, encuadres) que se trasladan al modelo sin que NXP documente análisis de sesgo.
+- Artefactos atados a versiones concretas de BSP y SDK (lf-6.18.20_2.0.0, lf-6.18.37_2.1.0; Vela y eIQ Neutron 3.1.3/3.2.1/3.2.3): una actualización del BSP puede invalidar la compilación y exigir regenerar el artefacto.
+- La variante para i.MX 8M Plus no incluye compilación específica de NPU en este repositorio; se ejecuta mediante el runtime LiteRT sobre el asset cuantizado de referencia.
+- Licencia Apache 2.0 permite uso comercial, pero conviene conservar avisos de copyright y atribución a MLCommons y NXP; el modelo original se rige por la licencia del repositorio mlcommons/tiny.
+- No apto para decisiones de vigilancia o identificación sin supervisión humana ni para contextos donde un falso negativo tenga consecuencias críticas de seguridad.
+- Sin soporte de texto, audio ni interacción conversacional: no debe evaluarse como modelo de lenguaje.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nxp/visual-wake-word-imx
-- NXP Semiconductors (sitio corporativo): https://www.nxp.com/
-- Catálogo de productos de NXP: https://www.nxp.com/products:PCPRODCAT
-- NXP Semiconductors en Wikipedia: https://en.wikipedia.org/wiki/NXP_Semiconductors
-- NXP Semiconductors en Wikipedia (francés): https://fr.wikipedia.org/wiki/NXP_Semiconductors
-- Empleo y cultura en NXP: https://weare.nxp.com/wEEwkDbxyd
+- Modelo original MLPerf Tiny Visual Wake Words: https://github.com/mlcommons/tiny/tree/master/benchmark/training/visual_wake_words
+- Licencia MLPerf Tiny: https://github.com/mlcommons/tiny/blob/master/LICENSE.md
+- MLPerf Tiny (MLCommons): https://mlcommons.org/en/
+- Referencia MobileNetV1 usada como base: https://github.com/SiliconLabs/platform_ml_models/blob/master/eembc/Person_detection/mobilenet_v1_eembc.py
+- Manifiesto de artefactos: https://huggingface.co/nxp/visual-wake-word-imx/blob/main/release_manifest.json
+- Paper MobileNetV1 (arXiv:1704.04861, referenciado por la arquitectura base): https://arxiv.org/abs/1704.04861
+- Paper MLPerf Tiny (arXiv:2106.07597, citado en los tags): https://arxiv.org/abs/2106.07597
+- Paper Visual Wake Words (arXiv:1906.05721, citado en los tags): https://arxiv.org/abs/1906.05721

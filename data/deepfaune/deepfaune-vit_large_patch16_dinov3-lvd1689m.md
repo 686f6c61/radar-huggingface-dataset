@@ -2,87 +2,103 @@
 
 ## Resumen
 
-DeepFaune es un proyecto de investigacion del CNRS (Centro Nacional de Investigacion Cientifica de Francia) que desarrolla modelos de vision por computador para la clasificacion automatica de especies animales en imagenes y videos de camaras trampa. El modelo identificado como `deepfaune-vit_large_patch16_dinov3.lvd1689m` es un clasificador de imagenes basado en la arquitectura Vision Transformer (ViT-Large con parches de 16x16), preentrenado con DINOv3 y afinado para la tarea especifica de identificacion de fauna. El sufijo `lvd1689m` hace referencia al checkpoint de DINOv3 sobre el que se construye.
+DeepFaune es un modelo de clasificación de imágenes especializado en fauna salvaje europea, desarrollado por la iniciativa DeepFaune del CNRS (Centre national de la recherche scientifique) en colaboración con varias instituciones francesas. El modelo resuelve el problema de la clasificación automática de especies en imágenes de cámaras trampa (camera traps), una tarea crítica para el seguimiento de biodiversidad, estudios de ecología y conservación. Reconoce 40 clases de animales (principalmente mamíferos europeos, además de aves y algunos grupos taxonómicos agregados como micromamíferos o mustélidos).
 
-El modelo resuelve un problema concreto en ecologia y conservacion: el volumen de imagenes generado por redes de camaras trampa desborda la capacidad de revision manual. DeepFaune proporciona un pipeline que clasifica automaticamente las capturas, facilitando el seguimiento de biodiversidad a gran escala. La iniciativa, lanzada en 2020, distribuye tambien un software de escritorio gratuito que integra estos modelos para uso por parte de investigadores y gestores ambientales.
+Técnicamente se trata de un Vision Transformer (ViT-Large, patch 16) basado en la arquitectura DINOv3, fine-tuneado específicamente para clasificación de fauna a resolución 224x224 (en lugar de los 256x256 por defecto de DINOv3, para acelerar la inferencia sin pérdida de precisión). El repositorio ocupa 1,2 GB, coherente con un ViT-Large en precisión completa. Es relevante ahora porque DINOv3 es una de las familias de modelos visuales autosupervisados más potentes del momento, y su aplicación a un dominio tan concreto como el monitoreo de fauna demuestra el valor del fine-tuning de foundation models en nichos científicos.
 
-La relevancia actual del modelo radica en su especializacion: frente a clasificadores genericos de ImageNet, esta afinado sobre un dominio muy concreto (fauna europea captada por camaras trampa), con condiciones de iluminacion, angulos y oclusiones propias de este tipo de sensores. La informacion publica disponible sobre esta variante concreta es muy limitada; la model card en Hugging Face solo declara la licencia, sin detalles de entrenamiento, metricas ni clases soportadas.
+El modelo forma parte de un ecosistema más amplio: la iniciativa DeepFaune también distribuye un software de escritorio gratuito que integra estos modelos para que ecólogos y gestores de espacios naturales puedan clasificar imágenes y vídeos de cámaras trampa sin conocimientos de programación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT-Large, patch size 16), preentrenado con DINOv3 |
-| Parametros totales | no disponible (ViT-Large tipicamente ~300M, dato no confirmado en la informacion proporcionada) |
+| Arquitectura | Vision Transformer (ViT-Large, patch 16), backbone DINOv3 |
+| Parametros totales | no disponible (coherente con ViT-Large, ~300 M) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, sin contexto textual) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de clasificacion de imagenes, sin salida textual) |
-| Licencia | CC-BY-SA-4.0 |
-| Formato de pesos | no disponible (no se especifica en la model card) |
+| Longitud de contexto | no aplica (clasificación de imágenes; entrada 224x224 px) |
+| Tipos de cuantizacion | no disponible (pesos probablemente en fp32/fp16; no se documentan GGUF ni ONNX) |
+| Idiomas soportados | no aplica (modelo de visión); etiquetas de clase en inglés y francés |
+| Licencia | CC BY-SA 4.0 |
+| Formato de pesos | no disponible (repo de 1,2 GB; presumiblemente safetensors/PyTorch vía timm) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en un Vision Transformer de tamano Large con parches de 16x16 pixeles, preentrenado mediante DINOv3, la tercera iteracion del metodo de self-supervised learning desarrollado por Meta AI. DINOv3 produce representaciones visuales densas de alta calidad que se transfieren bien a tareas de clasificacion con pocos datos etiquetados, lo que encaja con el escenario de DeepFaune: datasets de fauna anotados por expertos, costosos de ampliar. El sufijo `lvd1689m` corresponde al checkpoint LVD-1689M de DINOv3.
+El modelo es un ViT-Large con parches de 16x16, inicializado desde los pesos de DINOv3 (variante lvd1689m, entrenada de forma autosupervisada sobre el dataset LVD-1689M) y posteriormente fine-tuneado de forma supervisada para la tarea de clasificación de especies. La entrada se redimensiona a 224x224 píxeles, una decisión deliberada del equipo para reducir el coste computacional en inferencia manteniendo una precisión equivalente a la resolución nativa de DINOv3.
 
-No se dispone de informacion publica sobre el numero de imagenes de entrenamiento, la composicion del dataset de afinado, las clases objetivo, ni si se aplicaron tecnicas de aumento de datos o regularizacion especificas. Tampoco se documenta si el modelo se entreno con aprendizaje supervisado puro sobre el checkpoint DINOv3 o con alguna estrategia de ajuste fino parcial. La model card en Hugging Face no incluye ninguno de estos detalles.
+Los datos de entrenamiento provienen de la base de imágenes de cámaras trampa recopilada por la red DeepFaune, con volúmenes por clase muy variables: desde 616 imágenes (mangosta) hasta 484.170 (corzo) y 370.657 (ciervo rojo). El desbalanceo es notable y algunas clases tienen soporte de test muy reducido (por ejemplo, nutria con 2 imágenes, mangosta con 23 o rata almizclera con 24), lo que hace que las métricas de esas clases sean poco fiables estadísticamente. No se documenta en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset, ni si se emplearon técnicas de RLHF/DPO (poco habituales en clasificación de imágenes). Tampoco se detalla si hubo aumento de datos, balanceo de clases o estrategias de destilación.
 
 ## Capacidades
 
-- Clasificacion de imagenes de camaras trampa para identificar especies de fauna.
-- Extraccion de caracteristicas visuales densas gracias al backbone DINOv3, reutilizable para tareas derivadas (deteccion, segmentacion, clustering de capturas).
-- Procesamiento de fotogramas individuales; el software DeepFaune integra el modelo en un pipeline que tambien maneja videos.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni generacion de texto: es un clasificador visual, no un modelo generativo.
-- Capacidades multilingues no aplicables (sin salida textual).
-- No se documenta modo thinking, vision generativa, audio ni otras capacidades multimodales mas alla de la entrada de imagen.
+- Clasificación de imágenes en 40 clases de fauna: bisonte, tejón, íbice, castor, ciervo rojo, chacal dorado, gamuza, gato, cabra, corzo, perro, perro mapache, gamo, ardilla, alce, équido, jineta, glotón, erizo, lagomorfo, lobo, nutria, lince, mangosta, marmota, micromamífero, muflón, oveja, mustélido, ave, oso, puercoespín, coipo, rata almizclera, mapache, zorro, zorro ártico, reno, jabalí y vaca.
+- Detección implícita mediante recorte: el código de inferencia de ejemplo incluye una función para recortar la región de interés (bounding box) antes de clasificar, lo que sugiere un flujo de trabajo en dos etapas (detección + clasificación).
+- Clasificación de imágenes individuales; no se documenta soporte nativo de vídeo en el modelo (aunque el software DeepFaune sí procesa vídeos extrayendo fotogramas).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un clasificador puro de imágenes.
+- Capacidades multilingües: no aplica; las etiquetas de clase se ofrecen en inglés y francés.
+- No dispone de modo thinking, visión generativa, audio ni otras capacidades multimodales más allá de la clasificación visual.
 
 ## Casos de uso
 
-- Monitorizacion de biodiversidad en reservas naturales: el modelo clasifica automaticamente las miles de capturas que generan las redes de camaras trampa, permitiendo a los gestores construir series temporales de presencia de especies sin revision manual.
-- Estudios de ecologia de poblaciones: los investigadores pueden estimar abundancia relativa y patrones de actividad (horarios, estacionalidad) a partir de las clasificaciones, integrando el modelo en pipelines de analisis estadistico.
-- Deteccion de especies invasoras o protegidas: al clasificar capturas de forma continua, el sistema puede alertar sobre la aparicion de especies de interes para la conservacion o de riesgo para el ecosistema.
-- Seguimiento de fauna en proyectos de infraestructura: evaluaciones de impacto ambiental que requieren documentar la presencia de fauna antes y despues de la construccion de carreteras, parques eolicos u otras obras.
-- Investigacion academica y educacion: el backbone DINOv3 permite reutilizar las representaciones para experimentos de aprendizaje autosupervisado, few-shot learning o comparacion de metodos en el dominio de fauna.
-- Integracion en el software DeepFaune: uso directo por parte de usuarios no tecnicos a traves de la aplicacion de escritorio gratuita distribuida por el proyecto, que gestiona la carga de imagenes y la exportacion de resultados.
-- Curaduria de datasets: uso del modelo para preetiquetar grandes colecciones de imagenes y reducir el esfuerzo de anotacion manual en nuevos proyectos de camaras trampa.
+- Seguimiento de biodiversidad en reservas naturales: procesar grandes volúmenes de imágenes de cámaras trampa para estimar presencia y abundancia relativa de especies, sustituyendo la revisión manual de miles de fotos por una clasificación automática con precisión superior al 95 % en clases bien representadas.
+- Estudios ecológicos a largo plazo: analizar series temporales de imágenes para detectar cambios en la distribución de especies (por ejemplo, expansión del chacal dorado o del lobo) con un modelo entrenado específicamente en fauna europea.
+- Gestión de conflictos fauna-humanos: identificar jabalíes, zorros o mustélidos en proximidades de núcleos urbanos o explotaciones agrícolas para activar protocolos de gestión.
+- Monitorización de especies invasoras: detectar coipo, rata almizclera o mapache en ecosistemas donde son exóticas, con la cautela de que algunas de estas clases tienen recall más bajo (75-88 %).
+- Investigación en ecología del comportamiento: clasificar automáticamente fotogramas de vídeo para estudiar patrones de actividad horaria o estacional por especie.
+- Educación y divulgación científica: integrar el modelo en aplicaciones de identificación de fauna para público general o estudiantes, aprovechando la licencia CC BY-SA 4.0.
+- Automatización de inventarios en proyectos de ciencia ciudadana: preclasificar imágenes enviadas por voluntarios antes de la validación experta, reduciendo la carga de trabajo de los taxónomos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los únicos datos publicados en la model card son las recall por clase sobre un conjunto de test out-of-sample. Se reproducen a continuación las clases con mayor soporte de test (las más fiables estadísticamente):
+
+| Clase | Recall (test out-of-sample) | Soporte test | Soporte train |
+|---|---|---|---|
+| Jabalí / wild boar | 99,05 % | 172.129 | 292.876 |
+| Ciervo rojo / red deer | 97,77 % | 126.686 | 370.657 |
+| Corzo / roe deer | 98,57 % | 63.557 | 484.170 |
+| Ave / bird | 99,65 % | 57.884 | 213.822 |
+| Zorro / fox | 97,43 % | 49.444 | 254.662 |
+| Gato / cat | 97,81 % | 22.263 | 63.646 |
+| Lagomorfo / lagomorph | 99,16 % | 17.980 | 76.669 |
+| Mapache / raccoon | 93,56 % | 11.419 | 60.071 |
+| Zorro ártico / arctic fox | 94,37 % | 8.746 | 336.544 |
+| Muflón / mouflon | 88,97 % | 7.848 | 4.758 |
+| Vaca / cow | 98,16 % | 7.647 | 148.429 |
+| Tejón / badger | 98,10 % | 7.490 | 110.525 |
+| Lobo / wolf | 97,10 % | 2.383 | 37.136 |
+| Chacal dorado / golden jackal | 89,39 % | 2.394 | 10.449 |
+| Cabra / goat | 79,06 % | 1.237 | 6.442 |
+
+Clases con soporte de test muy bajo (recall poco fiable): nutria (100 %, n=2), mangosta (100 %, n=23), rata almizclera (75 %, n=24), erizo (95,38 %, n=65), castor (98,57 %, n=70). El íbice no tiene datos de test (NA, n=0). No se han publicado métricas globales (accuracy, F1 macro) ni comparativas con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Para un ViT-Large con entrada de 224x224 en precision FP16, la inferencia tipica requiere del orden de 1-2 GB de VRAM; en FP32, alrededor de 2-4 GB. Estas cifras son estimaciones genericas para la arquitectura y no estan confirmadas para este checkpoint.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM deberia poder ejecutar el modelo en FP16; una RTX 3060 o superior es suficiente para inferencia por lotes.
-- Cabe en GPU de consumo: si, previsiblemente en la mayoria de GPUs consumer modernas (GTX 1660, RTX 20xx/30xx/40xx), aunque no se dispone de confirmacion oficial.
-- Opciones de despliegue: al ser un modelo de vision, el despliegue habitual seria via PyTorch/TorchVision o transformars, o exportandolo a ONNX. No se documenta soporte especifico para vLLM, llama.cpp, Ollama o TGI, que estan orientados a modelos de lenguaje.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: un ViT-Large a 224x224 en fp32 requiere aproximadamente 1,2-1,5 GB de VRAM; en fp16 o bf16 baja a unos 600-800 MB. El repo de 1,2 GB es consistente con pesos en fp32.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente para inferencia por lotes pequeños. Para procesar grandes volúmenes de imágenes (miles por hora) se recomienda una RTX 3090/4090, A100 o H100.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna (GTX 1660, RTX 3060, RTX 4060, etc.) e incluso en CPU para volúmenes moderados.
+- Opciones de despliegue: el código de ejemplo usa `timm` + PyTorch + torchvision + OpenCV. No se documentan exportaciones a ONNX, TensorRT, GGUF ni integraciones con vLLM/TGI (no aplicables a clasificación de imágenes). El software oficial DeepFaune es la vía de despliegue recomendada para usuarios no técnicos.
+- Latencia y throughput: no disponibles en la información proporcionada. Un ViT-Large a 224x224 en una RTX 4090 puede procesar cientos de imágenes por segundo en batch, pero no hay cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Contexto/entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| deepfaune-vit_large_patch16_dinov3.lvd1689m | ViT-Large (DINOv3) | no disponible | imagen (patch 16) | CC-BY-SA-4.0 | Hugging Face |
-| DeepFaune (versiones anteriores) | CNN (no especificado) | no disponible | imagen | no disponible | Software DeepFaune |
-| DINOv3 ViT-L | ViT-Large | ~300M (segun literatura DINOv3) | imagen | licencia DINOv3 | Meta AI |
-| CLIP ViT-L/14 | ViT-Large | ~428M | imagen + texto | MIT (segun version) | OpenAI |
-
-La comparacion con clasificadores genericos como CLIP no es directa: DeepFaune esta especializado en fauna de camaras trampa, mientras que CLIP es un modelo vision-lenguaje de proposito general. Frente a las versiones anteriores de DeepFaune basadas en CNN, esta variante con ViT-Large y DINOv3 representa una actualizacion arquitectonica orientada a mejorar la calidad de las representaciones. No se dispone de datos de rendimiento comparativo publicados en la informacion proporcionada.
+No se dispone en la información proporcionada de comparativas directas con otros clasificadores de fauna (por ejemplo, MegaDetector, SpeciesNet o modelos específicos de cámaras trampa). Se indica "no disponible". Como referencia cualitativa, MegaDetector se centra en detección genérica (animal/persona/vehículo) y no en clasificación de especie, mientras que SpeciesNet (Google) cubre un espectro taxonómico más amplio pero global; DeepFaune está especializado en fauna europea con 40 clases y métricas por clase publicadas. No se dispone de datos para una tabla comparativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados. Al estar entrenado presumiblemente con fauna europea (el proyecto es frances), el rendimiento puede degradarse con especies de otras regiones.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de clasificacion erronea, especialmente con imagenes nocturnas, borrosas, con oclusiones o de especies visualmente similares.
-- Limitaciones de contexto o idioma: al ser un modelo de vision, no hay contexto textual ni capacidades multilingues. La informacion sobre las clases soportadas no esta publicada en la model card.
-- Restricciones de licencia: CC-BY-SA-4.0 permite uso comercial con atribucion y obliga a compartir bajo la misma licencia las obras derivadas. Para integraciones en productos propietarios, esto puede ser un impedimento legal.
-- Caveats para produccion: la falta de documentacion sobre el dataset de entrenamiento, las metricas y las clases objetivo dificulta la evaluacion de riesgos antes de desplegar el modelo. Se recomienda validar sobre un conjunto propio antes de usarlo en decisiones de conservacion.
-- El modelo se publica sin pipeline declarado en Hugging Face y con cero descargas en el momento de la consulta, lo que sugiere que la integracion practica se realiza a traves del software DeepFaune y no como modelo aislado.
+- Cobertura geográfica limitada: el modelo está entrenado principalmente con fauna europea (Francia y países vecinos); su rendimiento en otras regiones (África, América, Asia) no está documentado y probablemente sea deficiente.
+- Desbalanceo de clases severo: algunas clases tienen muy pocas imágenes de test (nutria, mangosta, rata almizclera), por lo que sus métricas de recall son estadísticamente poco fiables.
+- Clases agregadas: "micromamífero", "mustélido", "lagomorfo" o "équido" agrupan varias especies; el modelo no distingue entre especies dentro de esos grupos.
+- Riesgo de confusión entre especies similares: cabra (79,06 %), muflón (88,97 %), chacal dorado (89,39 %) y coipo (88,18 %) presentan los recalls más bajos y pueden confundirse con clases afines.
+- Dependencia del recorte: el modelo espera una región de interés recortada; la calidad de la detección previa condiciona la clasificación final.
+- Licencia CC BY-SA 4.0: permite uso comercial, pero obliga a atribuir y a compartir las obras derivadas bajo la misma licencia, lo que puede ser restrictivo para productos propietarios.
+- No es un modelo generativo: no produce descripciones, no responde a preguntas y no admite prompts en lenguaje natural; su salida es una etiqueta de clase con probabilidad.
+- No se documentan sesgos específicos (por ejemplo, de iluminación nocturna, ángulo de cámara o estación), aunque son esperables en datos de cámaras trampa.
+- Para producción: validar el modelo sobre el dominio concreto de despliegue (tipo de cámara, hábitat, especies locales) antes de confiar en las predicciones.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/DeepFaune/deepfaune-vit_large_patch16_dinov3.lvd1689m
-- Sitio oficial DeepFaune (FR): https://www.deepfaune.cnrs.fr/
-- Sitio oficial DeepFaune (EN): https://www.deepfaune.cnrs.fr/en/
-- Documentacion del software: https://deepfaune.pages.math.cnrs.fr/software/
-- DeepFaune en CNRS Sciences informatiques: https://www.ins2i.cnrs.fr/fr/deepfaune
-- Articulo de la Universite Savoie Mont Blanc sobre DeepFaune: https://www.univ-smb.fr/2025/05/27/deepfaune-lintelligence-artificielle-au-service-de-la-biodiversite/
+- Modelo en Hugging Face: https://huggingface.co/DeepFaune/deepfaune-vit_large_patch16_dinov3.lvd1689m
+- Sitio oficial DeepFaune (CNRS): https://www.deepfaune.cnrs.fr/
+- Sitio oficial en inglés: https://www.deepfaune.cnrs.fr/en/
+- Documentación del software: https://deepfaune.pages.math.cnrs.fr/software/
+- Página en CNRS Sciences informatiques: https://www.ins2i.cnrs.fr/fr/deepfaune
+- Artículo divulgativo de la Université Savoie Mont Blanc: https://www.univ-smb.fr/2025/05/27/deepfaune-lintelligence-artificielle-au-service-de-la-biodiversite/

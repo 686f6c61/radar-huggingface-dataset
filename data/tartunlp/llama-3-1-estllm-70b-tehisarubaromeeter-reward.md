@@ -2,89 +2,91 @@
 
 ## Resumen
 
-Llama-3.1-EstLLM-70B-TehisaruBaromeeter-Reward es un modelo de clasificación de texto derivado de tartuNLP/Llama-3.1-EstLLM-70B-Instruct-0826, un ajuste fino del Llama 3.1 70B de Meta orientado al estonio. Lo desarrolla el grupo de procesamiento del lenguaje natural de la Universidad de Tartu (tartuNLP), y su nombre sugiere un uso como modelo de recompensa ("Reward") para evaluar la calidad de respuestas generadas, probablemente entrenado sobre el dataset nvidia/HelpSteer3.
+Llama-3.1-EstLLM-70B-TehisaruBaromeeter-Reward es un modelo de recompensa (reward model) desarrollado por el grupo de investigacion tartuNLP de la Universidad de Tartu. Se construye mediante fine-tuning supervisado a partir del checkpoint instructivo tartuNLP/Llama-3.1-EstLLM-70B-Instruct-0826, que a su vez deriva de la familia Llama 3.1 de Meta con preentrenamiento continuado y post-entrenamiento orientados al estonio. El modelo devuelve un valor escalar para la ultima respuesta del asistente en una conversacion dada, de forma que valores mas altos indican respuestas preferidas por humanos.
 
-El modelo conserva la arquitectura transformer densa de Llama 3.1 con 69.503.041.536 parámetros (aproximadamente 70B) y se distribuye en formato safetensors con la librería transformers. A diferencia de un modelo generativo de propósito general, la cabecera de clasificación (text-classification) lo convierte en una herramienta para puntuar o etiquetar textos, lo que resulta relevante para pipelines de RLHF, filtrado de datos y evaluación automática de calidad en entornos de habla estonia.
+Su proposito es modelar las preferencias humanas recogidas en la plataforma Tehisaru Baromeeter (un sistema de evaluacion de asistentes en estonio) combinadas con el dataset HelpSteer3 de NVIDIA. Esto lo convierte en una pieza util para RLHF, evaluacion automatica de respuestas y ranking de candidatos generados por otros modelos, especialmente en el dominio del estonio y en contextos bilingues estonio-ingles.
 
-La información pública disponible es muy limitada: la model card es una plantilla autogenerada sin detalles de entrenamiento, evaluación ni uso previsto, y el repositorio no registra descargas ni interacciones. Por tanto, esta ficha refleja únicamente los metadatos verificables del Hub y las características heredadas del modelo base.
+Con 69.503.041.536 parametros (aproximadamente 70B) y un repositorio de 139 GB en safetensors, es un modelo de gran tamano pensado para despliegues con GPU de datacenter. Su licencia es Llama 3.1, lo que impone las restricciones habituales de la familia Llama para uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Llama 3.1), con cabecera de clasificación de texto |
-| Parámetros totales | 69.503.041.536 |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la información proporcionada (el modelo base Llama 3.1 soporta 128.000 tokens, pero no se confirma para este ajuste) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | Estonio (et), inglés (en) |
-| Licencia | Llama 3.1 (licencia comunitaria de Meta) |
-| Formato de pesos | Safetensors |
+| Arquitectura | Transformer decoder-only (Llama 3.1) con cabeza de clasificacion de regresion (num_labels=1) |
+| Parametros totales | 69.503.041.536 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Llama 3.1, sin confirmar en la model card) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors; cuantizacion posible via herramientas externas) |
+| Idiomas soportados | et (estonio), en (ingles) |
+| Licencia | llama3.1 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de tartuNLP/Llama-3.1-EstLLM-70B-Instruct-0826, un ajuste del Llama 3.1 70B de Meta para estonio, y añade una cabeza de clasificación para producir puntuaciones o etiquetas sobre pares o textos de entrada. El pipeline declarado es text-classification, lo que indica que la salida no es texto generado sino una distribución de clases o un valor de recompensa. Los parámetros totales (69.503.041.536) coinciden con la variante de 70B de Llama 3.1, por lo que la arquitectura subyacente es un transformer decoder-only denso con atención multi-cabeza estándar.
+El modelo parte del checkpoint instructivo EstLLM 70B, que es un Llama 3.1 70B sometido a preentrenamiento continuado y post-entrenamiento para reforzar capacidades en estonio. Sobre esa base se anade una cabeza de clasificacion con una sola etiqueta (`num_labels=1`) que produce un logit escalar por conversacion, interpretado como puntuacion de recompensa de la ultima respuesta del asistente. La atencion puede ejecutarse con FlashAttention 2 segun el ejemplo de la model card.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. El único dato de datos de entrenamiento es la referencia al dataset nvidia/HelpSteer3, un corpus de preferencias humanas utilizado habitualmente para entrenar modelos de recompensa. No se documentan innovaciones técnicas adicionales (decodificación especulativa, atención lineal, mezcla de expertos) más allá de las propias del modelo base.
+El entrenamiento combina datos de preferencias recogidos de forma colaborativa en la plataforma Tehisaru Baromeeter con el dataset nvidia/HelpSteer3. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas adicionales como DPO o RLHF sobre el reward model. La innovacion principal es el uso de preferencias humanas reales en estonio para alinear el modelo con juicios de calidad en ese idioma, un recurso escaso en la comunidad.
 
 ## Capacidades
 
-- Clasificación y puntuación de texto: el pipeline text-classification permite asignar etiquetas o valores de calidad a respuestas o documentos.
-- Evaluación de preferencias: por su nombre ("Reward") y el dataset HelpSteer3, está orientado a puntuar la calidad de respuestas generadas por otros modelos.
-- Soporte multilingüe limitado a estonio e inglés.
-- Herencia del modelo base instruct: capacidad potencial de razonamiento y comprensión de instrucciones, aunque la cabecera de clasificación sustituye la generación libre.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de pensamiento explícito.
-- No se documentan capacidades de generación de código o matemáticas verificadas para este ajuste concreto.
+- Puntuacion de recompensa: devuelve un escalar por conversacion que refleja la preferencia humana sobre la ultima respuesta del asistente.
+- Ranking de respuestas: permite ordenar multiples candidatos generados para el mismo contexto comparando sus puntuaciones.
+- Evaluacion automatica: util como metrica de calidad en pipelines de generacion en estonio e ingles.
+- Soporte bilingue estonio-ingles en la evaluacion de respuestas.
+- Integracion con transformers mediante `AutoModelForSequenceClassification` y `apply_chat_template`.
+- Compatible con text-embeddings-inference y endpoints compatibles segun los tags del repositorio.
+- No es un modelo generativo: no produce texto, solo puntuaciones.
+- No se documentan capacidades de tool calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Evaluación automática de respuestas en estonio: el modelo puede puntuar la calidad de salidas de asistentes conversacionales en estonio, sirviendo como juez en pipelines de evaluación continua.
-- Filtrado de datos para ajuste fino: usar la puntuación de recompensa para seleccionar las mejores respuestas de un corpus antes de entrenar modelos generativos.
-- RLHF y optimización de preferencias: integrar el modelo como función de recompensa en bucles de entrenamiento con PPO o DPO para alinear modelos estonios.
-- Control de calidad en atención al cliente: clasificar transcripciones o respuestas de agentes automáticos y detectar las de baja calidad para revisión humana.
-- Ranking de candidatos en sistemas de recuperación: puntuar y ordenar fragmentos de texto recuperados según su relevancia o calidad percibida.
-- Investigación lingüística en estonio: analizar la calidad de corpus y comparar estilos o registros mediante puntuaciones consistentes.
-- Moderación asistida: como señal adicional (no única) para priorizar contenido dudoso en colas de revisión, dado su carácter de clasificador.
+- RLHF y alineacion: usar el modelo como reward model en un bucle de optimizacion (PPO, DPO con reetiquetado) para ajustar un LLM generativo en estonio, aprovechando las preferencias recogidas en Tehisaru Baromeeter.
+- Evaluacion automatica de asistentes en estonio: puntuar respuestas de un chatbot desplegado y detectar regresiones de calidad sin necesidad de anotacion humana continua, gracias a su entrenamiento sobre preferencias reales del idioma.
+- Ranking de candidatos en generacion: dado un prompt, generar N respuestas con un modelo generativo y seleccionar la de mayor puntuacion del reward model, una tecnica de best-of-N sampling para mejorar la calidad final.
+- Filtrado de datos de entrenamiento: puntuar pares instruccion-respuesta de un corpus y descartar los de baja calidad antes de usarlos en fine-tuning, reduciendo ruido en el dataset.
+- Control de calidad en produccion: monitorizar conversaciones reales de un asistente y marcar aquellas con puntuaciones bajas para revision humana, priorizando el esfuerzo de anotacion.
+- Investigacion en preferencias multilingues: comparar la sensibilidad del modelo a respuestas en estonio frente a ingles y estudiar sesgos de preferencia en modelos multilingues.
+- Benchmarking interno de LLMs: usar el reward model como juez complementario a evaluaciones con LLM-as-a-judge, aportando una senal entrenada especificamente con preferencias humanas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (bf16/fp16): aproximadamente 140 GB, lo que exige múltiples GPU.
-- Cuantización a 8 bits: en torno a 70 GB de VRAM; a 4 bits: en torno a 35-40 GB (estimaciones teóricas a partir del número de parámetros, no verificadas para este checkpoint).
-- GPU recomendadas: 2x A100 80GB o 2x H100 80GB para bf16; una sola A100 80GB o H100 80GB podría bastar con cuantización a 8 bits.
-- No cabe en GPU de consumo convencionales (RTX 4090 de 24 GB) salvo con cuantizaciones agresivas a 4 bits y posible descarga parcial a CPU, con latencia elevada.
-- Opciones de despliegue: transformers (librería declarada), text-embeddings-inference y endpoints compatibles según los tags del Hub; vLLM, llama.cpp u Ollama no están confirmados para esta cabecera de clasificación.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precision completa (bf16/fp16): en torno a 139 GB solo para pesos, mas overhead de activaciones y cache KV, por lo que se recomienda un nodo multi-GPU.
+- GPU recomendadas: 2x A100 80GB o 2x H100 80GB en bf16; una sola H100 80GB no es suficiente para pesos completos sin cuantizacion.
+- Cuantizacion: con 8 bits cabria en aproximadamente 70 GB (una A100/H100 80GB); con 4 bits en torno a 35-40 GB, lo que permitiria ejecutarlo en una RTX 6000 Ada o A6000 de 48 GB, aunque la cuantizacion no esta documentada oficialmente para este checkpoint.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en RTX 3090 sin cuantizacion agresiva a 4 bits y offloading, con latencia muy degradada.
+- Opciones de despliegue: transformers con `device_map="auto"` y FlashAttention 2 segun la model card; text-embeddings-inference aparece en los tags; vLLM y TGI no estan confirmados para este checkpoint de clasificacion.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Tipo |
 |---|---|---|---|---|---|
-| tartuNLP/Llama-3.1-EstLLM-70B-TehisaruBaromeeter-Reward | 69,5B | No disponible | Clasificación / recompensa | Llama 3.1 | Hugging Face |
-| tartuNLP/Llama-3.1-EstLLM-70B-Instruct-0826 | ~70B | No disponible | Generación instructiva (estonio) | Llama 3.1 | Hugging Face |
-| Meta Llama-3.1-70B-Instruct | ~70B | 128.000 tokens | Generación instructiva | Llama 3.1 | Hugging Face |
-| Modelos de recompensa especializados (p. ej., variantes de HelpSteer) | Variable | No disponible | Puntuación de preferencias | Variable | Hugging Face |
+| tartuNLP/Llama-3.1-EstLLM-70B-TehisaruBaromeeter-Reward | 69,5B | no disponible | et, en | llama3.1 | Reward model |
+| nvidia/Llama-3.1-Nemotron-70B-Reward | ~70B | no disponible | en (principalmente) | llama3.1 | Reward model |
+| RLHFlow/Llama-3.1-8B-Reward | ~8B | no disponible | en | llama3.1 | Reward model |
+| Skywork/Skywork-Reward-Llama-3.1-8B | ~8B | no disponible | en | llama3.1 | Reward model |
 
-No se dispone de datos de rendimiento comparativo para este modelo concreto.
+La comparativa se basa en caracteristicas generales de la categoria; no se dispone de datos de rendimiento comparativo en la informacion proporcionada. La principal diferencia de este modelo es su especializacion en estonio y el uso de preferencias humanas recogidas en una plataforma propia, frente a alternativas mayoritariamente centradas en ingles.
 
 ## Limitaciones y advertencias
 
-- La model card está autogenerada y vacía: no hay documentación de sesgos, riesgos, datos de entrenamiento ni evaluación.
-- Riesgo de alucinación y de puntuaciones poco calibradas al no existir validación publicada.
-- Cobertura lingüística limitada a estonio e inglés; el comportamiento en castellano no está documentado ni garantizado.
-- Licencia Llama 3.1: impone restricciones de uso comercial, obligaciones de atribución y cláusulas específicas que deben revisarse antes de producción.
-- Al ser un clasificador de recompensa, no debe usarse como generador de texto ni como sustituto de un modelo instructivo.
-- El repositorio no registra descargas ni interacciones (0 descargas, 0 likes), lo que indica ausencia de validación por la comunidad.
-- No se confirma la longitud de contexto efectiva del ajuste; asumir 128.000 tokens sin verificación puede provocar fallos en entradas largas.
-- Uso en producción requiere evaluación propia con datos representativos antes de confiar en sus puntuaciones.
+- Sesgos conocidos: al entrenarse sobre preferencias recogidas en una plataforma concreta (Tehisaru Baromeeter), puede heredar sesgos de los anotadores y de la distribucion de prompts de esa plataforma.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero la puntuacion puede no correlacionar con la calidad real en dominios alejados del entrenamiento (por ejemplo, codigo, matematicas o jerga tecnica).
+- Limitaciones de idioma: el soporte esta declarado para estonio e ingles; su comportamiento en otros idiomas no esta garantizado.
+- Restricciones de licencia: la licencia llama3.1 impone condiciones de uso comercial, requisitos de atribucion y politicas de uso aceptable de Meta; es necesario revisarlas antes de un despliegue en produccion.
+- Uso previsto restringido: es un reward model, no un modelo de chat; usarlo como generador daria resultados incorrectos.
+- Dependencia del checkpoint base: cualquier limitacion del EstLLM 70B Instruct subyacente (conocimiento, sesgos) se traslada a las puntuaciones.
+- Sin datos de benchmarks publicos en la informacion disponible, por lo que la validacion en el caso de uso concreto es imprescindible antes de confiar en sus puntuaciones.
+- El ejemplo de la model card muestra puntuaciones negativas; la escala absoluta no es interpretable directamente, solo el orden relativo entre respuestas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tartuNLP/Llama-3.1-EstLLM-70B-TehisaruBaromeeter-Reward
+- Modelo en Hugging Face: https://huggingface.co/tartuNLP/Llama-3.1-EstLLM-70B-TehisaruBaromeeter-Reward
 - Modelo base: https://huggingface.co/tartuNLP/Llama-3.1-EstLLM-70B-Instruct-0826
-- Dataset de entrenamiento referenciado: https://huggingface.co/datasets/nvidia/HelpSteer3
-- Paper citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Organización tartuNLP: https://huggingface.co/tartuNLP
+- Plataforma Tehisaru Baromeeter: https://baromeeter.tartunlp.ai/
+- Dataset HelpSteer3: https://huggingface.co/datasets/nvidia/HelpSteer3
+- Paper EstLLM (arXiv): https://arxiv.org/abs/2603.02041

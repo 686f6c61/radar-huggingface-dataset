@@ -2,81 +2,96 @@
 
 ## Resumen
 
-Nemotron-3-Diarization-AIPod-HF es una distribución cuantizada en GGUF del modelo nvidia/Nemotron-3-Diarization, publicada por el usuario manateelazycat. Su propósito no es la generación de texto, sino la diarización de hablantes (speaker diarization): identificar quién habla y en qué intervalo de tiempo dentro de un audio. El repositorio está orientado a su despliegue en dispositivos NVIDIA Jetson (en concreto, una placa Thor en la red 192.168.1.104) dentro de un paquete de aplicación propio denominado AI Pod, con puerto de servicio 18036.
+Nemotron-3-Diarization-AIPod-HF es un paquete de pesos en formato GGUF (cuantización Q8_0) derivado del modelo nvidia/Nemotron-3-Diarization, publicado por el desarrollador manateelazycat. Su propósito no es la generación de texto, sino la diarización de hablantes: identificar quién habla y en qué intervalos temporales dentro de un audio, complementado con detección de actividad de voz (voice activity detection, VAD). El modelo se distribuye como parte de un paquete de despliegue mayor denominado AI Pod, orientado a dispositivos NVIDIA Jetson (en concreto, una placa Thor), con un servicio HTTP que expone endpoints de diarización.
 
-El modelo base cuenta con 99.260.363 parámetros (aproximadamente 99,3 millones) según los pesos en safetensors del repositorio, y se distribuye en formato GGUF con cuantización Q8_0 oficial. La model card describe una implementación nativa sobre NeMo-Speech.cpp con soporte CUDA, junto con un controlador que gestiona descarga, verificación, montaje de pesos en solo lectura y aislamiento por usuario.
+El modelo base pertenece a la familia Nemotron de NVIDIA y está pensado para procesamiento de habla. El autor ha portado la implementación a NeMo-Speech.cpp con soporte CUDA nativo, ha empaquetado los pesos oficiales en Q8_0 y ha construido una capa de servicio con puerto de negocio 18036, verificación de integridad de pesos, aislamiento por usuario y métricas Prometheus. La relevancia actual reside en que permite ejecutar diarización de hablantes en hardware de borde (edge) sin depender de servicios en la nube, algo útil para transcripción de reuniones, podcasts y sistemas de transcripción en local.
 
-La relevancia de esta ficha es acotada: se trata de un artefacto de despliegue muy específico, con documentación mayoritariamente en chino y centrada en el proceso de empaquetado y aceptación en hardware concreto, más que en las capacidades intrínsecas del modelo. No se publican resultados de benchmarks ni detalles del entrenamiento en la información disponible.
+El repositorio tiene un tamaño de 3,9 GB y los pesos en safetensors declaran 99.260.363 parámetros, lo que sitúa al modelo en la franja de ~100 millones de parámetros, coherente con un modelo acústico de diarización y no con un LLM generativo. La licencia es OpenMDW-1.1, una licencia abierta de pesos de modelo promovida por NVIDIA. El pipeline declarado en Hugging Face es voice-activity-detection.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de diarización de hablantes; implementación sobre NeMo-Speech.cpp) |
-| Parámetros totales | 99.260.363 |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Q8_0 (GGUF) |
+| Arquitectura | no disponible (modelo acústico de diarización de hablantes; implementación de inferencia NeMo-Speech.cpp con CUDA) |
+| Parametros totales | 99.260.363 (~99,3 M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio, no de texto) |
+| Tipos de cuantizacion | Q8_0 (GGUF); pesos safetensors del modelo base |
 | Idiomas soportados | no disponible |
 | Licencia | openmdw-1.1 |
-| Formato de pesos | GGUF (repo de 1,2 GB; árbol principal de 760 MB) |
+| Formato de pesos | GGUF (Q8_0) y safetensors; repositorio de 3,9 GB |
+| Pipeline declarado | voice-activity-detection |
+| Modelo base | nvidia/Nemotron-3-Diarization |
+| Puerto de servicio | 18036 |
+| Endpoints | /ready, /v1/models, /v1/audio/diarizations, /metrics |
+| Plataforma objetivo | NVIDIA Jetson (validado en placa Thor, 192.168.1.104) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base nvidia/Nemotron-3-Diarization en la documentación proporcionada. La model card del repositorio derivado se centra en la infraestructura de despliegue: implementación nativa sobre NeMo-Speech.cpp con CUDA, pesos Q8_0 oficiales y un paquete de modelo independiente (cloud.lazycat.aipod.nemotron3diar). El pipeline declarado en Hugging Face es voice-activity-detection, lo que sitúa la tarea en el ámbito del procesamiento de audio y la segmentación de habla.
+La información disponible no detalla la arquitectura interna del modelo base más allá de que se trata de un modelo de diarización de hablantes de NVIDIA dentro de la familia Nemotron, ejecutado mediante NeMo-Speech.cpp con aceleración CUDA. El recuento de parámetros (~99,3 M) es consistente con un modelo acústico especializado en tareas de segmentación y agrupación de hablantes, no con un transformer generativo de gran escala. No se especifican en la documentación proporcionada el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO, algo esperable en un modelo de audio y no de lenguaje.
 
-Tampoco se detallan los datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO), ni innovaciones técnicas del modelo en sí. La documentación sí describe elementos de ingeniería del despliegue: validación y reutilización exacta de pesos e imágenes, montaje de pesos en solo lectura, aislamiento de usuarios, operaciones de cancelación y reintento, y una política de producción sin descarga de pesos, sin instalación de dependencias en red y sin construcción de imágenes. Se mencionan diez rondas de perfilado y optimización de rendimiento realizadas en la placa Thor (192.168.1.104), con datos crudos en docs/evidence/ y un informe en docs/performance-report.md, aunque los resultados numéricos no se incluyen en la información disponible.
+La innovación técnica destacable de este repositorio no está en el entrenamiento, sino en el empaquetado y despliegue: cuantización Q8_0 en GGUF para reducir huella en dispositivos Jetson, verificación exacta de pesos e imágenes con doble fuente y comprobación anónima byte a byte, montaje de pesos en solo lectura, aislamiento por usuario, cancelación y reintento de trabajos, y conservación de datos por defecto. El autor documenta diez rondas de perfilado, optimización y remedición sobre la placa Thor, con informes de rendimiento y evidencias de aceptación en el propio repositorio.
 
 ## Capacidades
 
-- Diarización de hablantes: devuelve identificadores de hablante y tiempos de inicio y fin de cada intervención.
-- Detección de actividad de voz (voice activity detection), según el pipeline declarado.
-- Exposición mediante API HTTP con endpoints /ready, /v1/models, /v1/audio/diarizations y /metrics.
-- Ejecución nativa sobre NeMo-Speech.cpp con aceleración CUDA.
-- Despliegue empaquetado en LPK para dispositivos NVIDIA Jetson, con controlador de host para descarga, verificación y montaje de pesos.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes; el modelo no está orientado a esas tareas.
+- Diarización de hablantes: devuelve identificadores de hablante junto con marcas de inicio y fin de cada intervención.
+- Detección de actividad de voz (VAD), declarada como pipeline principal del modelo.
+- Procesamiento de audio en local sobre hardware NVIDIA Jetson, sin dependencia de servicios en la nube.
+- Exposición como servicio HTTP con endpoints /ready, /v1/models, /v1/audio/diarizations y /metrics.
+- Métricas Prometheus para monitorización de latencia y estado del servicio.
+- Gestión de trabajos con cancelación y reintento, y aislamiento por usuario.
+- No se documentan capacidades de generación de texto, código, matemáticas, visión, tool calling ni razonamiento multi-paso; no es un modelo de lenguaje.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Transcripción de reuniones con atribución de hablante: el endpoint /v1/audio/diarizations devuelve hablante y marcas temporales, lo que permite alinear después una transcripción ASR con cada interlocutor.
-- Actas y resúmenes de entrevistas: al segmentar por hablante, un pipeline posterior puede separar preguntas y respuestas y generar resúmenes atribuidos.
-- Subtitulado de contenido audiovisual: la salida con tiempos de inicio y fin facilita la generación de subtítulos con etiquetas de interlocutor.
-- Análisis de llamadas de atención al cliente: la diarización permite medir tiempos de habla de agente y cliente y detectar solapamientos, útil para control de calidad.
-- Investigación cualitativa: procesamiento de grabaciones de grupos focales o entrevistas semiestructuradas para separar participantes de forma automática.
-- Despliegue en el borde con NVIDIA Jetson: el paquete AI Pod y los pesos Q8_0 permiten ejecutar la diarización en una placa Thor sin depender de servicios en la nube, con métricas expuestas en /metrics para monitorización.
-- Integración en sistemas de videoconferencia autoalojados: el servicio en el puerto 18036 y los endpoints compatibles con el patrón /v1 permiten conectarlo a un orquestador interno de audio.
+- Transcripción de reuniones con atribución de hablante: el servicio recibe un audio y devuelve segmentos con identificador de hablante y tiempos, lo que permite etiquetar automáticamente las actas por participante.
+- Indexación de podcasts y entrevistas: la diarización permite separar las voces del presentador y los invitados para generar capítulos, resúmenes o búsquedas por interlocutor.
+- Sistemas de subtitulado en local: al ejecutarse en Jetson, puede alimentar pipelines de subtítulos en tiempo casi real sin enviar audio a terceros, algo relevante por privacidad.
+- Análisis de llamadas de atención al cliente: la separación agente/cliente y los intervalos de habla permiten calcular tiempos de respuesta y proporción de intervención.
+- Investigación en ciencias sociales y lingüística: la salida temporal estructurada facilita el análisis cuantitativo de turnos de palabra en corpus de audio.
+- Despliegue en entornos con conectividad limitada o requisitos de soberanía de datos: el empaquetado AI Pod está diseñado para no descargar pesos ni instalar dependencias en producción, lo que encaja en instalaciones aisladas.
+- Integración en plataformas de videoconferencia autoalojadas: el endpoint /v1/audio/diarizations puede consumirse desde un servicio interno que enriquezca las grabaciones con metadatos de hablante.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona diez rondas de perfilado y optimización con datos en docs/evidence/ y un informe en docs/performance-report.md, pero las cifras concretas no se incluyen en el material proporcionado.
+No se han publicado resultados de benchmarks estándar (DER, MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor sí referencia un informe de rendimiento propio con diez rondas de perfilado y remedición sobre la placa Thor, pero los valores numéricos no se incluyen en la documentación proporcionada, por lo que no se reproducen aquí.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con 99,3 millones de parámetros y cuantización Q8_0, el peso de los pesos ronda 1 GB, por lo que la huella de memoria es reducida, pero no se documentan cifras oficiales de VRAM.
-- GPU recomendadas: el despliegue documentado se ha validado en una NVIDIA Jetson Thor (192.168.1.104). No se especifican otras GPU compatibles.
-- GPU de consumo: no se confirma compatibilidad con GPU de consumo; el foco declarado es Jetson.
-- Opciones de despliegue: paquete LPK propio (cloud.lazycat.aipod.nemotron3diar v0.1.0) con servicio en el puerto 18036; ejecución nativa sobre NeMo-Speech.cpp con CUDA. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada; el informe de rendimiento referenciado no incluye cifras en el material disponible.
+- VRAM estimada: no disponible de forma explícita; con ~99,3 M de parámetros en Q8_0, la huella de pesos ronda 100 MB, aunque el repositorio completo ocupa 3,9 GB (incluye artefactos de empaquetado).
+- GPU recomendadas: validado en NVIDIA Jetson Thor; el autor menciona portabilidad pendiente a otra máquina (192.168.1.50) sin confirmar disponibilidad.
+- ¿Cabe en GPU de consumo? Por tamaño de parámetros, sí es plausible en GPUs de consumo con suficiente memoria, pero no se documenta una validación en RTX 4090 u otras tarjetas de consumo.
+- Opciones de despliegue: paquete AI Pod con servicio HTTP propio (puerto 18036), NeMo-Speech.cpp con CUDA; no se documenta soporte de vLLM, llama.cpp genérico, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada; el autor remite a su informe de rendimiento interno.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de otros modelos de diarización comparables (parámetros, contexto, rendimiento o licencia) que permitan una comparación rigurosa.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Nemotron-3-Diarization-AIPod-HF (este) | ~99,3 M | no aplica | Diarización + VAD | openmdw-1.1 | GGUF Q8_0, paquete AI Pod para Jetson |
+| nvidia/Nemotron-3-Diarization (base) | no disponible | no aplica | Diarización | openmdw-1.1 | Pesos originales en Hugging Face |
+| pyannote/speaker-diarization (referencia de la categoría) | no disponible en esta ficha | no aplica | Diarización | no disponible | Pesos y pipeline en Hugging Face |
+
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada, por lo que la comparación se limita a parámetros, licencia y formato de distribución.
 
 ## Limitaciones y advertencias
 
-- La documentación está mayoritariamente en chino y muy centrada en el proceso de empaquetado y aceptación en hardware concreto, no en las capacidades del modelo.
-- El estado de validación es parcial: la fase en la placa Thor (192.168.1.104) se declara completada, pero el despliegue en 192.168.1.50 queda pendiente de notificación del usuario y no se declara operativo. La matriz de soporte oficial depende de la lista final aceptada.
-- No se publican benchmarks, detalles de entrenamiento ni composición del dataset, lo que impide evaluar sesgos y calidad de forma independiente.
-- No se documentan idiomas soportados; la diarización puede degradarse en condiciones de solapamiento de voces, ruido o códigos de cambio de idioma, aunque no se aportan datos concretos al respecto.
-- Riesgo de alucinación no aplicable en el sentido de generación de texto, pero sí existe riesgo de asignación errónea de hablantes o de segmentación incorrecta en audios complejos; no se cuantifica.
-- Licencia openmdw-1.1: deben revisarse sus términos antes de uso comercial; la información disponible no detalla las obligaciones concretas.
-- El repositorio tiene un uso muy bajo (55 descargas, 0 likes) y un único contribuidor, por lo que no cuenta con validación comunitaria amplia.
-- La política de producción descrita exige no descargar pesos ni instalar dependencias en red en tiempo de ejecución, lo que condiciona el diseño del despliegue.
+- La model card está redactada principalmente en chino e incluye instrucciones de despliegue específicas del autor; no es una model card estándar de Hugging Face.
+- El modelo está validado únicamente en una placa Jetson Thor concreta (192.168.1.104); el propio autor indica que la portabilidad a otras máquinas está pendiente y no debe asumirse.
+- El paquete incluye rutas absolutas y scripts de mantenimiento propios del entorno del autor; no es un artefacto genérico listo para cualquier infraestructura.
+- No se documentan idiomas soportados, sesgos conocidos ni tasas de error de diarización (DER), lo que impide evaluar su calidad objetiva.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de asignación errónea de hablantes o de segmentación incorrecta en audio con solapamiento de voces o ruido.
+- Licencia OpenMDW-1.1: es una licencia abierta, pero conviene revisar sus términos antes de uso comercial, especialmente en lo relativo a atribución y redistribución de pesos derivados.
+- El repositorio mezcla pesos del modelo con artefactos de empaquetado (LPK, evidencias, scripts), lo que complica su reutilización fuera del ecosistema AI Pod.
+- No se documenta soporte de tool calling, agentes ni generación de texto; no debe confundirse con un LLM.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/manateelazycat/Nemotron-3-Diarization-AIPod-HF
-- Árbol de ficheros: https://huggingface.co/manateelazycat/Nemotron-3-Diarization-AIPod-HF/tree/main
+- Hugging Face: https://huggingface.co/manateelazycat/Nemotron-3-Diarization-AIPod-HF
 - Modelo base: https://huggingface.co/nvidia/Nemotron-3-Diarization
-- Documentación interna referenciada en la model card (no enlazada directamente en la información disponible): docs/model-host-protocol.md, docs/benchmark-contract.md, docs/performance-report.md, docs/operation-notes.md, docs/evidence/final-lpk-acceptance.json, docs/evidence/migration-state.json
-- Paquete de despliegue referenciado: lpk/cloud.lazycat.aipod.nemotron3diar-v0.1.0.lpk y release-receipt.json (rutas relativas dentro del repositorio)
+- Informe de rendimiento (referenciado en la model card): docs/performance-report.md (dentro del repositorio)
+- Contrato de benchmark (referenciado): docs/benchmark-contract.md (dentro del repositorio)
+- Evidencias de aceptación (referenciadas): docs/evidence/final-lpk-acceptance.json y docs/evidence/migration-state.json (dentro del repositorio)
+- Paquete LPK (referenciado): lpk/cloud.lazycat.aipod.nemotron3diar-v0.1.0.lpk (dentro del repositorio)
+- Repositorio de referencia del autor (mencionado en la model card): lzc-aipod-nemotron-3.5-transcribe (ruta local del autor, sin URL pública confirmada)

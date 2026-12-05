@@ -2,93 +2,92 @@
 
 ## Resumen
 
-qwen35-4b-remotion-GGUF es una adaptación cuantizada en formato GGUF de un fine-tune con LoRA sobre el modelo multimodal Qwen/Qwen3.5-4B. Lo publica el usuario jamesedit y su propósito es muy concreto: generar ficheros de composición completos en Remotion, React y TypeScript (extension `.tsx`) a partir de una instrucción breve. Conserva la capacidad de visión del modelo base, de modo que también puede leer capturas de pantalla o imágenes de referencia.
+qwen35-4b-remotion es un ajuste fino mediante QLoRA del modelo multimodal Qwen/Qwen3.5-4B, publicado por el usuario jamesedit en formato GGUF para llama.cpp. Su proposito es muy concreto: generar archivos de composicion completos de Remotion (React + TypeScript, extension `.tsx`) a partir de un prompt breve. La especializacion corrige un fallo observable del modelo base, que en esta tarea entraba en bucles de repeticion y producia salidas inutilizables.
 
-El modelo resuelve un nicho muy específico dentro de la generación de código: la creación de vídeos programáticos con Remotion, una librería que permite construir vídeos con componentes React. El fine-tune se entrenó con 47 ficheros `.tsx` escritos a mano, por lo que su especialización es estrecha y deliberadamente acotada. Fuera de ese dominio, el comportamiento es el del Qwen3.5-4B original.
+El modelo conserva la torre de vision original de Qwen3.5-4B, de modo que sigue aceptando imagenes y capturas de pantalla como entrada, aunque el ajuste solo afecta al decodificador de texto. Con 4.326.350.848 parametros totales (4,33 mil millones) y una ventana de contexto declarada de 262.144 tokens en el GGUF, es un modelo pequeno que cabe en hardware de consumo.
 
-La relevancia práctica está en su tamaño: con 4.205.751.296 parámetros totales y una cuantización Q4_K_M de 2,55 GB (más un proyector de visión de 0,63 GB), puede ejecutarse en hardware de consumo mediante llama.cpp o LM Studio. La arquitectura del modelo base es de tipo transformer con atención lineal híbrida (la model card menciona tensores `ssm_beta` y `in_proj_qkv`, propios de un diseño híbrido), aunque la información disponible no detalla la composición exacta.
+Es relevante para desarrolladores que trabajan con Remotion y quieren generar composiciones de video programaticas sin escribir todo el codigo a mano, y como ejemplo de ajuste fino narrow sobre un modelo base pequeno con cuantizacion de 4 bits y soporte de vision preservado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido (base Qwen3.5-4B; arquitectura `qwen35` en llama.cpp, con componentes de atención lineal/SSM) |
-| Parametros totales | 4.205.751.296 (4,21B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 262.144 tokens declarados en el GGUF; el autor recomienda cargar 8.192–16.384 en equipos convencionales |
-| Tipos de cuantizacion | Q4_K_M (única cuantización publicada); proyector de visión en F16 |
-| Idiomas soportados | Inglés (en), tailandés (th) |
-| Licencia | Apache-2.0 (heredada de Qwen/Qwen3.5-4B) |
-| Formato de pesos | GGUF (llama.cpp); 378 tensores |
+| Arquitectura | Transformer multimodal (Qwen3.5), decodificador de texto con torre de vision; incluye bloque MTP (multi-token prediction) |
+| Parametros totales | 4.326.350.848 (4,33 mil millones) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 262.144 tokens declarados en el GGUF; el autor recomienda cargar 8.192-16.384 |
+| Tipos de cuantizacion | Q4_K_M (unico archivo de texto publicado); proyector de vision en F16 |
+| Idiomas soportados | ingles (en), tailandes (th) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp); checkpoint base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un modelo multimodal Apache-2.0 que procesa texto e imágenes (pipeline `image-text-to-text`). Sobre él se aplicó un fine-tune QLoRA en 4 bits NF4 con cómputo en bf16. La configuración LoRA es r=16, alpha=32 y dropout de 0,05, aplicada a las proyecciones `q/k/v/o_proj`, `in_proj_qkv`, `in_proj_z`, `out_proj` y `gate/up/down_proj` del decodificador de texto. La torre de visión quedó intacta. El entrenamiento movilizó 30,5 millones de parámetros entrenables, un 0,67 % del total de 4,57B declarado en la model card.
+El modelo parte de Qwen/Qwen3.5-4B, un transformer multimodal con decodificador de texto y torre de vision, que en el GGUF se empaqueta con arch `qwen35` y 33 bloques (32 capas mas 1 bloque MTP). El ajuste se realizo con QLoRA en 4 bits NF4 con computo en bf16, usando LoRA con r=16, alpha=32 y dropout de 0,05 sobre las proyecciones `q/k/v/o_proj`, `in_proj_qkv`, `in_proj_z`, `out_proj` y `gate/up/down_proj` del decodificador de texto. La torre de vision no se entreno. El total de parametros entrenables fue de 30,5 millones, un 0,67 % de los 4.570 millones del modelo base.
 
-El conjunto de datos es extremadamente reducido: 47 ficheros `.tsx` de Remotion escritos a mano, una sola época y longitud máxima de 1536 tokens. No se menciona RLHF, DPO ni ninguna otra fase de alineación posterior. La conversión a GGUF se realizó con `convert_hf_to_gguf.py` en F16 y posterior cuantización con `llama-quantize` a Q4_K_M; el proyector multimodal se exportó por separado con la bandera `--mmproj`. La cabeza de predicción multi-token (MTP) del modelo base no se transfiere en `merge_and_unload()`, por lo que esta build carece de decodificación especulativa MTP.
+Los datos de entrenamiento son 47 archivos `.tsx` de Remotion escritos a mano, con una sola epoca y longitud maxima de 1536 tokens. La receta de inferencia recomendada es `enable_thinking = false`, `repetition_penalty = 1.15`, decodificacion greedy y `max_new_tokens >= 3072`. La cabeza MTP no la conserva `merge_and_unload()`, por lo que el autor copio los 15 tensores `mtp.*` byte a byte desde el checkpoint base al safetensors fusionado antes de la conversion; el GGUF resultante tiene los 393 tensores y `nextn_predict_layers = 1`, de modo que la decodificacion especulativa MTP queda intacta.
 
 ## Capacidades
 
-- Generación de ficheros de composición completos en Remotion, React y TypeScript (`.tsx`) a partir de una instrucción corta.
-- Comprensión de imágenes y capturas de pantalla mediante el proyector multimodal (requiere el fichero `mmproj`).
-- Depuración visual: puede analizar una captura de una composición y señalar errores.
-- Generación de texto general y razonamiento heredados del Qwen3.5-4B base.
-- Soporte multilingüe limitado a inglés y tailandés según los metadatos del modelo.
-- Modo de pensamiento (`enable_thinking`) disponible en el modelo base, aunque el autor recomienda desactivarlo para esta tarea.
-- No se documenta soporte explícito de tool calling ni de flujos de agentes multi-paso en la información disponible.
+- Generacion de archivos completos de composicion Remotion (`.tsx`) con React y TypeScript a partir de un prompt corto.
+- Entrada de imagen y captura de pantalla (image-text-to-text) mediante el proyector de vision `mmproj`, con calidad de vision equivalente a la del modelo base.
+- Generacion de texto y conversacion general al nivel del modelo base.
+- Soporte multilingue limitado a ingles y tailandes.
+- Capacidad de escribir archivos largos (salidas de 300 lineas o mas) siempre que se permita un limite de tokens generados suficiente.
+- No se documenta soporte de tool calling ni de razonamiento multi-paso en la informacion disponible.
+- El modo thinking existe en el modelo base, pero el autor recomienda desactivarlo para esta tarea porque produce archivos cortos o incompletos.
 
 ## Casos de uso
 
-- Generación de tarjetas de título animadas: el modelo produce un componente `.tsx` completo de Remotion a partir de una instrucción como "title card que se desliza hacia dentro", con animaciones y estilos incluidos.
-- Creación de transiciones y efectos: permite describir una transición (fundido, deslizamiento, escala) y obtener el código del componente con los fotogramas y la interpolación configurados.
-- Depuración de composiciones existentes: mediante `llama-mtmd-cli` o la API con `image_url`, se le pasa una captura del render y el modelo identifica problemas de maquetación o de animación.
-- Prototipado rápido de vídeo programático: equipos que ya usan Remotion pueden generar borradores de composiciones en segundos y refinarlos manualmente, reduciendo el tiempo de arranque de cada pieza.
-- Asistente local en el editor: al ejecutarse con llama.cpp o LM Studio en una máquina de desarrollo, puede integrarse en un flujo de trabajo sin enviar código a servicios externos, algo relevante para material no publicable.
-- Generación de componentes React/TypeScript auxiliares: aunque especializado en Remotion, el modelo base aporta conocimientos de React y TypeScript que permiten generar componentes de apoyo (controles, layouts, utilidades de animación).
-- Automatización de plantillas de vídeo: para productoras o creadores que generan series de vídeos con estructura repetida, el modelo puede producir variantes de una composición a partir de parámetros descriptivos.
+- Generacion de composiciones de video programaticas: dado un prompt como "tarjeta de titulo que entra deslizando", el modelo produce un archivo `.tsx` completo y cerrado correctamente, listo para integrarse en un proyecto Remotion.
+- Iteracion sobre composiciones existentes: enviando una captura de pantalla de una composicion junto con una pregunta, el modelo puede senalar errores de maquetacion o de codigo gracias a la torre de vision.
+- Automatizacion de plantillas de video: generar variantes de una misma composicion (titulos, transiciones, animaciones) cambiando el prompt, con salidas deterministas mediante decodificacion greedy.
+- Prototipado rapido para equipos de diseno: convertir una descripcion textual o un mockup en imagen en un componente React funcional sin escribir el boilerplate de Remotion.
+- Servicio local de generacion de codigo: desplegado con `llama-server` y el endpoint compatible con OpenAI (`/v1/chat/completions`), se puede integrar en un editor o en un pipeline interno que acepte `image_url` en base64.
+- Asistente de depuracion de composiciones: analizar capturas de errores de render o de consola y proponer correcciones sobre el codigo TypeScript.
+- Ejemplo de referencia para ajuste fino narrow: sirve como plantilla metodologica para especializar un modelo base pequeno en un dominio concreto conservando vision y MTP.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor solo documenta una comparacion A/B cualitativa con el modelo base en la tarea de Remotion:
+
+| Tarea | Qwen3.5-4B base | Este modelo |
+|---|---|---|
+| Generacion de tarjeta de titulo Remotion (thinking off, repetition penalty 1.15, greedy) | Bucle de repeticion: la misma linea de import repetida cientos de veces, archivo inutilizable | Archivo `.tsx` completo de 304 lineas, cerrado correctamente con `};` |
+| Uso directo sin correcciones | No | Si, como maximo correcciones menores |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3,2 GB en Q4_K_M sumando el modelo (2,55 GB) y el proyector de visión (0,63 GB); el contexto adicional consume memoria según la longitud configurada.
-- Cabe en GPU de consumo: sí, en tarjetas con 6 GB o más de VRAM (RTX 3060, RTX 4060, RTX 4070, RTX 4090). También puede ejecutarse en CPU, aunque con menor throughput.
-- GPU recomendadas para uso cómodo: RTX 4090 o superiores para mayor velocidad; A100/H100 no son necesarias por el tamaño del modelo.
-- Despliegue: llama.cpp (versión b12823 o superior), `llama-server` con endpoint compatible con OpenAI en `/v1/chat/completions`, LM Studio con runtime llama.cpp 2.80.1 o superior, y `llama-mtmd-cli` para entrada de imágenes.
-- Configuración recomendada: contexto de 8.192–16.384 tokens (el valor declarado de 262.144 provoca falta de memoria en equipos normales), `enable_thinking = false`, `repetition_penalty = 1.15`, decodificación greedy y `max_new_tokens >= 3072` para evitar truncamientos.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: el archivo de texto Q4_K_M ocupa 2,61 GB y el proyector de vision F16 0,63 GB, unos 3,3 GB en total; con cache KV para 8K-16K de contexto el consumo realista ronda los 4-6 GB.
+- GPU recomendadas: cualquier GPU consumer con 6 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4090) es suficiente; en A100/H100 el modelo queda muy desaprovechado pero funciona sin problema.
+- Cabe en GPU consumer: si, practicamente en toda la gama actual con 6 GB o mas.
+- Opciones de despliegue: llama.cpp (b12823 o superior), `llama-cli`, `llama-mtmd-cli` para vision, `llama-server` con API compatible con OpenAI, y LM Studio con runtime llama.cpp 2.80.1 o superior. Runtimes antiguos (2.71 y anteriores) fallan con el error `tensor 'blk.0.ssm_beta.weight' not found`.
+- Contexto practico: cargar los 262.144 tokens declarados agota la memoria en una maquina normal; el autor recomienda 8.192-16.384.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Visión | Licencia | Especialización |
+| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen35-4b-remotion (este) | 4,21B | 262.144 (recomendado 8K–16K) | Sí (con mmproj) | Apache-2.0 | Remotion / React / TSX |
-| Qwen/Qwen3.5-4B (base) | 4,57B | No disponible en la información | Sí | Apache-2.0 | Propósito general multimodal |
-| Alternativas de código de ~4B | No disponible | No disponible | No disponible | No disponible | No disponible |
+| qwen35-4b-remotion (este modelo) | 4,33 mil millones | 262.144 declarados (8K-16K recomendado) | Si | Apache-2.0 | GGUF en Hugging Face |
+| Qwen/Qwen3.5-4B (base) | 4,57 mil millones | no disponible | Si | Apache-2.0 | safetensors en Hugging Face |
+| Alternativas especializadas en generacion de codigo React/TypeScript de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de comparativas de rendimiento con otros modelos en la información proporcionada.
+La unica comparacion documentada es con el modelo base, donde este ajuste supera claramente en la tarea de Remotion pero mantiene el mismo nivel en el resto de capacidades.
 
 ## Limitaciones y advertencias
 
-- Especialización muy estrecha: el fine-tune se entrenó con solo 47 ficheros y una época, por lo que la calidad fuera del dominio Remotion/React/TypeScript no está garantizada y puede degradarse respecto al modelo base.
-- Riesgo de bucles: sin `repetition_penalty` de 1.15 el autor advierte de que el modelo entra en repeticiones.
-- Truncamiento: con `max_new_tokens` por debajo de 3072 el modelo puede generar ficheros incompletos, ya que escribe archivos enteros.
-- El modo de pensamiento (`enable_thinking = true`) produce ficheros cortos e incompletos según el autor; debe desactivarse.
-- La comprensión de imágenes es la del Qwen3.5-4B original, sin fine-tune; no está especializada en lectura de capturas de Remotion más allá de lo que aporte el modelo base.
-- El fichero `mmproj` es obligatorio para visión; sin él el modelo funciona solo con texto.
-- Requiere versiones recientes de llama.cpp (b12823+) o LM Studio (runtime 2.80.1+); versiones anteriores fallan con el error `tensor 'blk.0.ssm_beta.weight' not found`.
-- Cargar el contexto declarado de 262.144 tokens agota la memoria en equipos convencionales.
-- Idiomas: solo inglés y tailandés declarados; el castellano no figura entre los idiomas soportados.
-- Sin decodificación especulativa MTP en esta build.
-- Sesgos: no documentados en la información disponible; al heredar el modelo base, pueden persistir los sesgos de Qwen3.5-4B.
-- Licencia Apache-2.0: permite uso comercial, pero conviene verificar los términos del modelo base Qwen3.5-4B.
+- Especializacion muy estrecha: fuera de la generacion de composiciones Remotion el modelo rinde como el base, sin mejoras.
+- Entrenado con solo 47 archivos y una epoca, por lo que puede sobreajustar a los estilos presentes en ese corpus y fallar ante patrones de Remotion poco representados.
+- Con thinking activado produce archivos cortos o incompletos; sin `repetition_penalty` entra en bucles.
+- Requiere `max_new_tokens >= 3072`; limites menores truncan el archivo generado.
+- El proyector `mmproj` es obligatorio para entrada de imagen; sin el, el modelo solo procesa texto.
+- Riesgo de alucinacion en APIs de Remotion, props o imports que no existan en la version instalada del usuario.
+- Idiomas limitados a ingles y tailandes; el castellano no esta cubierto de forma declarada.
+- Licencia Apache-2.0 permite uso comercial, pero se hereda del modelo base y conviene verificar las condiciones de Qwen3.5-4B.
+- Repositorio con pocas descargas (276) y ningun like en el momento de la consulta, sin validacion externa de la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/jamesedit/qwen35-4b-remotion-GGUF
+- Modelo en Hugging Face: https://huggingface.co/jamesedit/qwen35-4b-remotion-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Remotion (librería): no se proporciona enlace en la información disponible
-- llama.cpp: no se proporciona enlace en la información disponible
-- LM Studio: no se proporciona enlace en la información disponible

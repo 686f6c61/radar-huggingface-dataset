@@ -91,16 +91,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Kataguru-Sceptic-35B-A3B-Georgian-v3.2 - Hugging Face",
-      "url": "https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Georgian-v3.2",
-      "snippet": "Unlike conventional Continued Pre-Training (CPT) models that overwrite all parameters and degrade mathematical, scientific, and coding intelligence, Kataguru-Sceptic-35B-A3B-Georgian-v3.2 keeps all 254 core Sceptic experts (#0..#253) 100 % frozen and expands each of the 40 MoE layers from 254 -> 256 experts by adding two dedicated Georgian specialist experts (#254 and #255) alongside ..."
-    },
-    {
-      "title": "README.md · kataguru/Kataguru-Sceptic-35B-A3B-v2.6-GGUF at main",
-      "url": "https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-v2.6-GGUF/blob/main/README.md",
-      "snippet": "LM Studio Jan vLLM How to use kataguru/Kataguru-Sceptic-35B-A3B-v2.6-GGUF with vLLM: Install from pip and serve model"
-    }
-  ]
+  "sources": []
 }

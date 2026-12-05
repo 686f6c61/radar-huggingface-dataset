@@ -2,98 +2,103 @@
 
 ## Resumen
 
-RiderJones/Qwen3.8-27b-merged-qwopus-thinkingcap-swift1.5 es un modelo de lenguaje multimodal (image-text-to-text) fruto de la fusión de cuatro modelos derivados de la familia Qwen3.8, publicado por el usuario RiderJones en Hugging Face. No se trata de un entrenamiento original, sino de un "merge" realizado con la herramienta mergekit aplicando el método TIES (Trim, Elect Sign & Merge), una técnica de fusión de pesos que busca combinar las capacidades de varios modelos sin necesidad de reentrenamiento. El modelo resultante conserva la arquitectura del Qwen3.8-27B original, con aproximadamente 27.780 millones de parámetros en formato bfloat16.
+Qwen3.8-27b-merged-qwopus-thinkingcap-swift1.5 es un modelo de lenguaje de 27.781 millones de parámetros creado por el usuario RiderJones mediante la técnica de fusión de pesos DARE-TIES con mergekit. Parte del modelo base Qwen/Qwen3.8-27B y combina tres fine-tunes complementarios orientados a código y razonamiento: Qwopus3.8-27B-Coder-Flash (Jackrong), Swift-1.5-Qwen3.8-27b (ukisai) y ThinkingCap-Qwen3.8-27B (bottlecapai). El objetivo declarado es resolver problemas típicos del base, como los bucles circulares en las etiquetas think, la deriva lógica a mitad de generación y la incapacidad de completar aplicaciones complejas en un solo paso.
 
-El interés de esta ficha radica en que ejemplifica una práctica habitual en la comunidad open source: crear modelos "todo en uno" combinando especializaciones. En este caso, se mezclan un modelo orientado a código (Qwopus3.8-27B-Coder-Flash), un modelo con capacidades de razonamiento extendido o "thinking" (ThinkingCap-Qwen3.8-27B), un modelo ajustado (Swift-1.5-Qwen3.8-27b) y el modelo base Qwen3.8-27B como ancla neutral. El resultado pretende aunar generación de código, razonamiento multi-paso y conversación.
+La innovación principal es la preservación de las 15 cabezas nativas de Multi-Token Prediction (MTP) del modelo Qwen original, extraídas y registradas en el índice de safetensors. Esto permite decodificación especulativa sin modelo draft separado, con velocidades reportadas de 40-60 tokens por segundo en generación de código y 25-40 t/s en texto general dentro de llama.cpp.
 
-Sin embargo, la información pública disponible es muy limitada: el autor no ha publicado resultados de benchmarks, no especifica la licencia, no detalla los idiomas soportados ni documenta las capacidades reales del modelo fusionado. La model card se limita a describir la configuración YAML del merge. Por tanto, esta ficha debe leerse como una descripción técnica de la receta de fusión y de las expectativas razonables sobre el modelo base, no como una evaluación empírica del rendimiento del modelo fusionado.
+El modelo se distribuye bajo licencia Apache 2.0, en formato safetensors con pesos en bfloat16, y está etiquetado como image-text-to-text, aunque la model card se centra exclusivamente en generación de código, razonamiento y tareas conversacionales. Es relevante para desarrolladores que buscan un modelo local de 27B con razonamiento estructurado y aceleración MTP integrada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.8-27B; detalles exactos no disponibles) |
-| Parametros totales | 27.781.427.952 (~27,8 mil millones) |
-| Parametros activos | no disponible (no es un modelo MoE según la información disponible) |
+| Arquitectura | Transformer denso (Qwen3.5), con cabeza MTP para decodificacion especulativa |
+| Parametros totales | 27.781.427.952 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16; se asume compatibilidad con cuantizaciones estándar GGUF/AWQ/GPTQ, pero no está documentado) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (bfloat16) |
-| Pipeline | image-text-to-text (multimodal) |
-| Metodo de creacion | mergekit, método TIES |
-| Modelo base del merge | Qwen/Qwen3.8-27B |
-| Modelos fusionados | Jackrong/Qwopus3.8-27B-Coder-Flash, ukisai/Swift-1.5-Qwen3.8-27b, bottlecapai/ThinkingCap-Qwen3.8-27B |
-| Tamano del repositorio | 55,6 GB |
-| Libreria | transformers |
+| Tipos de cuantizacion | GGUF: IQ3_S, Q4, Q5, Q6, Q8_0, BF16 (repo GGUF separado); pesos originales en bfloat16 |
+| Idiomas soportados | en (segun etiquetas; no se declaran otros) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (bfloat16), GGUF en repo secundario |
 
 ## Arquitectura y entrenamiento
 
-El modelo no ha sido entrenado desde cero: es el resultado de una fusión de pesos mediante TIES, un método publicado en el artículo arXiv:2306.01708 que aborda el problema de la interferencia entre parámetros al combinar varios modelos. TIES consta de tres pasos: poda de los pesos de menor magnitud (controlada por el parámetro `density`), elección de signo por consenso entre los modelos (elect sign) y media de los pesos que coinciden en signo, con normalización opcional. La configuración empleada usa Qwen/Qwen3.8-27B como ancla neutral y aplica los siguientes pesos y densidades: Qwopus3.8-27B-Coder-Flash con peso 0,60 y densidad 0,75; Swift-1.5-Qwen3.8-27b con peso 0,25 y densidad 0,45; y ThinkingCap-Qwen3.8-27B con peso 0,15 y densidad 0,35. Se activa `normalize: true` e `int8_mask: true`, y el resultado se guarda en bfloat16.
+El modelo es una fusión de pesos, no un entrenamiento desde cero. Se aplicó el método DARE-TIES con el base Qwen/Qwen3.8-27B como ancla neutra, normalización activada y máscara int8. Los tres modelos fusionados aportan pesos con densidades y coeficientes distintos: Qwopus3.8-27B-Coder-Flash al 60% de peso y 0.75 de densidad (aporta razonamiento estructural y estética front-end), Swift-1.5-Qwen3.8-27b al 25% y 0.45 de densidad (estabiliza la ejecución y evita bucles de autocorrección) y ThinkingCap-Qwen3.8-27B al 15% y 0.35 de densidad (regulariza la verbosidad del chain-of-thought).
 
-La arquitectura subyacente es la del Qwen3.8-27B, un transformer de aproximadamente 27,8 mil millones de parámetros. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si los modelos de origen utilizaron RLHF, DPO u otras técnicas de alineación. Tampoco se documentan innovaciones técnicas específicas del merge más allá del propio método TIES. Dado que los modelos de origen parecen incluir variantes orientadas a código y a razonamiento "thinking", es razonable esperar que el modelo fusionado herede parte de esas capacidades, pero no hay evidencia publicada que lo confirme.
+Tras la fusión se realizaron dos pasos: inyección de la plantilla ChatML con etiquetas think en tokenizer_config.json, y trasplante de las 15 cabezas MTP (tensores mtp.* y blk.64.nextn.*) desde el modelo Qwen original a model-mtp-head.safetensors. La arquitectura subyacente es un transformer denso de la familia Qwen3.5, con decodificación especulativa nativa vía MTP. No se especifican en la información disponible el número de tokens de entrenamiento ni la composición del dataset de los modelos originales.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, heredada del modelo base Qwen3.8-27B y de los ajustes de los modelos fusionados.
-- Procesamiento de imagen y texto (pipeline image-text-to-text), según la etiqueta del repositorio; no se detalla el codificador visual ni la resolución soportada.
-- Generación de código: el modelo Qwopus3.8-27B-Coder-Flash es el de mayor peso en el merge (0,60), por lo que se espera un sesgo hacia tareas de programación.
-- Razonamiento multi-paso o "thinking": el modelo ThinkingCap-Qwen3.8-27B aporta un 0,15 de peso, lo que sugiere cierta capacidad de razonamiento extendido, aunque sin documentación oficial.
-- Soporte de tool calling / function calling: no disponible de forma explícita en la información proporcionada; probablemente heredado del modelo base, pero no confirmado.
-- Capacidades multilingües: no disponibles; no se especifican idiomas en la model card.
-- Capacidades de agente: no documentadas.
+- Generación de código en un solo paso para aplicaciones complejas (juegos tipo Choplifter, Space Invaders, utilidades multi-herramienta) con física 2D y máquinas de estado.
+- Razonamiento estructurado con etiquetas think, con un uso reportado de 20-30% más tokens de pensamiento que fine-tunes podados, orientado a planificación arquitectónica.
+- Generación de interfaces HTML/CSS/JS con estética cuidada sin necesidad de prompting explícito de estilo.
+- Decodificación especulativa nativa mediante cabeza MTP, sin modelo draft externo.
+- Capacidades conversacionales multi-turno mediante plantilla ChatML.
+- Soporte declarado de image-text-to-text en el pipeline (aunque la model card no detalla capacidades de visión).
+- Tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente y multi-step reasoning: no disponible explícitamente, aunque el razonamiento estructurado lo sugiere.
+- Multilingüe: solo inglés declarado.
 
 ## Casos de uso
 
-- Asistencia en programación dentro del IDE: el peso dominante del modelo Coder-Flash (0,60) sugiere que el modelo fusionado puede emplearse para autocompletado, generación de funciones y explicación de código en editores como VS Code o JetBrains, siempre que se valide empíricamente su calidad.
-- Chat técnico con soporte de imágenes: al ser un modelo image-text-to-text, puede usarse para responder preguntas sobre capturas de pantalla, diagramas de arquitectura o fragmentos de código renderizados, combinando comprensión visual y generación de texto.
-- Razonamiento asistido en documentación técnica: la componente ThinkingCap puede aprovecharse para tareas de análisis multi-paso, como descomponer un problema de diseño o revisar un plan de migración, aunque sin benchmarks que lo respalden.
-- Prototipado rápido de asistentes conversacionales: al ser compatible con transformers y safetensors, puede desplegarse en pipelines de Hugging Face para experimentar con diálogos multi-turno antes de invertir en un modelo comercial.
-- Investigación sobre técnicas de merge: el modelo es un caso de estudio útil para analizar cómo afecta la combinación TIES con distintos pesos y densidades a las capacidades finales, comparándolo con sus modelos de origen.
-- Generación de documentación a partir de imágenes: por ejemplo, describir diagramas UML o esquemas de bases de datos a partir de una imagen y producir texto estructurado, aprovechando la naturaleza multimodal del pipeline.
+- Generación de videojuegos en un solo archivo: el modelo completa implementaciones con física de inercia, colisiones y máquinas de estado en una sola pasada, adecuado para prototipado rápido de juegos 2D en HTML5/Canvas.
+- Desarrollo de dashboards y paneles front-end: genera HTML, CSS y JS responsivos con proporciones limpias sin ingeniería de prompts, útil para maquetación rápida de interfaces internas.
+- Asistente de programación local con razonamiento visible: las etiquetas think permiten auditar el plan arquitectónico antes del código, útil en revisión de diseños técnicos.
+- Despliegue en llama.cpp con cuantización Q8_0: gracias a la cabeza MTP preservada alcanza 40-60 t/s en código, adecuado para asistentes interactivos en hardware de consumo alto o servidores con GPU única.
+- Generación de utilidades CLI multi-herramienta: el modelo completa scripts con varias funciones y manejo de casos límite en una pasada, útil para automatización interna.
+- Razonamiento paso a paso en problemas de lógica y matemáticas aplicadas: el balance entre ThinkingCap (poda) y Qwopus (profundidad) permite cadenas de pensamiento más largas cuando el problema lo exige.
+- Estabilización de pipelines de código en producción: la componente Swift-1.5 reduce deriva de coordenadas y bucles a mitad de archivo, útil en generación de archivos largos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Metrica | Valor | Contexto |
+|---|---|---|
+| Perplejidad (PPL) | 3,4195 ± 0,02407 | Q8_0 imatrix, calibracion BF16, llama.cpp |
+| Velocidad generacion de codigo/HTML | 40-60 t/s | llama.cpp Q8_0 imatrix, con MTP nativo |
+| Velocidad texto general | 25-40 t/s | llama.cpp Q8_0 imatrix, con MTP nativo |
+| Uso de tokens think | +20-30% vs fine-tunes podados | Comparado con variantes podadas |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos cualitativos de la model card indican que supera a Qwen3.8-27B base y a Qwen 3.8 Flash Next en tareas de construcción de aplicaciones de un solo paso.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 55,6 GB solo para los pesos, más overhead de activaciones y caché KV; se recomienda al menos 64-80 GB de VRAM para inferencia cómoda sin cuantizar.
-- VRAM estimada con cuantización de 8 bits: en torno a 28-30 GB de pesos, más overhead; viable en GPUs de 40-48 GB.
-- VRAM estimada con cuantización de 4 bits: en torno a 14-16 GB de pesos, más overhead; podría caber en GPUs consumer de 24 GB (RTX 3090, RTX 4090) con margen ajustado.
-- GPUs recomendadas: A100 80 GB, H100 80 GB o H200 para bfloat16 sin cuantizar; A6000/L40S (48 GB) para 8 bits; RTX 4090 o RTX 3090 (24 GB) para 4 bits.
-- Despliegue: compatible con transformers; para serving de alto rendimiento se puede usar vLLM o TGI si soportan la arquitectura Qwen3.5 subyacente (no confirmado en la información disponible). llama.cpp/Ollama requerirían conversión a GGUF, no documentada por el autor.
-- Latencia y throughput: no disponibles.
+- VRAM estimada en BF16: aproximadamente 55,6 GB de pesos, requiere 2x A100 40GB, 1x A100 80GB, 1x H100 80GB o 2x RTX 4090 24GB con offloading.
+- VRAM estimada en Q8_0: aproximadamente 28-30 GB, requiere A100 40GB, H100 o 2x RTX 4090.
+- VRAM estimada en Q4: aproximadamente 15-17 GB, cabe en una RTX 4090 24GB, RTX 4080 16GB (ajustado) o RTX 3090.
+- VRAM estimada en IQ3_S: aproximadamente 12-13 GB, cabe en RTX 4070 Ti 12GB, RTX 3060 12GB y similares.
+- Despliegue recomendado: llama.cpp (con soporte MTP para aprovechar la decodificación especulativa), Ollama y vLLM/TGI para el formato transformers.
+- Latencia y throughput: 40-60 t/s en código y 25-40 t/s en texto con Q8_0 imatrix en llama.cpp según el autor; no se especifica el hardware de referencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| RiderJones/Qwen3.8-27b-merged-qwopus-thinkingcap-swift1.5 | ~27,8 B | no disponible | no disponible | safetensors (bf16) | Merge TIES de 4 modelos Qwen3.8 |
-| Qwen/Qwen3.8-27B (modelo base) | ~27,8 B | no disponible | no disponible | safetensors | Modelo original sin fusionar |
-| Jackrong/Qwopus3.8-27B-Coder-Flash | ~27,8 B (asumido) | no disponible | no disponible | safetensors | Especializado en código; peso 0,60 en el merge |
-| bottlecapai/ThinkingCap-Qwen3.8-27B | ~27,8 B (asumido) | no disponible | no disponible | safetensors | Orientado a razonamiento; peso 0,15 en el merge |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Qwen3.8-27b-merged (este) | 27,78B | no disponible | Apache 2.0 | Fusion DARE-TIES con MTP nativo |
+| Qwen/Qwen3.8-27B | 27B aprox. | no disponible | Apache 2.0 | Base; bucles think y deriva reportados |
+| Jackrong/Qwopus3.8-27B-Coder-Flash | 27B aprox. | no disponible | no disponible | Fine-tune de código, sin MTP garantizado |
+| ukisai/Swift-1.5-Qwen3.8-27b | 27B aprox. | no disponible | no disponible | RL para eliminar bucles de autocorrección |
+| bottlecapai/ThinkingCap-Qwen3.8-27B | 27B aprox. | no disponible | no disponible | Poda de chain-of-thought verboso |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada. La comparación se limita a parámetros y procedencia.
+No se dispone de datos de benchmarks comparativos cuantitativos entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia publicada de que el merge mejore, mantenga o degrade las capacidades de los modelos de origen; el rendimiento real es desconocido.
-- Licencia no especificada: al no indicarse licencia, no se puede garantizar el uso comercial; además, las licencias de los modelos de origen (Qwen, Qwopus, ThinkingCap, Swift) podrían imponer restricciones que se heredan en el merge.
-- Idiomas no documentados: no se puede confirmar el soporte multilingüe ni la calidad en castellano.
-- Riesgo de alucinación: inherente a los modelos de lenguaje de esta escala; sin evaluación específica, no se puede cuantificar.
-- Sesgos: no documentados; los modelos de origen pueden arrastrar sesgos de sus datasets de entrenamiento, y el merge no los corrige.
-- Contexto desconocido: no se especifica la longitud de contexto, lo que impide planificar su uso en tareas de contexto largo.
-- Compatibilidad de despliegue incierta: la arquitectura Qwen3.5 puede no estar soportada aún por todas las herramientas de serving (vLLM, TGI, llama.cpp); conviene verificar antes de producción.
-- Modelo de un solo autor y con 0 descargas: no hay validación comunitaria ni reportes de uso; tratarlo como experimental.
-- El pipeline image-text-to-text sugiere multimodalidad, pero no se detalla el codificador visual ni los formatos de imagen soportados.
+- Modelo de fusión no validado por benchmarks estándar: no hay resultados de MMLU, HumanEval ni GSM8K publicados, por lo que el rendimiento relativo frente a alternativas es difícil de verificar.
+- Idioma declarado únicamente inglés: no se garantiza calidad en castellano ni en otros idiomas.
+- Longitud de contexto no especificada: no se puede confirmar si conserva la ventana del base Qwen3.8-27B ni si la fusión la altera.
+- Riesgo de alucinación inherente a modelos de 27B: la model card no reporta mitigaciones específicas.
+- Sesgos: no se documentan sesgos conocidos ni evaluaciones de seguridad.
+- El pipeline declarado es image-text-to-text, pero la model card no detalla capacidades de visión; posible etiqueta heredada del base y no verificada.
+- Las velocidades reportadas dependen de la cuantización Q8_0 imatrix y de llama.cpp con soporte MTP; otros runtimes pueden no aprovechar la cabeza MTP.
+- Licencia Apache 2.0 permite uso comercial, pero al ser una fusión de terceros conviene verificar las licencias de los modelos componentes (Qwopus, Swift-1.5, ThinkingCap) antes de producción.
+- El autor es un usuario individual (RiderJones) y no un laboratorio consolidado; no hay garantías de mantenimiento ni soporte.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/RiderJones/Qwen3.8-27b-merged-qwopus-thinkingcap-swift1.5
+- Hugging Face: https://huggingface.co/RiderJones/Qwen3.8-27b-merged-qwopus-thinkingcap-swift1.5
+- GGUF: https://huggingface.co/RiderJones/Qwen3.8-27b-merged-Qwopus-Thinkingcap-Swift1.5-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Modelo fusionado (código): https://huggingface.co/Jackrong/Qwopus3.8-27B-Coder-Flash
-- Modelo fusionado (ajuste): https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27b
-- Modelo fusionado (razonamiento): https://huggingface.co/bottlecapai/ThinkingCap-Qwen3.8-27B
-- Paper TIES: https://arxiv.org/abs/2306.01708
-- Repositorio mergekit: https://github.com/cg123/mergekit
+- Qwopus3.8-27B-Coder-Flash: https://huggingface.co/Jackrong/Qwopus3.8-27B-Coder-Flash
+- Swift-1.5-Qwen3.8-27b: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27b
+- ThinkingCap-Qwen3.8-27B: https://huggingface.co/bottlecapai/ThinkingCap-Qwen3.8-27B
+- mergekit: https://github.com/arcee-ai/mergekit

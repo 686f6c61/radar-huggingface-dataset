@@ -2,99 +2,98 @@
 
 ## Resumen
 
-Qwen3.5-9B-Tensix-BFP4 es una cuantización del modelo Qwen/Qwen3.5-9B preparada específicamente para su despliegue en las NPU Tensix de Tenstorrent (arquitecturas Wormhole y Blackhole). El trabajo lo firma el usuario hletrd (Xylolabs), que no tiene afiliación con Tenstorrent. La particularidad del checkpoint es que las capas lineales se han redondeado a la rejilla numérica `ttnn.bfloat4_b` (BFP4, 4,5 bits por peso) mediante GPTQ, de forma que TT-NN puede empaquetar los pesos sin volver a redondearlos. Los ficheros se distribuyen en bf16, pero cada valor ya está alineado a la rejilla BFP4.
+Qwen3.5-9B-Tensix-BFP4 es una cuantización de los pesos de Qwen/Qwen3.5-9B realizada por hletrd (Xylolabs) para su ejecución sobre aceleradores NPU de Tenstorrent con arquitectura Tensix (Wormhole y Blackhole). El modelo base es un transformer multimodal de la familia Qwen3.5, diseñado por el equipo Qwen para tareas de agente nativo y razonamiento multimodal, con aproximadamente 9.650 millones de parámetros. Esta variante no modifica la arquitectura: reempaqueta los pesos en formatos de coma flotante por bloques (block floating point) bfloat4_b y bfloat8_b, propios del stack tt-metal/ttnn de Tenstorrent.
 
-El modelo base es un transformer multimodal de unos 9.653 millones de parámetros con pipeline `image-text-to-text`, orientado a conversación y con soporte de plantilla de chat. La cuantización afecta solo al modelo de lenguaje: el bloque `mtp` y la torre visual `visual` se mantienen en bf16 sin tocar. El resultado son 7,11 bits por peso de media y 7,96 GB empaquetados, frente a los 17,91 GB del BF16.
+La relevancia de esta ficha radica en que permite desplegar un modelo de ~9,6B parámetros en hardware NPU de Tenstorrent con un tamaño de pesos empaquetado de 7,96 GB (BFP4) o 11,42 GB (BFP8), frente a los 17,91 GB del BF16 original. La cuantización se aplica selectivamente a las capas de atención, DeltaNet y MLP, manteniendo el resto en bf16/float32. El autor reporta una divergencia KL media frente a BF16 de 0,03473 para BFP4 y 0,00074 para BFP8 sobre 16.312 posiciones de texto en inglés y coreano.
 
-La relevancia del checkpoint es doble: por un lado, permite ejecutar un modelo de casi 10.000 millones de parámetros en una sola NPU Blackhole P150 con una pérdida de calidad medida y acotada frente al BF16; por otro, sirve como referencia metodológica de cuantización consciente del formato de hardware (block floating point), con scripts de verificación que comprueban que el empaquetado en TT-NN no altera ningún valor. La licencia es Apache 2.0, igual que el modelo base.
+El modelo se distribuye bajo licencia Apache 2.0, igual que el modelo base, e incluye scripts de empaquetado y verificación (`pack_tensix.py`, `verify_grid.py`). Está pensado para entornos de inferencia sobre Tenstorrent, no para GPU convencional, aunque los pesos también pueden cargarse con Transformers en modo bf16 para validación.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 8 capas de atención (q, k, v, o) y 24 capas con Gated DeltaNet (q, k, v, z, a, b, output), más 32 capas MLP (gate, up, down); incluye bloque `mtp` y torre `visual` |
-| Parámetros totales | 9.653.104.368 |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | BFP4 (`ttnn.bfloat4_b`, 4,5 bits/peso) en proyecciones lineales; bf16 en embeddings, LM head, normas, `mtp` y `visual`; media de 7,11 bits/peso; compatible también con empaquetado exacto en `ttnn.bfloat8_b` |
-| Idiomas soportados | no disponible en la ficha del checkpoint (la calibración GPTQ usó WikiText-2 en inglés y Wikipedia en coreano) |
+| Arquitectura | Transformer multimodal (image-text-to-text) con capas de atención, DeltaNet y MLP; detalles completos no disponibles en la informacion proporcionada |
+| Parametros totales | 9.653.104.368 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | BFP4 (bfloat4_b) y BFP8 (bfloat8_b) sobre atención, DeltaNet y MLP; resto en bf16/float32 |
+| Idiomas soportados | no disponible (la evaluacion KL cubre ingles y coreano) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bf16 en disco, valores alineados a la rejilla BFP4); índice `model.safetensors.index.json` y mapa de formatos `quant4.json` |
+| Formato de pesos | safetensors (empaquetados para tt-metal/ttnn) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint no entrena un modelo nuevo: cuantiza Qwen/Qwen3.5-9B. La arquitectura del base combina capas de atención clásica con capas Gated DeltaNet (un mecanismo de atención lineal/estado recurrente) y un bloque MLP por capa, además de un módulo `mtp` (multi-token prediction) y una torre visual. Sobre esa estructura, el autor aplica GPTQ únicamente a las proyecciones lineales: q, k, v y o de las 8 capas de atención; q, k, v, z, a, b y output de las 24 capas DeltaNet; y gate, up y down de las 32 capas MLP. Todo lo demás (embeddings, LM head, normas, `mtp`, `visual`) queda en bf16.
+El modelo base Qwen3.5-9B es un transformer multimodal de la familia Qwen3.5, orientado a agentes multimodales nativos según la cita del equipo Qwen. La arquitectura incluye capas de atención, capas DeltaNet (mecanismo de estado recurrente lineal presente en la familia Qwen) y bloques MLP. No se dispone en la informacion proporcionada del número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO.
 
-La calibración de GPTQ se hizo con 65.536 tokens de WikiText-2 y de Wikipedia en coreano. La innovación técnica no está en el algoritmo de cuantización sino en el destino: los pesos se redondean directamente a la rejilla de bloque flotante de TT-NN (`bfloat4_b`), de modo que el empaquetado en la NPU es una operación exacta, sin un segundo redondeo. El autor incluye `pack_tensix.py` para verificar matriz a matriz que el tensor empaquetado en TT-NN coincide bit a bit con el de safetensors, y `verify_grid.py` para comprobar la rejilla solo con torch. La verificación se realizó con ttnn 0.81.1 sobre `ttsim`, el simulador de Blackhole, no sobre hardware físico.
+La innovación técnica de esta variante es la cuantización en coma flotante por bloques para el formato Tensix: cada matriz se empaqueta como bfloat4_b o bfloat8_b y se carga directamente en DRAM del dispositivo mediante `ttnn.as_tensor` con layout TILE_LAYOUT. El autor incluye un script de verificación (`verify_grid.py`) que comprueba la ida y vuelta de los valores empaquetados, y un modo `--device` para validar el round-trip en hardware. La evaluación de calidad se hace mediante divergencia KL frente a BF16 sobre WikiText-2 y Wikipedia en coreano, con un límite de 1,5 veces la KL de referencia de Q4_K_M.
 
 ## Capacidades
 
-- Generación de texto conversacional con plantilla de chat (`apply_chat_template`), tal como muestra el ejemplo de quickstart.
-- Procesamiento image-text-to-text: el pipeline declarado es multimodal y la torre `visual` se conserva en bf16.
-- Razonamiento con modo thinking: la evaluación incluye 7 prompts de razonamiento repetidos con thinking activado.
-- Capacidades multilingües: no documentadas en esta ficha; la calibración cubrió inglés y coreano, pero no se declara una lista de idiomas.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Predicción multi-token mediante el bloque `mtp` (en bf16 en este checkpoint).
-- Inferencia en NPU Tensix (Wormhole, Blackhole) mediante TT-NN, con empaquetado exacto de pesos BFP4 y también BFP8.
+- Generación de texto y razonamiento en el modelo base Qwen3.5-9B.
+- Procesamiento image-text-to-text (pipeline declarado en Hugging Face).
+- Soporte de plantilla de chat (`apply_chat_template`) para conversaciones multi-turno.
+- Capacidades de agente y razonamiento multi-paso heredadas del modelo base (orientación "native multimodal agents" según la cita).
+- Capacidades multilingües: la evaluación KL cubre inglés y coreano; el conjunto completo de idiomas no está disponible.
+- Ejecución en NPU Tenstorrent Tensix (Wormhole, Blackhole) mediante tt-metal y ttnn.
+- Carga alternativa en Transformers con `dtype="bfloat16"` para validación en GPU/CPU.
 
 ## Casos de uso
 
-- Despliegue en NPU Tenstorrent Blackhole P150: el caso principal. El demo de tt-metal v0.81.1 (`models/demos/blackhole/qwen36`) carga este checkpoint en una sola P150, con las proyecciones DeltaNet, atención y MLP down en bfloat8_b y las MLP gate/up en bfloat4_b, lo que permite servir un modelo de ~9,6B en una única tarjeta.
-- Evaluación de cuantización consciente del hardware: los scripts `pack_tensix.py` y `verify_grid.py` permiten comprobar que el redondeo a BFP4 no introduce desviaciones al empaquetar, útil para validar pipelines de cuantización antes de pasar a silicio real.
-- Investigación en formatos block floating point: sirve como referencia reproducible de cómo afecta BFP4 a la fidelidad frente a BF16 (KL media de 0,03473, top-1 del 90,96 %) y frente a Q4_K_M de llama.cpp (KL 0,03669, top-1 90,47 %).
-- Prototipado de asistentes conversacionales multimodales en entornos Tenstorrent: al conservar la torre visual y la plantilla de chat, se puede montar un pipeline image-text-to-text sobre TT-NN sin reentrenar.
-- Comparación de estrategias de compresión en el mismo checkpoint: el autor genera Q4_K_M desde el mismo modelo base con llama.cpp v0.9.0, lo que facilita estudios A/B entre cuantización GGUF y BFP4 para NPU.
-- Simulación y CI: al haberse validado con `ttsim`, el checkpoint encaja en flujos de integración continua que verifican cargas de pesos en TT-NN antes de disponer de hardware.
-- Inferencia con decodificación sin MTP: con `QWEN36_SPEC=0` el demo omite el bloque `mtp` y decodifica sin él, útil para medir el coste de la predicción multi-token.
+- Despliegue en aceleradores Tenstorrent: el caso principal es ejecutar Qwen3.5-9B en NPUs Wormhole o Blackhole usando los pesos BFP4/BFP8, reduciendo el espacio en DRAM de 17,91 GB a 7,96 GB con BFP4.
+- Inferencia multimodal en edge o servidor con NPU: al ser un modelo image-text-to-text, puede procesar imágenes y texto en pipelines donde el hardware Tenstorrent sustituye a la GPU.
+- Validación de cuantización: investigadores pueden usar `verify_grid.py` y las métricas KL publicadas para estudiar el impacto del block floating point en modelos de ~9,6B.
+- Prototipado de agentes conversacionales: la plantilla de chat y el contexto multi-turno permiten construir asistentes que se ejecutan íntegramente en hardware Tensix.
+- Benchmarking de hardware NPU: comparar throughput y latencia de BFP4 frente a BFP8 y BF16 en la misma máquina Tensix para decidir el formato de producción.
+- Investigación en cuantización selectiva: el repositorio separa qué capas van en BFP4/BFP8 y cuáles en bf16, lo que sirve como caso de estudio de cuantización mixta.
+- Integración en pipelines tt-forge: el modelo está etiquetado para tt-forge, por lo que puede formar parte de flujos de compilación y despliegue de modelos en Tenstorrent.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados miden fidelidad frente al BF16, no calidad de tarea. KL y top-1 cubren 16.312 posiciones de texto en inglés y coreano (WikiText-2 test y Wikipedia coreana), en texto plano y con plantilla de chat. Las respuestas corresponden a 33 prompts cortos con comprobación automática más 7 de razonamiento repetidos con thinking (40 en total).
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor publica métricas de fidelidad de cuantización:
 
-| Modelo | Bits/peso | Tamaño (GB) | KL media vs BF16 | Top-1 (%) | Respuestas correctas | Perdidas |
-|---|---:|---:|---:|---:|---:|---:|
-| BF16 (Qwen/Qwen3.5-9B) | 16 | 17,91 | 0 | 100 | 38 de 40 | - |
-| **este modelo (BFP4)** | 7,11 | 7,962 | 0,03473 | 90,96 | 35 de 40 | 2 |
-| Q4_K_M (llama.cpp) | 5,02 | 5,780 | 0,03669 | 90,47 | 37 de 40 | 1 |
+| Formato | Tamano empaquetado (GB) | KL media vs BF16 |
+|---|---|---|
+| bfp4 | 7,962 | 0,03473 |
+| bfp8 | 11,422 | 0,00074 |
+| BF16 (base) | 17,91 | 0 |
+| Q4_K_M (llama.cpp) | 5,780 | 0,03669 |
 
-El criterio de aceptación del autor era una KL media como máximo 1,5 veces la de Q4_K_M y como máximo una respuesta perdida adicional; se cumplió (0,95 veces la KL y 2 perdidas frente a 1). No se midió velocidad en dispositivo. No se han publicado resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+La KL se mide sobre 16.312 posiciones de texto en inglés y coreano (WikiText-2 test y Wikipedia en coreano), en texto plano y con plantilla de chat, con un límite de 1,5 veces la KL de referencia de Q4_K_M.
 
 ## Requisitos de hardware
 
-- VRAM/DRAM estimada: 7,962 GB empaquetados en BFP4 según la ficha; el repo ocupa 19,3 GB porque los ficheros se distribuyen en bf16.
-- GPU: no es el destino previsto; el quickstart usa `device_map="auto"` con transformers y dtype bfloat16, lo que requiere capacidad para el modelo en bf16 (~18 GB de pesos) más overhead.
-- NPU Tensix: probado con ttnn 0.81.1 sobre `ttsim` (simulador de Blackhole), no en hardware. El demo de tt-metal v0.81.1 apunta a una sola Blackhole P150; no se ejecutó una pasada completa.
-- Consumer GPU: no disponible; no se documenta comportamiento en RTX 4090 u otras tarjetas de consumo.
-- Opciones de despliegue: transformers (referencia), TT-NN / tt-metal (demo Qwen3.5/3.6 v0.81.1), tt-forge (tt-xla) aún no probado con este checkpoint. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: no medidos ("no device speed was measured").
+- Hardware objetivo: NPUs Tenstorrent Tensix (Wormhole y Blackhole), no GPU convencional.
+- VRAM/DRAM: BFP4 requiere 7,96 GB de pesos empaquetados; BFP8, 11,42 GB; BF16, 17,91 GB. Hay que añadir memoria para KV cache y activaciones, no cuantificada en la informacion disponible.
+- GPU recomendadas: no aplica para el formato Tensix; para validación en Transformers se puede usar cualquier GPU con suficiente memoria para bf16 (~18 GB de pesos, por ejemplo A100 40 GB, H100 o RTX 4090 24 GB con margen ajustado).
+- Cabe en consumer GPU: solo en modo bf16 de validación; el despliegue Tensix requiere la NPU correspondiente.
+- Opciones de despliegue: tt-metal v0.81.1 con ttnn, tt-forge; demo `models/demos/blackhole/qwen36/demo/text_demo.py`; Transformers para carga de validación.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Bits/peso | Tamaño | KL vs BF16 | Licencia | Disponibilidad |
-|---|---|---|---:|---:|---:|---|---|
-| Qwen3.5-9B-Tensix-BFP4 (este) | 9,65B | no disponible | 7,11 | 7,962 GB | 0,03473 | Apache 2.0 | Hugging Face, orientado a Tensix |
-| Qwen/Qwen3.5-9B (BF16) | 9,65B | no disponible | 16 | 17,91 GB | 0 (referencia) | Apache 2.0 | Hugging Face |
-| Q4_K_M de llama.cpp (mismo base) | 9,65B | no disponible | 5,02 | 5,780 GB | 0,03669 | Apache 2.0 | Generado por el autor con llama.cpp v0.9.0 |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.5-9B-Tensix-BFP4 (esta ficha) | 9,65B | no disponible | BFP4/BFP8 safetensors para Tensix | Apache 2.0 | Hugging Face (hletrd) |
+| Qwen/Qwen3.5-9B (base) | 9,65B | no disponible | BF16 safetensors | Apache 2.0 | Hugging Face (Qwen) |
+| Q4_K_M de llama.cpp (referencia del autor) | 9,65B | no disponible | GGUF | Apache 2.0 | Derivado del base |
 
-No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+No se dispone de datos de benchmarks de tareas para comparar rendimiento entre estas variantes; la única comparación publicada es la KL frente a BF16 recogida en la tabla anterior.
 
 ## Limitaciones y advertencias
 
-- Solo se cuantizó y evaluó el modelo de lenguaje; la torre visual y el bloque `mtp` no se han validado tras la conversión.
-- La verificación en TT-NN se hizo únicamente sobre el simulador `ttsim` con ttnn 0.81.1; no hay pruebas en hardware Wormhole ni Blackhole, y el demo de tt-metal no completó una pasada entera.
-- Dos partes se vuelven a redondear en el demo de tt-metal: el LM head (siempre empaquetado en bfloat8_b) y el bloque `mtp`, que aquí está en bf16 y el demo empaqueta en bfloat8_b (gate y up en bfloat4_b). Esto puede introducir desviaciones adicionales no medidas.
-- tt-transformers no soporta esta arquitectura; el soporte depende del demo específico de tt-metal.
-- tt-forge (tt-xla) no se ha ejecutado con este checkpoint.
-- Los benchmarks miden proximidad al BF16, no calidad de tarea; no hay datos de MMLU, HumanEval, GSM8K ni similares.
-- No se declara lista de idiomas soportados; la calibración GPTQ se limitó a inglés y coreano, lo que puede sesgar la fidelidad en otros idiomas.
-- No se documentan sesgos conocidos ni tasas de alucinación; al heredar el comportamiento del modelo base, aplican los riesgos habituales de un LLM de ~9,6B.
-- Licencia Apache 2.0, igual que el modelo base, con los cambios listados en `NOTICE`; se entrega "as is", sin garantía.
-- El autor (Xylolabs) no está afiliado ni respaldado por Tenstorrent.
+- Específico de hardware: los pesos están empaquetados para Tensix; no son directamente utilizables en GPU sin pasar por Transformers en bf16.
+- La cuantización BFP4 introduce una KL media de 0,03473, superior a la de BFP8 (0,00074); puede degradar tareas sensibles a precisión.
+- No se han publicado evaluaciones de sesgo, alucinación ni seguridad para esta variante.
+- El conjunto de idiomas soportados no está documentado; la evaluación solo cubre inglés y coreano.
+- La longitud de contexto no se indica en la informacion proporcionada; conviene consultar la model card del modelo base.
+- Licencia Apache 2.0 permite uso comercial, pero deben conservarse los avisos de `LICENSE` y `NOTICE` del repositorio.
+- El repositorio se actualizó el 2026-11-27 fusionando los antiguos repos BFP4 y BFP8; verificar rutas y nombres de carpeta al integrar.
+- La demo de referencia requiere compilar tt-metal v0.81.1 y un entorno `MESH_DEVICE` configurado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hletrd/Qwen3.5-9B-Tensix-BFP4
+- Hugging Face: https://huggingface.co/hletrd/Qwen3.5-9B-Tensix-BFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Revisión concreta del base citada en la evaluación: https://huggingface.co/Qwen/Qwen3.5-9B/tree/c202236235762e1c871ad0ccb60c8ee5ba337b9a
-- Demo Qwen3.5/3.6 en tt-metal v0.81.1: https://github.com/tenstorrent/tt-metal/tree/v0.81.1/models/demos/blackhole/qwen36
+- Repositorio de código tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Documentación de Tenstorrent: https://docs.tenstorrent.com
+- Blog de Qwen3.5: https://qwen.ai/blog?id=qwen3.5

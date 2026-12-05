@@ -2,83 +2,81 @@
 
 ## Resumen
 
-panda-v2.pilarnet-m es un codificador (encoder) de nubes de puntos para física de partículas, desarrollado por DeepLearnPhysics. Se trata del modelo profesor EMA resultante del preentrenamiento auto-supervisado Panda V2 (`panda-ssl-v2m1`) sobre un millón de eventos de PILArNet-M, un conjunto de simulaciones de una cámara de proyección temporal (TPC) de argón líquido. El modelo no es un modelo de lenguaje: es un backbone de visión 3D especializado en datos de detectores de partículas.
+panda-v2.pilarnet-m es un codificador (encoder) auto-supervisado para nubes de puntos en 3D, desarrollado por DeepLearnPhysics y entrenado sobre el conjunto de datos PILArNet-M de física de partículas, que simula eventos en una cámara de proyección temporal de argón líquido (LArTPC). No es un modelo de lenguaje: es un modelo de representación de sensores orientado a experimentos de física de altas energías y nuclear. Se distribuye a través de la librería pimm (particle-imaging-models), no mediante transformers.
 
-El modelo se distribuye a través de la librería `pimm` (particle-imaging-models) y consta de 53.415.792 parámetros en formato safetensors, con un repositorio de 8,8 GB que incluye 40 snapshots intermedios del preentrenamiento. Su relevancia radica en que ofrece un codificador preentrenado de forma auto-supervisada que puede reutilizarse como extractor de características para tareas posteriores de reconstrucción y análisis en TPC de argón líquido, un tipo de detector central en experimentos de neutrinos.
+El modelo aplica la técnica de auto-destilación Panda V2 (preentrenamiento auto-supervisado) sobre 1 millón de eventos simulados, durante 20 épocas (208.334 pasos con batch de 96). Los pesos publicados corresponden al codificador del profesor EMA (exponential moving average). Con 53.415.792 parámetros, produce una representación por punto de 1170 canales a partir de entradas de 4 características por punto.
 
-La ficha se basa exclusivamente en la información disponible en Hugging Face y en la model card del autor; muchos datos habituales (licencia, idiomas, benchmarks, pipeline) no están publicados.
+Su relevancia radica en que ofrece un backbone preentrenado listo para tareas downstream de reconstrucción y clasificación en detectores de argón líquido, con checkpoints intermedios publicados cada 5.208 pasos, lo que permite estudiar la evolución del aprendizaje auto-supervisado a lo largo del entrenamiento.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal para nubes de puntos (point-cloud encoder) con etapas jerárquicas y pooling; detalles internos no disponibles |
+| Arquitectura | Codificador para nubes de puntos (point-cloud encoder) con auto-destilación Panda V2 y cadena de pooling; no se detalla la topología interna |
 | Parametros totales | 53.415.792 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; entrada como nube de puntos) |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | no disponible (no es un modelo de secuencia de texto; opera sobre nubes de puntos) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/INT8/INT4) |
 | Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | no disponible |
+| Licencia | cc-by-4.0 |
 | Formato de pesos | safetensors |
-| Features de entrada | 4 por punto |
-| Canales de salida (feat) | 1170 |
-| Libreria | pimm |
-| Tamano del repo | 8,8 GB |
+| Canales de salida por punto | 1170 |
+| Caracteristicas de entrada por punto | 4 |
+| Libreria de carga | pimm |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un codificador para nubes de puntos diseñado para datos de TPC de argón líquido. La model card indica que se trata del encoder `panda-encoder-v2m1`, preentrenado mediante el método de auto-destilación Panda V2 (`panda-ssl-v2m1`). Los pesos publicados corresponden al profesor EMA (exponential moving average), una práctica habitual en esquemas de auto-supervisión tipo destilación para estabilizar el objetivo de entrenamiento.
+El modelo es un codificador de nubes de puntos entrenado con el método de auto-destilación Panda V2 (panda-ssl-v2m1), que combina un estudiante y un profesor EMA. Los pesos publicados corresponden al profesor EMA al final del preentrenamiento. La arquitectura interna del codificador no se detalla en la información disponible; la model card describe una jerarquía de etapas con pooling, donde la etapa más gruesa se obtiene con `point.upcast().feat`, devolviendo una fila por punto de entrada con 1170 canales.
 
-El preentrenamiento se realizó sobre 1 millón de eventos de PILArNet-M simulados en una TPC de argón líquido, durante 20 épocas, lo que equivale a 208.334 pasos con un tamaño de lote de 96. La arquitectura procesa nubes de puntos con 4 características por punto y produce una representación por punto de 1170 canales tras aplicar la cadena de pooling y `upcast()`. No se detallan en la información disponible la composición exacta del dataset, el uso de RLHF/DPO (no aplicable a este dominio) ni innovaciones concretas de atención más allá de la mención a FlashAttention como backend opcional.
+El entrenamiento se realizó sobre 1 millón de eventos de PILArNet-M, simulados en una cámara de proyección temporal de argón líquido, durante 20 épocas (208.334 pasos con batch de 96). Se publican 40 snapshots etiquetados de `01-of-40` a `40-of-40`, correspondientes a intervalos de 5.208 pasos (aproximadamente 0,5 millones de eventos por snapshot). No se documentan en la información disponible detalles sobre composición exacta del dataset, uso de RLHF/DPO ni innovaciones como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Extracción de características de nubes de puntos 3D procedentes de simulaciones de TPC de argón líquido.
-- Codificación jerárquica con pooling: la salida de la etapa más gruesa puede "upcastarse" para obtener una representación por punto de 1170 canales.
-- Preentrenamiento auto-supervisado, lo que permite su uso como backbone para fine-tuning en tareas posteriores de física de partículas.
-- Selección de snapshots intermedios mediante revisiones (`01-of-40` a `40-of-40`), útil para estudiar la evolución del entrenamiento o elegir un punto de control concreto.
-- Soporte de backend de atención alternativo (`attention_backend="torch"`) para GPUs sin FlashAttention.
-- No dispone de generación de texto, tool calling, capacidades de agente ni multilingüismo; no es un modelo de lenguaje.
+- Extracción de representaciones auto-supervisadas de nubes de puntos 3D procedentes de simulaciones de detectores LArTPC.
+- Generación de un vector de 1170 canales por cada punto de entrada, útil como entrada para cabezales downstream.
+- Soporte de atención con FlashAttention, con alternativa `attention_backend="torch"` en GPUs sin FlashAttention.
+- Carga de checkpoints intermedios mediante el parámetro `revision` (etiquetas `NN-of-40`).
+- No es un modelo generativo de texto: no soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- No dispone de modo thinking, visión general, audio ni otras capacidades multimodales fuera del dominio de nubes de puntos.
 
 ## Casos de uso
 
-- Reconstrucción de eventos en TPC de argón líquido: el codificador transforma nubes de puntos de un evento simulado en características por punto que pueden alimentar cabezas de reconstrucción (vértices, trazas, energía), aprovechando el preentrenamiento sobre 1M de eventos de PILArNet-M.
-- Fine-tuning para clasificación de partículas: se puede conectar una cabeza de clasificación sobre las 1170 características por punto y ajustar con datos etiquetados, partiendo de un backbone ya entrenado de forma auto-supervisada.
-- Segmentación semántica de puntos en el detector: la representación por punto facilita tareas de etiquetado por punto (por ejemplo, distinción de trazas frente a ruido) en análisis de imágenes de partículas.
-- Estudio de dinámica de entrenamiento: los 40 snapshots permiten analizar cómo evolucionan las representaciones a lo largo del preentrenamiento y elegir el checkpoint óptimo para una tarea concreta.
-- Investigación en auto-supervisión para dominios científicos: sirve como referencia reproducible (librería `pimm`, pesos safetensors) para experimentos de destilación auto-supervisada en datos 3D no naturales.
-- Prototipado rápido con `pimm`: la API `pimm.from_pretrained(...)` permite cargar el encoder en CUDA y obtener características en pocas líneas, adecuado para validar pipelines de análisis antes de escalar.
-- Generación de embeddings para búsqueda o agrupamiento de eventos: las características por punto pueden agregarse para comparar o agrupar eventos simulados en estudios de selección de señales.
+- Reconstrucción de trazas de partículas en LArTPC: usar el codificador para obtener representaciones por punto y alimentar un cabezal de segmentación o agrupación de hits, aprovechando que el modelo fue preentrenado sobre la misma simulación (PILArNet-M).
+- Clasificación de eventos en física de neutrinos: extraer características por punto con `upcast().feat` y agregarlas para discriminar entre tipos de interacción en análisis de oscilación.
+- Transferencia a detectores reales: inicializar un modelo downstream con los pesos preentrenados y hacer fine-tuning con datos experimentales, reduciendo la necesidad de etiquetas.
+- Estudios de aprendizaje auto-supervisado: comparar snapshots `01-of-40` a `40-of-40` para analizar la dinámica de convergencia del profesor EMA.
+- Detección de anomalías en datos de sensores: usar la representación aprendida para identificar eventos atípicos o ruido instrumental en flujos de simulación.
+- Desarrollo de pipelines de imagen de partículas: integrar el codificador en la librería pimm como componente de un sistema mayor de reconstrucción y análisis, reutilizando las transformaciones de evaluación del config `instance-panda-v2m1-0a-lora.py`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 53,4 M de parámetros en fp32 el peso ronda los 0,21 GB, aunque el consumo real depende del tamaño del lote de puntos y de las activaciones intermedias.
-- GPU recomendadas: no especificadas; la model card menciona ejecución en CUDA y el uso de FlashAttention cuando está disponible.
-- GPU de consumo: por tamaño de parámetros cabría en GPUs de consumo (por ejemplo, RTX 4090), aunque el requisito real vendrá determinado por el número de puntos por lote y la memoria de activaciones; no hay datos confirmados.
-- Opciones de despliegue: librería `pimm` (carga con `pimm.from_pretrained`); no se indican vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 53,4 millones de parámetros, los pesos en FP32 ocupan aproximadamente 214 MB, por lo que la VRAM real dependerá del tamaño de la nube de puntos y del batch.
+- GPU recomendadas: no se especifican modelos concretos; la model card menciona el uso de CUDA y FlashAttention, con fallback a `attention_backend="torch"` en GPUs sin FlashAttention.
+- Compatibilidad con GPU de consumo: probable por el reducido número de parámetros, aunque no se confirma en la información disponible.
+- Opciones de despliegue: librería pimm (carga con `pimm.from_pretrained`); no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de modelos comparables de la misma categoría (codificadores auto-supervisados para nubes de puntos en TPC de argón líquido) con datos verificables de parámetros, contexto o rendimiento. No disponible.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo pertenece a la familia Panda V2 de DeepLearnPhysics, pero no se detallan otras variantes (por ejemplo, otros tamaños o datasets) con sus parámetros y resultados. No disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio específico: entrenado exclusivamente sobre eventos simulados de PILArNet-M en TPC de argón líquido; no es transferible sin más a otros dominios ni a texto.
-- No es un modelo de lenguaje: carece de generación de texto, razonamiento lingüístico, tool calling o capacidades de agente.
-- Licencia no especificada: la ausencia de licencia publicada impide confirmar condiciones de uso comercial; conviene contactar con el autor antes de usarlo en producción.
-- Sesgos: no documentados; al entrenarse solo con datos simulados, puede presentar sesgos respecto a la distribución de la simulación y no reflejar datos reales del detector.
-- Riesgo de sobreajuste al simulador: el rendimiento en datos reales de un detector no está validado en la información disponible.
-- La salida por punto requiere aplicar correctamente las transformaciones de evaluación de `lartpc.py`; un preprocesado incorrecto degrada las características.
-- Dependencia de FlashAttention: en GPUs sin soporte hay que pasar `attention_backend="torch"`, con posible impacto en rendimiento.
-- Repositorio de 8,8 GB por los 40 snapshots: la descarga completa es costosa; conviene usar la revisión concreta necesaria.
+- Modelo de dominio específico: entrenado exclusivamente sobre eventos simulados de PILArNet-M en LArTPC; su transferencia a otros detectores o a datos reales no está validada en la información disponible.
+- No es un modelo de lenguaje ni multimodal general: no debe emplearse para tareas de texto, código o razonamiento.
+- Riesgo de sesgo hacia la simulación: las representaciones pueden reflejar particularidades del generador de eventos simulado y degradarse en datos experimentales.
+- No se documentan evaluaciones de robustez, calibración ni alucinación (concepto no aplicable a este tipo de modelo).
+- Licencia cc-by-4.0: permite uso comercial con atribución; es necesario citar el paper y respetar los términos de la licencia.
+- Dependencia de la librería pimm y de transformaciones de evaluación concretas; un preprocesado incorrecto de las 4 características por punto puede invalidar las representaciones.
+- No se documentan limitaciones de contexto ni de idioma porque no aplican; tampoco se detallan restricciones adicionales para producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/DeepLearnPhysics/panda-v2.pilarnet-m
-- Repositorio pimm (particle-imaging-models): https://github.com/DeepLearnPhysics/particle-imaging-models
-- Configuración de transforms de evaluación: `configs/panda/v2/finetune/_base_/datasets/lartpc.py` dentro del repositorio pimm
+- Modelo en Hugging Face: https://huggingface.co/DeepLearnPhysics/panda-v2.pilarnet-m
+- Repositorio pimm: https://github.com/DeepLearnPhysics/particle-imaging-models
+- Paper (arXiv): https://arxiv.org/abs/2609.00611
+- Dataset PILArNet-M: https://huggingface.co/datasets/DeepLearnPhysics/PILArNet-M

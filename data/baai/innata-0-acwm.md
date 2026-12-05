@@ -2,75 +2,96 @@
 
 ## Resumen
 
-Innata-0-ACWM es un modelo de mundo (*world model*) condicionado por acciones, desarrollado por BAAI (Beijing Academy of Artificial Intelligence) y publicado en Hugging Face bajo el identificador `BAAI/Innata-0-ACWM`. Su propósito es la predicción de vídeo: dado un contexto visual y una secuencia de acciones, el modelo genera la evolución esperada de la escena. Este tipo de modelo resulta clave en robótica, conducción autónoma y simulación, donde permite planificar y evaluar políticas sin necesidad de ejecutarlas en el mundo real.
+Innata-0-ACWM es un modelo de mundo (world model) condicionado por acciones desarrollado por BAAI (Beijing Academy of Artificial Intelligence) dentro del proyecto Innata-0. Su funcion es predecir video a partir de una observacion inicial (una imagen de 736 × 544) y una secuencia de acciones de robot normalizadas, concretamente acciones absolutas de efector final en el formato RoboTwin con 20 valores por fotograma a 16 Hz. No es un modelo de lenguaje ni un generador de video generico: es un simulador aprendido de dinamica visual orientado a la investigacion en robotica y aprendizaje por refuerzo basado en modelo.
 
-La arquitectura es de dos torres (*two-tower*), según la model card, e incluye código personalizado (`custom_code`) y el tag `cosmos3_omni`, lo que sugiere una integración con el ecosistema Cosmos de NVIDIA para modelos de mundo. Los pesos exportados corresponden al paso 115 del checkpoint A115, en versión EMA, empleados para la competición WorldArena 2.0 Track 1. El repositorio ocupa 31,5 GB y contiene 15.749.524.912 parámetros en formato safetensors.
+El checkpoint contiene aproximadamente 15.750 millones de parametros (15.749.524.912 segun los tensores safetensors) distribuidos en dos torres de modelo y siete shards en formato safetensors, con un tamano de repositorio de 31,5 GB. Esta version publicada contiene los pesos promediados por media movil exponencial (EMA), lo que suele indicar un checkpoint estabilizado para inferencia mas que un estado intermedio de entrenamiento.
 
-La relevancia de este modelo radica en su orientación a evaluación comparativa en un *benchmark* específico de modelos de mundo, y en que BAAI publica los pesos junto con un repositorio de inferencia separado. No obstante, la información pública disponible es muy limitada: no se detallan licencia, idiomas, contexto ni benchmarks en la model card.
+Su relevancia actual radica en que los world models condicionados por acciones son una pieza clave para planificacion, evaluacion de politicas y generacion de datos sinteticos en robotica, y este checkpoint se publica bajo licencia Apache 2.0 con codigo de inferencia y guia de evaluacion reproducibles sobre el benchmark WorldArena 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Two-tower action-conditioned world model (tag `cosmos3_omni`) |
-| Parametros totales | 15.749.524.912 (~15,75 mil millones) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (con `custom_code`) |
+| Arquitectura | Modelo de mundo condicionado por acciones con dos torres (detalle interno no disponible); tag de pipeline `cosmos3_omni`; requiere VAE Wan2.2 |
+| Parametros totales | 15.749.524.912 (~15,75 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (entrada: imagen inicial 736 × 544 + secuencia de acciones a 16 Hz; numero maximo de fotogramas no especificado) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin cuantizar) |
+| Idiomas soportados | no disponible (caption de tarea; idioma no especificado) |
+| Licencia | Apache 2.0 (pesos); el codigo de inferencia y el VAE Wan2.2 tienen terminos propios |
+| Formato de pesos | safetensors (7 shards, ~31,5 GB); VAE externo en `.pth` (Wan2.2_VAE.pth) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo como un *two-tower action-conditioned world model* para predicción de vídeo. La estructura de dos torres sugiere una separación entre la codificación del estado visual y la codificación de las acciones, que se combinan para predecir fotogramas futuros. El tag `cosmos3_omni` apunta a una posible base en la familia Cosmos de modelos de mundo, aunque no se detalla la relación exacta.
+La model card describe el modelo como un world model condicionado por acciones con dos torres ("two model towers") y aproximadamente 15,75 B de parametros. La informacion publicada no detalla la composicion interna de esas torres, el tipo de bloques (transformer denso, difusion, hibrido u otro) ni el mecanismo exacto de inyeccion de las acciones. El tag `cosmos3_omni` y el uso obligatorio del VAE de Wan2.2-TI2V-5B para codificar y decodificar video sugieren una arquitectura generativa de video latente que reutiliza un autoencoder externo, pero la model card no confirma el paradigma de generacion.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. El checkpoint publicado es el paso 115 (A115) en versión EMA, lo que indica que se trata de un modelo en entrenamiento o de un checkpoint intermedio seleccionado para la competición WorldArena 2.0 Track 1. No se describen innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+El contrato de entrada es explicito: imagen inicial de 736 × 544, un caption de tarea en el formato del ejemplo de inferencia y acciones absolutas de efector final normalizadas (20 valores por fotograma, 16 Hz). La salida es un video predicho. El checkpoint distribuido contiene pesos EMA. No se especifican en la informacion disponible el volumen de datos de entrenamiento, la composicion del dataset, ni si se aplicaron etapas de RLHF, DPO o ajuste por preferencias; tampoco se detallan innovaciones como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Predicción de vídeo condicionada por acciones: genera la evolución futura de una escena a partir de un contexto visual y una secuencia de acciones.
-- Modelado de mundo para planificación: permite simular trayectorias y evaluar políticas sin ejecución real.
-- Integración con el ecosistema Cosmos (`cosmos3_omni`), orientado a simulación y generación de vídeo.
-- Exportación con código personalizado (`custom_code`), lo que implica que la carga requiere `trust_remote_code=True`.
-- No se documentan capacidades de *tool calling*, agentes, multilingüismo, visión general, audio ni modo de razonamiento explícito.
+- Prediccion de video condicionada por acciones: genera fotogramas futuros a partir de una observacion inicial y una trayectoria de acciones de robot.
+- Simulacion aprendida de dinamica para entornos de manipulacion tipo RoboTwin, con acciones de efector final absolutas.
+- Condicionamiento por lenguaje: acepta un caption de tarea que describe el objetivo, en el formato definido por el ejemplo de inferencia.
+- Generacion de rollouts multi-paso: la secuencia de acciones se consume fotograma a fotograma a 16 Hz, lo que permite simular episodios completos.
+- Evaluacion de politicas de robot: el modelo puede actuar como simulador para puntuar politicas contra el protocolo WorldArena 2.0 Track 1.
+- Generacion de datos sinteticos de video para aumento de dataset en robotica.
+- No se documentan capacidades de tool calling, function calling, agentes de texto, razonamiento simbolico, matematicas, vision general, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Simulación para robótica: el modelo puede predecir la evolución visual de una escena tras aplicar una secuencia de acciones de un robot, lo que permite evaluar políticas de control antes de desplegarlas en hardware real.
-- Conducción autónoma: predicción de escenarios futuros a partir de observaciones y acciones del vehículo, útil para validación de planificadores en entornos simulados.
-- Evaluación comparativa de modelos de mundo: al estar asociado a WorldArena 2.0 Track 1, sirve como referencia para comparar arquitecturas de predicción de vídeo condicionada por acciones.
-- Generación de datos sintéticos: producción de secuencias de vídeo plausibles para aumentar datasets de entrenamiento en percepción y control.
-- Investigación en model-based RL: uso del modelo como simulador interno para entrenar agentes con planificación basada en modelos.
-- Análisis de robustez: estudio de cómo el modelo responde a acciones fuera de distribución y su capacidad de generalización en escenas novedosas.
+- Evaluacion de politicas de manipulacion: ejecutar una politica candidata contra el world model en lugar del simulador fisico, generando episodios completos y midiendo exito con el protocolo de WorldArena 2.0 Track 1. Es adecuado porque el modelo acepta directamente acciones de efector final a 16 Hz y produce video evaluable.
+- Generacion de datos sinteticos para entrenamiento: producir rollouts de video etiquetados con acciones para aumentar el dataset de una politica, especialmente en tareas donde la recoleccion real es costosa.
+- Planificacion basada en modelo (model-based planning): usar el modelo para desplegar mentalmente varias secuencias de acciones desde una observacion dada y seleccionar la que produce la prediccion visual mas coherente con el objetivo descrito en el caption.
+- Validacion de preprocesado y convenciones de acciones: comparar el comportamiento del modelo con distintas normalizaciones de acciones RoboTwin para detectar errores de pipeline antes de desplegar en robot real.
+- Investigacion en world models: banco de pruebas reproducible para estudiar como la precision de la prediccion visual decae con el horizonte temporal y como afecta el caption de tarea.
+- Pruebas de regresion de entornos simulados: contrastar un simulador fisico existente con las predicciones del modelo para detectar discrepancias de dinamica o de calibracion.
+- Demostraciones y prototipado rapido: generar videos de resultado de una tarea descrita en lenguaje sin necesidad de ejecutar el robot, util para comunicacion tecnica y revision de disenos de tarea.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| WorldArena 2.0 Track 1 | 67,63 | Puntuacion del technical report; la reevaluacion con este release genero los 1.000 episodios y completo el scoring de 8 de las 15 metricas, pero la puntuacion global nueva aun no se ha calculado |
+
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks de lenguaje, lo cual es coherente con la naturaleza del modelo (generacion de video condicionada por acciones, no modelo de lenguaje).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 15,75 mil millones de parámetros, en FP16 se requieren aproximadamente 31,5 GB de VRAM solo para los pesos; en FP32, unos 63 GB. En cuantizaciones de 8 bits, alrededor de 16 GB, y en 4 bits, unos 8 GB, aunque no se confirman formatos de cuantización soportados.
-- GPU recomendadas: A100 80 GB, H100 80 GB o GPUs con al menos 32 GB para FP16. Para cuantización 8 bits, una RTX 4090 (24 GB) podría ser suficiente, aunque no está verificado.
-- Cabe en GPU de consumo: posiblemente en RTX 4090 o RTX 3090 con cuantización, pero no hay datos oficiales.
-- Opciones de despliegue: el repositorio de inferencia de BAAI (`baai-eai/innata-framework-inference`) es la vía documentada. No se confirma soporte para vLLM, llama.cpp, Ollama o TGI, dado que se trata de un modelo de vídeo con código personalizado.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con 15,75 B de parametros en precision de entrenamiento (probablemente bf16/fp16), los pesos ocupan del orden de 31,5 GB, por lo que se necesita al menos una GPU con 40 GB o mas para cargar el checkpoint completo sin cuantizar; a ello hay que sumar el VAE Wan2.2 y las activaciones de video.
+- GPU recomendadas: la model card exige una GPU NVIDIA compatible con CUDA 13; por el volumen de pesos, A100 80 GB, H100 o GPUs profesionales de 48 GB o mas son las opciones realistas. No se confirma soporte en RTX 4090 (24 GB) con los pesos publicados.
+- Cabe en GPU consumer: no disponible; con 31,5 GB de pesos en safetensors no cabe en una GPU de 24 GB sin cuantizacion, y no se documentan recetas de cuantizacion.
+- Opciones de despliegue: el repositorio oficial `innata-framework-inference` con `uv` (grupo `cu130`), Python 3.13 y el script `examples/release-smoke/run.py`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información sobre modelos comparables en la misma categoría (modelos de mundo condicionados por acciones) con datos verificables de parámetros, contexto o rendimiento.
+| Modelo | Parametros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Innata-0-ACWM (BAAI) | ~15,75 B | Imagen 736 × 544 + acciones 20 valores/fotograma a 16 Hz | World model de video condicionado por acciones | Apache 2.0 (pesos) | Hugging Face, codigo de inferencia publico |
+| Modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone en la informacion proporcionada de datos verificables sobre modelos alternativos de la misma categoria (world models condicionados por acciones) como para establecer una comparacion con parametros, contexto y rendimiento. Se indica "no disponible" en lugar de estimar cifras.
 
 ## Limitaciones y advertencias
 
-- Información muy escasa: la model card no detalla licencia, idiomas, contexto ni composición del dataset, lo que dificulta evaluar su idoneidad para producción.
-- Licencia no especificada: no se puede confirmar si el uso comercial está permitido; es imprescindible contactar con BAAI antes de cualquier despliegue comercial.
-- Checkpoint intermedio: al ser el paso 115 (EMA) de un entrenamiento, puede no representar el estado final ni el mejor rendimiento del modelo.
-- Riesgo de alucinación visual: como modelo generativo de vídeo, puede producir predicciones plausibles pero incorrectas, especialmente en escenarios fuera de distribución.
-- Requiere `trust_remote_code=True` por el código personalizado, lo que implica revisar el código antes de ejecutarlo.
-- Sin datos de sesgos: no se documentan sesgos conocidos ni evaluaciones de equidad.
-- Orientado a un benchmark específico: su diseño para WorldArena 2.0 Track 1 puede limitar su generalización a otros dominios.
+- Checkpoint de investigacion: la model card lo describe explicitamente como research checkpoint; no se garantiza robustez fuera de la distribucion de tareas de entrenamiento.
+- Dependencia fuerte del preprocesado: los resultados dependen de la imagen inicial, el caption, los ajustes de muestreo, el hardware y la distribucion de tareas; pequenos errores en la normalizacion de acciones o en el formato del caption degradan la salida.
+- Convenciones de accion rigidas: solo se documenta el formato RoboTwin de acciones absolutas de efector final con 20 valores por fotograma a 16 Hz; otros robots o espacios de accion no estan soportados segun la informacion disponible.
+- Evaluacion incompleta: la puntuacion global de la reevaluacion con este release no se ha calculado (solo 8 de 15 metricas puntuadas), por lo que el 67,63 corresponde al technical report y no necesariamente a este checkpoint.
+- Riesgo de alucinacion visual: como modelo generativo de video, puede producir dinamicas fisicamente plausibles pero incorrectas; no debe usarse como sustituto de validacion en robot real sin supervision.
+- Licencias encadenadas: los pesos son Apache 2.0, pero el VAE Wan2.2 se descarga por separado con sus propios terminos, y el repositorio de inferencia, el dataset, el evaluador y el tokenizer pueden tener condiciones adicionales.
+- Idiomas: no se especifica que idiomas admite el caption de tarea ni como se comporta con textos fuera del ingles.
+- Sesgos: no se documentan sesgos conocidos en la informacion disponible; al entrenarse presumiblemente con datos de robotica, heredara los sesgos de escenas, objetos y morfologias presentes en ese corpus.
+- Sin datos de cuantizacion ni de despliegue en hardware consumer, lo que limita su uso fuera de entornos con GPUs de datacenter.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/BAAI/Innata-0-ACWM
-- Repositorio de inferencia: https://github.com/baai-eai/innata-framework-inference#release-checkpoint-inference
+- Modelo en Hugging Face: https://huggingface.co/BAAI/Innata-0-ACWM
+- Pagina del proyecto: https://baai-eai.github.io/innata-0/
+- Technical report (arXiv): https://arxiv.org/abs/2611.30254
+- Codigo de inferencia: https://github.com/baai-eai/innata-framework-inference
+- Guia del smoke test: https://github.com/baai-eai/innata-framework-inference/blob/main/docs/release-smoke.md
+- Guia de evaluacion: https://github.com/baai-eai/innata-framework-inference/blob/main/docs/release-evaluation.md
+- Guia de WorldArena: https://github.com/baai-eai/innata-framework-inference/blob/main/docs/acwm-worldarena.md
+- VAE Wan2.2 (dependencia externa): https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B
+- Licencia Apache 2.0: https://huggingface.co/BAAI/Innata-0-ACWM/blob/main/LICENSE

@@ -2,87 +2,89 @@
 
 ## Resumen
 
-SENSE (Shared Embedding for N-lingual Speech and tExt) es un modelo de extracción de embeddings semánticos de habla multilingüe desarrollado por el Laboratoire Informatique d'Avignon (LIA). Su objetivo es alinear representaciones de audio y texto en un espacio semántico común a nivel de utterance, siguiendo un marco teacher-student inspirado en SAMU-XLSR y conceptualmente similar a los modelos SONAR de Meta AI. El modelo está entrenado sobre 90 lenguas del dataset Common Voice y se distribuye como parte del ecosistema SpeechBrain.
+SENSE es un modelo de extraccion de embeddings semanticos de habla multilingue desarrollado por el laboratorio LIA de la Universidad de Avignon. Se trata de un encoder derivado de facebook/w2v-bert-2.0, afinado para producir representaciones vectoriales a nivel de enunciado (utterance-level) a partir de audio de 16 kHz. Su proposito es servir como bloque base para tareas semanticas sobre voz, como recuperacion de informacion hablada, clasificacion de intenciones o busqueda por similitud entre audios, en un contexto multilingue.
 
-La arquitectura se basa en el encoder auto-supervisado `facebook/w2v-bert-2.0`, que actúa como componente de habla, y se alinea con las representaciones continuas independientes de la lengua de un encoder de texto. El resultado es un vector de 1024 dimensiones por utterance que captura el contenido semántico del audio, independientemente del idioma hablado. El repositorio ocupa 2.3 GB y el modelo se publica bajo licencia CC0-1.0, lo que facilita su uso en investigación y producción.
+El modelo se entrena sobre 90 idiomas de Common Voice siguiendo el marco SENSE descrito en el articulo "SENSE models: an open source solution for multilingual and multimodal semantic-based tasks" (ASRU 2025). Con 580 millones de parametros y un repositorio de 4,6 GB, se distribuye en formato safetensors con codigo personalizado y se carga a traves de la libreria speechbrain, aunque la model card muestra un ejemplo de uso con transformers y trust_remote_code.
 
-La relevancia actual de SENSE radica en ofrecer una alternativa open source a soluciones propietarias para tareas multilingües y multimodales como búsqueda semántica de audio, recuperación cross-modal habla-texto o clasificación de intenciones en asistentes de voz. Al estar integrado en SpeechBrain, su despliegue es directo y reproducible.
+Es relevante porque cubre un hueco practico: la mayoria de los encoders de habla multilingues disponibles estan orientados a reconocimiento automatico del habla (ASR) o a tareas acusticas, mientras que SENSE se centra explicitamente en representaciones semanticas reutilizables. Al estar construido sobre un modelo base abierto y con receta de entrenamiento publica en SpeechBrain, permite reproducir y adaptar el pipeline.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Teacher-student basada en `facebook/w2v-bert-2.0` (encoder de habla auto-supervisado) alineado con representaciones de texto |
-| Parametros totales | no disponible |
+| Arquitectura | Encoder w2v-BERT 2.0 (transformer convolucional y auto-atencion) afinado para embeddings de habla |
+| Parametros totales | 580.494.145 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (embeddings de utterance, no generacion de texto) |
+| Longitud de contexto | no disponible (entrada de audio a 16 kHz; longitud maxima de utterance no especificada) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | 90 lenguas del dataset Common Voice (lista no especificada) |
-| Licencia | CC0-1.0 (segun la pagina de Hugging Face; no indicada en la model card) |
-| Formato de pesos | no disponible (checkpoints de SpeechBrain) |
+| Idiomas soportados | 90 idiomas de Common Voice |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (custom_code, libreria speechbrain) |
 
 ## Arquitectura y entrenamiento
 
-SENSE emplea un marco teacher-student en el que un encoder de habla auto-supervisado (el student) se entrena para imitar las representaciones continuas de un encoder de texto (el teacher) a nivel de utterance. El encoder de habla parte de `w2v-bert-2.0`, un modelo de Facebook que combina cuantizacion de tokens y objetivos BERT sobre audio de 16 kHz. El teacher es un encoder de texto que produce representaciones independientes de la lengua, de modo que el espacio resultante es compartido entre habla y texto.
+SENSE parte de facebook/w2v-bert-2.0, un encoder de habla que combina capas convolucionales de extraccion de caracteristicas con un transformer de auto-atencion, y lo afina para la produccion de embeddings semanticos a nivel de enunciado. La entrada es audio mono a 16 kHz procesado por un feature extractor; la salida es un vector por utterance que puede emplearse directamente en tareas de similitud o como entrada a clasificadores posteriores.
 
-El entrenamiento se realizo con SpeechBrain sobre datos multilingues de Common Voice, cubriendo 90 lenguas. No se especifican el numero exacto de tokens de entrenamiento ni si se aplicaron tecnicas adicionales como RLHF o DPO, ya que no es un modelo generativo sino de representacion. La innovacion principal es la alineacion semantica a nivel de utterance, que permite comparar directamente audio y texto en un mismo espacio vectorial, habilitando tareas cross-modal sin necesidad de modelos de traduccion intermedios.
+El entrenamiento se realizo con SpeechBrain sobre datos multilingues de Common Voice, cubriendo 90 idiomas. La receta completa esta publicada en el repositorio de SpeechBrain (recipes/CommonVoice/SENSE). La model card no detalla el numero de horas de audio, la composicion exacta del dataset, ni si se emplearon tecnicas de alineamiento contrastivo, RLHF o DPO; esa informacion debe consultarse en el articulo asociado. No se documentan innovaciones adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Extraccion de embeddings semánticos de habla a nivel de utterance, con salida de 1024 dimensiones.
-- Soporte multilingue real: entrenado en 90 lenguas, el modelo produce representaciones comparables entre idiomas.
-- Alineacion habla-texto: los embeddings de audio y texto comparten el mismo espacio semantico, permitiendo busqueda y recuperacion cross-modal.
-- Integracion con SpeechBrain: facil de usar mediante la interfaz `foreign_class` para inferencia en CPU o GPU.
-- No es un modelo generativo: no genera texto ni audio, solo produce representaciones vectoriales.
-- No incluye capacidades de tool calling, agentes ni razonamiento multi-paso, al ser un encoder puro.
+- Extraccion de embeddings semanticos de habla a nivel de enunciado a partir de audio de 16 kHz.
+- Soporte multilingue sobre 90 idiomas de Common Voice, lo que permite comparar y recuperar audios entre idiomas en un mismo espacio vectorial.
+- Uso como encoder base para tareas posteriores: clasificacion, recuperacion, agrupamiento y deteccion de similitud semantica entre utterances.
+- Integracion con el ecosistema SpeechBrain y carga mediante transformers con trust_remote_code.
+- No es un modelo generativo: no produce texto, no razona, no ejecuta codigo ni soporta tool calling.
+- No se documentan capacidades de vision, audio generativo, modo thinking ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Busqueda semantica de audio multilingue: indexar archivos de audio en 90 idiomas y recuperarlos mediante consultas de texto o audio. El espacio compartido permite comparar directamente una frase escrita con grabaciones habladas en cualquier lengua soportada.
-- Clasificacion de intenciones en asistentes de voz: extraer el embedding de la utterance del usuario y compararlo con embeddings de intenciones predefinidas, sin necesidad de ASR ni modelos de lenguaje adicionales.
-- Recuperacion cross-modal habla-texto: en sistemas de archivos o bibliotecas multimedia, buscar clips de audio a partir de descripciones textuales o viceversa, gracias a la alineacion semantica.
-- Analisis de sentimiento en audio: entrenar un clasificador ligero sobre los embeddings de SENSE para detectar polaridad en grabaciones de voz, aprovechando la representacion semantica independiente del idioma.
-- Sistemas de recomendacion de contenido hablado: generar embeddings de podcasts, audiolibros o noticias de radio y recomendar items similares por cercania coseno, funcionando en multiples lenguas.
-- Evaluacion de calidad de ASR o TTS: comparar embeddings de habla sintetica y natural para medir similitud semantica, util en pipelines de desarrollo de sistemas de voz.
+- Recuperacion de informacion hablada: indexar un archivo de audios y buscar por similitud semantica usando los embeddings de SENSE, lo que permite encontrar utterances con contenido similar aunque esten en idiomas distintos.
+- Clasificacion de intenciones en asistentes de voz: usar los embeddings como entrada a un clasificador ligero entrenado con pocos ejemplos, aprovechando que el modelo ya captura semantica multilingue.
+- Deduplicacion y agrupamiento de grabaciones: calcular similitud coseno entre embeddings para detectar audios repetidos o agrupar locuciones por tema en un corpus de Common Voice o similar.
+- Sistemas de atencion al cliente multilingue: representar las llamadas como vectores para enrutarlas al agente o cola adecuada segun el tema, sin depender de transcripcion previa.
+- Investigacion en linguistica computacional: comparar la estructura del espacio de embeddings entre idiomas para estudiar transferencia cross-lingue y alineamiento semantico.
+- Filtrado y curaduria de datasets de voz: puntuar la similitud de cada utterance con respecto a un conjunto de referencia para seleccionar o descartar muestras antes de entrenar otros modelos.
+- Base para sistemas de busqueda por voz en aplicaciones moviles: el modelo, con 580 millones de parametros, puede ejecutarse en servidor y servir embeddings a un cliente ligero para busqueda por similitud.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El articulo arXiv 2509.12093 describe el marco y el entrenamiento, pero no se incluyen tablas comparativas con otros modelos en los datos proporcionados.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No se dispone de datos oficiales sobre VRAM, latencia o throughput.
-- El tamano del repositorio (2.3 GB) sugiere un modelo de cientos de millones de parametros, probablemente ejecutable en GPUs consumer como RTX 3060 o superiores, aunque sin confirmacion.
-- La inferencia puede realizarse en CPU, pero sera mas lenta; se recomienda GPU para procesamiento por lotes o tiempo real.
-- Despliegue mediante SpeechBrain: la interfaz `foreign_class` permite cargar el modelo y ejecutarlo con `run_opts={"device": "cuda:0"}`.
-- No se mencionan integraciones con vLLM, llama.cpp u Ollama, ya que no es un modelo de lenguaje generativo.
+- VRAM estimada para inferencia en fp32: aproximadamente 2,3 GB solo para pesos, mas activaciones y buffers; en la practica se recomienda al menos 4-6 GB.
+- En fp16/bf16 el peso del modelo ronda 1,2 GB, por lo que cabria en GPUs de consumo con 8 GB o mas.
+- GPUs recomendadas: cualquier GPU con al menos 8 GB de VRAM para inferencia en precision media (RTX 3060 12 GB, RTX 4070, RTX 4090); para procesamiento por lotes a gran escala, A100 o H100.
+- Cabe en GPU de consumo: si, en modelos como RTX 3060, RTX 4060 Ti, RTX 4070 o superiores.
+- Opciones de despliegue: SpeechBrain (libreria nativa del modelo), transformers con trust_remote_code, y exportacion a ONNX si se necesita servir en produccion; no se documenta soporte nativo en vLLM, TGI, llama.cpp ni Ollama, que estan orientados a modelos generativos.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Idiomas | Tamano | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Idiomas | Licencia | Proposito |
 |---|---|---|---|---|---|
-| SENSE (LIA) | Teacher-student, alineacion habla-texto | 90 (Common Voice) | no disponible (repo 2.3 GB) | CC0-1.0 | Open source, SpeechBrain |
-| SONAR (Meta AI) | Teacher-student, alineacion habla-texto | 200+ | no disponible | no disponible | Open source (parcial) |
-| SAMU-XLSR | Teacher-student, alineacion habla-texto | multilingue | no disponible | no disponible | Open source |
+| SENSE (LIA-AvignonUniversity) | 580 M | audio 16 kHz, utterance-level | 90 (Common Voice) | no disponible | Embeddings semanticos de habla |
+| facebook/w2v-bert-2.0 | ~580 M | audio 16 kHz | multilingue (no especificado) | no disponible en la informacion | Encoder de habla base para ASR y tareas acusticas |
+| XLS-R (wav2vec 2.0) | 300 M - 2 B segun variante | audio 16 kHz | ~128 idiomas | no disponible en la informacion | Representaciones acusticas multilingues |
+| Whisper (encoder) | 39 M - 1,5 B segun variante | audio 16 kHz, ventanas de 30 s | ~99 idiomas | no disponible en la informacion | ASR y traduccion; embeddings menos orientados a semantica pura |
 
-SENSE se posiciona como una alternativa open source a SONAR, con un alcance de lenguas menor (90 frente a 200+) pero con licencia CC0-1.0, lo que elimina restricciones de uso comercial. SAMU-XLSR es el marco inspirador, pero SENSE lo extiende con un encoder mas moderno (w2v-bert-2.0) y una cobertura linguistica amplia. No se dispone de datos de rendimiento comparativo.
+La comparativa se basa en caracteristicas generales conocidas de estos modelos; no se dispone de resultados de benchmarks de SENSE para comparar rendimiento numerico.
 
 ## Limitaciones y advertencias
 
-- No se especifican sesgos conocidos, pero al entrenarse sobre Common Voice, los resultados pueden verse afectados por los desequilibrios de hablantes, acentos y dominios presentes en ese dataset.
-- Al ser un modelo de representacion, no genera texto ni audio, por lo que no aplica el riesgo de alucinacion tipico de los modelos generativos.
-- La cobertura de 90 lenguas no implica un rendimiento uniforme; lenguas con menos datos en Common Voice probablemente tengan embeddings de menor calidad.
-- La licencia CC0-1.0 (dominio publico) permite uso comercial sin restricciones, pero conviene verificar la licencia de los datos de entrenamiento (Common Voice es CC0, por lo que no hay conflicto).
-- No se proporcionan detalles sobre la dimension del modelo ni el numero de parametros, lo que dificulta estimar con precision los requisitos de hardware.
-- El modelo esta disenado para audio de 16 kHz; usar otras frecuencias de muestreo puede degradar la calidad de los embeddings.
+- No es un modelo generativo: no puede producir texto, codigo ni respuestas; su unica salida son embeddings.
+- La licencia no esta indicada en la informacion disponible, por lo que el uso comercial queda sin garantia hasta consultar el repositorio o el articulo.
+- No se documentan sesgos especificos, pero al entrenarse sobre Common Voice hereda los sesgos de dominio y de composicion de ese corpus (predominio de lectura de frases, cobertura desigual entre idiomas).
+- El rendimiento puede degradarse en audios con ruido, acentos poco representados en Common Voice o dominios alejados del corpus de entrenamiento.
+- La longitud maxima de utterance no esta especificada; audios muy largos pueden requerir segmentacion previa.
+- Requiere trust_remote_code al cargarse con transformers, lo que implica ejecutar codigo del autor; conviene auditar el repositorio antes de usarlo en produccion.
+- No se han publicado resultados de benchmarks en la informacion disponible, por lo que no es posible validar su calidad frente a alternativas sin evaluacion propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/LIA-AvignonUniversity/SENSE
-- Articulo SENSE (arXiv 2509.12093): https://arxiv.org/abs/2509.12093
-- Version HTML del articulo: https://arxiv.org/html/2509.12093v2
-- Articulo SpeechBrain 1.0 (arXiv 2407.00463): https://arxiv.org/abs/2407.00463
+- Modelo en Hugging Face: https://huggingface.co/LIA-AvignonUniversity/SENSE
+- Articulo SENSE (ASRU 2025): https://arxiv.org/abs/2509.12093
 - Receta de entrenamiento en SpeechBrain: https://github.com/speechbrain/speechbrain/tree/develop/recipes/CommonVoice/SENSE
+- Repositorio SpeechBrain: https://github.com/speechbrain/speechbrain/
 - Web de SpeechBrain: https://speechbrain.github.io/
-- Codigo de SpeechBrain: https://github.com/speechbrain/speechbrain/
-- Perfil de LIA en Hugging Face: https://huggingface.co/LIA-AvignonUniversity
+- Modelo base: https://huggingface.co/facebook/w2v-bert-2.0

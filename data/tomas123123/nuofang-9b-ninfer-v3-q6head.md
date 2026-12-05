@@ -2,121 +2,105 @@
 
 ## Resumen
 
-`tomas123123/nuofang-9b-ninfer-v3-q6head` es un artefacto de conversión de formato para el motor de inferencia NInfer, no un modelo entrenado desde cero. Deriva 1:1 de `nuofang/Qwen3.8-9B-Distill-SLERP-F451-Pro-Writer-Uncensored`, un modelo de 9.190 millones de parámetros (9,19 B) obtenido por fusión SLERP de dos derivados de Qwen3.5-9B: un destilado de Qwen3.8 con eliminación de censura (heretic) y un ajuste especializado en escritura creativa. El autor del artefacto, `tomas123123`, se limita a recodificar los tensores en el contenedor propietario de NInfer con una asignación de precisión mixta (Q4/Q5/Q6/Q8 según el tensor) y a validar su funcionamiento en una RTX 3090.
+nuofang-9b-ninfer-v3-q6head es un artefacto de conversión de formato, no un modelo entrenado desde cero. Lo publica el usuario tomas123123 a partir de los pesos de `nuofang/Qwen3.8-9B-Distill-SLERP-F451-Pro-Writer-Uncensored`, un modelo de 9B orientado a escritura creativa en chino (novela web, roleplay y contenido para adultos) obtenido por fusión SLERP de dos linajes derivados de Qwen3.5-9B. El repositorio contiene únicamente el contenedor empaquetado para el motor NInfer v3, sin pesos nuevos, sin ajuste fino adicional y sin alineamiento de instrucciones.
 
-El modelo está orientado explícitamente a contenido para adultos (NSFW), escritura de novela china y role-play, sin alineación de seguridad ni evaluación de tasa de rechazo. Su interés técnico no está en la calidad del modelo base, sino en la demostración de que la arquitectura híbrida de Qwen3.5-9B (24 capas de atención lineal GDN y 8 de atención completa) puede servirse con una ventana de contexto nativa de 262.144 tokens en una única GPU de consumo de 24 GB, manteniendo velocidades de decodificación de 79 a 132 tok/s según la longitud del contexto.
+El interés técnico del artefacto está en su perfil de despliegue: empaqueta un modelo híbrido de 32 capas (24 de atención lineal GDN y 8 de atención completa) con 9.197 millones de parámetros y una ventana nativa de 262.144 tokens en un único fichero de 5,93 GB, con cuantización mixta por tensor y cabecera de vocabulario en Q6. Según las mediciones del autor en una RTX 3090 de 24 GB, alcanza 132,4 tok/s de decodificación con contexto corto y 79,3 tok/s con la ventana completa, ocupando 10,1 GB de VRAM con KV en int8.
 
-Es relevante ahora porque combina tres elementos poco habituales en modelos de 9B: contexto de 256K real (verificado a 253.783 tokens sin truncamiento), un formato de cuantización mixta que reduce el peso a 5,93 GB, y un motor comunitario (NInfer) que compite en velocidad con llama.cpp en el mismo hardware. La contrapartida es que el motor no está soportado oficialmente, solo se ha probado en sm_86 y la licencia Apache-2.0 del contenedor no resuelve los problemas legales del contenido NSFW generado.
+Su relevancia es acotada: es un caso práctico de cómo exprimir un modelo de 9B con contexto de 256K en hardware de consumo, no una alternativa generalista. La licencia declarada es Apache 2.0, pero la naturaleza NSFW del contenido y la dependencia de un fork de motor no oficial condicionan seriamente su uso en producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen3.5-9B hybrid: 32 capas (24 linear_attention GDN + 8 full_attention, `full_attention_interval=4`), hidden 4096, más una capa MTP |
-| Parametros totales | 9.197.093.888 (9,19 B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 262.144 tokens nativos (`max_position_embeddings`); verificado a 253.783 tokens sin truncamiento |
-| Tipos de cuantizacion | Mixta por tensor: `q4_g64_fp16` (gate/up), `q5_g64_fp16` (resto de proyecciones), `q6_g64_fp16` (embedding y cabeza de salida), `q8_g32_fp16` (cabeza MTP); norm, RoPE y `A_log`/`dt_bias` en bf16/fp32 |
-| Idiomas soportados | Chino (principal), inglés (capacidad heredada de la base) |
-| Licencia | apache-2.0 |
-| Formato de pesos | Contenedor propietario `.ninfer` (5.935.874.304 bytes, 403 objetos); no se distribuye en safetensors ni GGUF |
-| Vocabulario | 248.320 tokens |
-| Componentes | `text` + `mtp` (cabeza MTP de una capa); sin torre de visión |
+| Arquitectura | Qwen3.5-9B hybrid: transformer de 32 capas, 24 de atención lineal (GDN) y 8 de atención completa (`full_attention_interval=4`), con cabeza MTP de una capa |
+| Parámetros totales | 9.197.093.888 (9,19 B) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 262.144 tokens nativos (`max_position_embeddings`); verificado 253.783 tokens sin truncamiento |
+| Tipos de cuantización | Mixta por tensor: `q4_g64_fp16`, `q5_g64_fp16`, `q6_g64_fp16`, `q8_g32_fp16`, más bf16/fp32 en normas, RoPE y parámetros GDN (`A_log`, `dt_bias`) |
+| Idiomas soportados | Chino (principal) e inglés (capacidad heredada de la base) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Contenedor propietario `.ninfer` (5,93 GB, 403 objetos); no se distribuye en safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue la arquitectura híbrida de Qwen3.5-9B: 32 capas en las que 24 usan atención lineal con Gated DeltaNet (GDN) y 8 usan atención completa estándar, intercaladas cada cuatro capas. Esta mezcla reduce el coste de memoria de la caché KV en contextos largos, ya que solo las 8 capas de atención completa almacenan KV clásica. El vocabulario es de 248.320 tokens y la dimensión oculta de 4096. Incluye una cabeza MTP (multi-token prediction) de una sola capa, pensada para decodificación especulativa.
+La base arquitectónica es Qwen3.5-9B: 32 capas con dimensión oculta 4096, vocabulario de 248.320 tokens y un patrón híbrido en el que tres de cada cuatro capas usan atención lineal GDN (gated delta net) y la cuarta usa atención completa, lo que reduce el coste de memoria del KV cache en contextos largos. El modelo incorpora además una cabeza MTP (multi-token prediction) de una sola capa, pensada para decodificación especulativa, y no incluye torre de visión.
 
-El entrenamiento del modelo original no está documentado en la información disponible más allá de la cadena de fusión: un destilado completo de Qwen3.8 sobre la arquitectura Qwen3.5-9B con eliminación de censura (`petruhonk/Qwen3.8-9B-Distill-uncensored-heretic`), fusionado por SLERP con un ajuste de escritura creativa (`DavidAU/Qwen3.5-9B-The-Bradbury-F451-Pro-Writer-Uncensored-Heretic`). La destilación de origen proviene de `empero-ai/Qwen3.8-9B-Distill`. No consta RLHF, DPO ni datos de alineación posteriores. La conversión a NInfer no añade entrenamiento: solo recodifica cada tensor según su grupo de precisión, con un tiempo de CPU de unos 130 segundos usando la receta `qwen3_6_27b` de la herramienta oficial `tools/convert`.
+El linaje de entrenamiento es indirecto y conviene leerlo con cuidado. El padre directo es una fusión SLERP de dos modelos: por un lado, `petruhonk/Qwen3.8-9B-Distill-uncensored-heretic`, que destila Qwen3.8 completo sobre la arquitectura de Qwen3.5-9B y aplica una eliminación de rechazos estilo heretic; por otro, `DavidAU/Qwen3.5-9B-The-Bradbury-F451-Pro-Writer-Uncensored-Heretic`, especializado en prosa vívida. La destilación original procede de `empero-ai/Qwen3.8-9B-Distill`. Sobre esta fusión, el artefacto publicado no aplica ningún entrenamiento: la conversión con la herramienta oficial (`tools/convert`, receta `qwen3_6_27b`, componentes `text,mtp`, unos 130 s en CPU) solo recodifica cada tensor según su precisión de grupo ggml.
 
-La decisión técnica más destacable del artefacto es el uso de Q6 en la cabeza de salida en lugar de Q8: la tabla de formas del kernel q8 del fork de NInfer no incluye la forma `n248320_k4096`, y un vocabulario en Q8 provoca un error `unsupported shape` al arrancar. El coste de bajar a Q6 es de aproximadamente 0,5 GB.
+La decisión de diseño más llamativa es la cabecera de vocabulario en Q6 en lugar de Q8: el fork del motor para la forma de 9B no tiene entrada `n248320_k4096` en su tabla de formas q8, y un vocabulario en Q8 provoca un error `q8 linear: unsupported shape` en el arranque. Bajar a Q6 cuesta aproximadamente 0,5 GB y resuelve el problema.
 
 ## Capacidades
 
-- Generación de texto largo en chino, orientada a novela web y narrativa serializada.
-- Role-play conversacional multi-turno con contexto muy extenso.
-- Escritura creativa en inglés con estilo heredado del ajuste Bradbury F451.
-- Redacción de prosa sin alineación de seguridad (modelo "uncensored"), incluyendo contenido NSFW.
-- Manejo de contextos de hasta 253.783 tokens verificados, útil para continuaciones de novelas completas o historiales de conversación muy largos.
-- Cabeza MTP disponible para decodificación especulativa, aunque en la práctica rinde peor que la decodificación normal (ver sección de rendimiento).
-- No dispone de tool calling ni function calling documentados.
-- No dispone de capacidades de agente, razonamiento multi-paso estructurado ni modo thinking (`--no-thinking` en la configuración recomendada).
-- Sin visión: no hay torre visual en el contenedor.
-- Sin soporte de audio.
+- Generación de texto en chino e inglés, con especial énfasis en prosa literaria y narrativa larga.
+- Escritura creativa sin censura: el linaje heretic elimina los rechazos típicos de los modelos alineados, orientado explícitamente a contenido NSFW para adultos.
+- Roleplay multi-turno y mantenimiento de personajes y estilo a lo largo de conversaciones extensas.
+- Continuación de novelas y seriales con coherencia sobre ventanas de hasta 256K tokens.
+- Modo thinking desactivable: el motor admite `--no-thinking`, y las mediciones publicadas se hicieron con ese ajuste.
+- Decodificación especulativa mediante la cabeza MTP, aunque con aceptación baja (28,7 % con 3 tokens de borrador).
+- No dispone de visión, audio, tool calling ni capacidades de agente; no hay evidencia de soporte de function calling en la información disponible.
+- Multilingüismo limitado a chino e inglés; el resto de idiomas no está evaluado.
 
 ## Casos de uso
 
-- **Continuación de novelas web chinas**: el modelo puede recibir capítulos completos de decenas de miles de tokens como contexto y continuar la narración manteniendo coherencia de personajes y trama, gracias a la ventana de 262.144 tokens y a la velocidad sostenida de 79 tok/s incluso a ventana completa.
-- **Role-play de larga duración**: sesiones de chat con historial de más de 100.000 tokens sin necesidad de resumir ni truncar, gracias a la caché KV en int8 (unos 16 KiB por token en las 8 capas de atención completa) y a los 10,1 GB de VRAM en el peor caso.
-- **Generación de ficción para adultos en un entorno local**: el modelo está explícitamente desafinado en censura, por lo que puede emplearse en un servidor propio con control total de los datos, sin depender de API externas que apliquen filtros.
-- **Prototipado de motores de inferencia**: el artefacto sirve como banco de pruebas para comparar NInfer frente a llama.cpp con pesos equivalentes; el autor reporta 132,4 frente a 76,8 tok/s en el mismo hardware y cuantización comparable.
-- **Investigación sobre arquitecturas híbridas de atención**: permite medir el comportamiento real de la combinación GDN + atención completa en contextos de 256K sobre una GPU de consumo, algo poco accesible con modelos densos equivalentes.
-- **Generación de guiones y diálogos para videojuegos narrativos**: la ventana larga permite inyectar el "bible" completo de personajes y tramas previas como contexto fijo, y el throughput de 122 tok/s a 29.000 tokens es suficiente para respuestas interactivas en tiempo real.
-- **Servicio local de escritura asistida en chino**: con `--default-max-tokens 6144` y una plantilla de chat Jinja, puede exponerse como endpoint compatible con `/v1/models` para integrarse en editores o herramientas de escritura.
+- Continuación de novela web en chino: con 256K tokens de contexto, el modelo puede mantener arcos argumentales, fichas de personaje y estilo a lo largo de capítulos extensos sin reinyectar resúmenes, lo que encaja con el flujo de trabajo de plataformas de serialización.
+- Roleplay de larga duración: la ventana completa permite conservar el historial íntegro de una sesión de rol sin truncar, y el ajuste de muestreo recomendado (temperatura 1,0, top_p 0,95, top_k 20, min_p 0,02, presencia 0,5, frecuencia 0,3) reduce la deriva hacia plantillas repetidas.
+- Escritura asistida con control de estilo: el linaje Bradbury F451 está orientado a prosa vívida y anti-slop, útil para generar borradores con registro literario que luego se editan manualmente.
+- Prototipado de motores de inferencia: el artefacto sirve como banco de pruebas de NInfer v3 en GPUs sm_86, comparando prefill, decode y VRAM frente a llama.cpp con el mismo peso en GGUF.
+- Investigación sobre cuantización mixta: la asignación Q4/Q5/Q6/Q8 por tipo de tensor y el efecto de la cabecera de vocabulario en Q6 son un caso documentado de compromiso entre compatibilidad de kernel y tamaño.
+- Despliegue local con privacidad: al ejecutarse en una sola RTX 3090 con 10,1 GB de VRAM en ventana completa, permite generar contenido sensible sin enviar prompts a servicios externos.
+- Generación de datos sintéticos narrativos: útil para crear corpus de ficción en chino con diversidad controlada mediante semilla aleatoria por petición.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos publicados son de rendimiento de inferencia en una RTX 3090 de 24 GB con caché KV en int8, `--no-thinking` y sin MTP:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor solo reporta métricas de inferencia en una RTX 3090 de 24 GB con KV en int8, `--no-thinking` y MTP desactivado:
 
-| Contexto (tokens) | Prefill (tok/s) | Decode (tok/s) | VRAM |
+| Contexto (tokens) | Prefill | Decode | VRAM |
 |---|---:|---:|---:|
-| 903 | 1.750 | 132,4 | no disponible |
-| 29.033 | 3.390 | 122,4 | no disponible |
-| 253.783 (ventana completa) | 2.230 (TTFT 1 min 54 s) | 79,3 | 10,1 GB |
+| 903 | 1,75k tok/s | 132,4 tok/s | no disponible |
+| 29.033 | 3,39k tok/s | 122,4 tok/s | no disponible |
+| 253.783 (ventana completa) | 2,23k tok/s (TTFT 1m 54s) | 79,3 tok/s | 10,1 GB |
 
-Comparativa en el mismo hardware y pesos equivalentes:
-
-| Motor | Contexto 903 | Contexto 29.033 | Contexto 253.783 |
-|---|---:|---:|---:|
-| NInfer v3 (este artefacto) | 132,4 tok/s | 122,4 tok/s | 79,3 tok/s |
-| llama.cpp b12470 + GGUF Q8_0 | 76,8 tok/s | 64,9 tok/s | 25,2 tok/s |
-
-Decodificación especulativa con MTP (`--spec mtp --draft-tokens 3`): tasa de aceptación del 28,7 %, decode de 120,4 tok/s, es decir, más lento que sin MTP. El autor recomienda no activarlo.
+Comparativa en la misma tarjeta y con los mismos pesos: llama.cpp b12470 con GGUF Q8_0 rinde 76,8 / 64,9 / 25,2 tok/s en los tres escenarios. La decodificación especulativa con `--spec mtp --draft-tokens 3` da una aceptación del 28,7 % y 120,4 tok/s, es decir, resulta más lenta que sin MTP y el autor desaconseja activarla.
 
 ## Requisitos de hardware
 
-- VRAM: 10,1 GB en el peor caso medido (ventana completa de 253.783 tokens, KV int8). El archivo pesa 5,93 GB, por lo que en contextos cortos el consumo es notablemente menor.
-- GPU probada: RTX 3090 (sm_86) con 24 GB. Es la única configuración validada.
-- GPU no validadas: arquitecturas Ada (RTX 40xx) y Blackwell (RTX 50xx) no han sido probadas; el binario distribuido es específico para sm_86.
-- Cabe en GPUs de consumo con al menos 12 GB si se reduce `--kv-capacity`, ya que la caché KV int8 ocupa unos 16 KiB por token en las 8 capas de atención completa.
-- Motor de despliegue: NInfer (`ninfer-serve.exe`), distribuido como `ninfer-serve-sm86-win-x64.zip` en la página de Releases del repositorio del proyecto. Requiere CUDA 13.3 (`cublasLt64_13.dll`, `cublas64_13.dll`, `cudart64_13.dll`) y bibliotecas de FFmpeg (`avcodec-63`, `avformat-63`, `avutil-61`, `swscale-10`, `swresample-7`).
-- No compatible con vLLM, llama.cpp, Ollama ni TGI: el formato `.ninfer` es propietario.
-- Throughput medido: prefill de 1,75k a 3,39k tok/s; decode de 132,4 tok/s (contexto corto) a 79,3 tok/s (ventana completa).
-- Latencia de primer token a ventana completa: 1 minuto y 54 segundos.
+- VRAM estimada: 10,1 GB con contexto completo de 253.783 tokens y KV en int8; el KV consume aproximadamente 16 KiB por token sobre las 8 capas de atención completa, por lo que contextos menores reducen bastante la huella.
+- GPU verificada: RTX 3090 (sm_86) de 24 GB. Arquitecturas Ada y Blackwell no están validadas según el autor.
+- Cabe en GPU de consumo: sí, en una RTX 3090; no hay datos para tarjetas de 16 GB o menos, aunque con contextos reducidos y `--kv-capacity` ajustado podría ser viable.
+- Despliegue: exclusivamente mediante el motor NInfer v3 en su fork para sm_86 (`ninfer-serve-sm86-win-x64.zip` desde las releases del proyecto), con CUDA 13.3 (`cublasLt64_13.dll`, `cublas64_13.dll`, `cudart64_13.dll`) y bibliotecas FFmpeg (`avcodec-63`, `avformat-63`, `avutil-61`, `swscale-10`, `swresample-7`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI con este contenedor.
+- Latencia y throughput: TTFT de 1m 54s en ventana completa; 132,4 tok/s de decode en contexto corto y 79,3 tok/s en el peor caso.
+- Límites del motor: `top_k` restringido a 0–20, sin soporte de `n>1` ni `logprobs`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / motor | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este artefacto (nuofang-9B NInfer v3 Q6) | 9,19 B | 262.144 | `.ninfer`, motor NInfer (sm_86) | Apache-2.0 | 0 descargas, 0 likes; solo Windows x64 sm_86 |
-| `nuofang/Qwen3.8-9B-Distill-SLERP-F451-Pro-Writer-Uncensored` | 9 B (no detallado) | no disponible | safetensors (presumible) | no disponible | modelo base directo del que deriva este artefacto |
-| `dongfangshuo/Dongfangshuo-Qwen3.8-27B-NSFW-Novel` | 27 B (según el autor) | no disponible | no disponible | no disponible | citado por el autor como referencia de mayor calidad en novela NSFW |
-| `DavidAU/Qwen3.5-9B-The-Bradbury-F451-Pro-Writer-Uncensored-Heretic` | 9 B (arquitectura Qwen3.5-9B) | no disponible | no disponible | no disponible | uno de los dos padres de la fusión SLERP |
+| nuofang-9b-ninfer-v3-q6head | 9,19 B | 262.144 | 132,4 / 122,4 / 79,3 tok/s (3090) | Apache 2.0 | Solo contenedor `.ninfer`, motor en fork no oficial |
+| nuofang/Qwen3.8-9B-Distill-SLERP-F451-Pro-Writer-Uncensored | 9 B (aprox.) | no disponible | no disponible | no disponible | Pesos originales en Hugging Face |
+| dongfangshuo/Dongfangshuo-Qwen3.8-27B-NSFW-Novel | 27 B (aprox.) | no disponible | no disponible | no disponible | Pesos en Hugging Face; requiere más VRAM |
+| llama.cpp + GGUF Q8_0 del mismo peso | 9,19 B | según configuración | 76,8 / 64,9 / 25,2 tok/s (3090) | Apache 2.0 | Amplia, herramientas estándar |
 
-El propio autor reconoce que la calidad en novela web china del tramo de 9B es inferior a la del tramo de 27B, y que la ventaja de este artefacto es la combinación de ventana de 256K y 132 tok/s en una sola tarjeta de 24 GB.
+La comparación con el 27B es la que el propio autor señala: en calidad de novela web en chino el 9B queda por debajo, y su ventaja es la combinación de 256K de contexto y 132 tok/s en una sola tarjeta de consumo.
 
 ## Limitaciones y advertencias
 
-- Contenido NSFW explícito: el modelo está desafinado en censura y orientado a material para adultos. No debe usarse para contenido con menores ni para fines ilegales en la jurisdicción del usuario.
-- Sin evaluación de seguridad ni de tasa de rechazo: no se han publicado métricas de alineación, sesgo o toxicidad.
-- Riesgo de alucinación no cuantificado: no hay benchmarks de fidelidad factual ni de razonamiento.
-- Solo probado en sm_86 (RTX 3090). En Ada o Blackwell el binario puede no arrancar o rendir de forma distinta.
-- El motor NInfer proviene de un fork comunitario sin soporte oficial (0 estrellas en el repositorio del proyecto). Cambiar el nivel de cuantización puede provocar errores `unsupported shape`.
-- El contenedor no incluye el motor: hay que descargarlo por separado desde GitHub Releases, junto con las DLL de CUDA 13.3 y FFmpeg.
-- La licencia Apache-2.0 cubre el artefacto de conversión, pero no aclara la situación de los pesos fusionados de origen ni de los datos de entrenamiento de los modelos padres; conviene revisar las licencias de cada eslabón de la cadena antes de un uso comercial.
-- Idiomas limitados a chino e inglés; el rendimiento en castellano no está documentado.
-- Sin tool calling ni capacidades de agente: no es adecuado para pipelines que requieran function calling estructurado.
-- Sin visión ni audio.
-- La cabeza MTP no aporta mejoras en la práctica (28,7 % de aceptación, decode más lento).
-- El formato propietario impide migrar a otros motores sin reconvertir desde el modelo base.
+- Contenido NSFW: el modelo está diseñado para material para adultos y no ha pasado ninguna evaluación de rechazo ni de alineamiento de seguridad; el autor lo declara explícitamente.
+- Riesgo de alucinación: sin benchmarks ni evaluación de fidelidad, y con temperatura recomendada de 1,0 o superior, la propensión a inventar detalles es alta.
+- Sesgos: no hay documentación sobre sesgos de género, culturales o políticos; el corpus de entrenamiento no se detalla.
+- Idiomas: solo chino e inglés; el rendimiento en castellano no está evaluado y probablemente sea deficiente.
+- Licencia: Apache 2.0 declarada, pero la cadena de modelos base incluye fusiones de terceros cuyos términos conviene verificar antes de un uso comercial; el contenido generado puede infringer normativas locales sobre material adulto.
+- Dependencia de un motor no oficial: el fork de NInfer procede de un repositorio comunitario sin estrellas ni soporte del proyecto upstream, validado solo en sm_86; cambiar de nivel de cuantización puede provocar errores `unsupported shape`.
+- Restricciones del motor: `top_k` máximo 20, sin `n>1` ni `logprobs`, lo que limita técnicas de muestreo y evaluación.
+- Calidad: el propio autor reconoce que la calidad en novela china del tramo 9B es inferior a la del tramo 27B.
+- Reproducibilidad: la semilla es aleatoria por petición por defecto; fijarla reduce la diversidad y no hay garantía de resultados idénticos entre versiones del motor.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/tomas123123/nuofang-9b-ninfer-v3-q6head
-- Página del proyecto y Releases del motor NInfer: https://github.com/qianchong666/nuofang-9b-ninfer-v3
+- Repositorio del modelo: https://huggingface.co/tomas123123/nuofang-9b-ninfer-v3-q6head
+- Proyecto del motor y documentación de reproducción: https://github.com/qianchong666/nuofang-9b-ninfer-v3
 - Modelo base directo: https://huggingface.co/nuofang/Qwen3.8-9B-Distill-SLERP-F451-Pro-Writer-Uncensored
 - Padre de fusión A: https://huggingface.co/petruhonk/Qwen3.8-9B-Distill-uncensored-heretic
 - Padre de fusión B: https://huggingface.co/DavidAU/Qwen3.5-9B-The-Bradbury-F451-Pro-Writer-Uncensored-Heretic
 - Origen de la destilación: https://huggingface.co/empero-ai/Qwen3.8-9B-Distill
 - Arquitectura base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Referencia de 27B citada por el autor: https://huggingface.co/dongfangshuo/Dongfangshuo-Qwen3.8-27B-NSFW-Novel
+- Modelo 27B citado como referencia de calidad: https://huggingface.co/dongfangshuo/Dongfangshuo-Qwen3.8-27B-NSFW-Novel

@@ -55,31 +55,5 @@
   "renamed_to": "sidharthjatt/deberta-v3-base-ledgar",
   "renamed_at": "2026-11-30T13:24:12.511Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "chat-gpt-api · GitHub Topics · GitHub",
-      "url": "https://github.com/topics/chat-gpt-api",
-      "snippet": "4 days ago · GitHub is where people build software. More than 150 million people use GitHub to discover, fork, and contribute to over …"
-    },
-    {
-      "title": "Chat GPT Tiếng Việt: Cài đặt và mẹo đặt câu lệnh mới nhất",
-      "url": "https://cellphones.com.vn/sforum/cach-dung-chat-gpt-tieng-viet",
-      "snippet": "Jul 10, 2026 · Hướng dẫn cách sử dụng Chat GPT Tiếng Việt hiệu quả để đặt câu hỏi, viết nội dung, học tập, dịch thuật và xử lý …"
-    },
-    {
-      "title": "Cách khôi phục đoạn chat đã xóa trên ChatGPT thành công",
-      "url": "https://cellphones.com.vn/sforum/cach-khoi-phuc-doan-chat-da-xoa-tren-chatgpt",
-      "snippet": "May 29, 2026 · Chat GPT không hỗ trợ khôi phục đoạn chat đã xóa Kinh nghiệm lưu trữ lịch sử ChatGPT để không bị mất dữ liệu Vì …"
-    },
-    {
-      "title": "Blender GPT Add-on - GitHub",
-      "url": "https://github.com/ryvn-dev/blender-gpt",
-      "snippet": "Blender GPT Add-on Introducing our newly developed Blender Add-on that harnesses the potential of OpenAI's latest GPT-4 (and …"
-    },
-    {
-      "title": "Bing Chat 更名 Copilot，上线 Copilot Studio，和 GPT 有何区别？",
-      "url": "https://www.zhihu.com/question/630398343",
-      "snippet": "Bing Chat从上线开始，陆续被整合到微软旗下的各类应用中，如Microsoft 365、Microsoft Edge和Windows中，直到上个月微软决定 …"
-    }
-  ]
+  "sources": []
 }

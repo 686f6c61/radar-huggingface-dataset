@@ -2,103 +2,102 @@
 
 ## Resumen
 
-Ornith-1.5-35B-A3B Abliterated + Shisa MTP — NInfer es un artefacto cuantizado del modelo Ornith-1.5-35B-A3B, una variante "abliterated" (con los mecanismos de rechazo eliminados) del checkpoint de Huihui, empaquetada en formato nativo `.ninfer` para el motor de inferencia NInfer. Lo publica el usuario Draqen y su objetivo es ofrecer una ruta de despliegue local de un modelo multimodal de 35B parámetros totales con 3B activos (arquitectura MoE) en una única GPU de consumo de 24 GB, en concreto una RTX 3090.
+Ornith-1.5-35B-A3B-Abliterated-MTP-NInfer es un artefacto de inferencia local publicado por el usuario Draqen en Hugging Face, derivado del modelo abliterado de Huihui (Huihui-Ornith-1.5-35B-A3B-abliterated), que a su vez parte de la familia Ornith 1.5, asociada en los tags a Qwen3.6. No se trata de un modelo entrenado desde cero, sino de un checkpoint empaquetado en el formato propietario `.ninfer` para el backend NInfer, pensado para ejecutarse en una única GPU de consumo RTX 3090 con 24 GB de VRAM.
 
-La innovación principal frente al checkpoint original es el reemplazo de la cabeza MTP (multi-token prediction) de Ornith por la cabeza entrenada por Shisa AI mediante destilación KL, lo que eleva la tasa de aceptación del borrador en decodificación especulativa del 32,19 % al 60,51 % según las pruebas publicadas por Shisa. El paquete incorpora además un companion DFlash, aunque la ruta validada en la RTX 3090 usa MTP con ventana de borrador de cuatro tokens.
+La particularidad tecnica principal es la sustitucion de la cabeza MTP (multi-token prediction) original de Ornith por la cabeza destilada por Shisa AI, lo que eleva la tasa de aceptacion del borrador en decodificacion especulativa del 32,19 % al 60,51 % segun las pruebas publicadas por Shisa. El paquete incluye ademas un companero DFlash de z-lab, aunque la ruta validada en RTX 3090 usa MTP con ventana de borrador de cuatro tokens.
 
-El modelo es relevante para quien necesite un modelo multimodal sin filtros de contenido ejecutándose en hardware de gama alta de consumo, con contexto de texto de 160K por defecto (hasta 200K configurable) y una velocidad de decodificación medida de entre 120 y 190 tokens por segundo según la longitud del prompt. La licencia es Apache 2.0, aunque el modelo está marcado como no apto para todas las audiencias por su naturaleza abliterated.
+El modelo es multimodal (image-text-to-text), conserva la torre de vision en memoria del sistema mediante modo overlay y ofrece una ventana de contexto por defecto de 237.568 tokens con KV en formato rk4v4. Su relevancia actual radica en que demuestra un flujo de despliegue de un modelo de 35B totales con 3B activos (MoE) en hardware de gama alta de consumo, con decodificacion especulativa y vision activada, algo poco habitual en artefactos de este tamano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE); modelo base Qwen3.6-35B-A3B según los tags y checkpoints de origen |
-| Parametros totales | 35B (aproximado, según denominación del modelo) |
-| Parametros activos | 3B (aproximado, según denominación A3B) |
-| Longitud de contexto | 160K por defecto con watchdog; 120K opción de contexto reducido; hasta 200K configurable en el launcher; visión limitada a 32K en el perfil de 24 GB |
-| Tipos de cuantizacion | Cuantización groupwise-int en formato nativo `.ninfer`; no se detallan los bits por peso |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer con mezcla de expertos (MoE), segun la nomenclatura A3B del checkpoint base; detalles de capas y atencion no disponibles |
+| Parametros totales | 35B (segun nombre del modelo; no confirmado en la model card) |
+| Parametros activos | 3B (segun sufijo A3B; no confirmado en la model card) |
+| Longitud de contexto | 237.568 tokens por defecto en el launcher (KV rk4v4); configurable, por ejemplo 196.608 |
+| Tipos de cuantizacion | Cuantizacion groupwise-int propia del formato NInfer; niveles exactos no disponibles |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.ninfer` (artefacto nativo del motor NInfer); tamaño de descarga 21,22 GiB (22.783.246.080 bytes) |
+| Formato de pesos | `.ninfer` (contenedor v3), tamano de descarga 21,23 GiB (22.791.114.843 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Ornith-1.5-35B-A3B, un transformer con mezcla de expertos de 35B parámetros totales y 3B activos por token, derivado de la familia Qwen3.6-35B-A3B según los checkpoints referenciados. La variante publicada por Huihui aplica abliteration, una técnica de modificación de pesos que elimina la dirección de activación asociada al rechazo de peticiones, dando como resultado un modelo sin censura. Sobre esa base, este artefacto sustituye la cabeza MTP original por la de Shisa AI, entrenada mediante destilación KL para predecir varios tokens futuros con mayor precisión.
+El checkpoint subyacente es un modelo de lenguaje multimodal de la familia Ornith 1.5, con arquitectura MoE de 35B parametros totales y 3B activos, segun la convencion de nombres del repositorio base. Incluye una torre de vision que, en este empaquetado, se mantiene en memoria del sistema (overlay) para no consumir VRAM de la GPU, permitiendo vision a contexto completo en una RTX 3090. Sobre el checkpoint abliterado de Huihui se injerta la cabeza MTP entrenada por Shisa AI mediante destilacion KL, y se anade como companero el modulo DFlash de z-lab.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original. La innovación técnica documentada es la decodificación especulativa mediante MTP: la cabeza auxiliar propone tokens que el modelo principal verifica en bloque, aceptando varios por paso. El paquete incluye también un companion DFlash, pero la ruta validada usa `--draft-tokens 4`. El artefacto está cuantizado en enteros por grupos (groupwise-int) y empaquetado para el motor NInfer, que no es compatible con los runners habituales.
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni las etapas de alineacion (RLHF/DPO) del modelo original; la model card de este artefacto solo describe el proceso de empaquetado y sustitucion de cabezas. La innovacion tecnica destacable es la decodificacion especulativa con cabeza MTP mejorada (ventana de cuatro tokens, `--draft-tokens 4 --lm-head-draft`), que acelera la generacion aceptando tokens predichos en lote, combinada con KV cache cuantizado rk4v4 y CUDA graphs en el backend NInfer.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno con ventanas de contexto muy largas (hasta 160K tokens por defecto).
-- Procesamiento de imagen y texto (`image-text-to-text`), con visión incluida pero desactivada por defecto.
-- Decodificación especulativa con cabeza MTP de Shisa, con aceptación de borrador del 60,51 % en las pruebas upstream.
-- Generación sin filtros de contenido gracias a la abliteration del checkpoint base.
-- Compatibilidad con clientes OpenAI (`/v1`), lo que habilita integración con herramientas que consumen esa API.
-- No se documenta soporte explícito de tool calling, function calling ni flujos de agente multi-paso en la información disponible.
-- Cobertura multilingüe: no disponible.
+- Generacion de texto y razonamiento conversacional multi-turno con contexto muy largo (hasta 237.568 tokens por defecto).
+- Procesamiento de imagenes (pipeline image-text-to-text): respuestas sobre imagenes de hasta 1920x1080 con latencia al primer token de 0,9-1,5 s en RTX 3090.
+- Modo sin censura (abliterated): el checkpoint base ha sido sometido a abliteracion, lo que reduce los rechazos del modelo ante contenido sensible.
+- Decodificacion especulativa con MTP y ventana de borrador configurable, con aceptacion de borrador del 60,51 % segun pruebas de Shisa.
+- Servicio mediante API compatible con OpenAI (`/v1`, streaming), integrable en clientes como OpenCode.
+- Capacidades de vision desactivables (`--vision off`) para ejecucion solo texto con mas margen de VRAM.
+- Soporte de tool calling, agentes y capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistencia de programación local sin conexión: el modelo se sirve en `http://127.0.0.1:8080/v1` y se conecta a clientes compatibles con OpenAI como OpenCode, permitiendo autocompletado y generación de código sin enviar datos a terceros, con 160K de contexto para repositorios medianos.
-- Análisis de documentos largos: con 160K tokens de contexto y prefill en caché de 552 a 1.506 tokens/s, es viable procesar informes, contratos o expedientes completos y hacer preguntas sobre ellos en una sola sesión.
-- Procesamiento de capturas y documentos escaneados: la modalidad de imagen permite extraer información de pantallas o páginas, aunque en la RTX 3090 el contexto vision queda limitado a 32K por consumo de VRAM.
-- Generación de contenido creativo sin restricciones: la abliteration elimina los rechazos, lo que resulta adecuado para ficción, guiones o material editorial que los modelos alineados bloquean; requiere revisión humana por implicaciones legales y éticas.
-- Investigación sobre alineación y seguridad: sirve como contrapunto desalineado para estudiar comportamientos, sesgos y diferencias frente a modelos con rechazo activo en entornos controlados.
-- Prototipado de agentes conversacionales de larga duración: la ventana de 160K y la decodificación a 120-190 tokens/s permiten mantener sesiones extensas con historial completo, siempre que se asuma el watchdog como mecanismo de recuperación ante bucles.
-- Inferencia en hardware de consumo: un único equipo con RTX 3090 puede servir el modelo, lo que reduce costes frente a despliegues en A100 o H100 para equipos pequeños.
+- Asistente local de larga conversacion: con 237.568 tokens de contexto, el modelo puede mantener sesiones extensas con documentos completos o historiales largos sin truncar, todo en una sola RTX 3090.
+- Analisis de imagenes en local: gracias a la torre de vision en overlay y a la latencia de primer token de 0,9-1,5 s, es adecuado para describir capturas, diagramas o documentos escaneados sin enviar datos a la nube.
+- Generacion de codigo en un IDE con cliente OpenAI-compatible: el endpoint `/v1` con streaming permite conectar editores o asistentes tipo OpenCode y obtener respuestas token a token.
+- Prototipado de agentes sin restricciones de contenido: el caracter abliterated lo hace util para experimentar con prompts que otros modelos rechazan, siempre con supervision humana.
+- Investigacion sobre decodificacion especulativa: la combinacion de cabeza MTP de Shisa y DFlash permite medir tasas de aceptacion y throughput en hardware de consumo.
+- Despliegue de un MoE grande en una unica GPU: sirve como referencia practica de cuantizacion groupwise-int y gestion de KV cache rk4v4 para servir un 35B-A3B en 24 GB de VRAM.
+- Generacion de contenido creativo sin filtros: util para escritura de ficcion o guiones donde los rechazos del modelo base resultan limitantes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos de rendimiento son métricas de servicio del mantenedor sobre 4.298 peticiones completadas entre el 24 de octubre y el 11 de noviembre de 2026 en una RTX 3090:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos de rendimiento son mediciones del mantenedor:
 
-| Tamano real de prompt | Decodificacion mediana (tok/s) | Prefill en frio mediano (tok/s) | Prefill en cache mediano (tok/s) |
-|---|---:|---:|---:|
-| Menos de 25K tokens | 189,9 | 3.368 | 1.506 |
-| 75–100K tokens | 143,2 | 2.288 | 913 |
-| 140–160K tokens | 120,1 | 1.683 | 552 |
+| Metrica | Valor |
+|---|---|
+| Aceptacion de borrador, cabeza MTP original de Ornith | 32,19 % |
+| Aceptacion de borrador, cabeza MTP de Shisa (destilacion KL) | 60,51 % |
+| Decodificacion en RTX 3090 (NInfer v0.16.1, rk4v4, CUDA graphs, MTP4) | 175-330 tokens/s en peticiones de prompt corto |
+| Latencia al primer token, imagen 1920x1080 | 0,9-1,5 s |
+| Contexto con mas de 110K tokens activos (NInfer-3090 v0.6) | Bucles de repeticion ocasionales; mitigado con watchdog |
 
-| Cabeza MTP | Aceptacion de borrador global (prueba upstream de Shisa) |
-|---|---:|
-| Cabeza original de Ornith | 32,19 % |
-| Cabeza destilada por KL de Shisa | 60,51 % |
+Estos datos son comprobaciones puntuales, no benchmarks controlados, y la velocidad en contexto largo con v0.16.1 no se ha medido.
 
 ## Requisitos de hardware
 
-- VRAM: 24 GB es el mínimo validado; el artefacto ocupa 21,22 GiB en disco y se ejecuta en una RTX 3090.
-- GPU recomendadas: RTX 3090 (validada). Otras GPU pueden funcionar con NInfer upstream, pero no están verificadas para este artefacto.
-- Visión: consume VRAM adicional sustancial; en 24 GB el contexto con visión queda limitado a 32K.
-- Despliegue: exclusivamente mediante el motor NInfer (`ninfer-serve.exe`), con el launcher PowerShell y los tres helpers Python (watchdog) incluidos en el release. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- El launcher requiere Windows PowerShell 5.1+ y Python 3 en el PATH; los helpers no necesitan dependencias externas.
-- Puertos: 8080 para el servicio con watchdog obligatorio, 8081 para el endpoint directo del backend.
-- Throughput y latencia: decodificación mediana de 189,9 tok/s por debajo de 25K tokens y 120,1 tok/s en el rango 140-160K; prefill en frío de 3.368 a 1.683 tok/s según longitud.
+- VRAM: el artefacto esta pensado para 24 GB (RTX 3090); la descarga ocupa 21,23 GiB y la torre de vision se aloja en RAM del sistema.
+- GPU recomendada: RTX 3090 con el backend Don-Chad/ninfer-3090 v0.16.1 (Windows x64). Otras GPU pueden funcionar con NInfer upstream, pero no esta verificado para este artefacto.
+- GPU de consumo: si, cabe en RTX 3090; no hay datos para otras consumer GPU.
+- Despliegue: exclusivamente backend NInfer (formato contenedor v3; versiones v0.6.x y anteriores no pueden cargarlo). No compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 175-330 tokens/s en decodificacion con prompts cortos y 0,9-1,5 s al primer token en imagenes 1080p, medidos en la maquina del mantenedor.
+- Software adicional: Python 3 en PATH, launcher `launch-ornith-3090.py` y watchdog obligatorio en el puerto 8080.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / motor | Licencia | Notas |
-|---|---|---|---|---|---|
-| Ornith-1.5-35B-A3B Abliterated + Shisa MTP — NInfer | 35B totales / 3B activos | 160K por defecto (hasta 200K) | `.ninfer` / NInfer | Apache 2.0 | Cabeza MTP mejorada, visión opcional, watchdog obligatorio |
-| huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated | 35B totales / 3B activos | no disponible | safetensors (formato original) | no disponible | Checkpoint base sin la cabeza MTP de Shisa; aceptación de borrador del 32,19 % |
-| shisa-ai/Ornith-1.5-35B-A3B-MTP-ONLY | 35B totales / 3B activos | no disponible | safetensors (cabeza MTP) | no disponible | Solo contiene la cabeza MTP destilada por KL; no es un modelo completo |
-| z-lab/Qwen3.6-35B-A3B-DFlash | 35B totales / 3B activos | no disponible | no disponible | no disponible | Companion DFlash incluido en el artefacto pero no usado en la ruta validada de 3090 |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Ornith-1.5-35B-A3B-Abliterated-MTP-NInfer | 35B totales / 3B activos | 237.568 tokens | Apache 2.0 | Solo formato `.ninfer` con backend NInfer |
+| huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated (base) | 35B totales / 3B activos | No disponible | Apache 2.0 | Pesos estandar en Hugging Face |
+| shisa-ai/Ornith-1.5-35B-A3B-MTP-ONLY | Cabeza MTP para Ornith 35B-A3B | No aplica | No disponible | Cabeza MTP aislada |
+| z-lab/Qwen3.6-35B-A3B-DFlash | 35B totales / 3B activos | No disponible | No disponible | Modulo DFlash |
+
+No se dispone de datos de rendimiento comparativos entre estas variantes mas alla de la tasa de aceptacion del borrador MTP.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina los rechazos de contenido, por lo que el modelo puede generar material ofensivo, ilegal o peligroso; está etiquetado como `not-for-all-audiences`.
-- Se han observado bucles de salida infinita o repetitiva cuando se superan aproximadamente 110K tokens activos en la conversación; el watchdog reinicia el backend al detectar la firma del bucle y la petición debe reintentarse.
-- El watchdog es obligatorio en la configuración de referencia y solo se ha probado en la máquina del mantenedor; el comportamiento en otros equipos es desconocido.
-- El rendimiento cerca del límite de 200K de contexto no está establecido en términos de velocidad ni fiabilidad.
-- La visión reduce drásticamente el contexto disponible en 24 GB (máximo 32K) y no está activada por defecto.
-- Solo se ha validado con NInfer en RTX 3090; no hay soporte para vLLM, llama.cpp, Ollama ni TGI, lo que limita la portabilidad.
-- Los datos de rendimiento proceden de uso real del mantenedor, no de benchmarks controlados, y varían con la carga del sistema.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan evaluaciones de fidelidad.
-- Idiomas soportados no documentados; no se garantiza un rendimiento multilingüe uniforme.
-- Aunque la licencia es Apache 2.0, el uso comercial del contenido generado sin filtros requiere evaluación legal propia.
+- Artefacto ligado a un backend concreto: requiere NInfer v0.16.1 o superior y contenedor v3; no es portable a otros motores de inferencia.
+- Solo validado en la maquina del mantenedor (RTX 3090, Windows); el comportamiento en otros equipos es desconocido.
+- Watchdog obligatorio: en la version anterior se observaron bucles infinitos con mas de ~110K tokens activos; no se ha confirmado si v0.16.1 los reproduce.
+- Modelo abliterated y etiquetado como no apto para todas las audiencias: puede generar contenido sensible, ofensivo o inseguro sin filtros, lo que exige supervision y politicas de uso en produccion.
+- Riesgo de alucinacion no cuantificado; no hay evaluaciones de fidelidad publicadas.
+- Idiomas soportados no documentados; el rendimiento multilingue es incierto.
+- Rendimiento en contexto largo con v0.16.1 sin medir; los datos de throughput corresponden a prompts cortos.
+- Las cifras de 35B/3B provienen del nombre del modelo y no estan confirmadas en la model card.
+- Licencia Apache 2.0 declarada, pero las licencias de los componentes base (cabeza MTP de Shisa, DFlash de z-lab) no se detallan y conviene verificarlas antes de uso comercial.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Draqen/Ornith-1.5-35B-A3B-Abliterated-MTP-NInfer
-- Modelo base abliterated: https://huggingface.co/huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated
+- Modelo base abliterado: https://huggingface.co/huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated
 - Cabeza MTP de Shisa: https://huggingface.co/shisa-ai/Ornith-1.5-35B-A3B-MTP-ONLY
-- Companion DFlash: https://huggingface.co/z-lab/Qwen3.6-35B-A3B-DFlash
-- Backend NInfer para RTX 3090: https://github.com/Don-Chad/ninfer-3090/releases
+- Modulo DFlash: https://huggingface.co/z-lab/Qwen3.6-35B-A3B-DFlash
+- Backend NInfer-3090 v0.16.1: https://github.com/Don-Chad/ninfer-3090/releases/tag/v0.16.1-rtx3090
 - NInfer upstream: https://github.com/Neroued/ninfer

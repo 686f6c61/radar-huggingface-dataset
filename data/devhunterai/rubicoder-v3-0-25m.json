@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "DevHunterAI/RubiCoder-v3-0.25M",
+  "slug": "devhunterai-rubicoder-v3-0-25m",
+  "author": "DevHunterAI",
+  "url": "https://huggingface.co/DevHunterAI/RubiCoder-v3-0.25M",
+  "created_at": "2026-12-05T01:40:32.000Z",
+  "updated_at": "2026-12-05T01:40:38.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "tr",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "expert-system",
+    "hybrid",
+    "tiny-model",
+    "python",
+    "dialog",
+    "rubicoder",
+    "tr",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 244494,
+  "parameters_human": "244494",
+  "storage_bytes": 980936,
+  "storage_human": "980936 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

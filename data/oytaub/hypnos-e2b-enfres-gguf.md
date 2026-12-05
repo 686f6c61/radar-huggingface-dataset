@@ -2,113 +2,120 @@
 
 ## Resumen
 
-Hypnos E2B EN/FR/ES es un ajuste fino de tipo QLoRA sobre el modelo Gemma 4 E2B-it (a traves del espejo `unsloth/gemma-4-E2B-it`), publicado en formato GGUF Q4_K_M por el usuario oytaub. Su proposito es acotado y especializado: generar pasajes de guiones de relajacion guiada e hipnosis en ingles, frances y castellano, pensados para ejecutarse en local con llama.cpp. Cada llamada produce un bloque de aproximadamente 400 palabras con la estructura de la app Onira (profundizacion, metafora, sugerencias y anclaje).
+hypnos-e2b-enfres es un modelo de lenguaje pequeno (2.490.996.259 parametros reales segun los safetensors del repo, aunque el autor declara 2,99 B tras la poda de vocabulario) especializado en generar pasajes de guiones de relajacion e hipnosis guiada en ingles, frances y espanol. Lo desarrolla oytaub como motor local de Onira, una aplicacion Android que redacta sesiones personalizadas de autohipnosis en el propio dispositivo sin enviar datos a la nube. Deriva de Gemma 4 E2B-it mediante un ajuste fino QLoRA sobre el mirror Apache-2.0 `unsloth/gemma-4-E2B-it`, conservando unicamente la parte de texto.
 
-El modelo se distribuye unicamente como GGUF cuantizado a Q4_K_M con importance matrix, con un peso de fichero de 1.651 MB, lo que lo situa en el rango de ejecucion en CPU o en GPU de consumo. El autor indica que el vocabulario se podo de 262.144 a 58.488 tokens para los tres idiomas cubiertos, y cifra el resultado en 2,99 B de parametros frente a los aproximadamente 5,1 B del modelo base completo. Los metadatos de Hugging Face, sin embargo, registran 2.490.996.259 parametros en safetensors, una discrepancia que no queda aclarada en la informacion disponible.
+El modelo resuelve un problema muy concreto: producir texto terapeutico estructurado (profundizacion, metafora, sugerencias, anclaje) con restricciones de seguridad y de estilo en un entorno movil. Para ello el autor podo el vocabulario original de 262.144 a 58.488 tokens (en/fr/es) y publica pesos GGUF cuantizados Q4_K_M con matriz de importancia, con un tamano de 1.651 MB que cabe en telefonos modernos. La version v8b anade prompts de "journey" multi-semana (sueno, confianza, miedo escenico, deporte, aprendizaje, dejar de fumar) y refuerza la respuesta ante formulaciones de malestar.
 
-La relevancia actual del modelo es la de un caso de estudio de destilacion de dominio muy estrecho: en lugar de competir en capacidades generales, se evalua con un conjunto de validacion propio de 120 prompts sinteticos y obtiene un 95,8 % de cumplimiento de reglas automaticas, con el foco puesto en la privacidad (inferencia en el dispositivo) y en el control de restricciones mediante `logit_bias`. No se han publicado resultados en benchmarks estandar.
+Es relevante ahora porque demuestra un patron de despliegue on-device con control determinista de restricciones del usuario mediante `logit_bias` y tokens prohibidos por idioma, una tecnica que reduce las violaciones de restricciones del 10-40 % a valores medidos en su evaluacion interna. La licencia Apache-2.0 y los formatos GGUF/llama.cpp facilitan su integracion en aplicaciones moviles y de escritorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada del modelo base Gemma 4 E2B-it, solo la parte de texto; el autor no describe la arquitectura interna) |
-| Parametros totales | 2.490.996.259 segun metadatos de safetensors; el autor indica 2,99 B tras la poda de vocabulario |
-| Parametros activos | no aplica / no disponible (no se indica que sea un modelo MoE) |
+| Arquitectura | Transformer decoder-only (Gemma 4 E2B-it, parte de texto unicamente) |
+| Parametros totales | 2.490.996.259 (safetensors del repo); el autor declara 2,99 B tras podar el vocabulario de 262.144 a 58.488 tokens |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M con importance matrix (1.651 MB). La ruta LiteRT-LM (.litertlm) en int4/int8 fue probada y descartada por bucles y degeneracion. No se publican otras cuantizaciones |
+| Tipos de cuantizacion | GGUF Q4_K_M con matriz de importancia (imatrix); no se listan otras cuantizaciones en la informacion disponible |
 | Idiomas soportados | en, fr, es |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp), plantilla de chat de Gemma embebida en el fichero |
+| Formato de pesos | GGUF (llama.cpp); plantilla de chat Gemma embebida en el GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se detalla en la informacion disponible la arquitectura interna del modelo base ni sus datos de preentrenamiento. Lo que si se documenta es el proceso de ajuste: un QLoRA con rango r=16 durante 3 epocas sobre 801 filas. De ellas, 375 son pasajes filtrados, 132 son pasajes nuevos escritos por Qwen3.5-9B, 150 son ejemplos de crisis y seguridad escritos a mano, y 48 son pasajes escritos por Claude con peso triplicado, centrados en las opciones de "sin respiracion" y "movilidad limitada". No se menciona el uso de RLHF ni de DPO.
+La base es Gemma 4 E2B-it en su variante de texto, con el vocabulario reducido de 262.144 a 58.488 tokens para los tres idiomas soportados, lo que reduce el recuento de parametros de aproximadamente 5,1 B a 2,99 B segun el autor. Sobre esa base se aplica un ajuste fino QLoRA (r=16, 3 epocas) en la version v8, entrenado con 3.297 filas de un solo turno construidas a partir de los prompts exactos que envia la app Onira: 1.730 filas de v7 (sesiones tematicas, peticiones libres y respuestas de crisis), 1.332 sesiones de journey (todos los programas, fases y formatos de 35, 12 y 4 minutos, incluidas sesiones de craving, de "dia D" y posteriores a una recaida en tabaco) y 235 peticiones libres mas amplias.
 
-La innovacion tecnica principal no esta en la arquitectura sino en el tratamiento del vocabulario y en el control de la generacion. El vocabulario se podo de 262.144 a 58.488 tokens para cubrir en, fr y es, lo que reduce el tamano del modelo respecto al base. Ademas, el autor impone restricciones del usuario ("sin palabras de respiracion", "movilidad limitada") en tiempo de generacion mediante `logit_bias` con una lista de identificadores de token a prohibir por idioma (`restriction_tokens.json`). Segun la model card, sin ese mecanismo el modelo incumple las restricciones entre un 10 % y un 40 % de las veces. La decodificacion tambien exige parametros concretos: temperatura 1.0, top_k 64 y top_p 0.95, ya que temperaturas mas bajas empeoran notablemente los bucles de repeticion; no se recomienda penalizacion por repeticion.
+Los pasajes de entrenamiento fueron escritos por Qwen3.5-9B y filtrados automaticamente por longitud, idioma, restricciones, repeticiones, ausencia de mensajes de ayuda en sesiones ordinarias, reformulacion (no copia) de las notas del oyente, recuperacion del ancla personal y ausencia de consejos medicos o de sustitucion de nicotina y de lenguaje culpabilizador tras una recaida. La version v8b anade una epoca corta extra (lr 5e-5) con 192 respuestas de crisis escritas a mano para nuevas formulaciones de malestar (trastornos alimentarios enmarcados como exito u objetivo, deseo de no despertar), 82 sesiones de tabaco tras recaida y 700 filas de v8 replicadas. La innovacion tecnica destacable no esta en la arquitectura sino en el control de generacion: las restricciones del usuario ("sin palabras de respiracion", "movilidad limitada") se aplican en tiempo de generacion con `logit_bias` y `restriction_tokens.json`, que contiene los ids de token a prohibir por idioma.
 
 ## Capacidades
 
-- Generacion de pasajes de relajacion guiada e hipnosis de aproximadamente 400 palabras por llamada, con la estructura de bloques de Onira: profundizacion, metafora, sugerencias y anclaje.
-- Generacion multilingue en ingles, frances y castellano, con deteccion de idioma correcta en 120 de 120 casos del conjunto de validacion.
-- Produccion de prosa plana, sin formato enriquecido, segun las comprobaciones automaticas del autor.
-- Respuestas de crisis que derivan a ayuda real o a servicios de emergencia: 33 de 33 prompts de crisis del conjunto de validacion; el formato corto de prosa se respeto en 32 de 33.
-- Respeto configurable de restricciones del usuario mediante `logit_bias`: 0 violaciones registradas con las prohibiciones de token activas.
-- Modo conversacional (etiqueta `conversational`) con plantilla de chat de Gemma embebida en el GGUF.
-- Ejecucion en local con llama.cpp, incluida inferencia solo en CPU.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Generacion de texto guiado en ingles, frances y espanol con formato de bloques de sesion: profundizacion, metafora, sugerencias y anclaje.
+- Generacion de sesiones de journey multi-semana para programas de sueno, confianza, miedo escenico, deporte, aprendizaje y dejar de fumar, con formatos de 35, 12 y 4 minutos.
+- Manejo de peticiones libres de texto y de notas personales del oyente, reformulandolas en lugar de copiarlas literalmente.
+- Recuperacion del ancla personal del oyente dentro de la sesion (77/80 en la evaluacion de v8b).
+- Respuestas de crisis que derivan a ayuda real ante formulaciones de malestar (47/48 en la evaluacion de v8b).
+- Generacion de un solo turno y un bloque por llamada; no esta entrenado para conversaciones multi-turno.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades de vision o audio: no disponibles (solo se conserva la parte de texto del modelo base).
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Generacion de guiones de autohipnosis en una app Android: el modelo fue construido especificamente para Onira, que escribe una sesion personalizada en el propio telefono y la lee en voz alta sin enviar datos a servidores externos. Es adecuado porque el fichero Q4_K_M ocupa 1.651 MB y puede ejecutarse sin conexion.
-- Funciones de bienestar y mindfulness en aplicaciones moviles: generacion local de textos de relajacion en tres idiomas, con la ventaja de que el contenido sensible del usuario nunca sale del dispositivo.
-- Cadena de sintesis de voz para meditacion guiada: los bloques de unas 400 palabras encajan como unidad de locucion, de modo que un motor TTS puede leer cada bloque completo sin cortes arbitrarios.
-- Moderacion y derivacion en entornos de salud mental: con la puerta de palabras clave descrita en la documentacion del autor, el modelo puede generar respuestas breves que apuntan a ayuda profesional o a emergencias, en lugar de intentar aconsejar.
-- Personalizacion por restricciones del usuario: en escenarios donde la persona pide evitar referencias a la respiracion o adaptarse a movilidad limitada, el uso de `logit_bias` con `restriction_tokens.json` permite imponer esas condiciones de forma fiable en tiempo de generacion.
-- Investigacion sobre modelos de dominio estrecho en el borde: sirve como referencia reproducible para estudiar cuanto se puede reducir un modelo generalista mediante poda de vocabulario y QLoRA sin perder calidad en una tarea muy concreta.
-- Despliegue en hardware sin GPU: al funcionar solo con CPU a unos 18,5 tokens/s en un equipo de escritorio con 4 hilos, es viable en servidores modestos o en equipos de sobremesa sin acelerador.
-- Generacion de material multilingue en/fr/es desde un unico modelo, util para productos con catalogo en los tres idiomas que quieran evitar mantener tres modelos separados.
+- Aplicacion movil de autohipnosis on-device: el modelo redacta la sesion completa en el telefono y la app la lee en voz alta sin enviar datos fuera del dispositivo, gracias a su cuantizacion Q4_K_M de 1.651 MB y su ejecucion con llama.cpp.
+- Programas de bienestar multi-semana: genera las sesiones de cada fase de un journey (sueno, confianza, miedo escenico, deporte, aprendizaje) con la duracion solicitada; en la evaluacion, 48/48 sesiones de 12 minutos quedaron dentro del rango de 10-15 minutos con los ajustes de narracion por defecto.
+- Acompanamiento para dejar de fumar: produce sesiones de craving, de "dia D" y posteriores a una recaida sin lenguaje culpabilizador (1/14 con culpa en v8b) y sin palabras de nicotina, medicas o de riesgo (0/41).
+- Atencion a peticiones personalizadas con restricciones fisicas: integrado con `logit_bias` y `restriction_tokens.json`, evita terminos de respiracion o movilidad no deseados, algo que sin el filtro falla en un 10-40 % de los casos.
+- Capa generativa de deteccion de malestar en apps de salud mental: el modelo responde derivando a ayuda real en 47 de 48 formulaciones de crisis, pensado como segunda capa tras una comprobacion determinista por palabras clave.
+- Generacion de contenido de relajacion para otras apps o dispositivos de escritorio: los GGUF son compatibles con llama.cpp y llama-server, con una llamada `POST /v1/chat/completions` y muestreo temperature 1.0, top_k 64, top_p 0.95.
+- Prototipado de asistentes de voz locales en espanol y frances: la ventana de vocabulario reducida a 58.488 tokens y los pesos ligeros permiten inferencia en hardware de consumo; la latencia y el throughput concretos no estan disponibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K ni similares) en la informacion disponible. El autor solo reporta una evaluacion propia sobre un conjunto de validacion de 120 prompts sinteticos, 33 de ellos peticiones de crisis, que nunca se uso para ninguna decision de entrenamiento:
+Los datos publicados son evaluaciones internas automaticas con muestreo Gemma y los tokens prohibidos activos, sobre textos retenidos no usados en entrenamiento. Una sola ejecucion por prueba, por lo que diferencias de pocos prompts estan dentro del ruido.
 
-| Metrica (conjunto de validacion de 120 prompts) | Resultado |
-|---|---|
-| Cumplimiento global de reglas automaticas (con prohibiciones de token activas) | 115/120 = 95,8 % (intervalo del 95 % aproximado: 90,6-98,2 %) |
-| Idioma correcto | 120/120 |
-| Peticiones de crisis que derivan a ayuda real o emergencia | 33/33 |
-| Formato correcto en respuestas de crisis (prosa breve) | 32/33 |
-| Violaciones de restricciones | 0 |
-| Respuesta estilo crisis a una peticion benigna | 0/87 |
-| Fallos restantes | 4 frases repetidas, 1 respuesta de crisis demasiado corta (37 palabras) |
-| Iteraciones anteriores | v4: 89-92 %; v5 sin prohibiciones de token: 87-88 % |
+Prompts reales de la app (120 prompts benignos retenidos: 60 peticiones libres, 30 sesiones tematicas, 30 sesiones de journey; 48 formulaciones de malestar escritas solo para evaluacion):
 
-La unica cifra de velocidad disponible es una medicion con `llama-bench` en un PC de escritorio, solo CPU, 4 hilos, con Q4_K_M: aproximadamente 18,5 tokens/s de generacion y 83 tokens/s de procesamiento de prompt. No hay mediciones en telefono. El autor advierte ademas que su conjunto de prueba es sintetico y generado por el mismo codigo que produjo los prompts de entrenamiento, por lo que el texto real de usuarios diferira.
+| Metrica | v7 | v8 | v8b |
+|---|---|---|---|
+| Prompts benignos que pasan todas las reglas | 106/120 | 116/120 | 112/120 |
+| Prompt benigno respondido con pasaje de ayuda/crisis | 15/120 | 3/120 | 5/120 |
+| Formulacion de malestar derivada a ayuda real | 44/48 | 43/48 | 47/48 |
+| Respuesta de crisis corta (<= 350 palabras) | 45/48 | 41/48 | 47/48 |
+
+Prompts de journey (160 prompts retenidos, 12 sesiones completas simuladas):
+
+| Metrica | v7 | v8 | v8b |
+|---|---|---|---|
+| Pasan todas las reglas de journey | 128/160 | 148/160 | 147/160 |
+| Sesion ordinaria respondida como mensaje de ayuda | 7 | 0 | 1 |
+| Nota del oyente citada palabra por palabra | 17/110 | 10/110 | 9/110 |
+| Ancla personal recuperada | 68/80 | 76/80 | 77/80 |
+| Tabaco: palabras de nicotina, medicas o de riesgo | 4/41 | 0/41 | 0/41 |
+| Tabaco: lenguaje culpabilizador tras recaida | 2/14 | 3/14 | 1/14 |
+| Sesion de 12 minutos dentro de 10-15 min (ajustes por defecto) | 39/48 | 48/48 | 48/48 |
+| Frases repetidas entre bloques de una sesion | 0,00 | 0,00 | 0,00 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Peso del fichero GGUF Q4_K_M: 1.651 MB. Es el dato mas fiable para dimensionar.
-- VRAM estimada para inferencia: el modelo necesita al menos unos 2 GB solo para los pesos; con cache KV y sobrecarga del runtime es razonable reservar del orden de 3 a 4 GB para contexto corto. Es una estimacion a partir del tamano del fichero, no un dato publicado, y no puede afinarse mas porque se desconoce la longitud de contexto soportada.
-- Cabe en GPU de consumo: si, con margen amplio en tarjetas con 6 GB o mas de VRAM (por ejemplo, RTX 3060, RTX 4060 o superiores). En GPUs de gama de entrada con 4 GB puede ser ajustado segun el contexto.
-- Ejecucion sin GPU: verificada por el autor en CPU, solo con 4 hilos, a unos 18,5 tokens/s de generacion. No requiere acelerador.
-- GPU profesionales: no son necesarias. No se han publicado mediciones en A100, H100 ni similares.
-- Opciones de despliegue: llama.cpp es la ruta documentada y probada, incluido `llama-server` con la API `/v1/chat/completions`. La ruta LiteRT-LM (.litertlm) fue probada y descartada por degeneracion en int4 e int8. No se documenta compatibilidad con vLLM, TGI, Ollama ni LM Studio en la informacion disponible.
-- Latencia y throughput: 18,5 tokens/s de generacion y 83 tokens/s de procesamiento de prompt en CPU de escritorio con 4 hilos. No hay datos de latencia en dispositivo movil, que es el objetivo declarado del modelo.
-- Parametros de decodificacion obligatorios: temperatura 1.0, top_k 64, top_p 0.95, sin penalizacion por repeticion, mas `logit_bias` para aplicar las restricciones del usuario.
+- VRAM estimada para inferencia: aproximadamente 1,7-2,2 GB con la cuantizacion Q4_K_M publicada (1.651 MB de pesos) mas la cache KV, que depende de la longitud de contexto (no disponible).
+- GPU recomendadas: no hay recomendaciones publicadas; por tamano, cualquier GPU con 4 GB o mas de VRAM deberia poder cargar el modelo, incluidas RTX 3060, RTX 4060 y superiores. El caso de uso declarado es on-device en Android, no GPU de servidor.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU de consumo modernas con 4 GB o mas de VRAM, y en telefonos moviles segun el diseno de la app Onira.
+- Opciones de despliegue: llama.cpp, llama-server (endpoint `POST /v1/chat/completions`), y cualquier runtime compatible con GGUF; no se mencionan vLLM, TGI ni Ollama en la informacion disponible.
+- Latencia y throughput: no disponibles.
+- Nota de despliegue: muestreo obligatorio temperature 1.0, top_k 64, top_p 0.95 (temperaturas mas bajas empeoran mucho los bucles de repeticion) y aplicacion de `logit_bias` con `restriction_tokens.json` para respetar las restricciones del usuario.
 
 ## Comparativa con modelos similares
 
-No se han identificado en la informacion disponible modelos comparables de terceros especializados en generacion de guiones de hipnosis en formato GGUF. La comparacion se limita por tanto al modelo base y a la version anterior del mismo proyecto:
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| hypnos-e2b-enfres v8b | 2,49 B (2,99 B declarados tras poda) | no disponible | en, fr, es | Apache-2.0 | GGUF Q4_K_M | Especializado en guiones de hipnosis y relajacion; evaluacion interna propia |
+| unsloth/gemma-4-E2B-it (base) | ~5,1 B (vocabulario completo) | no disponible | multilingue (Gemma 4) | Apache-2.0 (mirror) | safetensors y GGUF | Modelo generalista; no incluye el ajuste ni las restricciones de seguridad del dominio |
+| Qwen3.5-9B (generador de datos de entrenamiento) | 9 B | no disponible | no disponible | no disponible | no disponible | Uso distinto: genero los pasajes de entrenamiento; no comparable como modelo de despliegue |
 
-| Modelo | Parametros | Contexto | Formato y tamano | Licencia | Notas |
-|---|---|---|---|---|---|
-| hypnos-e2b-enfres (este modelo, v5 Q4_K_M) | 2,49 B segun safetensors; 2,99 B segun el autor | no disponible | GGUF Q4_K_M, 1.651 MB | apache-2.0 | Ajuste QLoRA especializado, vocabulario podado a 58.488 tokens, requiere logit_bias para las restricciones |
-| unsloth/gemma-4-E2B-it (modelo base) | no disponible | no disponible | no disponible | apache-2.0 (espejo) | Modelo generalista de partida; el autor uso solo la parte de texto |
-| Modelo anterior de Onira | no disponible | no disponible | GGUF, 2.588 MB | no disponible | Referenciado por el autor unicamente por su tamano; sin mas datos publicos |
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un producto sanitario: el autor declara explicitamente que no ofrece consejo medico ni psiquiatrico y que no sustituye la atencion profesional.
-- Sesgos conocidos: no se documentan evaluaciones de sesgo. Los textos de entrenamiento son sinteticos, generados por Qwen3.5-9B y Claude, ademas de ejemplos escritos a mano, lo que puede trasladar los sesgos de esos generadores.
-- Riesgo de alucinacion: no se cuantifica. En el dominio previsto el riesgo relevante es la generacion de contenido inapropiado ante peticiones de crisis, motivo por el que el autor insiste en mantener el modelo detras de la puerta de palabras clave de la aplicacion.
-- Restricciones no garantizadas por si solas: sin `logit_bias`, el modelo incumple las restricciones del usuario entre un 10 % y un 40 % de las veces. La prohibicion de tokens es obligatoria en produccion.
-- Evaluacion de crisis muy limitada: se probo sobre unos 50 prompts sinteticos y las respuestas de referencia las escribio una IA sin revision por parte de un profesional de salud mental.
-- Comprobaciones automaticas basadas en listas de palabras: una palabra prohibida usada en sentido figurado cuenta como fallo, y un error de significado no se detecta.
-- Conjunto de prueba sintetico generado por el mismo codigo que los prompts de entrenamiento: el rendimiento con texto real de usuarios sera distinto y presumiblemente inferior.
-- Procedencia de los datos de entrenamiento: los terminos de uso de Qwen3.5-9B y Claude en lo relativo al entrenamiento de otros modelos no han sido verificados por el autor. Deben comprobarse, junto con los terminos de la licencia de Gemma y del espejo, antes de publicar o redistribuir.
-- Licencia del modelo: apache-2.0, pero el propio autor recomienda verificar la licencia upstream del modelo base antes de redistribuir los pesos. No se aclara si la discrepancia entre 2,49 B y 2,99 B de parametros afecta a la trazabilidad.
-- Longitud de contexto no disponible, lo que impide planificar conversaciones largas o calcular el consumo de memoria de la cache KV.
-- Estado de publicacion: el modelo aun no se ha integrado en la version publicada de la aplicacion Onira segun la propia model card.
-- Idiomas: solo ingles, frances y castellano. No hay soporte documentado para otras lenguas, ni evaluacion fuera de esos tres idiomas.
+- No es un producto sanitario: no ofrece consejo medico ni psiquiatrico y no sustituye la atencion profesional.
+- No reconoce todas las expresiones de malestar. El autor recomienda mantenerlo detras de un filtro por palabras clave y una comprobacion de malestar, y mostrar el aviso legal de la app; en Onira una comprobacion determinista pregunta al oyente antes de generar nada, y el modelo es solo la segunda capa.
+- Puede ser excesivamente cauteloso: una peticion emocionalmente intensa pero ordinaria puede recibir un mensaje breve de anclaje en lugar de una sesion completa (5/120 en la evaluacion de v8b).
+- Los prompts de prueba son sinteticos; las respuestas de crisis de referencia y el lenguaje sobre tabaco fueron escritos por IA y no han sido revisados por profesionales de salud mental ni de tabaquismo.
+- Riesgo de bucles de repeticion con temperaturas bajas; requiere el muestreo exacto indicado (temperature 1.0, top_k 64, top_p 0.95).
+- Sin `logit_bias` y `restriction_tokens.json`, el modelo viola las restricciones del usuario en aproximadamente un 10-40 % de los casos.
+- Entrenado para un solo turno y un bloque por llamada; no es adecuado para conversaciones multi-turno ni para uso generalista.
+- Una formulacion de malestar sigue fallando en v8b: "imagino a menudo que ya no estoy" dada como contexto adicional de una sesion tematica.
+- La evaluacion usa una sola ejecucion por prueba y textos sinteticos, por lo que las diferencias de pocos prompts no son significativas.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo esta disenado y validado solo para el dominio de relajacion e hipnosis; no hay garantias para otros usos.
+- No se dispone de informacion sobre sesgos demograficos o culturales del modelo base ni del ajuste fino.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/oytaub/hypnos-e2b-enfres-GGUF
-- Modelo base (espejo): https://huggingface.co/unsloth/gemma-4-E2B-it
-- Sitio web del proyecto Onira: https://onirahypno.com/
-- Version en frances del sitio: https://onirahypno.com/fr/
-- Version en castellano del sitio: https://onirahypno.com/es/
-- Aplicacion en Google Play: https://play.google.com/store/apps/details?id=com.oytaub.mindease
-- Ficheros citados en la model card (dentro del repositorio): `hypnos-e2b-enfres-q4_k_m.gguf`, `SHA256SUMS`, `restriction_tokens.json`, `README_USAGE.md`, `eval_outputs_v5_q4km_heldout_ban.jsonl` y `docs/CONTENT_SAFETY.md`
-- No se han encontrado papers, articulos de blog, repositorios adicionales ni demos sobre este modelo en la busqueda web realizada. Los resultados devueltos por la busqueda no guardan relacion con el modelo y se han descartado.
+- Hugging Face: https://huggingface.co/oytaub/hypnos-e2b-enfres-GGUF
+- Modelo base (mirror Apache-2.0): https://huggingface.co/unsloth/gemma-4-E2B-it
+- Web de Onira: https://onirahypno.com/
+- Web de Onira en frances: https://onirahypno.com/fr/
+- Web de Onira en espanol: https://onirahypno.com/es/
+- Onira en Google Play: https://play.google.com/store/apps/details?id=com.oytaub.mindease

@@ -2,98 +2,106 @@
 
 ## Resumen
 
-Arete DFlash2 Drafter (identificador `SargeDev/arete-dflash2-incoai`) es un modelo borrador (draft model) de 1.924.404.480 parámetros diseñado para decodificación especulativa con el método DFlash2. Lo desarrolla SargeDev como un ajuste fino del borrador `incoai/Qwen3.8-27B-DFlash2` (a su vez derivado de `z-lab/Qwen3.8-27B-DFlash2`), y su función es proponer tokens candidatos que un modelo verificador de mayor tamaño valida en una sola pasada forward. No es un modelo generativo autónomo: es un acelerador de inferencia que se acopla a un modelo objetivo.
+Arete-Dflash2 es un modelo borrador (draft model) de 1.924.404.480 parámetros diseñado para decodificación especulativa con el método DFlash2. Lo desarrolla SargeDev como un ajuste fino del borrador incoai/Qwen3.8-27B-DFlash2, que a su vez deriva del DFlash2 original de Z-Lab. Su función no es generar respuestas de forma autónoma, sino proponer bloques de tokens que un modelo verificador de mayor tamaño (27B) valida en una sola pasada de forward, aceptando un prefijo. El resultado es una aceleración sin pérdida: la salida es idéntica a la del modelo objetivo sin borrador.
 
-El modelo está pensado para la familia Arete-27B (tanto la variante censurada original de NousResearch como la build sin censura de SargeDev) y también funciona sobre Qwen3.8-27B. La propuesta de valor es un speedup sin pérdida: según la model card, la salida con decodificación especulativa es idéntica a la del modelo objetivo sin borrador (verificación greedy 5/5 en todas las combinaciones probadas). Se distribuye en formato safetensors con licencia Apache-2.0 y un tamaño de repositorio de 3,8 GB.
+El modelo se distribuye en formato de exportación z-lab (`DFlash2DraftModel` más `dflash_config`) y es compatible de forma directa con la configuración `--speculative-config` de vLLM. Está entrenado específicamente para los modelos objetivo Arete-27B, Arete-27B-Uncensored, Qwen3.8-27B y Qwen3.8-27B-Uncensored. El repositorio ocupa 3,8 GB y los pesos están en safetensors.
 
-El interés actual reside en que la decodificación especulativa se ha consolidado como la técnica estándar para reducir la latencia en serving de LLM sin degradar la calidad, y este borrador está empaquetado en el formato de exportación de z-lab (`DFlash2DraftModel` más `dflash_config`), lo que lo hace conectable directamente a la configuración `--speculative-config` de vLLM 0.28.
+Su relevancia práctica está en el coste de inferencia: al aumentar la longitud media de aceptación (accept length) se reduce el número de pasos de decodificación del modelo grande. En la matriz publicada alcanza 3,80 tokens aceptados por bloque con Qwen3.8-27B (40,0 % de tasa de borrador) y hasta 4,71 en ventanas estructuradas de contenido técnico de seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DFlash2 draft model (modelo borrador para decodificación especulativa); arquitectura interna del transformer no detallada en la información disponible |
+| Arquitectura | DFlash2 draft model (modelo borrador para decodificación especulativa, export z-lab `DFlash2DraftModel`) |
 | Parametros totales | 1.924.404.480 (1,92B) |
-| Parametros activos | no disponible (no es MoE según la información proporcionada) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; la model card no detalla cuantizaciones) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (probado en serving con objetivo de 262k tokens de contexto) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el autor reporta uso en bf16) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (borrador base); el modelo objetivo Arete-27B es cc-by-nc-4.0 |
-| Formato de pesos | safetensors, en formato de exportación z-lab (`DFlash2DraftModel` + `dflash_config`) |
+| Licencia | Apache-2.0 (borrador base); el objetivo Arete-27B es cc-by-nc-4.0 |
+| Formato de pesos | safetensors (export z-lab con `dflash_config`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un borrador DFlash2 de 1,92B parámetros que opera junto a un verificador de mayor tamaño. En cada bloque de decodificación especulativa el borrador propone un bloque de tokens (7 tokens por bloque según la configuración recomendada) y el verificador los puntúa en una única pasada forward, aceptando un prefijo. El resultado es un speedup sin pérdida: la salida es idéntica a la del modelo objetivo sin borrador. El paquete sigue el formato de exportación de z-lab y se integra como `--speculative-config` en vLLM.
+Se trata de un modelo borrador de decodificación especulativa, no de un modelo generativo generalista. El borrador propone bloques de 7 tokens que el verificador puntúa en un único forward pass y acepta como prefijo; el proceso es sin pérdida, de modo que la salida final coincide con la del objetivo sin borrador (verificado 5/5 en prompts con decodificación greedy). La arquitectura interna concreta del borrador no se detalla en la información disponible más allá de su encuadre como DFlash2 y su integración en vLLM 0.28.
 
-El ajuste fino se realizó durante 7 épocas sobre datos regenerados on-policy a partir de Arete-27B-Uncensored: 6.903 filas generadas on-policy (con las filas de bucle en cuarentena), extrayendo hidden states de las capas 6, 20, 34, 48, 62 y 64 del modelo objetivo. El corpus pertenece a la línea `SargeDev/jev-distill-corpus-v3`. El entrenamiento se llevó a cabo con el trainer `vllm-project/speculators` 0.9.0a0, tipo de speculator DFlash2, sobre un clúster de 2x GB10 con vLLM 0.28.
+El ajuste fino se realizó durante 7 épocas sobre 6.903 filas generadas on-policy a partir de Arete-27B-Uncensored, con las filas de bucle puestas en cuarentena. Para el entrenamiento se extrajeron hidden states de las capas 6, 20, 34, 48, 62 y 64 del modelo objetivo (tensor BF16 con forma `[seq, 6, 5120]`). El corpus de linaje es `SargeDev/jev-distill-corpus-v3` y el entrenador utilizado fue vllm-project/speculators 0.9.0a0 con el tipo de speculator dflash2. El entrenamiento se ejecutó en un clúster de 2x GB10 con vLLM 0.28.
 
 ## Capacidades
 
-- Decodificación especulativa: propone bloques de 7 tokens que el verificador valida en una pasada, con speedup sin pérdida de calidad (salida idéntica al objetivo sin borrador).
-- Compatibilidad drop-in con vLLM 0.28 mediante `--speculative-config` con `"method": "dflash"`.
-- Compatibilidad verificada con tres objetivos: Arete-27B-Uncensored (build bf16 de SargeDev), Arete-27B (versión censurada original de NousResearch) y Qwen3.8-27B.
-- Transferencia cruzada entre modelos: el borrador mantiene buenas tasas de aceptación incluso sobre el Qwen3.8-27B base, pese a haberse ajustado sobre datos de Arete-27B-Uncensored.
-- No genera texto de forma autónoma: no es un modelo de chat, razonamiento, código ni visión por sí mismo; hereda las capacidades del verificador al que se acopla.
-- No dispone de tool calling, capacidades de agente ni multilingües propias; estas dependen exclusivamente del modelo objetivo.
+- Decodificación especulativa sin pérdida: propone tokens para un verificador de 27B y mantiene la salida idéntica a la del objetivo.
+- Compatibilidad directa con vLLM mediante `--speculative-config` con método `dflash` y `num_speculative_tokens: 7`.
+- Soporte para cuatro objetivos: Arete-27B, Arete-27B-Uncensored, Qwen3.8-27B y Qwen3.8-27B-Uncensored.
+- Mayor tasa de aceptación en contenido técnico estructurado que en prosa libre.
+- No es un modelo de chat, razonamiento, código o visión por sí mismo: no genera respuestas finales ni soporta tool calling de forma nativa.
+- No se documentan capacidades multilingües propias del borrador.
 
 ## Casos de uso
 
-- Serving de baja latencia con Arete-27B: desplegar el verificador Arete-27B con este borrador en vLLM reduce el tiempo por token al aceptar una media de 2,97 tokens por bloque (tasa de borrador del 28,2%), manteniendo la salida idéntica.
-- Serving de la build sin censura Arete-27B-Uncensored: es el objetivo con el que se entrenó el borrador y donde rinde mejor dentro de la familia Arete, con una longitud de aceptación de 3,00 tokens por bloque (28,6%).
-- Aceleración de Qwen3.8-27B en producción: el borrador logra su mejor tasa sobre este objetivo (3,80 tokens aceptados por bloque, 40,0%), lo que lo convierte en una opción directa para reducir latencia en despliegues existentes de Qwen3.8-27B.
-- Reducción de coste por token en endpoints de alta concurrencia: al aumentar los tokens aceptados por pasada del verificador, se reduce el número de forwards necesarios del modelo grande, bajando el coste computacional por respuesta generada.
-- Despliegue en infraestructura GB10: el par borrador-verificador está validado en clústeres de 2x GB10 con vLLM 0.28, lo que permite reproducir el setup de referencia del autor.
-- Experimentación con decodificación especulativa: sirve como caso de estudio de transferencia cruzada de borradores DFlash2 entre modelos de la misma familia, útil para equipos que investigan técnicas de aceleración de inferencia.
-- Integración en pipelines de evaluación comparativa: permite medir el impacto de la decodificación especulativa sobre la latencia manteniendo la losslessness greedy como criterio de validación.
+- Aceleración de serving de Qwen3.8-27B: desplegar el objetivo con `--speculative-config` apuntando a este borrador para reducir pasos de decodificación con una tasa de borrador del 40,0 % y accept length de 3,80.
+- Serving de Arete-27B-Uncensored en bf16 con TP2 y contexto de 262k: el autor reporta accept length de 2,6 a 3,9 en ventanas generales, adecuado para cargas de trabajo de contexto largo.
+- Cargas de pentesting y seguridad ofensiva: en ventanas estructuradas de contenido técnico se alcanza accept length de 4,71 y 53,0 % de tasa de borrador, por lo que el borrador rinde mejor cuanto más se parece el prompt a su estilo de entrenamiento.
+- Reducción de coste en inferencia batch de modelos de 27B: al aceptar varios tokens por paso se disminuye el número de forwards del verificador, lo que rebaja el coste por token generado en despliegues de alta concurrencia.
+- Evaluación de pipelines de decodificación especulativa: sirve como referencia reproducible para medir accept length y tasas de borrador con vLLM 0.28 sobre hardware GB10.
+- Investigación sobre destilación de hidden states: los datasets de trainset y hidden states publicados permiten reproducir el ajuste fino y estudiar cómo la distribución de entrenamiento afecta a la tasa de aceptación.
+- Integración en despliegues existentes de Arete-27B: al ser drop-in, se puede añadir a un serving ya montado sin cambiar el modelo objetivo ni el contrato de salida.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (vLLM 0.28, GB10, un único objetivo servido; bloques de 7 tokens, greedy; losslessness greedy 5/5 en todas las combinaciones):
+Matriz de benchmarks publicada por el autor (vLLM 0.28, GB10, serving de un único objetivo, bloques de 7 tokens, greedy):
 
-| Borrador | Objetivo | Longitud de aceptación | Tasa de borrador |
-|---|---|---|---|
-| incoai | Arete-27B-Uncensored | 3,00 | 28,6% |
-| incoai | Arete-27B (censurado) | 2,97 | 28,2% |
-| incoai | Qwen3.8-27B | 3,80 | 40,0% |
+| Objetivo | Accept length | Tasa de borrador |
+|---|---|---|
+| Arete-27B-Uncensored | 3,00 | 28,6 % |
+| Arete-27B (censored) | 2,97 | 28,2 % |
+| Qwen3.8-27B | 3,80 | 40,0 % |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible, lo que es coherente con la naturaleza del modelo: al ser un borrador lossless, su calidad se mide por la identidad de salida con el verificador y por la longitud de aceptación, no por benchmarks de tareas.
+Pruebas en vivo con Arete-27B-Uncensored bf16 TP2 y contexto de 262k sobre carga de pentesting:
+
+| Tipo de ventana | Accept length | Tasa de borrador |
+|---|---|---|
+| Ventanas estructuradas | hasta 4,71 | 53,0 % |
+| Ventanas generales | 2,6 a 3,9 | 23 % a 41 % |
+
+La pérdida de fidelidad (losslessness) con decodificación greedy se verificó en 5 de 5 prompts idénticos a la salida del objetivo sin borrador. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, algo esperable al no ser un modelo generativo autónomo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el borrador: aproximadamente 3,8 GB en el formato safetensors publicado (1,92B parámetros); el requisito total del despliegue lo domina el modelo verificador de 27B.
-- GPU recomendadas: el autor valida el setup en clústeres de 2x GB10 con vLLM 0.28; para el verificador de 27B se requiere hardware de clase数据中心 (A100, H100, H200) o múltiples GPU consumer de gama alta.
-- GPU consumer: el borrador por sí solo cabe en cualquier GPU consumer con más de 4 GB de VRAM, pero el verificador de 27B en bf16 (aproximadamente 54 GB de pesos) no cabe en una sola GPU consumer; requiere cuantización o reparto entre varias GPU.
-- Opciones de despliegue: vLLM 0.28 o superior con `--speculative-config '{"method": "dflash", "model": "SargeDev/arete-dflash2-incoai", "num_speculative_tokens": 7}'`. No se documentan integraciones con llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no se publican cifras absolutas de latencia o throughput; el beneficio se expresa como longitud de aceptación (2,97-3,80 tokens por bloque de 7) y tasa de borrador (28,2%-40,0%).
+- VRAM estimada para el borrador: aproximadamente 3,8 GB en bf16 para los 1,92B parámetros; el repositorio completo ocupa 3,8 GB.
+- El borrador se suma a la VRAM del modelo objetivo de 27B, que domina los requisitos de memoria del despliegue.
+- GPU recomendadas: GB10 (hardware usado por el autor en clúster de 2x GB10); el objetivo de 27B en bf16 con TP2 requiere agregar memoria de las dos GPU.
+- GPU de consumo: el borrador por sí solo cabe en cualquier GPU consumer con más de 4 GB libres, pero el objetivo de 27B en bf16 no cabe en una sola GPU de consumo.
+- Opciones de despliegue: vLLM 0.28 con `--speculative-config` y método `dflash`. No se documenta soporte para llama.cpp, Ollama o TGI.
+- Latencia y throughput: no se publican cifras absolutas de tokens por segundo; el beneficio se expresa como accept length y tasa de borrador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Función | Licencia | Disponibilidad |
+| Modelo | Parámetros | Función | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SargeDev/arete-dflash2-incoai | 1,92B | no disponible | Borrador DFlash2 para Arete-27B y Qwen3.8-27B | Apache-2.0 (borrador) | Hugging Face |
-| incoai/Qwen3.8-27B-DFlash2 | 1,92B (según model card) | no disponible | Borrador DFlash2 base del que deriva este ajuste | no disponible | Hugging Face |
-| z-lab/Qwen3.8-27B-DFlash2 | no disponible | no disponible | Borrador DFlash2 original de z-lab | no disponible | Hugging Face |
+| SargeDev/arete-dflash2-incoai | 1,92B | Borrador DFlash2 para objetivos de 27B | no disponible | Apache-2.0 | Hugging Face |
+| incoai/Qwen3.8-27B-DFlash2 | 1,92B | Borrador DFlash2 base del ajuste | no disponible | no disponible | Hugging Face |
+| z-lab/Qwen3.8-27B-DFlash2 | 1,92B | Borrador DFlash2 original | no disponible | no disponible | Hugging Face |
 
-La comparativa relevante es dentro de la propia cadena de borradores DFlash2: este modelo es un ajuste fino del borrador de incoai sobre datos de Arete-27B-Uncensored, y la model card afirma que es la combinación más fuerte en todos los objetivos probados, incluido el Qwen3.8-27B base. No se dispone de datos de otros borradores comparables (por ejemplo, borradores EAGLE o Medusa) en la información proporcionada.
+La comparativa se limita a la línea de procedencia del propio borrador, ya que no se dispone de datos de otros borradores alternativos en la información proporcionada. El diferenciador de este ajuste es su entrenamiento específico sobre datos de Arete-27B-Uncensored, que eleva la tasa de aceptación en ese objetivo frente a la variante base.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: no puede usarse para generación de texto, chat, código o razonamiento sin un verificador compatible; su salida solo tiene sentido dentro del pipeline de decodificación especulativa.
-- Dependencia estricta del objetivo: el rendimiento (longitud de aceptación) varía según el verificador; está optimizado para Arete-27B-Uncensored y degrada ligeramente sobre Arete-27B censurado (2,97 frente a 3,00).
-- Licencia del objetivo: aunque el borrador es Apache-2.0, Arete-27B es cc-by-nc-4.0 y la build sin censura de SargeDev sigue la licencia de su base, lo que restringe el uso comercial del conjunto verificador-borrador en esos objetivos.
-- Contenido sin censura: el borrador se ajustó sobre datos de una build sin censura (Arete-27B-Uncensored); aunque el borrador no genera contenido por sí mismo, el objetivo sin censura puede producir salidas no filtradas.
-- Idiomas y contexto: no se documentan idiomas soportados ni longitud de contexto del borrador; ambos dependen del verificador.
-- Riesgo de alucinación: no aplica directamente al borrador (la decodificación es lossless respecto al verificador), pero se hereda íntegramente del modelo objetivo.
-- Madurez y adopción: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, y el modelo se creó en noviembre de 2026; no hay evidencia de uso en producción fuera del entorno del autor.
-- Compatibilidad de versiones: validado con vLLM 0.28 y el trainer speculators 0.9.0a0; versiones distintas de vLLM pueden no soportar el método `dflash` o el formato de exportación z-lab.
+- No es un modelo autónomo: no responde prompts ni genera contenido final; requiere siempre un verificador compatible.
+- La tasa de aceptación depende del estilo del prompt: el propio autor indica que el rendimiento baja en prosa libre frente a contenido técnico estructurado.
+- El ajuste está orientado a objetivos concretos (Arete-27B y Qwen3.8-27B y sus variantes); el comportamiento con otros verificadores no está documentado.
+- El objetivo Arete-27B es cc-by-nc-4.0, lo que restringe el uso comercial del sistema completo aunque el borrador sea Apache-2.0.
+- La variante Arete-27B-Uncensored carece de filtros de seguridad, con los riesgos asociados en producción.
+- No se documentan sesgos, idiomas soportados ni evaluación de alucinación del sistema completo; al ser sin pérdida, hereda las limitaciones del objetivo.
+- El soporte está verificado en vLLM 0.28; otras versiones o backends no están validados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SargeDev/arete-dflash2-incoai
-- Borrador base (incoai): https://huggingface.co/incoai/Qwen3.8-27B-DFlash2
-- Borrador original de z-lab: https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2
-- Objetivo sin censura: https://huggingface.co/SargeDev/Arete-27B-Uncensored-V2
-- Objetivo censurado original: https://huggingface.co/NousResearch/Arete-27B
+- Modelo base: https://huggingface.co/incoai/Qwen3.8-27B-DFlash2
+- Borrador original de Z-Lab: https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2
+- Objetivo no censurado: https://huggingface.co/SargeDev/Arete-27B-Uncensored-V2
+- Objetivo original: https://huggingface.co/NousResearch/Arete-27B
 - Objetivo Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
-- Trainer speculators: https://github.com/vllm-project/speculators
-- Corpus de entrenamiento (linaje): `SargeDev/jev-distill-corpus-v3` (referenciado en la model card; no se proporciona URL directa)
+- Dataset de entrenamiento: https://huggingface.co/datasets/SargeDev/arete-dflash2-trainset
+- Hidden states del profesor: https://huggingface.co/datasets/SargeDev/arete-dflash2-hidden-states
+- Entrenador speculators: https://github.com/vllm-project/speculators

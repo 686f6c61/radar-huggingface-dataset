@@ -2,107 +2,84 @@
 
 ## Resumen
 
-ONIX-deepseek-coder-33b-instruct-GGUF es una cuantización del modelo deepseek-ai/deepseek-coder-33b-instruct, publicada por el usuario pranil00 bajo la etiqueta de la comunidad ONIX. Se trata de un artefacto GGUF de 11,00 GB obtenido con el esquema IQ2_M (2,7 bits por peso), lo que reduce el peso original en FP16 (65,21 GB) en un 83,1 % y permite ejecutar un modelo de 33.342.984.192 parámetros en equipos de consumo con 11-13 GB de memoria. El modelo base es un transformer decoder-only especializado en código, publicado originalmente por DeepSeek con licencia Apache 2.0.
+ONIX-deepseek-coder-33b-instruct-GGUF es una cuantizacion en formato GGUF (concretamente Q4_K_M) del modelo deepseek-ai/deepseek-coder-33b-instruct, publicada por el usuario pranil00 bajo la etiqueta comunitaria "ONIX". No se trata de un modelo entrenado desde cero, sino de una conversion de pesos del modelo original de DeepSeek para facilitar su ejecucion en entornos con recursos limitados mediante llama.cpp y Ollama. El modelo base es un transformer decoder-only de 33.342.991.360 parametros (aproximadamente 33,3 mil millones), especializado en generacion de codigo y conversacion tecnica.
 
-La relevancia de esta ficha es doble: por un lado, documenta una receta concreta de compresión agresiva para llevar un modelo de 33B a portátiles y GPUs de gama media; por otro, advierte de que la fidelidad declarada por el autor es del 82,0 % respecto al baseline, con degradación explícita en razonamiento matemático complejo. El repositorio no incluye información sobre idiomas soportados ni resultados de benchmarks propios, por lo que buena parte de las especificaciones del modelo base deben consultarse en su model card original.
+La relevancia de esta publicacion radica en que reduce el peso de los pesos a 18,57 GB en Q4_K_M, lo que permite desplegar un modelo de 33B en hardware de consumo de gama alta y en estaciones de trabajo con GPU de 24 GB, algo inviable con los pesos originales en precision completa. La licencia Apache 2.0 del modelo base se mantiene, lo que facilita su uso comercial.
 
-El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 25 de noviembre de 2026. Se trata, por tanto, de un artefacto reciente y sin validación comunitaria, lo que debe tenerse en cuenta antes de usarlo en producción.
+No obstante, la informacion disponible es muy limitada: la model card no documenta el proceso de cuantizacion con detalle, no incluye benchmarks, no especifica idiomas soportados y no aporta datos sobre la composicion del dataset de entrenamiento del modelo base. Esta ficha se limita a los datos verificables disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia DeepSeek), según modelo base |
-| Parametros totales | 33.342.984.192 (33,34 B) |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | 8.192 tokens (ventana óptima declarada por el autor); 4.096 tokens en CPU |
-| Tipos de cuantizacion | IQ2_M (2,7 bits por peso); el autor menciona KV cache Q4_0 |
+| Arquitectura | Transformer decoder-only (modelo base deepseek-coder-33b-instruct) |
+| Parametros totales | 33.342.991.360 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_K_M (unica variante publicada en este repo) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
-| Tamano del artefacto | 11,00 GB (11.268,5 MB) |
-| Ratio de compresion | 5,93x respecto a FP16 (83,1 % de reducción) |
-| Fidelidad declarada | ~82,0 % de retención cognitiva |
-| Categoria de viabilidad | TIGHT FIT (compacted) |
-| Libreria | gguf |
-| Pipeline | text-generation |
+| Formato de pesos | GGUF (tamano de pesos 18,57 GB) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna del modelo base más allá de su pertenencia a la familia DeepSeek y de su naturaleza de modelo de código instruido. No se detallan el número de capas, la dimensión oculta, el mecanismo de atención ni la composición del dataset de entrenamiento. Tampoco se especifican procesos de RLHF, DPO o ajuste por instrucciones más allá de la denominación "instruct" del modelo original.
+El modelo base es deepseek-coder-33b-instruct, un transformer decoder-only de 33,3 mil millones de parametros desarrollado por DeepSeek y especializado en codigo y conversacion. La model card de esta cuantizacion no aporta informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo original. Tampoco documenta innovaciones tecnicas especificas del modelo base.
 
-La innovación técnica documentada en esta ficha se limita al proceso de cuantización: el motor run-any-model aplica un esquema IQ2_M de 2,7 bits por peso que reduce el tamaño de 65,21 GB a 11,00 GB, con una caché KV optimizada a Q4_0 (248 MB). El autor declara que las 62 capas del modelo se aceleran de forma óptima en Metal, CUDA y AVX2/AVX-512. No se documenta el método de calibración, el conjunto de datos de calibración ni el impacto por capa de la compresión.
+En cuanto al proceso de cuantizacion, el autor indica que los pesos GGUF se generaron en Apple Silicon mediante Metal y que la conversion de tensores se verifico con llama.cpp. Se trata de una cuantizacion Q4_K_M, que aplica cuantizacion de 4 bits con mezcla de precision (algunas capas en mayor precision) y que en este caso produce un fichero de 18,57 GB. No se documentan metodos de calibracion, dataset de calibracion ni metricas de degradacion respecto al modelo original.
 
 ## Capacidades
 
-- Generación de texto y código: el modelo base está especializado en generación y completado de código en múltiples lenguajes de programación.
-- Razonamiento matemático: capacidad declarada en el modelo base, aunque el propio autor advierte de posible degradación menor en razonamiento matemático complejo tras la cuantización a 2,7 bpw.
-- Instrucciones conversacionales: el sufijo "instruct" del modelo base indica ajuste para seguir instrucciones en formato conversacional.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; el autor no declara idiomas soportados.
-- Modo thinking, visión o audio: no disponible; el modelo base es de texto.
-- Ejecución multiplataforma: el artefacto está pensado para Metal (Apple Silicon), CUDA (NVIDIA) y CPU con AVX2/AVX-512.
+- Generacion de texto y codigo: hereda las capacidades del modelo base deepseek-coder-33b-instruct, orientado a tareas de programacion y conversacion tecnica.
+- Razonamiento sobre codigo: el modelo base esta disenado para comprension y generacion de codigo en multiples lenguajes, aunque la model card no detalla cuales.
+- Conversacion multi-turno: la variante instruct del modelo base esta preparada para dialogos con formato de instrucciones.
+- Tool calling / function calling: no documentado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion disponible.
+- Capacidades multilingues: no documentadas; los idiomas soportados figuran como no disponibles.
+- Capacidades especiales (vision, audio, thinking mode): no documentadas.
 
 ## Casos de uso
 
-- Asistencia de código en local para desarrolladores con portátil: el artefacto de 11 GB cabe en un Mac con 16 GB de memoria unificada o en una GPU con 12 GB de VRAM, lo que permite autocompletado y explicación de código sin conexión a servicios en la nube.
-- Revisión de código en entornos con requisitos de privacidad: al ejecutarse íntegramente en local, el modelo puede analizar repositorios propietarios sin que el código salga del equipo, usando la ventana de 8.192 tokens para incluir varios ficheros en el prompt.
-- Generación de tests unitarios y documentación técnica: el modelo puede producir tests y docstrings a partir de fragmentos de código, integrándose en scripts de pre-commit o pipelines de CI mediante llama.cpp u Ollama.
-- Prototipado rápido en estaciones de trabajo sin GPU dedicada: con 13,38 GB de RAM libre y soporte AVX2/AVX-512, se puede usar en CPU con contexto de 4.096 tokens para tareas de completado y refactorización de funciones cortas.
-- Educación y experimentación con cuantización: sirve como caso de estudio para evaluar la pérdida de calidad de IQ2_M frente a FP16 en tareas de código, comparando salidas sobre el mismo prompt.
-- Despliegue en entornos embebidos o edge con Ollama: el Modelfile incluido en la model card permite crear una imagen de Ollama y ejecutar el modelo como servicio local para herramientas de CLI o plugins de editor.
-- Traducción de código entre lenguajes (por ejemplo, Python a Rust): el modelo base está entrenado en múltiples lenguajes, aunque la cuantización agresiva puede afectar a la corrección sintáctica en lenguajes menos representados.
+- Asistencia de programacion en local: el modelo puede usarse como asistente de codigo en un IDE o terminal mediante Ollama o llama.cpp, aprovechando el formato GGUF para ejecutarse en una estacion de trabajo sin conexion a la nube.
+- Generacion de codigo en pipelines de desarrollo: al ser un modelo instruct de 33B, puede integrarse en flujos de generacion de tests, documentacion o refactorizacion ejecutados en hardware propio, evitando enviar codigo propietario a servicios externos.
+- Prototipado rapido en portatiles con Apple Silicon: la cuantizacion se genero en Metal y el fichero de 18,57 GB cabe en equipos con memoria unificada de 24 GB o superior, lo que permite probar el modelo en un MacBook Pro de gama alta.
+- Despliegue en estaciones con GPU de 24 GB: al ocupar menos de 20 GB, el modelo puede cargarse en una RTX 4090 o similar con llama.cpp, ofreciendo inferencia local para tareas de codigo.
+- Educacion y experimentacion: investigadores pueden estudiar el comportamiento de un modelo de 33B cuantizado en 4 bits y comparar la degradacion respecto a los pesos originales, aunque esta publicacion no aporta esas metricas.
+- Chat tecnico interno: la variante instruct permite mantener conversaciones sobre APIs, lenguajes y errores de compilacion en un entorno controlado, con la licencia Apache 2.0 facilitando su integracion en herramientas internas.
 
 ## Benchmarks y rendimiento
 
-El autor publica una matriz de auditoría de compresión, no de calidad de tareas:
-
-| Metrica | Baseline (FP16) | Cuantizado (IQ2_M) | Cambio |
-|---|---|---|---|
-| Precision en bits por parametro | 16,0 | 2,7 | -83,1 % |
-| Tamano de pesos | 65,21 GB | 11,00 GB | -83,1 % |
-| KV cache | 248,0 MB (FP16) | 248,0 MB (Q4_0) | Optimizado |
-| RAM residente total | 66,31 GB | 11,38 GB | -82,8 % |
-| Categoria de viabilidad | Inusable / crash | TIGHT FIT | Validado |
-| Calidad estimada | 100,0 % baseline | 82,0 % retenida | -18,0 % |
-| Aceleracion por capas | 0 % | 62/62 capas | Optimo |
-
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información disponible. La cifra de "82,0 % de retención cognitiva" es una estimación del autor y no se acompaña de la metodología de evaluación.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Apple Silicon (M1/M2/M3/M4/M5): 11,38 GB de memoria unificada, contexto óptimo de 8.192 tokens, aceleración Metal nativa.
-- NVIDIA GPU (RTX 30/40/50): 12,50 GB de VRAM dedicada, contexto de 8.192 tokens, aceleración CUDA.
-- PC Windows/Linux en CPU: 13,38 GB de RAM libre, contexto de 4.096 tokens, soporte AVX2/AVX-512.
-- Cabe en GPUs de consumo: sí, en tarjetas con 12 GB o más de VRAM (RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090) y en Mac con 16 GB unificados.
-- Opciones de despliegue: run-any-model CLI, Ollama (con Modelfile), llama.cpp (`llama-cli`), LM Studio, Jan y Text-Generation-WebUI.
-- Latencia y throughput: no disponible; el autor no publica tokens por segundo ni latencias medidas.
+- VRAM estimada para inferencia: aproximadamente 19-21 GB en Q4_K_M, considerando el fichero de 18,57 GB mas overhead de contexto y cache KV.
+- GPU recomendadas: RTX 4090 (24 GB), RTX A6000 (48 GB), A100 (40/80 GB), H100 (80 GB). En GPUs de 24 GB el modelo cabe pero deja poco margen para contextos largos.
+- Cabe en consumer GPU: si, en RTX 3090/4090 (24 GB) y en Apple Silicon con memoria unificada de 24 GB o mas. No cabe en GPUs de 16 GB o menos en Q4_K_M.
+- Opciones de despliegue: Ollama (comando indicado en la model card), llama.cpp (llama-cli), y potencialmente otros runners compatibles con GGUF. No se documenta compatibilidad con vLLM o TGI para este fichero.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| ONIX-deepseek-coder-33b-instruct-GGUF (esta ficha) | 33,34 B | 8.192 tokens | GGUF IQ2_M (11 GB) | Apache 2.0 | Hugging Face, 0 descargas |
-| deepseek-ai/deepseek-coder-33b-instruct | 33,34 B | no disponible en esta ficha | safetensors (FP16/BF16) | Apache 2.0 | Hugging Face, modelo original |
-| Otras cuantizaciones GGUF del mismo base (p. ej. Q4_K_M, Q5_K_M) | 33,34 B | depende del runtime | GGUF, 4-5 bits por peso | Apache 2.0 | disponibles en el ecosistema, no verificadas en esta ficha |
+| ONIX-deepseek-coder-33b-instruct-GGUF (esta ficha) | 33,3B | no disponible | Apache 2.0 | GGUF Q4_K_M | Hugging Face, 251 descargas |
+| deepseek-ai/deepseek-coder-33b-instruct (base) | 33,3B | no disponible | Apache 2.0 | safetensors | Hugging Face (modelo oficial) |
+| Otras cuantizaciones GGUF del mismo base | 33,3B | no disponible | Apache 2.0 | GGUF (varias) | Hugging Face (comunidad) |
 
-La comparación con alternativas de otros fabricantes (por ejemplo, modelos de código de 30-34B de otras familias) no está disponible en la información proporcionada. La diferencia clave frente al modelo original es el tamaño (11 GB frente a 65,21 GB) y la pérdida declarada de calidad (18 %), a cambio de poder ejecutarse en hardware de consumo.
+No se dispone de datos de rendimiento comparativo entre estas opciones en la informacion proporcionada. La diferencia principal entre esta publicacion y el modelo base es el formato y el tamano (18,57 GB frente a los pesos completos), no la arquitectura ni el entrenamiento.
 
 ## Limitaciones y advertencias
 
-- La cuantización IQ2_M a 2,7 bits por peso es agresiva: el autor declara una retención del 82,0 % y advierte de degradación en razonamiento matemático complejo. No se aporta metodología de evaluación.
-- Riesgo de alucinación y de errores sintácticos en código: la compresión puede producir salidas plausibles pero incorrectas, especialmente en lenguajes poco representados o APIs recientes.
-- Idiomas soportados no declarados: no se puede garantizar un rendimiento aceptable fuera del inglés y de los lenguajes de programación habituales.
-- Ventana de contexto limitada a 8.192 tokens en GPU/Metal y 4.096 en CPU, inferior a la del modelo base original (que no se detalla en esta ficha).
-- Artefacto sin validación comunitaria: 0 descargas y 0 likes en el momento de la consulta; el repositorio se creó el 25 de noviembre de 2026.
-- La model card incluye una disclaimer de responsabilidad absoluta que traslada al usuario toda la responsabilidad sobre la validación de las salidas; no sustituye a una auditoría de calidad.
-- Licencia Apache 2.0 heredada del modelo base: permite uso comercial, pero conviene verificar los términos del modelo original deepseek-ai/deepseek-coder-33b-instruct antes de desplegarlo.
-- El autor no documenta el conjunto de calibración ni el impacto de la cuantización por capa, lo que dificulta reproducir o auditar el proceso.
+- La model card no documenta el proceso de cuantizacion ni la degradacion esperada respecto al modelo original; no hay benchmarks que respalden la calidad del Q4_K_M.
+- No se especifican los idiomas soportados, lo que impide garantizar un comportamiento correcto en castellano u otros idiomas distintos del ingles.
+- Riesgo de alucinacion inherente al modelo base, no mitigado ni documentado en esta publicacion.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero el autor de la cuantizacion no ofrece garantias sobre la fidelidad de la conversion; se recomienda verificar los pesos antes de usarlos en produccion.
+- El modelo ocupa 18,57 GB, lo que limita su despliegue a hardware con al menos 24 GB de memoria; no es apto para GPUs de consumo de gama media.
+- Publicacion con muy poca traccion (251 descargas, 0 likes) y sin verificacion independiente por parte de la comunidad; conviene contrastar con cuantizaciones mas establecidas del mismo modelo base.
+- No se documenta soporte de tool calling ni comportamiento en agentes, por lo que no debe asumirse en pipelines automatizados sin validacion previa.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/pranil00/ONIX-deepseek-coder-33b-instruct-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/deepseek-coder-33b-instruct
-- Organización ONIX: https://huggingface.co/ONIX
-- Motor de cuantización run-any-model: https://github.com/PranilShah-08/run-any-model

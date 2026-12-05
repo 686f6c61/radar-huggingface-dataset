@@ -2,104 +2,94 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-FP4-Local-Abliterated-v14 es una conversión del checkpoint DevelopingDad/Qwen3.8-Flash-Next-FP4-Local-Abliterated a una arquitectura modificada denominada `Qwen4ExpV14ForConditionalGeneration`, orientada a dotar al modelo de una memoria episódica persistente entre peticiones. El autor, LTM-Lab, no entrena ni re-cuantiza nada: los pesos son idénticos byte a byte a los del modelo base, en su formato FP4-Local (precisión mixta ModelOpt con expertos NVFP4 y escalas comprimidas). Lo que se añade es el nombre de arquitectura, un `auto_map`, opciones de memoria en `config.json`, dos ficheros de código que implementan el mecanismo y un parche de imagen para vLLM.
+Qwen3.8-Flash-Next-FP4-Local-Abliterated-v14 es una conversión del checkpoint DevelopingDad/Qwen3.8-Flash-Next-FP4-Local-Abliterated, publicado por el usuario LTM-Lab, que añade una arquitectura de memoria episódica persistente entre peticiones sobre los pesos originales. El modelo no entrena ni re-cuantiza nada: los pesos son idénticos bit a bit al modelo base en formato FP4-Local (precisión mixta ModelOpt, expertos NVFP4 con escalas comprimidas). Lo que cambia es el nombre de arquitectura (`Qwen4ExpV14ForConditionalGeneration`), un `auto_map`, opciones de memoria en `config.json` y dos ficheros de código que implementan el almacén de memoria.
 
-El modelo hereda del linaje Qwen3.8-Flash-Next un diseño híbrido con 36 capas Gated DeltaNet y 12 capas de atención indexada (QSA), más decodificación especulativa MTP (multi-token prediction). Con 187.931.804.131 parámetros totales y un repositorio de 102,3 GB, está pensado para servirse en hardware de gama alta (el autor lo valida en una RTX PRO 6000 Blackwell de 96 GB) mediante una imagen Docker de vLLM construida a partir del parche incluido.
+El modelo pertenece a la familia Qwen3.8-Flash-Next, con 187.931.804.131 parámetros totales según los safetensors del repositorio (102,3 GB), y se sirve con una imagen de vLLM modificada que añade la memoria al motor de inferencia. La propuesta es novedosa: en lugar de recuperar texto y añadirlo al prompt, el sistema escribe eventos de las capas de atención indexada (QSA) en un almacén en disco y los recupera mediante votación entre capas y cabezas, fusionando sus claves y valores en la atención del prompt actual.
 
-La relevancia de esta ficha es doble: por un lado, documenta un experimento poco habitual de memoria episódica a nivel de atención (sin recuperación textual ni inyección en el prompt); por otro, advierte de que se trata de una variante "abliterated" (sin rechazos) con licencia NVIDIA Open Model Agreement y un ecosistema de despliegue muy restringido a la imagen propietaria del autor. El checkpoint se publicó el 11 de noviembre de 2026 y no registra descargas ni likes en el momento de la consulta.
+Es relevante ahora porque explora un patrón de memoria de largo plazo a nivel de mecanismo interno, no de prompt, manteniendo activadas las optimizaciones habituales de vLLM (CUDA graphs, caché de prefijo, decodificación especulativa MTP con 3 tokens borrador y planificación asíncrona). La licencia es el NVIDIA Open Model Agreement, lo que condiciona su uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Híbrida: 36 capas Gated DeltaNet + 12 capas de atención indexada (QSA), con decodificación especulativa MTP; clase `Qwen4ExpV14ForConditionalGeneration` |
-| Parametros totales | 187.931.804.131 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible como cifra nominal; el autor reporta una caché KV de 536.203 a 564.006 tokens con memoria activada frente a 766.241 tokens con los valores por defecto |
-| Tipos de cuantizacion | FP4-Local (ModelOpt mixed precision, expertos NVFP4 con escalas comprimidas); etiquetado también como 8-bit y mxfp8 en los tags |
-| Idiomas soportados | no disponibles |
-| Licencia | nvidia-open-model-agreement (etiqueta `license: other`) |
-| Formato de pesos | safetensors (con `custom_code` y `auto_map`) |
+| Arquitectura | Transformer híbrido con 12 capas de atención indexada (QSA) y 36 capas Gated DeltaNet, más arquitectura de memoria episódica Qwen4ExpV14 |
+| Parámetros totales | 187.931.804.131 |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 262.144 tokens (perfil de servicio `qwen38-flash-next`) |
+| Tipos de cuantización | FP4-Local (ModelOpt mixed precision, NVFP4 en expertos con escalas comprimidas), MXFP8; caché KV en FP8 |
+| Idiomas soportados | no disponible |
+| Licencia | NVIDIA Open Model Agreement (`license: other`) |
+| Formato de pesos | safetensors (FP4-Local) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura híbrida en la que conviven 36 capas Gated DeltaNet (atención lineal recurrente) con 12 capas de atención indexada QSA, complementadas por decodificación especulativa MTP. Sobre esa base, la variante V14 introduce un mecanismo de memoria episódica: durante la lectura de un prompt, las claves y valores de las 12 capas QSA se fragmentan en eventos de hasta 128 tokens y se escriben en un almacén en disco, cada uno acompañado de un "engram" de bajo rango del estado que deja en las 36 capas Gated DeltaNet. En una petición posterior, el prompt se lee una vez para determinar qué solicita, se recuperan por votación única (para todas las capas y cabezas) los eventos cuyas claves captarían su atención, sus engrams se componen en el estado recurrente de la petición y el prompt se relee con las claves y valores recuperados fusionados mediante log-sum-exp de la atención local. Nada se recupera como texto ni se añade al prompt.
+La arquitectura combina 12 capas de atención indexada (QSA) con 36 capas Gated DeltaNet, un diseño híbrido que mezcla atención tradicional con mecanismos de estado recurrente. Sobre esta base, la versión v14 introduce un sistema de memoria episódica: durante la lectura de un prompt, las claves y valores de las capas QSA se fragmentan en eventos de hasta 128 tokens y se escriben en un almacén en disco, cada uno acompañado de un "engrama" de bajo rango del estado que deja en las 36 capas Gated DeltaNet. En una petición posterior, el prompt se lee una vez para determinar qué solicita; los eventos almacenados cuyas claves captarían su atención se recuperan mediante una votación única para todas las capas y cabezas, y sus engramas se componen en el estado recurrente de la petición. El prompt se relee con las claves y valores recuperados fusionados en la atención mediante log-sum-exp. Nada se recupera como texto ni se añade al prompt.
 
-No se ha entrenado, fusionado ni re-cuantizado nada en esta conversión: los pesos son los del checkpoint base en formato FP4-Local. La innovación es, por tanto, de inferencia y no de entrenamiento. El parche de vLLM añade la memoria sobre la imagen `ghcr.io/local-inference-lab/vllm:release-10152026` (kernels b12x capaces de servir el formato FP4-Local), manteniendo activos CUDA graphs, caché de prefijos, decodificación especulativa MTP y planificación asíncrona. El almacén reside en disco y sobrevive a reinicios. Durante la generación, la petición también atiende al evento que el "modelo del mundo" de la memoria predice a continuación, a partir de las transiciones del propio almacén.
+No se ha entrenado ni ajustado nada en esta conversión: los pesos son los del modelo base, byte a byte. El modelo base incorpora el tag `abliterated`/`heretic`, lo que indica que se ha aplicado una técnica de ablación de rechazos sobre un modelo alineado, usando los datasets `mlabonne/harmful_behaviors` y `mlabonne/harmless_alpaca`. No se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO en el modelo original. La innovación técnica destacable es la memoria episódica a nivel de atención con votación entre capas y cabezas, que opera dentro de los CUDA graphs de decodificación y persiste en disco entre reinicios.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con pipeline `image-text-to-text` (entrada de imagen y texto).
-- Memoria episódica persistente entre peticiones: un hecho contado en una conversación puede recuperarse en otra conversación nueva y separada, sin historial compartido.
-- Recuperación de eventos por atención sobre claves y valores almacenados, sin recuperación textual ni inyección en el prompt.
-- Predicción del siguiente evento esperado por el modelo del mundo interno de la memoria durante la decodificación.
-- Decodificación especulativa MTP y planificación asíncrona compatibles con el mecanismo de memoria.
-- Modo "thinking" configurable (el autor lo desactiva con `enable_thinking: false` en sus pruebas).
-- Variante "abliterated"/"heretic": se ha eliminado el comportamiento de rechazo del modelo base (ver limitaciones).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente multi-paso: no disponible en la información proporcionada.
-- Cobertura multilingüe: no disponible; la model card incluye texto en chino tradicional y en inglés, pero no se declara una lista de idiomas.
+- Generación de texto y conversación multi-turno con contexto de hasta 262.144 tokens.
+- Procesamiento de imagen y texto (`pipeline_tag: image-text-to-text`), es decir, entrada multimodal.
+- Razonamiento con modo thinking activado por defecto, desactivable mediante `chat_template_kwargs.enable_thinking`.
+- Tool calling y function calling, con el parser `qwen3_xml` configurado en el perfil de servicio.
+- Memoria episódica persistente entre peticiones: lo dicho en una conversación puede recuperarse en otra conversación separada posterior, con almacén en disco que sobrevive a reinicios.
+- Decodificación especulativa MTP con 3 tokens borrador.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explícitamente en la información disponible.
 
 ## Casos de uso
 
-- Asistentes con memoria entre sesiones: el modelo permite que un usuario cuente un hecho en una conversación y lo consulte en otra distinta sin historial compartido; el autor verifica 6 de 6 hechos recuperados correctamente con memoria activada frente a 0 de 6 con memoria desactivada. Adecuado para asistentes personales o de soporte donde la continuidad importa.
-- Agentes de larga duración: al persistir el almacén en disco y sobrevivir a reinicios, encaja en flujos de trabajo que se extienden durante días y necesitan recordar decisiones o preferencias previas sin reenviar todo el contexto.
-- Procesamiento de documentos extensos con preguntas posteriores: el autor comprueba que las mismas seis preguntas se responden correctamente después de un prompt de 20.000 tokens, aprovechando la caché de prefijos de vLLM.
-- Análisis de imágenes con seguimiento conversacional: el pipeline `image-text-to-text` permite mantener el hilo sobre una imagen a lo largo de varias peticiones gracias a la memoria episódica.
-- Investigación sobre memoria en modelos: útil como banco de pruebas para estudiar recuperación por atención frente a RAG textual, con trazas de decisión activables mediante `VLLM_V14_TRACE=1`.
-- Despliegue en hardware de una sola GPU de 96 GB: el autor valida el servicio en una RTX PRO 6000 Blackwell con Docker, lo que facilita entornos de laboratorio con una única tarjeta.
-- Evaluación de alineación y robustez: la variante abliterated sirve para estudiar el comportamiento de modelos sin rechazos en entornos controlados de investigación sobre seguridad.
+- Asistentes conversacionales con memoria de largo plazo: el modelo puede recordar información de sesiones anteriores gracias al almacén de eventos en disco, sin necesidad de reinyectar el historial en el prompt, lo que resulta adecuado para asistentes personales o de soporte que atienden a un mismo usuario a lo largo del tiempo.
+- Atención al cliente automatizada: la ventana de 262.144 tokens y la memoria entre peticiones permiten gestionar conversaciones multi-turno con contexto extenso y recuperar detalles de interacciones previas del mismo cliente.
+- Análisis de documentos extensos con seguimiento: la combinación de contexto largo y memoria episódica permite procesar documentos de gran tamaño y consultar después detalles de documentos procesados en peticiones anteriores.
+- Automatización de flujos con tool calling: el parser `qwen3_xml` y el soporte de function calling permiten integrar el modelo en pipelines que invocan APIs externas, bases de datos o servicios internos.
+- Procesamiento multimodal de imágenes y texto: al ser un modelo image-text-to-text, puede emplearse en tareas de descripción, extracción de información o respuesta a preguntas sobre imágenes.
+- Investigación en memoria de modelos: el mecanismo de eventos QSA con engramas de estado recurrente y votación entre capas y cabezas es un objeto de estudio para quienes investigan alternativas a la recuperación aumentada basada en texto.
+- Despliegue en hardware Blackwell de gama profesional: el perfil de servicio está pensado para una RTX PRO 6000 Blackwell de 96 GB, lo que facilita entornos de laboratorio con una sola GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor incluye únicamente una comprobación funcional, no un benchmark, medida en una RTX PRO 6000 Blackwell (96 GB) bajo Docker Desktop el 12 de noviembre de 2026, con temperatura 0 y thinking desactivado:
+No se han publicado resultados de benchmarks en la información disponible.
 
-| Prueba | Memoria activada | Memoria desactivada |
-|---|---|---|
-| Hecho contado en una conversación, preguntado en otra nueva (6 hechos) | 6 / 6 | 0 / 6 |
-| Las mismas seis preguntas tras un prompt de 20.000 tokens | 6 / 6 | no disponible |
-| Preguntas no relacionadas posteriores (4) | 4 / 4 | 4 / 4 |
-| Velocidad de decodificación (respuestas de 269 a 400 tokens) | 96,7 tokens/s (77,5; 115,4; 97,3) | 122,4 tokens/s (114,8; 145,9; 106,4) |
+La model card menciona una sección "Measured" con resultados de pruebas y limitaciones conocidas, pero no se incluyen cifras concretas en la información proporcionada. No se inventan números.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el autor valida el servicio en una GPU de 96 GB; el repositorio pesa 102,3 GB, por lo que no cabe en GPUs de consumo de 24 GB ni de 48 GB en su formato FP4-Local original.
-- GPU recomendadas: RTX PRO 6000 Blackwell (96 GB, medida por el autor); otras GPU de 96 GB o superiores no están documentadas en la información disponible.
-- GPU de consumo: no cabe en ninguna GPU de consumo según los datos disponibles.
-- Opciones de despliegue: exclusivamente la imagen Docker construida desde `vllm-v14-patch/`, que parte de `ghcr.io/local-inference-lab/vllm:release-10152026` (unos 44 GB de descarga). Otras imágenes no reconocen la arquitectura V14, incluida la imagen para DGX Spark del `serve-spark.sh` del modelo original. Con `VLLM_V14_MEMORY=0` se sirve como checkpoint plano igual que la imagen base.
-- Variables de despliegue relevantes: `VLLM_V14_MAX_SLOTS` (por defecto 4 peticiones concurrentes con memoria, unas 108 MiB de buffers de decodificación cada una), `VLLM_V14_INDEX_GB` (por defecto 1 GB para el índice en GPU, unos 15.000 payloads), `VLLM_V14_WORK_GB` (por defecto 2 GB reservados para la fusión de prompts largos) y `VLLM_V14_TRACE=1` para registrar decisiones de recuperación.
-- Latencia y throughput: 96,7 tokens/s de decodificación con memoria activada y 122,4 tokens/s con memoria desactivada en la RTX PRO 6000 Blackwell; la memoria reduce la caché KV disponible de 766.241 a entre 536.203 y 564.006 tokens.
+- VRAM estimada: el perfil de servicio está configurado para una GPU de 96 GB (RTX PRO 6000 Blackwell), con utilización de memoria GPU de 0,96 y caché KV en FP8. El repositorio ocupa 102,3 GB en disco.
+- GPU recomendadas: RTX PRO 6000 Blackwell de 96 GB según la model card; no se confirman otras GPU en la información disponible.
+- ¿Cabe en GPU de consumo? No hay datos que lo confirmen; con 187.900 millones de parámetros y formato FP4-Local, el requisito documentado es de 96 GB de VRAM, por encima de las GPU de consumo habituales.
+- Opciones de despliegue: imagen Docker `lovewin10/vllm-v14:release-10152026-v14` (12,9 GB comprimida), construida sobre `ghcr.io/local-inference-lab/vllm:release-10152026` (unos 44 GB). No es una imagen oficial de vLLM ni de local-inference-lab. Variables de entorno relevantes: `VLLM_V14_MEMORY` (0 desactiva la memoria), `VLLM_V14_MAX_SLOTS` (por defecto 4 peticiones concurrentes con memoria, unas 100 MiB de buffers de decodificación cada una), `VLLM_V14_INDEX_GB` (índice del almacén, por defecto unos 0,53 GiB para un almacén nuevo y hasta 2 GiB), `VLLM_V14_WORK_GB` (1,25 por defecto) y `VLLM_V14_KV_CACHE_GB` (0,25 por defecto).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Memoria entre peticiones | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-FP4-Local-Abliterated-v14 (este) | 187,9 B | no disponible (caché KV de 536.203 a 564.006 tokens con memoria) | Sí, almacén en disco con recuperación por atención | nvidia-open-model-agreement | Solo con imagen vLLM parcheada |
-| DevelopingDad/Qwen3.8-Flash-Next-FP4-Local-Abliterated (base) | no disponible | no disponible | No | no disponible | Imagen vLLM base y `serve-spark.sh` para DGX Spark |
-| Otros modelos de la familia Qwen3.8-Flash-Next | no disponible | no disponible | No | no disponible | no disponible |
+| Qwen3.8-Flash-Next-FP4-Local-Abliterated-v14 | 187.931.804.131 | 262.144 tokens | Sí, almacén en disco con recuperación por atención | NVIDIA Open Model Agreement | Hugging Face, imagen Docker no oficial |
+| DevelopingDad/Qwen3.8-Flash-Next-FP4-Local-Abliterated (modelo base) | No disponible en la información | No disponible | No | No disponible | Hugging Face |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos con alternativas de la misma categoría en la información proporcionada.
+No se dispone de información sobre otros modelos comparables de la misma familia o tamaño en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Variante "abliterated"/"heretic": se ha eliminado el comportamiento de rechazo, por lo que puede producir contenido dañino o inapropiado sin filtros; no es apta para producción orientada al público sin capas adicionales de moderación.
-- El autor reconoce que una pregunta sin nada que recuperar en el almacén se responde correctamente, pero "no siempre con las palabras del modelo plano"; la memoria puede alterar la formulación de respuestas.
-- La recuperación depende de una votación única para todas las capas y cabezas, lo que puede limitar la precisión en consultas ambiguas o con múltiples temas entremezclados.
-- La memoria reduce la caché KV disponible (de 766.241 a 536.203-564.006 tokens con los valores por defecto), lo que recorta el contexto efectivo.
-- Las peticiones que superan `VLLM_V14_MAX_SLOTS` se ejecutan sin memoria, con degradación silenciosa del comportamiento.
-- Restricciones de despliegue severas: solo funciona con la imagen construida desde el parche; otras imágenes, incluida la de DGX Spark del modelo original, no reconocen la arquitectura V14 salvo que se revierta `architectures` a `Qwen4ExpForConditionalGeneration`.
-- Licencia NVIDIA Open Model Agreement: es necesario revisar sus términos para uso comercial; la model card no detalla condiciones adicionales.
-- Idiomas soportados no declarados; no hay garantías de cobertura multilingüe.
-- Riesgo de alucinación no cuantificado: no se han publicado evaluaciones de fidelidad ni de sesgos.
-- El checkpoint tiene 0 descargas y 0 likes, y fue creado el 11 de noviembre de 2026; no hay evidencia de uso en producción ni validación independiente.
-- El propio autor califica las mediciones como "una comprobación funcional, no un benchmark".
+- El modelo base está marcado como `abliterated` y `heretic`: se ha aplicado una ablación de rechazos que puede reducir las salvaguardas del modelo alineado original y aumentar la probabilidad de generar contenido dañino o inapropiado.
+- Riesgo de alucinación: no se documenta una evaluación específica en la información disponible; como modelo generativo de gran tamaño, el riesgo persiste.
+- La memoria episódica puede recuperar eventos irrelevantes o incorrectos: la votación entre capas y cabezas es un mecanismo heurístico y la model card indica que una pregunta sin nada en el almacén que responder se contesta correctamente, aunque no siempre con las mismas palabras que el modelo plano.
+- El almacén de memoria persiste en disco y sobrevive a reinicios: implica consideraciones de privacidad y retención de datos, ya que la información de conversaciones anteriores queda almacenada.
+- La imagen Docker no es oficial de vLLM ni de local-inference-lab; su uso en producción requiere auditoría propia.
+- La licencia NVIDIA Open Model Agreement impone condiciones para uso comercial que deben revisarse antes de desplegar el modelo en producción.
+- Idiomas soportados no disponibles: no se puede confirmar el rendimiento multilingüe.
+- El despliegue documentado requiere una GPU de 96 GB; no hay datos sobre cuantizaciones alternativas para hardware menor.
+- Solo 177 descargas y 0 likes en el momento de la consulta: ecosistema de validación muy limitado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/LTM-Lab/Qwen3.8-Flash-Next-FP4-Local-Abliterated-v14
+- Hugging Face: https://huggingface.co/LTM-Lab/Qwen3.8-Flash-Next-FP4-Local-Abliterated-v14
 - Modelo base: https://huggingface.co/DevelopingDad/Qwen3.8-Flash-Next-FP4-Local-Abliterated
-- Imagen vLLM de partida: ghcr.io/local-inference-lab/vllm:release-10152026
-- Paper referenciado en los tags (arXiv:2406.11717): https://arxiv.org/abs/2406.11717
-- Dataset de comportamientos dañinos: https://huggingface.co/datasets/mlabonne/harmful_behaviors
-- Dataset de instrucciones inocuas: https://huggingface.co/datasets/mlabonne/harmless_alpaca
-- Parche de vLLM: carpeta `vllm-v14-patch/` dentro del repositorio del modelo (incluye `vllm-v14-patch/README.md`)
+- Imagen Docker en Docker Hub: https://hub.docker.com/r/lovewin10/vllm-v14
+- Imagen base de vLLM: ghcr.io/local-inference-lab/vllm:release-10152026
+- Paper referenciado en los tags (arxiv:2406.11717): https://arxiv.org/abs/2406.11717
+- Dataset mlabonne/harmful_behaviors: https://huggingface.co/datasets/mlabonne/harmful_behaviors
+- Dataset mlabonne/harmless_alpaca: https://huggingface.co/datasets/mlabonne/harmless_alpaca

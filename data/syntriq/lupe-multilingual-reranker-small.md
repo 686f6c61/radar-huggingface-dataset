@@ -2,57 +2,56 @@
 
 ## Resumen
 
-Lupe Multilingual Reranker Small es un cross-encoder multilingue de 141 millones de parametros desarrollado por syntriq, disenado especificamente para la segunda etapa de recuperacion en sistemas de busqueda y RAG (retrieval-augmented generation). El modelo puntua pares consulta-pasaje y reordena los candidatos recuperados previamente por un modelo de embeddings o BM25, mejorando la precision del ranking final. Cubre 36 idiomas de entrenamiento y se evalua en 18 idiomas de MIRACL, con especial enfasis en aleman e ingles.
+Lupe Multilingual Reranker Small es un cross-encoder de 141 millones de parámetros desarrollado por syntriq, diseñado específicamente para la segunda fase de recuperación (reranking) en sistemas de búsqueda y pipelines RAG. Ordena un conjunto de pasajes candidatos según su relevancia respecto a una consulta, en alemán, inglés y otras 34 lenguas, y sustituye al anterior syntriq/lupe-german-reranker-small, del que es continuación directa.
 
-El modelo se construye sobre una arquitectura ModernBERT como cross-encoder y se destila a partir de un reranker abierto de mayor tamano (syntriq/lupe-german-reranker-small como modelo base). Su propuesta de valor es ofrecer, en la clase de 141M parametros, el mejor rendimiento en MIRACL y en los conjuntos alemanes segun la evaluacion del propio autor, con licencia Apache 2.0 y exportaciones ONNX listas para inferencia en CPU.
+El modelo parte de una arquitectura ModernBERT (según los tags del repositorio) y se ha destilado a partir de un reranker abierto de mayor tamaño, sin emplear datos personales reales en el entrenamiento. Su relevancia actual reside en que ofrece un rendimiento competitivo en su clase de tamaño: según la model card, encabeza todos los conjuntos de evaluación comparados (MIRACL en 18 idiomas, NanoBEIR, GermanQuAD y GermanDPR) frente a alternativas de 33 a 141 millones de parámetros.
 
-Es relevante ahora porque los pipelines RAG en produccion necesitan rerankers ligeros, multilingues y desplegables en CPU sin GPU dedicada, y este modelo apunta exactamente a ese hueco: 141M parametros, contexto de 512 tokens por par, cuantizacion int8 disponible y compatibilidad con el ecosistema sentence-transformers y text-embeddings-inference.
+Con licencia Apache 2.0, exportaciones ONNX (fp32 e int8) y compatibilidad con sentence-transformers y Text Embeddings Inference, está pensado como componente desplegable en infraestructura tanto GPU como CPU dentro de arquitecturas de búsqueda en dos etapas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder basado en ModernBERT (transformer encoder) |
+| Arquitectura | Cross-encoder basado en ModernBERT (según tags del repo) |
 | Parametros totales | 140.641.921 (141M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens para consulta + pasaje (longitud maxima de entrenamiento) |
-| Tipos de cuantizacion | fp32 (PyTorch y ONNX) e int8 (cuantizacion dinamica ONNX, optimizada para AVX-512 VNNI) |
-| Idiomas soportados | 36 idiomas de entrenamiento; evaluado en 18 idiomas MIRACL mas aleman e ingles: ar, bg, bn, ca, cs, da, de, el, en, es, fa, fi, fr, he, hi, hu, id, it, ja, ko, nl, no, pl, pt, ro, ru, sk, sv, sw, te, th, tr, uk, vi, yo, zh |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | ONNX fp32 y ONNX int8 (cuantizacion dinamica, `model_qint8_avx512_vnni.onnx`); pesos safetensors en fp32 |
+| Idiomas soportados | 36 idiomas: ar, bg, bn, ca, cs, da, de, el, en, es, fa, fi, fr, he, hi, hu, id, it, ja, ko, nl, no, pl, pt, ro, ru, sk, sv, sw, te, th, tr, uk, vi, yo, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PyTorch) y ONNX (fp32 e int8) |
+| Formato de pesos | safetensors (principal), ONNX (fp32 e int8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder: recibe un par (consulta, pasaje) y produce una puntuacion de relevancia, sin generar embeddings independientes. Se basa en ModernBERT, una arquitectura transformer encoder con atencion optimizada para secuencias de hasta 512 tokens, y se distribuye mediante la libreria sentence-transformers con la clase `CrossEncoder`. El modelo base declarado es syntriq/lupe-german-reranker-small, del que se destila, y el autor indica que se entreno sin datos personales reales.
+Se trata de un cross-encoder: recibe pares consulta-pasaje y produce una puntuación de relevancia, sin generar embeddings reutilizables. Los tags del repositorio indican una base ModernBERT, y el modelo se ha obtenido por destilación desde un reranker abierto de mayor tamaño, partiendo del checkpoint syntriq/lupe-german-reranker-small y continuando el entrenamiento para extenderlo al ámbito multilingüe. La model card indica que no se emplearon datos personales reales durante el entrenamiento.
 
-Los datos de entrenamiento incluyen los conjuntos sentence-transformers/miracl, wikimedia/wikipedia, HuggingFaceFW/fineweb-2, HuggingFaceFW/finepdfs, PaDaS-Lab/webfaq-retrieval y cross-encoder/ettin-reranker-v1-data. No se especifica el numero total de tokens de entrenamiento ni si hubo fases de RLHF o DPO; al tratarse de un reranker, el entrenamiento tipico es supervisado con pares positivos y negativos. La innovacion destacable es la destilacion desde un reranker mayor manteniendo un tamano reducido, junto con la exportacion ONNX int8 con cuantizacion dinamica para despliegue en CPU.
+Los datos de entrenamiento combinan MIRACL, Wikipedia (wikimedia/wikipedia), FineWeb-2, FinePDFs, WebFAQ-retrieval y el conjunto de datos de cross-encoder/ettin-reranker-v1-data. La model card advierte de que los datos de entrenamiento en inglés incluyen particiones de entrenamiento de conjuntos cuyas particiones de test forman parte de NanoBEIR (NQ, HotpotQA, FEVER, FiQA, entre otros), lo que puede inflar ligeramente los resultados en ese benchmark. No se detalla el número total de tokens de entrenamiento ni si se aplicaron fases de RLHF o DPO; la información disponible no lo especifica.
 
 ## Capacidades
 
-- Reranking de pares consulta-pasaje en 36 idiomas, con evaluacion en 18 idiomas MIRACL.
-- Puntuacion de relevancia en el rango 0 a 1, apta para umbrales y ordenacion.
-- Integracion nativa con sentence-transformers mediante `CrossEncoder` y el metodo `rank`.
-- Exportacion ONNX para inferencia en CPU, incluida version int8 cuantizada.
-- Compatibilidad con text-embeddings-inference y endpoints compatibles.
-- No genera texto ni embeddings: su unica funcion es puntuar y reordenar.
-- No dispone de tool calling, function calling ni capacidades de agente.
-- No soporta vision, audio ni modo thinking.
+- Puntuación de relevancia consulta-pasaje para reranking en una etapa posterior a la recuperación.
+- Soporte multilingüe en 36 idiomas, con especial énfasis en alemán e inglés.
+- Integración nativa con `sentence-transformers` mediante la clase `CrossEncoder` y el método `rank`.
+- Exportación ONNX para inferencia en CPU, con variantes fp32 e int8.
+- Compatibilidad con Text Embeddings Inference (tag `text-embeddings-inference`) y endpoints compatibles.
+- No genera embeddings: no sirve como modelo de recuperación de primera etapa.
+- No dispone de tool calling, capacidades de agente, visión ni audio: es un modelo exclusivamente de ranking.
 
 ## Casos de uso
 
-- Segunda etapa en pipelines RAG: recuperar entre 50 y 200 candidatos con un modelo de embeddings o BM25 y reordenarlos con este cross-encoder para mejorar la precision del contexto entregado al LLM; su tamano de 141M permite ejecutarlo en CPU junto al generador.
-- Busqueda empresarial multilingue: reordenar resultados en 36 idiomas con un unico modelo, evitando mantener un reranker por idioma; especialmente util en corpus con documentos en aleman, ingles, espanol, frances y arabe.
-- Atencion al cliente sobre base documental: reordenar las respuestas candidatas de una FAQ o knowledge base antes de mostrarlas, usando el conjunto webfaq-retrieval presente en el entrenamiento como dominio afín.
-- Busqueda en documentacion tecnica alemana: con nDCG@10 de 0.991 en GermanQuAD y 0.858 en GermanDPR segun el autor, es adecuado para portales de soporte y manuales en aleman.
-- Filtrado de contexto para LLM con ventana limitada: al reordenar y seleccionar solo los pasajes mas relevantes, reduce el numero de tokens enviados al modelo generativo y el coste por consulta.
-- Despliegue en entornos sin GPU: la version ONNX int8 permite servir el reranker en CPUs x86 con AVX-512 VNNI o en Apple Silicon, con 14,2 pares por segundo medidos en un Apple M5 a 512 tokens por par.
-- Evaluacion y ajuste de sistemas de recuperacion: servir como referencia de ranking para medir la calidad de la primera etapa de recuperacion en experimentos de IR.
+- Reranking en pipelines RAG: recuperar entre 50 y 200 candidatos con un modelo de embeddings o BM25 y reordenarlos con este cross-encoder antes de pasarlos al generador, lo que mejora la precisión del contexto inyectado al LLM.
+- Búsqueda empresarial multilingüe: ordenar resultados de un buscador interno en organizaciones con documentación en varios de los 36 idiomas soportados, usando un único modelo en lugar de uno por lengua.
+- Atención al cliente basada en base de conocimiento: seleccionar el artículo o fragmento más relevante ante consultas de usuarios en alemán, inglés o español antes de que un modelo generativo redacte la respuesta.
+- Búsqueda documental jurídica o administrativa: reranking de pasajes largos recuperados por similitud vectorial, donde la puntuación cruzada consulta-pasaje discrimina mejor que la similitud de embeddings.
+- Despliegue en CPU sin GPU: gracias a las exportaciones ONNX (fp32 e int8), puede integrarse en servicios con recursos limitados; en un Apple M5 alcanza 12,9 pares/s en ONNX fp32 y 14,2 pares/s en ONNX int8 con lotes de 32 y 512 tokens por par.
+- Filtrado de candidatos en motores de recomendación de contenido textual: reordenar titulares, descripciones o resúmenes recuperados por una etapa previa según su afinidad con el perfil o la consulta del usuario.
+- Evaluación y ajuste de sistemas de recuperación: usar el modelo como referencia para medir la calidad de la primera etapa de recuperación comparando el orden previo y el posterior al reranking.
 
 ## Benchmarks y rendimiento
 
-nDCG@10 segun la evaluacion del autor (hasta 200 consultas por conjunto, mismas consultas y harness para todos los modelos):
+nDCG@10 según la model card, con hasta 200 consultas por conjunto y el mismo harness de evaluación para todos los modelos:
 
-| Modelo | MIRACL media (18 idiomas) | MIRACL-de | MIRACL-en | NanoBEIR | GermanQuAD | GermanDPR | Parametros |
+| Modelo | MIRACL media (18 idiomas) | MIRACL-de | MIRACL-en | NanoBEIR | GermanQuAD | GermanDPR | Parámetros |
 |---|---|---|---|---|---|---|---|
 | syntriq/lupe-multilingual-reranker-small | 0.787 | 0.739 | 0.714 | 0.707 | 0.991 | 0.858 | 141M |
 | Horizon-Labs/multilingual-reranker-small | 0.753 | 0.712 | 0.691 | 0.669 | 0.986 | 0.843 | 141M |
@@ -61,40 +60,45 @@ nDCG@10 segun la evaluacion del autor (hasta 200 consultas por conjunto, mismas 
 | jinaai/jina-reranker-v1-turbo-en | 0.354 | 0.307 | 0.613 | 0.653 | 0.768 | 0.624 | 38M |
 | cross-encoder/ms-marco-MiniLM-L12-v2 | 0.307 | 0.302 | 0.660 | 0.665 | 0.844 | 0.592 | 33M |
 
-Conjuntos completos MIRACL dev (todas las consultas): MIRACL-de 0.747 (221 consultas) y MIRACL-en 0.726 (705 consultas). Conjuntos alemanes completos: GermanQuAD 0.989 (2.204 consultas) y GermanDPR 0.870 (1.025 consultas).
+Conjuntos completos de MIRACL dev (todas las consultas): 0,747 en MIRACL-de (221 consultas) y 0,726 en MIRACL-en (705 consultas). En los conjuntos alemanes completos: 0,989 en GermanQuAD (2.204 consultas) y 0,870 en GermanDPR (1.025 consultas).
 
-Aceleracion medida en CPU Apple M5 (batch 32, 512 tokens por par): PyTorch fp32 19,2 pares/s; ONNX fp32 12,9 pares/s; ONNX int8 14,2 pares/s. El autor indica que en esa CPU ARM ONNX no es mas rapido que PyTorch y que no midio la velocidad int8 en x86.
+Acuerdo entre la versión PyTorch y las exportaciones ONNX (100 pares consulta-pasaje, 50 en alemán y 50 en inglés, y top-1 en 20 listas de 16 pasajes):
+
+| Formato | Diferencia máxima absoluta de puntuación (0 a 1) | Spearman | Acuerdo top-1 |
+|---|---|---|---|
+| ONNX fp32 | 2,1e-06 | 1,0000 | 100% |
+| ONNX int8 | 0,136 | 0,9973 | 100% |
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 0,6 GB en fp32 (141M parametros), alrededor de 0,3 GB en int8; cabe en cualquier GPU consumer.
-- GPU recomendadas: no se especifican en la informacion disponible; por tamano, cualquier GPU con 2 GB o mas de VRAM es suficiente (RTX 3060, RTX 4090, A100, H100).
-- Cabe en GPU consumer: si, en practicamente todas las GPU modernas.
-- Despliegue: sentence-transformers (PyTorch y backend ONNX), text-embeddings-inference y endpoints compatibles; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 19,2 pares/s en PyTorch fp32, 12,9 pares/s en ONNX fp32 y 14,2 pares/s en ONNX int8 sobre CPU Apple M5 con batch 32 y 512 tokens por par; no hay datos de throughput en GPU.
+- VRAM estimada para inferencia: con 141M parámetros en fp32, los pesos ocupan aproximadamente 560 MB; en fp16, unos 280 MB. El consumo adicional depende del tamaño de lote y de la longitud de los pares.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM puede ejecutar el modelo; tarjetas como RTX 3060, RTX 4090, A100 o H100 lo ejecutan sin problema, aunque el modelo es lo bastante pequeño como para que la GPU no sea imprescindible.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna con 2 GB o más de VRAM.
+- Opciones de despliegue: `sentence-transformers` (backend PyTorch), `sentence-transformers` con backend ONNX, Text Embeddings Inference (tag `text-embeddings-inference`) y endpoints compatibles. No se mencionan integraciones con vLLM, llama.cpp ni Ollama, que no aplican a un cross-encoder de este tipo.
+- Latencia y throughput: en un Apple M5 (CPU, configuración de hilos por defecto, lote de 32, 512 tokens por par) se midieron 19,2 pares/s en PyTorch fp32, 12,9 pares/s en ONNX fp32 y 14,2 pares/s en ONNX int8. En esa CPU ARM, ONNX no resultó más rápido que PyTorch. El archivo int8 está cuantizado para CPUs x86 con AVX-512 VNNI, pero el autor no midió su velocidad en esa plataforma.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MIRACL media | Licencia | Formatos |
+| Modelo | Parámetros | Contexto | MIRACL media | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| syntriq/lupe-multilingual-reranker-small | 141M | 512 tokens | 0.787 | Apache 2.0 | safetensors, ONNX |
-| Horizon-Labs/multilingual-reranker-small | 141M | no disponible | 0.753 | no disponible | no disponible |
-| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | 118M | no disponible | 0.736 | no disponible | no disponible |
-| mixedbread-ai/mxbai-rerank-xsmall-v1 | 71M | no disponible | 0.511 | no disponible | no disponible |
+| syntriq/lupe-multilingual-reranker-small | 141M | no disponible | 0,787 | Apache 2.0 | Hugging Face, ONNX |
+| Horizon-Labs/multilingual-reranker-small | 141M | no disponible | 0,753 | no disponible | Hugging Face |
+| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | 118M | no disponible | 0,736 | no disponible | Hugging Face |
+| mixedbread-ai/mxbai-rerank-xsmall-v1 | 71M | no disponible | 0,511 | no disponible | Hugging Face |
 
-Frente a Horizon-Labs/multilingual-reranker-small, de identico tamano, la ventaja es de 0,034 puntos en la media MIRACL. Frente a mmarco-mMiniLMv2, con 23M menos de parametros, la ventaja es de 0,051 puntos. En MIRACL-en la diferencia con mxbai-rerank-xsmall-v1 (0.714 frente a 0.712) es demasiado pequena para considerarla significativa, segun el propio autor.
+Frente a Horizon-Labs/multilingual-reranker-small, de idéntico tamaño, la ventaja es de 0,034 puntos en la media de MIRACL. Frente a mmarco-mMiniLMv2, con 23M menos de parámetros, la diferencia es de 0,051 puntos. En MIRACL-en la ventaja sobre mxbai-rerank-xsmall-v1 (0,714 frente a 0,712) es demasiado pequeña para considerarla significativa, según reconoce el propio autor.
 
 ## Limitaciones y advertencias
 
-- Solo reranking: no produce embeddings ni genera texto; requiere una primera etapa de recuperacion.
-- Longitud maxima de entrenamiento de 512 tokens por par consulta-pasaje; entradas mas largas son aceptadas por la arquitectura pero no fueron entrenadas ni probadas, por lo que conviene dividir documentos largos en pasajes.
-- Evaluacion limitada a 200 consultas por conjunto y sin test de significancia; diferencias de milesimas no son concluyentes.
-- La seleccion de checkpoints y de variantes de entrenamiento se hizo sobre un split de validacion propio, pero tambien considero los conjuntos publicos de evaluacion, lo que puede introducir sesgo optimista.
-- Los datos de entrenamiento en ingles incluyen splits de entrenamiento de conjuntos cuyos splits de test forman parte de NanoBEIR (NQ, HotpotQA, FEVER, FiQA), lo que puede inflar los resultados en ese benchmark.
-- Riesgo de alucinacion no aplica de forma directa al no generar texto, pero el modelo puede puntuar alto pasajes irrelevantes o contradictorios si comparten vocabulario con la consulta.
-- No se documentan sesgos especificos ni evaluaciones de equidad.
-- Licencia Apache 2.0: permite uso comercial con atribucion; no se especifican restricciones adicionales.
-- La cuantizacion int8 introduce una diferencia maxima de puntuacion de 0,136 respecto a fp32 (Spearman 0.9973, coincidencia top-1 del 100% en la prueba del autor); conviene validar umbrales si se usa int8 en produccion.
+- Solo realiza reranking: no genera embeddings ni puede usarse como recuperador de primera etapa.
+- La evaluación se hizo con hasta 200 consultas por conjunto y sin pruebas de significación estadística; diferencias de milésimas no son concluyentes.
+- Los checkpoints se seleccionaron sobre una partición de validación propia, y la elección entre etapas de entrenamiento y variantes promediadas también tuvo en cuenta estos conjuntos públicos, lo que introduce un posible sesgo de selección.
+- Los datos de entrenamiento en inglés incluyen particiones de entrenamiento de conjuntos cuyas particiones de test forman parte de NanoBEIR (NQ, HotpotQA, FEVER, FiQA), por lo que los resultados en ese benchmark pueden estar inflados.
+- La cuantización int8 introduce una diferencia máxima de puntuación de 0,136 respecto a fp32, aunque mantiene el 100% de acuerdo en top-1 en las pruebas realizadas.
+- En macOS, el proveedor CoreML que ONNX Runtime selecciona por defecto falló en las pruebas del autor; se recomienda forzar `CPUExecutionProvider`.
+- No se documentan sesgos específicos ni el impacto de la destilación en la calibración de las puntuaciones; la model card no incluye análisis de sesgo.
+- La información disponible no especifica la longitud máxima de contexto, lo que condiciona el tamaño de los pasajes que pueden puntuarse.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones de los conjuntos de datos de entrenamiento (MIRACL, FineWeb-2, FinePDFs, entre otros) si se redistribuye el modelo.
 
 ## Enlaces
 
@@ -104,5 +108,5 @@ Frente a Horizon-Labs/multilingual-reranker-small, de identico tamano, la ventaj
 - Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
 - Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
 - Dataset FinePDFs: https://huggingface.co/datasets/HuggingFaceFW/finepdfs
-- Dataset WebFAQ retrieval: https://huggingface.co/datasets/PaDaS-Lab/webfaq-retrieval
-- Dataset Ettin reranker: https://huggingface.co/datasets/cross-encoder/ettin-reranker-v1-data
+- Dataset WebFAQ-retrieval: https://huggingface.co/datasets/PaDaS-Lab/webfaq-retrieval
+- Dataset ettin-reranker-v1-data: https://huggingface.co/datasets/cross-encoder/ettin-reranker-v1-data

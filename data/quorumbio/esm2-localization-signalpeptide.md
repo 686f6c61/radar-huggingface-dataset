@@ -2,116 +2,123 @@
 
 ## Resumen
 
-`quorumbio/esm2-localization-signalpeptide` es un modelo de clasificación de proteínas desarrollado por quorumbio, obtenido mediante fine-tuning del modelo de lenguaje de proteínas `facebook/esm2_t30_150M_UR50D`. Dada una secuencia de aminoácidos, devuelve dos predicciones: un vector de probabilidades para 10 localizaciones subcelulares (multietiqueta, ya que una proteína puede residir en más de un compartimento) y la probabilidad de que la proteína presente un péptido señal en el extremo N-terminal. Resuelve un problema clásico de anotación funcional en bioinformática: inferir el destino celular de una proteína a partir únicamente de su secuencia.
+El modelo `quorumbio/esm2-localization-signalpeptide` es un ajuste fino de ESM-2 (versión de 150M de parámetros, `biohub/esm2_t30_150M_UR50D`) desarrollado por quorumbio para dos tareas concretas de anotación proteica: la predicción multi-etiqueta de localización subcelular en 10 compartimentos y la detección de péptido señal en el extremo N-terminal. Toma como entrada una secuencia de aminoácidos y devuelve, por un lado, probabilidades independientes para cada compartimento (una proteína puede residir en más de uno) y, por otro, la probabilidad de que exista péptido señal.
 
-El modelo parte de un transformer ESM-2 de 150M parámetros (148.146.548 reales según los pesos en safetensors) y añade dos cabezas de clasificación sobre las representaciones pooled del encoder. El entrenamiento se realizó sobre UniProtKB/Swiss-Prot con un split reducido por homología (MMseqs2 al 30% de identidad), lo que reduce la fuga de información entre train y test. Es relevante porque ofrece una alternativa ligera, con licencia Apache 2.0 y exportable a ONNX int8 (149.9 MB), para pipelines de anotación proteica que no quieren depender de herramientas propietarias o de pesos no abiertos.
+El interés práctico del modelo radica en su especialización: en lugar de un modelo generalista de proteínas, ofrece un clasificador afinado sobre UniProtKB/Swiss-Prot con una partición de homología reducida, lo que evita la fuga de información entre entrenamiento y test y hace que las métricas reportadas sean más representativas de proteínas realmente nuevas. Con 148.146.548 parámetros reales (según safetensors) y un repositorio de 1,3 GB, es lo bastante compacto para desplegarse en CPU o en una GPU de consumo.
 
-La detección de péptido señal es el punto fuerte del modelo (AUROC 0.994, MCC 0.956), mientras que la predicción de localización es sólida en compartimentos frecuentes (núcleo, citoplasma, extracelular, plastidio) y claramente débil en Golgi, lisosoma/vacuola y peroxisoma. El autor lo declara explícitamente como modelo de uso en investigación.
+La detección de péptido señal es el punto fuerte del modelo (AUROC 0,994, MCC 0,956), mientras que la localización es sólida en compartimentos frecuentes (núcleo, citoplasma, extracelular, plástido) y claramente débil en Golgi, lisosoma/vacuola y peroxisoma. El autor publica además una variante de 650M con el mismo recetario, pero mantiene esta de 150M como opción por defecto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder ESM-2 (esm2_t30_150M_UR50D) con cabezas de clasificación sobre features mean-pooled |
+| Arquitectura | Transformer ESM-2 (encoder de proteínas) con cabezas de clasificación multi-etiqueta y binaria |
 | Parametros totales | 148.146.548 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1024 tokens de entrada; `predict` trunca secuencias de más de 1000 residuos conservando los primeros 600 y los últimos 400 |
-| Tipos de cuantizacion | fp32 (ONNX, 591.7 MB) e int8 (ONNX quantized, 149.9 MB); pesos PyTorch en safetensors |
-| Idiomas soportados | no disponible (modelo de secuencias proteicas, no de lenguaje natural) |
+| Longitud de contexto | no especificada; el pipeline trunca secuencias de más de 1000 residuos conservando los primeros 600 y los últimos 400 |
+| Tipos de cuantizacion | fp32 (ONNX, 591,7 MB) e int8 (ONNX, 149,9 MB); pesos safetensors en precisión original |
+| Idiomas soportados | no disponible (modelo sobre secuencias de proteínas, no texto natural) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, ONNX (fp32 e int8), transformers |
+| Formato de pesos | safetensors, ONNX (fp32 e int8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza el encoder ESM-2 de 150M parámetros (30 capas, representación de proteínas por token) y descarta la cabeza de masked language modeling original. Sobre la representación mean-pooled de la secuencia se aplica una cabeza lineal de 10 salidas para localización; la cabeza de péptido señal recibe además la media de los primeros 30 residuos, un sesgo inductivo razonable dado que la señal N-terminal se localiza en ese tramo. La localización se formula como clasificación multietiqueta con sigmoide y binary cross-entropy con pesos de clase (máximo 10) para compensar el desbalance de las clases raras.
+La base es ESM-2 en su variante de 30 capas y 150M de parámetros, un transformer encoder entrenado sobre secuencias de proteínas. Sobre esa representación se añaden dos cabezas: una de 10 salidas con activación sigmoide para localización multi-etiqueta y otra de una salida con sigmoide para presencia de péptido señal. El ajuste fino se realizó sobre UniProtKB/Swiss-Prot con una partición por similitud de secuencia (homology-partitioned split), de modo que el conjunto de test contiene 2336 proteínas y no comparte homología con el entrenamiento.
 
-Los datos provienen de UniProtKB/Swiss-Prot (entradas revisadas, recuperadas el 2026-11-17), filtrando proteínas de 30 a 4000 residuos con aminoácidos estándar y al menos una localización respaldada por evidencia experimental (ECO:0000269), mapeadas por nombre a 10 clases. La etiqueta de péptido señal se asigna si la entrada tiene un feature SIGNAL de cualquier tipo de evidencia, por lo que puede incluir anotaciones predichas. El clustering con MMseqs2 al 30% de identidad (cobertura 0.8) genera un split 80/10/10 y se eliminan del dev y test las proteínas con cualquier hit al 30% o más de identidad contra train. Tamaños finales: 30.134 de train, 2.457 de dev y 2.336 de test, con 5.636, 385 y 450 positivos de péptido señal respectivamente.
-
-El entrenamiento usó bf16, gradient checkpointing, AdamW con warmup y decaimiento lineal, batch size 8, learning rate 5e-05 y 2 épocas (conservando la mejor época en dev), en una única RTX 3060 durante unos 99 minutos. No se reportan RLHF, DPO ni técnicas de alineación; es un fine-tuning supervisado convencional. Los scripts y el `provenance.json` con checksums de los datos están en el directorio `training/` del repositorio.
+Los umbrales por clase se seleccionaron exclusivamente sobre el conjunto de validación, y el checkpoint publicado corresponde a la semilla 13. El autor reporta además la variación entre semillas (1, 2 y 13) para dar una idea de la estabilidad de las métricas. El pipeline incluye un script propio (`quorum_loc`) que gestiona la carga, el truncado de secuencias largas y la conversión de logits a probabilidades y decisiones. No se documenta en la información disponible el número exacto de tokens de entrenamiento ni si se aplicaron técnicas de RLHF o DPO, algo esperable en un modelo de clasificación y no generativo.
 
 ## Capacidades
 
-- Predicción multietiqueta de 10 localizaciones subcelulares: núcleo, citoplasma, extracelular, mitocondria, membrana celular, retículo endoplasmático, plastidio, Golgi, lisosoma/vacuola y peroxisoma.
-- Cada localización se devuelve con probabilidad y decisión binaria mediante umbrales por clase ajustados en el conjunto de validación.
-- Predicción binaria de péptido señal N-terminal con probabilidad calibrada (umbral reportado de 0.9).
-- Manejo de secuencias largas mediante truncado controlado (primeros 600 + últimos 400 residuos).
-- Exportación a ONNX con paridad verificada frente a PyTorch: diferencia máxima absoluta de probabilidad de 9.2e-06 en fp32 y 0.100 en int8, con coincidencia de decisiones del 100.0% (fp32) y 99.9% (int8) sobre 150 secuencias de test de hasta 500 residuos.
-- No soporta tool calling, agentes, visión, audio ni generación de texto: es un clasificador de secuencias, no un modelo generativo.
-- Capacidades multilingües no aplicables; el alfabeto de entrada son los 20 aminoácidos estándar (más tokens especiales de ESM-2).
+- Predicción multi-etiqueta de localización subcelular en 10 clases: núcleo, citoplasma, extracelular, mitocondria, membrana celular, retículo endoplasmático, plástido, Golgi, lisosoma/vacuola y peroxisoma.
+- Detección de péptido señal N-terminal con probabilidad calibrada y umbral de decisión (0,9 en la evaluación reportada).
+- Salida de probabilidad por clase más decisión binaria con umbrales ajustados en validación.
+- Manejo de secuencias largas mediante truncado configurado (primeros 600 y últimos 400 residuos).
+- Inferencia en PyTorch y en ONNX (fp32 e int8), con paridad verificada frente a PyTorch en 150 secuencias de hasta 500 residuos.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es un clasificador, no un modelo generativo.
+- Capacidades multilingües no aplicables; el dominio de entrada son secuencias de aminoácidos en formato de una letra.
 
 ## Casos de uso
 
-- Anotación funcional a gran escala de proteomas: procesar decenas de miles de secuencias con la versión ONNX int8 para asignar una primera hipótesis de localización antes de la revisión manual, usando las probabilidades como ranking de prioridad.
-- Priorización de dianas en drug discovery: filtrar candidatos según localización esperada (por ejemplo, descartar proteínas predichas como nucleares cuando se busca una diana de superficie) antes de ensayos experimentales.
-- Detección de péptidos señal en pipelines de secreción recombinante: el AUROC 0.994 y el MCC 0.956 a umbral 0.9 permiten cribar bibliotecas de variantes para identificar secuencias con alta probabilidad de secreción.
-- Enriquecimiento de bases de datos internas: combinar las predicciones con anotaciones existentes para señalar entradas con localización desconocida o contradictoria y dirigir la curaduría.
-- Filtrado previo en estudios de proteómica espacial: usar la localización predicha para validar o descartar asignaciones de compartimento en experimentos de fraccionamiento celular.
-- Docencia y prototipado bioinformático: el modelo cabe en una GPU de consumo y se carga con `transformers` u ONNX Runtime, lo que facilita demostraciones y pipelines educativos sin infraestructura dedicada.
-- Señal de entrada en modelos mayores: usar las probabilidades de localización y péptido señal como features adicionales en un clasificador downstream o en un sistema de anotación combinado con otras herramientas.
+- Anotación funcional a escala de genomas: procesar lotes de proteínas predichas y asignar compartimento probable para priorizar la caracterización experimental, usando la versión ONNX int8 para grandes volúmenes en CPU.
+- Filtrado de candidatos en pipelines de biología computacional: descartar proteínas sin péptido señal cuando el estudio se centra en proteínas citosólicas o nucleares, gracias al MCC de 0,956 en esa tarea.
+- Priorización de dianas en descubrimiento de fármacos: identificar proteínas de membrana o extracelulares (clases con AUROC 0,924 y 0,977 respectivamente) como candidatas a anticuerpos o fármacos de superficie.
+- Enriquecimiento de bases de datos internas: añadir etiquetas de localización y péptido señal a entradas propias no anotadas, con la advertencia de no confiar en Golgi, lisosoma/vacuola ni peroxisoma.
+- Control de calidad en expresión recombinante: comprobar si una construcción conserva la señal de secreción esperada antes de lanzar experimentos de laboratorio.
+- Investigación en biología vegetal: la clase plástido muestra un F1 de 0,883, útil para cribar proteínas de cloroplasto en estudios de plantas.
+- Docencia y prototipado: el script `quorum_loc` y los archivos ONNX permiten montar una demo funcional en minutos sin infraestructura GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el conjunto de test (2.336 proteínas de Swiss-Prot, split por similitud de secuencia, una sola ejecución y una sola semilla, sin intervalos de confianza).
+Resultados declarados por el autor sobre el conjunto de test de 2336 proteínas de Swiss-Prot con partición por homología (semilla 13, umbrales elegidos en validación; métricas no verificadas de forma independiente).
 
-Péptido señal (450 positivos de 2.336): AUROC 0.994, MCC 0.956 con umbral 0.9.
+| Tarea | Métrica | Valor |
+|---|---|---|
+| Localización subcelular (10 clases, multi-etiqueta) | Macro AUROC | 0,926 |
+| Localización subcelular | Macro F1 | 0,650 |
+| Péptido señal | AUROC | 0,994 |
+| Péptido señal | MCC (umbral 0,9) | 0,956 |
 
-Localización (macro AUROC 0.926, macro F1 0.650). El autor advierte que el AUROC es engañoso en clases raras y recomienda mirar AP y F1. La última columna es la versión ESM-2 35M de la misma receta, como referencia.
+Desglose por clase de localización:
 
-| Clase | Positivos en test | AUROC | AP | F1 | F1 (35M) |
+| Clase | Positivos en test | AUROC | AP | F1 | F1 (versión 35M) |
 |---|---|---|---|---|---|
-| Nucleo | 716 | 0.929 | 0.874 | 0.785 | 0.769 |
-| Citoplasma | 842 | 0.899 | 0.820 | 0.779 | 0.763 |
-| Extracelular | 351 | 0.977 | 0.892 | 0.861 | 0.840 |
-| Mitocondria | 221 | 0.931 | 0.773 | 0.737 | 0.701 |
-| Membrana celular | 295 | 0.924 | 0.728 | 0.693 | 0.680 |
-| Retículo endoplasmático | 192 | 0.932 | 0.619 | 0.630 | 0.521 |
-| Plastidio | 84 | 0.980 | 0.884 | 0.883 | 0.859 |
-| Golgi | 78 | 0.885 | 0.381 | 0.342 | 0.311 |
-| Lisosoma/vacuola | 88 | 0.879 | 0.367 | 0.361 | 0.299 |
-| Peroxisoma | 35 | 0.922 | 0.405 | 0.432 | 0.296 |
+| Núcleo | 716 | 0,929 | 0,874 | 0,785 | 0,769 |
+| Citoplasma | 842 | 0,899 | 0,820 | 0,779 | 0,763 |
+| Extracelular | 351 | 0,977 | 0,892 | 0,861 | 0,840 |
+| Mitocondria | 221 | 0,931 | 0,773 | 0,737 | 0,701 |
+| Membrana celular | 295 | 0,924 | 0,728 | 0,693 | 0,680 |
+| Retículo endoplasmático | 192 | 0,932 | 0,619 | 0,630 | 0,521 |
+| Plástido | 84 | 0,980 | 0,884 | 0,883 | 0,859 |
+| Golgi | 78 | 0,885 | 0,381 | 0,342 | 0,311 |
+| Lisosoma/vacuola | 88 | 0,879 | 0,367 | 0,361 | 0,299 |
+| Peroxisoma | 35 | 0,922 | 0,405 | 0,432 | 0,296 |
 
-El autor indica que estas cifras no son directamente comparables con herramientas publicadas como SignalP o DeepLoc, que usan otros datasets, splits y definiciones de etiqueta, y que no las ha ejecutado sobre este conjunto de test.
+Variación entre semillas (media ± desviación típica sobre 3 semillas):
+
+| Métrica | Media ± SD | Rango |
+|---|---|---|
+| Macro AUROC localización | 0,927 ± 0,001 | 0,926 a 0,927 |
+| Macro F1 localización | 0,645 ± 0,009 | 0,635 a 0,650 |
+| AUROC péptido señal | 0,993 ± 0,001 | 0,992 a 0,994 |
+| MCC péptido señal | 0,956 ± 0,000 | 0,956 a 0,956 |
+| F1 Golgi | 0,376 ± 0,030 | 0,342 a 0,400 |
+| F1 Lisosoma/vacuola | 0,354 ± (dato truncado en la información disponible) | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: en torno a 0.6-0.8 GB para los pesos más activaciones de secuencias cortas; con secuencias cercanas al límite de contexto la huella de activaciones crece de forma notable.
-- VRAM estimada en int8 ONNX: aproximadamente 150-400 MB, adecuada para CPU y GPUs de gama baja.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para fp32 en secuencias cortas; RTX 3060, RTX 4090, A100 o H100 sobran para este tamaño. El propio autor entrenó en una RTX 3060.
-- Cabe en GPU de consumo: sí, en cualquier GPU moderna de consumo, e incluso en CPU con la versión int8.
-- Opciones de despliegue: `transformers` (PyTorch), ONNX Runtime con los ficheros `onnx/model.onnx` y `onnx/model_quantized.onnx`, y el wrapper `quorum_loc` incluido en el repositorio (`load`, `predict`). No se documenta soporte para vLLM, TGI ni llama.cpp, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles de forma explícita; el autor solo indica que la versión int8 es "más pequeña y rápida" que la fp32, sin cifras.
+- VRAM estimada: menos de 1 GB en fp32 para los pesos del modelo (148M de parámetros), más memoria para activaciones; en la práctica cabe holgadamente en cualquier GPU con 4 GB o más.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Para lotes grandes, una RTX 3060, RTX 4090, A100 o H100 aceleran el procesamiento, pero el cuello de botella suele ser el preprocesado de secuencias.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1650 en adelante) e incluso en CPU.
+- Opciones de despliegue: PyTorch con Transformers, ONNX Runtime (fp32 o int8) y el script propio `quorum_loc`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
+- Latencia y throughput: no disponibles de forma numérica; el autor indica que la versión int8 es más pequeña y rápida que la fp32, con una diferencia máxima de probabilidad de 0,100 frente a PyTorch y coincidencia del 99,9 % en las decisiones de clase.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| quorumbio/esm2-localization-signalpeptide | 148M | 1024 tokens | Localización (10 clases) + péptido señal | Apache 2.0 | Hugging Face, ONNX fp32/int8 |
-| Versión ESM-2 35M de la misma receta (referencia del autor) | ~35M | no disponible | Localización + péptido señal | no disponible | no disponible en esta ficha |
-| SignalP | no disponible | no disponible | Péptido señal | no disponible | herramienta publicada, no ejecutada sobre este test |
-| DeepLoc | no disponible | no disponible | Localización subcelular | no disponible | herramienta publicada, no ejecutada sobre este test |
+| quorumbio/esm2-localization-signalpeptide (este) | 148M | truncado a 1000 residuos | Localización + péptido señal | Apache 2.0 | Hugging Face |
+| quorumbio/esm2-650m-protein-subcellular-localization-signal-peptide | ~650M | no disponible | Localización + péptido señal | Apache 2.0 | Hugging Face |
+| Versión de 35M del mismo recetario | ~35M | no disponible | Localización + péptido señal | no disponible | referenciada en la model card |
+| biohub/esm2_t30_150M_UR50D (base) | 150M | no disponible | Representaciones generales de proteínas | no disponible | Hugging Face |
 
-El autor advierte explícitamente que las cifras de SignalP y DeepLoc no son comparables con las suyas por diferencias en datasets, splits y definición de etiquetas, y que no ha ejecutado esas herramientas sobre su conjunto de test. Cualquier comparación numérica directa sería inválida.
+El modelo de 650M del mismo autor mejora el macro AUROC de localización en +0,010 sobre las mismas proteínas de test, pero no mejora en péptido señal ni en clases raras y es aproximadamente 4 veces más grande. La versión de 35M obtiene F1 inferior en todas las clases reportadas, con diferencias especialmente marcadas en retículo endoplasmático (0,521 frente a 0,630) y peroxisoma (0,296 frente a 0,432).
 
 ## Limitaciones y advertencias
 
-- Rendimiento débil en Golgi (F1 0.342), lisosoma/vacuola (0.361) y peroxisoma (0.432); mediocre en retículo endoplasmático (0.630) y membrana celular (0.693). No conviene apoyar decisiones en esas clases.
-- Las etiquetas provienen de anotaciones curadas, incompletas y a veces inconsistentes; las proteínas con localización desconocida o contestada no están representadas, lo que sesga el modelo hacia proteínas bien estudiadas.
-- Solo 10 localizaciones gruesas: no hay subcompartimentos, topología de membrana ni sitio de corte del péptido señal.
-- Las localizaciones específicas de isoformas y dependientes de condición se fusionan por proteína.
-- La etiqueta de péptido señal admite features SIGNAL de cualquier tipo de evidencia, incluidas anotaciones predichas, lo que puede introducir ruido.
-- Una sola ejecución de entrenamiento, una sola semilla y sin intervalos de confianza; el checkpoint y los umbrales se eligieron solo en validación.
-- La cuantización int8 no es idéntica a fp32 (diferencia máxima de probabilidad de 0.100 y 99.9% de coincidencia en decisiones) y su precisión solo se comprobó sobre 150 secuencias, no sobre el test completo.
-- El truncado de secuencias largas (primeros 600 + últimos 400 residuos) descarta la región central y puede perder señales relevantes.
-- Uso declarado solo para investigación; aunque la licencia es Apache 2.0, el autor no valida su uso en producción ni en decisiones clínicas.
-- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de falsos positivos y negativos con probabilidades mal calibradas en clases raras.
+- Localización poco fiable en Golgi, lisosoma/vacuola y peroxisoma: AP de 0,381, 0,367 y 0,405 respectivamente; el autor recomienda explícitamente no confiar en esas tres clases.
+- El AUROC puede resultar engañoso en clases raras; deben priorizarse AP y F1 al interpretar resultados.
+- El modelo int8 no es idéntico al fp32: diferencia máxima de probabilidad de 0,100 y validación solo sobre 150 secuencias, no sobre el conjunto de test completo.
+- Truncado de secuencias largas (primeros 600 y últimos 400 residuos), lo que puede perder señales internas en proteínas de más de 1000 aminoácidos.
+- Riesgo de alucinación no aplicable en sentido generativo, pero sí de falsos positivos y negativos en las clases minoritarias.
+- Sesgos potenciales derivados de la composición de Swiss-Prot, sobrerrepresentado en organismos modelo y en proteínas bien caracterizadas.
+- Licencia Apache 2.0 permite uso comercial, pero no se documentan garantías de rendimiento en dominios alejados de Swiss-Prot (por ejemplo, proteínas virales o de organismos extremófilos).
+- No es un modelo generativo: no admite instrucciones en lenguaje natural ni tool calling; la entrada debe ser una secuencia válida de aminoácidos.
+- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/quorumbio/esm2-localization-signalpeptide
-- Modelo base: https://huggingface.co/facebook/esm2_t30_150M_UR50D
-- UniProtKB/Swiss-Prot: https://www.uniprot.org/
-- MMseqs2: https://github.com/soedinglab/MMseqs2
-- Documentación de ESM-2 en transformers: https://huggingface.co/docs/transformers/model_doc/esm
-- Paper de ESM-2 (Lin et al., 2023): https://www.science.org/doi/10.1126/science.ade2574
-- SignalP: https://services.healthtech.dtu.dk/services/SignalP-6.0/
-- DeepLoc: https://services.healthtech.dtu.dk/services/DeepLoc-2.0/
+- Variante de 650M: https://huggingface.co/quorumbio/esm2-650m-protein-subcellular-localization-signal-peptide
+- Modelo base: https://huggingface.co/biohub/esm2_t30_150M_UR50D
+- Dataset de entrenamiento y evaluación: https://huggingface.co/datasets/quorumbio/swissprot-subcellular-localization-signal-peptide
+- DOI del modelo: 10.57967/hf/12059

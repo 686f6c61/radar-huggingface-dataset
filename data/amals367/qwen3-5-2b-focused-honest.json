@@ -29,7 +29,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 175,
+  "downloads_30d": 265,
   "trending_score": 0,
   "parameters": 1881825088,
   "parameters_human": "1.88B",
@@ -50,16 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Alibaba unveils Qwen3.5 as China’s chatbot race shifts to AI agents",
-      "url": "https://www.cnbc.com/2026/02/17/china-alibaba-qwen-ai-agent-latest-model.html",
-      "snippet": "Alibaba Group has released its newest AI model series, featuring new agentic capabilities, as competition in China's AI space ramps up."
-    },
-    {
-      "title": "Qwen3.5-2B - Qualcomm AI Hub",
-      "url": "https://aihub.qualcomm.com/models/qwen3_5_2b",
-      "snippet": "Qwen3.5-2B Balanced 2B parameter model from the Qwen3.5 series for on‑device inference. Qwen3.5 is the latest multilingual language model series from Alibaba Cloud with improved reasoning and instruction‑following capabilities over Qwen3."
-    }
-  ]
+  "sources": []
 }

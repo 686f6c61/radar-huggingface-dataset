@@ -2,93 +2,99 @@
 
 ## Resumen
 
-Kale Nano German (`Fraunhofer-IEM/kale-nano-de`) es una adaptación al alemán del generador de voz Kale Nano de KaleComputer, publicada por el instituto Fraunhofer IEM. Se trata de un modelo de síntesis de voz (text-to-speech) de tamaño muy reducido: 7.163.442 parámetros y 28.688.984 bytes de pesos en safetensors, lo que lo sitúa en la categoría de modelos desplegables en CPU y en entornos con recursos muy limitados.
+Kale Nano German (kale-nano-de) es un modelo de síntesis de voz (text-to-speech) en alemán desarrollado por Fraunhofer-IEM, un fine-tune del generador público KaleComputer/kale-tts-1-nano. Con solo 7.163.442 parámetros y 28,7 MB de pesos en safetensors, el modelo produce audio mono a 24 kHz sin vocoder externo, a partir de planes de fonemas (no de texto crudo ni de audio de referencia). Su propósito es ofrecer una adaptación alemana de cuatro voces fijas y ficticias sobre la arquitectura ligera de Kale, pensada para integrarse en aplicaciones donde el coste computacional y el tamaño del binario son críticos.
 
-El modelo no parte de texto libre: su API de referencia consume un plan de fonemas (`atomic_phone_ids`) y un identificador de voz, y devuelve una forma de onda a 24 kHz en mono junto con las duraciones por fonema. Incorpora cuatro voces alemanas fijas (`fresh-de-f01`, `fresh-de-f14`, `fresh-de-m07`, `fresh-de-m08`) obtenidas mediante un ajuste fino de 16.000 pasos sobre supervisión sintética generada con voces ficticias de Qwen. No hay vocoder preentrenado separado ni capacidad de clonación zero-shot.
+La relevancia de esta revisión reside en el frontend de texto: incorpora una versión más reciente del frontend fonético alemán Phony, con correcciones de pronunciación (er deletreada, n palatal, h aspirada por contexto, acentuación tras be-/ge-, extranjerismos con sufijos -isch, -iv, -ar, -aner, compuestos numéricos, verbos inseparables con über-/unter-, lectura sensible a ß y 140 correcciones de diccionario revisadas). En 110 de 200 frases de test retenidas el nuevo frontend genera un plan distinto al de la revisión anterior, y el modelo solo debe usarse con planes del frontend nuevo, ya que no fue entrenado con los antiguos.
 
-Su relevancia actual es doble: por un lado, demuestra que es posible un TTS multihablante en alemán con menos de 8 millones de parámetros y licencia Apache-2.0; por otro, su alcance está deliberadamente acotado a un roster fijo de voces sintéticas, sin control emocional fiable ni inferencia a partir de audio de referencia. Es un artefacto de investigación reproducible, no un producto de TTS generalista.
+El modelo está pensado para un conjunto cerrado de cuatro voces (fresh-de-f01, fresh-de-f14, fresh-de-m07, fresh-de-m08), sin clonación zero-shot ni control emocional fiable, y con licencia Apache 2.0. Su tamaño permite ejecución en CPU y exportación a ONNX/WebAssembly, como demuestra la demo pública en Hugging Face Spaces.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Generador neuronal TTS derivado de Kale Nano (base: KaleComputer/kale-tts-1-nano); sin vocoder preentrenado separado |
+| Arquitectura | Generador neuronal Kale (fine-tune de kale-tts-1-nano); sin vocoder preentrenado separado |
 | Parametros totales | 7.163.442 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (la entrada es un plan de fonemas, no texto con ventana de contexto) |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors; no se documentan variantes GGUF/ONNX) |
-| Idiomas soportados | aleman (`de`) unicamente |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (28.688.984 bytes); exportacion segura verificada tensor a tensor |
+| Longitud de contexto | no disponible (modelo TTS; entrada por plan de fonemas) |
+| Tipos de cuantizacion | no disponible (pesos safetensors de 28.688.984 bytes; export ONNX para CPU/WebAssembly) |
+| Idiomas soportados | alemán (de) únicamente |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (PyTorch); export ONNX para la demo |
+| Frecuencia de muestreo de salida | 24 kHz mono |
+| Voces | 4 voces fijas: fresh-de-f01, fresh-de-f14, fresh-de-m07, fresh-de-m08 |
+| Entrada de inferencia | plan de fonemas (atomic_phone_ids), no texto crudo ni audio de referencia |
+| Semilla de ruido por defecto | 20261120 |
+| Tamaño del repo | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino (finetune) del generador público Kale Nano de KaleComputer, que a su vez se apoya en componentes de Kokoro y StyleTTS2/kikiri, según los avisos de atribución del repositorio. La salida es una forma de onda a 24 kHz en mono generada directamente por la red neuronal, sin vocoder preentrenado independiente. La interfaz de inferencia no acepta texto ni audio de referencia, sino un plan de fonemas (`atomic_phone_ids`) más un identificador de voz, y devuelve la onda y las duraciones.
+El modelo es un fine-tune del generador público Kale Nano (KaleComputer/kale-tts-1-nano), una arquitectura neuronal ligera de síntesis de voz que opera sobre planes de fonemas y produce directamente la forma de onda, sin vocoder preentrenado independiente. La adaptación alemana mantiene la arquitectura y las voces del modelo base, pero cambia los planes fonéticos con los que se entrena. El ABI alemán difiere del wrapper inglés estándar: 178 filas de tokens, marcadores de acentuación de tiempo cero, mínimos de duración de fonema real, saltos acústicos/prosódicos de 600/300 muestras y punto medio no sonoro fijo a 25 Hz. En inferencia no se usan acústicas del profesor, ni clamp final, ni reglas de género/tono, ni inicialización privada.
 
-El ajuste consistió en un entrenamiento fijo de 16.000 pasos sobre las cuatro voces, con 32.000 exposiciones muestreadas por voz (el autor advierte que no equivalen a 32.000 enunciados únicos). La supervisión proviene de voces ficticias generadas localmente con Qwen y del dataset `Fraunhofer-IEM/designed-voices-de-en`. La ABI alemana difiere de la envoltura inglesa original: 178 filas de tokens, marcadores de estrés de tiempo cero, mínimos de duración por fonema real, saltos acústicos/prosódicos de 600/300 muestras y punto medio no sonoro fijo a 25 Hz. En inferencia no se emplean acústicas de profesor, ni clamp final, ni reglas de género/tono, ni inicialización privada. La semilla de ruido por defecto es 20261120.
+El entrenamiento consistió en una adaptación fija de 48.000 pasos sobre 32.201 tomas (35,79 horas), filtradas mediante read-back, alineamiento de fonemas y un filtro de tomas modelado según la receta de publicación de Kale. Las tomas son renders locales de un conjunto de texto alemán variado (10.000 transcripciones CC0 de Thorsten-Voice y unas 38.500 frases generadas para el proyecto con un modelo de lenguaje de pesos abiertos con licencia MIT) sintetizadas con Qwen3-TTS-12Hz-1.7B-Base. Los objetivos de tono provienen del extractor JDC de StyleTTS2 (MIT), usado solo para preparar los objetivos de entrenamiento, no en inferencia. Las tomas de esta revisión no están publicadas; el dataset designed-voices-de-varied contiene renders anteriores de los mismos textos.
 
 ## Capacidades
 
-- Síntesis de voz en alemán a 24 kHz en mono, con cuatro voces fijas revisadas como usables por el propietario del proyecto.
-- Generación a partir de un plan de fonemas (no de texto crudo): requiere un frontend externo que convierta texto alemán en `atomic_phone_ids`.
-- Devolución de duraciones por fonema junto con la forma de onda, útil para alineamiento y post-procesado.
-- Inferencia en CPU según la implementación de referencia (`model.synthesize(...)` devuelve una onda de CPU).
-- Reproducibilidad verificada: los cuatro casos de referencia nativos coinciden muestra a muestra con la onda original.
-- No soporta clonación zero-shot, ni inferencia con audio de referencia, ni controles emocionales fiables.
-- Tool calling / function calling: no aplica (no es un modelo de lenguaje).
-- Capacidades de agente o razonamiento multi-paso: no aplica.
+- Síntesis de voz en alemán a 24 kHz mono a partir de planes de fonemas, con cuatro voces ficticias fijas.
+- Pronunciación alemana mejorada mediante el frontend Phony actualizado: er deletreada, n palatal, h por contexto, acentuación tras be-/ge-, extranjerismos (-isch, -iv, -ar, -aner), adverbios y conjunciones (zusammen, sofort, vielleicht, obwohl), numerales compuestos, verbos con über-/unter- inseparable, nombres de meses, weg/Weg según caso y lectura sensible a ß.
+- Generación de duraciones de fonemas junto con la forma de onda (la API devuelve waveform y durations).
+- Inferencia determinista con semilla de ruido configurable (por defecto 20261120).
+- Exportación a ONNX para ejecución en CPU/WebAssembly, verificada contra la referencia.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente TTS.
+- No soporta clonación zero-shot, inferencia con audio de referencia ni controles emocionales fiables.
+- Capacidad multilingüe limitada al alemán; los IDs de token ingleses retenidos no constituyen cualificación de voz en inglés.
 
 ## Casos de uso
 
-- Locución de avisos y anuncios en alemán para sistemas embebidos: con menos de 8 millones de parámetros y salida en CPU, el modelo puede ejecutarse en dispositivos con memoria muy limitada para mensajes cortos y repetitivos (avisos de transporte, señales de edificio).
-- Pruebas de accesibilidad y lectores de pantalla en prototipos: las cuatro voces fijas permiten generar audio de prueba en alemán para validar interfaces de lectura sin depender de servicios en la nube.
-- Generación de material de evaluación para pipelines de ASR en alemán: al devolver duraciones por fonema, facilita la creación de pares audio-transcripción controlados para bancos de pruebas.
-- Investigación en TTS de bajo coste: sirve como línea base reproducible (revisión pública fijada, semilla de ruido determinista) para comparar arquitecturas ligeras en alemán.
-- Síntesis por lotes en CI/CD: la API por lotes sobre fonemas y la ausencia de vocoder separado simplifican la integración en pipelines de generación de activos de audio.
-- Demostraciones y prototipos con voces sintéticas identificables: al ser voces ficticias y no grabaciones humanas, encajan en escenarios donde se requiere declarar explícitamente el origen sintético del audio.
-- Docencia y divulgación sobre TTS: el tamaño reducido y la licencia Apache-2.0 permiten inspeccionar y modificar el modelo en entornos académicos.
+- Lectura de contenidos en alemán en aplicaciones de accesibilidad: el modelo convierte planes fonéticos de texto en audio a 24 kHz con un coste de 28,7 MB de pesos, adecuado para integrarse en lectores de pantalla o dispositivos con recursos limitados.
+- Asistentes de voz embebidos en CPU: gracias a su tamaño y a la exportación ONNX/WebAssembly, puede ejecutarse en navegador o en hardware sin GPU, cubriendo respuestas habladas en alemán con latencia baja.
+- Generación de avisos y locuciones pregrabadas: para sistemas de megafonía, transporte o atención telefónica que requieren voces consistentes y ficticias, las cuatro voces fijas garantizan uniformidad sin necesidad de clonación.
+- Audiolibros y pódcast sintéticos de bajo coste: la síntesis por lotes de grandes volúmenes de texto alemán es viable en CPU, con la salvedad de que la naturalidad es sintética y requiere revisión del frontend en palabras ambiguas.
+- Pruebas de integración en pipelines TTS: al devolver duraciones de fonema y waveform de forma determinista con semilla fija, facilita tests de regresión sample-a-sample en CI, como ya se hizo con los cuatro casos nativos de referencia.
+- Prototipado de interfaces de voz en alemán: permite validar flujos conversacionales con cuatro timbres distintos antes de invertir en modelos mayores, usando la demo web o la API de referencia.
+- Investigación en adaptación de voces: sirve como punto de partida para fine-tunes sobre Kale Nano en otros idiomas o con nuevos frontends fonéticos, dado que la receta y el modelo base son públicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta verificación de paridad software: los cuatro casos de referencia nativos coinciden muestra a muestra con la onda original, y todos los tensores sobreviven a la exportación segura. No se ofrecen métricas de naturalidad (MOS), inteligibilidad (WER) ni latencia.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta una comparación de escucha ciega realizada por el propietario del proyecto: en frases con palabras corregidas, los pesos nuevos fueron preferidos 9 veces frente a 2 de los anteriores (13 empates); en otras frases retenidas, 6 frente a 5 (21 empates). Se trata de la comparación de un solo oyente, no de un test de escucha formal. También se verificó paridad software: los cuatro casos nativos de referencia (uno por voz) coinciden muestra a muestra con la forma de onda original, y la exportación ONNX coincide en duraciones y número de muestras, con forma de onda dentro del 0,6 % del pico (límite del 2 %) en 64 llamadas adicionales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 7,16 millones de parámetros en fp32 los pesos ocupan unos 28,7 MB, por lo que la huella de memoria es mínima y la referencia funciona en CPU.
-- GPU recomendadas: no se especifican; el modelo es lo bastante pequeño para cualquier GPU consumer, pero no se documenta rendimiento en GPU.
-- Cabe en GPU consumer: sí, por tamaño; no se publican cifras de latencia ni throughput.
-- Opciones de despliegue: paquete de referencia `designed-voices-tts[kale]` instalado desde el commit `e1158b4e47053f2dae656e9c7ba1535554c7780c`, con `designed_tts.release.load_release(model_directory)`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- ONNX/WASM, streaming TTFA y comportamiento con RAM mínima: el autor indica que aún no están establecidos; el pipeline de navegador sigue en cualificación.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB; los pesos ocupan 28,7 MB y el modelo puede ejecutarse en CPU.
+- GPU recomendadas: no requiere GPU; cualquier GPU consumer (por ejemplo RTX 4090, RTX 3060) sobra para la inferencia, y en CPU es viable.
+- Cabe en cualquier GPU consumer y en dispositivos de bajos recursos; la demo pública corre en CPU/WebAssembly.
+- Opciones de despliegue: paquete de referencia designed-voices-tts (extra [kale]) con API load_release y synthesize; export ONNX; demo en Hugging Face Spaces.
+- Latencia y throughput: no disponibles. El comportamiento en streaming, con teléfonos físicos y con RAM mínima no está establecido según la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idioma | Voces | Licencia | Notas |
+| Modelo | Parametros | Idiomas | Contexto/entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Fraunhofer-IEM/kale-nano-de | 7.163.442 | Aleman | 4 fijas | Apache-2.0 | Finetune de Kale Nano; entrada por fonemas; sin clonacion |
-| KaleComputer/kale-tts-1-nano | no disponible | Ingles (modelo base) | no disponible | no disponible | Generador base del que deriva este modelo |
-| Kokoro (componente citado) | no disponible | no disponible | no disponible | no disponible | Referenciado en las atribuciones del repositorio, no como alternativa evaluada |
+| kale-nano-de (este) | 7,16 M | Alemán | Plan de fonemas | Apache 2.0 | Hugging Face, ONNX, demo web |
+| KaleComputer/kale-tts-1-nano (base) | no disponible | Inglés (wrapper original) | Plan de fonemas | no disponible en la información | Hugging Face |
+| Qwen3-TTS-12Hz-1.7B-Base (profesor) | 1,7 B | Multilingüe | Texto | no disponible en la información | Usado solo como profesor de entrenamiento |
 
-No se dispone de datos de rendimiento comparativo entre estas opciones en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada; la comparación se limita a tamaño, idioma, formato de entrada y licencia.
 
 ## Limitaciones y advertencias
 
-- Solo alemán: los identificadores de token ingleses retenidos no constituyen cualificación de voces en inglés.
-- Sin clonación zero-shot ni inferencia a partir de audio de referencia.
-- Sin controles emocionales fiables.
-- La API consume un plan de fonemas, no texto: se necesita un frontend de fonemización alemán externo (la implementación de referencia no requiere el frontend Misaki/eSpeak de Kokoro).
-- La paridad software verificada no equivale a una evaluación de naturalidad; el autor lo advierte explícitamente.
-- El dataset público de entrenamiento sigue en proceso de subida y su revisión final aún no se ha conciliado con el subconjunto fijo de entrenamiento, lo que limita la reproducibilidad completa del ajuste.
-- Las herramientas de entrenamiento completas y el Space cliente están en desarrollo.
-- El tamaño de los pesos excluye activos de frontend y runtime.
-- Riesgo de alucinación: no aplica en el sentido de un LLM, pero la calidad de la síntesis depende de la corrección del plan de fonemas de entrada.
-- Licencia Apache-2.0 para los pesos derivados; deben conservarse `ATTRIBUTION.md` y `THIRD_PARTY_NOTICES.md` con los créditos a Kale, Kokoro, StyleTTS2/kikiri, Paradee, Maya-1/SNAC, Qwen y las entradas de texto/MFA bajo CC BY.
-- Las voces son sintéticas, no grabaciones humanas; conviene declararlo en cualquier uso público.
+- Solo alemán: los IDs de token ingleses retenidos no habilitan voces en inglés.
+- Sin clonación zero-shot, sin inferencia con audio de referencia y sin controles emocionales fiables.
+- El frontend de texto puede leer mal algunas palabras; una lectura incorrecta se pronuncia tal cual se planifica.
+- Las voces suenan sintéticas, según reconoce el propio autor.
+- El modelo debe usarse con los planes del frontend nuevo; no fue entrenado con los planes de la revisión anterior.
+- Riesgo de alucinación no aplica en el sentido de generación de texto, pero sí de pronunciación errónea derivada del frontend.
+- Sesgos conocidos: no documentados en la información disponible.
+- Uso prohibido: imitar la voz o identidad de personas reales, presentar el audio como grabación real, engañar (llamadas fraudulentas, noticias falsas, desinformación) o producir contenido ilícito, acosador, difamatorio o discriminatorio. Las voces son ficticias y diseñadas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben respetarse las prohibiciones de uso anteriores y la legislación aplicable.
+- Para producción: la paridad software no equivale a una evaluación de naturalidad; el comportamiento en streaming, con teléfonos físicos y con RAM mínima no está establecido, y el tamaño de los pesos excluye activos de frontend y runtime.
+- Los WAV exportados por la demo incluyen metadatos que los marcan como voz generada por IA (comentario RIFF INFO y entrada XMP con tipo de fuente digital IPTC trainedAlgorithmicMedia), visibles con ffprobe.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Fraunhofer-IEM/kale-nano-de
 - Modelo base: https://huggingface.co/KaleComputer/kale-tts-1-nano
-- Dataset de entrenamiento: https://huggingface.co/datasets/Fraunhofer-IEM/designed-voices-de-en
+- Demo (ONNX en CPU/WebAssembly): https://huggingface.co/spaces/Fraunhofer-IEM/designed-voices-tts
 - Repositorio de inferencia de referencia: https://github.com/fraunhofer-iem/designed-voices-tts
-- Proyecto ENGAGE-KI: https://engage-ki.de/
+- Dataset de renders anteriores: https://huggingface.co/datasets/Fraunhofer-IEM/designed-voices-de-varied
+- StyleTTS2 (extractor JDC, usado solo en entrenamiento): https://github.com/semidark/StyleTTS2
+- StyleTTS2 original: https://github.com/yl4579/StyleTTS2

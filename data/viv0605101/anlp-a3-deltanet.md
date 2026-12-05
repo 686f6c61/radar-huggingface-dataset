@@ -2,97 +2,93 @@
 
 ## Resumen
 
-`Viv0605101/anlp-a3-deltanet` es un checkpoint de PyTorch publicado en Hugging Face Hub por el usuario Viv0605101 con un total de 811.408 parámetros (aproximadamente 0,81 millones). Por el nombre del repositorio y las etiquetas asociadas (`deltanet`, `mamba`, `cipher`) parece tratarse de un experimento académico vinculado a una asignatura de procesamiento de lenguaje natural (ANLP), en el que se explora una arquitectura de atención lineal tipo DeltaNet, posiblemente combinada con ideas de modelos de espacio de estados (Mamba), aplicada a alguna tarea relacionada con cifrado. Esta interpretación se deduce únicamente de las etiquetas: la model card no aporta ninguna descripción funcional.
+DeltaNet cipher decoder es un modelo de investigación publicado por Viv0605101 (usuario asociado a IIIT Hyderabad) como parte de la asignatura Advanced NLP, Assignment 3, Part A. Su propósito es muy concreto: descifrar textos cifrados mediante un esquema de sustitución simbólica, reconstruyendo el mensaje en claro a partir de un flujo de símbolos cifrados. No es un modelo de lenguaje generalista, sino un decodificador especializado entrenado sobre un corpus concreto.
 
-La relevancia del modelo es, por tanto, exclusivamente educativa y de investigación: sirve como referencia minúscula para estudiar implementaciones de DeltaNet y para pruebas de integración de código, no como modelo de propósito general. No hay información publicada sobre arquitectura exacta, datos de entrenamiento, tokenizador, idiomas o licencia, y el repositorio no registra descargas ni valoraciones en el momento de redactar esta ficha.
+El modelo tiene una arquitectura neuronal recurrente de tipo DeltaNet con aproximadamente 2,96 millones de parámetros totales según los pesos en safetensors (la model card indica 812.176 parámetros entrenables; la diferencia se explica por los búferes no entrenables asociados a la tabla de símbolos y la recurrencia). Se entrenó durante 2.000 pasos y emplea un front end fijo: una recurrencia que elimina el flujo de clave (key stream) y unas tablas por posición calculadas sobre el split de entrenamiento que mapean cada símbolo a un token de letra o a un token desconocido.
 
-El tamaño del repositorio es de 0,0 GB y los pesos se distribuyen en formato safetensors, con la librería `pytorch`. El checkpoint se subió mediante la integración `PyTorchModelHubMixin` de `huggingface_hub`, lo que permite cargarlo con el método `from_pretrained` de dicha librería.
+Su relevancia es limitada fuera del ámbito académico: sirve como referencia reproducible de cómo combinar una recurrencia lineal con tablas de decodificación para resolver tareas de cifrado por sustitución, y muestra resultados muy altos (98,94 % de exact match en test) en ese dominio restringido. No está pensado para generación de texto libre, razonamiento general ni despliegue en producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No documentada. Las etiquetas apuntan a DeltaNet (atención lineal con regla delta) y a ideas de Mamba (modelos de espacio de estados); no hay confirmación en la model card |
-| Parámetros totales | 811.408 (≈0,81 M) según el recuento real de safetensors |
-| Parámetros activos | No aplica: no hay indicios de que sea un modelo MoE |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible. Al tratarse de pesos PyTorch sin cuantización publicada, sería posible cuantizar a fp16/int8 mediante herramientas externas, sin garantías de compatibilidad |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (etiqueta del repositorio); carga mediante `PyTorchModelHubMixin` |
-| Autor | Viv0605101 |
-| Librería declarada | pytorch |
-| Pipeline de Hugging Face | No disponible |
-| Tamaño del repositorio | 0,0 GB |
-| Fecha de creación / actualización | 25 de octubre de 2026 (según metadatos del Hub) |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | DeltaNet (recurrencia lineal) con front end de decodificación por tablas |
+| Parametros totales | 2.962.870 (safetensors); 812.176 entrenables según model card |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 8-bit (tag declarado); no se detallan otras |
+| Idiomas soportados | no disponible (entrada simbólica, salida en alfabeto latino) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors, PyTorch (pytorch_model_hub_mixin) |
 
 ## Arquitectura y entrenamiento
 
-La model card es una plantilla generada automáticamente por `PyTorchModelHubMixin` y no contiene información sobre la arquitectura, los datos de entrenamiento ni el procedimiento de optimización. Las únicas pistas son las etiquetas: `deltanet` remite a la familia de mecanismos de atención lineal basados en la regla delta, que reformulan la actualización de estado como un aprendizaje asociativo con corrección de errores; `mamba` remite a los modelos de espacio de estados selectivos. Es plausible, pero no verificable con la información disponible, que el checkpoint implemente una capa híbrida o una comparación entre ambos enfoques dentro de un trabajo de curso.
+El modelo se basa en DeltaNet, una familia de arquitecturas recurrentes lineales que sustituyen la atención cuadrática por una actualización de estado matricial con regla delta. Sobre esa base, el autor añade un front end determinista: una recurrencia que elimina el key stream del cifrado y un conjunto de tablas por posición (`sym_table`) calculadas sobre el split de entrenamiento, que traducen cada símbolo a un token de letra o a un token desconocido. La red no aprende la clave criptográfica; su función es copiar los tokens conocidos y rellenar los desconocidos a partir del contexto ya decodificado.
 
-No hay datos sobre número de tokens de entrenamiento, composición del corpus, uso de RLHF/DPO, tokenizador ni técnicas de eficiencia (decodificación especulativa, atención lineal, etc.). Tampoco se especifica si el modelo fue entrenado desde cero o destilado. Cualquier afirmación al respecto sería especulativa.
+El entrenamiento se realizó durante 2.000 pasos sobre un dataset no especificado en la información disponible. No se documentan detalles sobre composición del corpus, número de tokens, uso de RLHF/DPO ni técnicas de decodificación especulativa. La model card menciona dos ramas previas del mismo modelo (`rule-inputs` y `step-inputs`) que corresponden a etapas intermedias del desarrollo con distintas representaciones de entrada.
 
 ## Capacidades
 
-- Generación de texto: no acreditada. Con 0,81 M de parámetros y sin tokenizador documentado, no hay evidencia de que el modelo produzca texto coherente.
-- Razonamiento y matemáticas: no disponibles ni documentados.
-- Código: no documentado.
-- Tool calling / function calling: no soportado según la información disponible.
-- Agentes y razonamiento multi-paso: no documentado.
-- Multilingüismo: no documentado.
-- Tarea de cifrado (`cipher`): la etiqueta sugiere que el checkpoint se entrenó o evaluó en alguna tarea de cifrado o transformación simbólica, sin que se detalle el vocabulario, el formato de entrada ni las métricas.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
-- Integración con el ecosistema Hugging Face: carga mediante `PyTorchModelHubMixin` (`from_pretrained`), lo que facilita su uso en scripts de PyTorch.
+- Decodificación de texto cifrado por sustitución simbólica: reconstruye el mensaje en claro a partir de una secuencia de símbolos cifrados.
+- Eliminación de key stream mediante una recurrencia fija integrada en el modelo.
+- Mapeo símbolo-a-letra mediante tablas por posición almacenadas en el búfer `sym_table`.
+- Relleno de tokens desconocidos a partir del contexto decodificado.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento agéntico.
+- No dispone de capacidades multilingües declaradas; trabaja sobre un alfabeto latino concreto.
+- No incluye modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Docencia y estudio de DeltaNet: el checkpoint permite inspeccionar el grafo de cómputo, las formas de los tensores y la implementación de la regla delta en un modelo de menos de un millón de parámetros, adecuado para prácticas de laboratorio.
-- Pruebas de integración y smoke tests: sirve para validar pipelines que cargan modelos vía `PyTorchModelHubMixin` antes de sustituirlos por checkpoints grandes, con un coste de descarga y memoria despreciable.
-- Experimentos controlados en tareas de cifrado a nivel de token: si el modelo fue entrenado para ello, puede utilizarse como referencia reproducible en un entorno de vocabulario pequeño y secuencias cortas.
-- Baseline en ablaciones de atención lineal frente a transformers: al ser tan pequeño, permite comparar curvas de entrenamiento y coste computacional con arquitecturas alternativas en tareas sintéticas.
-- Prototipado en hardware muy limitado: los pesos ocupan aproximadamente 3,2 MB en fp32 y 1,6 MB en fp16, por lo que caben en microcontroladores con memoria suficiente o en una Raspberry Pi sin GPU.
-- Reproducción de resultados académicos: útil para replicar los experimentos de la asignatura ANLP asociada al repositorio y verificar la implementación de referencia.
-- Verificación de tokenizadores y utilidades de preprocesado: permite ejecutar extremo a extremo una canalización de datos con un modelo real sin consumir recursos de GPU.
+- Investigación académica en NLP: reproducción de experimentos de decodificación con arquitecturas recurrentes lineales, usando el script `scripts/part1/test_assn.sh` del repositorio del autor.
+- Docencia y evaluación: sirve como baseline para asignaturas de NLP avanzado que planteen tareas de criptoanálisis simbólico.
+- Estudio de arquitecturas DeltaNet: permite inspeccionar cómo una recurrencia lineal gestiona el estado en tareas de sustitución con dependencias locales.
+- Comparación de front ends: las ramas `rule-inputs` y `step-inputs` permiten contrastar el efecto de distintas representaciones de entrada sobre la precisión de decodificación.
+- Validación de pipelines de decodificación: útil para comprobar el correcto funcionamiento de herramientas de carga de pesos en PyTorch y de scripts de evaluación con métricas de exact match y Levenshtein.
+- Referencia metodológica: el informe `2024122002_a3.pdf` incluido en el repositorio documenta el diseño y puede citarse en trabajos sobre decodificación con tablas auxiliares.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados reportados por el autor en la model card:
+
+| Split | Exact match (%) | Character accuracy (%) | Word accuracy (%) | Mean Levenshtein |
+|---|---|---|---|---|
+| validation | 98,70 | 99,998 | 99,71 | 0,017 |
+| test | 98,94 | 99,987 | 98,96 | 0,116 |
+
+No se han publicado comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3,2 MB para los pesos en fp32 y 1,6 MB en fp16, calculados a partir del recuento de parámetros; el consumo real de activaciones no está documentado.
-- GPU recomendadas: ninguna en particular. Cualquier GPU con al menos 1 GB de memoria es sobradamente suficiente; también es viable la inferencia en CPU.
-- GPU de consumo: cabe en cualquier GPU de consumo, incluida una GTX 1050 o una GPU integrada, e incluso en CPU sin aceleración.
-- Opciones de despliegue: carga directa con PyTorch y `huggingface_hub` (`PyTorchModelHubMixin.from_pretrained`). No hay pesos GGUF publicados, por lo que llama.cpp y Ollama no son aplicables sin conversión previa; vLLM y TGI requieren que la arquitectura esté registrada, cosa que no se ha documentado.
-- Latencia y throughput: no disponibles. No se han publicado mediciones; por el tamaño del modelo, la latencia por token en CPU debería ser del orden de microsegundos a pocos milisegundos, pero es una estimación no verificada.
+- VRAM estimada para inferencia: inferior a 1 GB en precisión completa (2,96 M de parámetros); menos de 100 MB en 8-bit.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; el modelo cabe holgadamente en iGPU y CPU.
+- Cabe en cualquier GPU de consumo (GTX 1050, RTX 3050, RTX 4090, etc.) e incluso en Raspberry Pi.
+- Opciones de despliegue: PyTorch nativo con `model_hub_mixin`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; por el tamaño, la latencia será del orden de milisegundos en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Viv0605101/anlp-a3-deltanet | 811.408 (≈0,81 M) | No disponible | No disponible | Hugging Face Hub, 0 descargas |
-| Mamba-130M | ≈130 M | No verificado en esta ficha | Apache-2.0 (según su repositorio público) | Pesos públicos |
-| GPT-2 small | ≈124 M | No verificado en esta ficha | MIT (según su repositorio público) | Pesos públicos |
-| TinyLlama-1.1B | ≈1,1 B | No verificado en esta ficha | Apache-2.0 (según su model card) | Pesos públicos |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DeltaNet cipher decoder (este) | 2,96 M | no disponible | Decodificación de cifrado por sustitución | no disponible | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Los datos de las alternativas provienen de sus repositorios públicos y deben verificarse antes de usarse en producción; no se dispone de resultados de benchmarks comparables para este checkpoint. La diferencia de escala (dos o tres órdenes de magnitud) hace que la comparación sea únicamente morfológica: este modelo no es un sustituto funcional de un transformer o un SSM de cientos de millones de parámetros.
+No se conocen modelos públicos directamente comparables en la información disponible; se trata de un artefacto académico específico de una asignatura.
 
 ## Limitaciones y advertencias
 
-- Model card incompleta: no hay información sobre arquitectura, tokenizador, datos de entrenamiento ni evaluación, lo que impide reproducir o auditar el modelo.
-- Licencia no especificada: sin licencia explícita no se puede asumir permiso de uso comercial; en la práctica, el modelo debe tratarse como no apto para producción hasta que el autor aclare los términos.
-- Riesgo de alucinación y salidas sin sentido: con 0,81 M de parámetros y sin ajuste por instrucciones documentado, es esperable que la generación de texto libre sea incoherente o degenerada.
-- Capacidad muy limitada: el modelo no puede sostener conversaciones multi-turno, razonamiento complejo ni generación de código fiable.
-- Idiomas no documentados: no hay garantía de soporte de castellano ni de ningún otro idioma.
-- Contexto desconocido: no se puede planificar el truncado de secuencias sin conocer la ventana de entrenamiento.
-- Sesgos: no evaluados; cualquier sesgo presente en los datos de entrenamiento (desconocidos) es inauditable.
-- Naturaleza probablemente académica: el repositorio no registra descargas ni mantenimiento, por lo que no cabe esperar soporte ni actualizaciones.
-- Fecha de creación registrada en 2026: conviene verificar los metadatos del Hub si la trazabilidad temporal es relevante para la cita.
+- Modelo de ámbito estrictamente académico: no es un modelo de lenguaje generalista ni sirve para generación de texto libre.
+- Depende de tablas por posición calculadas sobre el split de entrenamiento; su generalización a otros cifrados o alfabetos no está documentada.
+- No aprende la clave criptográfica: solo elimina el key stream mediante una recurrencia fija y rellena huecos con el contexto.
+- Licencia no disponible: no se puede asumir permiso para uso comercial.
+- Idiomas y contexto no documentados; no apto para tareas multilingües.
+- Riesgo de alucinación en tokens desconocidos: el relleno contextual puede producir letras plausibles pero incorrectas.
+- Sin garantías de mantenimiento, soporte ni actualizaciones por parte del autor.
+- El número de parámetros reportado en la model card (812.176) difiere del total en safetensors (2.962.870); conviene verificar la configuración antes de reutilizarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Viv0605101/anlp-a3-deltanet
-- Código: no disponible
-- Paper: no disponible
-- Documentación: no disponible
+- Repositorio de código y comandos: https://code.iiit.ac.in/advanced-nlp/m26-assignment3-vidvathama.babu
+- Informe incluido en el repositorio: `2024122002_a3.pdf`
+- Ramas con etapas previas: `rule-inputs`, `step-inputs`

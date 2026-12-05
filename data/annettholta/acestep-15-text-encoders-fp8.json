@@ -18,8 +18,8 @@
     "text2music",
     "text-to-audio",
     "arxiv:2602.00744",
-    "base_model:ACE-Step/acestep-v15-xl-sft",
-    "base_model:finetune:ACE-Step/acestep-v15-xl-sft",
+    "base_model:ACE-Music/acestep-v15-xl-sft",
+    "base_model:finetune:ACE-Music/acestep-v15-xl-sft",
     "license:mit",
     "endpoints_compatible",
     "region:us"

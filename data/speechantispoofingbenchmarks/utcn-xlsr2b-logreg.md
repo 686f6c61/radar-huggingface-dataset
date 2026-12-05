@@ -2,75 +2,107 @@
 
 ## Resumen
 
-UTCN-XLSR2B-LogReg es un artefacto publicado en Hugging Face por la organizacion SpeechAntiSpoofingBenchmarks, cuyo nombre sugiere la combinacion de un backbone XLSR-2B (el modelo wav2vec 2.0 multilingue de gran tamano de Meta, con aproximadamente 2.000 millones de parametros) con una cabeza de clasificacion basada en regresion logistica. El identificador apunta a un uso dentro de un banco de pruebas de deteccion de ataques de suplantacion de voz (anti-spoofing), es decir, la tarea de distinguir audio autentico de audio sintetico o convertido.
+UTCN-XLSR2B-LogReg es un detector de audio falsificado (anti-spoofing) empaquetado por el proyecto Speech Anti-Spoofing Benchmarks para su participacion en la Speech Anti-Spoofing Arena. El sistema no es un modelo generativo, sino un clasificador binario que distingue voz real (bona fide) de voz sintetica o manipulada. Se construye sobre el codificador wav2vec 2.0 XLS-R 2B, congelado y truncado a sus primeras 9 capas transformer, sobre cuyas representaciones (1920 dimensiones, con mean-pooling temporal) se entrena una regresion logistica. El trabajo subyacente es de Combei et al. (Interspeech 2025), con enfoque data-centric y validacion en condiciones reales.
 
-La informacion disponible publicamente en Hugging Face es extremadamente limitada: el repositorio aparece con un tamano de 0.0 GB, sin pipeline declarado, sin licencia especificada, sin idiomas declarados y sin tarjeta de modelo descriptiva. Esto indica que se trata probablemente de un punto de referencia (baseline) experimental dentro de un conjunto de evaluaciones comparativas, y no de un modelo listo para uso general.
+La relevancia actual radica en la explosion de deepfakes de voz y en la necesidad de detectores robustos que generalicen fuera de los corpus de entrenamiento. Este wrapper destaca por su rendimiento en el conjunto In-the-Wild (EER del 0,37 %) y por combinar un backbone autosupervisado multilingue de gran tamano con un cabezal lineal extremadamente simple, lo que lo hace interpretable y reproducible.
 
-Por tanto, esta ficha se limita a documentar lo que se puede verificar y marca explicitamente como "no disponible" todo aquello que no consta en la informacion proporcionada. No se deben asumir capacidades generativas, de razonamiento o multilingues mas alla de lo que el nombre del artefacto sugiere.
+El repositorio de Hugging Face no aloja los pesos: el autor original no concede licencia para redistribuirlos, por lo que solo se enlaza el checkpoint original. El paquete incluye la logica de inferencia, la configuracion de preprocesado y los resultados de evaluacion por dataset.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible de forma explicita; el nombre sugiere backbone XLSR (wav2vec 2.0) con clasificador de regresion logistica |
-| Parametros totales | No disponible (el nombre sugiere ~2B en el backbone XLSR-2B, sin confirmar) |
-| Parametros activos | No aplica (no consta que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | No disponible (el repo figura con 0.0 GB, sin artefactos visibles) |
+| Arquitectura | wav2vec 2.0 XLS-R 2B truncado a 9 capas transformer + mean-pooling temporal + regresion logistica (C=1e6) |
+| Parametros totales | 433,05 M |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | segmentos de audio de hasta 4 s en la Arena (primeros 64600 muestras); el app.py original puntua segmentos de hasta 60 s |
+| Tipos de cuantizacion | FP32 (TF32 desactivado, atencion eager); no se documentan otras |
+| Idiomas soportados | no disponible (el backbone XLS-R es multilingue, pero no se detalla cobertura) |
+| Licencia | other (sin licencia explicita para los pesos; no se redistribuyen) |
+| Formato de pesos | checkpoint PyTorch del autor original (no re-alojado); el repo contiene codigo y configuracion (0,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura exacta, los datos de entrenamiento, el numero de tokens utilizados, la composicion del dataset ni si se aplicaron tecnicas de ajuste fino supervisado, RLHF o DPO. El nombre del repositorio sugiere el uso de XLSR-2B como extractor de caracteristicas acusticas y una regresion logistica como clasificador final, un patron habitual en tareas de anti-spoofing donde se congelan las representaciones del backbone y se entrena una cabeza ligera.
+El sistema congela el checkpoint "wav2vec2-xls-r-2b_truncated" del autor, que corresponde a las primeras 9 capas transformer de XLS-R 2B. Las caracteristicas se extraen de `hidden_states[9]` (salida de la capa 9 tras el LayerNorm final del encoder), se agregan con mean-pooling temporal para obtener un vector de 1920 dimensiones y se clasifican con una regresion logistica entrenada con C=1e6. La puntuacion final se reescala con un MinMax scaler del autor; valores mas altos indican voz bona fide (clase 1 = real). El preprocesado aplica normalizacion por enunciado a media cero y varianza unitaria, con entrada a 16 kHz.
 
-Tampoco consta informacion sobre el corpus de entrenamiento (por ejemplo, ASVspoof u otros conjuntos de deteccion de voz sintetica), el preprocesado de audio, la tasa de muestreo ni las estrategias de aumentacion de datos. Cualquier afirmacion al respecto seria especulativa y no debe tomarse como verificada.
+El entrenamiento del cabezal se realizo sobre la union depurada por margen de siete corpus cientificos ("ALL"): ASVspoof 2019 LA, FoR-norm, un subconjunto de ASVspoof 2021, TIMIT-TTS, ODSS, MLAAD v5 + M-AILABS y ASVspoof 5 train/dev. Es importante senalar que se usaron todos los splits, incluidos los de test, de ASVspoof 2019 LA, FoR, ASVspoof 2021 DF y ODSS, por lo que la Arena marca esos conjuntos como no aplicables por solapamiento con entrenamiento. La configuracion liberada se selecciono sobre In-the-Wild. No se emplearon tecnicas de RLHF ni DPO (no es un modelo generativo).
 
 ## Capacidades
 
-- Clasificacion binaria o de puntuacion de audio orientada a tareas de anti-spoofing, segun sugiere el nombre del artefacto.
-- No consta soporte de generacion de texto, razonamiento, codigo o matematicas.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no disponibles.
-- No consta modo de razonamiento (thinking mode), vision ni audio generativo.
+- Deteccion binaria de voz real frente a voz sintetica o manipulada (anti-spoofing / deepfake detection).
+- Puntuacion continua calibrada (MinMax) con umbral derivado del EER en DeepVoice.
+- Procesamiento de audio a 16 kHz con padding por repeticion para clips cortos.
+- Evaluacion en segmentos de hasta 60 s en la implementacion original.
+- Backbone multilingue (XLS-R) que aporta representaciones robustas a distintas lenguas, aunque no se documenta cobertura oficial.
+- Inferencia en FP32 con atencion eager; existe una clase equivalente en TensorRT reportada por el autor.
+- No soporta tool calling, agentes, generacion de texto ni vision: es exclusivamente un clasificador de audio.
 
 ## Casos de uso
 
-- Evaluacion comparativa de detectores de voz sintetica: el artefacto puede emplearse como baseline en un banco de pruebas de anti-spoofing para contrastar el rendimiento de otros sistemas frente a una combinacion XLSR-2B mas regresion logistica.
-- Investigacion academica en deteccion de deepfakes de audio: util como punto de partida reproducible en experimentos sobre corpus como ASVspoof, siempre que se verifique la disponibilidad real de los pesos.
-- Analisis de representaciones acusticas: si el backbone esta congelado, puede servir para estudiar la separabilidad lineal de las embeddings XLSR-2B entre audio genuino y falsificado mediante un clasificador lineal.
-- Prototipado de pipelines de verificacion de locutor y deteccion de fraude vocal, sujeto a la confirmacion de licencia y pesos.
-- Referencia en publicaciones: como cita metodologica en articulos que comparen cabezas lineales frente a clasificadores mas complejos sobre backbones acusticos grandes.
-- Auditoria interna de modelos de sintesis de voz: para medir si un generador concreto es detectable por un clasificador lineal sobre XLSR-2B.
+- Moderacion de contenido en plataformas de audio: filtrar llamadas, notas de voz o podcasts generados sinteticamente antes de su publicacion, usando la puntuacion continua para priorizar revision humana.
+- Verificacion en banca y telecomunicaciones: autenticacion por voz con capa anti-spoofing que detecta reproducciones o sintesis, aprovechando su bajo EER en In-the-Wild (0,37 %).
+- Analisis forense de evidencia sonora: puntuar grabaciones sospechosas en peritajes, con segmentacion manual de hasta 60 s por fragmento.
+- Monitorizacion de campanas de desinformacion: procesar lotes de audios virales para identificar voces clonadas y priorizar su verificacion.
+- Investigacion en deteccion de deepfakes: servir como baseline fuerte y reproducible en la Speech Anti-Spoofing Arena para comparar nuevos sistemas.
+- Filtrado previo en pipelines de ASR o diarizacion: descartar segmentos sinteticos antes de transcribir, reduciendo ruido en datasets de entrenamiento.
+- Control de calidad de datasets de voz: detectar muestras generadas por TTS que contaminen corpus de habla real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados de la Speech Anti-Spoofing Arena (EER %, menor es mejor; EmoSpoofTTS y LRLspoof usan 1-SRR % en el umbral EER de DeepVoice):
+
+| Conjunto de evaluacion | EER % |
+|---|---|
+| ASVspoof2019_LA | 2,43 (marcado n/a* por solapamiento) |
+| ASVspoof2021_LA | 7,92 |
+| ASVspoof2021_DF | 4,08 (marcado n/a* por solapamiento) |
+| ASVspoof5 | 12,68 |
+| InTheWild | 0,37 |
+| ADD22_eval_31 | 3,66 |
+| ADD2023_track12_test_r1 | 12,08 |
+| CFAD | 7,68 |
+| CD-ADD | 1,45 |
+| CVoiceFake_small | 8,21 |
+| DeepVoice | 5,40 |
+| LibriSeVoc | 1,06 |
+| SONAR | 4,78 |
+| ArAD | 8,07 |
+
+No se dispone de resultados de MMLU, HumanEval ni GSM8K por no tratarse de un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; si se confirma un backbone de ~2B parametros, la inferencia en fp16 requeriria del orden de 4-6 GB solo para pesos, mas memoria para activaciones y audio de entrada.
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue: no disponibles; no consta integracion con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: en torno a 2-3 GB en FP32 para los 433 M de parametros del backbone truncado, mas overhead de activaciones para segmentos de 4 s.
+- GPU recomendadas: RTX 4070 Ti SUPER, RTX 5060 Ti y RTX 4060 Ti (usadas por el autor en la evaluacion); cualquier GPU con al menos 4 GB de VRAM es suficiente.
+- Cabe en GPU de consumo: si, en tarjetas de gama media como RTX 3060, 4060 o superiores.
+- Opciones de despliegue: PyTorch nativo (wrapper incluido) y clase drop-in en TensorRT reportada por el autor; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador de audio).
+- Latencia y throughput: no disponibles de forma oficial; el autor reporta coincidencia entre PyTorch y TensorRT (|dEER| <= 0,25, Spearman >= 0,999) en el conjunto completo J-SPAW_LA.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de modelos comparables ni resultados que permitan establecer una comparacion rigurosa con otras soluciones de anti-spoofing o con otros backbones acusticos.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| UTCN-XLSR2B-LogReg | 433,05 M | 4 s (Arena) / 60 s (app) | XLS-R 2B truncado + regresion logistica | other (sin licencia para pesos) | Pesos no re-alojados; solo enlace |
+| AASIST y variantes | no disponible | segmentos cortos | Red neuronal anti-spoofing especifica | habitualmente abierta | repositorios publicos |
+| wav2vec 2.0 + clasificador (baselines ASVspoof) | variable | variable | Backbone SSL + cabezal | variable | ampliamente disponible |
+
+No se dispone de datos comparativos homogeneos de EER entre estos sistemas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio figura con 0.0 GB, sin artefactos visibles; es posible que los pesos no esten publicados o que el repositorio sea solo una referencia.
-- Licencia no especificada: no se puede garantizar el uso comercial ni la redistribucion.
-- Sin tarjeta de modelo: se desconoce el dataset de entrenamiento, el preprocesado y las condiciones de evaluacion, lo que impide reproducir resultados.
-- Riesgo de sesgo no evaluado: al no conocerse la composicion del corpus, no se puede valorar el sesgo por idioma, genero, canal o tipo de ataque.
-- Riesgo de falsos positivos y negativos en produccion: sin metricas publicadas (EER, t-DCF) no es posible estimar su fiabilidad.
-- No debe tratarse como un modelo de lenguaje ni como un sistema generativo; su ambito, si se confirma, es la clasificacion de audio.
-- Fecha de creacion y actualizacion en 2026: verificar la vigencia y el estado del repositorio antes de cualquier uso.
+- Solapamiento de entrenamiento: se usaron todos los splits (incluido test) de ASVspoof 2019 LA, FoR, ASVspoof 2021 DF y ODSS, por lo que sus metricas no son validas como evaluacion independiente.
+- Sin licencia explicita: el autor original no concede licencia para los pesos, lo que impide su redistribucion y limita el uso comercial sin autorizacion.
+- Rendimiento desigual: EER elevados en ASVspoof5 (12,68 %), ADD2023 (12,08 %) y CVoiceFake (8,21 %) indican menor robustez ante ataques desconocidos.
+- Riesgo de falsos negativos y positivos en condiciones acusticas adversas (ruido, reverberacion, codecs) no cubiertas en el entrenamiento.
+- Sesgos derivados de los corpus cientificos usados: posible infrarrepresentacion de lenguas de bajos recursos y de voces no estandar.
+- Limitacion de contexto: el cap de 4 s en la Arena puede degradar la deteccion en grabaciones largas; el app original admite hasta 60 s por segmento.
+- No es un modelo de lenguaje: no genera texto, no razona ni soporta agentes; cualquier expectativa en ese sentido es erronea.
+- Despliegue en FP32 con atencion eager; no se documentan versiones cuantizadas ni optimizadas fuera de TensorRT.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SpeechAntiSpoofingBenchmarks/UTCN-XLSR2B-LogReg
+- Speech Anti-Spoofing Arena: https://huggingface.co/spaces/SpeechAntiSpoofingBenchmarks/SpeechAntiSpoofingArena
+- Checkpoint original del autor: https://huggingface.co/DavidCombei/deepfake-detection/tree/5f39744bc81762529e19f76e2bb7318e7e69f3fb/audio-detection_core/model
+- Codigo del autor (app.py): https://huggingface.co/DavidCombei/deepfake-detection/blob/5f39744bc81762529e19f76e2bb7318e7e69f3fb/audio-detection_core/app.py
+- Paper (Interspeech 2025): https://arxiv.org/abs/2506.09606

@@ -2,112 +2,121 @@
 
 ## Resumen
 
-MedChain-R1-4B es un modelo de visión-lenguaje de 4.539 millones de parámetros (4,54 B) especializado en *grounding* médico secuencial: recibe una secuencia corta de imágenes médicas (radiografías, resonancias, tomografías) junto con una pregunta y devuelve, tras un razonamiento breve en etiquetas `<think>`, una única caja delimitadora en coordenadas de píxel dentro de etiquetas `<answer>`. Lo desarrolla el usuario adidukrembzuai (repositorio asociado a la cuenta de GitHub adinathdukre) y se construye por ajuste fino supervisado y RL sobre Qwen3.5-4B, un transformer multimodal con torre de visión congelada durante la fase de RL.
+MedChain-R1-4B es un modelo vision-lenguaje de 4.539 millones de parametros (4,54B) desarrollado por el autor adidukrembzuai y construido sobre Qwen3.5-4B. Su tarea principal es el grounding secuencial de imagenes medicas: recibe una secuencia corta de imagenes clinicas junto con una pregunta y devuelve una caja delimitadora en coordenadas de pixel, precedida de una racionalizacion clinica. El modelo esta especializado en radiologia, resonancia magnetica (MRI) y tomografia computarizada (CT), y cubre ocho tareas del benchmark MedSG-Bench y diez modalidades de imagen.
 
-El modelo aborda un problema concreto poco cubierto por los MLLM generalistas: la localización visual de estructuras o hallazgos en estudios médicos cuando la evidencia está repartida entre varias imágenes (dos adquisiciones temporales, varias vistas, varios cortes o varias modalidades). Frente a los modelos generales, que en la benchmark MedSG-Bench obtienen entre 4 y 20 mIoU, este checkpoint alcanza 75,97 mIoU y 83,67 de precisión a IoU 0,5, con 4 B de parámetros.
+La relevancia del modelo reside en su enfoque de supervision: en lugar de entrenar solo con la respuesta correcta, se entrena con cadenas de razonamiento clinico (deliberative chain-of-thought, dCoT-SFT) sobre el corpus MedChain, que contiene 182.573 racionalizaciones filtradas. Posteriormente se aplica GRPO con una recompensa basada en IoU y formato. El resultado es un modelo de 4B que supera en mIoU y Acc@0.5 a MedSeq-Grounder de 7B en la media del benchmark, lo que demuestra que la supervision de razonamiento puede compensar una diferencia de escala.
 
-Es relevante ahora porque demuestra que un modelo pequeño, con una licencia Apache 2.0 y entrenado sobre un corpus de razonamiento específico (152.396 secuencias), puede superar a MLLM médicos de 7 a 78 B en tareas de localización secuencial. El checkpoint publicado corresponde a la etapa CoT-SFT (checkpoint-2000) seguida de una época de GRPO sobre RL30K, con semilla 42.
+El modelo se publica bajo licencia Apache 2.0, con pesos en safetensors y compatibilidad con transformers y endpoints. Su tamano contenido permite desplegarlo en hardware de gama alta de consumo, lo que resulta relevante para entornos clinicos con recursos limitados que necesitan capacidades de localizacion visual medica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-lenguaje) derivado de Qwen3.5-4B; torre de visión congelada durante GRPO |
-| Parametros totales | 4.539.265.536 (4,54 B) |
+| Arquitectura | Vision-lenguaje transformer (base Qwen3.5-4B) |
+| Parametros totales | 4.539.265.536 (4,54B) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; la model card solo documenta bf16 para inferencia) |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 9,1 GB); librería transformers |
+| Formato de pesos | Safetensors |
+| Modalidad de entrada | Imagen-texto (image-text-to-text) |
+| Modelo base | Qwen/Qwen3.5-4B |
+| Tamano del repositorio | 9,1 GB |
+| Tareas cubiertas | 8 tareas de MedSG-Bench, 10 modalidades de imagen |
+| Datasets de entrenamiento | adidukrembzuai/MedChain-R1-data, MedSG-Bench/MedSG-Bench |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-4B, un transformer multimodal con codificador de visión y proyector hacia el espacio del modelo de lenguaje. Sobre esa base se aplica un pipeline en dos etapas. La primera es un ajuste fino supervisado con cadenas de pensamiento (CoT-SFT) sobre el corpus MedChain: 152.396 secuencias de entrenamiento MedSG, cada una con una justificación condicionada por la caja anotada; los borradores de razonamiento los genera FlemingVL-38B y los refina Qwen3.5-397B-A17B usando la caja anotada como entrada privilegiada. La segunda etapa es GRPO con recompensa de IoU sobre un pool reservado de 30.000 prompts (3.750 por tarea), 8 rollouts por prompt y la torre de visión congelada.
+MedChain-R1-4B parte de Qwen3.5-4B, un modelo vision-lenguaje multimodal, y se especializa mediante un pipeline de dos fases. La primera fase, denominada dCoT-SFT (deliberative chain-of-thought supervised fine-tuning), entrena al modelo sobre el corpus MedChain, compuesto por 182.573 racionalizaciones filtradas que cubren las ocho tareas de MedSG-Bench y diez modalidades de imagen. Cada racionalizacion se genera en dos pasos: un VLM medico (FlemingVL-38B) redacta una explicacion tipo caption, y un refinador multimodal (Qwen3.5-397B-A17B) reexamina las imagenes, la pregunta y la caja anotada para producir una explicacion condicionada por la caja con razonamiento cruzado entre imagenes explicito. La segunda fase aplica GRPO (Group Relative Policy Optimization) con una recompensa combinada de IoU y formato, aunque el paper indica que esta fase aporta solo +0,37 mIoU tras el dCoT-SFT.
 
-El checkpoint publicado corresponde al paso 2000 de CoT-SFT seguido de una época de GRPO (paso 2500) sobre RL30K con semilla 42. La innovación técnica principal es el formato de salida estructurado: razonamiento corto en `<think>…</think>` seguido de una única caja en `<answer>(x1,y1),(x2,y2)</answer>` en coordenadas de píxel de la imagen objetivo, lo que permite entrenar con una recompensa geométrica directa (IoU) en lugar de con preferencias humanas. El modelo está entrenado y evaluado con una instrucción fija que debe añadirse a cada pregunta, y la generación por lotes produce salidas degeneradas en algunos checkpoints, por lo que la inferencia recomendada es de un ejemplo a la vez con decodificación greedy.
+La innovacion tecnica principal es la supervision de razonamiento como mecanismo para mejorar el grounding: el modelo primero escribe una racionalizacion en etiquetas think y despues emite la caja en el formato de respuesta. Los hallazgos del paper muestran que forzar una respuesta inmediata reduce el mIoU en 2,9 puntos, y condicionar el modelo con una racionalizacion de otra tarea lo reduce en 12,2 puntos, lo que evidencia que la calidad y pertinencia del contexto de razonamiento condicionan directamente la precision de la localizacion.
 
 ## Capacidades
 
-- Localización visual (*grounding*) secuencial sobre secuencias de imágenes médicas, devolviendo una caja delimitadora en píxeles.
-- *Grounding* de diferencias registradas y no registradas: localiza la región que cambia entre dos exploraciones.
-- *Grounding* multi-vista: localiza la misma estructura en otra vista.
-- Seguimiento de objetos (lesiones o estructuras) a través de cortes o puntos temporales.
-- *Grounding* de conceptos: localiza la región que corresponde a un concepto descrito, a través de varias imágenes.
-- Localización de parches: indica dónde se sitúa un parche dado dentro de la imagen objetivo.
-- *Grounding* cross-modal: localiza el mismo hallazgo en otra modalidad (por ejemplo, de FLAIR a DWI).
-- *Grounding* referido: localiza la región a la que alude una descripción textual.
-- Razonamiento explícito en modo *thinking* mediante etiquetas `<think>` antes de la respuesta.
-- Procesamiento multi-imagen en una misma conversación (pipeline `image-text-to-text`).
-- Cobertura de 10 modalidades de imagen médica según MedSG-Bench (radiología, MRI, CT, entre otras).
-- No se documenta soporte de *tool calling*, *function calling*, agentes multi-paso, audio ni vídeo.
+- Grounding secuencial de imagenes medicas: localiza hallazgos en secuencias de imagenes y devuelve cajas delimitadoras en coordenadas de pixel.
+- Razonamiento clinico con cadena de pensamiento: genera una racionalizacion explicita antes de la respuesta, usando etiquetas think.
+- Grounding de diferencias de imagen (IDG): tareas de diferencia registrada (RDG) y no registrada (NRDG).
+- Grounding de consistencia de imagen (ICG): multi-vista (MV), seguimiento de objetos (OT), concepto (VCG), parche (VPG), cross-modal (CMG) y referring (RG).
+- Procesamiento multi-imagen: maneja secuencias de imagenes como entrada.
+- Modalidades cubiertas: radiologia, MRI y CT, entre las diez modalidades del benchmark.
+- Generacion de texto conversacional en el contexto de la tarea de grounding.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- **Seguimiento longitudinal de lesiones oncológicas**: el modelo recibe dos estudios del mismo paciente en momentos distintos y localiza la región que ha cambiado, lo que permite cuantificar variaciones de tamaño o apariencia con una caja concreta sobre la imagen objetivo; es adecuado porque la tarea de diferencia registrada es una de las que mejor resuelve (83,5 mIoU).
-- **Comparación entre modalidades en neurorradiología**: dado un hallazgo visible en FLAIR, el modelo localiza la misma región en DWI, apoyando la correlación entre secuencias sin intervención manual; la tarea cross-modal alcanza 84,0 mIoU.
-- **Revisión de series de cortes en TC o MRI**: el modelo sigue una estructura o lesión a través de cortes consecutivos y devuelve la caja en el corte objetivo, útil para preanotar volúmenes antes de la revisión del radiólogo (66,7 mIoU en seguimiento de objetos).
-- **Preanotación asistida para datasets de investigación**: el modelo genera cajas candidatas sobre imágenes médicas que luego se revisan y corrigen, reduciendo el coste de anotación en estudios de imagen; su licencia Apache 2.0 permite integrarlo en pipelines internos sin restricciones de uso comercial.
-- **Correspondencia entre vistas en mamografía o radiología torácica**: dada una estructura en una proyección, el modelo la localiza en otra vista del mismo estudio (56,6 mIoU en multi-vista), lo que ayuda a verificar que se está midiendo la misma estructura.
-- **Búsqueda visual de conceptos en cohortes de imágenes**: el modelo localiza la región que corresponde a un concepto descrito en texto sobre un conjunto de imágenes, útil para cribados exploratorios o para construir índices visuales de hallazgos (71,8 mIoU en concepto).
-- **Verificación de recortes y parches en pipelines de control de calidad**: dado un parche extraído de una imagen, el modelo indica dónde encaja en la imagen objetivo (90,3 mIoU), lo que permite validar automáticamente recortes y alineamientos en preprocesado de datos médicos.
+- Localizacion de nodulos en estudios comparativos: el modelo recibe dos imagenes (estudio previo y actual) y una pregunta clinica, identifica el nuevo nodulo y devuelve su caja delimitadora. Es adecuado porque su entrenamiento en tareas de diferencia registrada y no registrada le permite razonar sobre cambios entre imagenes antes de localizar.
+
+- Seguimiento de lesiones en series temporales: en tareas de object tracking, el modelo localiza la misma estructura o lesion a lo largo de una secuencia de imagenes, lo que resulta util para monitorizar la evolucion de un hallazgo en estudios de seguimiento.
+
+- Grounding cross-modal entre modalidades: permite localizar una estructura identificada en una modalidad (por ejemplo, CT) y referenciarla en otra (por ejemplo, MRI), gracias a su entrenamiento en la tarea CMG del benchmark.
+
+- Asistencia a radiologos en la revision de informes: el modelo genera una racionalizacion clinica que explica por que localiza un hallazgo en una region concreta, lo que facilita la verificacion humana de la prediccion y sirve como apoyo documental.
+
+- Anotacion asistida de datasets medicos: con un mIoU medio de 74,96 en MedSG-Bench, el modelo puede preanotar cajas delimitadoras en imagenes medicas para que un especialista las revise, reduciendo el coste de crear corpus de entrenamiento.
+
+- Investigacion en razonamiento visual medico: el modelo permite estudiar como la supervision de cadena de pensamiento afecta al grounding, ya que su diseno separa explicitamente la fase de razonamiento de la fase de localizacion.
+
+- Despliegue en entornos con recursos limitados: al ser un modelo de 4B con pesos en safetensors y licencia Apache 2.0, puede ejecutarse en infraestructura de gama alta de consumo, lo que facilita prototipos en hospitales o laboratorios sin clústeres dedicados.
 
 ## Benchmarks y rendimiento
 
-Resultados en MedSG-Bench (8 tareas, 10 modalidades, 9.630 ejemplos de test). MedChain-R1-4B evaluado con decodificación greedy, batch size 1, bf16, 1.200 tokens nuevos, sobre GPU AMD MI210.
+Resultados en MedSG-Bench (9.630 preguntas de test), expresados como mIoU / Acc@0.5 en porcentaje. IDG: diferencia registrada (RDG) y no registrada (NRDG). ICG: multi-vista (MV), seguimiento de objetos (OT), concepto (VCG), parche (VPG), cross-modal (CMG) y referring (RG).
 
-| Modelo | Tamano | RDG | NRDG | MV | OT | Concept | Patch | Cross-modal | Referring | Avg IoU / Acc@0.5 |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Qwen2.5-VL | 72B | 4,37 | 3,46 | 7,22 | 13,11 | 10,33 | 26,45 | 16,32 | 20,19 | 13,35 / 6,12 |
-| InternVL3 | 78B | 0,20 | 0,53 | 6,35 | 13,03 | 3,57 | 11,81 | 3,34 | 12,76 | 6,44 / 2,90 |
-| Migician | 7B | 15,26 | 14,49 | 18,16 | 21,38 | 14,23 | 28,87 | 21,41 | 25,30 | 20,29 / 11,39 |
-| HuatuoGPT-Vision | 34B | 1,44 | 2,15 | 9,41 | 13,25 | 6,43 | 14,53 | 10,60 | 8,60 | 8,57 / 2,09 |
-| MedSeq-Grounder | 7B | 83,29 | 83,72 | 55,03 | 62,10 | 74,11 | 85,25 | 78,77 | 60,43 | 72,55 / 79,71 |
-| Qwen3.5 zero-shot | 4B / 9B / 27B | 0,0 | 0,0 | 8,3–8,6 | 26,7–28,4 | 0,3–1,5 | 1,6–2,7 | 0,3 | 0,8–1,7 | 4,4–4,5 / 3,0–3,2 |
-| MedChain-R1-4B (solo CoT-SFT) | 4B | 83,0 | 81,2 | 54,2 | 65,2 | 70,3 | 90,2 | 83,4 | 69,7 | 75,00 / 82,43 |
-| MedChain-R1-9B | 9B | 84,4 | 83,5 | 58,4 | 68,5 | 75,5 | 91,3 | 84,8 | 72,0 | 77,54 / 84,87 |
-| **MedChain-R1-4B** | 4B | 83,5 | 82,0 | 56,6 | 66,7 | 71,8 | 90,3 | 84,0 | 70,2 | 75,97 / 83,67 |
+| Grupo | Modelo | Tamano | RDG | NRDG | MV | OT | VCG | VPG | CMG | RG | Media |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| General | Qwen2.5-VL | 72B | 4,37 / 2,60 | 3,46 / 0,80 | 7,22 / 2,78 | 13,11 / 7,70 | 10,33 / 3,50 | 26,45 / 6,30 | 16,32 / 7,00 | 20,19 / 14,10 | 13,35 / 6,12 |
+| General | InternVL3 | 78B | 0,20 / 0,00 | 0,53 / 0,00 | 6,35 / 2,43 | 13,03 / 8,00 | 3,57 / 0,90 | 11,81 / 2,50 | 3,34 / 0,85 | 12,76 / 8,10 | 6,44 / 2,90 |
+| General | LLaVA-OneVision | 72B | 2,58 / 0,80 | 2,87 / 0,90 | 11,74 / 1,39 | 9,61 / 2,30 | 10,95 / 3,30 | 32,38 / 20,30 | 16,24 / 5,40 | 15,43 / 6,68 | 13,21 / 5,18 |
+| General | Migician | 7B | 15,26 / 7,80 | 14,49 / 6,10 | 18,16 / 7,84 | 21,38 / 14,90 | 14,23 / 7,20 | 28,87 / 13,70 | 21,41 / 12,15 | 25,30 / 18,02 | 20,29 / 11,39 |
+| General | Qwen3.5 (zero-shot) | 27B | 0,00 / 0,00 | 0,00 / 0,00 | 8,48 / 4,88 | 28,39 / 24,50 | 0,25 / 0,00 | 2,50 / 0,20 | 0,25 / 0,00 | 0,82 / 0,00 | 4,42 / 3,15 |
+| Medico | HuatuoGPT-Vision | 34B | 1,44 / 0,00 | 2,15 / 0,00 | 9,41 / 1,65 | 13,25 / 8,30 | 6,43 / 0,70 | 14,53 / 1,40 | 10,60 / 2,60 | 8,60 / 1,75 | 8,57 / 2,09 |
+| Medico | MedGemma | 27B | 0,01 / 0,00 | 0,06 / 0,00 | 5,29 / 2,26 | 22,26 / 16,10 | 2,27 / 0,00 | 3,11 / 0,30 | 2,92 / 0,35 | 5,35 / 0,61 | 4,94 / 2,14 |
+| Medico | MedGRPO-7B-RL | 7B | 0,09 / 0,00 | 0,06 / 0,00 | 3,68 / 1,48 | 17,63 / 15,00 | 4,57 / 0,40 | 18,44 / 1,20 | 0,78 / 0,15 | 9,31 / 3,37 | 6,27 / 2,45 |
+| Medico | MedSeq-Grounder | 7B | 83,29 / 93,20 | 83,72 / 94,10 | 55,03 / 60,19 | 62,10 / 67,20 | 74,11 / 82,60 | 85,25 / 98,80 | 78,77 / 82,75 | 60,43 / 65,59 | 72,55 / 79,71 |
+| Ours | MedChain-R1 (dCoT-SFT) | 4B | 82,86 / 93,30 | 81,30 / 91,20 | 54,01 / 58,97 | 64,77 / 71,00 | 70,64 / 78,80 | 90,21 / 99,70 | 83,39 / 87,00 | 69,67 / 79,28 | 74,96 / 82,37 |
+| Ours | MedChain-R1 (+GRPO) | 4B | 83,82 / 94,50 | 83,21 / 92,70 | 54,80 / 59,93 | 67,90 / 76,20 | 66,09 / 72,10 | 89,43 / 99,80 | 83,59 / 87,55 | 70,72 / 80,30 | 75,32 / 82,89 |
 
-Abreviaturas: RDG/NRDG = *grounding* de diferencias registradas / no registradas; MV = multi-vista; OT = seguimiento de objetos. Las filas de MedChain-R1 se recalculan a partir de predicciones por ejemplo; los baselines son los números reportados para MedSG-Bench (MedSeq-Grounder está entrenado sobre MedSG-188K). El paso de GRPO mejora la media de 75,00 a 75,97 mIoU y de 82,43 a 83,67 en Acc@0,5 respecto al checkpoint solo CoT-SFT.
+Hallazgos adicionales del paper: dCoT-SFT alcanza 74,96, 76,60 y 77,24 mIoU a 4B, 9B y 27B respectivamente; el modelo de 27B mejora al mejor modelo previo en 4,69 mIoU y 5,49 Acc@0.5. Frente a un modelo de 4B entrenado solo con respuesta, dCoT-SFT mejora el mIoU en 3,56 (IC 95%: 3,13–4,00), con incrementos de 14,7–16,1 en difference grounding y de 6,5 en object tracking, pero con retrocesos de 2,2 a 3,2 en multi-view, patch y referring.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 4,54 B de parámetros, en bf16 se requieren aproximadamente 9,1 GB solo para pesos, más memoria para activaciones de la torre de visión y la caché KV; en la práctica, entre 12 y 16 GB para una sola imagen o un par de imágenes. No se documentan cifras oficiales de VRAM.
-- GPU recomendadas: el modelo se evaluó en AMD MI210. Por tamaño, una NVIDIA A100 o H100 permite ejecutarlo con holgura y procesar secuencias de varias imágenes; una RTX 4090 (24 GB) también es viable en bf16.
-- GPU de consumo: cabe en GPUs consumer de 16 GB o más en bf16; en tarjetas de 8-12 GB requeriría cuantización, y no se documentan pesos GGUF ni recetas de cuantización en la información disponible.
-- Opciones de despliegue: la model card documenta `transformers==5.2.0` con `AutoModelForImageTextToText`, `AutoProcessor` y `qwen-vl-utils==0.0.14`. No se mencionan vLLM, TGI, llama.cpp ni Ollama.
-- Latencia y throughput: no disponibles. La model card advierte de que la generación por lotes produce salidas degeneradas en algunos checkpoints y recomienda generar un ejemplo a la vez con decodificación greedy y hasta 1.200 tokens nuevos.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa, un modelo de 4,54B en precision completa (fp16) requiere aproximadamente 9 GB solo para pesos, cantidad que aumenta con el contexto y las imagenes de entrada.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, cabria esperar funcionamiento en GPUs de gama alta de consumo con suficiente VRAM, aunque el fabricante no lo especifica.
+- Cabe en GPU de consumo: no confirmado en la informacion disponible; el tamano del modelo (4,54B) lo hace plausible en GPUs de consumo con VRAM suficiente, pero no hay datos oficiales.
+- Opciones de despliegue: compatible con transformers y endpoints segun los tags del repositorio. No se especifican integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MedSG-Bench (mIoU / Acc@0.5) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| **MedChain-R1-4B** | 4,54 B | No disponible | 75,97 / 83,67 | Apache 2.0 | Hugging Face (transformers) |
-| MedChain-R1-9B | 9 B (base Qwen3.5-9B) | No disponible | 77,54 / 84,87 | Apache 2.0 (segun model card) | Hugging Face |
-| MedSeq-Grounder | 7 B | No disponible | 72,55 / 79,71 | No disponible | Entrenado sobre MedSG-188K; disponibilidad no detallada |
-| Migician | 7 B | No disponible | 20,29 / 11,39 | No disponible | Modelo médico MLLM de referencia en la benchmark |
-| Qwen2.5-VL | 72 B | No disponible | 13,35 / 6,12 | No disponible | Modelo generalista de referencia |
+| Modelo | Parametros | Contexto | mIoU medio (MedSG-Bench) | Acc@0.5 media | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| MedChain-R1-4B | 4,54B | No disponible | 74,96 (SFT) / 75,32 (+GRPO) | 82,37 / 82,89 | Apache 2.0 | Hugging Face |
+| MedSeq-Grounder | 7B | No disponible | 72,55 | 79,71 | No disponible | No disponible en la informacion |
+| MedGRPO-7B-RL | 7B | No disponible | 6,27 | 2,45 | No disponible | No disponible en la informacion |
+| MedGemma | 27B | No disponible | 4,94 | 2,14 | No disponible | No disponible en la informacion |
 
-La comparación muestra que MedChain-R1-4B supera en media de IoU a MedSeq-Grounder (7 B) y queda a 1,57 puntos del MedChain-R1-9B, con menos de la mitad de parámetros. Frente a MLLM generalistas y médicos de mayor tamaño (Qwen2.5-VL 72B, InternVL3 78B, HuatuoGPT-Vision 34B, Migician 7B), la diferencia es de decenas de puntos de IoU, atribuible sobre todo a la especialización en la tarea y al formato de salida con caja explícita.
+MedChain-R1-4B supera a MedSeq-Grounder (7B) en la media del benchmark pese a tener aproximadamente la mitad de parametros, y supera ampliamente a modelos medicos de mayor tamano como MedGemma (27B) y MedGRPO-7B-RL (7B) en las tareas de grounding evaluadas.
 
 ## Limitaciones y advertencias
 
-- El modelo devuelve una única caja por consulta; no está pensado para segmentación densa ni para múltiples instancias simultáneas.
-- Solo se documentan resultados en MedSG-Bench; no hay datos de rendimiento en otros conjuntos médicos ni en imágenes naturales.
-- La generación por lotes puede producir salidas degeneradas en algunos checkpoints; la model card recomienda inferencia de un ejemplo a la vez.
-- Requiere añadir una instrucción fija al final de cada pregunta (salida en `<think>` y `<answer>`); sin ella, el comportamiento no está garantizado.
-- Riesgo de alucinación en la justificación `<think>`: el razonamiento puede sonar plausible sin corresponder a la caja devuelta, por lo que conviene validar la caja de forma independiente.
-- Sesgos conocidos: no documentados. Al entrenarse sobre un corpus médico concreto (MedSG), puede heredar los sesgos de distribución de ese dataset (modalidades, poblaciones, equipos).
-- Idiomas soportados: no disponibles; no se especifica si el modelo responde correctamente en castellano.
-- Longitud de contexto: no disponible; el número de imágenes por consulta que admite sin degradación no está documentado.
-- Uso clínico: no hay validación regulatoria ni estudio clínico; no debe usarse como dispositivo médico ni para decisiones diagnósticas sin supervisión profesional.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3.5-4B tiene sus propias condiciones que conviene revisar antes de redistribuir.
-- El repositorio tiene 0 descargas y 0 *likes* en el momento de la consulta; es un checkpoint reciente sin validación independiente por la comunidad.
+- El rendimiento es dependiente de la tarea: frente a un modelo de 4B entrenado solo con respuesta, el dCoT-SFT retrocede entre 2,2 y 3,2 puntos de mIoU en multi-view, patch y referring, por lo que no es uniformemente superior en todas las tareas.
+- La calidad de la prediccion depende del contexto de razonamiento: forzar una respuesta inmediata reduce el mIoU en 2,9 puntos, y usar una racionalizacion de otra tarea lo reduce en 12,2 puntos. En produccion es necesario garantizar que el modelo genere su propia racionalizacion pertinente.
+- La fase GRPO aporta una mejora marginal (+0,37 mIoU en el benchmark de 4B) con efectos dependientes de la tarea, por lo que no debe esperarse una ganancia sustancial de la version con RL.
+- El modelo esta especializado en grounding de imagenes medicas; no se documentan capacidades generales de conversacion, codigo, matematicas ni tool calling.
+- No se han publicado datos sobre sesgos, riesgo de alucinacion en dominios fuera del grounding ni comportamiento multilingue.
+- Uso clinico: se trata de un modelo de investigacion; no se documenta validacion regulatoria ni uso diagnostico aprobado. Cualquier aplicacion clinica requiere supervision de profesionales sanitarios.
+- La licencia Apache 2.0 permite uso comercial, pero no se especifican restricciones adicionales sobre datos medicos ni sobre el corpus MedChain.
+- No se dispone de informacion sobre la longitud de contexto soportada, lo que limita la planificacion de despliegues con secuencias de imagenes largas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/adidukrembzuai/MedChain-R1-4B
-- Modelo hermano MedChain-R1-9B: https://huggingface.co/adidukrembzuai/MedChain-R1-9B
-- Repositorio de código (evaluación incluida): https://github.com/adinathdukre/MedChain-R1
+- Modelo de 9B: https://huggingface.co/adidukrembzuai/MedChain-R1-9B
+- Dataset MedChain-R1-data: https://huggingface.co/datasets/adidukrembzuai/MedChain-R1-data
+- Dataset MedSG-Bench: https://huggingface.co/datasets/MedSG-Bench/MedSG-Bench
+- Paper (arXiv): https://arxiv.org/abs/2611.00041
+- Codigo (GitHub): https://github.com/adinathdukre/MedChain-R1
 - Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
-- Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0

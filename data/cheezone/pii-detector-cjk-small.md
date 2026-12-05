@@ -2,126 +2,119 @@
 
 ## Resumen
 
-`pii-detector-cjk-small` es un modelo de clasificación de tokens (token-classification) especializado en la detección de información personal identificable (PII) en textos en chino, japonés, coreano e inglés. Lo desarrolla CheezOne y se apoya en el modelo base `jhu-clsp/mmBERT-small`, una variante multilingüe de la arquitectura ModernBERT. Con unos 140,6 millones de parámetros, está diseñado para ejecutarse incluso en CPU, lo que lo sitúa en la franja de los modelos pequeños orientados a producción.
+El PII detector para chino, japonés, coreano e inglés (small) es un modelo de clasificación de tokens desarrollado por CheezOne que localiza y etiqueta datos personales en texto multilingüe. Detecta 20 tipos de entidad, entre ellos nombres, teléfonos, documentos nacionales de identidad (身份证), tarjetas bancarias, correos electrónicos, direcciones y fechas. Con unos 140 millones de parámetros, está pensado para ejecutarse en CPU y se distribuye también en formato ONNX (fp32 e int8) para Optimum, ONNX Runtime y transformers.js.
 
-El problema que resuelve es concreto: la mayoría de los modelos abiertos de detección de PII están centrados en inglés y lenguas europeas, y los existentes para chino suelen tener entre 278 y 600 millones de parámetros. Este modelo reduce el tamaño manteniendo un tokenizador que segmenta el chino de forma fina, lo que permite separar apellido (`张`) y nombre propio (`伟`) como entidades distintas. Detecta 20 tipos de entidad en total, entre ellos nombres, teléfonos, documentos nacionales de identidad, tarjetas bancarias, correos, direcciones y fechas.
+El modelo parte de jhu-clsp/mmBERT-small, un transformer encoder de tipo ModernBERT multilingüe, y se ha afinado específicamente para el espacio CJK, donde la mayoría de los detectores abiertos de PII están centrados en inglés y en formatos europeos. El tokenizador segmenta el chino de forma fina, lo que permite separar apellido y nombre de pila en entidades distintas. Además, el autor publica un generador reproducible de PII con formato real de China continental (documentos de 18 dígitos con checksum válido, móviles 1[3-9], tarjetas UnionPay con Luhn, direcciones con estructura provincial/municipal/distrital).
 
-Su relevancia actual viene de tres factores: licencia Apache-2.0, distribución en ONNX (fp32 e int8) para Optimum, ONNX Runtime y transformers.js, y entrenamiento exclusivo con datos CC-BY-4.0 y sintéticos generados por el propio autor, sin datos personales reales. Esto lo hace apto para limpieza de datos de entrenamiento, desidentificación de logs y cumplimiento normativo como la PIPL china.
+Su relevancia práctica está en el cumplimiento normativo: sirve para desidentificar logs, conversaciones de atención al cliente y datasets de entrenamiento antes de alimentar modelos mayores, en línea con la Ley de Protección de Información Personal (PIPL) china y normativas equivalentes. La licencia Apache-2.0 y el entrenamiento exclusivo con datos CC-BY-4.0 y sintéticos propios facilitan su adopción comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT multilingüe (mmBERT-small), transformer encoder para token-classification |
+| Arquitectura | Transformer encoder (ModernBERT, base jhu-clsp/mmBERT-small) |
 | Parametros totales | 140.657.321 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ONNX fp32 y ONNX int8 (q8); safetensors en precisión completa |
-| Idiomas soportados | zh (chino), ja (japonés), ko (coreano), en (inglés) |
+| Tipos de cuantizacion | ONNX fp32, ONNX int8 (q8) |
+| Idiomas soportados | zh, ja, ko, en |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors, ONNX (fp32 e int8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de la familia ModernBERT, concretamente un ajuste fino de `jhu-clsp/mmBERT-small`. La tarea es clasificación de tokens con etiquetado BIO sobre 20 tipos de entidad. El tokenizador está adaptado para segmentar el chino a nivel de carácter, lo que permite que los nombres compuestos se descompongan en apellido y nombre propio como entidades separadas. La model card no detalla la longitud de contexto del modelo base ni el número exacto de tokens de entrenamiento.
+El modelo es un encoder transformer de la familia ModernBERT, inicializado desde jhu-clsp/mmBERT-small. Se entrena como clasificador de tokens con esquema BIO para 20 tipos de entidad. El tokenizador, orientado a CJK, realiza una segmentación fina del chino que permite distinguir componentes de nombres compuestos (por ejemplo, 张伟 se separa en apellido y nombre de pila).
 
-El entrenamiento combina el dataset público `ai4privacy/pii-masking-openpii-1.5m` (CC-BY-4.0) con un dataset sintético propio, `CheezOne/pii-synthetic-chinese-japanese-korean-english`. El autor destaca que los datos públicos multilingües usan formatos de identificadores extranjeros incluso en texto chino, por lo que añadió un generador reproducible de PII con formato continental real: documentos de identidad de 18 dígitos con checksum válido, móviles con prefijo `1[3-9]`, fijos, tarjetas UnionPay con validación Luhn, códigos unificados de crédito social, direcciones con estructura provincia/ciudad/distrito/calle/número y números de pasaporte. La evaluación se hace sobre plantillas de frase reservadas (held-out), no vistas en entrenamiento. No se menciona en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación.
+Los datos de entrenamiento combinan el dataset público ai4privacy/pii-masking-openpii-1.5m con un corpus sintético propio, CheezOne/pii-synthetic-chinese-japanese-korean-english, que añade PII con formatos reales de China continental: documentos de identidad de 18 dígitos con checksum válido, móviles con prefijo 1[3-9], teléfonos fijos, tarjetas UnionPay con validación Luhn, códigos de crédito social unificado, direcciones con estructura 省/市/区/路/号 y números de pasaporte. El autor declara que solo se usaron datos CC-BY-4.0 y sintéticos generados, sin datos personales reales. No se especifica en la información disponible si hubo RLHF, DPO ni el volumen total de tokens de entrenamiento.
 
 ## Capacidades
 
-- Detección y etiquetado de 20 tipos de entidad PII: `GIVENNAME`, `SURNAME`, `TITLE`, `DATE`, `TIME`, `AGE`, `SEX`, `GENDER`, `EMAIL`, `TELEPHONENUM`, `CITY`, `STREET`, `BUILDINGNUM`, `ZIPCODE`, `IDCARDNUM`, `PASSPORTNUM`, `DRIVERLICENSENUM`, `TAXNUM`, `SOCIALNUM` y `CREDITCARDNUMBER`.
-- Etiquetado BIO a nivel de token con offsets de carácter mediante la agregación estándar de transformers.
-- Redacción automática de PII: sustitución de entidades por marcadores tipo `[SURNAME]` o `[CREDITCARDNUMBER]` con umbral de confianza configurable.
-- Capacidad multilingüe nativa en chino, japonés, coreano e inglés, con cobertura específica de formatos continentales chinos (documento de identidad, móvil, tarjeta UnionPay, código de crédito social).
-- Inferencia en navegador y Node mediante transformers.js con ONNX int8.
-- No soporta tool calling, function calling, razonamiento multi-paso ni generación de texto: es exclusivamente un modelo de clasificación de tokens.
-- No dispone de modo thinking, visión ni audio.
+- Detección y etiquetado de 20 tipos de entidad PII: SURNAME, GIVENNAME, TITLE, DATE, TIME, CITY, STREET, BUILDINGNUM, ZIPCODE, TELEPHONENUM, EMAIL, IDCARDNUM, CREDITCARDNUMBER, SOCIALNUM, PASSPORTNUM, DRIVERLICENSENUM, TAXNUM, SEX, AGE, entre otras.
+- Clasificación de tokens con esquema BIO, con agregación de entidades mediante `aggregation_strategy="simple"` en el pipeline de transformers.
+- Redacción y anonimización de texto sustituyendo cada entidad por una etiqueta entre corchetes.
+- Soporte multilingüe en chino, japonés, coreano e inglés dentro del mismo modelo.
+- Inferencia en CPU y en navegador mediante ONNX int8 y transformers.js.
+- No dispone de tool calling, function calling, capacidades de agente, razonamiento multi-paso, visión ni audio: es un modelo exclusivamente de clasificación de tokens.
 
 ## Casos de uso
 
-- Limpieza de datasets de entrenamiento: antes de usar corpus web o conversacionales para entrenar modelos, el detector permite filtrar o enmascarar nombres, teléfonos y documentos de identidad en textos chinos, japoneses, coreanos e ingleses, reduciendo el riesgo de memorización de datos personales.
-- Desidentificación de logs de producción: integrado como paso previo al almacenamiento de logs, permite redactar PII en tiempo real con un modelo de 140 M de parámetros que corre en CPU, sin necesidad de GPU dedicada.
-- Cumplimiento de la PIPL y normativas de privacidad: para empresas que operan en China, el modelo cubre formatos locales reales (documento de 18 dígitos, tarjetas UnionPay, códigos de crédito social) que los detectores centrados en inglés no reconocen.
-- Desidentificación de conversaciones de atención al cliente: en transcripciones multi-turno de chats y correos, permite enmascarar nombres, direcciones y números de tarjeta antes de que el texto llegue a sistemas de analítica o a modelos de lenguaje de terceros.
-- Anonimización en el navegador: mediante transformers.js, se puede procesar texto directamente en el cliente sin que los datos salgan del dispositivo, útil en formularios web, herramientas internas o aplicaciones de salud.
-- Preprocesado para pipelines RAG: antes de indexar documentos en un sistema de recuperación, el detector elimina PII de los fragmentos, evitando que datos personales queden expuestos en las respuestas generadas.
-- Enmascaramiento en herramientas de RR. HH. y finanzas: procesamiento de currículos, nóminas o extractos con datos de identidad y bancarios en contextos multilingües asiáticos.
+- Desidentificación de logs de producción: el modelo se aplica sobre cada línea de log antes de almacenarla o enviarla a un sistema de observabilidad, sustituyendo teléfonos, correos y documentos de identidad por etiquetas. Su tamaño reducido permite procesar flujos continuos en CPU sin GPU dedicada.
+- Limpieza de datasets de entrenamiento: antes de usar corpus web o conversaciones reales para afinar un LLM, se pasa el detector para eliminar PII y reducir riesgos legales y de memorización. La licencia Apache-2.0 permite integrarlo en pipelines comerciales.
+- Cumplimiento de PIPL en atención al cliente: en transcripciones de chats y correos con clientes chinos, el modelo localiza nombres, direcciones y números de tarjeta para redactarlos antes de que el texto llegue a un modelo generativo o a un sistema de analítica.
+- Redacción en el navegador: con transformers.js y el ONNX int8 (unos 230 MB de descarga, cacheada), se puede ejecutar la detección en el cliente para que el texto no salga del dispositivo, útil en formularios y herramientas internas con requisitos estrictos de privacidad.
+- Enmascarado de documentos en japonés y coreano: el soporte ja/ko permite tratar currículums, facturas y formularios de contacto en esos idiomas dentro de la misma infraestructura, sin desplegar un modelo por idioma.
+- Preprocesado para moderación y auditoría: el etiquetado de entidades sirve para construir informes de exposición de datos personales en grandes volúmenes de texto y para verificar que los procesos de anonimización previos funcionan.
+- Integración en pipelines de CI/CD: como paso de validación que comprueba que los artefactos y fixtures de test no contienen PII antes de publicarse.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente). La métrica principal es entity F1 con coincidencia exacta de span y etiqueta; la redaction recall mide la proporción de caracteres PII enmascarados por cualquier etiqueta.
+Resultados declarados por el autor del modelo (no verificados de forma independiente):
 
-| Idioma | Conjunto de prueba | Precision | Recall | F1 | Redaction recall | Entidades |
-|---|---|---|---|---|---|---|
-| Inglés | openpii (sintético, formatos mixtos) | 93,5 | 95,1 | 94,3 | 99,9 | 7493 |
-| Japonés | openpii (sintético, formatos mixtos) | 96,1 | 96,6 | 96,4 | 99,8 | 7704 |
-| Coreano | openpii (sintético, formatos mixtos) | 97,2 | 97,7 | 97,4 | 99,7 | 7160 |
-| Chino | openpii (sintético, formatos mixtos) | 96,2 | 96,9 | 96,5 | 99,8 | 6995 |
-| Chino | formatos continentales realistas, plantillas held-out | 98,1 | 97,6 | 97,8 | no disponible | no disponible |
+| Evaluación | Conjunto | Métrica | Valor |
+|---|---|---|---|
+| Detección de PII | openpii-1.5m validation (zh/ja/ko/en, 4k ejemplos) | Entity F1 (span exacto) | 0.9614 |
+| Detección de PII | PII chino realista (plantillas retenidas) | Entity F1 (span exacto) | 0.9784 |
 
-Resultados agregados declarados en el model-index: entity F1 de 0,9614 sobre la validación de openpii-1.5m (4k ejemplos en zh/ja/ko/en) y entity F1 de 0,9784 sobre el conjunto propio de PII china realista con plantillas reservadas.
+El propio autor advierte que estas cifras son optimistas porque los conjuntos de test se construyeron con las mismas plantillas y generadores que los datos de entrenamiento. Sobre un conjunto más realista de 703 documentos redactados por un LLM en estilos distintos (invitaciones, chats, formularios, tickets), con los huecos de PII rellenados programáticamente, el rendimiento global baja a un recall de span exacto del 58,4 % y una precisión del 62,4 %. El desglose por entidad en ese conjunto es el siguiente:
 
-Desglose por etiqueta (F1 sobre openpii y sobre chino realista):
-
-| Etiqueta | F1 openpii | F1 zh realista |
-|---|---|---|
-| GIVENNAME | 94,4 | 98,3 |
-| SURNAME | 93,4 | 98,8 |
-| TITLE | 99,1 | no disponible |
-| DATE | 99,9 | 80,0 |
-| TIME | 97,5 | 90,5 |
-| AGE | 97,4 | 100,0 |
-| SEX | 93,9 | 100,0 |
-| GENDER | 93,7 | no disponible |
-| EMAIL | 99,1 | 100,0 |
-| TELEPHONENUM | 97,3 | 100,0 |
-| CITY | 94,9 | 100,0 |
-| STREET | 93,6 | 100,0 |
-| BUILDINGNUM | 98,9 | 97,5 |
-| ZIPCODE | 99,8 | no disponible |
-| IDCARDNUM | 83,3 | 100,0 |
-| PASSPORTNUM | 99,0 | 100,0 |
-| DRIVERLICENSENUM | 83,3 | no disponible |
-| TAXNUM | 98,9 | no disponible |
-| SOCIALNUM | 98,8 | 100,0 |
-| CREDITCARDNUMBER | 99,0 | 100,0 |
+| Entidad | n | Recall exacto % | Precisión exacta % |
+|---|---|---|---|
+| SURNAME | 575 | 64,3 | 83,0 |
+| GIVENNAME | 526 | 62,9 | 57,8 |
+| TITLE | 465 | 9,0 | 51,9 |
+| DATE | 251 | 63,7 | 68,1 |
+| CITY | 183 | 63,4 | 52,5 |
+| BUILDINGNUM | 165 | 55,2 | 38,4 |
+| STREET | 162 | 73,5 | 58,9 |
+| TELEPHONENUM | 157 | 95,5 | 80,2 |
+| EMAIL | 130 | 91,5 | 89,5 |
+| ZIPCODE | 93 | 81,7 | 69,7 |
+| TIME | 73 | 68,5 | 63,3 |
+| IDCARDNUM | 47 | 46,8 | 95,7 |
+| SEX | 38 | 42,1 | 80,0 |
+| CREDITCARDNUMBER | 37 | 75,7 | 58,3 |
+| SOCIALNUM | 29 | 65,5 | 33,9 |
+| PASSPORTNUM | 28 | 71,4 | 58,8 |
+| AGE | 27 | 96,3 | 44,1 |
+| DRIVERLICENSENUM | 24 | 50,0 | 22,6 |
+| TAXNUM | 20 | 10,0 | 6,7 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita en la información proporcionada. Con 140,6 M de parámetros, en fp32 los pesos ocupan aproximadamente 560 MB y en int8 unos 140 MB, más el overhead del runtime.
-- GPU recomendadas: no disponible. El modelo está diseñado explícitamente para ejecutarse en CPU, por lo que no requiere GPU.
-- Cabe en cualquier GPU de consumo y en CPU. El autor indica que es "lo bastante rápido para CPU".
-- Opciones de despliegue: transformers (pipeline de token-classification), Optimum con ONNX Runtime (`ORTModelForTokenClassification`, archivo `model_quantized.onnx`), transformers.js en navegador y Node con dtype `q8` (descarga de aproximadamente 230 MB, cacheada).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (140,7 M de parámetros, en torno a 560 MB de pesos) y alrededor de 150 MB en int8.
+- GPU recomendadas: no necesita GPU; cualquier GPU consumer (RTX 3060, RTX 4090) acelera el procesamiento por lotes, pero el diseño está orientado a CPU.
+- Cabe en cualquier GPU consumer e incluso en entornos sin GPU; el ONNX int8 está pensado para CPU y navegador.
+- Opciones de despliegue: pipeline de transformers, Optimum con ONNX Runtime (`ORTModelForTokenClassification`), transformers.js en navegador y Node, y servidores de inferencia compatibles con la API de transformers (el tag `endpoints_compatible` así lo indica).
+- Latencia y throughput: no disponibles en la información proporcionada. El tamaño del repo (1,4 GB) incluye pesos safetensors y los artefactos ONNX.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Idiomas | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| CheezOne/pii-detector-cjk-small | 140,6 M | zh, ja, ko, en | no disponible | Apache-2.0 | safetensors, ONNX |
-| Modelos chinos de PII existentes (según el autor) | 278–600 M | zh (principalmente) | no disponible | no disponible | no disponible |
-| Detectores PII abiertos centrados en inglés/Europeo | no disponible | en y lenguas europeas | no disponible | no disponible | no disponible |
+| CheezOne/pii-detector-cjk-small | 140,7 M | zh, ja, ko, en | no disponible | Apache-2.0 | safetensors, ONNX |
+| Detectores PII chinos previos citados por el autor | 278-600 M | zh (principalmente) | no disponible | no disponible | no disponible |
+| Detectores PII multilingües centrados en inglés/europeo | no disponible | en y lenguas europeas | no disponible | no disponible | no disponible |
 
-La model card no identifica por nombre modelos comparables concretos; solo menciona de forma genérica que los detectores PII abiertos suelen estar centrados en inglés y Europa, y que los modelos chinos existentes tienen entre 278 y 600 millones de parámetros. No se dispone de datos de rendimiento de esas alternativas en la información proporcionada.
+La comparativa se limita a lo que menciona la model card: el autor sitúa su modelo frente a detectores chinos de entre 278 y 600 millones de parámetros, con la ventaja de un tamaño menor y un tokenizador que separa apellido y nombre. No se dispone de datos de rendimiento de esos modelos alternativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente (`verified: false` en el model-index).
-- El F1 sobre `DATE` en chino realista cae a 80,0 y el de `TIME` a 90,5, muy por debajo del resto de etiquetas; conviene revisar fechas y horas en producción.
-- `IDCARDNUM` y `DRIVERLICENSENUM` obtienen F1 de 83,3 sobre openpii, los valores más bajos del desglose por etiqueta.
-- El modelo solo cubre cuatro idiomas; no se ha evaluado en otras lenguas y no debe asumirse su generalización.
-- Es un modelo de clasificación de tokens, no generativo: no razona, no responde preguntas ni ejecuta herramientas.
-- Riesgo de falsos positivos y negativos inherente a la detección de entidades; la redacción debe aplicarse con un umbral de confianza (el ejemplo de la model card usa 0,5) y revisarse en dominios sensibles.
-- La model card no documenta sesgos específicos ni análisis de robustez frente a texto adversario u ofuscación.
-- Aunque la licencia Apache-2.0 permite uso comercial, el autor no ofrece garantías sobre la idoneidad para cumplimiento normativo estricto; la responsabilidad de validación recae en el integrador.
-- El pipeline de transformers.js devuelve etiquetas por token sin offsets de carácter; para obtener spans y redacción hay que usar la utilidad `pii.js` del Space de demostración.
-- No se dispone de información sobre la longitud máxima de contexto, lo que limita la planificación para documentos largos.
+- Las métricas de F1 de la model card son optimistas: proceden de conjuntos con las mismas plantillas que el entrenamiento. En documentos de estilos distintos el recall exacto cae al 58,4 % y la precisión al 62,4 %.
+- Los correos con dominios tipo `example.com` pierden la parte del dominio; otros dominios funcionan correctamente.
+- Los apellidos se pierden con frecuencia cuando el nombre no va seguido de un título.
+- Los límites de la entidad TITLE (si se etiqueta 先生 o 様) no coinciden con la convención del conjunto de evaluación, lo que explica parte del bajo recall de esa entidad (9,0 %).
+- Entidades con rendimiento muy bajo en el conjunto realista: TAXNUM (recall 10,0 %, precisión 6,7 %), DRIVERLICENSENUM (recall 50,0 %, precisión 22,6 %), SOCIALNUM (precisión 33,9 %) y BUILDINGNUM (precisión 38,4 %). No es fiable para documentos fiscales o de identificación vial sin revisión humana.
+- Riesgo de alucinación de entidades: al ser un clasificador de tokens, puede etiquetar como PII fragmentos que no lo son, especialmente en textos con formatos numéricos ambiguos.
+- Cobertura lingüística limitada a zh, ja, ko y en; no se ha evaluado en otras lenguas ni en variedades dialectales.
+- La longitud de contexto no está documentada; conviene trocear documentos largos en fragmentos antes de la inferencia.
+- Aunque la licencia Apache-2.0 permite uso comercial, el autor no ofrece garantías sobre la exactitud en dominios no cubiertos por sus datos; para producción se recomienda validar sobre una muestra propia y combinar con expresiones regulares como respaldo (el propio autor incluye una para correos).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/CheezOne/pii-detector-cjk-small
-- Demo en vivo (ejecución en navegador): https://huggingface.co/spaces/CheezOne/pii-detector-demo
-- Utilidad `pii.js` del Space de demostración: https://huggingface.co/spaces/CheezOne/pii-detector-demo/blob/main/pii.js
+- Demo en el navegador (Space): https://huggingface.co/spaces/CheezOne/pii-detector-demo
+- Script de generación de PII china realista: https://huggingface.co/CheezOne/pii-detector-cjk-small/blob/main/scripts/gen_zh_realistic.py
+- Dataset sintético: https://huggingface.co/datasets/CheezOne/pii-synthetic-chinese-japanese-korean-english
+- Dataset base: https://huggingface.co/datasets/ai4privacy/pii-masking-openpii-1.5m
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
-- Dataset openpii: https://huggingface.co/datasets/ai4privacy/pii-masking-openpii-1.5m
-- Dataset sintético del autor: https://huggingface.co/datasets/CheezOne/pii-synthetic-chinese-japanese-korean-english
+- Utilidad `pii.js` para transformers.js: https://huggingface.co/spaces/CheezOne/pii-detector-demo/blob/main/pii.js

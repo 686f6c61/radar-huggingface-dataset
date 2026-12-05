@@ -5,7 +5,7 @@
   "author": "OzzyGT",
   "url": "https://huggingface.co/OzzyGT/jeveration_diffusers",
   "created_at": "2026-12-03T19:55:45.000Z",
-  "updated_at": "2026-12-03T20:02:42.000Z",
+  "updated_at": "2026-12-04T14:29:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 4,
   "trending_score": 0,
   "parameters": 5054041984,
   "parameters_human": "5.05B",

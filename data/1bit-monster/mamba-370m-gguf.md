@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Mamba-370M-GGUF es una conversión al formato GGUF del modelo Zyphra/Mamba-370M, publicada por el usuario 1bit-MONSTER como parte del catálogo de arquitecturas soportadas por su motor de inferencia (1bit engine). El modelo base es un Mamba-1 puro, es decir, una arquitectura de espacio de estados (SSM) sin mecanismo de atención ni mezcla de expertos, desarrollada originalmente por Zyphra. Con 371.516.416 parámetros, se sitúa en la gama pequeña y está pensado como caso de referencia y validación de kernels más que como modelo de producción.
+Mamba-370M-GGUF es una conversión al formato GGUF del modelo Zyphra/Mamba-370M, publicada por el usuario 1bit-MONSTER. El modelo base es un transformer de estado (SSM) puro de la familia Mamba-1, sin mecanismos de atención ni capas MoE, desarrollado originalmente por Zyphra. Con 371.516.416 parámetros, se trata de un modelo pequeño orientado a experimentación con arquitecturas SSM y a servir como caso de referencia en la validación de kernels de inferencia.
 
-La relevancia de este repositorio es fundamentalmente técnica: documenta la corrección del kernel `SSM_SCAN` para Mamba-1 en el backend Vulkan del motor, que elevó el rendimiento de decodificación de 25,8 a 173,5 tokens por segundo en hardware Strix Halo. Además, incluye una evaluación de calidad de cuantizaciones mediante divergencia KL contra los logits del f16, con un hallazgo relevante: las cuantizaciones de 4 bits estándar degradan el tensor `ssm_dt` y requieren un tratamiento específico.
+La relevancia de esta publicación no reside en el modelo en sí, sino en la documentación técnica que la acompaña: el autor corrige un fallo de corrección y rendimiento en el kernel `SSM_SCAN` de Mamba-1 sobre Vulkan, elevando la velocidad de decodificación de 25,8 a 173,5 tok/s en hardware Strix Halo. El repositorio incluye además una evaluación de calidad de las cuantizaciones mediante divergencia KL frente al f16, con la conclusión explícita de que ninguna cuantización alcanza el umbral de calidad del autor.
 
-El modelo se distribuye bajo licencia Apache 2.0, heredada del modelo base, e incluye pesos en f16, Q8_0, Q6_K, Q5_K_M y Q4_K_M. No se trata de un modelo afinado ni instruido: es una conversión de formato del checkpoint original con fines de reproducción y benchmarking.
+El modelo se distribuye bajo licencia Apache 2.0, heredada del modelo base, y el repositorio ocupa 2,0 GB. Es un artefacto de nicho: útil para quienes trabajan con SSM en llama.cpp o en el motor 1bit, no como modelo de propósito general.
 
 ## Especificaciones tecnicas
 
@@ -16,90 +16,94 @@ El modelo se distribuye bajo licencia Apache 2.0, heredada del modelo base, e in
 | Parametros totales | 371.516.416 |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M |
+| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q4_K_M (Q4_0, IQ4_XS y Q3_K_M pendientes de publicación) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Mamba-1, una arquitectura de espacio de estados selectivo que sustituye la atención por un mecanismo de recurrencia con parámetros dependientes de la entrada. Esto permite un coste de inferencia lineal con la longitud de secuencia, en contraste con el coste cuadrático de la atención estándar. No incorpora capas de atención, mezcla de expertos ni componentes híbridos, según la model card del repositorio.
+El modelo base Zyphra/Mamba-370M emplea la arquitectura Mamba-1, un modelo de espacio de estados selectivo que sustituye la atención por un mecanismo de recurrencia con parámetros dependientes de la entrada. Esto permite un coste de inferencia lineal con la longitud de secuencia, en lugar del coste cuadrático de la atención. No incorpora capas de atención ni mezcla de expertos. La model card de esta conversión no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; esa información correspondería a la model card original de Zyphra, no incluida aquí.
 
-Este repositorio concreto no aporta información sobre el entrenamiento del modelo base: no se detallan el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO. La contribución técnica del autor es la conversión a GGUF y la corrección del kernel `SSM_SCAN` en Vulkan, que resolvió una brecha de corrección y rendimiento que limitaba la velocidad de decodificación. Asimismo, se documenta que las cuantizaciones que asignan un tipo de 4 bits al tensor `ssm_dt` (de 64 columnas) producen salidas degeneradas, y que mantener únicamente ese tensor en q8_0 restaura la calidad.
+La innovación técnica documentada en este repositorio es la corrección del kernel `SSM_SCAN` sobre Vulkan. Según el autor, el kernel presentaba una brecha de corrección y rendimiento que limitaba severamente la decodificación; tras el arreglo, el modelo pasó de 25,8 a 173,5 tok/s en Strix Halo. También se documenta un bug en el matmul repacked de CPU de llama.cpp para pesos q4_0 e iq4_nl, que leía la entrada `ssm_dt` estridada de Mamba como si estuviera empaquetada; el fallo está corregido en el fork del autor y afecta a las cuantizaciones Q4_0, IQ4_XS y Q3_K_M, que por eso no se publican todavía.
 
 ## Capacidades
 
-- Generación de texto autoregresiva mediante arquitectura SSM, sin atención.
-- Modelo base sin ajuste por instrucciones: no está diseñado para seguir instrucciones ni para diálogo directo.
-- Sin soporte documentado de tool calling ni function calling.
-- Sin soporte documentado de agentes ni razonamiento multi-paso.
-- Capacidades multilingües no documentadas.
-- Sin modo de razonamiento (thinking), visión ni audio.
-- Valor principal como banco de pruebas de kernels SSM y de evaluación de cuantización.
+- Generación de texto autoregresiva mediante arquitectura SSM.
+- Modelo base sin ajuste de instrucciones: no se documenta soporte de chat, tool calling ni function calling.
+- No se documentan capacidades de razonamiento multi-paso, agentes ni modo thinking.
+- No se documentan capacidades de visión, audio ni multimodalidad.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Sirve como caso de referencia para validar kernels SSM en llama.cpp y en el motor 1bit.
 
 ## Casos de uso
 
-- Validación de kernels SSM en producción: sirve como caso de referencia para verificar la corrección del kernel `SSM_SCAN` en backends Vulkan y comparar el rendimiento antes y después de una corrección, con cifras reproducibles (25,8 frente a 173,5 tok/s).
-- Evaluación de pipelines de cuantización: permite medir divergencia KL y coincidencia top-1 frente al f16 para calibrar qué tipos de cuantización son aceptables en modelos SSM pequeños, y detectar tensores sensibles como `ssm_dt`.
-- Pruebas de integración de motores de inferencia: al ser un GGUF pequeño (385 MiB en Q8_0), es adecuado para tests automáticos de carga, generación y regresión en CI sin consumo relevante de recursos.
-- Investigación sobre arquitecturas no transformer: útil para experimentos académicos que comparen SSM frente a transformers en tareas de modelado de lenguaje a pequeña escala.
-- Despliegue en hardware de gama baja o embebido: con 222 MiB en Q4_K_M y un coste de inferencia lineal, puede ejecutarse en dispositivos con recursos muy limitados, aceptando la pérdida de calidad documentada.
-- Reproducción de benchmarks en hardware específico: el repositorio incluye cifras medidas en Strix Halo (pp512 de 6530 tok/s, tg128 de 163 tok/s en F16) que sirven para comparar plataformas y backends.
+- Validación de kernels SSM: el repositorio existe para reproducir la corrección del kernel `SSM_SCAN` de Vulkan y medir el salto de 25,8 a 173,5 tok/s en Strix Halo; es el escenario principal y documentado.
+- Pruebas de regresión en llama.cpp: al ser un Mamba-1 puro, permite detectar fallos en rutas de código específicas de SSM, como el bug de matmul repacked en CPU con pesos q4_0 e iq4_nl.
+- Investigación sobre cuantización de SSM: la tabla de divergencia KL frente al f16 ofrece datos concretos sobre la sensibilidad de Mamba-1 a la cuantización, útil para estudiar estrategias de compresión en arquitecturas no transformer.
+- Inferencia en entornos con memoria muy limitada: la cuantización Q4_K_M ocupa 222 MiB, lo que permite ejecutar el modelo en dispositivos con pocos recursos, aceptando la pérdida de calidad documentada.
+- Benchmarking de hardware: las mediciones de pp512 (3.723 tok/s) y tg128 (135 tok/s) en AMD Ryzen AI Max+ 395 sirven como referencia comparativa para evaluar otras plataformas.
+- Docencia y experimentación con SSM: un modelo de 370M parámetros es manejable para estudiar el comportamiento de modelos de espacio de estados sin los requisitos de cómputo de variantes mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos publicados son de rendimiento de inferencia y de fidelidad de cuantización.
+Rendimiento medido en AMD Ryzen AI Max+ 395 (Radeon 8060S), llama.cpp build `5776842df`, `llama-bench -p 512 -n 128 -r 3`, 2026-11-27:
 
-| Metrica | Valor | Contexto |
-|---|---|---|
-| pp512 (prefill) | 6530 tok/s | Strix Halo, Vulkan, F16 |
-| tg128 (decodificacion) | 163 tok/s | Strix Halo, Vulkan, F16 |
-| tg128 tras correccion SSM_SCAN | 173,5 tok/s | Strix Halo, Vulkan (antes: 25,8 tok/s) |
+| Metrica | Valor |
+|---|---|
+| pp512 (f16) | 3.723 ± 37 tok/s |
+| tg128 (f16) | 135 ± 1,7 tok/s |
+| tg128 (Q8_0) | 167 tok/s |
+| tg128 (Q6_K) | 197 tok/s |
+| tg128 (Q5_K_M) | 103 tok/s |
+| tg128 (Q4_K_M) | 108 tok/s |
 
-| Fichero | Tamano | KLD medio vs F16 | Top-1 coincidente | HRX tg128 |
-|---|---|---|---|---|
-| Q8_0 | 385 MiB | 0,0186 | 91,6 % | 167 tok/s |
-| Q6_K | 301 MiB | 0,1346 | 77,6 % | 197 tok/s |
-| Q5_K_M | 259 MiB | 0,1577 | 75,5 % | 103 tok/s |
-| Q4_K_M | 222 MiB | 0,2626 | 71,0 % | 108 tok/s |
+Calidad de cuantización frente al f16, medida con `llama-perplexity --kl-divergence` sobre 16 ventanas de 512 tokens de wikitext-2:
 
-Las mediciones de KLD se realizaron con `llama-perplexity --kl-divergence` sobre 16 ventanas de 512 tokens de wikitext-2 en CPU. Ningún fichero cuantizado cumple el criterio del autor (KLD medio ≤ 0,03 y top-1 ≥ 95 %), por lo que se recomienda el f16.
+| Fichero | Tamano | KLD media vs f16 | Same top-1 |
+|---|---|---|---|
+| Q8_0 | 385 MiB | 0,0186 | 91,6 % |
+| Q6_K | 301 MiB | 0,1346 | 77,6 % |
+| Q5_K_M | 259 MiB | 0,1577 | 75,5 % |
+| Q4_K_M | 222 MiB | 0,2626 | 71,0 % |
+
+El umbral de calidad del autor es KLD media ≤ 0,03 y same top-1 ≥ 95 %; ningún fichero cuantizado lo cumple. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 0,8 GB en F16 (tamaño del repo 2,0 GB incluye todos los ficheros); 385 MiB en Q8_0; 222 MiB en Q4_K_M.
-- Cabe holgadamente en cualquier GPU de consumo, incluidas GTX 1650, RTX 3060, RTX 4090 y GPUs integradas.
-- Despliegue mediante llama.cpp y el motor 1bit (`1bit serve -m mamba-370m-f16.gguf --device hrx`); compatibilidad con vLLM, TGI u Ollama no documentada.
-- Rendimiento medido en Strix Halo (GPU integrada AMD) con backend Vulkan: 6530 tok/s en prefill y 163 tok/s en decodificación en F16.
-- El backend Vulkan fue retirado del motor; las cifras actuales corresponden a la ruta HRX GPU y están pendientes de remedición.
+- VRAM estimada: inferior a 1 GB en todas las cuantizaciones; el f16 ocupa aproximadamente 740 MB y Q4_K_M 222 MiB.
+- GPU recomendadas: el autor mide en AMD Ryzen AI Max+ 395 con Radeon 8060S (Strix Halo) mediante la ruta HRX; no se documentan pruebas en A100, H100 ni RTX 4090.
+- Cabe en cualquier GPU de consumo con más de 1 GB de memoria, e incluso en CPU.
+- Opciones de despliegue: llama.cpp (ruta GGUF), motor 1bit (`1bit serve -m mamba-370m-f16.gguf --device hrx`). No se documenta compatibilidad con vLLM, TGI ni Ollama.
+- Latencia y throughput: pp512 de 3.723 tok/s y tg128 de 135 tok/s en f16 sobre Strix Halo; en la ruta Vulkan anterior (eliminada) se midieron 6.530 tok/s de pp512 y 163 tok/s de tg128.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Arquitectura | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| Mamba-370M-GGUF (este) | 371,5 M | Mamba-1 (SSM) | no disponible | Apache 2.0 | GGUF |
-| Zyphra/Mamba-370M | 371,5 M | Mamba-1 (SSM) | no disponible | Apache 2.0 | safetensors |
-| Otros modelos de ~350-400 M tipo transformer | ~350-400 M | Transformer | no disponible | variable | safetensors, GGUF |
+| Mamba-370M-GGUF (este) | 371,5M | Mamba-1 SSM | no disponible | Apache 2.0 | GGUF |
+| Zyphra/Mamba-370M | 371,5M | Mamba-1 SSM | no disponible | Apache 2.0 | safetensors |
+| Otras variantes Mamba de Zyphra (Zamba, BlackMamba) | no disponible | hibrida / SSM | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks que permitan una comparación cuantitativa con alternativas de la misma categoría.
+La comparación con alternativas de la misma categoría no está disponible en la información proporcionada; el único punto de referencia directo es el modelo base en safetensors, del que esta publicación es una conversión.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin ajuste por instrucciones: no debe usarse directamente en aplicaciones conversacionales sin un proceso de fine-tuning o prompting adecuado.
-- Degradación severa con cuantizaciones de 4 bits estándar: Q4_0, IQ4_XS y Q3_K_M producen salidas degeneradas (KLD medio ~21, top-1 ~2 %) por el tratamiento del tensor `ssm_dt`; es necesario forzar `--tensor-type ssm_dt=q8_0`.
-- Incluso las cuantizaciones recomendadas incumplen el criterio de calidad del autor; el f16 es la única opción que cumple el umbral declarado.
-- Riesgo de alucinación inherente a un modelo de 370 M de parámetros, con conocimiento factual muy limitado.
-- Idiomas soportados no documentados; el rendimiento en castellano no está verificado.
-- Longitud de contexto no especificada en la información disponible.
-- Las cifras de rendimiento provienen de mediciones en un único equipo compartido y con un backend ya retirado; no deben tomarse como garantía en otras plataformas.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de ajuste limita su aplicabilidad directa en producción.
-- Repositorio con solo 24 descargas y 0 likes: ecosistema y validación comunitaria mínimos.
+- Calidad de cuantización insuficiente según el propio autor: ninguna cuantización alcanza el umbral de KLD ≤ 0,03 y same top-1 ≥ 95 %; se recomienda usar f16 salvo en entornos con memoria muy restringida.
+- Mamba-370M es especialmente sensible a la cuantización, con pérdidas de calidad mucho mayores que las típicas en transformers de tamaño similar.
+- Las cuantizaciones Q4_0, IQ4_XS y Q3_K_M no están publicadas por un bug en el matmul repacked de CPU de llama.cpp; con builds antiguas hay que usar `--no-repack`.
+- Modelo base sin ajuste de instrucciones: no es adecuado para tareas de chat, agentes o seguimiento de instrucciones sin un ajuste posterior.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible, pero esperables en un modelo base de 370M parámetros entrenado con datos web.
+- Idiomas soportados no disponibles; no se garantiza un rendimiento adecuado en castellano.
+- Longitud de contexto no disponible; no debe asumirse una ventana larga pese a la eficiencia lineal de la arquitectura SSM.
+- Licencia Apache 2.0 permite uso comercial, pero la calidad del modelo base limita su aplicabilidad en producción.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/Mamba-370M-GGUF
 - Modelo base: https://huggingface.co/Zyphra/Mamba-370M
 - Motor 1bit: https://github.com/1bit-MONSTER/engine
-- Issue sobre cuantización de `ssm_dt`: https://github.com/1bit-MONSTER/engine/issues/3531
 - Familias del autor: https://huggingface.co/1bit-MONSTER#families
 - Punto de entrada del autor: https://huggingface.co/1bit-MONSTER#start-here
+- Pull request del fix en llama.cpp: https://github.com/1bit-MONSTER/llama.cpp/pull/514
+- Issue del bug de repack: https://github.com/1bit-MONSTER/engine/issues/3531

@@ -2,93 +2,92 @@
 
 ## Resumen
 
-LingSante-3.1-air-VL es un modelo multimodal nativo de tipo mezcla de expertos (MoE) desarrollado por el equipo de salud de Ant Group (publicado bajo el handle `aitamedia` en Hugging Face) y orientado a aplicaciones sanitarias reales. Se construye sobre Ling-3.0-flash-VL y cuenta con 124.000 millones de parámetros totales, de los cuales 5.500 millones se activan por token, con una ventana de contexto de 256.000 tokens y entrada conjunta de texto e imágenes.
+LingSante-3.1-air-VL-MXFP4 es una cuantización comunitaria en MXFP4 (8 bits) del modelo multimodal LingSante-3.1-air-VL, desarrollado originalmente por inclusionAI. El modelo base es un transformer MoE con capacidades de visión y lenguaje (pipeline image-text-to-text), orientado a tareas conversacionales que combinan imagen y texto. Esta ficha documenta concretamente el artefacto publicado por el usuario aitamedia en Hugging Face.
 
-El modelo se presenta como el primer gran modelo multimodal médico que el equipo de salud de Ant Group libera como código abierto. Sus cuatro áreas clínicas de enfoque son los informes de imagen médica, la evaluación sanitaria multimodal (reconocimiento de enfermedades cutáneas, análisis dietético y nutricional, interpretación de informes médicos), la búsqueda médica con síntesis de evidencia y los agentes GUI médicos. Además, conserva capacidades generales de comprensión de documentos y gráficos, búsqueda multimodal y uso de herramientas.
+Es importante señalar que el propio autor ha marcado este repositorio como obsoleto y defectuoso. Según la model card, se trata de una recuantización local hecha a partir de la versión FP8 (no del BF16 original), lo que produce una doble cuantización con pesos verificablemente incorrectos. El autor recomienda usar el paquete oficial inclusionAI/LingSante-3.1-air-VL-MXFP4 en su lugar.
 
-La ficha que nos ocupa, `aitamedia/LingSante-3.1-air-VL-MXFP4`, es una variante cuantizada a 8 bits en formato MXFP4/FP8 del modelo base, con pesos en safetensors y un repositorio de 69,6 GB. Es relevante ahora porque permite desplegar un modelo médico multimodal de 124B en infraestructuras más modestas que las requeridas por los pesos en precisión completa, manteniendo el pipeline `image-text-to-text` y la licencia MIT.
+Por tanto, esta ficha tiene valor principalmente como referencia técnica del artefacto y de los fallos detectados, no como recomendación de uso en producción. El modelo base cuenta con 64.450.477.776 parámetros totales según los safetensors publicados, un peso en repositorio de 69,6 GB y licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal nativo (`bailing_moe_v3_vl`), con decodificación especulativa MTP (NEXTN) y atención de contexto largo |
-| Parametros totales | 64.450.477.776 (según safetensors de esta variante cuantizada); el modelo base declara 124B |
-| Parametros activos | 5.500 millones por token (modelo base) |
-| Longitud de contexto | 256.000 tokens (262.144 con YaRN) |
-| Tipos de cuantizacion | MXFP4 / FP8 (8 bits) en esta variante; el modelo base se distribuye en precisión completa |
+| Arquitectura | bailing_moe_v3_vl (MoE con torre de visión, según tag del repositorio) |
+| Parametros totales | 64.450.477.776 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | MXFP4 (8 bits, formato fp8/mxfp4); mezcla inconsistente con capas densas en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (con código personalizado, `custom_code`) |
+| Formato de pesos | safetensors (35 shards `model-fp4-*.safetensors`), custom_code |
 
 ## Arquitectura y entrenamiento
 
-LingSante-3.1-air-VL emplea una arquitectura transformer de mezcla de expertos (MoE) con capacidades multimodales nativas: procesa texto e imágenes en el mismo espacio de tokens. El modelo base declara 124B de parámetros totales con 5,5B activos por token, lo que reduce el coste computacional por inferencia respecto a un modelo denso del mismo tamaño. El runtime está optimizado para SGLang con soporte nativo multimodal, decodificación especulativa MTP (NEXTN) y optimizaciones de contexto largo (YaRN con `rope_theta` 6.000.000, `partial_rotary_factor` 0,5 y longitud original de 131.072 tokens).
+El modelo base pertenece a la familia bailing_moe_v3_vl, una arquitectura Mixture-of-Experts con módulo de visión para entrada image-text-to-text. El repositorio documentado aquí no es un entrenamiento nuevo, sino una recuantización: según el autor, se generó a partir de la release FP8 del modelo base, no del BF16, lo que provoca acumulación de error por doble cuantización.
 
-El entrenamiento combina datos médicos multimodales con *replay* de datos multimodales generales y alineación en tareas generales, de modo que el modelo no pierde comprensión general, OCR, interpretación de documentos y gráficos, búsqueda multimodal ni interacción con GUI. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron RLHF o DPO; esos datos figuran como no disponibles. La innovación destacable es el entrenamiento conjunto médico-general con trayectorias de razonamiento trazables (imagen → búsqueda → evidencia → respuesta) y soporte de agentes GUI sobre aplicaciones reales.
+Los detalles concretos de entrenamiento del modelo original (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada. La model card del pack cuantizado documenta únicamente defectos de conversión: 35 shards frente a los 50 del layout oficial MXFP4, tensores del puente de visión renombrados (`linear_proj.linear_fc1/.linear_fc2` en lugar de `linear_proj.0/.2`), capas densas 0–1 con `mlp.gate_proj` en BF16 mientras el resto del stack denso está en FP8, escalas de expertos en F8_E8M0 en lugar de F32, y `routed_experts_source_quant_method` como `fp8_block_128x128` frente a `bf16_direct` del release oficial. El autor señala además que `model.norm.weight` difiere en sus 1280 valores respecto al pack oficial pese a ser BF16 en ambos.
 
 ## Capacidades
 
-- Comprensión y razonamiento médico multimodal: revisa historia clínica, técnica de imagen y calidad antes de interpretar; redacta secciones de Hallazgos e Impresión.
-- Interpretación conjunta de múltiples imágenes e identificación de 8-9 tipos de hallazgos positivos en una radiografía de tórax compleja (cardiomegalia, derrame pleural, atelectasia, consolidación, neumonía, neumotórax).
-- Evaluación sanitaria con preguntas de seguimiento: cubre más de 120 enfermedades cutáneas y toma anamnesis multi-turno (zona afectada, duración, picor o dolor, antecedentes).
-- Análisis dietético y nutricional: identifica ingredientes solapados o mezclados, descompone platos complejos, estima porciones y analiza nutrientes.
-- Interpretación de informes médicos: cruza recuentos sanguíneos con marcadores inflamatorios e inmunitarios para priorizar acciones.
-- Búsqueda médica y síntesis de evidencia: búsqueda imagen-a-imagen, recuperación de artículos, guías clínicas y casos similares; uso de herramientas de imagen y *bounding boxes* para verificar lesiones.
-- Agentes GUI médicos: reserva de citas (hospital, departamento, médico, franja), compra de medicamentos (búsqueda, especificaciones, receta, dirección, gestión de pop-ups y validaciones).
-- Uso de herramientas (*tool calling* / *function calling*) con parser `ling3` en SGLang; requiere entorno externo que provea herramientas, mantenga estado y valide acciones.
-- Modo de razonamiento explícito (`enable_thinking`).
-- Capacidades generales conservadas: OCR, comprensión de documentos y gráficos, búsqueda multimodal y GUI.
+- Generación de texto e inferencia multimodal image-text-to-text (según pipeline declarado).
+- Conversación multi-turno (tag conversational).
+- Capacidades de visión integradas mediante torre de visión y puente de proyección.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Modo thinking, audio u otras capacidades especiales: no disponible.
+
+Advertencia: según el autor, con este pack el modelo produce salidas fluidas pero semánticamente incorrectas, por lo que ninguna de estas capacidades es fiable en este artefacto.
 
 ## Casos de uso
 
-- Redacción asistida de informes de radiología: el modelo recibe una o varias imágenes (radiografía de tórax, por ejemplo) y genera un informe estructurado con Hallazgos e Impresión, adecuado como borrador para revisión por radiólogos gracias a su contexto de 256K tokens que permite adjuntar historial y estudios previos.
-- Triaje dermatológico con anamnesis: ante una foto de una lesión cutánea, el modelo formula preguntas de seguimiento (duración, picor, antecedentes) antes de emitir una evaluación orientativa, útil en aplicaciones de telemedicina de primera línea.
-- Análisis nutricional de comidas: a partir de una fotografía de un plato, descompone ingredientes, estima porciones y calcula nutrientes, integrable en apps de seguimiento dietético.
-- Interpretación de analíticas para pacientes: el modelo cruza recuentos sanguíneos con marcadores inflamatorios y propone prioridades de seguimiento, sirviendo como capa de explicación en portales de resultados.
-- Búsqueda de evidencia clínica: combinado con un motor de búsqueda de artículos y guías, el modelo ejecuta el flujo imagen → búsqueda → evidencia → respuesta y cita la evidencia que respalda cada conclusión, útil en herramientas de apoyo a la decisión.
-- Agentes GUI para gestión sanitaria: automatiza la reserva de citas en portales hospitalarios (selección de hospital, departamento, médico y franja, introducción de datos del paciente) y la compra de medicamentos con receta, gestionando pop-ups y validaciones en aplicaciones reales.
-- Documentación clínica y OCR: extrae y estructura información de informes médicos escaneados, gráficos y tablas gracias a sus capacidades de OCR y comprensión documental conservadas del entrenamiento general.
+- Evaluación de pipelines de cuantización: este repositorio sirve como caso de estudio de cómo la recuantización desde FP8 degrada los pesos y cómo detectarlo comparando hashes y layouts frente al release oficial.
+- Pruebas de compatibilidad de cargadores: útil para validar parches de código en SGLang o vLLM que manejen nombres de tensores alternativos (`linear_proj.linear_fc1` frente a `linear_proj.0`).
+- Verificación de integridad de artefactos: permite construir herramientas que comparen `model.norm.weight` u otros tensores contra el pack oficial para detectar dobles cuantizaciones.
+- Docencia sobre formatos de cuantización: ilustra las diferencias entre MXFP4 oficial, FP8 block 128x128 y BF16 direct, y el impacto de mezclar precisiones.
+- Análisis forense de modelos publicados: ejemplo de auditoría de un repo de terceros antes de desplegarlo.
+- Referencia negativa en benchmarks internos: útil para contrastar que un motor de inferencia detecta y rechaza pesos corruptos en lugar de servir resultados erróneos.
+
+No se recomienda su uso para atención al cliente, generación de código, análisis de documentos ni ninguna tarea de producción, dado que el propio autor lo declara inservible.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una imagen de comparación de benchmarks (`assets/benchmark-results.png`) y otra de visión general (`assets/benchmark-overview.png`), pero los valores numéricos no están disponibles en formato textual en la información proporcionada. No se han publicado resultados de benchmarks en formato tabular en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+El autor reporta observaciones cualitativas: en vLLM con este pack, operaciones aritméticas simples fallan, las respuestas no son deterministas entre peticiones greedy idénticas y las generaciones largas colapsan en fragmentos repetitivos. El pack oficial, con el mismo motor y ajustes, produce resultados correctos (por ejemplo, 15+27=42 y 17×23=391) y sirve en SGLang a 20–40 tok/s.
 
 ## Requisitos de hardware
 
-- VRAM estimada: esta variante MXFP4/FP8 de 8 bits ocupa aproximadamente 69,6 GB en disco; en inferencia requiere del orden de 70-80 GB de VRAM solo para pesos, más memoria para caché KV de contexto largo.
-- La configuración de referencia del modelo base en SGLang usa 4 GPU de clase 141 GB (TP4) para 256K de contexto con YaRN, u 8 GPU H100/H800 de 80 GB con `--tp 8`.
-- No cabe en GPU de consumo convencionales (RTX 4090 de 24 GB) en su configuración completa; requeriría múltiples GPU o un despliegue con cuantización adicional no documentada.
-- Opciones de despliegue: SGLang es el runtime recomendado (imagen `lmsysorg/sglang:dev-Ling-3.0-flash-VL`), con soporte de parser de razonamiento y de tool calling `ling3`. No se documentan otras opciones (vLLM, llama.cpp, Ollama, TGI) en la información disponible.
-- Optimizaciones de decodificación en Hopper: `SGLANG_ENABLE_FP8_BLOCK_GEMV=1` y `SGLANG_ENABLE_FUSED_KDA_OUTPUT_QUANT=1`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el repositorio ocupa 69,6 GB en safetensors; en MXFP4 se necesita aproximadamente esa cifra más overhead de activaciones y caché KV, por lo que se recomienda al menos 80 GB de VRAM.
+- GPU recomendadas: A100 80 GB, H100 80 GB, o configuraciones multi-GPU para el modelo completo.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en GPUs de 48 GB sin offloading a CPU o sharding multi-dispositivo.
+- Opciones de despliegue: el autor probó vLLM (con resultados incorrectos) y menciona SGLang para el pack oficial; este artefacto requiere un parche de código para cargarse en SGLang por el renombrado de tensores.
+- Latencia y throughput: no disponible para este pack; el pack oficial reporta 20–40 tok/s en SGLang.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Estado |
 |---|---|---|---|---|---|
-| LingSante-3.1-air-VL (esta variante MXFP4) | 124B totales / 5,5B activos (base); 64,45B en safetensors de esta variante | 256K | Texto + imagen | MIT | Hugging Face |
-| Ling-3.0-flash-VL (modelo base) | No disponible en la información | No disponible | Texto + imagen | No disponible | Hugging Face (inclusionAI) |
-| Alternativas médicas multimodales de código abierto | no disponible | no disponible | no disponible | no disponible | no disponible |
+| aitamedia/LingSante-3.1-air-VL-MXFP4 (este) | 64,45 B | no disponible | MXFP4 defectuoso (35 shards) | MIT | Obsoleto, no usar |
+| inclusionAI/LingSante-3.1-air-VL-MXFP4 | no disponible (≈65 GB, 50 shards) | no disponible | MXFP4 oficial | MIT | Recomendado por el autor |
+| inclusionAI/LingSante-3.1-air-VL (BF16) | no disponible | no disponible | BF16 | MIT | Modelo base original |
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada para establecer una comparación cuantitativa.
+No se dispone de datos de rendimiento comparativo entre estos artefactos más allá de las observaciones cualitativas del autor.
 
 ## Limitaciones y advertencias
 
-- El modelo es un modelo de investigación y no un dispositivo médico; sus salidas pueden ser incompletas o inexactas y no sustituyen el consejo, diagnóstico o tratamiento profesional.
-- Los usos de alto riesgo requieren revisión por personal cualificado, validación independiente y cumplimiento de la normativa de privacidad, seguridad y salud aplicable.
-- Riesgo de alucinación inherente a los modelos generativos, especialmente crítico en contexto clínico.
-- Los flujos de búsqueda, uso de herramientas y GUI requieren un entorno externo que provea herramientas, mantenga estado y valide acciones; el modelo por sí solo no ejecuta esas acciones.
-- Idiomas soportados no disponibles; no se puede confirmar el rendimiento en castellano.
-- La variante MXFP4/FP8 puede degradar ligeramente la precisión respecto al modelo base en precisión completa; no se documentan métricas de esa degradación.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Licencia MIT: permite uso comercial, pero la advertencia de modelo de investigación y la ausencia de validación clínica limitan su uso en producción sanitaria sin supervisión.
+- Repositorio marcado como DEPRECATED por el propio autor: la cuantización es defectuosa y el repositorio será eliminado.
+- Doble cuantización: al partirse de FP8 en lugar de BF16, el error se acumula y los pesos son mediblemente incorrectos.
+- Layout incompatible con SGLang: tensores del puente de visión renombrados y capas densas con precisión mixta que rompen la ruta fusionada `gate_up_proj`.
+- Salidas semánticamente erróneas: fallos aritméticos, no determinismo en greedy y colapso repetitivo en generaciones largas.
+- Riesgo alto de alucinación y de resultados no reproducibles en producción.
+- Licencia MIT en el artefacto, pero conviene verificar la licencia y condiciones del modelo base inclusionAI antes de cualquier uso comercial.
+- Idiomas y longitud de contexto no documentados en la información disponible.
+- No depender de este artefacto en ningún pipeline: la corrección recomendada es migrar al pack oficial.
 
 ## Enlaces
 
-- Hugging Face (esta variante): https://huggingface.co/aitamedia/LingSante-3.1-air-VL-MXFP4
-- Modelo base Ling-3.0-flash-VL: https://huggingface.co/inclusionAI/Ling-3.0-flash-VL
-- Organización inclusionAI en Hugging Face: https://huggingface.co/inclusionAI
-- Organización inclusionAI en ModelScope: https://modelscope.cn/organization/inclusionAI
-- Imagen de benchmarks (visión general): `assets/benchmark-overview.png` (en el repositorio)
-- Imagen de comparación de benchmarks: `assets/benchmark-results.png` (en el repositorio)
+- Repositorio de este artefacto: https://huggingface.co/aitamedia/LingSante-3.1-air-VL-MXFP4
+- Pack oficial recomendado: https://huggingface.co/inclusionAI/LingSante-3.1-air-VL-MXFP4
+- Modelo base: inclusionAI/LingSante-3.1-air-VL (referenciado en la model card; URL directa no proporcionada en la información disponible)
+- Papers, blogs, repos o demos adicionales: no disponible en la información proporcionada.

@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "azureshader/dagoda-v1-mini_nsfw-classifier",
+  "slug": "azureshader-dagoda-v1-mini_nsfw-classifier",
+  "author": "azureshader",
+  "url": "https://huggingface.co/azureshader/dagoda-v1-mini_nsfw-classifier",
+  "created_at": "2026-11-30T21:17:42.000Z",
+  "updated_at": "2026-12-04T21:22:06.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "siglip",
+    "zero-shot-image-classification",
+    "image-classification",
+    "nsfw-detection",
+    "content-moderation",
+    "base_model:google/siglip-base-patch16-384",
+    "base_model:finetune:google/siglip-base-patch16-384",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "not-for-all-audiences"
+  ],
+  "likes": 0,
+  "downloads_30d": 27,
+  "trending_score": 0,
+  "parameters": 93178371,
+  "parameters_human": "93.2M",
+  "storage_bytes": 745476792,
+  "storage_human": "745 MB",
+  "context_length": null,
+  "base_model": "google/siglip-base-patch16-384",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": null,
+      "metric": "Validation Accuracy",
+      "value": 96.78
+    }
+  ],
+  "sources": []
+}
